@@ -44,6 +44,8 @@ export class Header {
   readonly el: HTMLElement;
   readonly tools: HTMLElement;
   readonly card: HTMLElement;
+  /** The view's title and its question, where a line of the app's own goes under them. */
+  readonly titles: HTMLElement;
   readonly toolbar: HTMLElement;
   private readonly pair = new StorySwitch();
   private readonly docPath: HTMLElement;
@@ -84,7 +86,7 @@ export class Header {
     doc.append(this.docPath, this.docStatus, this.docMeta, this.viewLine);
     this.card = h('section', 'v-viewcard');
     this.card.setAttribute('aria-labelledby', 'v-view-title');
-    const titles = h('div', 'v-titles');
+    this.titles = h('div', 'v-titles');
     this.crumb = h('nav', 'v-crumb');
     this.crumb.setAttribute('aria-label', 'Opened container');
     this.title = h('h2', 'v-title');
@@ -106,7 +108,7 @@ export class Header {
     const measure = new ResizeObserver(() => this.measureQuestion());
     measure.observe(this.question);
     atEnd(() => measure.disconnect());
-    titles.append(this.crumb, this.title, this.lede);
+    this.titles.append(this.crumb, this.title, this.lede);
 
     this.tools = h('div', 'v-tools');
     this.tools.setAttribute('role', 'toolbar');
@@ -145,7 +147,7 @@ export class Header {
     more.append(this.moreBtn, this.menu);
     this.tools.append(this.presentBtn, more);
     this.el.append(switcher, this.brand, doc, this.tools);
-    this.card.append(titles, this.notes);
+    this.card.append(this.titles, this.notes);
     document.addEventListener('click', (e) => {
       if (!more.contains(e.target as Node)) this.closeMenu();
       if (!this.notes.contains(e.target as Node) && !this.notesBtn.contains(e.target as Node)) this.closeNotes();

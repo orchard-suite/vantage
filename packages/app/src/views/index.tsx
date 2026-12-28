@@ -73,7 +73,8 @@ import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';
 import { KitView } from './kit.tsx';
 import { SproutView } from './sprout.tsx';
-import { FileView, FilesView } from './files.tsx';
+import { FilesView } from './files.tsx';
+import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };

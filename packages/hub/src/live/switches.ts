@@ -17,6 +17,9 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { dropCopies } from '../day/copy.ts';
+import { WORK_CHANNEL } from '../db/tell.ts';
+import { dropFiles } from '../files/listed.ts';
+import { endShared } from '../files/session.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { templateOf } from '../jobs/install-write.ts';
 import { jobTemplates } from '../jobs/templates.ts';
@@ -52,6 +55,9 @@ const fromRow = (r: Row): Switch => ({ template: r.template, version: r.version,
 export async function switches(db: Db, orgId: string): Promise<Switch[]> {
   return (await db.query<Row>('select template, version, is_on, set_by, set_at from tool_switches where org_id = $1 order by template', [orgId])).map(fromRow);
 }
+
+/** Whether a personal template is on for an organization's people. */
+export const switchedOn = async (db: Db, orgId: string, template: string): Promise<boolean> => (await maybe(db, 'select 1 as on from tool_switches where org_id = $1 and template = $2 and is_on', [orgId, template])) !== undefined;
 
 export const SwitchSchema = z
   .object({
@@ -97,8 +103,14 @@ export async function setSwitch(ctx: AppContext, p: Principal, template: string,
     await tx.query('insert into tool_switch_events (org_id, template, version, is_on, actor_id) values ($1, $2, $3, $4, $5)', [p.orgId, template, version, input.on, p.userId]);
     // Each day is read again when next asked for (VAN-3192): off, what people's tools read is no longer the hub's to keep; on, a day read while the switch was off or behind says so no more.
     await dropCopies(tx, p.orgId);
+    // Off, the names of people's files are no longer the hub's to keep either (VAN-5028 point 12).
+    if (!input.on && template === ctx.config.SPROUT_FILES_TEMPLATE) await dropFiles(tx, p.orgId);
     return r;
   });
+  if (template === ctx.config.SPROUT_FILES_TEMPLATE) {
+    await endShared(ctx, p.orgId);
+    ctx.db.tell(WORK_CHANNEL, 'drive');
+  }
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: input.on ? 'tools.switch.on' : 'tools.switch.off', surface: p.surface, target: `${SWITCHES}/${template}`, details: { version } });
   return fromRow(row);
 }

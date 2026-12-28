@@ -15,6 +15,8 @@ import { Tip } from './tip.ts';
 
 export interface ReaderHost {
   readonly area: HTMLElement;
+  /** The title card over the stage, which carries the app's own line while no page is read. */
+  readonly titles: HTMLElement;
   /** The root element, where the reading classes go. */
   readonly root: HTMLElement;
   views(): readonly BundleView[];
@@ -67,6 +69,8 @@ export class Reader {
   private current = -1;
   private lit = '';
   private frame = 0;
+  /** A line of the app's own, under the title the reader sees: the page's, or the title card's. */
+  private own: HTMLElement | undefined;
 
   constructor(private readonly host: ReaderHost) {
     this.el = h('div', 'v-read');
@@ -115,6 +119,7 @@ export class Reader {
     this.host.root.classList.toggle('v-reading-beside', this.beside);
     if (!doc || !view) {
       this.html = undefined;
+      this.place();
       this.tip.hide();
       if (was) this.host.resized();
       return;
@@ -130,6 +135,20 @@ export class Reader {
     this.fill();
     this.measure();
     if (this.inset !== was) this.host.resized();
+  }
+
+  /** Takes a line of the app's own, to stand under the title from here on. */
+  under(el: HTMLElement): void {
+    this.own = el;
+    el.classList.add('v-under');
+    this.place();
+  }
+
+  /** Puts the app's line under the title on the screen now. */
+  private place(): void {
+    if (!this.own) return;
+    if (!this.open) this.host.titles.append(this.own);
+    else this.page.querySelector('.v-read-tocbtn')?.before(this.own);
   }
 
   /** Scrolls to a heading by its anchor, else to the first mention of a box. */
@@ -178,6 +197,7 @@ export class Reader {
     // On a phone the view a page is read with leads the page as a figure.
     if (lead) prose.prepend(this.figure(lead.id, undefined, lead.title));
     this.page.replaceChildren(head, prose);
+    this.place();
     for (const el of prose.querySelectorAll<HTMLElement>('[data-anchor]')) {
       const a = h('a', 'v-anchor', '#');
       a.href = formatRoute({ view: view.id, node: el.dataset['anchor']! });

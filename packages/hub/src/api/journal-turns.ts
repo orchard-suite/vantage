@@ -16,6 +16,7 @@ import { marked, markedRun, marks } from '../areas/mark.ts';
 import { z } from 'zod';
 import { areaOf } from '../areas/area.ts';
 import { receiveTurn, settleTurns, SettleSchema, turnCounts, TurnInSchema, waitingTurns } from '../journal/turns.ts';
+import { filesOfTurns } from '../files/changes.ts';
 import { turnsSaved, zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
 
@@ -39,7 +40,7 @@ export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     return c.json({ id: id ?? null, kept: !!id, jobs });
   });
 
-  reg.add({ method: 'get', path: '/journal/turns', summary: "Your finished turns waiting for your journal, oldest first, each with the day it ended in your time zone. A turn whose run read or wrote a restricted area is left out and counted under marked, by area: read those with area, which marks your run so it writes their words only into that area and your own restricted area (VAN-2025)", tag: 'journal', query: ['limit', 'area'], auth: 'viewer', responses: { '200': '{ turns: [{ id, source, conversation, machine, startedAt, endedAt, day, words }], more, marked: [{ area, waiting, read }], writeTo }' } });
+  reg.add({ method: 'get', path: '/journal/turns', summary: "Your finished turns waiting for your journal, oldest first, each with the day it ended in your time zone; a chat's turn ends with the files it made or changed, as links. A turn whose run read or wrote a restricted area is left out and counted under marked, by area: read those with area, which marks your run so it writes their words only into that area and your own restricted area (VAN-2025)", tag: 'journal', query: ['limit', 'area'], auth: 'viewer', responses: { '200': '{ turns: [{ id, source, conversation, machine, startedAt, endedAt, day, words }], more, marked: [{ area, waiting, read }], writeTo }' } });
   app.get('/journal/turns', async (c) => {
     const p = principal(c);
     await journalWorkspace(ctx, p, '~', 'viewer');
@@ -50,9 +51,10 @@ export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const area = named ? await requireWorkspace(ctx.db, p, named, 'viewer') : undefined;
     if (area && !protects(area)) throw badRequest(`${area.slug} is not a restricted area; leave out area for your open turns`);
     const { turns, more, marked } = await waitingTurns(ctx.db, p.orgId, p.userId, limit, area?.id);
+    const files = await filesOfTurns(ctx, p.userId, turns);
     const own = area ? await areaOf(ctx.db, p.orgId, p.userId) : undefined;
     return c.json({
-      turns: turns.map((t) => ({ ...t, startedAt: t.startedAt.toISOString(), endedAt: t.endedAt.toISOString(), day: clockIn(zone, t.endedAt).day })),
+      turns: turns.map((t) => ({ ...t, ...(files.has(t.id) ? { words: `${t.words}\n\n${files.get(t.id)!}` } : {}), startedAt: t.startedAt.toISOString(), endedAt: t.endedAt.toISOString(), day: clockIn(zone, t.endedAt).day })),
       more,
       marked: marked.map((m) => ({ ...m, read: `GET /api/v1/journal/turns?area=${encodeURIComponent(m.area)}` })),
       ...(area ? { writeTo: own && !own.disabled_at ? `${own.slug}/journal` : null } : {}),

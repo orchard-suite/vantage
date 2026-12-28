@@ -8,7 +8,7 @@
  */
 import { turnCards } from './turn-things.ts';
 import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
-import { OFFICE_TYPES } from '../files/store.ts';
+import { OFFICE_TYPES } from '../files/file-model.ts';
 import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';

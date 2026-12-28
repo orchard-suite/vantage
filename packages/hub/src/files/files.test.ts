@@ -3,24 +3,24 @@ import { describe, expect, test } from 'bun:test';
 import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { patch, write } from '../text/change.ts';
-import { kindOf } from './files.ts';
+import { officeKind } from './file-model.ts';
 import { answerOf } from '../live/gate.ts';
 import { powerPointFixture } from '../../../office/src/fixtures.ts';
 import { ALL_TOOLS, DRIVE, driveWorld, etag } from './fixture.ts';
 
-/** The first piece: a read and a save, with no cells tool, so an Excel change saves the file. */
-const world = () => driveWorld(ALL_TOOLS.filter((t) => t.id === 'files.read' || t.id === 'files.save'));
+/** A read and a save, with no cells tool, so an Excel change saves the file, at a gate from before a file crossed as a stream. */
+const world = () => driveWorld(ALL_TOOLS.filter((t) => t.id === 'files.read' || t.id === 'files.save'), { streams: false });
 
 describe('the answer the gate passes on', () => {
   test('reads its status, the stamp it named, and its body; a file is Word, Excel, or PowerPoint by its name', () => {
     expect(answerOf('200 OK\nstamp: "a,1"\n{"x":1}')).toEqual({ status: 200, stamp: '"a,1"', body: '{"x":1}' });
     expect(answerOf('404 Not Found\nnone')).toEqual({ status: 404, body: 'none' });
-    expect([kindOf('A.DOCX'), kindOf('b.xlsx'), kindOf('d.pptx'), kindOf('c.pdf')]).toEqual(['word', 'excel', 'powerpoint', undefined]);
+    expect([officeKind('A.DOCX'), officeKind('b.xlsx'), officeKind('d.pptx'), officeKind('c.pdf')]).toEqual(['word', 'excel', 'powerpoint', undefined]);
   });
 });
 
 describe('a file at files/<id>', () => {
-  test('reads as text at the version its store holds, through a session ended after the call', async () => {
+  test('reads as text at the version its store holds, through one session', async () => {
     const { t, bob, rt, drive } = await world();
     const got = await readThing(t.ctx, bob.principal, parseAddress('files/DOC1'));
     expect(got).toMatchObject({ address: 'files/DOC1', version: etag('DOC1', drive.get('DOC1')!), kind: 'markdown' });
@@ -29,9 +29,9 @@ describe('a file at files/<id>', () => {
       ['read', `${DRIVE}DOC1`, false],
       ['read', `${DRIVE}DOC1/content`, true],
     ]);
-    expect(rt.ended).toHaveLength(1);
     const sheet = await readThing(t.ctx, bob.principal, parseAddress('files/XL!2'));
     expect(sheet.text).toContain('B5: =SUM(B2:B3) → 200.5');
+    expect(rt.opened).toBe(1);
   });
 
   test('a PowerPoint file loses no words on the way to the reader, and a change to its text never touches the file', async () => {
@@ -96,6 +96,5 @@ describe('a file at files/<id>', () => {
     await expect(read('DOC1')).rejects.toMatchObject({ status: 403 });
     const bare = await driveWorld([{ id: 'mail.search', tier: 'person' }]);
     await expect(readThing(bare.t.ctx, bare.bob.principal, parseAddress('files/DOC1'))).rejects.toThrow('no files template');
-    expect(bare.rt.ended).toHaveLength(1);
   });
 });

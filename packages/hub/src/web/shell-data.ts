@@ -198,7 +198,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     factsOf(ctx, p),
     emptyFor(ctx.dbRead, p.orgId),
     listed.some(spaceArea) ? areaDefinitions(ctx.dbRead, p.orgId) : [],
-    recentThings(ctx, p.userId, workspaces),
+    recentThings(ctx, p.userId, workspaces, !p.viewAs),
     jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id)),
     writtenToday(ctx, workspaces.filter(keepsJournal)),
   ]);

@@ -965,7 +965,12 @@ deck's address as the text of `files/new/<name>.pptx`: the hub makes the
 file in that person's own store, as them, and answers its link and a
 link anyone in their organization opens, to send to colleagues. No file
 passes through you. A name already there is refused, never written
-over.
+over. Once a deck has a copy, write the deck's address as the text of
+the copy's own address (`files/<id>`): the same file takes the deck as
+it is now, as a new version, so every link people hold still opens it. A
+copy changed in PowerPoint since is refused, and the person says on the
+deck's page whether to replace that change. That page also says whether
+the copy still matches, and holds a switch that keeps it up to date.
 
 A PowerPoint file comes in with `vantage_import`. A `.pptx` becomes a
 document with one deck: each slide's title, its body text as bullets at
@@ -2152,7 +2157,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
-| `files/<id>` | a Word, Excel, or PowerPoint file in the person's own file store, by the id the store gives it, read as text; a Word or Excel file is changed by that text too. A PowerPoint file reads slide by slide: its words, tables, and notes, with each picture, chart, and drawing named where it stands. Change it in PowerPoint, or change the deck it was made of. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck, answered with a link anyone in the person's organization opens. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
+| `files/<id>` | a Word, Excel, or PowerPoint file in the person's own file store, by the id the store gives it, read as text; a Word or Excel file is changed by that text too. A PowerPoint file reads slide by slide: its words, tables, and notes, with each picture, chart, and drawing named where it stands. Change it in PowerPoint, or change the deck it was made of. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store, or `files/new/<folder>/<name>.docx` in a folder of it. A hub address as the text makes the file from that thing: a deck as `.pptx`, a page as `.docx` or `.pdf`, answered with a link anyone in the person's organization opens. A file on a site reads as `files/<drive>~<id>`. The answer names the new file's own address. When to make a file and when a page: guide#a-page-or-a-file. The store keeps each version before, and the person can put one back from the chat, from the file's page, or from Your files, a tab of the Library |
 | `comments`, `comments/<batch>` | the person's own comments on parts of pages: the batches they sent, and the pages holding comments not sent; one batch with each comment and what came of it, whose result and answer lines you patch (guide#your-comments-on-a-page) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
@@ -2416,6 +2421,32 @@ orchard-suite/vantage`, with `bun` on the path), in every release from
 serves, connects straight to the hub as this one does, in every release,
 whatever its `evaluated` branch points at.
 <!-- /direct -->
+
+### A page or a file {#a-page-or-a-file}
+
+Vantage comes first for knowledge and for tracked work. Ask whether
+people will come back to it, link to it, or work from it. If so it is
+made here: words are a page, a system is a diagram, slides are a deck,
+and a tracker, a list of open points, or a plan with owners is items.
+There it can be linked, searched, counted, and seen to go stale.
+
+An office file is made for a reason: it leaves as a file (a contract, a
+form a supplier fills in, a price list a customer asked for), the
+project itself calls for one, or the person named the file type. Someone
+who asks for a Word document gets a Word document. Say in one line what
+a page here would add, once, and make the file either way.
+
+- A deck is made here and saved to the person's files as PowerPoint when
+  they ask for that, or say who will receive it (guide#deck-slides).
+- A page goes out as Word or PDF the same way: its address is the text of
+  `files/new/<name>.docx` or `.pdf`. Never copy its words into a file by
+  hand.
+- A file that exists is changed where it lives, a workbook a coworker
+  shares included. Never turn one into a page or items unless the person
+  asks.
+- Name each file you made or changed by its link. The hub keeps a note of
+  each one: the person finds it under Your files, in the Library, with
+  Undo.
 
 ### Every other tool
 

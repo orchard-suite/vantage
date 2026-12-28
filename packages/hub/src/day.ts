@@ -168,12 +168,23 @@ export function shortDay(day: string, today: string = dayOf()): string {
   return near.charAt(0).toUpperCase() + near.slice(1);
 }
 
+/** The minute of a day as a person says it: 7:39 PM. */
+export function minuteText(at: When): string {
+  const w = new Date(read(ms(at)).wall);
+  const h = w.getUTCHours();
+  return `${h % 12 || 12}:${pad(w.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** An instant inside a sentence: today at 7:39 PM, yesterday at 9:12 AM, Nov 27 at 2:05 PM. */
+export const atText = (at: When, today: string = dayOf()): string => `${nearDay(dayOf(at), today)} at ${minuteText(at)}`;
+
+/** An instant as a list row says it, short: its minute when it is today, else its day. */
+export const rowTime = (at: When, today: string = dayOf()): string => (dayOf(at) === today ? minuteText(at) : shortDay(dayOf(at), today));
+
 /** An instant as a person says it, in the estate's time zone: today, 7:39 PM CST. */
 export function whenText(at: When, today: string = dayOf()): string {
   const r = read(ms(at));
-  const w = new Date(r.wall);
-  const h = w.getUTCHours();
-  return `${dayText(w.toISOString().slice(0, 10), today)}, ${h % 12 || 12}:${pad(w.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'} ${r.abbr}`;
+  return `${dayText(new Date(r.wall).toISOString().slice(0, 10), today)}, ${minuteText(at)} ${r.abbr}`;
 }
 
 /** "3h ago" for recent changes, the date for older ones; the exact time rides in the title. */

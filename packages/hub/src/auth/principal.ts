@@ -131,6 +131,11 @@ export function runOf(p: Pick<Principal, 'run' | 'session' | 'agent' | 'userId'>
   return p.run ?? p.session ?? (p.agent ? `${AGENT_RUN}${p.agent.id}` : `user:${p.userId}`);
 }
 
+/** What the runtime names the run of a person's conversation on the shared host with, before the conversation's own id. */
+const HOSTED_RUN = 'conversation:';
+/** The conversation on the shared host a run is, by its name; none for any other run. */
+export const hostedConversation = (run: string | undefined): string | undefined => (run?.startsWith(HOSTED_RUN) ? run.slice(HOSTED_RUN.length) || undefined : undefined);
+
 /** Whether an agent makes the call: its token names one, or it came through the agent door with a token an issuer signed. */
 export function isAgent(p: Pick<Principal, 'agent' | 'surface'>): boolean {
   return !!p.agent || p.surface === 'mcp';

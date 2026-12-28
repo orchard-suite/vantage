@@ -211,6 +211,8 @@ export interface LibraryModel {
   readonly bar: FilterBar;
   /** The views across the top: each is a query the bar holds. */
   readonly views: WorkViews;
+  /** The hub's people have file tools, so the Library has a tab of the reader's own files (VAN-5028). */
+  readonly files?: boolean;
 }
 
 /** The Library's views, each a query in the bar's words. */

@@ -2626,7 +2626,9 @@ export interface IndexTarget {
   step ran (VAN-5042 point 11): each store that saves a document, a
   record, or a file notes it, so a write through any tool or a plain call
   to the API, and an answer too long to come back whole, each get their
-  card. The card shows its title and its link, never its text. Open moves the page beside the
+  card. A call from the shared host names its conversation as its run
+  (`conversation:<id>`), and the hub takes it only when the conversation
+  is the caller's own. The card shows its title and its link, never its text. Open moves the page beside the
   dock to the thing, drawn by its own page, and the full-screen view
   moves into the dock to do it. The next change the person asks for
   lands on the same thing, which redraws in place. A document's card
@@ -2896,6 +2898,40 @@ export interface IndexTarget {
   settings and its first run's look; a changed cell keeps its look; after
   any cell change Excel works every formula out again on open. Tables,
   sheets, and pictures are made, renamed, and taken out in Word or Excel.
+- Your files (VAN-5028 point 12), in `packages/hub/src/files`: a tab of
+  the Library at `/library?tab=files`, shown where the person's file tools
+  are on. It holds what Sprout changed, with Undo, what the person's work
+  names, what they opened here, and every file of their own store in
+  pages; a file has its page at `/files/<id>`, and Cmd K and the search
+  page have a group of files. Only the person sees any of it: an admin who
+  looks at the hub as someone sees no file there.
+  - No page, press, or search waits for the store. The hub answers from
+    its own rows, and the store's part comes after and lands in place. A
+    store that never answers leaves every one of these working.
+  - `drive_files` is the list of names in a person's own store, kept by
+    the store's change feed: read as they look, and every so often for
+    those who were here lately. A feed that starts over drops nothing until it is through.
+    A SharePoint site is searched live, and only the files a person met
+    here are kept (`person_files`). No file's words and no preview link is
+    ever kept, and all of it goes when the tools are switched off or the
+    person leaves.
+  - `file_changes` holds each change Sprout made, whichever tool saved it:
+    `SPROUT_FILE_SAVERS` names the tools beside the hub's own whose answer
+    is a saved file. Undo is saved at the press and done by the worker, as
+    the person; it puts back the version from before the whole change, and
+    does nothing once the file has changed since.
+  - A page or a deck becomes a file from its address (`.docx`, `.pdf`,
+    `.pptx`), and `file_copies` remembers which. A deck's page says whether
+    its PowerPoint copy still matches; an update saves over the same file
+    as a new version, only while the file holds the mark it was left at. A
+    switch, off at first, saves the copy again once the deck is quiet.
+  - A file crosses the gate as a stream, up to the size the gate says it
+    takes, and an office file is read by the parts that hold words.
+  - A chat's turn handed to the journal job ends with the files it made or
+    changed, as links, worked out as the turns are read.
+  - An outside file shows Microsoft's own icon for its type, loaded from
+    Microsoft's network, with a plain one when that does not come; the icon
+    of its home stands beside the place's name.
 - Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
   from a button on a mail being read or written. The hub serves its mail
   add-in's manifest at `/office/outlook.xml`, with an id of its own; it
@@ -6982,6 +7018,8 @@ same anchors the page draws).
   `SPROUT_FILES_PREVIEWS` lists the origins a person's file store serves
   its previews from (`https://*.sharepoint.com` unless set): the only
   sites the app's own pages may frame.
+  `SPROUT_FILE_SAVERS` names the other tools, as `<server>.<tool>`, whose
+  answer is a file saved in that store.
 
 ### Scalability
 

@@ -5,6 +5,7 @@
  * button and a shared link keep it.
  */
 import { useState } from 'react';
+import { dayOf, shortDay } from '../../../hub/src/day.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { KIND_ICON, KIND_ONE, KIND_WORD, SEARCH_KINDS, searchHref, type SearchKind, type SearchRow } from '../../../hub/src/web/search-model.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -12,6 +13,8 @@ import { KeyChip, SpaceTile } from '../kit/marks.tsx';
 import { MenuButton, Segmented } from '../kit/controls.tsx';
 import { navigate } from '../lib/router.ts';
 import { HitMark } from '../frame/palette.tsx';
+import { Time } from '../kit/time.tsx';
+import { Results } from './files.tsx';
 
 /** A passage as Postgres marked it: `<b>` around each match, everything else plain words. */
 export function Snippet({ text }: { readonly text: string }) {
@@ -25,15 +28,42 @@ export function Snippet({ text }: { readonly text: string }) {
   );
 }
 
+/** A thing of ours by a small picture of itself (VAN-5028 point 12): a document as the hub drew it, a record as its page with where it stands; none for a thing with neither. */
+function OwnPicture({ r }: { readonly r: SearchRow }) {
+  const [missing, setMissing] = useState(false);
+  if (r.kind === 'records' && 'seal' in r.mark)
+    return (
+      <span className="own-pic own-rec" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <span className={`own-seal${r.mark.seal === 'accepted' ? ' ok' : ''}`}>
+          <HitMark m={r.mark} />
+        </span>
+      </span>
+    );
+  if (r.kind !== 'docs') return null;
+  return (
+    <span className="own-pic" aria-hidden="true">
+      {r.picture && !missing ? <img src={r.picture} alt="" loading="lazy" decoding="async" onError={() => setMissing(true)} /> : <HitMark m={r.mark} />}
+    </span>
+  );
+}
+
 function Hit({ r }: { readonly r: SearchRow }) {
   const said = r.headline?.replace(/<\/?b>/g, '').trim();
   const lower = r.title.toLowerCase();
   const snip = r.headline && said && !lower.includes(said.toLowerCase()) && !said.toLowerCase().startsWith(lower);
+  const own = r.kind === 'docs' || r.kind === 'records';
   return (
-    <li className="sr">
-      <span className="sr-mk">
-        <HitMark m={r.mark} />
-      </span>
+    <li className={own ? 'sr own' : 'sr'}>
+      {own ? (
+        <OwnPicture r={r} />
+      ) : (
+        <span className="sr-mk">
+          <HitMark m={r.mark} />
+        </span>
+      )}
       <div className="sr-b">
         <div className="sr-t">
           {r.key ? (
@@ -50,12 +80,13 @@ function Hit({ r }: { readonly r: SearchRow }) {
         ) : null}
         {r.where ? (
           <span className="sr-where">
+            {r.line ? <span>{r.line}</span> : null}
             {r.space ? <SpaceTile slug={r.space} name={r.where} /> : null}
             {r.where}
           </span>
         ) : null}
       </div>
-      <span className="sr-kind hide-s">{KIND_ONE[r.kind]}</span>
+      <span className="sr-kind hide-s">{r.on ? <Time at={r.on}>{shortDay(r.on.length > 10 ? dayOf(r.on) : r.on)}</Time> : KIND_ONE[r.kind]}</span>
     </li>
   );
 }
@@ -93,6 +124,8 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
       </div>
     );
   const narrowed = m.only !== undefined || m.space !== undefined;
+  // The reader's own files sit in no space and are none of these kinds, so they show while nothing narrows the search.
+  const files = Boolean(m.files) && !narrowed;
   return (
     <div className="searchpage">
       {box}
@@ -102,6 +135,7 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
         {m.spaces.length > 1 || m.space ? <MenuButton label="Space" ariaLabel="Space" align="right" items={[{ label: 'Every space', href: searchHref(m, { space: null }), checked: !m.space }, ...m.spaces.map((s) => ({ label: s.name, href: searchHref(m, { space: s.slug }), checked: m.space === s.slug }))]} /> : null}
       </div>
       <p className="shint">Best matches first.</p>
+      {files && shown.length ? <h2 className="lgrp-h sgrp">In Vantage</h2> : null}
       {shown.length ? (
         <ol className="srs">
           {shown.map((r) => (
@@ -126,6 +160,14 @@ export function SearchView({ view: m }: { readonly view: ViewOf<'search'> }) {
           </p>
         </div>
       )}
+      {files ? (
+        <section className="lgrp" aria-labelledby="sr-files">
+          <h2 className="lgrp-h" id="sr-files">
+            Your files
+          </h2>
+          <Results q={m.q} />
+        </section>
+      ) : null}
     </div>
   );
 }

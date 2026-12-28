@@ -23,6 +23,8 @@ export interface HtmlSlide {
   readonly width: number;
   readonly height: number;
   readonly scale: number;
+  /** Print it as a PDF, on the paper its own styles name, in place of a picture. */
+  readonly print?: boolean;
 }
 
 /** How long one draw may take before its Chromium is killed, from when its page is ready. */

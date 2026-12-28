@@ -251,7 +251,7 @@ export class SlideBrowser {
   }
 
   /**
-   * Draws one slide to a PNG. `signal` ends it early: its callers left.
+   * Draws one slide to a PNG, or prints a page to a PDF. `signal` ends it early: its callers left.
    * A browser draws one slide at a time, its warm draw too: two pictures
    * asked of one browser at once can wait on each other's frame for good.
    */
@@ -300,7 +300,8 @@ export class SlideBrowser {
       // Its faces in, and one frame painted with them. This is the renderer's own call; the slide's policy still stops any script of its own.
       await within(b.send('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => r(true))))', awaitPromise: true }, sessionId), stop);
       lap('painted');
-      const { data } = (await within(b.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }, sessionId), stop)) as { data: string };
+      const taking = slide.print ? b.send('Page.printToPDF', { printBackground: true, preferCSSPageSize: true }, sessionId) : b.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }, sessionId);
+      const { data } = (await within(taking, stop)) as { data: string };
       lap('taken');
       this.log('renderer.drew', { scale: slide.scale, ...laps });
       return new Uint8Array(Buffer.from(data, 'base64'));

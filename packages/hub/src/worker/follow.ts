@@ -23,7 +23,11 @@
  * - the questions a rule takes off an Inbox settle for what the feed
  *   moved, and once a day for everything (ask-settle.ts);
  * - the copy of what the Health room shows is worked out again when one
- *   is wanted and as each comes due (load/kept.ts).
+ *   is wanted and as each comes due (load/kept.ts);
+ * - what waits on a person's file store is done as each asks for it: an
+ *   Undo, a file another tool saved, a deck's copy (files/acts.ts);
+ * - people's file names are read again as each list comes due, apart from
+ *   those, so a long first reading holds no Undo up (files/refresh.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Logger } from '../log.ts';
@@ -41,6 +45,8 @@ import { settleAsks, settledText, settleMoved, type Settled } from '../tracking/
 import { loadCopyDue, refreshLoadCopies } from '../load/kept.ts';
 import { factsPass } from '../tracking/item-facts.ts';
 import { cellsPass } from '../program/cells.ts';
+import { ACTS_MS, fileActs, fileActsDue } from '../files/acts.ts';
+import { LISTS_MS, listsDue, refreshLists } from '../files/refresh.ts';
 import { Pass, type Clock } from './rest.ts';
 
 /** The slow safety passes: the most a lost notice costs each pass. */
@@ -51,6 +57,7 @@ const BUILD_SAFETY_MS = 5 * 60_000;
 const COPY_SAFETY_MS = 5 * 60_000;
 const SCORE_SAFETY_MS = 6 * 3_600_000;
 const HEALTH_SAFETY_MS = 5 * 60_000;
+const FILES_SAFETY_MS = 5 * 60_000;
 /** The least time between two passes over the Health room's copies. */
 const HEALTH_GAP_MS = 1_000;
 /** The least time between two passes over the questions the feed moved. */
@@ -177,7 +184,22 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     // It kept some: it looks again, and a pass that keeps none reads when the next is due.
     run: () => named('load copies', async () => ((await refreshLoadCopies(ctx)) ? clock.now() : after(await loadCopyDue(ctx)))),
   });
-  const passes = [fold, facts, cells, build, copy, score, asks, health];
+  const acts = new Pass({
+    clock,
+    gapMs: ACTS_MS,
+    safetyMs: FILES_SAFETY_MS,
+    failed: failed('files.acts.pass_failed'),
+    // It acted for someone: it looks again at once.
+    run: () => named('file acts', async () => ((await fileActs(ctx)) ? clock.now() : after(await fileActsDue(ctx)))),
+  });
+  const lists = new Pass({
+    clock,
+    gapMs: LISTS_MS,
+    safetyMs: FILES_SAFETY_MS,
+    failed: failed('files.lists.pass_failed'),
+    run: () => named('file lists', async () => (await refreshLists(ctx), after(await listsDue(ctx)))),
+  });
+  const passes = [fold, facts, cells, build, copy, score, asks, health, acts, lists];
 
   return {
     start: () => passes.forEach((p) => p.start()),
@@ -194,6 +216,10 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
       } else if (what === 'copy') copy.wake();
       else if (what === 'score') score.wake();
       else if (what === 'health') health.wake();
+      else if (what === 'drive') {
+        acts.wake();
+        lists.wake();
+      }
     },
     all: () => {
       marksAsked = true;

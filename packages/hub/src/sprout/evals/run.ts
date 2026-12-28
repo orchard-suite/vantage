@@ -24,7 +24,10 @@ import { SPROUT_API, type Answer, type ConversationEvent, type ConversationSumma
 import { credentialEnv, processEnv } from '../credential.ts';
 import { ESTATE, personaLayer, saveLayer } from '../layers.ts';
 import { DEFAULT_PERSONA } from '../personas.ts';
-import { catalogOf, RUNTIME_ENV } from '../shared-runtime.ts';
+import { catalogOf, RUNTIME_ENV, type ListedTemplate } from '../shared-runtime.ts';
+import { fakeStore, STORE_GATE, type FakeStore } from '../../files/fake-store.ts';
+import { setSwitch } from '../../live/switches.ts';
+import { putSecret } from '../../secrets.ts';
 import { eventsAfter } from '../store.ts';
 import { budgetOf, countGrade, judgeText, MACHINERY, scoreOf, transcriptOf, type Caller, type CaseHub, type SproutCase, type Verdict } from './case.ts';
 import { CASES } from './cases/index.ts';
@@ -140,13 +143,38 @@ export interface RunOptions {
   readonly model?: string | undefined;
 }
 
+const STORE_SECRET = 'file-gate';
+const FILE_TOOLS: ListedTemplate = { key: 'files', title: 'Files', personal: true };
+/** The runtime's settings of a hub whose people have a file store: the gate its tools answer at, over what `RUNTIME_ENV` names. */
+const STORE_ENV = { JOB_RUNNER: JSON.stringify({ ...(JSON.parse(RUNTIME_ENV['JOB_RUNNER']!) as object), token: STORE_SECRET, gate: STORE_GATE }) };
+
+/** The hub's fetch with the person's file store beside it; `rest` answers every other call. */
+const withStore = (store: FakeStore, rest: typeof fetch): typeof fetch =>
+  Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return (await store.answer({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers)), body: typeof init?.body === 'string' ? init.body : undefined, raw: init?.body, signal: init?.signal })) ?? (await rest(input, init));
+    },
+    { preconnect: () => undefined },
+  );
+
 /** One run of one case, on a hub in memory of its own. */
 export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> {
-  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: catalogOf(c.templates) })), loose: true as const }));
+  const files = c.files ? fakeStore() : undefined;
+  if (files) {
+    files.drive.clear();
+    c.files!(files);
+  }
+  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV, ...(files ? STORE_ENV : {}) }, fetch: files ? withStore(files, catalogOf([...(c.templates ?? []), FILE_TOOLS])) : catalogOf(c.templates) })), loose: true as const }));
   const hub = caseHub(ctx);
   try {
     // The runtime's own agent is a Platform admin's, who turns the shared host on before the case is seeded.
-    await served.share((await hub.as('graft', { admin: true })).principal);
+    const graft = (await hub.as('graft', { admin: true })).principal;
+    await served.share(graft);
+    if (files) {
+      await putSecret(ctx.db, ctx.config.SECRETS_KEY, graft.orgId, STORE_SECRET, 'gate-token');
+      await setSwitch(ctx, graft, FILE_TOOLS.key, { on: true, version: 1 });
+    }
     const ada = await hub.as('ada', { admin: c.admin ?? false });
     if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
     if (c.persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona, null);
@@ -158,7 +186,7 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     for (const g of c.graders) {
       if (g.type === 'calls' || g.type === 'held' || g.type === 'answers' || g.type === 'late') verdicts.push(countGrade(g, transcript));
       else if (g.type === 'check') {
-        const r = await g.check(hub, ada);
+        const r = await g.check(hub, ada, files);
         verdicts.push({ name: g.name, pass: r === true, why: r === true ? 'held' : r });
       } else {
         const { usd, ...verdict } = await judge(ctx, g.rubric, judgeText(c, transcript));
