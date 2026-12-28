@@ -268,7 +268,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const chartable = !!f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked;
     const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-    const [tl, files, body, working] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author')]);
+    const [tl, files, body, working, locked] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f)]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
@@ -339,7 +339,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       agents: working,
       start: await startOffer(ctx, p, f),
       builds: buildsFor(p, f) || undefined,
-      locked: await itemLock(ctx, p, f),
+      locked,
       ...(startsWork(f) ? { code: true as const } : {}),
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,
