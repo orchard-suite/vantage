@@ -160,6 +160,8 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   // A running plan stays open while it runs: work that joins it starts (VAN-3211).
   if (!open.length && group.carries) return { ...none, log: news, parts, speaks: news.length > 0, drop: [...drop.values()], done: false };
   if (!open.length && drop.size) return { ...none, log: news, parts, speaks: false, drop: [...drop.values()], done: false };
+  // Work that was done before this pass was told then: proof that reaches a done item later is no news.
+  if (!open.length && !news.length) return { ...none, log: news, parts, speaks: false, drop: [], done: true };
   if (!open.length) {
     say('shipped', group.within ? `Every item of ${group.within} is done.` : 'Every item you started is done.');
     return { ...none, log: news, parts, speaks: true, drop: [], done: true };
