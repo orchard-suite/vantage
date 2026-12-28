@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.27.0](https://github.com/orchard-suite/vantage/compare/v11.26.0...v11.27.0) (2026-12-28)
+
+### Features
+
+* **vantage:** add a right to start builders ([689cde7](https://github.com/orchard-suite/vantage/commit/689cde7a82da4661a915ad1c98ce32fa0a1fe630))
+* **vantage:** say ask to start on every row ([30b72f7](https://github.com/orchard-suite/vantage/commit/30b72f70a45e760e82d317409ec5d4f5f800dc24))
+
+### Bug Fixes
+
+* **vantage:** say a start waits for a yes, not stopped ([5c68f17](https://github.com/orchard-suite/vantage/commit/5c68f17b079d80c8d6e9df814129fa440aca6eef))
+* **vantage:** show the email box on the invite form ([5df3424](https://github.com/orchard-suite/vantage/commit/5df3424fd3a986212ebf7e64e26918c84bf60437))
+* **vantage:** offer the limit to who may set it ([2bcc22b](https://github.com/orchard-suite/vantage/commit/2bcc22ba67146fbe8fb786a36b3c3733c0eea025))
+* **vantage:** show an owner as one who starts ([3385622](https://github.com/orchard-suite/vantage/commit/3385622df83acb1ece1cd13810f06546c922f691))
+* **vantage:** count a resting hub over a whole cycle ([5d213f2](https://github.com/orchard-suite/vantage/commit/5d213f2616dcc82277cff264d28b2eb6958d696d))
+* **vantage:** ask who may start just once a page ([9ee347a](https://github.com/orchard-suite/vantage/commit/9ee347a4db19d3b53e7c311fd7675ec08703dc89))
+
 ## [11.26.0](https://github.com/orchard-suite/vantage/compare/v11.25.0...v11.26.0) (2026-12-28)
 
 ### Features
