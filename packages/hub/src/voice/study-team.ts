@@ -11,7 +11,7 @@ import type { Attachment } from '../documents/assets.ts';
 import { readPage } from '../documents/pages.ts';
 import { listDocuments, versionsById, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
-import { askVoice, learnedOf, TEAM_SYSTEM } from './ask.ts';
+import { askVoice, FIRST_DRAFT, learnedOf, TEAM_SYSTEM } from './ask.ts';
 import { isBlankTeam, KINDS, sectionText, withSection, type PageKind, type TeamVoice } from './model.ts';
 import { count } from './sorting.ts';
 import { addVersion, liveVoice, type Owner } from './store.ts';
@@ -93,8 +93,10 @@ export async function studyTeam(ctx: AppContext, p: Principal, ws: AccessibleWor
     refused.length ? `<refused>\n${JSON.stringify(refused)}\n</refused>` : '',
     ...pages.map((x, i) => { const k = kindOf(x.doc, x.path); return `<page id="p${i + 1}"${k ? ` kind="${k}"` : ''}>\n${x.text.slice(0, PAGE_SHOWN)}\n</page>`; }),
     ...edits.map((x, i) => `<edits id="e${i + 1}">\n${x.text}\n</edits>`),
+    isBlankTeam(v) ? FIRST_DRAFT : '',
   ].filter(Boolean).join('\n\n');
   const learned = learnedOf(await askVoice(ctx, ask, p, TEAM_SYSTEM, prompt), v, sections, new Set(sent.keys()), SEEN_LEAST);
+  if (isBlankTeam(v) && !learned.changes.length) throw new CannotRead('These pages do not sound alike enough yet to draft a voice from. Write a line or two of your own, then try again.');
   const found = { mail: 0, chat: 0, groups: [], pages: pages.length, edits: edits.length };
   if (isBlankTeam(v) && learned.changes.length) {
     const draft = learned.changes.reduce<TeamVoice>((x, c) => (c.before ? x : (withSection(x, c.section, [sectionText(x, c.section), `- ${c.after.replace(/^- /, '')}`].filter(Boolean).join('\n')) as TeamVoice)), v);

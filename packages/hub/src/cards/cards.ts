@@ -110,7 +110,7 @@ export async function undoCard(ctx: AppContext, p: Principal, id: string, versio
 
 /** The lines a change to a card adds and takes away, as agents read them. */
 export function changed(card: CardSpec, before: Answers | undefined, after: Answers | undefined, form: Form): { readonly added: readonly string[]; readonly removed: readonly string[] } {
-  const lines = (a: Answers | undefined): string[] => cardText(card, a, form).split('\n').slice(1).map((l) => l.replace(/^- /, ''));
+  const lines = (a: Answers | undefined): string[] => cardText(card, a, form).split('\n').slice(1).map((l) => l.replace(/^\s*- /, ''));
   const [was, now] = [lines(before), lines(after)];
   return { added: now.filter((l) => !was.includes(l)), removed: was.filter((l) => !now.includes(l)) };
 }

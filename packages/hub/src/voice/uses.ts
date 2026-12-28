@@ -110,7 +110,7 @@ export async function changeOn(ctx: AppContext, p: Principal, o: ActOwner, act: 
         const c = chooseGroup(voice, readers);
         if (c.group.id === to || !c.decider) break;
         moved.push(c.decider.name ?? c.decider.address);
-        voice = placePerson(voice, { name: c.decider.name ?? c.decider.address, ...(c.decider.address.includes('@') ? { email: c.decider.address } : {}) }, to);
+        voice = placePerson(voice, { name: c.decider.name ?? c.decider.address, ...(c.decider.address.includes('@') ? { email: c.decider.address } : {}) }, to, c.decider.also);
       }
       return voice;
     });

@@ -13,7 +13,7 @@ import { tell } from '../templates/fixture.ts';
 import { cardsThing, writeCards } from '../cards/text.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
 import { bringIn } from './bring.ts';
-import { chooseGroup, PERSON_START, type PersonVoice } from './model.ts';
+import { chooseGroup, PERSON_START, placePerson, type PersonVoice } from './model.ts';
 import { askStudy, studyOf } from './study.ts';
 import { workStudy } from './study-run.ts';
 import { personVoice, type Owner } from './store.ts';
@@ -147,7 +147,7 @@ function mailbox(f: Awaited<ReturnType<typeof floor>>, now: Date) {
       const list = from ? mails.filter((m) => m.sentDateTime >= from && m.sentDateTime < to!) : [...mails].reverse();
       return answer({ value: list.slice(0, Number(query['$top'])) });
     }
-    if (path === '/v1.0/users') return answer({ value: [{ mail: 'dee@example.com', jobTitle: 'Vice President, Stores' }] });
+    if (path === '/v1.0/users') return answer({ value: [{ mail: 'dee.lane@example.com', userPrincipalName: 'dee@example.com', jobTitle: 'Vice President, Stores', proxyAddresses: ['SMTP:dee.lane@example.com', 'smtp:dee@example.com'] }] });
     if (path === '/v1.0/me') return answer({ id: 'ada-id', mail: 'ada@example.com' });
     return answer({ value: [] });
   };
@@ -232,6 +232,10 @@ test('a message goes in the most careful voice of the people on it, and a person
   expect(group({ address: 'cy@example.com', title: 'Vice President' })).toBe('peers');
   expect(group({ address: 'cy@example.com' }, { address: 'dee@example.com', title: 'VP, Stores', copied: true })).toBe('leaders');
   expect(group({ address: 'cy@example.com' }, { address: 'eve@example.com', title: 'Store manager' })).toBe('everyone');
+  // Mail to the other of a person's two addresses reaches the same person, and moving them moves both.
+  const other = { address: 'cy.moss@example.com', also: ['cy.moss@example.com', 'cy@example.com'] };
+  expect(group(other)).toBe('peers');
+  expect(placePerson(v, { name: 'Cy', email: other.address }, 'leaders', other.also).groups.map((g) => g.people.length)).toEqual([0, 1, 0]);
 });
 
 test('a voice sent back with a heading it does not have is refused, not lost', () => {
