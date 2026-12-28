@@ -107,7 +107,8 @@ export function gateCard(tool: Pick<GateTool, 'id' | 'description'>, args: Args)
   const said = tool.description?.trim().replace(/\s*Each act of it waits for the person's own Send\.$/, '') || tool.id;
   const rpc = toolsCall(args['body']);
   // An MCP server's act shows as the tool it calls and what it hands it, never as the JSON-RPC that carries them.
-  if (rpc) return card(said, peopleIn(rpc.arguments), [`${rpc.name}:`, ...outline(rpc.arguments, 1)]);
+  // Its words past the first sentence tell an agent how to call it, and the person nothing of what goes.
+  if (rpc) return card(said.split(/(?<=[.!?])\s/)[0]!, peopleIn(rpc.arguments), [`${rpc.name}:`, ...outline(rpc.arguments, 1)]);
   const { method, path, query, body, ...rest } = args;
   const call = typeof path === 'string' ? [`${typeof method === 'string' ? method.toUpperCase() : 'GET'} ${path}`] : [];
   const parts = [...(query !== undefined ? [['query:', query] as const] : []), ...(body !== undefined ? [['', body] as const] : []), ...(Object.keys(rest).length ? [['', rest] as const] : [])];
@@ -115,7 +116,7 @@ export function gateCard(tool: Pick<GateTool, 'id' | 'description'>, args: Args)
 }
 
 /** The tool a JSON-RPC tools/call names and the arguments it hands it, or nothing for any other body. */
-function toolsCall(body: unknown): { readonly name: string; readonly arguments: unknown } | undefined {
+export function toolsCall(body: unknown): { readonly name: string; readonly arguments: unknown } | undefined {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined;
   const b = body as Record<string, unknown>;
   const params = b['params'];
