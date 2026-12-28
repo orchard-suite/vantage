@@ -22,7 +22,7 @@ export interface Quiet {
 /** Starts taking the places, so the wait passes while the run's hub starts. */
 export function quiet(log: (line: string) => void): Quiet {
   const size = availableParallelism();
-  const slots = new Slots(join(homedir(), '.cache', 'vantage', 'test-slots'), size, { onWait: () => log('quiet: test runs are at work on this machine; their places are taken as they end') });
+  const slots = new Slots(join(homedir(), '.cache', 'vantage', 'test-slots'), size, { whole: true, onWait: () => log('quiet: test runs are at work on this machine; their places are taken as they end') });
   let held = 0;
   const all = Promise.all(Array.from({ length: size }, () => slots.take().then(() => held++)));
   const ready = Promise.race([all, Bun.sleep(WAIT_MS)]).then(() => log(held === size ? 'quiet: no test runs beside this run' : `quiet: ${size - held} of ${size} test processes still run beside this run`));

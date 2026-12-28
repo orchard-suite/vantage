@@ -14,14 +14,16 @@
  * A free slot goes to the waiting run that holds the fewest, so a run of one
  * file starts beside a run of the whole suite and never behind it. A waiting
  * run says so with a ticket, a file beside the slots that names when it began
- * to wait and its process id, and touches it each time it looks.
+ * to wait and its process id, and touches it each time it looks. One that
+ * must have the machine to itself for a moment (the speed bench) says that in
+ * its ticket, and every slot that frees goes to it until it holds them all.
  */
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** A ticket nobody touched this long is left by a run that stopped looking. */
 const TICKET_STALE_MS = 30_000;
-const TICKET = /^wait-(\d+)-(\d+)-[0-9a-f-]+$/;
+const TICKET = /^(wait|whole)-(\d+)-(\d+)-[0-9a-f-]+$/;
 
 /** A run that waits for a slot. */
 export interface Waiting {
@@ -31,12 +33,14 @@ export interface Waiting {
   readonly run: string;
   /** When it began to wait. */
   readonly since: number;
+  /** It waits for every slot, and goes before a run that waits for one. */
+  readonly whole: boolean;
 }
 
-/** The waiting run the next free slot goes to: the one that holds the fewest slots, then the one that has waited longest. */
+/** The waiting run the next free slot goes to: one that waits for them all, then the one that holds the fewest slots, then the one that has waited longest. */
 export function nextUp(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting | undefined {
   const has = (w: Waiting): number => held.get(w.run) ?? 0;
-  return [...waiting].sort((a, b) => has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket))[0];
+  return [...waiting].sort((a, b) => Number(b.whole) - Number(a.whole) || has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket))[0];
 }
 
 export interface SlotOptions {
@@ -44,6 +48,8 @@ export interface SlotOptions {
   readonly staleMs?: number;
   /** How often a waiting run looks for a free slot. */
   readonly pollMs?: number;
+  /** This run takes every slot, for work that must have the machine to itself; it goes before runs that wait for one. */
+  readonly whole?: boolean;
   /** Called once, the first time this pool has to wait. */
   readonly onWait?: () => void;
 }
@@ -52,6 +58,7 @@ export class Slots {
   private readonly held = new Set<number>();
   private readonly staleMs: number;
   private readonly pollMs: number;
+  private readonly whole: boolean;
   private readonly onWait: (() => void) | undefined;
   private readonly beat: ReturnType<typeof setInterval> | undefined;
   private readonly queue: ((slot: number) => void)[] = [];
@@ -66,6 +73,7 @@ export class Slots {
   ) {
     this.staleMs = options.staleMs ?? 60_000;
     this.pollMs = options.pollMs ?? 50;
+    this.whole = options.whole ?? false;
     this.onWait = options.onWait;
     mkdirSync(dir, { recursive: true });
     this.beat = Number.isFinite(this.staleMs) ? setInterval(() => this.touch(), this.staleMs / 4) : undefined;
@@ -115,7 +123,7 @@ export class Slots {
 
   /** Claims a free slot when it is this run's turn. */
   private turn(): number | undefined {
-    this.ticket ??= `wait-${Date.now()}-${process.pid}-${crypto.randomUUID()}`;
+    this.ticket ??= `${this.whole ? 'whole' : 'wait'}-${Date.now()}-${process.pid}-${crypto.randomUUID()}`;
     const mine = join(this.dir, this.ticket);
     const now = new Date();
     try {
@@ -137,11 +145,11 @@ export class Slots {
   private waiting(): Waiting[] {
     const out: Waiting[] = [];
     for (const ticket of readdirSync(this.dir)) {
-      const [, since, run] = TICKET.exec(ticket) ?? [];
+      const [, kind, since, run] = TICKET.exec(ticket) ?? [];
       if (since === undefined || run === undefined) continue;
       const path = join(this.dir, ticket);
       try {
-        if (alive(Number(run)) && Date.now() - statSync(path).mtimeMs <= TICKET_STALE_MS) out.push({ ticket, run, since: Number(since) });
+        if (alive(Number(run)) && Date.now() - statSync(path).mtimeMs <= TICKET_STALE_MS) out.push({ ticket, run, since: Number(since), whole: kind === 'whole' });
         else rmSync(path, { force: true });
       } catch {
         // Its run took it away between the listing and the look.

@@ -526,7 +526,7 @@ async function main(): Promise<number> {
       console.log(JSON.stringify({ value: Math.max(...pages.map((p) => p.p95)), over: pages.filter((p) => p.p95 > p.budget.p99 || p.error).length }));
       return 0;
     }
-    const result = await runBench(hub, server, kept.manifest, {
+    const result = await Promise.race([hub.fell, runBench(hub, server, kept.manifest, {
       levels,
       seconds: Number(opt('seconds', '40')),
       only: args.includes('--only') ? opt('only', '').split(',') : undefined,
@@ -546,7 +546,7 @@ async function main(): Promise<number> {
         bench: { 'the bench': process.pid, ...(relay.pid === undefined ? {} : { 'its relay': relay.pid }), 'its stand-in': standIn.pid },
       },
       log,
-    });
+    })]);
     // What the stand-in served: each Timeline's calls to mail and calendar, the waits it drew, and the catalog push's calls.
     const seen = (await (await fetch(`${outside}/stats`)).json()) as { sessions: number; callsPerSession: { p50: number; p95: number; max: number }; waits: { n: number; p50: number; p95: number; p99: number; max: number }; catalog: number };
     log(`the stand-in: ${seen.sessions} Timeline reads at ${seen.callsPerSession.p50} calls each (p95 ${seen.callsPerSession.p95}), waits p50/p95/p99 ${seen.waits.p50}/${seen.waits.p95}/${seen.waits.p99} ms, ${seen.catalog} catalog push calls`);

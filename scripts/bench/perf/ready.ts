@@ -12,18 +12,18 @@ import type { BenchHub } from '../hub-process.ts';
 import type { Manifest } from './manifest.ts';
 import type { Subject } from './surfaces.ts';
 
-/** Times setup asks again when the hub says it is busy, and the wait between: the answer says to try again in a few seconds. */
+/** Times setup asks again when the hub is too busy to answer, and the wait between: the answer says to try again in a few seconds. */
 const BUSY_TRIES = 24;
 const BUSY_MS = 5_000;
 
-/** Calls the hub's API as a person, for setup. */
+/** Calls the hub's API as a person, for setup. A call keeps its key each time it is asked again, so a hub that did the work before it lost the answer does it once. */
 export async function as<T>(hub: string, email: string, method: string, path: string, body?: unknown): Promise<T> {
   const key = crypto.randomUUID();
   for (let i = 1; ; i++) {
     const res = await fetch(`${hub}/api/v1${path}`, { method, headers: { 'x-forwarded-user': email, 'x-forwarded-email': email, origin: hub, 'content-type': 'application/json', 'idempotency-key': key }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const text = await res.text();
     if (res.ok) return JSON.parse(text) as T;
-    if (res.status !== 503 || i === BUSY_TRIES) throw new Error(`${email} ${method} ${path}: ${res.status} ${text.slice(0, 200)}`);
+    if (res.status < 500 || i === BUSY_TRIES) throw new Error(`${email} ${method} ${path}: ${res.status} ${text.slice(0, 200)}`);
     await Bun.sleep(BUSY_MS);
   }
 }

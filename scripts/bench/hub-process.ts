@@ -46,6 +46,8 @@ export interface BenchHub {
   readonly logs: string;
   /** Its processes by name (web, web-2, worker), for a bench that reads what each uses. */
   readonly pids: Readonly<Record<string, number>>;
+  /** Never resolves; rejects when one of its processes ends before the bench ends it, with the last it logged. */
+  readonly fell: Promise<never>;
   /** Stops the worker and the web, and returns the histograms the worker flushed on its way out. */
   stop(): Promise<Map<string, Histogram>>;
   /** Ends both processes at once, for a bench that exits early. */
@@ -127,14 +129,25 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
     await admin.close();
     throw err;
   }
+  const processes = [...webs.map((p, i) => [i ? `web-${i + 1}` : 'web', p] as const), ['worker', worker] as const];
+  let ending = false;
+  const fell = new Promise<never>((_, reject) => {
+    for (const [name, p] of processes) void p.exited.then((code) => {
+      if (!ending) reject(new Error(`the hub's ${name} process ended by itself with ${p.signalCode ?? code}:\n${tail(join(dir, `${name}.log`))}`));
+    });
+  });
+  // A bench that never waits on this still hears of it from its own failed calls.
+  fell.catch(() => undefined);
   return {
+    fell,
     url,
     urls,
     databaseUrl,
     env: base,
     logs: dir,
-    pids: Object.fromEntries([...webs.map((p, i) => [i ? `web-${i + 1}` : 'web', p.pid]), ['worker', worker.pid]]),
+    pids: Object.fromEntries(processes.map(([name, p]) => [name, p.pid])),
     async stop() {
+      ending = true;
       worker.kill('SIGTERM');
       await worker.exited;
       for (const web of webs) web.kill('SIGTERM');
@@ -145,6 +158,7 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
       return histograms;
     },
     kill() {
+      ending = true;
       worker.kill('SIGKILL');
       for (const web of webs) web.kill('SIGKILL');
     },
