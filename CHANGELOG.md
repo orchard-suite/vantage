@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.33.2](https://github.com/orchard-suite/vantage/compare/v11.33.1...v11.33.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** never call a tried key a helper's run ([aaa7641](https://github.com/orchard-suite/vantage/commit/aaa764195baacfb7cf14895f0eadb20714acc0c4))
+
 ## [11.33.1](https://github.com/orchard-suite/vantage/compare/v11.33.0...v11.33.1) (2026-12-28)
 
 ### Bug Fixes
