@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.27.1](https://github.com/orchard-suite/vantage/compare/v11.27.0...v11.27.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** open the next Inbox card at once ([ad0f307](https://github.com/orchard-suite/vantage/commit/ad0f3075b886098c6082158556c9da442cd61cf9))
+* **vantage:** press the answer box's own button ([ed64d8d](https://github.com/orchard-suite/vantage/commit/ed64d8dffeabca0c58feea91f7d6d6881e1f4cc7))
+
 ## [11.27.0](https://github.com/orchard-suite/vantage/compare/v11.26.0...v11.27.0) (2026-12-28)
 
 ### Features
