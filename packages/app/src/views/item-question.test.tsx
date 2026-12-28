@@ -16,7 +16,7 @@ describe('ItemQuestion', () => {
     const box = (): HTMLTextAreaElement => container.querySelector<HTMLTextAreaElement>('.iq-box textarea')!;
     for (const value of ['s', 'sk', 'ski', 'skip']) fireEvent.change(box(), { target: { value } });
     expect(box().value).toBe('skip');
-    expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(false);
+    expect(container.querySelector<HTMLButtonElement>('.iq-box .btn.primary')!.disabled).toBe(false);
   });
 
   test('on an approval, words alone decide nothing: Send waits for a choice', () => {
@@ -25,7 +25,7 @@ describe('ItemQuestion', () => {
     const box = container.querySelector<HTMLTextAreaElement>('.iq-box textarea')!;
     expect(box.placeholder).toBe('A note to go with your choice');
     fireEvent.change(box, { target: { value: 'Looks right.' } });
-    expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>('.iq-box .btn.primary')!.disabled).toBe(true);
     // Each choice says what picking it starts, since the two differ.
     expect(container.textContent).toContain('SW-1 goes to Ready. An agent starts on it.');
   });
@@ -62,7 +62,7 @@ describe('ItemQuestion', () => {
     const open: AskCard = { ...card, ways: { explain: '/api/v1/cards/SW-1/explain', back: '/api/v1/cards/SW-1/back', item: 'SW-1' }, then: 'Your answer goes to the agent working on SW-1.' };
     const { container } = drawIn(<ItemQuestion card={open} />);
     // Answer: the box says it is the answer, beside Send.
-    expect(container.querySelector('.iq-foot')!.textContent).toContain('This box is your answer. Your answer goes to the agent working on SW-1.');
+    expect(container.querySelector('.iq-foot')!.textContent).toContain('This box is your answer. A picture alone is enough. Your answer goes to the agent working on SW-1.');
     // Explain and Something else sit under it, and neither is the answer.
     const out = [...container.querySelectorAll<HTMLButtonElement>('.iq-out button')];
     expect(out.map((b) => b.textContent)).toEqual(['Explain', 'Something else']);

@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { QuestionField } from '../../../mcp/src/ask-fields.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 
@@ -18,21 +19,24 @@ export function FieldsQuestion({ card, fields, onDone }: { readonly card: AskCar
   const w = useWrite();
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [words, setWords] = useState('');
+  const pics = usePictures('An answer');
+  const shown = pics.all.length ? { pictures: pics.all } : {};
+  const busy = w.busy || pics.adding > 0;
   const sendLabel = card.choices[0]?.label ?? 'Send';
   const missing = fields.some((f) => !f.optional && !(values[f.name] ?? '').trim());
   const after = (said: string) => (onDone ? () => onDone(`${said}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined);
   const send = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     if (missing) return;
-    void w.run('POST', card.api, { ...(card.id ? { question: card.id } : {}), option: sendLabel, values, ...(words.trim() ? { text: words.trim() } : {}) }, after('Sent. The agent writes them where they belong.'));
+    void w.run('POST', card.api, { ...(card.id ? { question: card.id } : {}), option: sendLabel, values, ...(words.trim() ? { text: words.trim() } : {}), ...shown }, after('Sent. The agent writes them where they belong.'));
   };
   const cannot = (): void => {
-    if (!words.trim()) return;
-    void w.run('POST', card.api, { ...(card.id ? { question: card.id } : {}), text: words.trim() }, after('Sent why you cannot.'));
+    if (!words.trim() && !pics.all.length) return;
+    void w.run('POST', card.api, { ...(card.id ? { question: card.id } : {}), text: words.trim() || 'I cannot give these. The picture shows why.', ...shown }, after('Sent why you cannot.'));
   };
   const set = (name: string, v: string): void => setValues((old) => ({ ...old, [name]: v }));
   return (
-    <div className="iq">
+    <div className={`iq ${pics.over}`} {...pics.target}>
       <div className="iq-head">
         <h2 className="iq-h">{card.header}</h2>
         {card.before ? (
@@ -63,14 +67,16 @@ export function FieldsQuestion({ card, fields, onDone }: { readonly card: AskCar
             )}
           </label>
         ))}
-        <textarea className="field" rows={1} maxLength={4000} aria-label="A note, or why you cannot" placeholder="A note, or why you cannot" value={words} onChange={(e) => setWords(e.currentTarget.value)} />
+        <textarea className="field" rows={1} maxLength={4000} aria-label="A note or a pasted picture, or why you cannot" placeholder="A note or a pasted picture, or why you cannot" value={words} onChange={(e) => setWords(e.currentTarget.value)} />
+        <PictureRow pics={pics} on="this answer" />
         <div className="iq-foot">
           <span className="iq-said">Sending is your yes. The agent writes these values itself; you do nothing more.</span>
           <span className="iq-acts">
-            <button type="button" className="btn sm" disabled={w.busy || !words.trim()} onClick={cannot}>
+            <PictureButton pics={pics} />
+            <button type="button" className="btn sm" disabled={busy || (!words.trim() && !pics.all.length)} onClick={cannot}>
               I cannot
             </button>
-            <button className="btn primary sm" disabled={w.busy || missing}>
+            <button className="btn primary sm" disabled={busy || missing}>
               {sendLabel}
             </button>
           </span>

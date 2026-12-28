@@ -16,11 +16,13 @@ import { goPass } from './go-check.ts';
 import { link } from './link-write.ts';
 import { listsFor } from './projects.ts';
 import { startAnswer, startItem } from './start.ts';
+import { answerPass } from './answer-go.ts';
+import { answerQuestion, ask } from './questions.ts';
 import { startingOf } from './starting.ts';
 import { nextUp } from '../floor/next.ts';
 import { append, HUB, stateById } from './store.ts';
 import { claim } from './work.ts';
-import { move, note, put } from './write.ts';
+import { move, note, put, release } from './write.ts';
 
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
 
@@ -217,5 +219,30 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect(await refusal(put(ctx, w.p, { item: w.one, title: 'Cache the prices' }, 'k8'))).toBe('not refused');
     await w.pass();
     expect((await w.chats(w.two)).length).toBe(1);
+  });
+
+  test('an answer whose session is gone starts one builder, which reads the answer first, and never a second; one whose session may still wake starts none', async () => {
+    const w = await pressed();
+    const { ctx } = w.t;
+    // A task is its person's own work, so an answer starts only work a builder takes.
+    expect((await w.t.json(`/api/v1/workspaces/${w.own.slug}/documents`, { method: 'POST', headers: w.as, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }) })).status).toBe(201);
+    const one = (await put(ctx, w.p, { kind: 'SW', title: 'Cache the orders', owner: 'me' }, 'g4')).key;
+    await claim(ctx, w.session, one, undefined, 'c1');
+    await ask(ctx, w.session, one, 'Should the cache live a week?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
+    await release(ctx, w.session, one, undefined, 'r1');
+    await answerQuestion(ctx, w.p, one, { text: 'A week, never more.' }, 'ans1');
+    const run = async () => [await answerPass(ctx), await createWorker(ctx).drain().then(() => w.pass()).then(() => w.chats(one)).then((c) => c.length)];
+    // The session that asked is on the line: the answer is its own to read.
+    expect(await run()).toEqual([0, 0]);
+    await ctx.db.query("update runs set seen_at = now() - interval '1 hour', last_at = now() - interval '1 hour'");
+    await ctx.db.query('update item_rows set resume_until = null, waiter = null where key = $1', [one]);
+    expect(await run()).toEqual([1, 1]);
+    const [chat] = await w.chats(one);
+    const [{ told }] = (await ctx.db.query<{ told: string }>("select body -> 'about' ->> 'text' as told from sprout_events where conversation_id = $1 and body ->> 'kind' = 'about'", [chat!.id])) as [{ told: string }];
+    expect(told).toContain('A week, never more.');
+    expect(await run()).toEqual([0, 1]);
+    // Stopped by its person, the old answer starts nothing again.
+    await abort(ctx, w.p, one, 'Not now.', 'stop-one');
+    expect(await run()).toEqual([0, 1]);
   });
 });

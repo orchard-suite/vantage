@@ -29,7 +29,14 @@ const UNSEEN = 'Only the build host shows it.';
 const BODY = { needs: 'body' as const, because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' };
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com' };
-const CATALOG = [{ match: '/v1/actions?', json: { actions: [{ id: 'flag-set', title: 'Turn on a feature flag', group: 'Settings', lastRun: null }, { id: 'restart', title: 'Restart a workload', lastRun: null }] } }];
+const CATALOG = [{ match: '/v1/actions?', json: { actions: [{ id: 'flag-set', title: 'Turn on a feature flag', group: 'Settings', lastRun: null }, { id: 'restart', title: 'Restart a workload', lastRun: null }] } },
+  // A search finds a name inside other words too, and things that say nothing of how they are.
+  { match: '/v1/entities?', json: { entities: [
+    { blueprint: 'approval', key: 'run/r1', title: 'Apply shop-hosts-prod', fields: {} },
+    { blueprint: 'install', key: 'machine/shop-hosts-prod/build-1/agent', title: 'Machine agent on build-1', fields: { health: 'amber' } },
+    { blueprint: 'machine', key: 'shop-hosts-prod/build-1', title: 'build-1', fields: { state: 'Connected' } },
+  ] } },
+];
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
@@ -66,6 +73,16 @@ describe('a step is only for a presence', () => {
     expect((await sent({ needs: 'secret', because: 'Only they hold it.' })).message).toContain('because');
     const done = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY, body: 'Turn the host on. Its feature light and its flag light come on.' }] }, 's1');
     expect(done.status).toBe('done');
+  });
+
+  test('a step that says no machine can see what the catalog keeps is refused with the check to send, before its thing is there too; it stands once it says what the catalog does not keep', async () => {
+    const { t, session } = await seeded({ catalog: true, body: '## Done when\n- `build-2` is a connected machine in `shop-hosts-prod`.\n- The rack door is shut.' });
+    const send = (step: Record<string, unknown>) => fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script on build-2', blocks: 1, ...BODY, ...step }] }, crypto.randomUUID());
+    const said = (await refusal(send({}))).message;
+    expect(said).toContain('machine/shop-hosts-prod/build-1 (state Connected); install/');
+    expect(said).toContain('{"catalog":"machine/shop-hosts-prod/build-1","read":"$.fields.state","pass":["Connected"]');
+    expect((await send({ title: 'Shut the rack door', blocks: 2 })).status).toBe('done');
+    expect((await send({ unseen: 'The catalog keeps the machine, and not whether its script ran.' })).status).toBe('done');
   });
 
   test('a step blocks an open Done when line: none named, none there, or one met already is refused with the open lines', async () => {

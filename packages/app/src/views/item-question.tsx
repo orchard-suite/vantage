@@ -9,7 +9,9 @@
  * with Send. The box is always open, so a question with no choices asks in
  * words. A choice says what picking it starts where the choices differ in
  * that; where they all start the same thing, the line by Send says it once.
- * The last line says what stays stuck with no answer.
+ * The last line says what stays stuck with no answer. A picture pasted,
+ * dropped, or picked is an answer with no words needed, and goes with a
+ * choice pressed while it is there (VAN-3065).
  *
  * An approval is the same card (VAN-0014 point 11): a choice is the
  * answer, words alone decide nothing and go with a choice as its note, a
@@ -33,7 +35,7 @@
  *
  * On an item's own page the card is short (VAN-3142 point 4): the page's one card
  * says the question as its sentence, each choice is a button, and one press
- * answers. "Other, in your words" opens the box. What led here, why now,
+ * answers. "Other, in your words or a picture" opens the box. What led here, why now,
  * what each choice starts, what no answer does, Explain, and Something else
  * open with one press of "More about this", on the same card. The Inbox
  * and Today draw the card whole.
@@ -52,6 +54,7 @@ import { send as post } from '../lib/api.ts';
 import { QuestionPanel } from '../chat/composer/question-panel.tsx';
 import type { PendingQuestion } from '../chat/composer/pending-questions.ts';
 import { normalizeSelectedOptionValues, setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from '../chat/composer/pending-user-input.ts';
+import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -133,6 +136,12 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
   }, [writing, ways, card.id]);
   // An approval's words are a note beside its choice; a question's words take the place of a pick, as in the chat.
   const [note, setNote] = useState('');
+  const pics = usePictures('An answer');
+  // An approval another system owns takes words alone.
+  const takes = !approval || card.pictures === true;
+  const showing = pics.all.length > 0;
+  const withPics = showing ? { pictures: pics.all } : {};
+  const busy = w.busy || pics.adding > 0;
   const words = (approval ? note : (draft?.customAnswer ?? '')).trim();
   // A step's words go with its one choice as a note; alone, they say why it cannot be done (VAN-3188).
   const step = card.step === true;
@@ -144,20 +153,20 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
       if (!c) return;
       if (c.href) return void window.open(c.href, '_blank', 'noopener');
       // A choice that needs words waits for them: Send takes both.
-      if (c.note === 'needed' && !said) return;
-      return void w.run('POST', card.api, { question: card.id, option: c.label, ...(said ? { text: said } : {}) }, onDone ? () => onDone(`${c.label}.`) : undefined);
+      if (c.note === 'needed' && !said && !showing) return;
+      return void w.run('POST', card.api, { question: card.id, option: c.label, ...(said ? { text: said } : {}), ...withPics }, onDone ? () => onDone(`${c.label}.`) : undefined);
     }
-    if (!chosen.length && !said) return;
-    const body = { ...(card.id ? { question: card.id } : {}), ...(said ? { text: said } : card.multi ? { options: chosen } : { option: chosen[0] }) };
-    const text = `${said ? 'Answered in your words.' : `Answered: ${chosen.join(', ')}.`}${card.outcome ? ` ${card.outcome.after}` : ''}`;
+    if (!chosen.length && !said && !showing) return;
+    const body = { ...(card.id ? { question: card.id } : {}), ...(said ? { text: said } : !chosen.length ? {} : card.multi ? { options: chosen } : { option: chosen[0] }), ...withPics };
+    const text = `${said ? 'Answered in your words.' : !chosen.length ? 'Answered with your picture.' : `Answered: ${chosen.join(', ')}.`}${card.outcome ? ` ${card.outcome.after}` : ''}`;
     // A page that says what happened reads itself again; else the write reads the page.
     void w.run('POST', card.api, body, onDone ? () => onDone(text) : undefined);
   };
   // A step ends two ways (VAN-3188): done, with the box as a note, or not done, with the box saying why.
   const did = card.choices[0]?.label;
   const stepDone = (done: boolean): void => {
-    if (!done && !words) return;
-    const body = { ...(card.id ? { question: card.id } : {}), ...(done && did ? { option: did } : {}), ...(words ? { text: words } : {}) };
+    if (!done && !words && !showing) return;
+    const body = { ...(card.id ? { question: card.id } : {}), ...(done && did ? { option: did } : {}), ...(words || !done ? { text: words || 'I cannot do this. The picture shows why.' } : {}), ...withPics };
     void w.run('POST', card.api, body, onDone ? () => onDone(`${done ? 'Marked as done.' : 'Sent why you cannot.'}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined);
   };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -179,7 +188,7 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
   }, [short, asked]);
   // One press answers (VAN-3142 point 4): a choice that needs words opens the box for them first, and several picks wait for Send.
   const choose = (c: CardChoice): void => {
-    if (approval && c.note === 'needed' && !c.href && !words) return picked === c ? undefined : toggle(c);
+    if (approval && c.note === 'needed' && !c.href && !words && !showing) return picked === c ? undefined : toggle(c);
     if (!approval && card.multi) return toggle(c);
     send([c.label], approval ? words : '');
   };
@@ -215,26 +224,28 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
           setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
         }}
       />
+      {takes ? <PictureRow pics={pics} on="this answer" /> : null}
       <div className="iq-foot">
         {short ? null : (
           <span className="iq-said">
-            {approval ? (card.choices.some((c) => c.note === 'needed') ? 'This box is a note that goes with your choice.' : 'A choice sends as soon as you pick it. To send a note with it, write the note here first.') : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
+            {approval ? (card.choices.some((c) => c.note === 'needed') ? 'This box is a note that goes with your choice.' : 'A choice sends as soon as you pick it. To send a note with it, write the note here first.') : step ? 'This box is a note that goes with it. A picture alone is enough. If you cannot do it, say or show why here.' : 'This box is your answer. A picture alone is enough.'}
             {goes ? ` ${goes}` : ''}
           </span>
         )}
+        {takes ? <PictureButton pics={pics} /> : null}
         {step ? (
           <span className="iq-acts">
-            <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => stepDone(false)}>
+            <button type="button" className="btn sm" disabled={busy || (!words && !showing)} onClick={() => stepDone(false)}>
               I cannot
             </button>
-            <button className="btn primary sm" disabled={w.busy}>
+            <button className="btn primary sm" disabled={busy}>
               {did}
             </button>
           </span>
         ) : short && approval && !picked ? (
           <span className="iq-said">It goes with the choice you press.</span>
         ) : (
-          <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
+          <button className="btn primary sm" disabled={busy || (approval ? !picked || (picked.note === 'needed' && !words && !showing) : !words && !showing && !(card.multi && picks.length))}>
             Send
           </button>
         )}
@@ -300,12 +311,12 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
     // What each choice does is on its button for a question; an approval's buttons say only their names, so the rest is here.
     const does = card.choices.map((c) => ({ label: c.label, says: [approval ? c.line : '', differ || approval ? (c.then ?? '') : ''].filter(Boolean).join(' ') })).filter((c) => c.says);
     const buttons = card.choices.map((c, i) => (
-      <button key={c.label} type="button" className={(card.choices.some((x) => x.pick) ? c.pick : i === 0) ? 'btn primary' : 'btn sm'} disabled={w.busy} aria-pressed={picked === c ? true : undefined} title={[c.line, c.then].filter(Boolean).join(' ')} onClick={() => choose(c)}>
+      <button key={c.label} type="button" className={(card.choices.some((x) => x.pick) ? c.pick : i === 0) ? 'btn primary' : 'btn sm'} disabled={busy} aria-pressed={picked === c ? true : undefined} title={[c.line, c.then].filter(Boolean).join(' ')} onClick={() => choose(c)}>
         {c.label}
       </button>
     ));
     return (
-      <div className="iq iq-short">
+      <div className={`iq iq-short ${takes ? pics.over : ''}`} {...(takes && boxOpen ? pics.target : {})}>
         {short.more ? (
           <div className="iq-more">
             {rest ? (
@@ -351,7 +362,7 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
             {step || !card.choices.length ? null : (
               <div className="iq-opts" role="group" aria-label="Choices">
                 {card.choices.map((c) => (
-                  <button key={c.label} type="button" className="iq-opt" disabled={w.busy} aria-pressed={card.multi ? picks.includes(c.label) : undefined} onClick={() => choose(c)}>
+                  <button key={c.label} type="button" className="iq-opt" disabled={busy} aria-pressed={card.multi ? picks.includes(c.label) : undefined} onClick={() => choose(c)}>
                     <b>{c.label}</b>
                     {c.pick ? <span className="iq-rec">Recommended</span> : null}
                     {c.line ? <span className="iq-line">{c.line}</span> : null}
@@ -359,7 +370,7 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
                 ))}
                 {boxOpen ? null : (
                   <button type="button" className="iq-other" onClick={() => setOther(true)}>
-                    Other, in your words
+                    Other, in your words or a picture
                   </button>
                 )}
               </div>
@@ -371,7 +382,7 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
     );
   }
   return (
-    <div className="iq">
+    <div className={`iq ${takes ? pics.over : ''}`} {...(takes && !card.steps?.length ? pics.target : {})}>
       {card.why || card.before ? (
         <div className="iq-head">
           {card.why ? <h2 className="iq-h">{card.header}</h2> : null}
@@ -385,7 +396,7 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
             questions={[question]}
             answers={draft ? { [question.id]: draft } : {}}
             questionIndex={0}
-            responding={w.busy}
+            responding={busy}
             onToggleOption={(_, value) => {
               setDraft((d) => togglePendingUserInputOptionSelection(question, d, value));
               return true;

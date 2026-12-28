@@ -5964,11 +5964,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   in place, and it keeps whom it asks, who asked, and the run that waits
   on it. A question still open when its item closes closes with it. The
   item page leads with an open question, above the item, and
-  offers no Report done and no forecast while it is open. A person picks a choice, or answers in words, which clears the
+  offers no Report done and no forecast while it is open. A person picks a choice, or answers in words or with up to four pictures they pasted, dropped,
+  or picked, no words needed, which clears the
   question and moves nothing (VAN-3137); the answer records the pick or
-  the words, and the event to the asking run carries both. The answer
+  the words, and the event to the asking run carries both. A picture
+  lands on the item as a file in the write that lands the answer, the
+  event names it, and an agent's read of `<key>#files/<id>` hands it the
+  picture itself. The answer
   goes back to whoever asked (VAN-3146): the run that holds the item,
-  else the session that asked, woken, else the first place in that
+  else the session that asked, woken, else, where the item's owner
+  answered a step or a question of a run that had claimed it, a new
+  session started as their Start starts one, inside the fuses (VAN-3200),
+  with the answer in what it begins with, else the first place in that
   agent's queue until a session of its person claims the item; a
   question the hub asked goes to the owner's agents, and one a person
   asked tells that person. The Desk, the
@@ -6989,7 +6996,12 @@ same anchors the page draws).
   reads that thing in the catalog. The hub never looks inside another
   system: a check reads this hub, the catalog as the step's person
   (`GET /v1/entities/<kind>/<key>?for=`), a connector, or a tool on the
-  gate's shelf, and keeps no address or credential of its own. Where
+  gate's shelf, and keeps no address or credential of its own. A step
+  that says no machine can see it (`unseen`) is looked for in the
+  catalog first, by the names in its title, its Done when line, and its
+  `watch` (`GET /v1/entities?filter=&for=`): where the catalog keeps the
+  thing with a state, the write is refused with the check to send,
+  unless `unseen` says what the catalog does not keep. Where
   the hub cannot read the thing (a step with `unseen` and a `watch`, or
   a `tool` check on a hub nothing reads as a person for), the report is
   kept on the step as a `heard` event, shown on its row with the time,

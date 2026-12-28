@@ -18,6 +18,7 @@ import { ATTACHMENT_MAX_BYTES } from '../sprout/contract.ts';
 import { checkedFile, servedAs } from '../sprout/attachments.ts';
 import { QUOTE_CONTEXT_LENGTH, QUOTE_MAX_TEXT_LENGTH } from '../sprout/quotes.ts';
 import { COMMENT_ID, COMMENT_MAX_LENGTH, PICTURES_PER_COMMENT, type CommentPicture, type PartAnchor } from './contract.ts';
+import { Picture } from './picture.ts';
 import { draftPages, draftsOn, dropDraft, pictureHeld, pictureKey, saveDraft, sentOn } from './store.ts';
 
 const PREFIX = '/me/comments';
@@ -31,7 +32,6 @@ const Anchor = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('line'), view: z.string().min(1).max(200), id: z.string().min(1).max(200), from: z.string().min(1).max(200), to: z.string().min(1).max(200), label: Words }).strict(),
   z.object({ kind: z.literal('slide'), view: z.string().min(1).max(200), slide: z.number().int().min(0).max(999), region: z.object({ x: Fraction, y: Fraction, w: Fraction, h: Fraction }).strict(), words: z.string().max(500) }).strict(),
 ]) satisfies z.ZodType<PartAnchor>;
-const Picture = z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(200), mimeType: z.string().min(1).max(100), size: z.number().int().positive() }).strict() satisfies z.ZodType<CommentPicture>;
 const Draft = z
   .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT) })
   .strict()

@@ -60,6 +60,7 @@ import { duePass, lastDuePass } from '../tracking/notify-items.ts';
 import { fileAsks } from '../tracking/checkpoint-ask.ts';
 import { PASS_SECONDS, runsLive, runsPass } from '../tracking/liveness.ts';
 import { wakePass } from '../tracking/wake.ts';
+import { answerPass, startAnswered } from '../tracking/answer-go.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
@@ -147,6 +148,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
       await named('runs', () => runsPass(ctx));
       // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
       await named('wakes', () => wakePass(ctx));
+      // An answer whose session is gone starts a new one (tracking/answer-go.ts).
+      await named('answers', () => answerPass(ctx));
       runsAt = (await named('runs', () => runsLive(ctx.db))) ? lastPass + PASS_MS : undefined;
     }
     // What the database itself spent on each statement, read from its own counters (VAN-3107).
@@ -229,10 +232,11 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
-    // Started work (VAN-5041): a pass over the item events carries each group of started work they touch, one nudge of a quiet run ran out, one look at an item a run let go of, a start whose conversation failed, or the net that works out all started work.
+    // Started work (VAN-5041): a pass over the item events carries each group of started work they touch, one nudge of a quiet run ran out, one look at an item a run let go of, a start whose conversation failed, an item an answer starts, or the net that works out all started work.
     if (job.kind === 'go-pass') {
       if (typeof job.payload['failed'] === 'string') return startFailed(ctx, job.org_id, job.payload['failed']);
       if (job.payload['net'] === true) return goNet(ctx, job.org_id);
+      if (typeof job.payload['answered'] === 'string') return startAnswered(ctx, job.org_id, job.payload['answered']);
       if (typeof job.payload['look'] === 'string') return lookAgain(ctx, job.org_id, job.payload['look']);
       if (typeof job.payload['goal'] === 'string') return nudgeRanOut(ctx, job.org_id, job.payload['goal']);
       return goPass(ctx, job.org_id).then(() => undefined);

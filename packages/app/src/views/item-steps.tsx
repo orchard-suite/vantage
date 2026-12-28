@@ -11,6 +11,7 @@ import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PlainWords } from './plain-words.tsx';
 import { send as post } from '../lib/api.ts';
+import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -123,7 +124,9 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
  * buttons. A step the hub checks by itself says what the hub last saw and
  * offers Check again, never I did it: the hub ends it when it finds it
  * done. I did it ends a step the hub cannot check, with the box below as
- * its note; I cannot sends the box as why. A step that is an act a person
+ * its note; I cannot sends the box as why. A picture
+ * pasted, dropped, or picked goes with whichever is pressed, with no words
+ * needed; on a step the hub checks, it is sent by a press of its own. A step that is an act a person
  * may grant their agents offers that too: the grant, and the step answered
  * so its agent takes the act itself from then on. What the hub found done
  * among the steps asked beside these folds under the list. After its
@@ -139,6 +142,9 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
   const [gone, setGone] = useState<readonly string[]>([]);
   const [note, setNote] = useState('');
   const words = note.trim();
+  const pics = usePictures('An answer');
+  const shown = pics.all.length ? { pictures: pics.all } : {};
+  const busy = w.busy || pics.adding > 0;
   const did = card.choices[0]?.label ?? 'I did it';
   const open = card.steps.filter((s) => !gone.includes(s.id));
   const hub = useStepChecks(card.api, card.steps.some((s) => s.look));
@@ -148,6 +154,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
     const last = open.every((x) => x.id === s.id);
     const after = last ? (onDone ? () => onDone(`${said}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined) : () => {
       setNote('');
+      pics.clear();
       setGone((g) => [...g, s.id]);
     };
     return w.run('POST', api, { question: s.id, ...body }, after);
@@ -158,7 +165,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
     if (await w.run('POST', '/api/v1/grants', { act: s.act.act }, () => undefined)) await answer(s, { text: `I granted my agents this act once: ${words}. Take it yourself now, and from now on.` }, 'Granted to your agents.');
   };
   return (
-    <div className="iq-steps">
+    <div className={`iq-steps ${pics.over}`} {...pics.target}>
       <ol className="iq-list">
         {open.map((s) => (
           <li key={s.id} className="iq-step">
@@ -194,19 +201,24 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
                   Let my agents do this
                 </button>
               ) : null}
-              <button type="button" className="btn sm" disabled={w.busy} title="Ends this step with nothing done. The work goes on, and it counts against whoever asked for it." onClick={() => void answer(s, { option: NOT_NEEDED, ...(words ? { text: words } : {}) }, 'Ended as not needed. The work goes on.')}>
+              <button type="button" className="btn sm" disabled={busy} title="Ends this step with nothing done. The work goes on, and it counts against whoever asked for it." onClick={() => void answer(s, { option: NOT_NEEDED, ...(words ? { text: words } : {}), ...shown }, 'Ended as not needed. The work goes on.')}>
                 {NOT_NEEDED}
               </button>
-              <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => void answer(s, { text: words }, 'Sent why you cannot.')}>
+              <button type="button" className="btn sm" disabled={busy || (!words && !pics.all.length)} onClick={() => void answer(s, { text: words || 'I cannot do this. The picture shows why.', ...shown }, 'Sent why you cannot.')}>
                 I cannot
               </button>
+              {checked(s) && pics.all.length ? (
+                <button type="button" className="btn primary sm" disabled={busy} title="Ends this step with your picture as the answer. The agent looks at it, and at the thing itself." onClick={() => void answer(s, shown, 'Sent your picture.')}>
+                  Send picture
+                </button>
+              ) : null}
               {checked(s) ? (
                 <button type="button" className="btn sm" disabled={w.busy || hub.checking} onClick={hub.again}>
                   <Icon name="refresh" size={14} />
                   {hub.checking ? 'Checking' : 'Check again'}
                 </button>
               ) : s.needs === 'secret' ? null : (
-                <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}) }, 'Marked as done.')}>
+                <button type="button" className="btn primary sm" disabled={busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}), ...shown }, 'Marked as done.')}>
                   {did}
                 </button>
               )}
@@ -239,7 +251,11 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
       ) : null}
       <div className="iq-box">
         <textarea className="field" rows={1} maxLength={4000} aria-label={cardBox(card)} placeholder={cardBox(card)} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-        <span className="iq-said">This box is a note that goes with the next step you press. If you cannot do one, say why here and press I cannot.</span>
+        <PictureRow pics={pics} on="this answer" />
+        <div className="iq-foot">
+          <span className="iq-said">This box goes with the next step you press. A picture alone is enough.{card.outcome ? ` ${card.outcome.before}` : ''}</span>
+          <PictureButton pics={pics} />
+        </div>
         {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
         <WriteError text={w.error} />
       </div>

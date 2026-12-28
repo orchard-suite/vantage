@@ -27,7 +27,7 @@ import { noticeUnfinished } from './notify-items.ts';
 import { moversOf } from './movers.ts';
 import { newsFrom, TOLD_SQL, type RunNews, type ToldRow } from '../floor/news.ts';
 import { itemTransaction } from './feed.ts';
-import { WAITS } from './facts.ts';
+import { ANSWER_WAITS, WAITS } from './facts.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
 import { servedBy } from '../proving/org.ts';
@@ -303,13 +303,15 @@ export async function endRun(ctx: AppContext, p: Principal): Promise<{ released:
 
 /**
  * Whether the runs pass can find anything the clock alone ends: a run that
- * beats, a claim, a waiter, or a wake no listener picked up. With none,
+ * beats, a claim, a waiter, a wake no listener picked up, or an answer
+ * that waits to start its item. With none,
  * only a write starts one, and the worker rests until it hears of it.
  */
 export async function runsLive(db: Db): Promise<boolean> {
   const row = await db.query<{ live: boolean }>(
     `select exists (select 1 from runs where beats and ended is null) or exists (select 1 from items where claim_user is not null)
-         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null) as live`,
+         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null)
+         or exists (select 1 from items i where ${ANSWER_WAITS}) as live`,
   );
   return row[0]?.live === true;
 }

@@ -192,7 +192,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
         const tick = proved.get(x.id);
         return tick ? `  ${proofShotText(lines.find((c) => c.tick === tick)?.n)}` : '';
       };
-      return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}${picture(x)}`)].join('\n');
+      return [`${f.item.key} files: ${files.length}${files.some((x) => x.contentType.startsWith('image/')) ? `; see an image itself with vantage_read ${f.item.key}#files/<id>` : ''}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}${picture(x)}`)].join('\n');
     }
   }
 }
