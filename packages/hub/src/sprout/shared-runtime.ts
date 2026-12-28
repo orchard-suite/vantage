@@ -24,8 +24,10 @@ export const CHAT_TEMPLATE = 'sprout-chat';
 export interface ListedTemplate {
   readonly key: string;
   readonly title: string;
+  /** Tools a chat holds for its own person, such as their files, in place of an agent work is handed to. */
+  readonly personal?: true;
 }
-const listed = (t: ListedTemplate) => ({ blueprint: 'agent_template', key: t.key, title: t.title, fields: { version: 1, discipline: 'work', tested: 'passed' } });
+const listed = (t: ListedTemplate) => ({ blueprint: 'agent_template', key: t.key, title: t.title, fields: { version: 1, discipline: 'work', tested: 'passed', ...(t.personal ? { runs: 'live', covers: 'personal' } : {}) } });
 const CATALOG_SECRET = 'catalog-ask';
 
 /** The runtime and the catalog a hub beside such a host names: its runtime's own agent is Graft, nothing listens at the runtime's events port, and the catalog is `runtimeCatalog`. */

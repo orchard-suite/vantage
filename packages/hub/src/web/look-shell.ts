@@ -147,6 +147,7 @@ export const FRAME_CSS = `
 .pal .it{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-radius:var(--r-s);cursor:pointer}
 .pal .it.on{background:var(--hover);box-shadow:inset 2px 0 0 var(--accent)}
 .pal .it .t{line-height:1.35;overflow-wrap:anywhere}
+.pal .it .t small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .pal .it .r{color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .pal .it>.mk{display:grid;place-items:center;color:var(--muted)}
 .pal .it>.mk.ask{color:var(--accent-ink)}

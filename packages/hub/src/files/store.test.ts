@@ -8,7 +8,8 @@ import { wordText } from '../../../office/src/docx.ts';
 import { excelText } from '../../../office/src/xlsx.ts';
 import { cellBody, cellChanges } from './cells.ts';
 import { ALL_TOOLS, driveWorld, etag } from './fixture.ts';
-import { makeFile, servedBy } from './store.ts';
+import { servedBy } from './preview.ts';
+import { makeFile } from './store.ts';
 
 const mcp = { surface: 'mcp' } as const;
 
@@ -77,7 +78,7 @@ describe('a new file', () => {
     expect(taken).toMatchObject({ status: 'refused' });
     expect(taken!.message).toContain('already in your store');
     const [odd] = await write(t.ctx, bob.principal, [{ address: 'files/new/notes.txt', text: 'x' }], undefined, mcp);
-    expect(odd!.message).toContain('.docx, .xlsx, or .pptx');
+    expect(odd!.message).toContain('.docx, .xlsx, .pptx, or .pdf');
     await expect(readThing(t.ctx, bob.principal, parseAddress('files/new/Plan.docx'))).rejects.toMatchObject({ status: 404 });
   });
 
@@ -91,17 +92,17 @@ describe('a new file', () => {
     expect(res.status).toBe(201);
     expect(wordText(drive.get('NEW5')!.bytes).text).toStartWith('# Till 4.2 rollout');
     expect((await t.json('/api/v1/files', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Deck.pptx' }) })).status).toBe(400);
-    expect((await t.json('/api/v1/files', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Plan.docx', from: 'shop/deck' }) })).status).toBe(400);
+    expect((await t.json('/api/v1/files', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Costs.xlsx', from: 'shop/deck' }) })).status).toBe(400);
      expect(rt.calls.some((c) => c.tool === 'share')).toBe(false);
   });
 
   test('a deck made into PowerPoint answers a link for its organization, and only a file made to share is shared', async () => {
     const { t, bob, rt } = await driveWorld();
-    const deck = await makeFile(t.ctx, bob.principal, 'Deck.pptx', new Uint8Array([1]), true);
+    const deck = await makeFile(t.ctx, bob.principal, 'Deck.pptx', new Uint8Array([1]), { share: true });
     expect(deck.share).toBe(`https://share.example.com/${deck.id}`);
     expect(rt.calls.filter((c) => c.tool === 'share').map((c) => [c.inputs.path, c.inputs.body])).toEqual([[`/v1.0/me/drive/items/${deck.id}/createLink`, { type: 'view', scope: 'organization' }]]);
     const none = await driveWorld(ALL_TOOLS.filter((x) => x.id !== 'files.share'));
-    const kept = await makeFile(none.t.ctx, none.bob.principal, 'Deck.pptx', new Uint8Array([1]), true);
+    const kept = await makeFile(none.t.ctx, none.bob.principal, 'Deck.pptx', new Uint8Array([1]), { share: true });
     expect(kept.share).toBeUndefined();
     expect(kept.unshared).toContain('an admin adds share');
   });
@@ -112,7 +113,7 @@ describe('finding and seeing a file', () => {
     const { t, bob, rt } = await driveWorld();
     const found = await t.json('/api/v1/files?q=.', { headers: bob.headers });
     expect((found.body['files'] as { name: string }[]).map((f) => f.name)).toEqual(['Rollout.docx', 'Sales.xlsx', 'Menu.pdf']);
-    expect(rt.calls[0]!.inputs.path).toBe("/v1.0/me/drive/root/search(q='.')");
+    expect(rt.calls[0]!.inputs).toMatchObject({ method: 'POST', path: '/v1.0/search/query', body: { requests: [{ entityTypes: ['driveItem'], from: 0, size: 25 }] } });
     expect((await t.json('/api/v1/files?q=', { headers: bob.headers })).status).toBe(400);
     await patch(t.ctx, bob.principal, [{ address: 'files/DOC1', old: 'every counter', new: 'each counter' }], mcp);
     const card = await t.json('/api/v1/files/DOC1', { headers: bob.headers });
@@ -132,14 +133,14 @@ describe('finding and seeing a file', () => {
     const pdf = await t.app.request('/api/v1/files/DOC1/pdf', { headers: bob.headers });
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
     expect(await pdf.text()).toStartWith('%PDF-');
-    expect(rt.calls.at(-1)!.inputs).toMatchObject({ path: '/v1.0/me/drive/items/DOC1/content', query: { format: 'pdf' }, save: true });
+    expect(rt.calls.at(-1)!.inputs).toMatchObject({ path: '/v1.0/me/drive/items/DOC1/content', query: { format: 'pdf' } });
   });
 });
 
 describe("a file's page", () => {
   test("may frame the store's previews and the hub's PDF copy from any page the app opened at, and no other site; a preview from elsewhere is never shown", async () => {
     const { t, bob } = await driveWorld();
-    for (const path of ['/files/DOC1', '/files']) {
+    for (const path of ['/files/DOC1', '/library']) {
       const policy = (await t.app.request(path, { headers: bob.headers })).headers.get('content-security-policy');
       expect(policy).toContain("; frame-src 'self' https://*.example.com;");
       expect(policy).toContain("frame-ancestors 'none'");

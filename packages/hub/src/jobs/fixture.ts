@@ -16,10 +16,16 @@ export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; i
 export interface Net {
   readonly calls: FakeCall[];
   templates: unknown[];
-  also?: (call: FakeCall) => Response | undefined;
+  also?: (call: FakeCall & Pick<Raw, 'raw' | 'signal'>) => Response | undefined | Promise<Response | undefined>;
   statuses: { status: number; error?: string }[];
   grants: Map<string, boolean>;
   down: boolean;
+}
+
+/** What a call sent when it is no text, and the signal that drops it. */
+interface Raw {
+  readonly raw?: RequestInit['body'];
+  readonly signal?: AbortSignal | null | undefined;
 }
 
 function network(): Net & { fetch: typeof fetch } {
@@ -29,7 +35,7 @@ function network(): Net & { fetch: typeof fetch } {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const call: FakeCall = { url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: typeof init?.body === 'string' ? init.body : undefined };
       net.calls.push(call);
-      const own = net.also?.(call);
+      const own = await net.also?.({ ...call, ...(init?.body ? { raw: init.body } : {}), signal: init?.signal });
       if (own) return own;
       if (url === RUNNER.events) {
         if (net.down) throw new TypeError('connection refused');

@@ -18,6 +18,8 @@ import { checkPush, type PushInput, type PushOutput } from './push-task.ts';
 import { saveFacts, type SaveFacts } from './save-facts.ts';
 import { stylePreview, type StylePreviewInput } from './style-preview-task.ts';
 import type { StylePreview } from '@vantage/render';
+import { copyPage, type PageCopyOutput, type PageCopyTask } from './page-copy-task.ts';
+import { officeText, officeWrite, type OfficeTextInput, type OfficeTextOutput, type OfficeWriteInput, type OfficeWriteOutput } from './office-task.ts';
 
 export interface StoredText {
   readonly yaml: string;
@@ -98,6 +100,11 @@ export interface Tasks {
   review: [ReviewInput, ReviewOutput];
   push: [PushInput, PushOutput];
   stylePreview: [StylePreviewInput, StylePreview];
+  /** An office file's words, read and written (VAN-5028). */
+  officeText: [OfficeTextInput, OfficeTextOutput];
+  officeWrite: [OfficeWriteInput, OfficeWriteOutput];
+  /** A page of words as a copy to print, or as a Word file. */
+  pageCopy: [PageCopyTask, PageCopyOutput];
 }
 
 export type TaskKind = keyof Tasks;
@@ -247,6 +254,9 @@ const RUNNERS: { [K in TaskKind]: (input: TaskInput<K>) => TaskOutput<K> | Promi
   review: reviewDocument,
   push: checkPush,
   stylePreview,
+  officeText,
+  officeWrite,
+  pageCopy: copyPage,
 };
 
 export async function runTask<K extends TaskKind>(kind: K, input: TaskInput<K>): Promise<TaskOutput<K>> {

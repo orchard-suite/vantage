@@ -20,6 +20,7 @@ import { PAGE_HEADER, RELEASE_HEADER } from './app-paths.ts';
 import { HUB_VERSION } from '../version.ts';
 import { noteVisit } from './recent.ts';
 import { csp } from './middleware.ts';
+import { FILE_ICONS } from '../files/icons.ts';
 import type { RecentThing } from './recent-model.ts';
 
 export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'inbox' } | { readonly kind: 'work' } | { readonly kind: 'goals' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
@@ -85,12 +86,12 @@ export function wantsModel(c: Context<HubEnv>): boolean {
 export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: DeskCount): Promise<Response> {
   const headers = { [PAGE_HEADER]: '1', [RELEASE_HEADER]: HUB_VERSION, vary: PAGE_HEADER, 'cache-control': 'no-store' };
   const p = c.get('principal');
-  // An admin viewing as someone only reads: their look leaves that person's Recent as it was.
-  if (p && model.recent && !p.viewAs) await noteVisit(ctx, p.orgId, p.userId, model.recent.kind, model.recent.id);
+  // An admin viewing as someone only reads: their look leaves that person's Recent as it was. The page goes without waiting for the row.
+  if (p && model.recent && !p.viewAs) void noteVisit(ctx, p.orgId, p.userId, model.recent.kind, model.recent.id).catch((err: unknown) => ctx.log.warn('recent.note.failed', { error: err as Error }));
   if (wantsModel(c)) return c.json(model, 200, headers);
   if (!p) throw unauthorized();
   const frame = await frameModel(ctx, p, c.get('csrf'), desk);
   const theme = readerTheme(p);
   // The app moves between pages under the policy of the page it opened at, so every page may show a file's preview.
-  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: ctx.config.SPROUT_FILES_PREVIEWS }) });
+  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: ctx.config.SPROUT_FILES_PREVIEWS, images: [FILE_ICONS] }) });
 }

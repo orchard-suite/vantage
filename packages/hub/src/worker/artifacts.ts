@@ -27,6 +27,7 @@ import { documentById, type DocumentRow, type RenderedKind, type VersionRow } fr
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
 import { readAttachments, resourceInputs } from '../documents/assets.ts';
 import { addressed } from '../documents/files.ts';
+import { filesNamed, keepNamed } from '../files/mentions.ts';
 import { documentForm, documentParts } from '../documents/form.ts';
 import { MapAssetSource } from '@vantage/render';
 import { shellBundle, type CachedView, type RangeView } from '../render/document-task.ts';
@@ -280,6 +281,8 @@ async function indexSearch(ctx: AppContext, doc: DocumentRow, version: VersionRo
   const text = `${searchText(loadStored(narrowYaml(n, version.yaml), version.imports).model, doc.name)}\n${pagesSearchText(narrowFiles(n, files))}`;
   // The index is a convenience: a text Postgres will not index must never fail the draw.
   await ctx.db.query("update documents set search = to_tsvector('english', $2), search_text = $2 where id = $1 and head_version_id = $3", [doc.id, text, version.id]).catch((err: unknown) => ctx.log.warn('search.index.failed', { documentId: doc.id, versionId: version.id, error: (err as Error).message }));
+  // The files its pages name, which the save did not see (VAN-5028 point 12).
+  await keepNamed(ctx.db, doc.org_id, 'document', [{ id: doc.id, names: filesNamed(text, ctx.config.PUBLIC_URL, ctx.config.SPROUT_FILES_PREVIEWS) }]);
 }
 
 interface Stored {

@@ -12,8 +12,8 @@
 /** The channel the hub's workers hear the hub's writes on; the payload names what moved. */
 export const WORK_CHANNEL = 'vantage_work';
 
-/** What a notice on the work channel says moved: `jobs` when a write may have queued a job. */
-export type Moved = 'feed' | 'jobs' | 'marks' | 'facts' | 'cells' | 'runs' | 'score' | 'wanted' | 'copy' | 'health';
+/** What a notice on the work channel says moved: `jobs` when a write may have queued a job, `drive` when a person's files wait on the worker (files/refresh.ts). */
+export type Moved = 'feed' | 'jobs' | 'marks' | 'facts' | 'cells' | 'runs' | 'score' | 'wanted' | 'copy' | 'health' | 'drive';
 
 /** The most often a process tells one notice: the fold's own gap, so a notice sooner would wake nothing sooner. */
 export const TELL_MS = 250;

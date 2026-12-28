@@ -30,6 +30,12 @@ slide as fully as you would for PowerPoint. A designed slide is an HTML
 file drawn exactly as written (`layout: drawn`); a slide of words, a view,
 or numbers may take a layout and the organization's style.
 
+Knowledge, slides, and tracked work are made here. A Word, Excel, or
+PowerPoint file is made to be shared or handed out, when the project
+calls for one, or when the person names the file type
+(`guide#a-page-or-a-file`). A deck or a page then goes to the person's
+own files by its address, never by copying its words.
+
 ## Loop
 
 1. The language is at the address `guide`. Outline it once

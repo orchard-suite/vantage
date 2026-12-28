@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { RECENT_KEPT, type RecentThing } from '../../../hub/src/web/recent-model.ts';
 import { updatedLabel } from '../../../hub/src/day.ts';
 import { familyFor } from '../../../render/src/kit.ts';
+import { FileMark } from '../kit/file-marks.tsx';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { FORM_ICON } from './spaces.tsx';
 import { RailTip } from './rail-tip.tsx';
@@ -50,7 +51,7 @@ export function useMoreBelow<T extends HTMLElement>(): RefObject<T | null> {
   return box;
 }
 
-const KIND_WORD = { item: 'Work item', record: 'Record', doc: 'Document' } as const;
+const KIND_WORD = { item: 'Work item', record: 'Record', doc: 'Document', file: 'Your file' } as const;
 
 function iconOf(t: RecentThing): IconName {
   if (t.kind === 'item') return 'board';
@@ -59,7 +60,7 @@ function iconOf(t: RecentThing): IconName {
 }
 
 /** A key or a citation as it stands; a document's name by its first word. */
-const shortOf = (t: RecentThing): string => (t.kind === 'doc' ? (t.label.split(/\s+/)[0] ?? t.label) : t.label);
+const shortOf = (t: RecentThing): string => (t.kind === 'doc' || t.kind === 'file' ? (t.label.split(/\s+/)[0] ?? t.label) : t.label);
 
 export function Recent({ things, path, spaceName }: { readonly things: readonly RecentThing[]; readonly path: string; readonly spaceName: (slug: string) => string }) {
   const box = useMoreBelow<HTMLDivElement>();
@@ -75,17 +76,18 @@ export function Recent({ things, path, spaceName }: { readonly things: readonly 
               <span className="rv-tip">
                 <b>{t.title}</b>
                 <span>
-                  {KIND_WORD[t.kind]} in {spaceName(t.space)}, {updatedLabel(new Date(t.at)).replace(/^Updated /, 'opened ')}
+                  {KIND_WORD[t.kind]}
+                  {t.space === undefined ? '' : ` in ${spaceName(t.space)}`}, {updatedLabel(new Date(t.at)).replace(/^Updated /, 'opened ')}
                 </span>
               </span>
             }
             render={<a className="rv" href={t.href} aria-label={`${t.label}: ${t.title}`} {...(t.href === path ? { 'aria-current': 'page' as const } : {})} />}
           >
             <span className="rv-g">
-              <Icon name={iconOf(t)} size={14} />
-              <span className={`rv-dot fam-${familyFor(t.space)}`} />
+              {t.kind === 'file' ? <FileMark name={t.title} size={20} /> : <Icon name={iconOf(t)} size={14} />}
+              {t.space === undefined ? null : <span className={`rv-dot fam-${familyFor(t.space)}`} />}
             </span>
-            <span className={t.kind === 'doc' ? 'rv-l' : 'rv-l rv-key'}>{shortOf(t)}</span>
+            <span className={t.kind === 'doc' || t.kind === 'file' ? 'rv-l' : 'rv-l rv-key'}>{shortOf(t)}</span>
           </RailTip>
         ))}
       </div>

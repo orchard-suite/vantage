@@ -46,6 +46,7 @@ export const FRAME_STYLES = `
 .v-tab-more{flex:none;color:var(--faint);font-weight:400}
 .v-framed .v-viewcard{top:60px}
 .v-framed:has(.v-viewtabs[hidden]) .v-viewcard{top:12px;left:62px;max-width:max(240px,calc(100% - 640px))}
+.v-framed:has(.v-viewtabs[hidden]) .v-viewcard:has(.v-under:not(:empty)){max-width:max(240px,calc(100% - 340px))}
 .v-framed .v-menu{z-index:8}
 .v-framed .v-read,.v-framed .v-ov,.v-framed .v-diffview{top:56px}
 }

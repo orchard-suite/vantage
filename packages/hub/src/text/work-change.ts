@@ -20,8 +20,7 @@ import { HUB_SETTINGS, LOAD_BUDGETS } from './address.ts';
 import { writeHubSettingsText } from '../hub-settings-text.ts';
 import { writeLoadBudgetsText } from '../load/text.ts';
 import { writeSproutThing } from '../sprout/text.ts';
-import { NEW, writeFileThing } from '../files/files.ts';
-import { writeNewFile } from '../files/make.ts';
+import { writeFile } from '../files/write.ts';
 import { writePoint } from '../friction/point-text.ts';
 
 /** The addresses these writes take. */
@@ -37,7 +36,7 @@ export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, 
   if (a.kind === 'sprout') return writeSproutThing(ctx, p, a.path, text);
   // A friction point (VAN-3196): one write adds it, and the hub answers with today's number.
   if (a.kind === 'friction-point') return writePoint(ctx, p, a.slug, text);
-  if (a.kind === 'file') return a.id.startsWith(NEW) ? writeNewFile(ctx, p, a.id.slice(NEW.length), text) : writeFileThing(ctx, p, a.id, text);
+  if (a.kind === 'file') return writeFile(ctx, p, a.id, text);
   if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
   if (a.kind === 'load-budgets') {
     const r = await writeLoadBudgetsText(ctx, p, text, p.surface);

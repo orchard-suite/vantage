@@ -20,6 +20,12 @@ export interface SearchRow extends PaletteHit {
   readonly space?: string;
   /** The passage that matched, as Postgres marked it. */
   readonly headline?: string;
+  /** What a document or a record is, in a few words: "Deck, 8 slides", "Decision, accepted". */
+  readonly line?: string;
+  /** When it last changed, or the day it was decided. */
+  readonly on?: string;
+  /** A document's small picture of itself, where one is drawn. */
+  readonly picture?: string;
 }
 
 export interface SearchModel {
@@ -30,6 +36,8 @@ export interface SearchModel {
   /** The one kind shown, when the reader narrowed to it. */
   readonly only?: SearchKind;
   readonly space?: string;
+  /** The hub's people have file tools, so the reader's own files are searched under what Vantage holds (VAN-5028). */
+  readonly files?: boolean;
 }
 
 /** Reads the kind and space filters from the address. */

@@ -1,6 +1,6 @@
 /**
  * Recent (VAN-5075 point 4): the work items, records, and documents a
- * person opened, newest first. Opening one again moves it to the top; it
+ * person opened, and their own files (VAN-5028 point 12), newest first. Opening one again moves it to the top; it
  * is never kept twice. The hub keeps the list, so it follows the person
  * between devices, and reads it through the spaces they may open now, so
  * a thing they lost leaves the list on its own.
@@ -37,14 +37,13 @@ interface Row {
   readonly label: string;
   readonly num: number | null;
   readonly title: string;
-  readonly workspace_id: string;
+  readonly workspace_id: string | null;
   readonly slug: string | null;
   readonly form: DocumentForm | null;
 }
 
-/** A person's Recent, newest first, holding only what sits in a space they may open. One statement. */
-export async function recentThings(ctx: AppContext, userId: string, workspaces: readonly AccessibleWorkspace[]): Promise<RecentThing[]> {
-  if (!workspaces.length) return [];
+/** A person's Recent, newest first, holding only what sits in a space they may open, and their own files unless `files` is false. One statement. */
+export async function recentThings(ctx: AppContext, userId: string, workspaces: readonly AccessibleWorkspace[], files = true): Promise<RecentThing[]> {
   const rows = await ctx.dbRead.query<Row>(
     `select * from (
        select v.thing, v.thing_id, v.opened_at, i.key as label, null::int as num, i.title, i.workspace_id, null::text as slug, null::text as form
@@ -58,13 +57,18 @@ export async function recentThings(ctx: AppContext, userId: string, workspaces: 
        select v.thing, v.thing_id, v.opened_at, d.name, null, d.name, d.workspace_id, d.slug, d.form
          from recent_visits v join documents d on d.id = v.thing_id
         where v.user_id = $1 and v.thing = 'doc' and d.workspace_id = any($2::text[])
+       union all
+       select v.thing, v.thing_id, v.opened_at, f.name, null, f.name, null, null, null
+         from recent_visits v join person_files f on f.user_id = v.user_id and f.file_id = v.thing_id
+        where v.user_id = $1 and v.thing = 'file' and $4
      ) t order by opened_at desc limit $3`,
-    [userId, workspaces.map((w) => w.id), RECENT_KEPT],
+    [userId, workspaces.map((w) => w.id), RECENT_KEPT, files],
   );
   const slugOf = new Map(workspaces.map((w) => [w.id, w.slug]));
   return rows.map((r): RecentThing => {
-    const space = slugOf.get(r.workspace_id)!;
     const at = r.opened_at.toISOString();
+    if (r.thing === 'file') return { kind: 'file', id: r.thing_id, title: r.title, label: r.label, href: `/files/${encodeURIComponent(r.thing_id)}`, at };
+    const space = slugOf.get(r.workspace_id!)!;
     const base = { id: r.thing_id, title: r.title, space, at };
     if (r.thing === 'item') return { ...base, kind: 'item', label: r.label, href: itemHref(space, r.label) };
     if (r.thing === 'record') {

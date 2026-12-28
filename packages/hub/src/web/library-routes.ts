@@ -1,5 +1,6 @@
 /**
- * The Library and the search page (VAN-5017), and the old addresses they
+ * The Library, its tab of the reader's own files (files-routes.ts), and the
+ * search page (VAN-5017), and the old addresses they
  * replace: All documents, Starred, and Shared with you (`/?show=`), the
  * search on the home page (`/?q=`), and a space's Documents tab
  * (`/w/:workspace?tab=documents`, with its folder). Mounted before the home
@@ -26,6 +27,8 @@ import { searchRows } from './search-page.ts';
 import { searchFilter } from './search-model.ts';
 import { sendPage } from './app-page.ts';
 import { overrides } from '../roles.ts';
+import { switchedOn } from '../live/switches.ts';
+import { filesTab } from './files-routes.ts';
 
 
 /** Where an old home or workspace address goes now, if it is one the Library or search replaced. */
@@ -66,6 +69,8 @@ export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/library', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
+    const files = await switchedOn(ctx.dbRead, p.orgId, ctx.config.SPROUT_FILES_TEMPLATE);
+    if (c.req.query('tab') === 'files') return files ? filesTab(ctx, c, p) : c.redirect('/library', 302);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const query = libraryQuery(c.req.query());
@@ -81,7 +86,7 @@ export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
     // Narrowed to one space, the Library is that space's Docs: the panel keeps the space open with its Docs row lit.
     const place: FramePlace = here ? { kind: 'workspace', slug: here.slug } : query.show === 'starred' ? { kind: 'starred' } : query.show === 'shared' ? { kind: 'shared' } : { kind: 'library' };
     const crumbs = here ? [{ label: 'Docs' }] : [{ label: 'Library', href: '/library' }, ...(title !== 'Library' ? [{ label: title }] : [])];
-    return sendPage(ctx, c, { title, place, ...(here ? { node: 'docs' as const } : {}), crumbs, view: { kind: 'library', ...model } });
+    return sendPage(ctx, c, { title, place, ...(here ? { node: 'docs' as const } : {}), crumbs, view: { kind: 'library', ...model, files } });
   });
 
   // A bundle's page (VAN-3049): what it holds, who reads it, and the reader's acts. The Library lists every bundle.
@@ -100,9 +105,9 @@ export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const q = c.req.query('q')?.trim() ?? '';
     const started = performance.now();
-    const found = await searchRows(ctx, p, q);
+    const [found, files] = await Promise.all([searchRows(ctx, p, q), p.viewAs ? false : switchedOn(ctx.dbRead, p.orgId, ctx.config.SPROUT_FILES_TEMPLATE)]);
     ctx.log.debug('search.render', { userId: p.userId, chars: q.length, hits: found.rows.length, ms: Math.round(performance.now() - started) });
-    return sendPage(ctx, c, { title: q ? `Search: ${q}` : 'Search', place: { kind: 'other' }, query: q, crumbs: [{ label: 'Search' }], view: { kind: 'search', q, rows: found.rows, spaces: found.spaces, ...searchFilter(c.req.query()) } });
+    return sendPage(ctx, c, { title: q ? `Search: ${q}` : 'Search', place: { kind: 'other' }, query: q, crumbs: [{ label: 'Search' }], view: { kind: 'search', q, rows: found.rows, spaces: found.spaces, files, ...searchFilter(c.req.query()) } });
   });
   return app;
 }
