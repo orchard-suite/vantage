@@ -38,6 +38,28 @@ describe('test processes shared across runs', () => {
     first.close();
   });
 
+  test('a line of one goes in the order its runs came, and tells each how many are ahead', async () => {
+    const dir = pool();
+    const order: string[] = [];
+    const told: number[] = [];
+    const first = new Slots(dir, 1, fast);
+    const slot = await first.take();
+    const wait = async (name: string, onPlace: (ahead: number) => void = () => {}): Promise<void> => {
+      const line = new Slots(dir, 1, { ...fast, onPlace });
+      await line.run(async () => void order.push(name));
+      line.close();
+    };
+    const second = wait('second');
+    await Bun.sleep(10);
+    const third = wait('third', (n) => told.push(n));
+    await Bun.sleep(20);
+    first.give(slot);
+    await Promise.all([second, third]);
+    first.close();
+    expect(order).toEqual(['second', 'third']);
+    expect(told[0]).toBe(2);
+  });
+
   test('a slot left by a run that is gone is taken back', async () => {
     const dir = pool();
     const gone = Bun.spawn(['true']);
@@ -60,15 +82,13 @@ describe('test processes shared across runs', () => {
 
   test('a run that holds nothing goes before a run that holds slots, however long that one has waited', () => {
     const waiting = [
-      { ticket: 'wait-1-10-a', run: '10', since: 1, whole: false },
-      { ticket: 'wait-9-20-b', run: '20', since: 9, whole: false },
-      { ticket: 'wait-5-30-c', run: '30', since: 5, whole: false },
+      { ticket: 'wait-1-10-a', run: '10', since: 1 },
+      { ticket: 'wait-9-20-b', run: '20', since: 9 },
+      { ticket: 'wait-5-30-c', run: '30', since: 5 },
     ];
     expect(nextUp(waiting, new Map([['10', 3]]))?.run).toBe('30');
     expect(nextUp(waiting, new Map([['10', 3], ['30', 1]]))?.run).toBe('20');
     expect(nextUp(waiting, new Map([['10', 1], ['20', 1], ['30', 1]]))?.run).toBe('10');
-    // One that waits for them all goes on to hold them, however many it has.
-    expect(nextUp([...waiting, { ticket: 'whole-10-40-d', run: '40', since: 10, whole: true }], new Map([['40', 9]]))?.run).toBe('40');
   });
 
   test('a ticket left by a run that is gone, or one nobody touched, never holds the others back', async () => {

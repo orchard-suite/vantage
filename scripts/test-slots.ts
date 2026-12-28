@@ -1,9 +1,9 @@
 /**
- * The test processes every `bun run test` on one machine shares. Each run
- * sizes its split for the whole machine, so two runs at once (two agents,
- * two worktrees) would each start that many processes. A run takes a slot
- * before it starts a process and gives it back when the process ends, so all
- * the runs together never hold more processes than the pool has slots.
+ * A pool of places every checkout on one machine shares: the test
+ * processes of `bun run test`, and the one place of the landing line
+ * (`turn.ts`). A run takes a slot before it starts its work and gives it
+ * back when the work ends, so all the runs together never hold more than
+ * the pool has.
  *
  * A slot is a file in a directory every checkout shares, made with a hard
  * link so only one run can make it. It names the run's process id, and the
@@ -14,16 +14,14 @@
  * A free slot goes to the waiting run that holds the fewest, so a run of one
  * file starts beside a run of the whole suite and never behind it. A waiting
  * run says so with a ticket, a file beside the slots that names when it began
- * to wait and its process id, and touches it each time it looks. One that
- * must have the machine to itself for a moment (the speed bench) says that in
- * its ticket, and every slot that frees goes to it until it holds them all.
+ * to wait and its process id, and touches it each time it looks.
  */
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** A ticket nobody touched this long is left by a run that stopped looking. */
 const TICKET_STALE_MS = 30_000;
-const TICKET = /^(wait|whole)-(\d+)-(\d+)-[0-9a-f-]+$/;
+const TICKET = /^wait-(\d+)-(\d+)-[0-9a-f-]+$/;
 
 /** A run that waits for a slot. */
 export interface Waiting {
@@ -33,14 +31,17 @@ export interface Waiting {
   readonly run: string;
   /** When it began to wait. */
   readonly since: number;
-  /** It waits for every slot, and goes before a run that waits for one. */
-  readonly whole: boolean;
 }
 
-/** The waiting run the next free slot goes to: one that waits for them all, then the one that holds the fewest slots, then the one that has waited longest. */
-export function nextUp(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting | undefined {
+/** The runs that wait, in the order the next free slots go to them. */
+function inOrder(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting[] {
   const has = (w: Waiting): number => held.get(w.run) ?? 0;
-  return [...waiting].sort((a, b) => Number(b.whole) - Number(a.whole) || has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket))[0];
+  return [...waiting].sort((a, b) => has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket));
+}
+
+/** The waiting run the next free slot goes to: the one that holds the fewest slots, then the one that has waited longest. */
+export function nextUp(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting | undefined {
+  return inOrder(waiting, held)[0];
 }
 
 export interface SlotOptions {
@@ -48,18 +49,19 @@ export interface SlotOptions {
   readonly staleMs?: number;
   /** How often a waiting run looks for a free slot. */
   readonly pollMs?: number;
-  /** This run takes every slot, for work that must have the machine to itself; it goes before runs that wait for one. */
-  readonly whole?: boolean;
   /** Called once, the first time this pool has to wait. */
   readonly onWait?: () => void;
+  /** Called with how many are ahead, those at work and those who wait, each time that changes while this pool waits. */
+  readonly onPlace?: (ahead: number) => void;
 }
 
 export class Slots {
   private readonly held = new Set<number>();
   private readonly staleMs: number;
   private readonly pollMs: number;
-  private readonly whole: boolean;
   private readonly onWait: (() => void) | undefined;
+  private readonly onPlace: ((ahead: number) => void) | undefined;
+  private place: number | undefined;
   private readonly beat: ReturnType<typeof setInterval> | undefined;
   private readonly queue: ((slot: number) => void)[] = [];
   private ticket: string | undefined;
@@ -73,8 +75,8 @@ export class Slots {
   ) {
     this.staleMs = options.staleMs ?? 60_000;
     this.pollMs = options.pollMs ?? 50;
-    this.whole = options.whole ?? false;
     this.onWait = options.onWait;
+    this.onPlace = options.onPlace;
     mkdirSync(dir, { recursive: true });
     this.beat = Number.isFinite(this.staleMs) ? setInterval(() => this.touch(), this.staleMs / 4) : undefined;
     this.beat?.unref();
@@ -123,7 +125,7 @@ export class Slots {
 
   /** Claims a free slot when it is this run's turn. */
   private turn(): number | undefined {
-    this.ticket ??= `${this.whole ? 'whole' : 'wait'}-${Date.now()}-${process.pid}-${crypto.randomUUID()}`;
+    this.ticket ??= `wait-${Date.now()}-${process.pid}-${crypto.randomUUID()}`;
     const mine = join(this.dir, this.ticket);
     const now = new Date();
     try {
@@ -136,8 +138,10 @@ export class Slots {
       const run = this.holder(this.path(i));
       if (run !== undefined) held.set(run, (held.get(run) ?? 0) + 1);
     }
-    if (nextUp(this.waiting(), held)?.ticket !== this.ticket) return undefined;
-    for (let i = 0; i < this.size; i++) if (!this.held.has(i) && this.claim(i)) return i;
+    const waiting = this.waiting();
+    if (nextUp(waiting, held)?.ticket === this.ticket) for (let i = 0; i < this.size; i++) if (!this.held.has(i) && this.claim(i)) return i;
+    const ahead = held.size + inOrder(waiting, held).findIndex((w) => w.ticket === this.ticket);
+    if (ahead > 0 && ahead !== this.place) this.onPlace?.((this.place = ahead));
     return undefined;
   }
 
@@ -145,11 +149,11 @@ export class Slots {
   private waiting(): Waiting[] {
     const out: Waiting[] = [];
     for (const ticket of readdirSync(this.dir)) {
-      const [, kind, since, run] = TICKET.exec(ticket) ?? [];
+      const [, since, run] = TICKET.exec(ticket) ?? [];
       if (since === undefined || run === undefined) continue;
       const path = join(this.dir, ticket);
       try {
-        if (alive(Number(run)) && Date.now() - statSync(path).mtimeMs <= TICKET_STALE_MS) out.push({ ticket, run, since: Number(since), whole: kind === 'whole' });
+        if (alive(Number(run)) && Date.now() - statSync(path).mtimeMs <= TICKET_STALE_MS) out.push({ ticket, run, since: Number(since) });
         else rmSync(path, { force: true });
       } catch {
         // Its run took it away between the listing and the look.
@@ -170,9 +174,8 @@ export class Slots {
     if (this.holder(path) === String(process.pid)) rmSync(path, { force: true });
   }
 
-  /** Gives back every slot this pool holds, stops touching them, and takes no more: a take still waiting never ends. */
+  /** Gives back every slot this pool holds and stops touching them. */
   close(): void {
-    this.queue.length = 0;
     clearInterval(this.beat);
     for (const slot of [...this.held]) this.give(slot);
     this.leave();

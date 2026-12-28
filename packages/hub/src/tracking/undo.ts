@@ -229,13 +229,13 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       where ($3::text is null or e.item_id = $3) and (not $4::boolean or e.type = 'ticked') and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
     [p.orgId, run, scope.item ?? null, scope.ticks === true],
   );
-  // The hub's moves in the same write as one of the run's changes: an event's time is its transaction's.
+  // The hub's moves in the same write as one of the run's changes: an event's time is its transaction's. The two are compared in the database, whose times are finer than a Date's.
   const ticks = own.filter((r) => r.data.type === 'ticked');
   const hub = ticks.length
     ? await ctx.db.query<Row>(
         `select e.position, e.item_id, i.key, e.data, e.at from item_events e join items i on i.id = e.item_id
-          where e.item_id = any($1::text[]) and e.at = any($2::timestamptz[]) and e.actor_kind = 'system' and e.type = 'moved' and not exists (select 1 from undone_events u where u.event_id = e.id)`,
-        [[...new Set(ticks.map((r) => r.item_id))], ticks.map((r) => r.at)],
+          where e.item_id = any($1::text[]) and exists (select 1 from item_events t where t.position = any($2::bigint[]) and t.item_id = e.item_id and t.at = e.at) and e.actor_kind = 'system' and e.type = 'moved' and not exists (select 1 from undone_events u where u.event_id = e.id)`,
+        [[...new Set(ticks.map((r) => r.item_id))], ticks.map((r) => r.position)],
       )
     : [];
   const planned = new Set([...own, ...hub].map((r) => Number(r.position)));

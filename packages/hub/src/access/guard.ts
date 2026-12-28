@@ -149,9 +149,13 @@ export async function heldIn(db: Db, workspaceId: string): Promise<HeldVersion[]
 
 /** A steward passes a held version: bundle readers read it from now on. A version a later one replaced is passed with it. */
 export async function passHeld(ctx: AppContext, p: Principal, doc: Pick<DocumentRow, 'id' | 'org_id' | 'slug'>, versionId: string): Promise<number> {
-  const held = await ctx.db.query<{ held_at: Date }>('select held_at from held_versions where document_id = $1 and version_id = $2 and passed_at is null', [doc.id, versionId]);
-  if (!held.length) throw notFound('held version');
-  const rows = await ctx.db.query<{ version_id: string }>('update held_versions set passed_by = $3, passed_at = now() where document_id = $1 and passed_at is null and held_at <= $2 returning version_id', [doc.id, held[0]!.held_at, p.userId]);
+  // One statement: the time it was held is finer in the database than a Date, and read out it would fall before itself.
+  const rows = await ctx.db.query<{ version_id: string }>(
+    `update held_versions set passed_by = $3, passed_at = now() where document_id = $1 and passed_at is null
+        and held_at <= (select h.held_at from held_versions h where h.document_id = $1 and h.version_id = $2 and h.passed_at is null) returning version_id`,
+    [doc.id, versionId, p.userId],
+  );
+  if (!rows.length) throw notFound('held version');
   // A version held after it now falls back to this one.
   await ctx.db.query('update held_versions set passed_version_id = $2 where document_id = $1 and passed_at is null', [doc.id, versionId]);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'access.pass', surface: p.surface, target: `document:${doc.id}`, details: { versionId, passed: rows.length } });
