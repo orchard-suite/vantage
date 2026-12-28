@@ -16,6 +16,7 @@ import { startedText } from './go-words.ts';
 import { foundBy } from './orchestrate-found.ts';
 import { link } from '../tracking/link-write.ts';
 import { nextUp } from '../floor/next.ts';
+import type { AtWork } from '../tracking/fuse.ts';
 import { atWorkNow } from './orchestrate-plans.ts';
 import { startedOf, startedView } from './started-model.ts';
 
@@ -74,9 +75,17 @@ test("a list never tells one reader that another person's move is theirs: each s
   expect((await rowFacts(ctx, p, [one, three])).get(one)?.started?.by).toBe('you');
   const { desk } = await readDesk(ctx, p, (s) => s);
   expect(desk.rows.find((r) => r.key === two)?.started).toBe(mine.get(two)!);
-  const [loose, ...rest] = await atWorkNow(ctx, bob, [], [here]);
-  expect(rest).toEqual([]);
-  expect(loose!.rows.map((r) => [r.key, r.by, r.says, r.waits]).sort()).toEqual([[one, name, `waits on ${name}'s machine`, true], [two, name, 'waits on an answer', true]]);
+  const seen = await atWorkNow(ctx, bob, [], [here]);
+  expect([seen.at, seen.you.rows]).toEqual([[], []]);
+  expect(seen.waiting.rows.map((r) => [r.key, r.by, r.says]).sort()).toEqual([[one, name, `waits on ${name}'s machine`], [two, name, 'waits on an answer']]);
+  // Work that stops until its reader acts never stands among the builders at work, and its question is on it, in a running plan too.
+  const now = await atWorkNow(ctx, p, [{ key: one } as AtWork], [here]);
+  expect([now.at.flatMap((g) => g.rows.map((r) => r.key)), now.you.rows.map((r) => [r.key, r.asks]), now.waiting.rows]).toEqual([[one], [[two, 'A question']], []]);
+  const plan = (await put(ctx, p, { kind: `${own}/plans`, title: 'Price week', owner: 'me' }, 'pl')).key;
+  await put(ctx, p, { item: two, plan }, 'pl-2');
+  await ctx.db.query("update items set class = 'in-progress' where key = $1", [plan]);
+  expect((await atWorkNow(ctx, p, [], [here])).you.rows.find((r) => r.key === two)).toMatchObject({ asks: 'A question', plan: 'Price week' });
+  expect((await atWorkNow(ctx, bob, [], [here])).waiting.plans.map((x) => x.n)).toEqual([1]);
   // A row a filter reads apart, such as an epic, says it too.
   const found = await foundBy(ctx, bob, { spaces: [here], query: 'state:open', drawn: new Set(), tops: new Set(), kinds: new Map(), laneOf: () => undefined, today: '2026-01-02' });
   expect(found.extra?.find((r) => r.key === one)?.go).toBe(`Started by ${name}, waits on ${name}'s machine`);
@@ -89,8 +98,8 @@ test("a list never tells one reader that another person's move is theirs: each s
   await startItem(ctx, p, three, true, 's3');
   await link(ctx, p, three, { rel: 'waits-on', target: secret }, 'l1');
   await settleModels(ctx);
-  const told = async (who: typeof p) => [(await atWorkNow(ctx, who, [], [here]))[0]!.rows.find((r) => r.key === three)?.says, (await nextUp(ctx, who, {}, Date.now())).items.find((x) => x.key === three)?.after];
+  const told = async (who: typeof p) => [(await atWorkNow(ctx, who, [], [here])).waiting.rows.find((r) => r.key === three)?.says, (await nextUp(ctx, who, {}, Date.now())).items.find((x) => x.key === three)?.after];
   expect([await told(p), await told(bob)]).toEqual([[`starts after ${secret}`, { name: secret, open: 'idle' }], ['starts after other work', { open: 'idle' }]]);
   // Work in a space the page does not draw is not listed.
-  expect(await atWorkNow(ctx, bob, [], [])).toEqual([]);
+  expect(await atWorkNow(ctx, bob, [], [])).toEqual({ at: [], you: { rows: [] }, waiting: { rows: [], plans: [] } });
 });

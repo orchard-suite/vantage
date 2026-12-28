@@ -161,7 +161,7 @@ const planHref = (at: FloorAt, key: string): string => `${at.path}?${new URLSear
 const waitsOn = (r: FloorRun): string | null => (r.asks ? r.asks.owner : r.person.id);
 
 /**
- * The page's sentence: how many sessions work now, wait on the reader or on someone else, sit open with no item, and stopped, and how many ran today, each in its state's color; then how many jobs ran, counted apart. Each count is the lanes the day draws.
+ * The page's sentence: how many sessions ran today, then how many of them work now, wait on the reader or on someone else, sit open with no item, stopped, and finished, each in its state's color, so the parts add up to the total; then what starts next, and how many jobs ran, counted apart. Each count is the lanes the day draws.
  * A day that is over says how many ran on it and how many of those stopped.
  */
 export function floorHead(runs: readonly FloorRun[], day: Date, reader: string, past?: string, next = 0): HeadPart[] {
@@ -180,16 +180,19 @@ export function floorHead(runs: readonly FloorRun[], day: Date, reader: string, 
   const others = of('waits').length - you;
   const counts: HeadPart[] = [
     ...(of('working').length ? [{ text: `${of('working').length} working`, tone: 'working' as const }] : []),
-    ...(next ? [{ text: `${next} next`, tone: 'next' as const }] : []),
     ...(you ? [{ text: `${you} ${you === 1 ? 'waits' : 'wait'} on you`, tone: 'waits' as const }] : []),
     ...(others ? [{ text: `${others} ${others === 1 ? 'waits' : 'wait'} on someone else`, tone: 'waits' as const }] : []),
     ...(of('idle').length ? [{ text: `${of('idle').length} idle`, tone: 'idle' as const }] : []),
     ...(of('stopped').length ? [{ text: `${of('stopped').length} stopped`, tone: 'stopped' as const }] : []),
   ];
-  if (!counts.length) return [{ text: on.length ? `No agent is at work. ${on.length} ran today.` : all.length ? 'No session ran today.' : 'No agent ran today.' }, ...apart];
-  const parts: HeadPart[] = [];
+  const finished = of('finished').length;
+  if (counts.length && finished) counts.push({ text: `${finished} finished` });
+  if (!counts.length && !next) return [{ text: on.length ? `No agent is at work. ${on.length} ran today.` : all.length ? 'No session ran today.' : 'No agent ran today.' }, ...apart];
+  const parts: HeadPart[] = on.length ? [{ text: `${on.length} ${on.length === 1 ? 'run' : 'runs'} today: ` }] : [];
   counts.forEach((c, i) => parts.push(...(i ? [{ text: ', ' }] : []), c));
-  parts.push({ text: `, and ${on.length} ran today.` }, ...apart);
+  // What starts next has not run, so it is said apart from the runs its total counts.
+  if (next) parts.push(...(counts.length ? [{ text: '. ' }] : []), { text: `${next} next`, tone: 'next' as const });
+  parts.push({ text: '.' }, ...apart);
   return parts;
 }
 

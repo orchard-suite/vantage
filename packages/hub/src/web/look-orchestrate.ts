@@ -115,6 +115,7 @@ export const ORCHESTRATE_CSS = `
 .oz .ch .ck{margin-top:2px}
 .oz .gh{display:flex;align-items:center;gap:8px;padding:9px var(--gap);background:var(--sunken);border-block:1px solid var(--line);font-weight:var(--w-strong);position:sticky;top:0;z-index:2}
 .oz .gh span{color:var(--muted);font-weight:400}
+.oz .gh b{font-weight:inherit;white-space:nowrap}
 .oz .gh a:hover,.oz .row .t>a:hover,.oz td.t a:hover{text-decoration:underline;text-underline-offset:3px}
 .oz .row{position:relative;display:grid;grid-template-columns:22px 82px minmax(0,1fr) 190px 60px 26px;gap:10px;align-items:center;padding:7px var(--gap);border-bottom:1px solid var(--line)}
 .oz .row:hover{background:var(--hover)}
@@ -126,6 +127,8 @@ export const ORCHESTRATE_CSS = `
 .oz .m{color:var(--muted);font-size:var(--fs-s)}.oz .m.nxt{color:var(--accent-ink)}
 .oz button.m{border:0;background:none;padding:0;text-align:left;font-family:inherit;color:var(--muted);cursor:pointer}
 .oz .m.you{color:color-mix(in srgb,var(--group-you) 76%,var(--ink))}
+.oz .m.act{display:grid;gap:6px;justify-items:start}
+.oz .needs{color:var(--group-you);font-weight:var(--w-strong)}
 .oz .sz{color:var(--muted);text-align:center}
 .oz .row .t{min-width:0;overflow-wrap:anywhere}
 .oz .row .j{display:block;color:var(--muted);font-size:var(--fs-s)}
