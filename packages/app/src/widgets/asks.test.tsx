@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
+import { setTimeZone } from '../../../hub/src/day.ts';
 import { AsksWidget } from './asks.tsx';
 
 withDom();
@@ -53,4 +54,28 @@ test('a pressed ask leaves before the hub answers, stays gone while a read still
   answer(new Response(JSON.stringify({ state: 'failed', message: 'Not yours to approve' }), { status: 200, headers: { 'content-type': 'application/json' } }));
   await act(() => new Promise((r) => setTimeout(r, 10)));
   expect(title()).toContain('on b');
+});
+
+test("the lead ask snoozes until a day and time on the reader's own clock, and says when it comes back", async () => {
+  const sent: { readonly url: string; readonly body: unknown }[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    sent.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response(JSON.stringify({ status: 'done' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as unknown as typeof fetch;
+  const said: string[] = [];
+  const acts: Acts = { act: () => undefined, create: () => undefined, say: (t) => void said.push(t), refresh: async () => undefined };
+  const d = data(['a']) as unknown as { rows: Record<string, unknown>[] };
+  d.rows[0]!['snooze'] = ['Tomorrow'];
+  const { container } = drawIn(<ActsContext.Provider value={acts}><AsksWidget data={d as never} size="l" /></ActsContext.Provider>);
+  setTimeZone('America/Chicago');
+  try {
+    fireEvent.change(container.querySelector('input[name=day]')!, { target: { value: '2999-01-04' } });
+    fireEvent.change(container.querySelector('input[name=time]')!, { target: { value: '09:00' } });
+    fireEvent.submit(container.querySelector('.snooze-day')!);
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(sent).toEqual([{ url: '/api/v1/items/orrery/hold', body: { snooze: '2999-01-04T15:00:00.000Z' } }]);
+    expect(said[0]).toContain('Jan 4, 2999, 9:00 AM CST');
+  } finally {
+    setTimeZone('UTC');
+  }
 });

@@ -86,6 +86,13 @@ describe("a person's day", () => {
     expect(ended).toHaveLength(1);
   });
 
+  test("a pane beside a person's mail is told their Sprout reads it only when their own tools do", async () => {
+    const asked = async (w: Awaited<ReturnType<typeof world>>) => (await w.t.json('/api/office/reads', { headers: w.ada.headers })).body;
+    expect(await asked(await world())).toEqual({ mail: true, files: false });
+    expect(await asked(await world(true, [{ id: 'ledger.balance', tier: 'machine' }]))).toEqual({ mail: false, files: false });
+    expect(await asked(await world(false))).toEqual({ mail: false, files: false });
+  });
+
   test('a second read answers from the copy in Postgres with no call to the gate, so a rollout keeps it; only the copy holds a word of it', async () => {
     const { t, ada, called } = await world();
     const first = await readDay(t.ctx, ada.principal);

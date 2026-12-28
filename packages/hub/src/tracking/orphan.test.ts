@@ -12,6 +12,8 @@ import { hold, move, put, release } from './write.ts';
 import { ask } from './questions.ts';
 import { ORPHAN_HEAD } from './hub-questions.ts';
 import { mendMovers } from './mover-mend.ts';
+import { readDesk } from '../desk/read.ts';
+import { clearUpkeep, upkeepBatches } from '../desk/upkeep.ts';
 
 const PLAN = `title: Platform roadmap
 # These tests hold several items at once; an initiative's start limit is tested beside initiatives.ts.
@@ -22,6 +24,10 @@ const WORK = `title: Shop work
 kind: { prefix: SHOPW, name: Shop work, base: work-item }
 views: []
 `;
+const GOALS = `title: Shop goals
+kind: { prefix: SHOPG, name: Shop goals, base: goal }
+views: []
+`;
 const REPO = 'github.com/acme/shop';
 const sha = (c: string): string => c.repeat(40);
 const commit = (c: string, at: string, work: string[], release?: { tag: string; at: string }) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(release ? { release } : {}) });
@@ -30,7 +36,7 @@ const V1 = { tag: 'v1.0.0', at: '2026-11-02T12:00:00Z' };
 const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  for (const yaml of [WORK, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  for (const yaml of [WORK, PLAN, GOALS]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
   const sourceId = created.body['id'] as string;
   const push = async (commits: { sha: string }[]): Promise<void> => {
@@ -100,6 +106,20 @@ describe('an orphan', () => {
     expect(moves.find((m) => m.to === 'done')?.needs).toEqual(['note']);
     expect((await move(t.ctx, p, 'AUTH-1', { to: 'done' }, 'w3').then(() => 'moved', (e: Error) => e.message))).toContain('needs a note that says why it is done');
     expect((await move(t.ctx, p, 'AUTH-1', { to: 'done', note: 'The alert is live and fired once.' }, 'w4')).line).toContain('AUTH-1 moved open → done (finish), done, attested');
+  });
+
+  test('one press on the batch closes shipped work with its reason, and a goal a shipped commit names is never shipped work', async () => {
+    const { t, p, push } = await seeded();
+    await put(t.ctx, p, { kind: 'SHOPW', title: 'Alert on a price change', owner: 'me' }, 'b1');
+    await put(t.ctx, p, { kind: 'SHOPG', title: 'Prices are right in every shop', owner: 'me' }, 'b2');
+    await push([commit('a', '2026-11-01T10:00:00Z', ['AUTH-1', 'AUTH-2'], V1)]);
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.links.some((l) => l.target.startsWith('release:'))).toBe(true);
+    for (const fact of ['orphan', 'released'] as const) expect((await find(t.ctx, p, { owner: 'me', fact })).rows.map((r) => r.key)).toEqual(['AUTH-1']);
+    const batches = async () => upkeepBatches((await readDesk(t.ctx, p, (s) => s, { elsewhere: false })).desk.rows).filter((b) => b.form === 'orphan');
+    expect((await batches()).map((b) => [b.act, b.keys])).toEqual([['Close it', ['AUTH-1']]]);
+    expect(await clearUpkeep(t.ctx, p, 'orphan', 'b5')).toEqual({ form: 'orphan', done: 1, refused: [] });
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item).toMatchObject({ state: 'done', grade: 'attested' });
+    expect(await batches()).toEqual([]);
   });
 
   test('an open line or an open question names its next turn, so released work with one is no orphan; the old word reads the same set', async () => {

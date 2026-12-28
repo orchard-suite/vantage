@@ -36,6 +36,8 @@ export type TodayCard =
 export interface TodayAsk {
   readonly row: DeskRow;
   readonly stage?: TodayCard;
+  /** For an ask about one item: the snooze choices of its space (VAN-3141). */
+  readonly snooze?: readonly string[];
 }
 
 /** One program the reader stewards: its health, why, and its work by class. */

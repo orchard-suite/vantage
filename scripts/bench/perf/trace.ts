@@ -19,7 +19,8 @@ import { capacityOf, capacityWords, roomOf, roomWords, type Room } from './floor
 import type { Manifest } from './manifest.ts';
 import type { Model } from './model.ts';
 import { openChats } from './chat.ts';
-import { Client, subjects } from './run.ts';
+import { subjects } from './ready.ts';
+import { Client } from './run.ts';
 import { SURFACES } from './surfaces.ts';
 
 export interface TraceOptions {

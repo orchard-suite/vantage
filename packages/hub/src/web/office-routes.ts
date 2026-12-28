@@ -18,6 +18,9 @@ import { OUTLOOK_MANIFEST_PATH, outlookManifest } from '../../../office/src/outl
 import { COMMANDS_PATH } from '../../../office/src/send.ts';
 import { TEAMS_APP_PATH, TEAMS_ICONS, TEAMS_SIGN_IN_PATH, TEAMS_TAB_PATH, teamsManifest } from '../../../office/src/teams.ts';
 import { newSession } from '../auth/session.ts';
+import { readsMail } from '../day/read.ts';
+import { switchedOn } from '../live/switches.ts';
+import { OFFICE_READS_PATH, type OfficeReads } from './app-paths.ts';
 import type { AppContext } from '../context.ts';
 import { appBuild, scriptJson } from './app-shell.ts';
 import type { HubEnv } from './env.ts';
@@ -128,6 +131,14 @@ export function officeRoutes(ctx: AppContext): Hono<HubEnv> {
   };
   app.get(SIGN_IN_PATH, (c) => signedIn(c, OFFICE, SIGN_IN_PATH, HAND_BACK.office(origin)));
   app.get(TEAMS_SIGN_IN_PATH, (c) => signedIn(c, TEAMS, TEAMS_SIGN_IN_PATH, HAND_BACK.teams()));
+
+  // What the reader's Sprout reads, so a new chat beside their mail offers only what works for them (VAN-5095).
+  app.get(OFFICE_READS_PATH, async (c) => {
+    const p = c.get('principal');
+    if (!p) return c.json({ error: 'sign in' }, 401);
+    const [mail, files] = await Promise.all([readsMail(ctx, p), switchedOn(ctx.dbRead, p.orgId, ctx.config.SPROUT_FILES_TEMPLATE)]);
+    return c.json({ mail, files } satisfies OfficeReads, 200, { 'cache-control': 'no-store' });
+  });
 
   return app;
 }

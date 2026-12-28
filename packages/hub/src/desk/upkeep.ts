@@ -11,6 +11,7 @@ import { findItem } from '../tracking/access.ts';
 import { classOf } from '../tracking/kinds.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { move, release } from '../tracking/write.ts';
+import { CLOSED_AS_SHIPPED, closeMove } from './closes.ts';
 import { snooze } from './snooze.ts';
 import { readDesk } from './read.ts';
 import type { DeskRow, RowForm } from './queue.ts';
@@ -49,11 +50,14 @@ function keyLine(keys: readonly string[]): string {
   return `${keys.slice(0, 3).join(', ')}, and ${keys.length - 3} more`;
 }
 
+/** Whether a batch's act can clear the row: shipped work with no close of the reader's stays a card of its own. */
+const clears = (r: DeskRow, form: string): boolean => r.form === form && (form !== 'orphan' || r.closes === true);
+
 /** The upkeep rows as batches, one per form, in UPKEEP_FORMS order; pure, so the Inbox in the browser draws the same. */
 export function upkeepBatches(rows: readonly DeskRow[]): UpkeepBatch[] {
   return UPKEEP_FORMS.flatMap((form) => {
     // What came free sits in Start, and its batch starts them all; every other form is upkeep's own.
-    const of = rows.filter((r) => r.form === form);
+    const of = rows.filter((r) => clears(r, form));
     if (!of.length) return [];
     const w = WORDS[form];
     // A row that stands for several findings counts each, so the act names what it clears.
@@ -81,10 +85,16 @@ async function clear(ctx: AppContext, p: Principal, r: DeskRow, key: string): Pr
     return;
   }
   const f = await findItem(ctx, p, r.key);
+  if (r.form === 'orphan') {
+    const done = await closeMove(ctx, f);
+    if (!done) throw badRequest(`${r.key} has no move of yours that closes it`);
+    await move(ctx, p, r.key, { to: done.to, note: CLOSED_AS_SHIPPED }, key);
+    return;
+  }
   const moves = openMoves(f.kind.definition, f.item, f.caller, await membersOf(ctx.dbRead, p.orgId, f.kind.definition));
   const def = f.kind.definition;
-  // Free to start: its first move on, short of done or parked. Shipped and unclosed: the move to done. Noticed: the move that parks it.
-  const want = r.form === 'freed' ? moves.find((m) => !['done', 'parked'].includes(classOf(def, m.to) ?? '')) : r.form === 'orphan' ? moves.find((m) => classOf(def, m.to) === 'done') : moves.find((m) => classOf(def, m.to) === 'parked');
+  // Free to start: its first move on, short of done or parked. Noticed: the move that parks it.
+  const want = r.form === 'freed' ? moves.find((m) => !['done', 'parked'].includes(classOf(def, m.to) ?? '')) : moves.find((m) => classOf(def, m.to) === 'parked');
   if (!want) throw badRequest(`${r.key} has no move of yours that clears it`);
   await move(ctx, p, r.key, { to: want.to, note: r.form === 'insight' ? 'Nothing to do, dismissed with its batch.' : undefined }, key);
 }
@@ -93,7 +103,7 @@ async function clear(ctx: AppContext, p: Principal, r: DeskRow, key: string): Pr
 export async function clearUpkeep(ctx: AppContext, p: Principal, form: string, idem: string, only?: readonly string[]): Promise<UpkeepAnswer> {
   if (!isUpkeepForm(form)) throw badRequest(`upkeep is one of ${UPKEEP_FORMS.join(', ')}`);
   const { desk } = await readDesk(ctx, p, (slug) => slug, { elsewhere: false });
-  const rows = desk.rows.filter((r) => r.form === form);
+  const rows = desk.rows.filter((r) => clears(r, form));
   const refused: string[] = [];
   let done = 0;
   const each = rows.flatMap((x) => [x, ...(x.more ?? []).map((key) => ({ ...x, key }))]);

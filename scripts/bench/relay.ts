@@ -83,6 +83,8 @@ export interface Relay {
   /** The server's URL as the hub should reach it: through the relay. */
   readonly url: string;
   readonly delayMs: number;
+  /** Its process, when it runs as one of its own. */
+  readonly pid?: number;
   stop(): void;
 }
 
@@ -153,7 +155,7 @@ export async function startRelayProcess(server: string, delayMs: number): Promis
   const said = await child.stdout.getReader().read();
   if (said.done) throw new Error(`the relay did not start; it exited with ${await child.exited}`);
   const url = Object.assign(new URL(server), { hostname: '127.0.0.1', port: String(port) }).toString();
-  return { url, delayMs, stop: () => child.kill('SIGTERM') };
+  return { url, delayMs, pid: child.pid, stop: () => child.kill('SIGTERM') };
 }
 
 /** The median time of a trivial statement on `server`, sent one at a time on one connection, in ms. */
