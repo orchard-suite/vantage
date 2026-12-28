@@ -8,6 +8,11 @@ export const ITEM_CARD_CSS = `
 .oi-main>*{margin:0}
 .oi-side{min-width:0}
 .oi-src{display:inline-flex;align-items:center;gap:6px}
+/* Locked while an agent of the hub's works on it. */
+.oi-lock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:var(--r-ml);background:var(--accent-soft)}
+.oi-lock>svg{flex:none;color:var(--muted)}
+.oi-lock>span{flex:1 1 200px;color:var(--ink2)}
+.oi-lock b{font-weight:var(--w-strong);color:var(--ink)}
 /* The one card. */
 .nw{position:relative;margin-top:20px;border:1px solid var(--line2);border-radius:var(--r-xl);background:var(--panel)}
 .nw-in{padding:18px 20px 16px}

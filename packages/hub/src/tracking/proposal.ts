@@ -49,13 +49,15 @@ const Why = z.string().trim().min(1).max(200, tooLongError('why', 'why is one li
 const PLAN_MAX = 300;
 const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
 const ChangeSchema = z.discriminatedUnion('do', [
-  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
+  // `plan` puts the new item in an open plan, last, or where the proposal's `arrange` names it by the change's id.
+  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional(), plan: z.string().min(1).optional() }).strict(),
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   // A plan's work (VAN-3211): the plan by its key or name, or the id of the change in this proposal that makes it; null takes the item out.
   z.object({ id: Id, do: z.literal('plan'), item: z.string(), plan: z.string().min(1).nullable(), place: PlaceSchema.optional(), why: Why.optional() }).strict(),
   // A plan's whole order in one change (plan-refresh.ts): its open work, first to last, counting what this proposal adds.
   z.object({ id: Id, do: z.literal('arrange'), plan: z.string().min(1), items: z.array(z.string().min(1)).min(1).max(PLAN_MAX), why: Why.optional() }).strict(),
+  // A wait's target may be an item an earlier change makes: a create by its id, or a split's piece as `<id>.<n>`.
   z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional(), why: Why.optional() }).strict(),
   z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
   z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000, tooLongError('note', `a note is at most 4000 characters`)), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
@@ -72,10 +74,35 @@ const ChangeSchema = z.discriminatedUnion('do', [
 /** At most this long, the one line a proposal says it holds up: what stays stuck until it is accepted. */
 export const HOLDS_MAX = 200;
 
-const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: z.object({ plan: z.string().min(1), read: z.array(z.string().min(1)).min(1).max(PLAN_MAX) }).strict().optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+/** A cause behind a plan's items (VAN-3211): the items it is behind, and the one place it is fixed, by its key or by the change of this proposal that makes it. */
+const CauseSchema = z.object({ cause: z.string().trim().min(1).max(120, tooLongError('cause', 'a cause is one line of at most 120 characters')), behind: z.array(z.string().min(1)).min(1).max(PLAN_MAX), fix: z.string().min(1), says: z.string().trim().min(1).max(200, tooLongError('says', 'says is one line of at most 200 characters')).optional() }).strict();
+const RefreshSchema = z.object({ plan: z.string().min(1), read: z.array(z.string().min(1)).min(1).max(PLAN_MAX), causes: z.array(CauseSchema).max(10).default([]) }).strict();
+
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: RefreshSchema.optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
 export type Change = z.infer<typeof ChangeSchema>;
 export type Block = z.infer<typeof BlockSchema>;
+
+/** An item a change of the proposal makes: a create, or one piece of a split, counted from 1. */
+export interface Maker {
+  readonly change: string;
+  readonly piece?: number;
+  readonly title: string;
+}
+
+/** The item a name stands for when an earlier change makes it: a create's id, or `<id>.<n>` for a split's piece; none for a name of anything else. */
+export function makerOf(block: Block, name: string, before?: string): Maker | undefined {
+  const [, id, n] = /^([a-z0-9][a-z0-9-]*)(?:\.(\d+))?$/.exec(name.trim()) ?? [];
+  const at = block.changes.findIndex((c) => c.id === id);
+  const c = block.changes[at];
+  if (!c || (before !== undefined && at > block.changes.findIndex((x) => x.id === before))) return undefined;
+  if (c.do === 'create') return n === undefined ? { change: c.id, title: c.title } : undefined;
+  const piece = c.do === 'split' && n !== undefined ? c.into[Number(n) - 1] : undefined;
+  return piece && { change: c.id, piece: Number(n), title: piece.title };
+}
+
+/** What a maker's item is called while the act that makes it runs: the name the proposal gives it. */
+export const madeName = (m: Maker): string => (m.piece === undefined ? m.change : `${m.change}.${m.piece}`);
 
 /** A body's `proposal` block. */
 const BLOCK = /```proposal[^\n]*\n([\s\S]*?)\n```/;
@@ -130,6 +157,10 @@ export interface Resolved {
   readonly kind?: KindRow;
   /** A link's target, in the form the hub keeps; undefined for a link taken away that the item does not hold. */
   readonly linked?: string | undefined;
+  /** A wait on an item this proposal makes. */
+  readonly made?: Maker;
+  /** The open plan a new item joins. */
+  readonly joins?: { readonly key: string; readonly title: string };
   /** A drop's or a report's move: the state it goes to. */
   readonly to?: string;
   /** A report's proof, each in the form the hub keeps. */
@@ -235,7 +266,10 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
     if (c.parent && isPlan(kind.definition)) throw refused('a plan is part of nothing');
     checkLabels(kind.definition, c.labels ?? {});
     if (c.parent) await findItem(ctx, p, c.parent);
-    return { change: c, kind };
+    if (!c.plan) return { change: c, kind };
+    if (isPlan(kind.definition)) throw refused('a plan holds work, never another plan');
+    const plan = await planToArrange(ctx, p, c.plan).catch(named);
+    return { change: c, kind, joins: { key: plan.item.key, title: plan.item.title } };
   }
   if (isSetup(c)) return { change: c, setup: await resolveSetup(ctx, p, c) };
   if (c.do === 'arrange') return { change: c, target: await planToArrange(ctx, p, c.plan).catch(named) };
@@ -246,7 +280,14 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
   if (plansWork(c) && (target.item.class === 'done' || target.item.class === 'parked')) throw refused(`${target.item.key} is ${target.item.state}, which is closed; only open work is planned`);
   const act = reshapeOf(c);
   if (act) return { change: c, target, reshape: await planReshape(ctx, p, target, act).catch(named) };
-  if (c.do === 'link') return { change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) };
+  const made = c.do === 'link' && !c.remove ? makerOf(block, c.target, c.id) : undefined;
+  if (made) {
+    if (c.do === 'link' && c.rel !== 'waits-on') throw refused(`only waits-on names an item this proposal makes (${madeName(made)}); link it another way once it is filed`);
+    const from = block.changes.find((x) => x.id === made.change);
+    if (from?.do === 'split' && from.into[made.piece! - 1]!.links?.some((l) => l.rel === 'waits-on' && sameTarget(l.target, target.item.key))) throw refused(`${madeName(made)} keeps a wait on ${target.item.key}, so ${target.item.key} cannot wait on it: neither could start`);
+    return { change: c, target, made };
+  }
+  if (c.do === 'link') return { change: c, target, linked: await (c.remove ? heldLink(ctx, p, target, c.rel as LinkRel, c.target) : linkTarget(ctx, p, target, c.rel as LinkRel, c.target)).catch(named) };
   if (c.do === 'plan') return { change: c, target, planning: await planningOf(ctx, p, block, c, target).catch(named) };
   if (c.do === 'drop') return { change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) };
   if (c.do === 'report') {
@@ -315,7 +356,7 @@ const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} i
 export function changeLine(r: Resolved): string {
   const c = r.change;
   if (isSetup(c)) return r.setup?.line ?? `${c.id}  ${c.space}: a change of its setup`;
-  if (c.do === 'create') return `${c.id}  new ${c.kind.toUpperCase()} item: ${c.title}${c.labels && Object.keys(c.labels).length ? ` (${Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${c.parent ? `, part of ${c.parent}` : ''}`;
+  if (c.do === 'create') return `${c.id}  new ${c.kind.toUpperCase()} item: ${c.title}${c.labels && Object.keys(c.labels).length ? ` (${Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${c.parent ? `, part of ${c.parent}` : ''}${r.joins ? `, in ${r.joins.key} (${r.joins.title})` : ''}`;
   const s = r.target!.item;
   const same = (a: LabelValue | null | undefined, b: LabelValue | null): string => (value(a) === value(b) ? ' (already so)' : '');
   switch (c.do) {
@@ -331,7 +372,7 @@ export function changeLine(r: Resolved): string {
     case 'arrange':
       return `${c.id}  ${s.key} order: ${c.items.map((k) => k.trim().toUpperCase()).join(', ')}${c.why ? `: ${c.why}` : ''}`;
     case 'link':
-      return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}${c.why ? `: ${c.why}` : ''}`;
+      return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${r.made ? `the item ${c.target} makes (${r.made.title})` : c.target}${c.why ? `: ${c.why}` : ''}`;
     case 'drop':
       return `${c.id}  ${s.key} dropped: ${s.state} → ${r.to}${c.note ? ` (${c.note.split('\n')[0]!.slice(0, 120)})` : ''}`;
     case 'promote':
@@ -403,6 +444,31 @@ export async function staleKeys(db: Db, against: Readonly<Record<string, number>
     }
     const later = await db.query<{ type: EventData['type']; data: object }>('select type, data from item_events where item_id = $1 and type = any($2::text[]) and position > $3 order by position', [id, PLAN_EVENTS, at]);
     if (later.some((x) => tests.some((t) => t({ ...x.data, type: x.type } as EventData)))) out.push(key);
+  }
+  return out;
+}
+
+/**
+ * Why each change of a refresh is left out as its person applies it: the
+ * changes were weighed as the items stood, and one whose item started,
+ * closed, or was written again since is not made (VAN-3211). By change id;
+ * a wait on a piece of work that is left out goes with it.
+ */
+export async function movedSince(db: Db, against: Readonly<Record<string, number>>, resolved: readonly Resolved[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const seen = new Map<string, readonly { readonly type: EventData['type']; readonly data: object }[]>();
+  for (const r of resolved) {
+    const items = r.change.do === 'arrange' ? [] : [...(r.target ? [r.target.item] : []), ...(r.reshape?.also.map((a) => a.f.item) ?? [])];
+    for (const s of items) {
+      const at = against[s.id];
+      if (at === undefined) continue;
+      if (!seen.has(s.id)) seen.set(s.id, await db.query<{ type: EventData['type']; data: object }>('select type, data from item_events where item_id = $1 and type = any($2::text[]) and position > $3 order by position', [s.id, PLAN_EVENTS, at]));
+      const later = seen.get(s.id)!.map((x) => ({ ...x.data, type: x.type }) as EventData);
+      const moved = later.some((e) => e.type === 'moved');
+      const word = moved ? (s.class === 'in-progress' ? 'started' : s.class === 'done' || s.class === 'parked' ? 'closed' : 'moved') : later.some((e) => shaken(e) || (e.type === 'changed' && e.title !== undefined) || (s === r.target?.item && reads(r, e))) ? 'changed' : undefined;
+      if (word) out.set(r.change.id, `${s.key} ${word} since the check`);
+    }
+    if (r.made && out.has(r.made.change)) out.set(r.change.id, out.get(r.made.change)!);
   }
   return out;
 }

@@ -44,6 +44,12 @@ export const ORCHESTRATE_CSS = `
 .oz h3{margin:0;font:inherit}
 .oz :is(.side,.oz-views) h3{font:var(--w-medium) var(--fs-s)/1 var(--font);color:var(--faint);margin:16px 8px 6px}
 .oz :is(.side,.oz-views) h3:first-child:not(section>h3){margin-top:4px}
+.oz .side h3.fold{margin:16px 4px 0}
+.oz .fold button{display:flex;align-items:center;gap:5px;width:100%;padding:3px 4px 6px 0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.oz .fold button:hover{color:var(--ink)}
+.oz .fold svg{flex:none}
+.oz .fold .shut{transform:rotate(-90deg)}
+.oz .fold i{font-style:normal;margin-left:auto;margin-right:2px;color:var(--muted);font-variant-numeric:tabular-nums}
 .oz .sl{display:block;width:100%;text-align:left;background:none;border:0;border-radius:var(--r-m);padding:8px 10px;font:inherit;color:var(--ink);cursor:pointer}
 .oz .sl:hover{background:var(--hover)}
 .oz .sl.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1px ${EDGE}}
@@ -92,6 +98,13 @@ export const ORCHESTRATE_CSS = `
 .oz .ch{border-top:1px solid ${EDGE};padding:8px 14px;display:grid;grid-template-columns:20px 62px minmax(0,1fr);gap:8px;align-items:start}
 .oz .ch em{font-style:normal;font-weight:var(--w-strong)}
 .oz .ch small{display:block;color:var(--muted);font-size:var(--fs-s)}
+.oz .big{border-top:1px solid ${EDGE};padding:10px 14px 12px;display:grid;gap:9px}
+.oz .big h4{margin:0;font:var(--w-medium) var(--fs-s)/1.4 var(--font);color:var(--muted)}
+.oz .cz{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.oz .cz b{font-weight:var(--w-medium)}
+.oz .cz small{display:block;color:var(--muted);font-size:var(--fs-s)}
+.oz .cz>i{font-style:normal;flex:none;color:var(--ink2);font-size:var(--fs-s)}
+.oz .lk{flex:none;vertical-align:-2px;color:var(--muted)}
 .oz .ask{border-top:1px solid ${EDGE};padding:10px 14px;display:flex;gap:8px}
 .oz .ask input{flex:1;min-width:0;height:32px;border:1px solid var(--line2);background:var(--sunken);border-radius:var(--r-s);color:var(--ink);padding:0 10px;font:inherit}
 .oz .ask .btn{height:32px}
@@ -168,6 +181,16 @@ export const ORCHESTRATE_CSS = `
 .oz-panes .oz-find{margin-bottom:5px}
 .oz-name{display:flex;gap:6px;padding:4px 2px}
 .oz-name .oz-find{height:27px;min-width:0;margin:0}
+.oz .save{padding:12px 8px 14px;display:grid;gap:12px}
+.oz .save>b{font:400 22px/1 var(--display)}
+.oz .save label{display:grid;gap:4px;color:var(--muted);font-size:var(--fs-s)}
+.oz .save :is(input,select){height:32px;width:100%;min-width:0;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:var(--fs-m)/1.4 var(--font)}
+.oz .two{display:flex;flex-wrap:wrap;gap:12px 10px}
+.oz .two label{flex:3 1 126px}
+.oz .two label+label{flex:1 1 84px}
+.oz .save .tk{display:flex;gap:9px;align-items:start;color:var(--ink);font-size:var(--fs-m);cursor:pointer}
+.oz .tk .ck{margin-top:3px}
+.oz .tk small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .oz-ask{display:grid;gap:10px;width:270px;padding:8px}
 .oz-ask p{margin:0;color:var(--ink2)}
 .oz-ask .btn{justify-self:start}
@@ -194,6 +217,7 @@ export const ORCHESTRATE_CSS = `
 .oz .row .el{overflow:hidden;text-overflow:clip}
 .oz-body.t-work,.oz-two{grid-template-columns:220px minmax(0,1fr)}
 }
+@container main (max-width:560px){.oz .cz{display:grid;gap:2px}}
 @container main (max-width:700px){
 .oz{--gap:16px}
 .oz .btn,.oz .btn.s{height:44px;min-width:44px;justify-content:center;padding:0 13px}
@@ -218,6 +242,7 @@ export const ORCHESTRATE_CSS = `
 .oz .row .k{grid-area:2/2}
 .oz .row .m{grid-area:3/2}
 .oz .row .sz{grid-area:1/3}
+.oz .row .m:has(.lk){grid-area:2/3;justify-self:center}
 .oz .row .el{display:none}
 .oz .row{row-gap:2px}
 .oz .row :is(a.k,.olink),.oz .gh a{display:inline-flex;align-items:center;min-height:24px;justify-self:start}
@@ -252,7 +277,8 @@ export const ORCHESTRATE_CSS = `
 .oz .tray>div{flex:1 1 100%}
 .oz-ts{left:10px;right:10px;bottom:10px;max-width:none}
 .oz:has(.tray) .oz-ts{bottom:10px}
-.oz .oz-find{height:44px}
+.oz .oz-find,.oz .save :is(input,select){height:44px}
+.oz .fold button{min-height:44px}
 }
 @media (hover:none){.oz-out,.oz-mine .oz-x{opacity:1}.oz-mine .sl b i{visibility:hidden}}
 `;

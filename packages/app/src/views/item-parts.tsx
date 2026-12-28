@@ -153,7 +153,7 @@ function Rows({ m, p }: { readonly m: ItemModel; readonly p: P }) {
 export function Parts({ m }: { readonly m: ItemModel }) {
   const p = m.parts;
   if (!p) return null;
-  const add = p.add ? <AddPart parent={m.key} placeholder={p.add} /> : null;
+  const add = p.add && !m.locked ? <AddPart parent={m.key} placeholder={p.add} /> : null;
   // With no parts yet, adding one is a quiet line, not a section.
   if (!p.total && !p.hidden && !p.sealed.length) return add ? <div className="oi-sec" id="parts">{add}</div> : null;
   const count = `${p.done} of ${p.total} done`;

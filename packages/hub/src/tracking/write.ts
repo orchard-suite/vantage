@@ -56,6 +56,7 @@ import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { holderLabel, releaseHow } from './liveness.ts';
 import { claimedBy, fence } from './fence.ts';
+import { refuseLockedWork } from './lock.ts';
 import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
 import { editBody } from './body.ts';
@@ -76,6 +77,8 @@ export interface WriteAnswer {
   readonly status: 'done' | 'unchanged' | 'repeat';
   readonly line: string;
   readonly key: string;
+  /** What an accepted refresh left as it is, each with why: its item moved since it was read. */
+  readonly left?: readonly string[];
 }
 
 export function actorOf(p: Principal): Actor {
@@ -156,6 +159,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
     const out = await act(tx, before);
     await fence(tx, c.p, before, out.events);
+    await refuseLockedWork(tx, c.p, before, out.events);
     // Any call the claiming run makes on its item renews the claim in its row once half of it has run, so no model spends a turn on a heartbeat (VAN-3121).
     if (before?.claim && claimedBy(before.claim, c.p)) await beatClaims(tx, { orgId: c.p.orgId, userId: c.p.userId, run: runOf(c.p), minutes: CLAIM_MINUTES, item: before.id, within: CLAIM_MINUTES / 2 });
     if (!out.events.length) return { status: 'unchanged' as const, line: out.line, key: out.key };

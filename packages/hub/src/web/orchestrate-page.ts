@@ -29,8 +29,9 @@ import { narrowedBy, viewNamed } from './orchestrate-filter.ts';
 import { countOf } from './orchestrate-found.ts';
 import { atWorkNow, planLines } from './orchestrate-plans.ts';
 import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
+import { planViews, viewBatch } from './orchestrate-views.ts';
 import { readsYours, workOf } from './orchestrate-work.ts';
-import { firstPlan, NOW, TABS, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
+import { firstPlan, NOW, TABS, viewOf, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
 
 /** The most saved views the page counts. */
 const COUNTED = 12;
@@ -54,7 +55,7 @@ async function savedViews(ctx: AppContext, p: Principal, places: readonly Schedu
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))].sort();
   return Promise.all(saved.map(async (q, i): Promise<SavedView> => {
     const n = i < COUNTED ? await countOf(ctx, p, spaces, q.text) : undefined;
-    return { slug: q.slug, name: q.name, query: q.text, ...(n === undefined ? {} : { count: n }) };
+    return { slug: q.slug, name: q.name, query: q.text, ...(n === undefined ? {} : { count: n }), ...(q.plans ? { plans: true as const } : {}), ...(q.space ? { space: q.space } : {}) };
   }));
 }
 
@@ -124,13 +125,15 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
   const standing = buildersStanding(ctx.dbRead, p.orgId, null);
   const opens = async (): Promise<string | undefined> => ask.at ?? (tab === 'plans' ? firstPlan(await lines) : undefined);
   const asked = async (): Promise<string | undefined> => ask.query ?? (ask.view && !viewNamed(ask.view) ? (await listed).find((q) => q.slug === ask.view)?.text : undefined);
-  const [plans, house, tree, saved, at, plan, now, work, facts, goals] = await Promise.all([
+  const [plans, views, house, tree, saved, at, plan, batch, now, work, facts, goals] = await Promise.all([
     lines,
+    tab === 'plans' ? listed.then((l) => planViews(ctx, p, places, l)) : [],
     standing,
     treeAbove(ctx, p, places, program),
     tab === 'plans' ? [] : listed.then((l) => savedViews(ctx, p, places, l)),
     opens(),
-    tab === 'plans' ? opens().then((k) => (k && k !== NOW ? planAt(ctx, p, k) : undefined)) : undefined,
+    tab === 'plans' ? opens().then((k) => (k && k !== NOW && !viewOf(k) ? planAt(ctx, p, k) : undefined)) : undefined,
+    tab === 'plans' ? opens().then(async (k) => (viewOf(k) ? viewBatch(ctx, p, places, await listed, k!) : undefined)) : undefined,
     tab === 'plans' ? opens().then(async (k) => (k === NOW ? atWorkNow(ctx, p, (await standing).work, places.flatMap((x) => x.workspaces)) : undefined)) : undefined,
     tab === 'plans' ? undefined : asked().then((asks) => {
       const { query, view } = narrowedBy(ask.view, asks);
@@ -164,7 +167,9 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     ...above,
     house: { at: house.at, ...(house.of !== undefined ? { of: house.of } : {}) },
     plans,
+    views,
     ...(plan ? { plan } : {}),
+    ...(batch ? { batch } : {}),
     ...(now ? { now } : {}),
     ...(work ? { work } : {}),
     saved,

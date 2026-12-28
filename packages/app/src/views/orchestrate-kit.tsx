@@ -15,6 +15,7 @@ import { Icon, type IconName } from '../kit/icon.tsx';
 import { useDismiss } from '../kit/controls.tsx';
 import { useFit } from '../kit/picker.tsx';
 import { count, type InView, type Names } from './orchestrate-model.ts';
+import { readAgain } from './plan-check.ts';
 import { picks } from './orchestrate-visit.ts';
 
 const enc = encodeURIComponent;
@@ -133,6 +134,8 @@ export function usePlans(): {
   readonly add: (plan: { readonly key: string; readonly title: string }, keys: readonly string[]) => void;
   /** Makes a plan, fills it, and opens it. */
   readonly make: (title: string, from: string | undefined, keys: readonly string[]) => Promise<boolean>;
+  /** Makes a plan of a view's batch, fills it, and has it checked: nothing in it starts until a person starts it. */
+  readonly batch: (title: string, from: string, keys: readonly string[]) => Promise<boolean>;
   /** Puts the work one waits on nothing for at work now. */
   readonly start: (keys: readonly string[]) => void;
 } {
@@ -143,12 +146,23 @@ export function usePlans(): {
     go({ tab: 'plans', at: plan.key });
     return `${count(r.landed, 'item')} joined ${plan.title}.${r.refused ? ` Not added: ${r.refused}` : ''}`;
   };
+  const made = async (title: string, from: string | undefined): Promise<string> => {
+    if (!p.newPlan) throw new Error('You have no space of your own to keep a plan in.');
+    return (await put({ kind: p.newPlan.kind, title, owner: 'me', ...(from ? { labels: { from } } : {}) })).key;
+  };
   return {
     add: (plan, keys) => void run('Adding', (say) => fill(plan, keys, say)),
+    batch: (title, from, keys) =>
+      run('Making the plan', async (say) => {
+        const key = await made(title, from);
+        const r = await each(keys, (k) => put({ item: k, plan: key }), (i) => say(`Adding ${i} of ${keys.length}`));
+        go({ tab: 'plans', at: key });
+        if (r.landed) await readAgain(key);
+        return r.refused ? `Not added: ${r.refused}` : undefined;
+      }),
     make: (title, from, keys) =>
       run('Making the plan', async (say) => {
-        if (!p.newPlan) throw new Error('You have no space of your own to keep a plan in.');
-        const { key } = await put({ kind: p.newPlan.kind, title, owner: 'me', ...(from ? { labels: { from } } : {}) });
+        const key = await made(title, from);
         if (keys.length) return fill({ key, title }, keys, say);
         go({ tab: 'plans', at: key });
       }),

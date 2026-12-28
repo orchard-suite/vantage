@@ -62,6 +62,7 @@ import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import { goLeadOf } from './item-go.ts';
 import type { ItemPageModel } from './item-page.ts';
+import { itemLock } from './item-lock.ts';
 import { goSteps, parentTurn } from './item-parent.ts';
 import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
@@ -338,6 +339,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       agents: working,
       start: await startOffer(ctx, p, f),
       builds: buildsFor(p, f) || undefined,
+      locked: await itemLock(ctx, p, f),
       ...(startsWork(f) ? { code: true as const } : {}),
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,

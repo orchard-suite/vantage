@@ -1,11 +1,11 @@
 /**
  * Plans, the first tab of Orchestrate (VAN-3180): the list of plans on the
- * left, by where each stands, and the one in view beside it. First in the
- * list is what is at work now: every builder by the plan that started it,
- * how many are free, and the day of runs.
+ * left, by where each stands, the views a plan is made from, and the one in
+ * view beside it. First in the list is what is at work now: every builder by
+ * the plan that started it, how many are free, and the day of runs.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { FloorView } from '../../../hub/src/web/floor-page.ts';
 import { NOW, PLAN_GROUP_WORD, PLAN_GROUPS, type PlanGroup, type PlanLine } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { get, send } from '../lib/api.ts';
@@ -13,6 +13,7 @@ import { useHere } from '../lib/router.ts';
 import { BuildersToday } from './floor.tsx';
 import { count, sizeWord, typeWord } from './orchestrate-model.ts';
 import { Dot, Drop, hrefOf, useOz } from './orchestrate-kit.tsx';
+import { PlanBatch, ViewGroup } from './orchestrate-views.tsx';
 import { PlanCentre } from './plan-centre.tsx';
 
 const NONE: Readonly<Record<PlanGroup, string>> = {
@@ -33,11 +34,13 @@ export function PlansTab() {
       <div className="oz-work">
         {p.at === NOW ? (
           <NowTab />
+        ) : p.batch ? (
+          <PlanBatch key={p.batch.at} b={p.batch} />
         ) : p.plan ? (
           <PlanCentre key={p.plan.key} m={p.plan} run={run} busy={busy} limit={p.house.of} open={(key) => go({ at: key })} />
         ) : (
           <div className="ph">
-            <h2>{line?.title ?? 'Opening the plan'}</h2>
+            <h2>{line?.title ?? p.views.find((x) => x.at === p.at)?.name ?? 'Opening the plan'}</h2>
             <p>Reading its work…</p>
           </div>
         )}
@@ -60,10 +63,13 @@ function List() {
       {PLAN_GROUPS.map((g) => {
         const list = p.plans.filter((x) => x.group === g);
         return (
-          <section key={g}>
-            <h3>{PLAN_GROUP_WORD[g]}</h3>
-            {list.length ? list.map((x) => <PlanOf key={x.key} x={x} on={x.key === p.at} href={hrefOf(p, { at: x.key })} />) : <div className="none">{NONE[g]}</div>}
-          </section>
+          <Fragment key={g}>
+            {g === 'finished' ? <ViewGroup /> : null}
+            <section>
+              <h3>{PLAN_GROUP_WORD[g]}</h3>
+              {list.length ? list.map((x) => <PlanOf key={x.key} x={x} on={x.key === p.at} href={hrefOf(p, { at: x.key })} />) : <div className="none">{NONE[g]}</div>}
+            </section>
+          </Fragment>
         );
       })}
     </aside>

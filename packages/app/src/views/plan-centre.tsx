@@ -6,26 +6,26 @@
  * one shows how it went. Orchestrate's Plans tab and a plan's own page draw
  * this one part.
  */
-import { Fragment, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useState, type DragEvent, type ReactNode } from 'react';
 import type { WorkGroup } from '../../../hub/src/web/sprint-page.ts';
 import type { PlanPageModel } from '../../../hub/src/web/plan-page.ts';
 import type { SprintRow } from '../../../hub/src/web/sprint-page.ts';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { send } from '../lib/api.ts';
-import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { readStart, useStarted } from '../lib/started.ts';
 import { useWrite } from '../lib/write.ts';
 import { Icon } from '../kit/icon.tsx';
 import { count, hours, typeWord } from './orchestrate-model.ts';
 import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
-import { readAgain, Refresh } from './orchestrate-refresh.tsx';
+import { Checking, Refresh } from './orchestrate-refresh.tsx';
+import { readAgain, stopCheck } from './plan-check.ts';
 import { runFix, StartAsk } from './start-ask.tsx';
 import { SprintReview } from './sprint-review.tsx';
+import { About, AddWork, Rename } from './plan-edit.tsx';
 import { Waits } from './plan-waits.tsx';
 
-const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 const TEXT = 'text/x-item';
 
 /** The moves of a plan, by the state each goes to. */
@@ -53,11 +53,12 @@ export function PlanCentre(o: PlanProps) {
   const rows = m.sprint.rows;
   const open = rows.filter((r) => r.group !== 'shipped');
   const empty = !open.length && m.state !== 'closed' && m.state !== 'running';
+  const fills = m.fills && !m.locked;
   return (
     <>
       <Head {...o} total={open.length} adding={adding} setAdding={setAdding} />
-      <Refresh m={m} run={o.run} busy={o.busy} />
-      {adding || (empty && m.fills) ? <AddWork m={m} run={o.run} close={() => setAdding(false)} /> : null}
+      {m.locked && m.refresh?.state !== 'reading' ? <Checking m={m} run={o.run} busy={o.busy} head={m.locked} says="Nothing here can start or change until it ends. You can leave this page." /> : <Refresh m={m} run={o.run} busy={o.busy} />}
+      {fills && (adding || empty) ? <AddWork m={m} run={o.run} close={() => setAdding(false)} /> : null}
       {m.state === 'closed' ? (
         <div className="oz-review">
           <SprintReview m={m} />
@@ -82,26 +83,43 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
   const all = c.you + c.building + c.ready + c.waiting + c.shipped;
   const share = (n: number): string => `${(100 * n) / (all || 1)}%`;
   const start = (): void => void run('Starting the plan', async () => { await moveTo(m.key, 'running'); return { text: `${m.title} is running.` }; });
+  const stopAndStart = (): void => void run('Stopping the check', async () => { await stopCheck(m.key); await moveTo(m.key, 'running'); return { text: `The check stopped, and ${m.title} is running.` }; });
+  // A plan nobody has checked since its newest work joined leads with Refresh; one that was leads with Start. Changes that wait on the person are its lead.
+  const drafted = m.state === 'draft' && may('run');
+  const fresh = m.checked !== undefined && !m.checked.joined;
+  const leads = fresh && m.refresh?.state !== 'ready';
+  const starts = (
+    <button type="button" className={`btn${leads ? ' p' : ''}`} disabled={busy !== undefined || !total} onClick={start}>
+      {leads ? `Start ${total}` : 'Start anyway'}
+    </button>
+  );
   const back = (): void => void run('Bringing it back', async () => { await moveTo(m.key, 'draft'); return { text: `${m.title} is back, ready to start.` }; });
   return (
     <div className="ph">
       <div className="r">
         {edit === 'name' ? <Rename m={m} run={run} close={() => setEdit(undefined)} /> : <h2>{m.title}</h2>}
         {m.fills ? (
-          <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <button type="button" className="btn" aria-expanded={adding && !m.locked} disabled={m.locked !== undefined} onClick={() => setAdding(!adding)}>
             Add work
           </button>
         ) : null}
-        {m.refreshes ? (
-          <button type="button" className="btn" title="An agent reads every item and its code, and says what to change" disabled={busy !== undefined || m.refresh?.state === 'reading'} onClick={() => void run('Starting to read', async () => void (await readAgain(m.key)))}>
-            Refresh
-          </button>
-        ) : null}
-        {m.state === 'draft' && may('run') ? (
-          <button type="button" className="btn p" disabled={busy !== undefined || !total} onClick={start}>
-            Start {total}
-          </button>
-        ) : null}
+        {m.locked ? (
+          drafted ? (
+            <button type="button" className="btn" disabled={busy !== undefined || !total} onClick={stopAndStart}>
+              Stop and start
+            </button>
+          ) : null
+        ) : (
+          <>
+            {drafted && !leads ? starts : null}
+            {m.refreshes && m.refresh?.state !== 'ready' ? (
+              <button type="button" className={`btn${drafted && !fresh ? ' p' : ''}`} title="An agent reads every item, looks for the causes behind them, and says what to change" disabled={busy !== undefined} onClick={() => void run('Starting to read', async () => void (await readAgain(m.key)))}>
+                Refresh
+              </button>
+            ) : null}
+            {drafted && leads ? starts : null}
+          </>
+        )}
         {live && s.head.stopped ? (
           <button type="button" className="btn p" disabled={busy !== undefined} onClick={() => void run('Starting it again', async () => void (await put({ item: m.key, start: true })))}>
             Start again
@@ -164,14 +182,22 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
         </>
       ) : m.state === 'closed' ? (
         <Ended m={m} />
+      ) : m.locked ? (
+        <div className="facts">
+          <span>
+            <Icon name="lock" size={13} className="lk" /> <b>Locked</b> until the {m.refresh?.state === 'reading' ? 'check' : 'agent'} ends
+          </span>
+        </div>
       ) : total ? (
         <div className="facts">
           <span>
             <b>{m.open.now}</b> can start now
           </span>
-          <span>
-            <b>{m.open.waits}</b> {m.open.waits === 1 ? 'waits' : 'wait'} on others in it
-          </span>
+          {m.open.waits ? (
+            <span>
+              <b>{m.open.waits}</b> {m.open.waits === 1 ? 'waits' : 'wait'} on others in it
+            </span>
+          ) : null}
           {m.open.outside ? (
             <span>
               <b>{m.open.outside}</b> {m.open.outside === 1 ? 'waits' : 'wait'} on work outside it
@@ -185,6 +211,8 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           <span>
             {m.checked ? m.checked.says === 'just now' ? <>Checked <b>just now</b></> : <>Last checked <b>{m.checked.says}</b></> : 'Never checked'}
             {m.checked?.shipped ? `. ${m.checked.shipped} ${m.checked.shipped === 1 ? 'has' : 'have'} shipped since` : ''}
+            {m.checked?.joined ? `. ${m.checked.joined} joined since` : ''}
+            {drafted && !fresh && m.refresh?.state !== 'ready' ? '. Refresh it before you start.' : ''}
           </span>
         </div>
       ) : null}
@@ -247,7 +275,7 @@ function Stop({ m, run, busy }: Pick<PlanProps, 'm' | 'run' | 'busy'>) {
 /** What a plan takes besides its main acts. */
 function More({ m, run, open, edit, total }: Pick<PlanProps, 'm' | 'run' | 'open'> & { readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
   const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
-  const away = may('away') || (m.state === 'running' && may('stop'));
+  const away = !m.locked && (may('away') || (m.state === 'running' && may('stop')));
   const { like } = m.sprint;
   return (
     <Drop label={<Icon name="more" size={16} />} className="btn g" title="More" chevron={false} right>
@@ -258,13 +286,13 @@ function More({ m, run, open, edit, total }: Pick<PlanProps, 'm' | 'run' | 'open
         };
         return (
           <>
-            {m.fills || m.moves.length ? (
+            {!m.locked && (m.fills || m.moves.length) ? (
               <>
                 <Line text="Rename" onPick={act(() => edit('name'))} />
                 <Line text="Change its goal or dates" onPick={act(() => edit('about'))} />
               </>
             ) : null}
-            {m.state === 'draft' && may('run')
+            {!m.locked && m.state === 'draft' && may('run')
               ? m.running.map((r) => (
                   <Line
                     key={r.key}
@@ -318,97 +346,6 @@ function More({ m, run, open, edit, total }: Pick<PlanProps, 'm' | 'run' | 'open
   );
 }
 
-function Rename({ m, run, close }: Pick<PlanProps, 'm' | 'run'> & { readonly close: () => void }) {
-  const [title, setTitle] = useState(m.title);
-  const box = useRef<HTMLInputElement>(null);
-  useEffect(() => box.current?.select(), []);
-  const save = (e: FormEvent): void => {
-    e.preventDefault();
-    close();
-    const to = title.trim();
-    if (to && to !== m.title) void run('Renaming it', async () => void (await put({ item: m.key, title: to })));
-  };
-  return (
-    <form className="oz-title" onSubmit={save}>
-      <input ref={box} value={title} aria-label="The plan's name" onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && close()} />
-      <button type="submit" className="btn s">
-        Save
-      </button>
-    </form>
-  );
-}
-
-const CADENCE = [['', 'Once'], ['weekly', 'Every week'], ['every two weeks', 'Every two weeks'], ['monthly', 'Every month']] as const;
-
-/** A plan's goal, and its dates where it has them. */
-function About({ m, run, close }: Pick<PlanProps, 'm' | 'run'> & { readonly close: () => void }) {
-  const [v, set] = useState({ goal: m.goal ?? '', start: m.start ?? '', end: m.end ?? '', cadence: m.cadence ?? '' });
-  const field = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { readonly target: { readonly value: string } }) => set({ ...v, [k]: e.target.value }) });
-  const save = (e: FormEvent): void => {
-    e.preventDefault();
-    close();
-    void run('Saving it', async () => void (await put({ item: m.key, labels: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() || null])) })));
-  };
-  return (
-    <form className="oz-about" onSubmit={save}>
-      <label className="wide">
-        What it is for
-        <input type="text" autoFocus {...field('goal')} />
-      </label>
-      <label>
-        Starts
-        <input type="date" {...field('start')} />
-      </label>
-      <label>
-        Ends
-        <input type="date" {...field('end')} />
-      </label>
-      <label>
-        Comes round
-        <select {...field('cadence')}>
-          {CADENCE.map(([id, text]) => (
-            <option key={id} value={id}>
-              {text}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" className="btn s p">
-        Save
-      </button>
-      <button type="button" className="btn s g" onClick={close}>
-        Cancel
-      </button>
-    </form>
-  );
-}
-
-/** Add work: a key joins the plan, and a title makes new work in it. */
-function AddWork({ m, run, close }: Pick<PlanProps, 'm' | 'run'> & { readonly close: () => void }) {
-  const { create } = useActs();
-  const [text, setText] = useState('');
-  const add = (e: FormEvent): void => {
-    e.preventDefault();
-    const t = text.trim();
-    if (!t) return;
-    const join = (key: string): Promise<boolean> => run('Adding it', async () => void (await put({ item: key, plan: m.key })));
-    if (KEY.test(t)) void join(t.toUpperCase()).then((ok) => ok && setText(''));
-    else if (m.adds) create({ form: 'item', space: m.adds.slice(0, m.adds.indexOf('/')), kind: m.adds, title: t, made: async (key) => void ((await join(key)) && setText('')) });
-    else void run('Adding it', async () => Promise.reject(new Error('Type the key of an item: this space has no list to make new work in.')));
-  };
-  return (
-    <form className="oz-add" onSubmit={add}>
-      <input autoFocus type="text" value={text} placeholder="A title for new work, or the key of an item" aria-label="Add work" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && close()} />
-      <button type="submit" className="btn" disabled={!text.trim()}>
-        Add
-      </button>
-      <a className="btn g" href="/orchestrate?tab=work">
-        Pick from the list
-      </a>
-    </form>
-  );
-}
-
 /* The work, in the order it runs. */
 
 const ORDER: readonly WorkGroup[] = ['you', 'building', 'ready', 'waiting', 'shipped'];
@@ -418,6 +355,7 @@ function groupWords(g: WorkGroup, m: PlanPageModel, limit: number | undefined, r
   const live = m.state === 'running';
   if (g === 'you') return ['Needs you', ''];
   if (g === 'building') return ['Building', live ? '' : 'started before the plan'];
+  if (m.locked && (g === 'ready' || g === 'waiting')) return [g === 'ready' ? (live ? 'Next' : 'Ready') : 'Waiting', `locked while the ${m.refresh?.state === 'reading' ? 'check' : 'agent'} runs`];
   if (g === 'ready') return live ? ['Next', 'starts when a builder is free'] : ['Ready', limit ? `starts at once, ${limit} at a time` : 'starts at once'];
   if (g === 'waiting') return ['Waiting', 'starts on its own when what it waits on is done'];
   return ['Shipped', rows.every((r) => r.note?.endsWith(' today')) ? 'today' : ''];
@@ -430,6 +368,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
   const [waits, setWaits] = useState<string | undefined>(undefined);
   const [asked, setAsked] = useState<StartAnswer | undefined>(undefined);
   const live = m.state === 'running';
+  const fills = m.fills && !m.locked;
   const rows = m.sprint.rows.filter((r) => live || r.group !== 'shipped');
   const place = new Map(rows.map((r) => [r.key, rows.filter((x) => x.group === r.group).indexOf(r) + 1]));
   const start = (key: string): void =>
@@ -441,7 +380,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
       else if (!(await runFix(w, a.go, () => started(key)))) throw new Error(`${key} did not start; try again.`);
     });
   const over = (e: DragEvent<HTMLElement>, key: string): void => {
-    if (!m.fills) return;
+    if (!fills) return;
     e.preventDefault();
     const box = e.currentTarget.getBoundingClientRect();
     setSpot({ side: e.clientY < box.top + box.height / 2 ? 'before' : 'after', key });
@@ -455,7 +394,9 @@ function Rows({ m, run, busy, limit }: PlanProps) {
     void run('Moving it', async () => void (await put({ item: key, plan: m.key, place: { [at.side]: at.key } })));
   };
   const out = (r: SprintRow): void => void run('Taking it out', async () => { await put({ item: r.key, plan: null }); return { text: `${r.key} is out of ${m.title}.`, undo: async () => void (await put({ item: r.key, plan: m.key })) }; });
+  const held = (r: SprintRow): boolean => m.locked !== undefined && (r.group === 'ready' || r.group === 'waiting');
   const note = (r: SprintRow): ReactNode => {
+    if (held(r)) return <span className="m"><Icon name="lock" size={13} className="lk" /></span>;
     if (r.group === 'waiting' && r.waits?.length)
       return (
         <button type="button" className="m olink" aria-expanded={waits === r.key} title={r.waits.map((x) => `${x.name}${x.title ? ` ${x.title}` : ''}`).join('\n')} onClick={() => setWaits(waits === r.key ? undefined : r.key)}>
@@ -482,8 +423,8 @@ function Rows({ m, run, busy, limit }: PlanProps) {
   const line = (r: SprintRow) => (
     <Fragment key={r.key}>
       <div
-        className={`row${m.fills && r.group !== 'shipped' ? ' drag' : ''}${spot?.key === r.key ? ` ${spot.side}` : ''}`}
-        draggable={m.fills && r.group !== 'shipped'}
+        className={`row${fills && r.group !== 'shipped' ? ' drag' : ''}${spot?.key === r.key ? ` ${spot.side}` : ''}`}
+        draggable={fills && r.group !== 'shipped'}
         onDragStart={(e) => {
           e.dataTransfer.setData(TEXT, r.key);
           e.dataTransfer.effectAllowed = 'move';
@@ -504,13 +445,13 @@ function Rows({ m, run, busy, limit }: PlanProps) {
         <span className="sz" title={r.size}>
           {r.tee}
         </span>
-        {m.fills && r.group !== 'shipped' && r.group !== 'building' ? (
+        {fills && r.group !== 'shipped' && r.group !== 'building' ? (
           <button type="button" className="oz-out" title={`Take ${r.key} out of the plan`} aria-label={`Take ${r.key} out of the plan`} disabled={busy !== undefined} onClick={() => out(r)}>
             <Icon name="close" size={12} />
           </button>
         ) : null}
       </div>
-      {waits === r.key ? <Waits r={r} plan={m.key} state={m.state} fills={m.fills} rows={rows} /> : null}
+      {waits === r.key ? <Waits r={r} plan={m.key} state={m.state} fills={fills} rows={rows} /> : null}
       {asked?.item === r.key ? <StartAsk a={asked} close={() => setAsked(undefined)} /> : null}
     </Fragment>
   );

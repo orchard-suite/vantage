@@ -125,7 +125,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
     ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
-    ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you.', ...built.map((b) => `- ${b}`)] : []),
+    ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you. Check first that this item still needs doing now that they are done: when their work finished it, report it done with that as its proof and build nothing.', ...built.map((b) => `- ${b}`)] : []),
     ...(repository ? ['', '## Where it is built', builtIn(repository)] : []),
     ...(start && def.safePlace ? ['', '## Where to prove it', def.safePlace] : []),
     ...(reword.length ? ['', ...reword] : []),

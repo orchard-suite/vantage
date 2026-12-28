@@ -12,6 +12,10 @@
  *   ---
  *
  *   kind: SW state: open sort: age
+ *
+ * With `plans: true` in the header its owner plans from it on
+ * Orchestrate's Plans (VAN-3211): the next batch of what it finds that no
+ * plan holds, in its `sort` and up to its `limit`.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -33,6 +37,8 @@ export interface SavedQuery {
   readonly updated: string;
   /** The space it is shared in, by slug; absent while it is its owner's own. */
   readonly space?: string;
+  /** Its owner plans batches of it from Orchestrate's Plans. */
+  readonly plans?: true;
 }
 
 interface Row {
@@ -45,11 +51,12 @@ interface Row {
   readonly updated_at: Date;
   readonly workspace_id: string | null;
   readonly space: string | null;
+  readonly in_plans: boolean;
 }
 
-const SELECT = "select q.id, q.slug, q.name, q.text, q.owner_id, coalesce(u.email, u.display_name, 'a person') as owner, q.updated_at, q.workspace_id, w.slug as space from saved_queries q left join users u on u.id = q.owner_id left join workspaces w on w.id = q.workspace_id";
+const SELECT = "select q.id, q.slug, q.name, q.text, q.owner_id, coalesce(u.email, u.display_name, 'a person') as owner, q.updated_at, q.workspace_id, w.slug as space, q.in_plans from saved_queries q left join users u on u.id = q.owner_id left join workspaces w on w.id = q.workspace_id";
 
-const shaped = (p: Principal, r: Row): SavedQuery => ({ slug: r.slug, name: r.name, text: r.text, owner: r.owner, mine: r.owner_id === p.userId, updated: new Date(r.updated_at).toISOString().slice(0, 10), ...(r.space ? { space: r.space } : {}) });
+const shaped = (p: Principal, r: Row): SavedQuery => ({ slug: r.slug, name: r.name, text: r.text, owner: r.owner, mine: r.owner_id === p.userId, updated: new Date(r.updated_at).toISOString().slice(0, 10), ...(r.space ? { space: r.space } : {}), ...(r.in_plans ? { plans: true as const } : {}) });
 
 export const savedLink = (ctx: Pick<AppContext, 'config'>, slug: string): string => `${ctx.config.PUBLIC_URL}/${QUERIES}/${encodeURIComponent(slug)}`;
 
@@ -89,17 +96,18 @@ export async function ownSaved(ctx: AppContext, p: Principal): Promise<SavedQuer
 
 /** A saved query's text form, the one a read answers and a write takes. */
 export function savedQueryText(q: SavedQuery, link: string): string {
-  return ['---', `query: ${q.slug}`, `name: ${q.name}`, ...(q.space ? [`space: ${q.space}`] : []), `owner: ${q.owner}`, `updated: ${q.updated}`, `url: ${link}`, '---', '', q.text, ''].join('\n');
+  return ['---', `query: ${q.slug}`, `name: ${q.name}`, ...(q.space ? [`space: ${q.space}`] : []), ...(q.plans ? ['plans: true'] : []), `owner: ${q.owner}`, `updated: ${q.updated}`, `url: ${link}`, '---', '', q.text, ''].join('\n');
 }
 
-/** The header and the query a write gives. The name and the space are the writer's; the rest of the header is the hub's. */
-export function parseSavedText(text: string): { name?: string; space?: string; query: string } {
+/** The header and the query a write gives. The name, the space, and whether it is planned from are the writer's; the rest of the header is the hub's. */
+export function parseSavedText(text: string): { name?: string; space?: string; plans?: boolean; query: string } {
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text.replace(/\r\n/g, '\n'));
   const head = m ? m[1]! : '';
   const body = (m ? m[2]! : text).trim();
   const name = /^name:\s*(.+)$/m.exec(head)?.[1]?.trim();
   const space = /^space:\s*(.+)$/m.exec(head)?.[1]?.trim();
-  return { ...(name ? { name } : {}), ...(space ? { space } : {}), query: body.split('\n').map((l) => l.trim()).filter(Boolean).join(' ') };
+  const plans = /^plans:\s*(true|false|yes|no)\s*$/m.exec(head)?.[1];
+  return { ...(name ? { name } : {}), ...(space ? { space } : {}), ...(plans ? { plans: plans === 'true' || plans === 'yes' } : {}), query: body.split('\n').map((l) => l.trim()).filter(Boolean).join(' ') };
 }
 
 /** Saves a query by its slug: makes it, or rewrites the caller's own. An empty query removes it. */
@@ -118,13 +126,14 @@ export async function writeSaved(ctx: AppContext, p: Principal, slug: string, te
   const name = (given.name ?? existing?.name ?? slug).slice(0, 200);
   // Shared in a space only by someone who writes it; with no space named it is the owner's own.
   const space = given.space ? (await requireWorkspace(ctx.db, p, given.space, 'author')).id : null;
-  const where = given.space ? `, shared in ${given.space}` : '';
+  const plans = given.plans ?? existing?.in_plans ?? false;
+  const where = `${given.space ? `, shared in ${given.space}` : ''}${plans ? ', shown in Plans' : ''}`;
   if (existing) {
-    if (existing.text === given.query && existing.name === name && existing.workspace_id === space) return { status: 'unchanged', message: `unchanged: ${QUERIES}/${slug}` };
-    await ctx.db.query('update saved_queries set name = $2, text = $3, workspace_id = $4, updated_at = now() where id = $1', [existing.id, name, given.query, space]);
+    if (existing.text === given.query && existing.name === name && existing.workspace_id === space && existing.in_plans === plans) return { status: 'unchanged', message: `unchanged: ${QUERIES}/${slug}` };
+    await ctx.db.query('update saved_queries set name = $2, text = $3, workspace_id = $4, in_plans = $5, updated_at = now() where id = $1', [existing.id, name, given.query, space, plans]);
     return { status: 'saved', message: `saved ${QUERIES}/${slug}${where}` };
   }
-  await ctx.db.query('insert into saved_queries (id, org_id, slug, name, text, owner_id, workspace_id) values ($1, $2, $3, $4, $5, $6, $7)', [randomId(), p.orgId, slug, name, given.query, p.userId, space]);
+  await ctx.db.query('insert into saved_queries (id, org_id, slug, name, text, owner_id, workspace_id, in_plans) values ($1, $2, $3, $4, $5, $6, $7, $8)', [randomId(), p.orgId, slug, name, given.query, p.userId, space, plans]);
   return { status: 'created', message: `saved ${QUERIES}/${slug}${where}; whoever opens it reads its items as themselves` };
 }
 

@@ -59,7 +59,7 @@ export function changeCard(r: Resolved): ChangeCard {
       kind: 'new',
       title: c.title,
       ...(labels.length ? { field: labels.map(([k, v]) => `${k} ${v}`).join(', '), tags: labels.map(([k, v]) => `${cap(k)}: ${v}`) } : {}),
-      ...(c.parent ? { to: `part of ${c.parent}` } : {}),
+      ...(c.parent || r.joins ? { to: [...(c.parent ? [`part of ${c.parent}`] : []), ...(r.joins ? [`in ${r.joins.key} (${r.joins.title})`] : [])].join(', ') } : {}),
       ...(r.kind ? { where: r.kind.name } : {}),
       ...(c.body ? opening(c.body) : {}),
       ...(done ? { doneWhen: done } : {}),
@@ -79,7 +79,7 @@ export function changeCard(r: Resolved): ChangeCard {
     case 'order':
       return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its list` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
     case 'link':
-      return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}${c.why ? `: ${c.why}` : ''}` };
+      return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${r.made ? `${r.made.title}, which this proposal files` : c.target}${c.why ? `: ${c.why}` : ''}` };
     case 'drop':
       return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
     case 'report':

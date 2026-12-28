@@ -26,8 +26,11 @@ import { timeSetting } from '../time/settings.ts';
 import { dayOf, nearDay } from '../day.ts';
 import { itemUrl } from './work-views.ts';
 import { readingsOf } from '../sprout/plan-refresh.ts';
+import { checkedSoFar, locksOf, type Lock } from '../tracking/lock.ts';
+import { openKeys } from '../tracking/plan-refresh.ts';
 import { viewNamed } from './orchestrate-filter.ts';
-import type { AtWorkGroup, AtWorkRow, PlanGroup, PlanLine } from './orchestrate-page-model.ts';
+import { highAt, highName, viewAt, type AtWorkGroup, type AtWorkRow, type PlanGroup, type PlanLine } from './orchestrate-page-model.ts';
+import { planRefresh } from './plan-refresh.ts';
 
 /** The most open plans listed, and how many of the finished. */
 const OPEN_PLANS = 60;
@@ -72,13 +75,14 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
   const [open, done, { desk }, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), deskOf(ctx, p, (s) => s), views]);
   const running = open.filter((r) => r.class === 'in-progress');
   const asks = desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key);
-  const [mine, stands, readings] = await Promise.all([
+  const drafts = open.filter((r) => !r.aside);
+  const [mine, stands, checks] = await Promise.all([
     running.length && asks.length ? ctx.dbRead.query<{ key: string; plan: string }>("select key, plan_id as plan from items where org_id = $1 and key = any($2::text[]) and plan_id = any($3::text[]) and class not in ('done', 'parked')", [p.orgId, asks, running.map((r) => r.id)]) : [],
     Promise.all(running.map((r) => planGroups(ctx.dbRead, r.id))),
-    readingsOf(ctx.dbRead, p.orgId, open.map((r) => r.id)),
+    checkWords(ctx, p, drafts),
   ]);
   const moved = await Promise.all(done.map((r) => movedOn(ctx, p, r)));
-  const names = new Map(saved.map((q) => [q.slug, q.name]));
+  const names = new Map([...saved.map((q) => [viewAt(q.slug), q.name] as const), ...places.map((x) => [`view:${highAt(x.id)}`, highName(x.name)] as const)]);
   const lane = (r: Row): string | undefined => places.find((x) => x.workspaces.includes(r.workspace_id) && (!x.holds || x.holds(r.workspace_id, r.scope)))?.id;
   const line = (r: Row): PlanLine => {
     const group: PlanGroup = r.class === 'in-progress' ? 'running' : r.class === 'done' ? 'finished' : r.aside ? 'aside' : 'ready';
@@ -86,12 +90,31 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
     const at = group === 'running' ? stands[running.indexOf(r)]! : new Map<string, string>();
     const building = [...at].filter(([k, s]) => !you.has(k) && (s === 'working' || s === 'quiet')).length;
     const end = text(r.labels['end']);
-    const says = group === 'finished' ? endedWords(r, moved[done.indexOf(r)]!, today) : group !== 'aside' && readings.get(r.id)?.state === 'working' ? 'Reading it now' : group === 'ready' ? readyWords(r, names, today) : undefined;
+    const says = group === 'finished' ? endedWords(r, moved[done.indexOf(r)]!, today) : checks.get(r.id) ?? (group === 'ready' ? readyWords(r, names, today) : undefined);
     const place = lane(r);
     return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, you: you.size, ...(says ? { says } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
   };
   return [...open, ...done].map(line);
 }
+
+/** Where the check of each plan stands, in a line: under way, with a question, or done with changes that wait on their person; none for a plan nobody has read again. */
+async function checkWords(ctx: AppContext, p: Principal, plans: readonly Pick<Row, 'id' | 'key'>[]): Promise<Map<string, string>> {
+  const ids = plans.map((r) => r.id);
+  const [readings, locks] = await Promise.all([readingsOf(ctx.dbRead, p.orgId, ids), locksOf(ctx.dbRead, p.orgId, ids)]);
+  const words = async (r: Pick<Row, 'id' | 'key'>): Promise<string | undefined> => {
+    const lock = locks.get(r.id);
+    if (lock) return lockedLine(await checkedSoFar(ctx.dbRead, lock), lock);
+    if (!readings.has(r.id)) return undefined;
+    const at = await planRefresh(ctx, p, r, await openKeys(ctx, p, r.id));
+    if (at?.state === 'asks') return 'Its check needs an answer';
+    return at?.state === 'ready' ? `${at.rows.length} change${at.rows.length === 1 ? '' : 's'} to look at` : undefined;
+  };
+  const found = await Promise.all(plans.map(async (r) => [r.id, await words(r)] as const));
+  return new Map(found.flatMap(([id, w]) => (w ? [[id, w] as const] : [])));
+}
+
+/** A locked plan in a line: how far its check is, or that an agent works out its waits. */
+const lockedLine = (so: { readonly read: number; readonly of: number } | undefined, l: Lock): string => (so ? `Locked, ${so.read} of ${so.of} checked` : l.why === 'plan' ? 'Locked while an agent works out its waits' : 'Locked');
 
 /** The work a finished plan handed on, which its own count no longer holds, and the plan it went to. */
 async function movedOn(ctx: AppContext, p: Principal, r: Row): Promise<{ readonly n: number; readonly to: string | null }> {
@@ -120,7 +143,9 @@ export const checkedWords = (day: string, at: Date | null | undefined, today: st
 function readyWords(r: Row, saved: ReadonlyMap<string, string>, today: string): string {
   if (!r.items) return 'Nothing in it yet';
   const [, kind, what = ''] = /^(view|epic|query):([\s\S]+)$/.exec(text(r.labels['from']) ?? '') ?? [];
-  const from = kind === 'view' ? `From the view ${viewNamed(what)?.name ?? saved.get(what) ?? what}` : kind === 'epic' ? 'A whole epic' : kind === 'query' ? 'From a filter' : undefined;
+  const view = kind === 'view' ? (viewNamed(what)?.name ?? saved.get(`view:${what}`) ?? what) : undefined;
+  // A plan named for its view says it once.
+  const from = view !== undefined ? (r.title.startsWith(view) ? undefined : `From the view ${view}`) : kind === 'epic' ? 'A whole epic' : kind === 'query' ? 'From a filter' : undefined;
   const day = text(r.labels['checked']);
   const checked = day ? checkedWords(day, r.checked, today) : undefined;
   if (from) return `${from}. ${checked ? `Checked ${checked}` : 'Never checked'}`;

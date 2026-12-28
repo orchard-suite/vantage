@@ -50,10 +50,10 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
           <SnoozeChoices items={[m.key]} choices={m.snooze.choices} onDone={shut} />
         ) : (
           <>
-            {c.menuStart && (m.builds || m.start?.default) ? item('Start', starts.press, 'Start it: it says what to know first, and you decide') : null}
-            {c.menuStart ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
-            {c.menu.map(move)}
-            {m.author && !onBar('let-go') ? item(m.held ? 'Stop working on it' : "I'm working on it", post(m.held ? 'release' : 'hold', { person: 'me' })) : null}
+            {c.menuStart && !m.locked && (m.builds || m.start?.default) ? item('Start', starts.press, 'Start it: it says what to know first, and you decide') : null}
+            {c.menuStart && !m.locked ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
+            {m.locked ? null : c.menu.map(move)}
+            {m.author && !m.locked && !onBar('let-go') ? item(m.held ? 'Stop working on it' : "I'm working on it", post(m.held ? 'release' : 'hold', { person: 'me' })) : null}
             {onBar('watch') ? null : item(m.watching ? 'Stop watching' : 'Watch', post(m.watching ? 'release' : 'hold', { watch: true }), m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it')}
             {m.snooze && !m.snooze.until && !m.snooze.follows ? (
               <button role="menuitem" type="button" title="Take it out of your Inbox until later" onClick={() => setSnoozing(true)}>

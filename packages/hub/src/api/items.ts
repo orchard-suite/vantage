@@ -218,7 +218,7 @@ function heldOf(raw: string | undefined): Record<string, number> {
   return out;
 }
 
-const answer = (c: Context<HubEnv>, a: WriteAnswer, created = false) => c.json({ status: a.status, key: a.key, line: a.line }, created && a.status === 'done' ? 201 : 200);
+const answer = (c: Context<HubEnv>, a: WriteAnswer, created = false) => c.json({ status: a.status, key: a.key, line: a.line, ...(a.left ? { left: a.left } : {}) }, created && a.status === 'done' ? 201 : 200);
 const intParam = (raw: string | undefined, name: string): number | undefined => {
   if (raw === undefined || raw === '') return undefined;
   const n = Number(raw);

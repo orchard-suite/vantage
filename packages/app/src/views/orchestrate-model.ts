@@ -9,7 +9,7 @@ import { firstPlan, NOW, TABS, type OrchestratePage, type Tab } from '../../../h
 import { LENSES, type OrchestrateWork, type WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { typeWord as wordOfType } from '../../../hub/src/tracking/kind-words.ts';
 import { resting, rowsIn } from '../../../hub/src/web/orchestrate-rest.ts';
-import { judged, leavesAside, narrowedBy, OPEN, picked, readQuery, ticked, viewNamed } from '../../../hub/src/web/orchestrate-filter.ts';
+import { judged, leavesAside, narrowedBy, OPEN, orderIn, picked, readQuery, ticked, viewNamed } from '../../../hub/src/web/orchestrate-filter.ts';
 
 export const count = (n: number, w: string): string => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 export const and = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
@@ -44,13 +44,13 @@ const oneOf = <T extends string>(of: readonly T[], v: string | null): T | undefi
 export function pageAt(p: OrchestratePage, here: string): OrchestratePage {
   const u = new URL(here, 'http://hub');
   if (u.pathname !== p.base) return p;
-  const { at: _at, in: _in, program: _program, view: _view, query: _query, sort: _sort, group: _group, cols: _cols, plan, now, ...held } = p;
+  const { at: _at, in: _in, program: _program, view: _view, query: _query, sort: _sort, group: _group, cols: _cols, plan, now, batch, ...held } = p;
   const q = (k: string): string | undefined => u.searchParams.get(k)?.trim() || undefined;
   const tab: Tab = oneOf(TABS, u.searchParams.get('tab')) ?? (p.yours ? 'work' : 'plans');
   const at = q('at') ?? (tab === 'plans' ? firstPlan(p.plans) : undefined);
   const lens = oneOf(LENSES, u.searchParams.get('lens')) ?? 'state';
   const named = Object.fromEntries((['in', 'program', 'view', 'query', 'sort', 'group', 'cols'] as const).flatMap((k) => (q(k) ? [[k, q(k)!]] : [])));
-  return { ...held, ...named, tab, lens, ...(at ? { at } : {}), ...(tab === 'plans' && plan && plan.key === at ? { plan } : {}), ...(tab === 'plans' && now && at === NOW ? { now } : {}) };
+  return { ...held, ...named, tab, lens, ...(at ? { at } : {}), ...(tab === 'plans' && plan && plan.key === at ? { plan } : {}), ...(tab === 'plans' && now && at === NOW ? { now } : {}), ...(tab === 'plans' && batch && batch.at === at ? { batch } : {}) };
 }
 
 /* The rows in view. */
@@ -117,7 +117,12 @@ export interface Order {
   readonly desc: boolean;
 }
 
-/** What the table is sorted by: as the address says, else requests by their id and work by the day it was filed. */
+/** A query's own sort as a column's, where a column shows it. */
+const SHOWN: Readonly<Record<string, string>> = { created: '-created', '-created': 'created', updated: '-moved', '-updated': 'moved' };
+/** The sort in force: the column a person pressed, else the order the query itself names, as a saved view does. */
+export const sortOf = (pressed: string | undefined, query: string): string | undefined => pressed ?? SHOWN[orderIn(query).sort ?? ''];
+
+/** What the table is sorted by: the sort in force, else requests by their id and work by the day it was filed. */
 export function orderOf(sort: string | undefined, asked: boolean): Order {
   const by = oneOf(COLUMNS, (sort ?? '').replace(/^-/, ''));
   return by ? { by, desc: sort!.startsWith('-') } : asked ? { by: 'ref', desc: false } : { by: 'created', desc: true };
@@ -207,14 +212,14 @@ function valueOf(r: WorkRow, by: Column, n: Names): number | string | undefined 
   }
 }
 
-/** Rows by one column, the ones with nothing there last either way, and the newest key first among equals. */
+/** Rows by one column, the ones with nothing there last either way, and among equals the newest key first, or the oldest where the oldest day leads. */
 export function sorted(rows: readonly WorkRow[], o: Order, n: Names): WorkRow[] {
   return rows
     .map((r) => ({ r, v: valueOf(r, o.by, n) }))
     .sort((a, b) => {
       if (a.v === undefined || b.v === undefined) return Number(a.v === undefined) - Number(b.v === undefined) || byName(b.r.key, a.r.key);
       const d = typeof a.v === 'number' && typeof b.v === 'number' ? a.v - b.v : byName(String(a.v), String(b.v));
-      return (o.desc ? -d : d) || byName(b.r.key, a.r.key);
+      return (o.desc ? -d : d) || (o.by === 'created' && !o.desc ? byName(a.r.key, b.r.key) : byName(b.r.key, a.r.key));
     })
     .map((x) => x.r);
 }

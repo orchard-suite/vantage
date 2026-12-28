@@ -18,6 +18,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { whoName } from '../lib/people.ts';
 import { ItemTitle, useTitle } from './item-title.tsx';
 import { ItemCard } from './item-card.tsx';
+import { LockNote } from './item-lock.tsx';
 import { Fold } from './item-fold.tsx';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
@@ -87,6 +88,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       <ItemTitle m={m} title={title} {...(m.partOf ? { above: <ParentLine p={m.partOf} /> } : {})} sub={sub(m)} />
       <div className="oi-cols">
         <div className="oi-main">
+          <LockNote m={m} />
           <ItemCard m={m} title={title} />
           <Lead m={m} />
           {m.parts ? null : unwritten}

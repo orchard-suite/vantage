@@ -24,6 +24,7 @@ import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
 import { EVENT_TRIGGERS, INSTALLS, STRONGEST, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { shippedJob } from './shipped.ts';
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { startsAfter, waitsFor } from './after.ts';
@@ -55,7 +56,6 @@ export const TURNS_MOST_MINUTES = 30;
 /** How many item events one pass reads. */
 export const PASS_BATCH = 500;
 
-/** What started a fire. */
 /** A run of a job Vantage ships, sampled for its reviewer to grade (VAN-3216). */
 export interface ReviewCause {
   readonly run: string;
@@ -63,7 +63,8 @@ export interface ReviewCause {
   readonly template: string;
 }
 
-export type Cause = { readonly review: ReviewCause } | { readonly journal: string } | { readonly turns: { readonly waiting: number; readonly newest: string } } | { readonly night: string; readonly minute: string } | { readonly items: number; readonly first: string } | { readonly schedule: string } | { readonly stale: StaleChange } | { readonly plan: PlanLook } | { readonly released: { readonly items: readonly Shipped[] } } | { readonly intake: { readonly requests: readonly Taken[] } } | { readonly showcase: Owed } | Hand;
+/** What started a fire. `keys` are the items it was handed, which its run locks while it works (tracking/lock.ts); its run never reads them. */
+export type Cause = { readonly review: ReviewCause } | { readonly journal: string } | { readonly turns: { readonly waiting: number; readonly newest: string } } | { readonly night: string; readonly minute: string } | { readonly items: number; readonly first: string; readonly keys?: readonly string[] } | { readonly schedule: string } | { readonly stale: StaleChange; readonly keys?: readonly string[] } | { readonly plan: PlanLook } | { readonly released: { readonly items: readonly Shipped[] } } | { readonly intake: { readonly requests: readonly Taken[] } } | { readonly showcase: Owed } | Hand;
 
 /** A run a person asked for by hand: who asked, and what they asked of it, when they said. */
 export interface Hand {
@@ -111,6 +112,9 @@ async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown
   );
   if (rows.length) await wakeWorkers(db);
 }
+
+/** Has a space job look again now for the work that waits on it: its last run was stopped with some of it undone. */
+export const recheckInstall = (db: Db, orgId: string, install: string): Promise<void> => queueCheck(db, orgId, { install, person: null, items: true }, `job-check:${install}:workspace:items`, new Date(), false);
 
 /** A journal day saved by a person: each personal job on for them that starts on their journal checks once the day is quiet. */
 export async function journalSaved(ctx: AppContext, orgId: string, userId: string, day: string, now = new Date()): Promise<number> {
@@ -342,20 +346,20 @@ async function since(db: Db, i: Install, person: string | null): Promise<Date> {
  * of the trigger's types and kinds, and journal days saved there; the
  * job's own agent's changes never count.
  */
-export async function workSince(ctx: AppContext, i: Install, person: string | null, from: Date): Promise<{ items: number; first: string | null; journal: number }> {
+export async function workSince(ctx: AppContext, i: Install, person: string | null, from: Date): Promise<{ items: number; first: string | null; keys: string[]; journal: number }> {
   const own = await templateAgents(ctx.db, i.orgId, i.template);
   const t = i.trigger;
   const types = t.on === 'item' ? [...t.events] : null;
   const kinds = t.on === 'item' && t.kinds?.length ? await triggerKinds(ctx.db, i.orgId, t.kinds, i.workspaceId) : null;
-  const items = await ctx.db.query<{ n: number; first: string | null }>(
-    `select count(*)::int as n, min(i.key) as first
+  const items = await ctx.db.query<{ n: number; first: string | null; keys: string[] | null }>(
+    `select count(*)::int as n, min(i.key) as first, array_agg(distinct i.key) as keys
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (select * from item_events x where x.item_id = i.id and x.at > $3) e
       where i.org_id = $1 and i.workspace_id = $2 and i.updated_at > $3 and (e.agent_id is null or not (e.agent_id = any($4::text[])))
         and ($5::text is null or e.actor_id = $5) and ($6::text[] is null or e.type = any($6::text[])) and ($7::text[] is null or k.id = any($7::text[]))`,
     [i.orgId, i.workspaceId, from, own, person, types, kinds],
   );
   const journal = t.on === 'item' ? 0 : Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from journal_versions where org_id = $1 and created_at > $2 and ($3::text is null or author_user_id = $3) and ($3::text is not null or workspace_id = $4)', [i.orgId, from, person, i.workspaceId]))[0]?.n ?? 0);
-  return { items: Number(items[0]?.n ?? 0), first: items[0]?.first ?? null, journal };
+  return { items: Number(items[0]?.n ?? 0), first: items[0]?.first ?? null, keys: items[0]?.keys ?? [], journal };
 }
 
 /** One queued check: an item burst, a quiet journal day, or a schedule's minute. It fires only when the work is there. */
@@ -391,7 +395,7 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   if (i.trigger.on === 'triage') {
     const waiting = await itemsWithJob(ctx.db, i.workspaceId, 'triage');
     if (!waiting.length) return { install: id, person, skipped: 'nothing in its space waits on it' };
-    return fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key });
+    return fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key, keys: waiting.map((w) => w.key) });
   }
   // A job that reads its feed is due while anything in it is unfinished (VAN-3115).
   const behind = await feedBehind(ctx.db, i, person);
@@ -408,7 +412,7 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
     ctx.log.info('jobs.check.idle', { install: i.id, person, since: from.toISOString() });
     return { install: i.id, person, skipped: `nothing changed since ${from.toISOString()}` };
   }
-  const cause: Cause = typeof payload['schedule'] === 'string' ? { schedule: payload['schedule'] } : { items: work.items, first: work.first ?? '' };
+  const cause: Cause = typeof payload['schedule'] === 'string' ? { schedule: payload['schedule'] } : { items: work.items, first: work.first ?? '', ...(i.trigger.on === 'item' && shippedJob(i.template)?.works ? { keys: work.keys } : {}) };
   return fireInstall(ctx, i, person, cause);
 }
 

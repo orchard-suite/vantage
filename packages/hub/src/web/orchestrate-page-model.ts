@@ -19,7 +19,7 @@ export const NOW = 'now';
 /** What an address of the page names. */
 export interface PageAt {
   readonly tab?: Tab;
-  /** On Plans, the plan in view, or `now`; on Map, the tile whose card is open. */
+  /** On Plans, the plan in view, `now`, or a view to plan from; on Map, the tile whose card is open. */
   readonly at?: string;
   /** The epic the map looks inside. */
   readonly in?: string;
@@ -128,6 +128,56 @@ export interface SavedView {
   readonly query: string;
   /** How much it finds now. */
   readonly count?: number;
+  /** It is shown in Plans, to plan a batch from. */
+  readonly plans?: true;
+  /** The space it is shared in, by slug. */
+  readonly space?: string;
+}
+
+/** A saved view as an address names it on Plans, and one the hub keeps for each program: its ready work of high priority in no plan. */
+export const viewAt = (slug: string): string => `view:${slug}`;
+export const highAt = (lane: string): string => `${HIGH}${lane}`;
+const HIGH = 'high:';
+/** The view an address names: a saved one by its slug, or a program's high priority work by the program's id. */
+export function viewOf(at: string | undefined): { readonly slug?: string; readonly high?: string } | undefined {
+  if (at?.startsWith('view:')) return { slug: at.slice('view:'.length) };
+  return at?.startsWith(HIGH) ? { high: at.slice(HIGH.length) } : undefined;
+}
+/** The query behind a program's high priority view, as Work opens it. */
+export const HIGH_QUERY = 'priority: highest,high start: ready plan: none';
+export const highName = (program: string): string => `High priority in ${program}`;
+
+/** A view as the list in Plans says it: how many its next batch holds, of how many no plan holds. */
+export interface PlanView {
+  readonly at: string;
+  readonly name: string;
+  readonly n: number;
+  readonly says: string;
+}
+
+/** A view in view on Plans: the next batch of it, in its own order. */
+export interface ViewBatch {
+  readonly at: string;
+  readonly name: string;
+  /** The reader's own saved view, by its slug: they may change it, or hide it from Plans. */
+  readonly slug?: string;
+  /** The space it is shared in, by slug. */
+  readonly space?: string;
+  readonly query: string;
+  /** How much it finds that no plan holds. */
+  readonly total: number;
+  /** Its order, in words: oldest first. */
+  readonly order?: string;
+  readonly rows: readonly BatchRow[];
+}
+export interface BatchRow {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  readonly type?: string;
+  readonly size?: string;
+  /** The open work it waits on, by key; none for one that can start now. */
+  readonly waits?: readonly string[];
 }
 
 export interface OrchestratePage extends PageAt {
@@ -147,6 +197,10 @@ export interface OrchestratePage extends PageAt {
   /** Builders at work in the house, and the most it lets run at once. */
   readonly house: { readonly at: number; readonly of?: number };
   readonly plans: readonly PlanLine[];
+  /** The views a plan is made from: the reader's own, then the hub's for each program that has such work. Read on Plans alone. */
+  readonly views: readonly PlanView[];
+  /** The view in view. */
+  readonly batch?: ViewBatch;
   /** The plan in view. */
   readonly plan?: PlanPageModel;
   /** Every builder at work, where that is in view. */

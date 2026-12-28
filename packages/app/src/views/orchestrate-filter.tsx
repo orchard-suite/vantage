@@ -5,10 +5,11 @@
  */
 import { useState } from 'react';
 import { APART, chipsIn, OPEN, picked, ticked, viewNamed, VIEWS } from '../../../hub/src/web/orchestrate-filter.ts';
-import { send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
 import { chipText, choicesOf, FIELD_WORD, FIELDS, SINGLE, type Choice, type Field } from './orchestrate-model.ts';
 import { Drop, Line, Panes, useOz } from './orchestrate-kit.tsx';
+import { SaveForm, saveView } from './orchestrate-save.tsx';
+import { useViewChange, viewChange } from './orchestrate-visit.ts';
 
 /** A list this long brings a box to find one. */
 const FIND_FROM = 8;
@@ -101,34 +102,16 @@ function Picks() {
   );
 }
 
-const saveView = async (slug: string, name: string, query: string): Promise<void> => void (await send('PUT', `/api/v1/queries/${encodeURIComponent(slug)}`, { name, query }));
-
-/** A view's address from its name, unlike any the reader has. */
-function slugOf(name: string, taken: readonly string[]): string {
-  const stem = name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'view';
-  let slug = stem;
-  for (let i = 2; taken.includes(slug); i++) slug = `${stem}-${i}`;
-  return slug;
-}
-
 /** The views, the reader's own, and what is kept out of the way: the list at the left of Work, and one menu on a phone. */
 export function Views({ close }: { readonly close?: () => void }) {
   const { p, v, go, run } = useOz();
-  const [name, setName] = useState<string | undefined>(undefined);
+  const [naming, setNaming] = useState(false);
+  const change = useViewChange();
+  const changed = p.saved.find((s) => s.slug === change);
   const on = (id: string): boolean => v.view === id || (id === 'open' && !v.view && v.query === OPEN);
   const open = (view: string | undefined): void => {
     go({ view, query: undefined, group: undefined, sort: undefined, cols: undefined });
     close?.();
-  };
-  const save = (): void => {
-    const title = name?.trim();
-    if (!title) return;
-    void run('Saving the view', async () => {
-      const slug = slugOf(title, p.saved.map((s) => s.slug));
-      await saveView(slug, title, v.query);
-      setName(undefined);
-      go({ view: slug, query: undefined });
-    });
   };
   const known = p.saved.some((s) => s.query === v.query) || (v.query === OPEN && !v.view) || [...VIEWS, ...APART].some((x) => x.query === v.query);
   const machines = p.work?.machines;
@@ -157,9 +140,9 @@ export function Views({ close }: { readonly close?: () => void }) {
             title="Remove this view"
             onClick={() =>
               void run('Removing the view', async () => {
-                await saveView(s.slug, s.name, '');
+                await saveView({ ...s, query: '' });
                 if (v.view === s.slug) go({ view: undefined, query: s.query });
-                return { text: `${s.name} is removed. The work it found is untouched.`, undo: () => saveView(s.slug, s.name, s.query) };
+                return { text: `${s.name} is removed. The work it found is untouched.`, undo: () => saveView(s) };
               })
             }
           >
@@ -167,23 +150,14 @@ export function Views({ close }: { readonly close?: () => void }) {
           </button>
         </span>
       ))}
-      {name === undefined ? (
-        <button type="button" className="sl v add" disabled={known} title={known ? 'Filter the list first: what is on now has a view already.' : undefined} onClick={() => setName('')}>
+      {changed ? (
+        <SaveForm key={changed.slug} of={changed} close={() => viewChange.open(undefined)} />
+      ) : naming ? (
+        <SaveForm close={() => setNaming(false)} />
+      ) : (
+        <button type="button" className="sl v add" disabled={known} title={known ? 'Filter the list first: what is on now has a view already.' : undefined} onClick={() => setNaming(true)}>
           <b>+ Save this view</b>
         </button>
-      ) : (
-        <form
-          className="oz-name"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-        >
-          <input autoFocus className="oz-find" value={name} placeholder="Name this view" aria-label="Name this view" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setName(undefined)} />
-          <button type="submit" className="btn s" disabled={!name.trim()}>
-            Save
-          </button>
-        </form>
       )}
       <h3>Kept out of the way</h3>
       {APART.map((x) => {

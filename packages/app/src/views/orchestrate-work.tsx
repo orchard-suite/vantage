@@ -5,16 +5,16 @@
  * beside the work that answers them. Sorted by the lineup, a row is
  * dragged to its place in it.
  */
-import { Fragment, useState, type DragEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { FIRST_ROWS } from '../../../hub/src/web/orchestrate-rest.ts';
 import { send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
-import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_BY_WORD, grouped, groupOf, GROUPS, lineOf, orderOf, plansOf, sizeWord, sorted, stateWord, typeWord, type Column, type Names } from './orchestrate-model.ts';
+import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_BY_WORD, grouped, groupOf, GROUPS, lineOf, orderOf, plansOf, sizeWord, sorted, sortOf, stateWord, typeWord, type Column, type Names } from './orchestrate-model.ts';
 import { Drop, Line, Tick, useOz } from './orchestrate-kit.tsx';
 import { Filters, Views } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
-import { picks, usePicks } from './orchestrate-visit.ts';
+import { picks, usePicks, useViewChange, viewChange } from './orchestrate-visit.ts';
 
 /** Rows drawn before the reader asks for the rest. */
 const FIRST = FIRST_ROWS;
@@ -79,15 +79,23 @@ export function WorkTab() {
   const on = usePicks();
   const [all, setAll] = useState(false);
   const [last, setLast] = useState<string | undefined>(undefined);
+  // A narrow page keeps the views in a menu, so the form of the view to change opens there.
+  const [viewing, setViewing] = useState(false);
+  const menu = useRef<HTMLSpanElement>(null);
+  const change = useViewChange();
+  useEffect(() => {
+    if (change && menu.current?.offsetParent) setViewing(true);
+  }, [change]);
   const [spot, setSpot] = useState<{ readonly key: string; readonly side: 'before' | 'after' } | null>(null);
   const asked = asksOnly(v.rows);
   const cols = columnsOf(p.cols, asked);
-  const order = orderOf(p.sort, asked);
+  const sort = sortOf(p.sort, v.query);
+  const order = orderOf(sort, asked);
   const by = groupOf(p.group);
-  const list = v.view === 'you' && !p.sort ? [...v.rows].sort((a, b) => (a.rank ?? 1e6) - (b.rank ?? 1e6)) : sorted(v.rows, order, n);
+  const list = v.view === 'you' && !sort ? [...v.rows].sort((a, b) => (a.rank ?? 1e6) - (b.rank ?? 1e6)) : sorted(v.rows, order, n);
   // A page over much open work holds its first rows as it opens: they are the first only in the order they came in.
   const part = p.work?.rest !== undefined && v.n > v.rows.length;
-  const early = part && (!!p.sort || by !== 'none');
+  const early = part && (!!sort || by !== 'none');
   const shown = early ? [] : all || by !== 'none' ? list : list.slice(0, FIRST);
   const left = early ? 0 : v.n - shown.length;
   const keys = list.map((r) => r.key);
@@ -147,8 +155,8 @@ export function WorkTab() {
       </aside>
       <div className="oz-work wkb">
         <div className="fbar">
-          <span className="mb">
-            <Drop label="Views" className="btn s">
+          <span className="mb" ref={menu}>
+            <Drop label="Views" className="btn s" open={viewing} onOpen={(o) => (setViewing(o), o || viewChange.open(undefined))}>
               {(close) => (
                 <div className="oz-views">
                   <Views close={close} />
@@ -195,7 +203,7 @@ export function WorkTab() {
                   <Tick on={every && !part} label="Pick all" onPick={() => (part ? undefined : picks.toggle(keys))} />
                 </th>
                 {cols.map((c) => {
-                  const is = order.by === c && !(v.view === 'you' && !p.sort);
+                  const is = order.by === c && !(v.view === 'you' && !sort);
                   return (
                     <th key={c} className={is ? 'sorted' : ''} aria-sort={is ? (order.desc ? 'descending' : 'ascending') : 'none'}>
                       <button type="button" onClick={() => go({ sort: is && !order.desc ? `-${c}` : c })}>

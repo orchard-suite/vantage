@@ -134,7 +134,7 @@ export function DoneWhen({ m }: { readonly m: ItemModel }) {
         <h2 id="done-when-h">Done when</h2>
         <Meter done={met} total={c.rows.length} what="met" />
         <span className="oi-n">{`${met} of ${c.rows.length} met`}</span>
-        {m.author && open.length && !few ? (
+        {m.author && !m.locked && open.length && !few ? (
           <button type="button" className="oi-link oi-end" aria-expanded={ticking} onClick={() => setTicking(!ticking)}>
             Mark a line met
           </button>

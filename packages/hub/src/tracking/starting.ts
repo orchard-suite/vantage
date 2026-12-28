@@ -163,6 +163,7 @@ function roomFor(ctx: AppContext, db: Db, orgId: string): Room {
 
 /** What an item's go says of its start, with no conversation opened on it. */
 async function carriedStart(ctx: AppContext, r: CarriedRow, limit: { readonly held: Held; readonly line: readonly Held[] } | undefined, room: Room): Promise<Starting | undefined> {
+  if (limit?.held.limit === 'lock') return { step: 'locked' };
   if (limit) return { step: 'line', why: limit.held.limit === 'spend' ? 'spend' : 'builders', place: limit.line.filter((h) => h.limit === limit.held.limit).findIndex((h) => h.key === limit.held.key) + 1 };
   // Its builder's turn ended moments ago, and the check starts it again: it never reads as nobody's between the two (VAN-3131).
   if (!r.untouched) return r.mark === 'started' && !r.waits && r.ending?.type === 'released' && (r.ending.how === 'rested' || r.ending.how === 'restarted') ? opening(ctx, r) : undefined;
