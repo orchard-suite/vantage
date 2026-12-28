@@ -36,10 +36,12 @@ export interface ZoomableImageHandle {
   pan: (key: string) => boolean;
 }
 
-export function ZoomableImage({ src, name, mimeType, onError, overlay, ref }: { src: string; name: string; mimeType?: string | undefined; onError: () => void; overlay?: ReactNode; ref?: Ref<ZoomableImageHandle> }) {
+export function ZoomableImage({ src, name, mimeType, onError, overlay, box, ref }: { src: string; name: string; mimeType?: string | undefined; onError: () => void; overlay?: ReactNode; box?: { readonly width: number; readonly height: number }; ref?: Ref<ZoomableImageHandle> }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
-  const viewer = useSyncExternalStore(subscribeViewerSize, getViewerSize, getViewerSize);
+  const windowSize = useSyncExternalStore(subscribeViewerSize, getViewerSize, getViewerSize);
+  // The room it fits: what the caller measured, or the window less the dialog's own controls.
+  const viewer = box ?? windowSize;
   const [zoomState, setZoom] = useState(1);
   const zoom = overlay ? 1 : zoomState;
   // A resized window refits the picture.
@@ -56,9 +58,10 @@ export function ZoomableImage({ src, name, mimeType, onError, overlay, ref }: { 
   const availableHeight = viewer.height - 160 - toolbarSpace;
   const toolbarOffset = Math.min(toolbarSpace, Math.max(0, 100 - availableHeight));
   const fittedHeight = Math.min(viewer.height * 0.86, availableHeight + toolbarOffset);
-  const maxHeight = Math.max(1, fittedHeight);
+  const maxHeight = Math.max(1, box ? box.height : fittedHeight);
+  const maxWidth = box ? box.width : viewer.width * 0.92 - (viewer.width >= 640 ? 96 : 0);
   // A vector scales without loss, and an SVG without width and height reports a tiny default size.
-  const fit = Math.min(mimeType === 'image/svg+xml' ? Infinity : 1, (viewer.width * 0.92 - (viewer.width >= 640 ? 96 : 0)) / (naturalSize.width || 1), maxHeight / (naturalSize.height || 1));
+  const fit = Math.min(mimeType === 'image/svg+xml' ? Infinity : 1, maxWidth / (naturalSize.width || 1), maxHeight / (naturalSize.height || 1));
   const width = naturalSize.width * fit * zoom;
   const height = naturalSize.height * fit * zoom;
 

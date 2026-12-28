@@ -18,6 +18,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
 import { badRequest, BUNDLE_POLICY, HttpError } from '../http.ts';
 import { findItem } from '../tracking/access.ts';
+import { fileHref, previewOf, previewType } from '../tracking/file-preview.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, notes, planOf } from '../tracking/read.ts';
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
@@ -392,15 +393,18 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'delete', path: '/items/:item/files/:id', summary: "detach: remove a file from the item, with why (note). Its bytes are deleted from storage; the history keeps who removed which file name, when, and why. A Done when tick it proved opens again, and a showcase it was the page of is taken away. The person who attached it, the item's owner, its kind's space owner, or a Platform admin, or their agent in a session they started", tag: 'items', params: ['item', 'id'], body: { note: 'why it goes' }, auth: 'author' });
   app.delete('/items/:item/files/:id', async (c) => answer(c, await detach(ctx, principal(c), item(c), { file: c.req.param('id'), ...(await body(c, DetachBody)) }, idempotencyKey(c))));
 
-  reg.add({ method: 'get', path: '/items/:item/files/:id/view', summary: 'An HTML file on an item, opened in place (VAN-3113): served under the bundle policy, so nothing in it runs and it reaches nothing', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/items/:item/files/:id/view', summary: 'A file on an item, opened in place (VAN-3113): a picture, a PDF, an HTML page, or text up to 1 MB. All but a PDF are served under the bundle policy, so nothing in them runs and they reach nothing', tag: 'items', params: ['item', 'id'], auth: 'viewer', responses: { '415': 'a file a browser cannot show; it downloads' } });
   app.get('/items/:item/files/:id/view', async (c) => {
     const f = await findItem(ctx, principal(c), item(c));
-    const row = (await ctx.db.query<{ name: string; content_type: string; blob_key: string }>('select name, content_type, blob_key from item_files where id = $1 and item_id = $2', [c.req.param('id'), f.item.id]))[0];
+    const row = (await ctx.db.query<{ name: string; contentType: string; size: number; blob_key: string }>('select name, content_type as "contentType", size, blob_key from item_files where id = $1 and item_id = $2', [c.req.param('id'), f.item.id]))[0];
     if (!row) throw new HttpError(404, 'no such file on this item');
-    if (mediaType(row.content_type) !== 'text/html') throw new HttpError(415, `${row.name} is not an HTML file; only an HTML file opens in place, and every file downloads at /items/${f.item.key}/files/${c.req.param('id')}`);
+    const stored = { ...row, contentType: mediaType(row.contentType) };
+    const kind = previewOf(stored);
+    if (!kind) throw new HttpError(415, `${row.name} does not open in place; it downloads at ${fileHref(f.item.key, c.req.param('id'))}`);
     const file = await ctx.blob.getStream(row.blob_key);
     if (!file) throw new HttpError(404, 'the file is gone from the store');
-    return new Response(file.body, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': String(file.size), 'content-disposition': `inline; filename="${row.name.replace(/"/g, '')}"`, 'content-security-policy': BUNDLE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-cache' } });
+    // A browser's PDF reader does not open in a sandbox, so a PDF is held to frames of the hub alone. A file's bytes never change under its id.
+    return new Response(file.body, { headers: { 'content-type': previewType(kind, stored), 'content-length': String(file.size), 'content-disposition': `inline; filename="${row.name.replace(/"/g, '')}"`, 'content-security-policy': kind === 'pdf' ? "frame-ancestors 'self'" : BUNDLE_POLICY, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=86400, immutable' } });
   });
 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, follows a goal of an earlier year, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, follows, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });

@@ -1,6 +1,6 @@
 /**
  * The turn a limit cut short, held over the message box until its person
- * goes on with it or puts it away (VAN-5033 point 6). It stays through
+ * goes on with it or puts it away (VAN-5094). It stays through
  * whatever is said after it, names the message it worked on once that is
  * out of sight, and Resume goes on with that turn and no other. T3 Code's
  * recovery notice shows only while the limited turn is the last.
