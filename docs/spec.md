@@ -1767,8 +1767,8 @@ export interface IndexTarget {
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off. The `job` row says
     that email there is the opt in to email from the person's jobs.
-  - Tokens and connections (`/settings/tokens`): the agents acting for the
-    person (disconnect one; what each may do alone is on its agent page),
+  - Tokens and connections (`/settings/tokens`): a link to the Agents
+    page, which lists what acts for the person and disconnects it,
     tokens (make one and see it once, revoke one), connected apps, how to
     connect an agent, and the sign-in ID. `/account` redirects here.
   - A space's settings (`/settings/spaces/:slug`): its name, scope,
@@ -5660,9 +5660,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item addressed to the run (`to: run`, the run whose claim holds it, or a
   run by its id): the run hears a note addressed to it whoever wrote it,
   and never its own. Agents under Settings (`/settings/agents`; the old
-  `/agents` leads there) lists every agent the reader may see
-  (theirs, those whose runs they can read, every one for an admin) with
-  what it holds, how it stands, and this month's spend; `/agents/<agent>`
+  `/agents` leads there) sorts the reader's agents
+  by what each is: their computers, with the work and this month's spend
+  of each; their apps, with what each can touch; and Vantage's helpers,
+  with what each does. Its person disconnects a computer or an app there
+  in two presses, the second after the page says what it ends, and a
+  helper on its own page. Agents that look unused (their sign-in ended, a
+  newer one took their place, or nobody heard from them for 30 days) wait
+  in one line, to remove together or keep
+  (`PATCH /api/v1/agents/<agent>` with `keep`). The Owner filter adds
+  other people's agents the reader may see (those whose runs they can
+  read, every one for an admin); `/agents/<agent>`
   shows its runs, its spend by day, and its standing delegations. A
   delegation's terms set each of its acts Alone (its policy), Ask first,
   or Never (its never list, refused even in a proposal), and change by a

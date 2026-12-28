@@ -18,6 +18,8 @@ export interface AgentRow {
   readonly host: string | null;
   readonly created_at: Date;
   readonly revoked_at: Date | null;
+  /** When an agent of the company sign-in last called; one with a token or a grant is read from those (`lastUsedSql`). */
+  readonly last_used_at?: Date | null;
 }
 
 /** An agent as the person sees it: with when it last called the hub. */
@@ -33,6 +35,10 @@ export interface NewAgent {
   readonly host?: string | null | undefined;
 }
 
+/** When agent `a` last called the hub, however it signs in: by a token, by a grant, or through the company sign-in. */
+export const lastUsedSql = (a: string): string =>
+  `greatest(${a}.last_used_at, (select max(t.last_used_at) from tokens t where t.agent_id = ${a}.id), (select max(g.last_used_at) from oauth_grants g where g.agent_id = ${a}.id))`;
+
 /** What the hub calls an agent whose sign-in named its application by id alone, until its template's catalog entry names it (catalog/agent-names.ts). */
 export const unnamed = (client: string): string => `an app (${client})`;
 
@@ -45,17 +51,30 @@ export async function createAgent(db: Db, a: NewAgent): Promise<AgentRow> {
   return (await agentById(db, id))!;
 }
 
+const FOR_CLIENT = 'select * from agents where org_id = $1 and user_id = $2 and client = $3 and revoked_at is null order by created_at, id limit 1';
+/** How often a call through the company sign-in is written down, in milliseconds. */
+const CALLED_EVERY = 60_000;
+
 /**
  * The agent an outside app is for a person, when it brings the person's own
  * token from the sign-in provider: one row per person and client, made the
  * first time it calls. A disconnected row is never used again; the next call
  * through that client makes a new one, because only the sign-in provider ends
- * an app's reach for a person.
+ * an app's reach for a person. Two first calls at once make one row: the
+ * second waits for the first and finds it. Its last call is kept to the
+ * minute, as a token's is.
  */
 export async function agentForClient(db: Db, a: NewAgent): Promise<AgentRow> {
   const client = clean(a.client, 200);
-  const found = await maybe<AgentRow>(db, 'select * from agents where org_id = $1 and user_id = $2 and client = $3 and revoked_at is null order by created_at limit 1', [a.orgId, a.userId, client]);
-  return found ?? createAgent(db, { ...a, client });
+  const found = await maybe<AgentRow>(db, FOR_CLIENT, [a.orgId, a.userId, client]);
+  const agent =
+    found ??
+    (await db.transaction(async (tx) => {
+      await tx.query("select pg_advisory_xact_lock(hashtext('vantage.agents.' || $1), hashtext($2))", [a.userId, client]);
+      return (await maybe<AgentRow>(tx, FOR_CLIENT, [a.orgId, a.userId, client])) ?? createAgent(tx, { ...a, client });
+    }));
+  if (!agent.last_used_at || Date.now() - new Date(agent.last_used_at).getTime() > CALLED_EVERY) await db.query('update agents set last_used_at = now() where id = $1', [agent.id]);
+  return agent;
 }
 
 /**
@@ -85,7 +104,7 @@ export function agentLabel(a: Pick<AgentRow, 'name' | 'host'>): string {
 /** The agents acting for a person that are not disconnected, newest first. */
 export async function listAgents(db: Db, userId: string): Promise<AgentListed[]> {
   return db.query<AgentListed>(
-    `select a.*, greatest((select max(t.last_used_at) from tokens t where t.agent_id = a.id), (select max(g.last_used_at) from oauth_grants g where g.agent_id = a.id)) as last_used_at
+    `select a.*, ${lastUsedSql('a')} as last_used_at
        from agents a where a.user_id = $1 and a.revoked_at is null order by a.created_at desc`,
     [userId],
   );
@@ -102,6 +121,11 @@ export async function revokeAgent(db: Db, orgId: string, id: string, userId: str
     await tx.query('update tokens set revoked_at = now() where agent_id = $1 and revoked_at is null', [id]);
     return true;
   });
+}
+
+/** Keeps an agent its person looked at: the Agents page offers to remove it no more. */
+export async function keepAgent(db: Db, orgId: string, id: string, userId: string): Promise<boolean> {
+  return (await db.query('update agents set kept_at = now() where org_id = $1 and id = $2 and user_id = $3 and revoked_at is null returning id', [orgId, id, userId])).length > 0;
 }
 
 /** Gives an agent a name people read; its person or an admin (`userId` null). The name it was made with is gone. */

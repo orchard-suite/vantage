@@ -1,5 +1,6 @@
 name: recheck
 version: 1
+does: Rechecks approved work when something under it changes
 runs: workspace
 trigger: { on: stale }
 budget: { run: 2, window: 40, per: 7d }

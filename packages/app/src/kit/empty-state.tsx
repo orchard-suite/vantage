@@ -18,7 +18,7 @@ export const useApplies = (kind: WidgetKind): boolean => meets(WIDGETS[kind].nee
 
 const HANDS = "Puts the question in Sprout's open conversation, for you to send.";
 
-export function EmptyState({ spot, failed = false, size = 'm' }: { readonly spot: EmptySpot; readonly failed?: boolean; readonly size?: 's' | 'm' | 'l' }) {
+export function EmptyState({ spot, failed = false, size = 'm', primary = false }: { readonly spot: EmptySpot; readonly failed?: boolean; readonly size?: 's' | 'm' | 'l'; /** Its act is what the whole page is for. */ readonly primary?: boolean }) {
   const w = useFrame().shell.empty[spot];
   if (failed)
     return (
@@ -39,9 +39,9 @@ export function EmptyState({ spot, failed = false, size = 'm' }: { readonly spot
             {act.label}
           </button>
         ) : (
-          <a className="btn sm" href={act.href}>
+          <a className={primary ? 'btn primary' : 'btn sm'} href={act.href}>
             {act.label}
-            <Icon name="right" size={12} />
+            {primary ? null : <Icon name="right" size={12} />}
           </a>
         )
       ) : null}

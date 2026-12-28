@@ -6,6 +6,7 @@ import { defaultPrefs, PREF_NAMES, type PrefName } from '../../../hub/src/prefs/
 import type { PrefSource } from '../../../hub/src/prefs/repo.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
+import { AgentsView } from './agents.tsx';
 import { TokensView } from './tokens.tsx';
 import { PrefsView } from './prefs.tsx';
 
@@ -46,13 +47,34 @@ describe('Tokens and connections', () => {
     fireEvent.click(revoke);
     await settle();
     expect(sent[0]).toMatchObject({ url: '/api/v1/tokens/t-1', method: 'DELETE' });
-    const disconnect = c.querySelector('#agents .st-td.end button')!;
-    fireEvent.click(disconnect);
-    fireEvent.click(disconnect);
-    await settle();
-    expect(sent[1]).toMatchObject({ url: '/api/v1/agents/a-1', method: 'DELETE' });
   });
+});
 
+describe('Agents', () => {
+  const app = { id: 'a-1', title: 'harbor', status: 'idle', when: 'Used Dec 1', end: 'harbor stops reaching Vantage at once.', reach: 'Can do everything you can', appId: null, work: null } as const;
+  const view: ViewOf<'agents'> = {
+    kind: 'agents',
+    sentence: '3 agents act for you. None is working now.',
+    owners: [], statuses: [], computers: [], helpers: [], others: [], otherLead: '', empty: null, none: false,
+    unused: [{ id: 'a-2', title: 'beacon', why: 'Never used.' }, { id: 'a-3', title: 'comet', why: 'Never used.' }],
+    apps: [{ title: 'harbor', rows: [app] }], appCount: '1 key', appLead: '',
+  };
+
+  test('disconnects only on the second press, once it said what that ends, and removes only the ticked', async () => {
+    const sent = wire();
+    const c = drawIn(<AgentsView view={view} />).container;
+    const end = c.querySelector('.al-end')!;
+    fireEvent.click(end);
+    expect([sent.length, c.querySelector('.al-ask')?.textContent]).toEqual([0, app.end]);
+    fireEvent.click(end);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/agents/a-1', method: 'DELETE' });
+    fireEvent.click(c.querySelector('.al-line button')!);
+    fireEvent.click(c.querySelector('.al-unused input')!);
+    fireEvent.click(c.querySelector('.al-foot button')!);
+    await settle();
+    expect(sent.filter((s) => s.method === 'DELETE').map((s) => s.url)).toEqual(['/api/v1/agents/a-1', '/api/v1/agents/a-3']);
+  });
 });
 
 describe('Preferences', () => {
