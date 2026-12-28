@@ -4919,6 +4919,7 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  A picture among its files reads as a picture at `SW-12#files/<id>`.
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   `SW-12#stage`, and `SHOP-2001#stage` on a record, is what it is and
@@ -6169,10 +6170,19 @@ note you may change has Edit or retract under it.
   Stopped, with your newest note beside it, so say in a note what failed
   before you let go. The answer comes back to you (VAN-3146): your run
   hears it while it holds the item; once you let go, the answer wakes
-  the session that asked, and when nothing resumes it, the item waits
+  the session that asked. When that session is gone, the answer of the
+  item's owner to a step, or to a question a run that had claimed the
+  item asked, starts a new session on it, the way their Start would,
+  and it begins with the answer. Where nothing can start one, or
+  another person answered, the item waits
   first in your queue, its card marked `answered`, for your next
   session to read the answer in `SW-12#history` and go on. A question
-  the hub asked goes back to the owner's agents the same way. The card
+  the hub asked goes back to the owner's agents the same way. The person
+  may answer with a picture they pasted, with words or with none: it is
+  a file on the item, and what you hear names its address. Read it as a
+  picture with `vantage_read SW-12#files/<id>`, look at all of it (the
+  address bar, an error, a line that went wrong), and still run your own
+  check: a picture helps you, and never meets a line. The card
   says where the answer goes before the person answers. The person may
   open Sprout from the card to ask what you meant before they answer:
   Ask opens it in the dock beside the Inbox, and moves nothing. On an item
@@ -6353,7 +6363,8 @@ note you may change has Edit or retract under it.
   cannot see has I did it. The item stays in its state and
   waits on them, under Do in their Inbox and on its own page. Each
   step that ends clears its row, and you hear it as you hear any answer. When
-  they cannot do it, they say why in words, and you hear that. The same
+  they cannot do it, they say why in words or a picture, and you hear
+  that. The same
   step sent again changes nothing. A step found after the person already
   answered a step of the same run is refused unless you say in `late`
   why the first call could not know it; the card shows that line. A
@@ -6565,6 +6576,15 @@ never with the press. When it fails, fix what is yours, and ask again
 only for an act still theirs. A step from before `verify` tells you to
 try what the step was for. A step with neither `check` nor `unseen`, and
 an `unseen` with no `verify`, is refused.
+
+The hub does not take `unseen` on trust. It looks in the estate's
+catalog for what the step's title, its Done when line, and its `watch`
+name. When the catalog keeps that thing, or others beside where it will
+be, the step is refused with what is there and a `check` to send. A
+thing the step is about to make takes a check too: it is not found
+until it is there. When the catalog keeps the thing and not the fact
+the step changes, send `unseen` again and say so in it: `"The catalog
+keeps the laptop, and not which Wi-Fi it is on."`.
 
 A person never checks your work (VAN-3188, VAN-3135). A step that asks
 them to test, try, compare, review, or judge is refused, whatever it
@@ -7992,8 +8012,10 @@ Ask with choices: `{"item": "SW-1", "asks": "choice", "ask": "Which logo?", "hea
 "Logo", "choices": [{"label": "Blue", "line": "Matches the site."},
 {"label": "Green", "line": "Matches the shop sign."}]}` in
 `vantage_item`. A person answers with one, several on a `multi`
-question, or in words, with `POST /api/v1/items/<key>/answer` and
-`{"option": "Green"}`, `{"options": [...]}`, or `{"text": "..."}`
+question, in words, or with pictures, with `POST /api/v1/items/<key>/answer` and
+`{"option": "Green"}`, `{"options": [...]}`, `{"text": "..."}`, or
+`{"pictures": [...]}`, each as `POST /api/v1/me/comments/pictures`
+answered it
 (`question` names one when several are open; else the newest that asks
 them).
 

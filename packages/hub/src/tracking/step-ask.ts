@@ -26,6 +26,7 @@ import { NO_DROP } from './step-secret.ts';
 import { CHECK_IT_YOURSELF, GRANT_ACTS, NOT_A_STEP, PRESENCE_NEEDS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, asksToCheck, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from '@vantage/mcp';
 import { criteriaOf } from './criteria.ts';
 import { bodyOf } from './item-turn.ts';
+import { refuseSeen } from './step-blind.ts';
 import { actionSteps } from './step-paths.ts';
 import { maybe } from '../db/db.ts';
 import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from './questions.ts';
@@ -94,7 +95,7 @@ export function stepsOf(input: StepInput): CheckedStep[] {
 }
 
 /** How to say a step's proof, as a refusal names it. */
-const PROOF_RULE = `A person is never asked whether they did what a machine can see (VAN-3188). Send check: one place to look and what done reads as there, {"hub": "an address on this hub", "has" or "lacks": "words", "found": "what a pass means"}, or {"connector": "an http connector", "path": "/x", "read": "$.path", "pass": ["text"], "found": "..."}, or {"catalog": "kind/key", "read": "$.fields.health", "pass": ["text"], "found": "..."} for a thing the estate's catalog keeps. Only when no machine can see it, send unseen: why, in a line they read; verify: what you run yourself once they press, and what it must show, since their press is never the proof; and watch: what they will change, so a report of the change shows on the row and wakes your run (guide#a-step-proves-itself)`;
+const PROOF_RULE = `A person is never asked whether they did what a machine can see (VAN-3188). Send check: one place to look and what done reads as there, {"hub": "an address on this hub", "has" or "lacks": "words", "found": "what a pass means"}, or {"connector": "an http connector", "path": "/x", "read": "$.path", "pass": ["text"], "found": "..."}, or {"catalog": "kind/key", "read": "$.fields.health", "pass": ["text"], "found": "..."} for a thing the estate's catalog keeps, or will keep once the step is done. Only when no machine can see it, send unseen: why, in a line they read, and the hub looks in the catalog for what the step names before it believes it; verify: what you run yourself once they press, and what it must show, since their press is never the proof; and watch: what they will change, so a report of the change shows on the row and wakes your run (guide#a-step-proves-itself)`;
 
 /** A step's check or its reason for none, checked: one of them, unless the hub sees the step end by itself. */
 function provenBy(title: string, l: StepLine): Pick<CheckedStep, 'check' | 'unseen' | 'verify' | 'watch'> {
@@ -150,8 +151,11 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   const members = await membersOf(ctx.db, p.orgId, def);
   requireWorker(f, members);
   if (f.item.class === 'done') throw new HttpError(409, `${f.item.key} is done; hand the steps out on the work that goes on, or reopen it first`);
-  await refuseUnblocking(ctx, f.item, lines);
+  const blocked = await refuseUnblocking(ctx, f.item, lines);
   await refuseActionSteps(ctx, p, lines);
+  // The same step with the same claim, sent again, was looked for when it came.
+  const claimed = new Set((f.item.questions ?? []).map((q) => `${q.text}\n${q.unseen ?? ''}`));
+  await refuseSeen(ctx, p, lines.flatMap((l) => (l.unseen && !claimed.has(`${stepText(l.title, l.body)}\n${l.unseen}`) ? [{ title: l.title, unseen: l.unseen, watch: l.watch, line: blocked.get(l.blocks) ?? '' }] : [])));
   const late = input.late?.trim() || undefined;
   // Words already on the card are not judged again: sent again, they only give the open step its proof, and bring nothing late.
   const onCard = new Set((f.item.questions ?? []).filter((q) => q.step).map((q) => q.text));
@@ -203,8 +207,9 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
  * A step blocks an open Done when line of its item, named by its number
  * (VAN-3188 point 6). Work the item does not need in order to be done is
  * never a step: a step that names no line, or one already met, is refused.
+ * Answers the lines by their numbers.
  */
-async function refuseUnblocking(ctx: AppContext, item: Parameters<typeof bodyOf>[1] & { readonly key: string; readonly ticks: Parameters<typeof criteriaOf>[1] }, lines: readonly CheckedStep[]): Promise<void> {
+async function refuseUnblocking(ctx: AppContext, item: Parameters<typeof bodyOf>[1] & { readonly key: string; readonly ticks: Parameters<typeof criteriaOf>[1] }, lines: readonly CheckedStep[]): Promise<ReadonlyMap<number, string>> {
   const list = criteriaOf(await bodyOf(ctx, item), item.ticks);
   const open = list.filter((c) => !c.tick);
   const named = open.length ? ` Its open lines: ${open.map((c) => `${c.n}. ${c.text}`).join('; ')}` : '';
@@ -214,6 +219,7 @@ async function refuseUnblocking(ctx: AppContext, item: Parameters<typeof bodyOf>
     if (!c) throw badRequest(`${item.key} has no Done when line ${l.blocks}, on the step "${l.title}".${named}`);
     if (c.tick) throw badRequest(`${item.key}'s Done when line ${l.blocks} is met already, so the step "${l.title}" blocks nothing: leave it out.${named}`);
   }
+  return new Map(list.map((c) => [c.n, c.text]));
 }
 
 /** A step whose act an action in the catalog does is an approval (ORC-2007): the refusal names the action to ask for in its place. */

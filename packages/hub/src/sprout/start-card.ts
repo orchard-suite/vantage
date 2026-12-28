@@ -20,6 +20,7 @@ import { link } from '../tracking/link-write.ts';
 import { answerQuestion, mayAnswer, questionFor } from '../tracking/questions.ts';
 import { START, type StartAsk } from '../tracking/question-shape.ts';
 import { startAskOf, startBody, type StartInput } from '../tracking/start-ask.ts';
+import type { CommentPicture } from '../page-comments/contract.ts';
 import type { Question } from '../tracking/state.ts';
 import { put, repeat, type WriteAnswer } from '../tracking/write.ts';
 import type { StartCard } from '../tracking/questions.ts';
@@ -34,6 +35,7 @@ export interface CardAnswer {
   readonly text?: string | undefined;
   readonly question?: string | undefined;
   readonly values?: Readonly<Record<string, string>> | undefined;
+  readonly pictures?: readonly CommentPicture[] | undefined;
   readonly start?: StartInput | undefined;
 }
 
