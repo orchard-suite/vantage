@@ -1,9 +1,12 @@
 import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent } from '@testing-library/react';
 import { drawIn } from '../testing/frame.tsx';
 import { wire, withWire } from '../testing/wire.ts';
-import { DockStore, dock as shared } from './dock-store.ts';
-import { SproutDock } from './dock.tsx';
+import { DockStore, NEW_CHAT, dock as shared } from './dock-store.ts';
+import { SproutButton, SproutDock } from './dock.tsx';
+import { atSprout } from './rail.tsx';
+import { here, navigate, useHere } from '../lib/router.ts';
 
 withDom();
 withWire();
@@ -41,6 +44,35 @@ describe("Sprout's dock", () => {
     const c = drawIn(<SproutDock configured page={undefined} from={store} />).container;
     expect(c.querySelector('.sdock')).toBeNull();
   });
+  test('a double-click on its button always ends full screen, or hidden from full screen, on the same conversation', () => {
+    const { store } = kept();
+    wire(hubAnswers);
+    navigate('/inbox');
+    const Button = () => <SproutButton form="rail" at={atSprout(useHere())} from={store} />;
+    const button = drawIn(<Button />).container.querySelector('button')!;
+    const click = (detail: number): void => void fireEvent.click(button, { detail });
+    const now = (): string => (atSprout(here()) ? `full ${here()}` : `${store.get().open ? 'docked' : 'hidden'} ${here()}`);
+    const twice = (): string => (click(1), click(2), now());
+    act(() => store.show('c1'));
 
+    expect(twice()).toBe('full /sprout/c1');
+    expect(twice()).toBe('hidden /inbox');
+    click(1);
+    expect(now()).toBe('docked /inbox');
+    expect(twice()).toBe('full /sprout/c1');
+    click(1);
+    expect(now()).toBe('docked /inbox');
+    expect(store.get().conversation).toBe('c1');
+    click(1);
+    expect(now()).toBe('hidden /inbox');
+    // Today's chat and a new one-off each come back as themselves.
+    for (const chat of [null, NEW_CHAT]) {
+      act(() => store.show(chat));
+      twice();
+      click(1);
+      expect(store.get().conversation).toBe(chat);
+      click(1);
+    }
+  });
 });
 

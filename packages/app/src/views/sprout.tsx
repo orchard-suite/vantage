@@ -30,20 +30,9 @@ import { cn } from '../chat/ui/cn.ts';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { reloadPage } from '../lib/page-reload.ts';
 import { navigate, useHere } from '../lib/router.ts';
-import { DockButton, openDocked } from '../frame/dock.tsx';
+import { DockButton, openDocked, useFullConversation } from '../frame/dock.tsx';
+import { atTodayPage, conversationAt, TODAY_PAGE } from '../frame/sprout-address.ts';
 import { OpenThingCtx } from '../chat/timeline/made-row.tsx';
-
-/** The conversation an address names; the new chat's address names none. */
-export function conversationAt(href: string): string | null {
-  const path = href.split(/[?#]/, 1)[0] ?? '';
-  if (!path.startsWith(`${SPROUT_PAGE}/`)) return null;
-  const id = path.slice(SPROUT_PAGE.length + 1);
-  return id ? decodeURIComponent(id) : null;
-}
-
-/** The address of the chat that stands for today, before its first message. */
-export const TODAY_PAGE = `${SPROUT_PAGE}?today`;
-const atTodayPage = (href: string): boolean => conversationAt(href) === null && new URLSearchParams(href.split('#', 1)[0]!.split('?')[1] ?? '').has('today');
 
 export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   const here = useHere();
@@ -55,6 +44,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   useEffect(() => {
     if (today) navigate(addressOf(today), { replace: true });
   }, [today]);
+  const docked = useFullConversation();
   const shell = usePageShell();
   useConversationNotices(id, (open) => navigate(addressOf(open)));
   // While the next page's model is on its way, the one held is the last conversation's.
@@ -90,8 +80,8 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
           </aside>
           {/* Hidden, never unmounted, while the panel fills the page. */}
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
-            <OpenThingCtx value={(href: string) => openDocked(id, href)}>
-            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><PanelToggle conversationId={id} /><DockButton conversation={id} /></>} />
+            <OpenThingCtx value={(href: string) => openDocked(docked, href)}>
+            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><PanelToggle conversationId={id} /><DockButton /></>} />
             </OpenThingCtx>
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />
