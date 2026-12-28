@@ -6,7 +6,7 @@
 import type { AppContext } from '../context.ts';
 import { inService } from '../in-service.ts';
 import { commitPrefix } from './commit-target.ts';
-import { itemTransaction, lockItems } from './feed.ts';
+import { itemTransaction } from './feed.ts';
 import type { Appended } from './notify-items.ts';
 import { boxDependents, rework, tellReworked } from './worked.ts';
 
@@ -20,10 +20,7 @@ async function reworkEach(ctx: AppContext, orgId: string, itemIds: readonly stri
   const moved = new Set<string>();
   for (const id of new Set(itemIds)) {
     const told: Appended[] = [];
-    const keys = await itemTransaction(ctx.db, async (tx) => {
-      await lockItems(tx, [id]);
-      return rework(tx, orgId, [id], told);
-    });
+    const keys = await itemTransaction(ctx.db, (tx) => rework(tx, orgId, [id], told));
     await tellReworked(ctx, told);
     for (const key of keys) moved.add(key);
   }
