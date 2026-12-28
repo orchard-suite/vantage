@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.33.3](https://github.com/orchard-suite/vantage/compare/v11.33.2...v11.33.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** name the limit an epic waits for ([6551ef2](https://github.com/orchard-suite/vantage/commit/6551ef2bfb41a775a76ea6b7eb43e1c1ad8257c3))
+
 ## [11.33.2](https://github.com/orchard-suite/vantage/compare/v11.33.1...v11.33.2) (2026-12-28)
 
 ### Bug Fixes
