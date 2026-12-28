@@ -5,7 +5,7 @@
  * said in live here too.
  */
 import type { Budget, BudgetKind } from './budgets.ts';
-import { FAMILIES, worstFirst, type Check, type FamilyId, type Unit } from './checks.ts';
+import { FAMILIES, isWrong, worstFirst, type Check, type FamilyId, type Unit } from './checks.ts';
 import type { SplitLine } from './view.ts';
 import { PARTS, type Part } from './work.ts';
 
@@ -84,7 +84,7 @@ const ONE = new Map<FamilyId, string>(FAMILIES.map((f) => [f.id, f.one]));
 
 /** Every check that is not fine, worst first. */
 export function loadSignals(v: { readonly checks: readonly Check[] }): LoadSignal[] {
-  return worstFirst(v.checks.filter((c) => c.state !== 'ok' && c.advice)).map((c) => {
+  return worstFirst(v.checks.filter((c) => isWrong(c.state) && c.advice)).map((c) => {
     const m = c.measures[c.lead]!;
     const a = c.advice!;
     return {

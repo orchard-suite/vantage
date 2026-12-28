@@ -199,7 +199,7 @@ export function flameText(f: Flame): string[] {
   for (const a of f.areas) {
     L.push(`- ${a.label}: ${a.share}%`);
     for (const w of a.works) {
-      L.push(`  - ${w.name}: ${w.share}%${w.state === 'ok' ? '' : w.state === 'over' ? ' (over budget)' : ' (outside its normal)'}; ${w.figures.slice(1).map((x) => `${x.big} ${x.small}`).join('; ')}`);
+      L.push(`  - ${w.name}: ${w.share}%${w.state === 'over' ? ' (over budget)' : w.state === 'off' ? ' (outside its normal)' : ''}; ${w.figures.slice(1).map((x) => `${x.big} ${x.small}`).join('; ')}`);
       for (const l of w.lines) L.push(`    - ${l.what}: ${l.calls} calls, ${l.time}${l.rows ? `, ${l.rows} rows` : ''}`);
     }
     if (a.more) L.push(`  - ${a.more.n} more: ${a.more.share}%`);

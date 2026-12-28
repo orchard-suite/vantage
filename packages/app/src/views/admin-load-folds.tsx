@@ -1,16 +1,16 @@
 /**
  * Every check of the Health room, by family (VAN-3107): each family is a
- * fold that opens to its table of checks, a row a check with its number,
- * what it is held to, its normal, its trend, and where its time goes. A
- * row opens to every number of it and what can be done; the rows all
- * normal past the first few fold under them, and the fuller tables behind
+ * fold that opens to its table of checks, a row a check with its numbers,
+ * each on a bar in its own color, its trend, and where its time goes. A
+ * row opens to every number of it and what can be done; the rows with
+ * nothing wrong past the first few fold under them, and the fuller tables behind
  * the checks fold under those.
  */
-import { useState, type ReactNode } from 'react';
-import type { CheckRow, LoadFold } from '../../../hub/src/web/admin-load-checks.ts';
+import { Fragment, useState, type ReactNode } from 'react';
+import type { CheckRow, LoadFold, Meter } from '../../../hub/src/web/admin-load-checks.ts';
 import type { LoadBlock, LoadCell } from '../../../hub/src/web/admin-load-lists.ts';
 import { cols } from '../kit/admin.tsx';
-import { Mark, Spark } from './admin-load-kit.tsx';
+import { Bar, Mark, Spark, markOf } from './admin-load-kit.tsx';
 
 /** A fold whose inside is drawn only once it is opened. */
 function Opens({ className, summary, children }: { readonly className: string; readonly summary: ReactNode; readonly children: () => ReactNode }) {
@@ -105,73 +105,96 @@ function Block({ b }: { readonly b: LoadBlock }) {
 
 type Head = NonNullable<LoadFold['table']>['head'];
 
-/** What a row opens to: each number of the check beside what it is held to and its normal, then what is seen and what can be done. */
+function Note({ m }: { readonly m: Meter }) {
+  const n = m.note;
+  if (!n) return null;
+  return (
+    <div className={`ld-note ${m.tone}`}>
+      <p>
+        {n.why ? <b>{n.seen}</b> : n.seen} {n.why}
+      </p>
+      {n.fixes?.length ? (
+        <ul>
+          {n.fixes.map((x, i) => (
+            <li key={i}>{x}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a row opens to: each number of the check on its bar, with what it is held to, its normal, how it stands, and what can be done right under one that is wrong. */
 function RowOpen({ r, head }: { readonly r: CheckRow; readonly head: Head }) {
   const o = r.open;
-  const facts = [r.sub ?? '', r.calls ? `${head.calls}: ${r.calls}` : '', o.split ? `Where its time goes: ${o.split}` : ''].filter(Boolean);
+  const facts = [r.sub ?? '', r.calls && head.calls ? `${head.calls}: ${r.calls}` : '', o.split ? `Where its time goes: ${o.split}` : ''].filter(Boolean);
   return (
     <div className="ld-open">
-      <div className="ld-ms">
-        <span />
-        <span className="h">Number</span>
-        <span className="h">Now</span>
-        <span className="h">Budget</span>
-        <span className="h">Its normal</span>
-        {o.measures.flatMap((x, i) => [
-          <i key={`${i}m`} className={`ld-c ${x.tone}`} />,
-          <span key={`${i}l`}>{x.label}</span>,
-          <span key={`${i}n`}>{x.now}</span>,
-          <span key={`${i}h`}>{x.held}</span>,
-          <span key={`${i}r`}>{x.normal}</span>,
-        ])}
+      <div>
+        <div className="ld-mr1 h">
+          <span>Number</span>
+          <span />
+          <span>Now</span>
+          <span>Held to</span>
+          <span>Its normal</span>
+          <span />
+        </div>
+        {o.measures.map((m, i) => (
+          <Fragment key={i}>
+            <div className={`ld-mr1 ${m.tone}`}>
+              <b>{m.label}</b>
+              <span className="ld-mb">
+                <Bar m={m} />
+              </span>
+              <span className="now">{m.now}</span>
+              <span className="held">{m.bar?.budget ? `budget ${m.held}` : m.held ? `none, flags past ${m.held}` : 'none'}</span>
+              <span className="nrm">{m.normal}</span>
+              <span className="says">{m.says ? `${markOf(m.tone)} ${m.says}` : ''}</span>
+            </div>
+            <Note m={m} />
+          </Fragment>
+        ))}
       </div>
       {facts.length ? <div>{facts.join('. ')}.</div> : null}
-      {o.seen ? (
-        <dl>
-          <dt>What we see</dt>
-          <dd>{o.seen}</dd>
-          <dt>Why it costs</dt>
-          <dd>{o.why}</dd>
-          <dt>What you can do</dt>
-          <dd>
-            <ul>
-              {(o.fixes ?? []).map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-          </dd>
-        </dl>
-      ) : null}
     </div>
   );
 }
 
 const Row = ({ r, head }: { readonly r: CheckRow; readonly head: Head }) => (
   <Opens
-    className={`ld-row ${r.tone}`}
+    className="ld-row"
     summary={
       <div className="ld-tr">
         <Mark tone={r.tone} />
-        <b className="ld-mono ld-nm" title={r.sub ? `${r.name} (${r.sub})` : r.name}>
-          {r.name}
-        </b>
-        <span className="num" data-l={head.now}>
-          {r.now}
-          {r.nowOf ? <small>{r.nowOf}</small> : null}
-        </span>
-        <span data-l="Budget">{r.held}</span>
-        <span data-l="Its normal">{r.normal}</span>
-        <span className="sp7" data-l="7 days">
-          <Spark values={r.spark} tone={r.tone} />
-        </span>
-        <span className="chg" data-l="Change">
-          {r.change}
-        </span>
-        <span data-l={head.calls}>{r.calls}</span>
-        <span data-l={head.extra} className={r.extraTone}>
-          {r.extra}
-        </span>
-        <span data-l="Where its time goes">
+        <div className="ld-nm" title={r.sub ? `${r.name} (${r.sub})` : r.name}>
+          <b className="ld-mono">{r.name}</b>
+          {r.says.map((x) => (
+            <small key={x.tone} className={x.tone}>
+              {x.text}
+            </small>
+          ))}
+        </div>
+        {r.cells.map((m, i) => (
+          <div key={i} className={`ld-cell ${m?.tone ?? 'none'}`} data-l={m?.of ?? head.columns[i]}>
+            {m ? (
+              <>
+                {m.of ? <small className="of">{m.of}</small> : null}
+                <div className="ld-v">
+                  <b>{m.now}</b>
+                  {m.bar?.budget ? <small>of {m.held}</small> : null}
+                  {m.times ? <em>{m.times}</em> : null}
+                </div>
+                <Bar m={m} />
+              </>
+            ) : null}
+          </div>
+        ))}
+        <div className="ld-tn">
+          <Spark values={r.spark} tone={r.sparkTone} />
+          <small>{r.change}</small>
+        </div>
+        <span className="ld-n">{r.calls}</span>
+        <span className="ld-pt">
           {r.split ? (
             <span className="ld-split" role="img" aria-label={`Database ${r.split[0]}%, the hub's own code ${r.split[1]}%, the rest ${r.split[2]}%`}>
               <i className="ld-s-db" style={{ width: `${r.split[0]}%` }} />
@@ -190,20 +213,53 @@ const Row = ({ r, head }: { readonly r: CheckRow; readonly head: Head }) => (
 /** Whether a fold's rows show where their time goes, so the key under it says what the colors are. */
 export const hasSplit = (f: LoadFold): boolean => f.table?.rows.some((r) => r.split) === true;
 
-export const SplitKey = () => (
+/** What the lines and colors of an open fold mean. */
+export const Key = ({ split }: { readonly split: boolean }) => (
   <p className="ld-key">
     <span>
-      <i className="ld-s-db" />
-      Database
+      <i className="ld-k-l" />
+      Budget
     </span>
     <span>
-      <i className="ld-s-own" />
-      The hub's own
+      <i className="ld-k-l own" />
+      No budget: where it leaves its normal
     </span>
     <span>
-      <i className="ld-s-x" />
-      Files, drawing, calls out
+      <i className="ld-k-n" />
+      Its normal range
     </span>
+    <span>
+      <i className="ld-k-ok" />
+      Under
+    </span>
+    <span>
+      <i className="ld-k-bad" />
+      Over
+    </span>
+    <span>
+      <i className="ld-k-warn" />
+      Outside its normal
+    </span>
+    <span>
+      <i className="ld-k-few" />
+      Too few calls to judge
+    </span>
+    {split ? (
+      <>
+        <span>
+          <i className="ld-s-db" />
+          Database
+        </span>
+        <span>
+          <i className="ld-s-own" />
+          The hub's own
+        </span>
+        <span>
+          <i className="ld-s-x" />
+          Files, drawing, calls out
+        </span>
+      </>
+    ) : null}
   </p>
 );
 
@@ -211,7 +267,7 @@ export const SplitKey = () => (
 export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; readonly open: boolean; readonly onToggle: (open: boolean) => void; readonly children?: ReactNode }) {
   const t = f.table;
   return (
-    <details className="ld-fold" id={f.id} open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
+    <details className="ld-fold" id={f.id} open={open} data-c={t?.head.columns.length} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary title={f.about}>
         <div className="ld-fh">
           {f.tone ? <Mark tone={f.tone} /> : null}
@@ -226,14 +282,12 @@ export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; re
             <div className="ld-th">
               <span />
               <span>{t.head.name}</span>
-              <span>{t.head.now}</span>
-              <span>Budget</span>
-              <span>Its normal</span>
-              <span>7 days</span>
-              <span>Change</span>
-              <span>{t.head.calls}</span>
-              <span>{t.head.extra}</span>
-              <span>{hasSplit(f) ? 'Where its time goes' : ''}</span>
+              {t.head.columns.map((h) => (
+                <span key={h}>{h}</span>
+              ))}
+              <span>{t.head.trend}</span>
+              <span className="ld-n">{t.head.calls}</span>
+              <span className="ld-pt">{hasSplit(f) ? 'Where its time goes' : ''}</span>
             </div>
             {t.rows.map((r, i) => (
               <Row key={i} r={r} head={t.head} />
@@ -243,7 +297,7 @@ export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; re
                 className="ld-rest"
                 summary={
                   <div className="ld-mr">
-                    <Mark tone="ok" />
+                    <Mark tone={t.moreTone} />
                     {t.moreSays}
                   </div>
                 }

@@ -7493,7 +7493,8 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   own normal, the range most of its days fell in over the last four
   weeks. A check is over budget when a number is at or past its budget,
   outside its normal when a number passed its own range by a clear
-  margin, and normal otherwise.
+  margin, not judged when its leading number has too few calls behind
+  it to say anything, and normal otherwise.
 - A call the database gave up on answers 503 with a line that says to
   try again in a few seconds. Each kind of work has a limit on one
   statement (by default a person's page 5 seconds, an agent's call 10, a check-in
@@ -7502,11 +7503,11 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   nothing is sent again. Send the call again after a few seconds. Each
   pool's check counts both, as stopped at their limit and waits
   refused.
-- `#needs-a-look` comes first: each line is a check that is not normal,
+- `#needs-a-look` comes first: each line is a check over or outside,
   with its number, what it is held to, its normal, what we see, why it
   costs, and what you can do. Over budget leads, then the costliest.
 - `#checks` counts the checks by family: how many, how many over
-  budget, how many outside their normal.
+  budget, how many outside their normal, how many not judged.
 - `#flame` is the fullest hour's database time, by area (people,
   agents, taking in, jobs, loops, and work with no name), then by each
   kind of work, then by statement, each statement as the code sends it

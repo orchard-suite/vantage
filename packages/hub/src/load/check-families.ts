@@ -17,6 +17,13 @@ import { kindOf } from '../db/shares.ts';
 
 /** Fewer calls than this say nothing about how long a call takes. */
 const TIMED_MIN = 20;
+/** What a number has behind it, for one and for many. */
+const CALLS = ['call', 'calls'] as const;
+const RUNS = ['run', 'runs'] as const;
+const PASSES = ['pass', 'passes'] as const;
+const DAYS = ['day', 'days'] as const;
+const STATEMENTS = ['statement', 'statements'] as const;
+const ROWS = ['row', 'rows'] as const;
 const FAILING = { share: 0.05, calls: 50, runs: 20 };
 const REFUSED = { share: 0.5, calls: 10_000 };
 const LOUD = { share: 0.5, calls: 10_000 };
@@ -104,8 +111,8 @@ export function checksOf(v: View, h: History): Check[] {
       },
     ];
   };
-  const failed = (t: Timed, kind: string, min: number, why: string, fixes: readonly string[], title = 'Fails often'): MeasureSpec => ({
-    label: 'Failed', unit: 'percent', value: t.calls ? t.errors / t.calls : null, budget: FAILING.share, quiet: t.calls < min, series: rate(kind, t.name, 'errors', min),
+  const failed = (t: Timed, kind: string, min: number, why: string, fixes: readonly string[], title = 'Fails often', noun: readonly [string, string] = CALLS): MeasureSpec => ({
+    label: 'Failed', unit: 'percent', value: t.calls ? t.errors / t.calls : null, budget: FAILING.share, needs: { have: t.calls, of: min, noun: noun }, series: rate(kind, t.name, 'errors', min),
     say: () => ({ title, seen: `${count(t.errors)} of ${count(t.calls)} calls to ${t.name} failed.`, why, fixes }),
   });
   const slow = (t: Timed, work: string, title: string): (() => Advice) => () => ({
@@ -116,7 +123,7 @@ export function checksOf(v: View, h: History): Check[] {
   });
   const answers = (t: Timed, kind: 'route' | 'tool', work: string): MeasureSpec => {
     const b = set('p99', t.name);
-    return { label: 'p99', unit: 'ms', value: t.p99, budget: at(b) ?? P99_MS, set: b, quiet: t.calls < TIMED_MIN, series: timed(kind, t.name, 'p99'), say: slow(t, work, kind === 'tool' ? 'Slow agent tool' : 'Slow answers') };
+    return { label: 'p99', unit: 'ms', value: t.p99, budget: at(b) ?? P99_MS, set: b, needs: { have: t.calls, of: TIMED_MIN, noun: CALLS }, series: timed(kind, t.name, 'p99'), say: slow(t, work, kind === 'tool' ? 'Slow agent tool' : 'Slow answers') };
   };
 
   for (const t of v.routes) {
@@ -126,11 +133,11 @@ export function checksOf(v: View, h: History): Check[] {
       statements!,
       failed(t, 'route', FAILING.calls, 'A person who gets an error asks again, and may not come back.', ['Read the hub log for request.failed lines on this route.'], 'Server errors'),
       {
-        label: 'Refused or not found', unit: 'percent', value: t.calls ? t.extra / t.calls : null, budget: REFUSED.share, quiet: t.calls < REFUSED.calls,
+        label: 'Refused or not found', unit: 'percent', value: t.calls ? t.extra / t.calls : null, budget: REFUSED.share, needs: { have: t.calls, of: REFUSED.calls, noun: CALLS },
         say: () => ({ title: 'Mostly refused or not found', seen: `${count(t.extra)} of ${count(t.calls)} calls to ${t.name} were answered 4xx.`, why: 'A call answered "not found" still costs a sign-in check, a database read, and a slot on a web pod.', fixes: ['When a client asks whether something exists before it sends it, have it send and let the hub skip what it holds.', 'Find the caller under Callers and ask its owner.'] }),
       },
       {
-        label: 'Sent each', unit: 'bytes', value: t.calls ? t.bytes / t.calls : null, budget: HEAVY.routeBytes, quiet: t.calls < HEAVY.calls, series: rate('route', t.name, 'bytes', HEAVY.calls),
+        label: 'Sent each', unit: 'bytes', value: t.calls ? t.bytes / t.calls : null, budget: HEAVY.routeBytes, needs: { have: t.calls, of: HEAVY.calls, noun: CALLS }, series: rate('route', t.name, 'bytes', HEAVY.calls),
         say: () => ({ title: 'Heavy answers', seen: `${t.name} answered ${bytes(t.bytes / t.calls)} a call on average.`, why: 'A big answer costs the hub time to read, shape, and send.', fixes: ['Page the answer, or send what changed.'] }),
       },
       share!,
@@ -142,7 +149,7 @@ export function checksOf(v: View, h: History): Check[] {
     add('tools', t.name, { calls: t.calls, ms: t.ms, work }, [
       answers(t, 'tool', work),
       {
-        label: 'Answer each', unit: 'chars', value: t.calls ? t.bytes / t.calls : null, budget: HEAVY.toolChars, quiet: t.calls < HEAVY.calls, series: rate('tool', t.name, 'bytes', HEAVY.calls),
+        label: 'Answer each', unit: 'chars', value: t.calls ? t.bytes / t.calls : null, budget: HEAVY.toolChars, needs: { have: t.calls, of: HEAVY.calls, noun: CALLS }, series: rate('tool', t.name, 'bytes', HEAVY.calls),
         say: () => ({ title: 'Heavy answers to agents', seen: `${t.name} answered ${count(t.bytes / t.calls)} characters a call on average.`, why: 'An agent pays for every character it reads, on every turn after.', fixes: ['Answer the part asked for and name the call that reads more (VAN-0002).'] }),
       },
       failed(t, 'tool', FAILING.calls, 'An agent that is refused tries again, often with a bigger ask, and pays for both.', ["Read the hub log for the tool's refusals; a refusal that teaches names its guide topic.", "If agents ask for something the tool cannot do, say so in the tool's guide topic."], 'Agent tool fails often'),
@@ -164,7 +171,7 @@ export function checksOf(v: View, h: History): Check[] {
     add('callers', c.id, { label: c.label, calls: c.calls, ms: c.ms }, [
       { label: 'Calls in its fullest hour', unit: 'count', value: peak, budget: at(b), set: b, say: held('calls', 'Calls in an hour', `${c.label} made ${count(peak)} calls in its fullest hour.`) },
       {
-        label: 'Share of all calls', unit: 'percent', value: totalCalls ? c.calls / totalCalls : null, budget: person ? undefined : LOUD.share, quiet: c.calls < LOUD.calls,
+        label: 'Share of all calls', unit: 'percent', value: totalCalls ? c.calls / totalCalls : null, budget: person ? undefined : LOUD.share, needs: { have: c.calls, of: LOUD.calls, noun: CALLS },
         say: () => ({ title: 'Most of all traffic', seen: `${c.label} made ${count(c.calls)} of ${count(totalCalls)} calls${c.routes[0] ? `, most of them ${c.routes[0].route} (${count(c.routes[0].calls)})` : ''}.`, why: 'Every call takes a database connection and a slot on a web pod, so one loud caller is what everyone else waits behind.', fixes: ['Ask for many things in one call where the API takes a batch.', 'Give it a budget on calls, so it is told to slow down before others feel it.'] }),
       },
       { label: 'Calls a day', unit: 'count', value: c.calls / days, series: daily('caller', c.id), say: () => ({ title: 'Calls more than usual', seen: `${c.label} made ${count(c.calls / days)} calls a day${c.routes[0] ? `, most of them ${c.routes[0].route}` : ''}.`, why: 'Every call takes a database connection and a slot on a web pod.', fixes: ['Find what changed for this caller: a new client, a shorter poll, or a loop that asks again.'] }) },
@@ -177,11 +184,11 @@ export function checksOf(v: View, h: History): Check[] {
     const longest = Math.max(j.max, running);
     const waiting = (): Advice => ({ title: 'Jobs waiting', seen: `${count(j.due)} ${j.name} jobs are due and not taken; the oldest has waited ${took((j.oldestDue ?? 0) * 1000)}.`, why: `What these jobs do (pictures, search, mirrors) is behind until the queue drains. The worker runs ${v.settings.workerSlots} at a time.`, fixes: ['See which jobs hold a slot now, in this fold.', 'Run more worker slots (WORKER_CONCURRENCY) or another worker pod.'] });
     add('jobs', j.name, { calls: j.calls, ms: j.ms, work }, [
-      { label: 'p95', unit: 'ms', value: j.p95, quiet: j.calls < 5, series: timed('job', j.name, 'p95', 5), say: () => ({ title: 'Runs longer than usual', seen: `${j.name} ran ${count(j.calls)} times; 95 in 100 finish within ${took(j.p95 ?? 0)}.${splitSaid(splits.get(work))}`, why: `A worker runs ${v.settings.workerSlots} jobs at a time, so a job that runs longer leaves the rest to wait.`, fixes: ['If it waits on a throttled service, see Calls out.'] }) },
+      { label: 'p95', unit: 'ms', value: j.p95, needs: { have: j.calls, of: 5, noun: RUNS }, series: timed('job', j.name, 'p95', 5), say: () => ({ title: 'Runs longer than usual', seen: `${j.name} ran ${count(j.calls)} times; 95 in 100 finish within ${took(j.p95 ?? 0)}.${splitSaid(splits.get(work))}`, why: `A worker runs ${v.settings.workerSlots} jobs at a time, so a job that runs longer leaves the rest to wait.`, fixes: ['If it waits on a throttled service, see Calls out.'] }) },
       { label: 'Wait p95', unit: 'ms', value: j.wait.p95, series: timed('wait', j.name, 'p95', 5), say: () => ({ title: 'Waits longer than usual', seen: `${j.name} waits ${took(j.wait.p95 ?? 0)} in the queue before it starts, 95 times in 100.`, why: 'What the job does is late by as long as it waits.', fixes: ['See which jobs hold a slot now, in this fold.', 'Run more worker slots (WORKER_CONCURRENCY) or another worker pod.'] }) },
       { label: 'Due now', unit: 'count', value: j.due, budget: BACKLOG.due, say: waiting },
       { label: 'Oldest due', unit: 'ms', value: j.oldestDue === null ? null : j.oldestDue * 1000, budget: BACKLOG.ms, say: waiting },
-      { ...failed(j, 'job', FAILING.runs, 'A failed job runs again, so it costs twice, and what it does is late.', ['Read the failed jobs on the Jobs page for their error.'], 'Jobs fail often'), say: () => ({ title: 'Jobs fail often', seen: `${count(j.errors)} of ${count(j.calls)} ${j.name} runs failed; ${count(j.extra)} runs were retries.`, why: 'A failed job runs again, so it costs twice, and what it does is late.', fixes: ['Read the failed jobs on the Jobs page for their error.'] }) },
+      { ...failed(j, 'job', FAILING.runs, 'A failed job runs again, so it costs twice, and what it does is late.', ['Read the failed jobs on the Jobs page for their error.'], 'Jobs fail often', RUNS), say: () => ({ title: 'Jobs fail often', seen: `${count(j.errors)} of ${count(j.calls)} ${j.name} runs failed; ${count(j.extra)} runs were retries.`, why: 'A failed job runs again, so it costs twice, and what it does is late.', fixes: ['Read the failed jobs on the Jobs page for their error.'] }) },
       { label: 'Leases lost', unit: 'count', value: j.lost + j.reclaimed, budget: 1, say: () => ({ title: 'Leases lost', seen: `${j.name}: ${count(j.lost)} leases lost and ${count(j.reclaimed)} jobs taken back from a worker that went quiet.`, why: 'A job taken back runs again from the start: the work before is lost, and two workers may run it at once.', fixes: ['A worker that stops answering is usually out of CPU or memory, or restarted: see Processes.', 'Raise JOB_LEASE_SECONDS if jobs hold the event loop for long stretches.'] }) },
       { label: 'Longest', unit: 'ms', value: longest, budget: HOLDS_SLOT_MS, say: () => ({ title: running >= j.max ? 'Running for long now' : 'Holds a worker slot for long', seen: `One ${j.name} job ${running >= j.max ? 'has run' : 'ran'} ${took(longest)}; 95 in 100 finish within ${took(j.p95 ?? 0)}.${splitSaid(splits.get(work))}`, why: `A worker runs ${v.settings.workerSlots} jobs at a time; a job that runs for hours leaves the rest to share fewer.`, fixes: ['Split the work into jobs that each do a part and queue the next.', 'If it waits on a throttled service, see Calls out.'] }) },
       ...inDb(work, j.name, 'a run'),
@@ -193,8 +200,8 @@ export function checksOf(v: View, h: History): Check[] {
     add(l.name.startsWith('listen:') ? 'listeners' : 'loops', l.name, { calls: l.calls, ms: l.ms, work: l.name }, [
       share!,
       statements!,
-      { label: 'Pass p99', unit: 'ms', value: l.p99, quiet: l.calls < TIMED_MIN, series: timed('loop', l.name, 'p99'), say: () => ({ title: 'Passes take longer than usual', seen: `${l.name} ran ${count(l.calls)} passes; 99 in 100 within ${took(l.p99 ?? 0)}.${splitSaid(splits.get(l.name))}`, why: 'A pass that takes longer holds a database connection longer, and what it keeps up is later.', fixes: ['Open its block under Where the time goes for its statements.'] }) },
-      failed(l, 'loop', FAILING.runs, 'A pass that fails does its work again on the next one, and what it keeps up is late.', ['Read the hub log for this pass by its name.'], 'Passes fail often'),
+      { label: 'Pass p99', unit: 'ms', value: l.p99, needs: { have: l.calls, of: TIMED_MIN, noun: PASSES }, series: timed('loop', l.name, 'p99'), say: () => ({ title: 'Passes take longer than usual', seen: `${l.name} ran ${count(l.calls)} passes; 99 in 100 within ${took(l.p99 ?? 0)}.${splitSaid(splits.get(l.name))}`, why: 'A pass that takes longer holds a database connection longer, and what it keeps up is later.', fixes: ['Open its block under Where the time goes for its statements.'] }) },
+      failed(l, 'loop', FAILING.runs, 'A pass that fails does its work again on the next one, and what it keeps up is late.', ['Read the hub log for this pass by its name.'], 'Passes fail often', PASSES),
     ]);
   }
   for (const m of v.models ?? []) {
@@ -215,16 +222,16 @@ export function checksOf(v: View, h: History): Check[] {
 
   for (const o of v.outbound)
     add('outbound', o.name, { calls: o.calls, ms: o.ms }, [
-      { label: 'p95', unit: 'ms', value: o.p95, quiet: o.calls < TIMED_MIN, series: timed('outbound', o.name, 'p95'), say: () => ({ title: 'Answers slower than usual', seen: `${o.name} answered ${count(o.calls)} calls, 95 in 100 within ${took(o.p95 ?? 0)}.`, why: 'A request or a job that waits on a call out holds its slot the whole time.', fixes: ["Look at the service's own latency at these times."] }) },
+      { label: 'p95', unit: 'ms', value: o.p95, needs: { have: o.calls, of: TIMED_MIN, noun: CALLS }, series: timed('outbound', o.name, 'p95'), say: () => ({ title: 'Answers slower than usual', seen: `${o.name} answered ${count(o.calls)} calls, 95 in 100 within ${took(o.p95 ?? 0)}.`, why: 'A request or a job that waits on a call out holds its slot the whole time.', fixes: ["Look at the service's own latency at these times."] }) },
       { label: 'Throttled', unit: 'count', value: o.extra, budget: THROTTLED, say: () => ({ title: 'Throttled', seen: `${o.name} answered "too many requests" ${count(o.extra)} times of ${count(o.calls)} calls.`, why: 'Each throttled call is tried again later, and the job that made it holds its slot while it waits.', fixes: ['Send in bigger batches, less often.', 'Ask the service for a higher rate.'] }) },
-      { label: 'Failed', unit: 'percent', value: o.calls ? o.errors / o.calls : null, quiet: o.calls < TIMED_MIN, series: rate('outbound', o.name, 'errors', TIMED_MIN) },
+      { label: 'Failed', unit: 'percent', value: o.calls ? o.errors / o.calls : null, needs: { have: o.calls, of: TIMED_MIN, noun: CALLS }, series: rate('outbound', o.name, 'errors', TIMED_MIN) },
     ]);
   for (const f of v.files) {
     const stalls = (): Advice => ({ title: 'File store stalls', seen: `A file store ${f.name} took ${took(f.max)}; 99 in 100 within ${took(f.p99 ?? 0)}, over ${count(f.calls)} calls.`, why: 'A request that waits on the file store holds its web slot and its database connection the whole time.', fixes: ["Look at the file store's own latency and throttling at the times of the slowest calls.", 'A network share stalls under many small operations at once: fewer, bigger writes help.'] });
     add('files', f.name, { calls: f.calls, ms: f.ms }, [
       { label: 'p99', unit: 'ms', value: f.p99, budget: STALL.p99, series: timed('files', f.name, 'p99'), say: stalls },
       { label: 'Slowest', unit: 'ms', value: f.max, budget: STALL.max, say: stalls },
-      { label: 'Failed', unit: 'percent', value: f.calls ? f.errors / f.calls : null, quiet: f.calls < TIMED_MIN, series: rate('files', f.name, 'errors', TIMED_MIN) },
+      { label: 'Failed', unit: 'percent', value: f.calls ? f.errors / f.calls : null, needs: { have: f.calls, of: TIMED_MIN, noun: CALLS }, series: rate('files', f.name, 'errors', TIMED_MIN) },
     ]);
   }
   for (const w of v.writes) {
@@ -247,7 +254,7 @@ export function checksOf(v: View, h: History): Check[] {
     const last = list[list.length - 1];
     if (!first || !last || !first.peak) continue;
     add('processes', `${role} memory by day`, {}, [
-      { label: 'Growth', unit: 'percent', value: last.peak / first.peak - 1, budget: MEMORY.growth, quiet: list.length < MEMORY.days, series: list.slice(-8, -1).map((d) => d.peak / first.peak - 1), say: () => ({ title: 'Memory grows day by day', seen: `The most memory a ${role} used in a day went from ${bytes(first.peak)} on ${first.day} to ${bytes(last.peak)} on ${last.day}.`, why: 'Memory that grows across restarts is work that grows with the data, or something kept that is never let go.', fixes: ['Compare it with the growth of what the hub holds, under Data.'] }) },
+      { label: 'Growth', unit: 'percent', value: last.peak / first.peak - 1, budget: MEMORY.growth, needs: { have: list.length, of: MEMORY.days, noun: DAYS }, series: list.slice(-8, -1).map((d) => d.peak / first.peak - 1), say: () => ({ title: 'Memory grows day by day', seen: `The most memory a ${role} used in a day went from ${bytes(first.peak)} on ${first.day} to ${bytes(last.peak)} on ${last.day}.`, why: 'Memory that grows across restarts is work that grows with the data, or something kept that is never let go.', fixes: ['Compare it with the growth of what the hub holds, under Data.'] }) },
     ]);
   }
 
@@ -264,8 +271,8 @@ export function checksOf(v: View, h: History): Check[] {
         ? `Background work holds at most ${web.ceilings.background} of each web process's ${web.max} connections, and a worker's ${worker.max}`
         : `Each web process keeps ${web.floors[kind]} of its ${web.max} connections for this kind of work, and it borrows free ones up to ${web.ceilings[kind]}`;
     add('connections', `pool: ${area === 'none' ? NO_NAME : area}`, { calls: p?.statements ?? 0, ms: p?.ms ?? 0 }, [
-      { label: 'Wait a statement', unit: 'ms', value: each, quiet: (p?.statements ?? 0) < POOL_MIN, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.ms / d.calls : null)), say: () => ({ title: 'Waits for a connection', seen: `Statements of this kind of work waited ${took(each)} each for a free database connection, ${took(p?.ms ?? 0)} in all; ${count(p?.waited ?? 0)} of ${count(p?.statements ?? 0)} waited.`, why: `${held}: what waits here waits behind its own kind, or behind what the others borrowed.`, fixes: ['See which block is widest under Where the time goes at the same hour.', 'A wait that comes with a wide loop or job is that work holding the connections.'] }) },
-      { label: 'Statements that waited', unit: 'percent', value: p?.statements ? p.waited / p.statements : 0, quiet: (p?.statements ?? 0) < POOL_MIN, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.extra / d.calls : null)) },
+      { label: 'Wait a statement', unit: 'ms', value: each, needs: { have: (p?.statements ?? 0), of: POOL_MIN, noun: STATEMENTS }, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.ms / d.calls : null)), say: () => ({ title: 'Waits for a connection', seen: `Statements of this kind of work waited ${took(each)} each for a free database connection, ${took(p?.ms ?? 0)} in all; ${count(p?.waited ?? 0)} of ${count(p?.statements ?? 0)} waited.`, why: `${held}: what waits here waits behind its own kind, or behind what the others borrowed.`, fixes: ['See which block is widest under Where the time goes at the same hour.', 'A wait that comes with a wide loop or job is that work holding the connections.'] }) },
+      { label: 'Statements that waited', unit: 'percent', value: p?.statements ? p.waited / p.statements : 0, needs: { have: (p?.statements ?? 0), of: POOL_MIN, noun: STATEMENTS }, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.extra / d.calls : null)) },
       { label: 'Stopped at their limit', unit: 'count', value: s?.stopped ?? 0, budget: 1, series: daily('stopped', area), say: () => ({ title: 'Statements ran past their limit', seen: `The database stopped ${stms(s?.stopped ?? 0)} of this kind of work at ${v.settings.statementMs?.[area] ? took(v.settings.statementMs[area]) : 'its limit'}.`, why: 'A statement that runs that long is work nobody waits for any more, and it held a connection and the database the whole time.', fixes: ['See the slowest calls in this window for the statement that ran long.', 'Make it fast, or raise this kind of work\'s limit in DB_STATEMENT_LIMITS if it must run that long.'] }) },
       { label: 'Waits refused', unit: 'count', value: s?.refused ?? 0, budget: 1, series: h.series('stopped', area, (d) => d.extra), say: () => ({ title: 'Told to try again', seen: `${count(s?.refused ?? 0)} times this kind of work waited past its limit for a free connection and was told to try again.`, why: `${held}, and work that holds them long makes the rest wait.`, fixes: ['See which block is widest under Where the time goes at the same hour.', "Raise this kind of work's wait in DB_WAIT_LIMITS only once nothing holds the connections long."] }) },
     ]);
@@ -280,7 +287,7 @@ export function checksOf(v: View, h: History): Check[] {
     for (const t of c.tables) {
       const all = t.rows + t.dead;
       add('database', `table: ${t.name}`, { calls: t.rows, ms: t.bytes / 1e6 }, [
-        { label: 'Dead rows', unit: 'percent', value: all ? t.dead / all : 0, quiet: all < TABLE_MIN, series: h.deadRows(t.name), say: () => ({ title: 'Dead rows pile up', seen: `${count(t.dead)} of the ${count(all)} rows of ${t.name} are dead: cleanup has not kept up with writes.`, why: 'A read walks past every dead row, and the table and its indexes grow by them.', fixes: ['Look for a long transaction that keeps cleanup from its rows.', 'Have autovacuum run on this table sooner (a lower scale factor).'] }) },
+        { label: 'Dead rows', unit: 'percent', value: all ? t.dead / all : 0, needs: { have: all, of: TABLE_MIN, noun: ROWS }, series: h.deadRows(t.name), say: () => ({ title: 'Dead rows pile up', seen: `${count(t.dead)} of the ${count(all)} rows of ${t.name} are dead: cleanup has not kept up with writes.`, why: 'A read walks past every dead row, and the table and its indexes grow by them.', fixes: ['Look for a long transaction that keeps cleanup from its rows.', 'Have autovacuum run on this table sooner (a lower scale factor).'] }) },
         { label: 'Size', unit: 'bytes', value: t.bytes },
         { label: 'Rows', unit: 'count', value: t.rows },
       ]);
@@ -309,7 +316,7 @@ export function checksOf(v: View, h: History): Check[] {
     for (const [name, b] of Object.entries(v.budgets[kind])) {
       const used = usedNow(v, kind, name);
       const scale = kind === 'share' ? 100 : 1;
-      add('budgets', `${kind}: ${name === EVERY ? 'every one' : name}`, {}, [{ label: 'Used', unit: kind === 'p99' ? 'ms' : kind === 'share' ? 'percent' : 'count', value: (used ?? 0) / scale, budget: (b.warn ?? b.limit ?? 0) / scale, set: { kind, name, held: b }, quiet: true }]);
+      add('budgets', `${kind}: ${name === EVERY ? 'every one' : name}`, {}, [{ label: 'Used', unit: kind === 'p99' ? 'ms' : kind === 'share' ? 'percent' : 'count', value: (used ?? 0) / scale, budget: (b.warn ?? b.limit ?? 0) / scale, set: { kind, name, held: b }, elsewhere: true }]);
     }
   return out;
 }
