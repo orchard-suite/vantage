@@ -29,11 +29,11 @@ same pass.
   `bun run test --all` runs every file. `bun run check` runs the typecheck
   beside the tests, and takes the same arguments. The files are split
   across four processes (`scripts/test.ts`), balanced by what each cost on
-  the last run. Every run on the machine, from any checkout, shares four
-  places, one for each process (`scripts/test-slots.ts`), and a free one
-  goes to the waiting run that holds the fewest, so a run of one file
-  never waits behind a run of every file. A landing takes none of these
-  places: it has a line of its own (Delivery). Files run at the same time,
+  the last run. A run that names no file is as big as a landing's, so it
+  waits its turn in the landing line (Delivery). A run of named files is
+  one process, and takes one of four places kept for those
+  (`scripts/test-slots.ts`), so it never waits for a big run. While you
+  build, name the files; `make land` runs the rest. Files run at the same time,
   so a test file never shares a fixed port, path, or database with
   another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
   stay in one process. Run tests only through `bun run test <files>`: a
