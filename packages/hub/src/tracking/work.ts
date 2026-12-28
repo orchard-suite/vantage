@@ -14,6 +14,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { classOf, onScale } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
+import { meantState } from './move-word.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { isProofClose } from './proof-close.ts';
@@ -176,16 +177,17 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   // The claimant may finish what it took, even when its move already left the state the role was named on.
   if (!mine) requireWorker(f, members);
   const ground = await groundOf(ctx, f.item);
+  const to = input.move ? meantState(def, f.item, f.caller, members, input.move) : undefined;
   const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; the run that holds it finishes it`);
     const events: { id: string; data: EventData }[] = [{ id: s.id, data: { type: 'ran', run: { summary: r.summary.trim(), proof: r.proof, ...(r.handoff?.trim() ? { handoff: r.handoff.trim() } : {}), ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.cost ? { cost: r.cost } : {}) } } }];
     let moved = '';
-    if (input.move && input.move !== s.state) {
-      const gate = checkMove(def, s, input.move, f.caller, members, { note: r.summary, ground });
+    if (to && to !== s.state) {
+      const gate = checkMove(def, s, to, f.caller, members, { note: r.summary, ground });
       if (!gate.ok) throw new HttpError(409, `${s.key} did not finish: ${gate.why}`, { open: gate.open, say: gate.say });
-      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) } });
-      moved = `, moved ${s.state} → ${input.move}`;
+      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: to, class: classOf(def, to)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) } });
+      moved = `, moved ${s.state} → ${to}`;
     }
     if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId, ...(s.claim?.userId === p.userId ? { how: 'finished' as const } : {}) } });
     return { events, line: `${s.key} run recorded${moved}, and released`, key: s.key, named: (x) => namedBy(def, x, members) };

@@ -66,6 +66,7 @@ import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
+import { meantState } from './move-word.ts';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
@@ -450,13 +451,15 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   requireNotManaged(f);
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(tooLong('note', input.note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const def = f.kind.definition;
+  const members = await membersOf(ctx.db, p.orgId, def);
+  // A move named in the agent's own word (start, doing) is the one open move it fits.
+  input = { ...input, to: meantState(def, f.item, f.caller, members, input.to) };
   // A proposal's move to a done state accepts it: its changes land with the move, in one act.
   if (isProposal(def) && (input.accept !== undefined || (input.to && classOf(def, input.to) === 'done'))) {
     if (input.on !== undefined) throw badRequest('accepting a proposal takes no day (on); only a report-done move says when the work was done');
     return acceptProposal(ctx, p, f, input, key);
   }
   if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
-  const members = await membersOf(ctx.db, p.orgId, def);
   const ground = await groundOf(ctx, f.item);
   const sends = await sending(ctx, p, f, input.to);
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
