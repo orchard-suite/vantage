@@ -97,6 +97,8 @@ export interface GuideCover {
   readonly chapters: readonly GuideRow[];
   readonly noPage: readonly GuideRow[];
   readonly upToDate: readonly GuideRow[];
+  /** No catalog answered, so nothing here is counted. */
+  readonly unread?: true;
   /** The reader may answer for the guide: they write in its space. */
   readonly may: boolean;
 }
@@ -131,11 +133,10 @@ async function noneYet(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, l
   });
 }
 
-/** How a program's guide covers its features; undefined for a space with no program, or where no catalog answers. */
-export async function guideCover(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<GuideCover | undefined> {
-  const features = await coveredFeatures(ctx, p, ws);
-  if (!features) return undefined;
-  const book = await spaceGuide(ctx, p, ws);
+/** How a program's guide covers its features. Where no catalog answers what they are, it says only which guide the program has. */
+export async function guideCover(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<GuideCover> {
+  const [features, book] = await Promise.all([coveredFeatures(ctx, p, ws), spaceGuide(ctx, p, ws)]);
+  if (!features) return { ...coverOf(ws, book, { features: 0, right: [], maybe: [], chapters: [], none: [] }), unread: true };
   const live = features.filter((f) => f.status === 'released' || f.status === 'preview');
   const h: GuideHealth = book ? await healthOf(ctx, p, book, features, timeZone()) : { features: live.length, right: [], maybe: [], chapters: [], none: await noneYet(ctx, p, ws, live) };
   return coverOf(ws, book, h);

@@ -42,6 +42,7 @@ import { seedWakes } from './preview-seed-wakes.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
+import { guideEndpoint, seedGuide } from './preview-seed-guide.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
@@ -402,6 +403,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const gateway = { ada, bob, cy, dee, sam, ...Object.fromEntries(await Promise.all(['eve', 'fay', 'gus', 'hal'].map(async (s) => [s, await person(t, s, `${s[0]!.toUpperCase()}${s.slice(1)}`)] as const))) };
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });
+  await seedGuide(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug, keys.slice(6, 10));
   // What the guide's films need that no page above holds.
   const sprout = await agentFor(t, ada.id, 'sprout', 'the runtime');
   const stage: Stage = { t, admin: ada.principal, call: (m, path, b) => call(t, sprout('run-stage'), m, path, b), decks: beacon.slug };
@@ -413,7 +415,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint)))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);

@@ -60,6 +60,7 @@ export const FRAME_CSS = `
 .me-who b{font-weight:var(--w-medium)}.me-who span{font-size:var(--fs-s);color:var(--muted);overflow-wrap:anywhere}
 .spaces{display:none;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:var(--bg);padding:10px 8px 16px;flex-direction:column;gap:1px;z-index:30}
 .shell.panel-open .spaces{display:flex}
+.shell.panel-over .spaces{display:flex;position:fixed;left:var(--rail);top:0;bottom:0;width:272px;height:auto;box-shadow:var(--shadow3);z-index:45}
 .spaces>*{flex:none}
 .spx-head{display:flex;align-items:center;gap:6px;padding:2px 4px 8px 8px}
 .spx-head b{font-weight:var(--w-strong);font-size:var(--fs-l)}
@@ -180,7 +181,6 @@ export const FRAME_CSS = `
 @media (max-width:1100px){
 .shell.panel-open{grid-template-columns:var(--rail) minmax(0,1fr)}
 .shell.panel-open .spaces{display:none}
-.shell.panel-over .spaces{display:flex;position:fixed;left:var(--rail);top:0;bottom:0;width:272px;height:auto;box-shadow:var(--shadow3);z-index:45}
 }
 @container main (max-width:900px){
 .topbar .crumb{display:none}

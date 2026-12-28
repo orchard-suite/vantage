@@ -173,6 +173,14 @@ export function guideBlocks(b: GuideBook, page: GuidePage, drawn: DocPage, links
   return out;
 }
 
+/** The chapters that teach a look-up page: those on the reader's path, or every one when the path has none. */
+function taughtFor(a: GuideAsk, tree: Omit<GuideView, 'page'>, id: string): GuidePage[] {
+  const all = taughtIn(a.book, id).filter((c) => !a.away.has(c.id));
+  const on = new Set(tree.parts.flatMap((p) => p.chapters.map((c) => c.id)));
+  const mine = all.filter((c) => on.has(c.id));
+  return mine.length ? mine : all;
+}
+
 /** One page of a guide, whole. */
 export function guidePageView(a: GuideAsk, tree: Omit<GuideView, 'page'>, id: string, health: PageHealth | undefined, links?: KeyLinks): GuidePageView | undefined {
   const { book } = a;
@@ -196,8 +204,9 @@ export function guidePageView(a: GuideAsk, tree: Omit<GuideView, 'page'>, id: st
     const no = order[at]?.no;
     return { ...base, kind: 'chapter', kicker: `${no ? `Chapter ${no}. ` : ''}${part}`, ...(no ? { no } : {}), know: { before: page.chapter.before, after: page.chapter.after }, beside: uses, ...(at > 0 ? { prev: order[at - 1]! } : {}), ...(at >= 0 && order[at + 1] ? { next: order[at + 1]! } : {}) };
   }
-  const taught = taughtIn(book, id).filter((c) => !a.away.has(c.id));
-  const best = taught[taught.length - 1];
+  const taught = taughtFor(a, tree, id);
+  // The chapter that is most about it comes first in its own uses.
+  const best = taught.findLast((c) => c.chapter?.uses?.[0] === id) ?? taught[taught.length - 1];
   return {
     ...base,
     kind: 'lookup',
@@ -237,7 +246,7 @@ export function guideHelp(a: GuideAsk, id: string): GuideHelp | undefined {
   const p = guidePageView(a, tree, id, undefined);
   if (!p) return undefined;
   const film = (page: GuidePageView | undefined): Extract<GuideBlock, { kind: 'film' }> | undefined => page?.blocks.find((b): b is Extract<GuideBlock, { kind: 'film' }> => b.kind === 'film');
-  const taught = taughtIn(book, id).filter((c) => !a.away.has(c.id));
+  const taught = taughtFor(a, tree, id);
   let shown = film(p);
   for (const c of taught) shown ??= filmOf(book, c);
   const parts = partsOf(p).map((x) => ({ ...x, href: guideHref(book, id, x.id) }));

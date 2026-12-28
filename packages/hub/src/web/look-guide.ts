@@ -139,6 +139,7 @@ export const GUIDE_CSS = `
 .g-tip{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:60dvh;overflow:auto;background:var(--raise);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow3);padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--ink2)}
 .g-tip>b{color:var(--ink);display:block;margin-bottom:4px;font-size:14px;font-weight:var(--w-strong)}
 .g-tip .g-words p{margin:0}
+.g-tip>a:not(:hover){text-decoration:none}
 .g-tip>a{color:var(--accent-ink);display:inline-block;margin-top:8px}
 .g-dock{outline:0}
 .g-dock .sdock-face{color:var(--muted)}
@@ -182,6 +183,7 @@ export const GUIDE_CSS = `
 .g-dot.ok{background:var(--ok-fill)}
 .g-l{display:grid;grid-template-columns:230px 116px minmax(0,1fr) auto;gap:16px;align-items:center;border-top:1px solid var(--line);padding:11px 0;font-size:14px;color:var(--ink2)}
 .g-l b,.g-l b a{color:var(--ink);font-weight:var(--w-medium)}
+.g-l b a:not(:hover){text-decoration:none}
 .g-l small{color:var(--muted);font-size:13px}
 .g-l .acts{display:flex;gap:6px}
 @media (max-width:1100px){

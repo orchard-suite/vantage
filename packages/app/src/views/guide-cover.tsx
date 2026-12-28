@@ -85,11 +85,20 @@ function List({ title, tone, rows, space, may }: { readonly title: string; reado
 export function GuideCoverView({ view: v }: { readonly view: ViewOf<'guide-cover'> }) {
   const c = v.cover;
   const s = { space: v.head.slug, may: c.may };
+  const head = <SpaceHeader h={v.head} sub={[]} actions={<SpaceTabs m={v.tabs} head={v.head} />} />;
+  if (c.unread) {
+    return (
+      <div className="room">
+        <SpaceAbove h={v.head} />
+        {head}
+        <p className="g-cov">The catalog did not say which features this program has, so nothing here can be counted. Try again in a minute.</p>
+      </div>
+    );
+  }
   return (
     <div className="room">
       <SpaceAbove h={v.head} />
-      <SpaceHeader h={v.head} sub={[]} />
-      <SpaceTabs m={v.tabs} head={v.head} />
+      {head}
       <div className="g-cov">
         <dl className="g-sum">
           <div>

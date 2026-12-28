@@ -61,7 +61,7 @@ function Home({ m }: { readonly m: Guide }) {
   const setPath = usePath(m);
   return (
     <div className="g-home">
-      <h1>{`Learn ${m.name.replace(/ guide$/i, '')}`}</h1>
+      <h1>{/ guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name}</h1>
       {m.line ? <p className="lede">{m.line}</p> : null}
       {m.paths.length > 1 ? (
         <div className="g-who" role="group" aria-label="Your path through the guide">

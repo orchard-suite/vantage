@@ -88,7 +88,6 @@ export async function guideTab(ctx: AppContext, p: Principal, ws: AccessibleWork
   if (!programKey(ws)) return undefined;
   const visiting = !workspaces.some((w) => w.id === ws.id);
   const [b, rows, cover] = await Promise.all([spaceBasics(ctx, p, ws), dashboardsIn(ctx.db, [ws.id]), guideCover(ctx, p, ws)]);
-  if (!cover) return undefined;
   const head = spaceHead({ ws, userId: p.userId, visiting, source: b.source, ...(b.scope ? { scope: b.scope } : {}), ...(b.program ? { program: b.program } : {}), workspaces });
   return { head, tabs: spaceTabs(p, ws, b.kinds, rows, visiting), cover };
 }

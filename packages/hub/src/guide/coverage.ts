@@ -128,14 +128,17 @@ export function judge(i: CoverageInput): GuideHealth {
   };
   const kept = (page: string): boolean => i.marks.get(page)?.act === 'keep';
 
+  const shelves = new Map((i.book.guide.shelf ?? []).flatMap((s) => s.pages.map((p) => [p, s.name] as const)));
   for (const page of i.book.pages.values()) {
     if (page.chapter || i.seen.get(page.id)?.away) continue;
     for (const f of page.features) held.add(f);
     const live = page.features.flatMap((f) => (byId.has(f) ? [byId.get(f)!] : []));
-    const base = { page: page.id, title: page.title, place: live[0]?.domain ?? '', ...draftOf(page.id) };
+    const base = { page: page.id, title: page.title, place: live[0]?.domain || (shelves.get(page.id) ?? ''), ...draftOf(page.id) };
     // A page of no feature is a topic of its own, and nothing it names can move under it.
     if (page.features.length && (!live.length || live.every((f) => f.status === 'retiring')) && !kept(page.id)) {
-      maybe.push({ ...base, state: 'maybe', why: 'gone', says: live.length ? 'The feature is being retired. The page should go too.' : 'The feature was removed. The page should go too.' });
+      // Its doors went the day the hub first saw it gone.
+      const gone = i.seen.get(page.id)?.doorsMoved;
+      maybe.push({ ...base, state: 'maybe', why: 'gone', says: live.length ? 'The feature is being retired. The page should go too.' : `The feature was removed${gone ? ` on ${day(gone, i.zone)}` : ''}. The page should go too.` });
       continue;
     }
     const m = movedOf(page.id, page.features);
