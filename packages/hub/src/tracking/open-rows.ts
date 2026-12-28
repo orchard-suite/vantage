@@ -75,7 +75,7 @@ export interface RowWords extends Pick<WorkRow, 'title' | 'short' | 'size' | 'ho
 export type OpenRow = OutlineRow & RowWords;
 
 /** What a read of open work reads, so a request that wrote one of them reads it again. */
-const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'item_facts', 'workspaces', 'grants'];
+const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'item_facts', 'item_above', 'workspaces', 'grants'];
 
 const MINE = "((i.owner_kind = 'user' and i.owner_id = $3) or i.holders ? $3)";
 /** The open work of some spaces: the organization is $1, the spaces $2, and the reader $3. */
@@ -243,8 +243,19 @@ function readOnce<T>(ctx: AppContext, p: Principal, spaces: readonly string[], n
   return once(`${name}\n${p.userId}\n${ids.join(' ')}`, OPEN_READS, async () => read(await reachOf(ctx, p), ids));
 }
 
-/** The open work of some spaces, as `columns` say. */
-const rowsSql = (columns: string, joins: string, visible: string): string => `with ${itsSql(columns, joins, openWhere(visible))}`;
+/** The most steps up from an item to the plan an item above it is planned in. */
+const PLAN_DEPTH = 8;
+
+/**
+ * The open work of some spaces, as `columns` say, each with the plan of the
+ * nearest planned item above it (`above_plan`). An organization plans few of
+ * its items, so the read goes down from them, and never up from every row.
+ */
+const rowsSql = (columns: string, joins: string, visible: string): string =>
+  `with above as (
+     select distinct on (a.item_id) a.item_id, i.plan_id from items i join item_above a on a.above_id = i.id
+      where i.org_id = $1 and i.plan_id is not null and a.depth between 1 and ${PLAN_DEPTH} order by a.item_id, a.depth)
+   select r.*, above.plan_id as above_plan from (with ${itsSql(columns, joins, openWhere(visible))}) r left join above on above.item_id = r.id`;
 
 /** The items `where` keeps, as the last parts of a statement that starts with `with`: as `columns` say, with their claims, their waits, and what they free, each read once for the whole set, never once an item. */
 const itsSql = (columns: string, joins: string, where: string): string =>
@@ -262,12 +273,12 @@ const itsSql = (columns: string, joins: string, where: string): string =>
 const planned = async <R extends OutlineRow | WorkRow>(ctx: AppContext, p: Principal, reach: Reach, rows: readonly Read<R>[] | Promise<readonly Read<R>[]>): Promise<R[]> => withPlans<R>(ctx, await rows, reach, await spacesOf(ctx.dbRead, p.orgId));
 
 /**
- * A row as read, with its own plan by id: the plan it falls in is found
- * after, from the rows read. What most rows have none of comes as null, and
+ * A row as read, with its own plan by id, and the plan of the nearest item
+ * above it. What most rows have none of comes as null, and
  * what the process holds of its space is put on here, so tens of thousands
  * of rows cross from the database with only what each one says of its own.
  */
-type Read<R extends OutlineRow | WorkRow> = Omit<R, 'plan' | 'workspace' | 'held' | 'asked' | 'frees'> & Pick<WorkRow, 'id' | 'parent_id' | 'scope' | 'workspace_id'> & { readonly plan_id: string | null; readonly held: true | null; readonly asked: true | null; readonly frees: number | null };
+type Read<R extends OutlineRow | WorkRow> = Omit<R, 'plan' | 'workspace' | 'held' | 'asked' | 'frees'> & Pick<WorkRow, 'id' | 'parent_id' | 'scope' | 'workspace_id'> & { readonly plan_id: string | null; readonly above_plan?: string | null; readonly held: true | null; readonly asked: true | null; readonly frees: number | null };
 
 /** What a row says once the process's own facts are put on it. */
 function told(r: Pick<Read<WorkRow>, 'workspace_id' | 'scope' | 'held' | 'asked' | 'frees'>, spaces: Spaces): Pick<WorkRow, 'workspace' | 'scope' | 'held' | 'asked' | 'frees'> {
@@ -275,70 +286,25 @@ function told(r: Pick<Read<WorkRow>, 'workspace_id' | 'scope' | 'held' | 'asked'
   return { workspace: space?.slug ?? '', scope: r.scope ?? space?.scope ?? null, held: r.held === true, asked: r.asked === true, frees: r.frees ?? 0 };
 }
 
-interface Up {
-  readonly parent_id: string | null;
-  readonly plan_id: string | null;
-}
-
-/** The most steps up from an item to the plan an item above it is planned in. */
-const PLAN_DEPTH = 8;
-
-/**
- * Each row with the key of the plan it falls in: its own, or the nearest
- * planned item's above it. The steps up are taken in the rows read, since
- * open work's parents are almost always open work of the same spaces; the
- * few above them that are not, and the plans' keys, come in one read after.
- */
+/** Each row with the key of the plan it falls in: its own, or the nearest planned item's above it, and the plan it is in itself. */
 async function withPlans<R extends OutlineRow | WorkRow>(ctx: AppContext, rows: readonly Read<R>[], reach: Reach, spaces: Spaces): Promise<R[]> {
-  const known = new Map<string, Up>(rows.map((r) => [r.id, r]));
-  // The plan each item outside the rows leads up to, and how many steps up it is.
-  const leads = new Map<string, { readonly plan: string; readonly d: number }>();
-  const planOf = (id: string, missing?: Set<string>): string | null | undefined => {
-    let at: string | null = id;
-    for (let d = 0; at && d <= PLAN_DEPTH; d++) {
-      const up = known.get(at);
-      if (!up) {
-        missing?.add(at);
-        const lead = leads.get(at);
-        return lead && d + lead.d <= PLAN_DEPTH ? lead.plan : undefined;
-      }
-      if (up.plan_id) return up.plan_id;
-      at = up.parent_id;
-    }
-    return null;
-  };
-  const missing = new Set<string>();
-  const plans = new Set<string>();
-  for (const r of rows) {
-    const plan = planOf(r.id, missing);
-    if (plan) plans.add(plan);
-  }
-  for (const r of rows) if (r.plan_id) plans.add(r.plan_id);
+  const plans = new Set(rows.flatMap((r) => (r.plan_id || r.above_plan ? [r.plan_id, r.above_plan].filter((id) => id != null) : [])));
   const keys = new Map<string, string>();
   const open = new Map<string, NonNullable<WorkRow['inPlan']>>();
-  if (missing.size || plans.size) {
-    // The items above the rows that were not read, step by step by key, each answered only where it leads to a plan, and every plan's key.
-    const seen = visibleWhere(reach, 3);
-    const read = await ctx.dbRead.query<{ id: string; plan_id: string | null; d: number | null; key: string | null; title: string | null; class: string | null; aside: boolean | null; seen: boolean | null }>(
-      `with recursive up(start, parent_id, plan_id, d) as (
-         select x.id, x.parent_id, x.plan_id, 0 from items x where x.id = any($1::text[])
-         union all select up.start, p.parent_id, p.plan_id, up.d + 1 from up cross join lateral (select p.parent_id, p.plan_id from items p where p.id = up.parent_id offset 0) p
-          where up.plan_id is null and up.d < ${PLAN_DEPTH})
-       select start as id, plan_id, d, null::text as key, null::text as title, null::text as class, null::boolean as aside, null::boolean as seen from up where plan_id is not null
-       union all select i.id, null, null, i.key, i.title, i.class, ${ASIDE}, ${seen.sql} from items i join item_kinds k on k.id = i.kind_id where i.id = any($2::text[]) or i.id in (select plan_id from up)`,
-      [[...missing], [...plans], ...seen.params],
+  if (plans.size) {
+    const seen = visibleWhere(reach, 2);
+    const read = await ctx.dbRead.query<{ id: string; key: string; title: string | null; class: string; aside: boolean; seen: boolean }>(
+      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, ${seen.sql} as seen from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[])`,
+      [[...plans], ...seen.params],
     );
     for (const r of read) {
-      if (r.key === null) leads.set(r.id, { plan: r.plan_id!, d: r.d ?? 0 });
-      else {
-        keys.set(r.id, r.key);
-        if (r.seen && !r.aside && (r.class === 'not-started' || r.class === 'in-progress')) open.set(r.id, { key: r.key, title: r.title ?? r.key, state: r.class === 'in-progress' ? 'running' : 'draft' });
-      }
+      keys.set(r.id, r.key);
+      if (r.seen && !r.aside && (r.class === 'not-started' || r.class === 'in-progress')) open.set(r.id, { key: r.key, title: r.title ?? r.key, state: r.class === 'in-progress' ? 'running' : 'draft' });
     }
   }
   // Each row as read, given its plan: tens of thousands of rows are never copied.
   return rows.map((r) => {
-    const plan = planOf(r.id);
+    const plan = r.plan_id ?? r.above_plan;
     const own = r.plan_id ? open.get(r.plan_id) : undefined;
     return Object.assign(r, told(r, spaces), { plan: plan ? (keys.get(plan) ?? null) : null }, own ? { inPlan: own } : {}) as unknown as R;
   });
