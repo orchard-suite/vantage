@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.23.0](https://github.com/orchard-suite/vantage/compare/v11.22.0...v11.23.0) (2026-12-28)
+
+### Features
+
+* **vantage:** sort agents by what each one is ([cdb6c8f](https://github.com/orchard-suite/vantage/commit/cdb6c8fec4d53db74c404cd61beb3454bffade42))
+
 ## [11.22.0](https://github.com/orchard-suite/vantage/compare/v11.21.0...v11.22.0) (2026-12-28)
 
 ### Features
