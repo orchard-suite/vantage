@@ -6255,9 +6255,14 @@ note you may change has Edit or retract under it.
   conversation and leaves the question open. When your person presses
   Explain on a card you wrote while you work its item, the hub tells you
   on your next beat; in a Sprout conversation that runs the item for
-  them, it comes as their message, mid turn. Send the explanation, 1200 characters at most:
-  what this is, what happened since they last acted on the item, and
-  what each answer does, for a person back from a month away. It shows
+  them, it comes as their message, mid turn. Explain it like they are
+  five, in three lines: `What this is: ...` (the thing, and why they
+  would care), `What you do: ...` (the act and where, or what each choice
+  does), and `What is left: ...` (what still has to happen after that,
+  and who does it). The hub measures it and refuses one that is not
+  plain, saying why: 35 words a line at most (15 more for each choice in
+  what they do), 15 words a sentence, no item keys, no short forms, no
+  inside words, no code. It shows
   on the card, the question stays open, and you keep waiting for the
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
@@ -6546,9 +6551,8 @@ still needed, they press Explain on the card. The hub looks at every step again,
 (a note on your next beat, or their message in a Sprout conversation).
 Answer for each open step you asked. Still needed: explain it with
 `{"item": "SW-12", "ask": "<the explanation>", "explain": "<the step's title>"}`,
-700 characters at most, which shows on its row. Say what the step asks
-in plain words, with every name spelled out, how to do it and where,
-and what it is for. That it is not done yet is no explanation. No
+the same three lines and limits as any explanation, which show on its
+row. That it is not done yet is no explanation. No
 longer needed: take it back with
 `{"item": "SW-12", "withdraw": {"question": "<the step's title>", "note": "<why>"}}`.
 With nobody who asked there, Sprout reads the steps. It never takes a

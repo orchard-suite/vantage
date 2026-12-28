@@ -6,6 +6,7 @@
  * questions fold onto the item, and the Desk, the queue, the turn, and
  * the waiting fact read them there.
  */
+import { PLAIN_SHAPE, plainFaults, plainText, readPlain } from './explain-words.ts';
 import { requireWholeGround } from './ruling-ground.ts';
 import { FIELDS_MAX, FIELDS_SEND, QuestionFieldsSchema, STEP_LINE_MAX, fieldValues, type GrantAct, type HeldStepNeeds, type QuestionField } from '@vantage/mcp';
 import { GRANT_WORDS } from '../grants/acts.ts';
@@ -89,12 +90,11 @@ export interface AskShape {
 /** The longest explanation a card keeps: it is read on a phone. */
 export const EXPLAIN_MAX = 1_200;
 
-/** The longest explanation a step's row keeps: what it asks, how to do it, and why it is still needed. */
-export const STEP_SAID_MAX = 700;
-
 /** The asking side explains its own open question, after its person pressed Explain: the newest, or the step it names, where the words are why that step is still needed. Nothing moves, and the question still waits on its answer. */
 async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, which?: string): Promise<WriteAnswer> {
-  if (text.length > EXPLAIN_MAX) throw badRequest(`an explanation is at most ${EXPLAIN_MAX} characters: say what this is, what happened since the person last acted, and what each answer does`);
+  if (text.length > EXPLAIN_MAX) throw badRequest(`an explanation is at most ${EXPLAIN_MAX} characters: write ${PLAIN_SHAPE}`);
+  const plain = readPlain(text);
+  if (!plain) throw badRequest(`an explanation is ${PLAIN_SHAPE}`);
   const f = await findItem(ctx, p, ref);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -104,10 +104,11 @@ async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: stri
     const want = which?.trim().toLowerCase();
     const old = want ? mine.find((x) => x.id === which?.trim() || headOf(x.text).toLowerCase() === want) : mine[0];
     if (!old) throw new HttpError(409, want ? `${s.key} has no open step "${which}" your side asked. Your side's open ones: ${mine.map((x) => `"${headOf(x.text)}"`).join('; ') || 'none'}` : `${s.key} has no open question your side asked`);
-    if (old.step && text.length > STEP_SAID_MAX) throw badRequest(`the explanation of a step is at most ${STEP_SAID_MAX} characters: what it asks, how to do it, and why it is still needed`);
+    const faults = plainFaults(plain, old.step ? 0 : (old.choices ?? old.options ?? []).length);
+    if (faults.length) throw badRequest(`explain it like your person is five. ${faults.join('; ')}`);
     // On a card of steps each step is explained by name: true would explain only the newest, and leave the rest unsaid.
     if (old.step && !want && mine.filter((x) => x.step).length > 1) throw badRequest(`${s.key} has ${mine.filter((x) => x.step).length} open steps your side asked; explain each by its title: explain: "<title>". Withdraw one that is no longer needed. They are: ${mine.filter((x) => x.step).map((x) => `"${headOf(x.text)}"`).join('; ')}`);
-    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: old.step ? `${s.key}: your explanation of "${headOf(old.text)}" is on its row; the step stays open` : `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text: plainText(plain), by: 'agent' } }], line: old.step ? `${s.key}: your explanation of "${headOf(old.text)}" is on its row; the step stays open` : `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
