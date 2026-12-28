@@ -4,7 +4,8 @@
  * and each measure is a number now, what it is held to, its own normal,
  * and one value a day for its trend. A measure at or past its budget is
  * over; one that passed its own last four weeks by a clear margin is
- * outside its normal; one with too few calls behind it is not judged; the
+ * outside its normal; one with too few calls behind it is not judged; one
+ * about a thing too small to cost anything is fine, whatever it says; the
  * rest are fine. A check stands as its worst measure, and as not judged
  * when nothing is wrong but its leading number has too few calls. Needs a look, the boxes, the tables, and the `load` text all
  * read these, so nothing is judged twice or by another rule.
@@ -76,6 +77,8 @@ export interface Measure {
   readonly days: Series;
   /** Why it is not judged, when it has too little behind it. */
   readonly few?: Needs;
+  /** Why it is fine whatever it says, when what it is about is too small to cost anything. */
+  readonly small?: Needs;
   /** What it says when it is outside its normal or over. */
   readonly advice?: Advice;
 }
@@ -138,6 +141,8 @@ export interface MeasureSpec {
   readonly series?: Series | undefined;
   /** What it needs behind it to say anything: short of that it is shown, never judged. */
   readonly needs?: Needs;
+  /** How big what it is about must be to cost anything: short of that it is fine, since more time would not change the answer. */
+  readonly matters?: Needs;
   /** Another check judges this number: here it is counted, and past its budget it stands as not judged. */
   readonly elsewhere?: boolean;
   /** What it says when it is not fine. */
@@ -154,8 +159,9 @@ export function check(family: FamilyId, name: string, about: { readonly label?: 
     if (s.value === null || s.value === undefined || !Number.isFinite(s.value)) continue;
     const normal = s.series ? normalOf(s.series) : undefined;
     const few = s.needs && s.needs.have < s.needs.of ? s.needs : undefined;
+    const small = s.matters && s.matters.have < s.matters.of ? s.matters : undefined;
     const past = isPast(s.value, s.unit, s.budget);
-    const state: CheckState = few ? 'few' : s.elsewhere ? (past ? 'few' : 'ok') : judge(s.value, s.unit, s.budget, normal);
+    const state: CheckState = small ? 'ok' : few ? 'few' : s.elsewhere ? (past ? 'few' : 'ok') : judge(s.value, s.unit, s.budget, normal);
     const m: Measure = {
       label: s.label,
       unit: s.unit,
@@ -165,6 +171,7 @@ export function check(family: FamilyId, name: string, about: { readonly label?: 
       ...(normal ? { normal } : {}),
       days: (s.series ?? []).slice(-TREND_DAYS),
       ...(few ? { few } : {}),
+      ...(small ? { small } : {}),
     };
     measures.push(isWrong(state) ? { ...m, advice: adviceOf(m, about.label ?? name, s.say?.(), said) } : m);
   }

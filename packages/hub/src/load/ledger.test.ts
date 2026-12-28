@@ -65,7 +65,7 @@ describe('how a number stands', () => {
     expect(normalOf([300, null, 320, 340, 360, 380, 400])).toBeUndefined();
   });
 
-  test('one bad number reddens its check and never its other numbers, and a slow number with too few calls is not judged rather than fine', () => {
+  test('one bad number reddens its check and never its other numbers, and a slow number with too few calls is not judged rather than fine, unless it is about a thing too small to matter', () => {
     const calls = (have: number, of: number) => ({ have, of, noun: ['call', 'calls'] as const });
     const tool = (n: number, p99: number, failed: number) =>
       check('tools', 'vantage_outline', {}, [
@@ -78,6 +78,8 @@ describe('how a number stands', () => {
     expect([rare.state, rare.advice]).toEqual(['few', undefined]);
     // Enough calls to judge its leading number is enough to stand by it.
     expect(tool(22, 165, 0).state).toBe('ok');
+    const table = (rows: number) => check('database', 'table: orders', {}, [{ label: 'Dead rows', unit: 'percent', value: 0.6, budget: 0.5, matters: { have: rows, of: 1_000, noun: ['row', 'rows'] } }], said).state;
+    expect([table(12), table(1_000)]).toEqual(['ok', 'over']);
   });
 });
 
