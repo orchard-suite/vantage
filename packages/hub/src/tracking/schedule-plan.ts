@@ -120,7 +120,10 @@ const minutes = (ms: number): number => Math.max(0, Math.round(ms / 60_000));
 /** The program's open items in its lineup: each initiative's place first, then the rest by key. */
 function ordered(items: readonly PlanItem[]): PlanItem[] {
   const num = (k: string): number => Number(k.slice(k.lastIndexOf('-') + 1)) || 0;
-  return [...items].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || num(a.key) - num(b.key));
+  return items
+    .map((i) => ({ i, at: i.at ?? Infinity, n: num(i.key) }))
+    .sort((a, b) => (a.at === b.at ? a.n - b.n : a.at - b.at))
+    .map((x) => x.i);
 }
 
 /** The outermost open ancestor of each item: its initiative (VAN-3165), or `top` for the items under it. An item with no parent and no parts is work under no initiative. */
@@ -152,11 +155,12 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const { program, now } = input;
   const all = ordered(input.items);
   const byKey = new Map(all.map((i) => [i.key, i]));
+  const byId = new Map(all.map((i) => [i.id, i]));
   const stream = streamsOf(all, input.top);
   const hasParts = new Set(all.flatMap((i) => (i.parentId ? [i.parentId] : [])));
   const leaves = all.filter((i) => !hasParts.has(i.id));
   const rank = new Map(all.map((i, n) => [i.key, n + 1]));
-  const leavesUnder = (key: string): PlanItem[] => leaves.filter((l) => l.key === key || stream.get(l.key) === key || ancestorOf(byKey, l, key));
+  const leavesUnder = (key: string): PlanItem[] => leaves.filter((l) => l.key === key || stream.get(l.key) === key || ancestorOf(byId, l, key));
 
   // Each builder at work is a lane (VAN-3172 point 1): the started work it runs, planned or a walk-in. A builder with no go on file still shows: its handout as started work, one claimed item as a walk-in.
   const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
@@ -167,7 +171,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.groups.some((o) => o.key === x.group)))) {
     const claimed = r.claimed ? byKey.get(r.claimed) : undefined;
     // A run works the group its own gos are in; else the group whose item it claims.
-    const group = input.groups.find((o) => o.key === r.group) ?? (claimed ? input.groups.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined);
+    const group = input.groups.find((o) => o.key === r.group) ?? (claimed ? input.groups.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byId, claimed, g))) : undefined);
     const take = (keys: readonly string[]): string[] => {
       const picked = [...new Set(keys)].filter((k) => byKey.has(k) && !carried.has(k)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
       const first = claimed && picked.includes(claimed.key) ? [claimed.key] : claimed && !carried.has(claimed.key) ? [claimed.key] : [];
@@ -179,7 +183,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
     if (group) {
       const goals = group.goals.filter((g) => byKey.has(g));
       // The item under way stands for the item its builder claims.
-      const cards = take(goals.map((g) => (claimed && ancestorOf(byKey, claimed, g) ? claimed.key : g)));
+      const cards = take(goals.map((g) => (claimed && ancestorOf(byId, claimed, g) ? claimed.key : g)));
       lanes.push({ lane: { id: `run:${r.id}`, kind: group.walkIn ? 'walk-in' : 'started', key: group.key, title: group.title, url: group.url, builder, cards, done: [], group: group.id }, run: r });
     } else if (r.handout.some((k) => byKey.has(k))) {
       const cards = take(r.handout.flatMap((k) => (hasParts.has(byKey.get(k)?.id ?? '') ? leavesUnder(k).map((l) => l.key) : [k])));
@@ -336,10 +340,9 @@ export function criticalOf(items: readonly PlanItem[]): Set<string> {
 const shipped = (d: PlanDone): ScheduleShipped => ({ key: d.key, title: d.title, ...(d.url ? { url: d.url } : {}), ...(d.release ? { release: d.release } : {}) });
 
 /** Whether `key` is an ancestor of the item, among the program's open items. */
-function ancestorOf(byKey: ReadonlyMap<string, PlanItem>, i: PlanItem, key: string): boolean {
-  const ids = new Map([...byKey.values()].map((x) => [x.id, x]));
+function ancestorOf(byId: ReadonlyMap<string, PlanItem>, i: PlanItem, key: string): boolean {
   const seen = new Set<string>();
-  for (let at = i.parentId ? ids.get(i.parentId) : undefined; at && !seen.has(at.id); at = at.parentId ? ids.get(at.parentId) : undefined) {
+  for (let at = i.parentId ? byId.get(i.parentId) : undefined; at && !seen.has(at.id); at = at.parentId ? byId.get(at.parentId) : undefined) {
     seen.add(at.id);
     if (at.key === key) return true;
   }
@@ -348,8 +351,12 @@ function ancestorOf(byKey: ReadonlyMap<string, PlanItem>, i: PlanItem, key: stri
 
 /** Each initiative (VAN-3180), in the order its first open part stands: its top item, what it shipped, and the started work that carries it, by a lane at work or a go on its parts. */
 function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, lanes: readonly ScheduleLane[], input: PlanInput): ScheduleStream[] {
-  const tops = [...new Set(leaves.flatMap((l) => stream.get(l.key) ?? []))];
-  return tops.flatMap((k) => {
+  const open = new Map<string, number>();
+  for (const l of leaves) {
+    const k = stream.get(l.key);
+    if (k) open.set(k, (open.get(k) ?? 0) + 1);
+  }
+  return [...open].flatMap(([k, parts]) => {
     const top = byKey.get(k);
     if (!top) return [];
     const lane = lanes.find((l) => l.kind === 'started' && l.key && l.cards.some((c) => stream.get(c) === k));
@@ -357,7 +364,7 @@ function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, stri
     const found = held ?? input.groups.find((o) => o.goals.some((g) => g === k || stream.get(g) === k));
     const by = found?.plan ?? (lane?.key ? { key: lane.key, title: lane.title, ...(lane.url ? { url: lane.url } : {}) } : found);
     const done = input.parts?.get(k);
-    return [{ key: top.key, title: top.title, ...(top.short ? { short: top.short } : {}), url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}), open: leaves.filter((l) => stream.get(l.key) === k).length, shipped: done?.shipped ?? 0, recent: done?.recent ?? [], ...(top.held || top.claimRun ? { held: true as const } : {}), ...(top.class === 'in-progress' ? { started: true as const } : {}), ...(by ? { startedBy: { key: by.key, title: by.title, ...(by.url ? { url: by.url } : {}) } } : {}) }];
+    return [{ key: top.key, title: top.title, ...(top.short ? { short: top.short } : {}), url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}), open: parts, shipped: done?.shipped ?? 0, recent: done?.recent ?? [], ...(top.held || top.claimRun ? { held: true as const } : {}), ...(top.class === 'in-progress' ? { started: true as const } : {}), ...(by ? { startedBy: { key: by.key, title: by.title, ...(by.url ? { url: by.url } : {}) } } : {}) }];
   });
 }
 
@@ -368,7 +375,9 @@ function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string 
   for (const l of leaves) {
     const s = stream.get(l.key) ?? '';
     if (inLane.has(l.key)) carried.add(s);
-    lines.set(s, [...(lines.get(s) ?? []), l]);
+    const line = lines.get(s);
+    if (line) line.push(l);
+    else lines.set(s, [l]);
   }
   const out: ScheduleLine[] = [];
   for (const [s, items] of lines) {

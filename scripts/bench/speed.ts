@@ -69,6 +69,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { cpus, homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
+import { minuteKey } from '../../packages/hub/src/worker/cron.ts';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { CATCH_UP_MS, lags, type Lag } from '../../packages/hub/src/models/model.ts';
@@ -359,6 +360,17 @@ async function fresh(server: string): Promise<void> {
   if ((await files.exited) !== 0) throw new Error(`the kept hub's files did not sync to the run's: ${await new Response(files.stderr).text()}`);
 }
 
+/**
+ * Sets the run's schedule clock to this minute. A worker that starts catches
+ * up on the time every worker was down, so a copy whose clock stopped before
+ * the nightly jobs would start on them, and a run would time their locks.
+ */
+async function clockNow(server: string): Promise<void> {
+  const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${RUN}` }).toString(), silentLogger, { max: 1 });
+  await run.query('update schedule_clock set minute = $1', [minuteKey(new Date())]);
+  await run.close();
+}
+
 /** How many times the shape a tier fills (VAN-0016). */
 function scaleOf(shape: Shape, tier: Tier): number {
   if (tier === '1x') return 1;
@@ -415,6 +427,7 @@ async function main(): Promise<number> {
   const ready = existsSync(FRESH) && readFileSync(FRESH, 'utf8') === stamp && (await holds(server, RUN));
   rmSync(FRESH, { force: true });
   if (!ready) await fresh(server);
+  await clockNow(server);
 
   const outsidePort = await freePort();
   const outside = `http://127.0.0.1:${outsidePort}`;

@@ -11,7 +11,8 @@ import { beat } from './liveness.ts';
 import { actorOf, hold, link, put, release } from './write.ts';
 import { append, HUB, stateById } from './store.ts';
 import { goPass } from './go-check.ts';
-import { programNext } from './next.ts';
+import { placesIn, placesOf, programNext } from './next.ts';
+import { workRows } from './open-rows.ts';
 import { queue } from './queue.ts';
 import { itemPart, kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
@@ -117,6 +118,37 @@ describe('the one lineup', () => {
     await put(w.t.ctx, w.p, { item: read, plan: null }, 'read-out');
     await put(w.t.ctx, w.p, { item: read, place: 'first' }, 'read-later');
     expect(await w.answer()).toEqual([`${now}:${cache}`]);
+  });
+
+  test('open items in hand stand where the whole lineup puts them, and in the plan above a closed parent, though the read left their parents out', async () => {
+    const w = await seeded();
+    const later = await w.plan('Retire the old API');
+    await w.plan('Remove the old routes', { parent: later });
+    const now = await w.plan('Prices answer from a cache', { near: true });
+    const cache = await w.plan('Cache the price list', { parent: now });
+    const warm = await w.plan('Warm the cache at open', { parent: cache });
+    const shut = await w.plan('Count the stock', { near: true });
+    const under = await w.plan('Count the back room', { parent: shut });
+    const bare = await w.plan('Print the shelf labels');
+    const printed = await w.plan('Pick a label size', { parent: bare });
+    await w.plan('Paint the door');
+    await put(w.t.ctx, w.p, { item: under, plan: null }, 'under-out');
+    const sprint = (await w.t.ctx.db.query<{ id: string; key: string }>("select id, key from items where title = 'Sprint 1'"))[0]!;
+    // An epic planned before an epic was refused one still holds its plan.
+    await w.t.ctx.db.query('update item_rows set plan_id = $2 where key = $1', [shut, sprint.id]);
+    for (const key of [shut, printed]) await w.happen(key, { type: 'moved', from: (await w.item(key)).state, to: 'done', class: 'done' } as EventData);
+    const kindIds = (await w.t.ctx.db.query<{ id: string }>("select id from item_kinds where address like '%shop-roadmap'")).map((k) => k.id);
+    const rows = await workRows(w.t.ctx, w.p, [(await w.item(now)).workspaceId]);
+    // The part of a closed item is in its plan, and has no place in the lineup.
+    expect(rows.find((r) => r.key === under)?.plan).toBe(sprint.key);
+    const inHand = rows.filter((r) => ![now, cache, later].includes(r.key));
+    expect(inHand.map((r) => r.key)).toContain(warm);
+    const order = (places: ReadonlyMap<string, { key: string; at: number; skip?: string }>): string[] =>
+      [...places.values()].filter((x) => inHand.some((r) => r.key === x.key)).sort((a, b) => a.at - b.at).map((x) => `${x.key} ${x.skip ?? ''}`);
+    const placed = order(await placesOf(w.t.ctx.db, w.p.orgId, kindIds, inHand));
+    expect(placed).toEqual(order(await placesIn(w.t.ctx.db, w.p.orgId, kindIds)));
+    expect(placed.some((x) => x.startsWith(under))).toBe(false);
+    expect(placed).toHaveLength(4);
   });
 
   test('an item held or blocked is skipped and the answer says why; every other part of the epic is free, never one for the epic (VAN-3211)', async () => {

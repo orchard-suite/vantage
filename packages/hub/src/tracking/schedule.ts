@@ -12,8 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { kindsIn, type KindDef, type KindRow } from './kinds.ts';
-import { openRows, WORK_ROOT, type OpenRow } from './open-rows.ts';
-import { linesFrom, placesIn, streamKinds } from './next.ts';
+import { workRows, WORK_ROOT, type WorkRow } from './open-rows.ts';
+import { placesOf, streamKinds } from './next.ts';
 import { sizesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
 import { floorRuns, startOfToday, type FloorRun } from '../floor/read.ts';
@@ -120,7 +120,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const visGos = visibleWhere(reach, 2);
   const today = startOfToday();
   const [items, done, started, kindRows, runs, limit] = await Promise.all([
-    openRows(ctx, p, spaces),
+    workRows(ctx, p, spaces),
     ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; scope: string | null; run: string | null; release: string | null }>(
       `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run, ${NEWEST_RELEASE} as release
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
@@ -141,12 +141,13 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     floorRuns(ctx, p, { since: today }),
     limitOf(ctx, p.orgId),
   ]);
-  const parts = await shippedUnder(ctx, items, visibleWhere(reach, 2), opts.top);
   const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
   const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
-  const [order, starts, handouts] = await Promise.all([
-    placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId), linesFrom(items)),
+  const lineup = await streamKinds(ctx.dbRead, p.orgId);
+  const [order, starts, parts, handouts] = await Promise.all([
+    placesOf(ctx.dbRead, p.orgId, lineup, items),
     startingOf(ctx, ctx.dbRead, p.orgId, items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id)),
+    shippedUnder(ctx, p.orgId, items, visibleWhere(reach, 2), opts.top),
     ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null }>('select r.id, r.handout from runs r where r.org_id = $1 and r.id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
   ]);
   const groups = goGroups(started);
@@ -179,10 +180,13 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   }
   const names = await namesOf(ctx, p, [...new Set(items.flatMap((i) => i.waits ?? []))], [...reach.roles.keys()], vis);
   const epics = streamsOf(items.map((i) => ({ id: i.id, key: i.key, ...(i.parent_id ? { parentId: i.parent_id } : {}) })), opts.top);
+  // Each space's items once, so a person's schedule of a hundred places never walks every item for each.
+  const inSpace = new Map<string, WorkRow[]>();
+  for (const i of items) (inSpace.get(i.workspace_id) ?? inSpace.set(i.workspace_id, []).get(i.workspace_id)!).push(i);
   const programs: ScheduleProgram[] = places.map((place) => {
     const mine = new Set(place.workspaces);
     const owns = (i: { readonly workspace_id: string; readonly scope: string | null }): boolean => mine.has(i.workspace_id) && (place.holds?.(i.workspace_id, i.scope) ?? true);
-    const its = items.filter(owns);
+    const its = place.workspaces.flatMap((w) => (inSpace.get(w) ?? []).filter(owns));
     const keys = new Set(its.map((i) => i.key));
     const planItems: PlanItem[] = its.map((i) => {
       const def = defs.get(i.kind_id);
@@ -247,32 +251,34 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
  * own parent is not open, and the item a run sheet asks for. `vis` is the
  * reader's sight, its parameters from $2.
  */
-async function shippedUnder(ctx: AppContext, items: readonly OpenRow[], vis: { readonly sql: string; readonly params: unknown[] }, top?: string): Promise<Map<string, PlanShipped>> {
+async function shippedUnder(ctx: AppContext, orgId: string, items: readonly WorkRow[], vis: { readonly sql: string; readonly params: unknown[] }, top?: string): Promise<Map<string, PlanShipped>> {
   const open = new Set(items.map((i) => i.id));
   const parents = new Set(items.flatMap((i) => i.parent_id ?? []));
   const tops = items.filter((i) => parents.has(i.id) && (i.key === top || !(i.parent_id && open.has(i.parent_id))));
   if (!tops.length) return new Map();
-  const rows = await ctx.dbRead.query<{ top: string; key: string; title: string; workspace: string; at: Date; n: number; nth: number }>(
+  // Each part is read once, on the way down and by its parent's index, with whether it is done and the reader may see it.
+  const part = `i.key, i.title, i.workspace_id, i.state_since as at, (i.class = 'done' and ${vis.sql}) as seen`;
+  const rows = await ctx.dbRead.query<{ top: string; key: string; title: string; workspace_id: string; at: number; n: number }>(
     `with recursive under as (
-       select c.id, c.parent_id as top from items c where c.parent_id = any($1::text[])
+       select i.id, i.parent_id as top, ${part} from items i where i.parent_id = any($1::text[])
        union all
-       select c.id, u.top from under u join items c on c.parent_id = u.id
+       select x.id, u.top, x.key, x.title, x.workspace_id, x.at, x.seen from under u cross join lateral (select i.id, ${part} from items i where i.parent_id = u.id offset 0) x
      ), done as (
-       select u.top, i.key, i.title, w.slug as workspace, i.state_since as at,
+       select u.top, u.key, u.title, u.workspace_id, floor(extract(epoch from u.at) * 1000)::float8 as at,
               count(*) over (partition by u.top)::int as n,
-              row_number() over (partition by u.top order by i.state_since desc) as nth
-         from under u join items i on i.id = u.id join workspaces w on w.id = i.workspace_id
-        where i.class = 'done' and ${vis.sql}
+              row_number() over (partition by u.top order by u.at desc) as nth
+         from under u where u.seen
      )
-     select * from done where nth <= ${RECENT}`,
+     select top, key, title, workspace_id, at, n from done where nth <= ${RECENT}`,
     [tops.map((t) => t.id), ...vis.params],
   );
   const keyOf = new Map(tops.map((t) => [t.id, t.key]));
+  const { byId } = await spacesOf(ctx.dbRead, orgId);
   const out = new Map<string, PlanShipped>();
   for (const r of rows) {
     const k = keyOf.get(r.top)!;
     const had = out.get(k);
-    out.set(k, { shipped: r.n, recent: [...(had?.recent ?? []), { key: r.key, title: r.title, url: itemUrl(r.workspace, r.key), at: new Date(r.at).toISOString() }] });
+    out.set(k, { shipped: r.n, recent: [...(had?.recent ?? []), { key: r.key, title: r.title, url: itemUrl(byId.get(r.workspace_id)?.slug ?? '', r.key), at: new Date(r.at).toISOString() }] });
   }
   return out;
 }
@@ -343,7 +349,7 @@ function withToday(plan: ScheduleProgram, runs: readonly FloorRun[], done: reado
 }
 
 /** The open plans that hold each item's open work at any depth, by the item's key: running ones first, then drafts, each by key. */
-function plansUnder(rows: readonly OpenRow[]): Map<string, HoldingPlan[]> {
+function plansUnder(rows: readonly WorkRow[]): Map<string, HoldingPlan[]> {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const found = new Map<string, Map<string, HoldingPlan>>();
   for (const r of rows) {

@@ -9,15 +9,17 @@ import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
+import { spaces as spacesOf, type Spaces } from '../shared/facts.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
-import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
-import { horizonSql, READINESS_SQL } from './item-facts.ts';
+import { CHANGED, OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { horizonSql, KEPT, READINESS_SQL } from './item-facts.ts';
 import type { Readiness } from './facts.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
 export const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
 
-export interface OpenRow {
+/** An open item as the schedule lays it out: only what a lane, a card, or the lineup reads, since a wide space holds tens of thousands. */
+export interface WorkRow {
   readonly id: string;
   readonly key: string;
   readonly title: string;
@@ -40,6 +42,13 @@ export interface OpenRow {
   readonly plan: string | null;
   /** The open plan it is in itself, not one above it, unless that plan is put away (VAN-3211: each epic names the plans that hold its work). */
   readonly inPlan?: { readonly key: string; readonly title: string; readonly state: 'draft' | 'running' };
+  /** Its rank, and when it last changed in milliseconds: with its horizon, its place in the lineup (next.ts). */
+  readonly rank: string | null;
+  readonly changed: number;
+}
+
+/** An open item as a page's list and map draw it. */
+export interface OpenRow extends WorkRow {
   readonly updated_at: Date;
   readonly created_at: Date;
   /** Its story, bug, or task, and its priority, as written. */
@@ -119,36 +128,56 @@ async function liveCounts(ctx: AppContext, reach: Reach, p: Principal, spaces: r
   );
 }
 
-/** The open work of these spaces: its claims, its waits, and what it frees are each read once for the whole set, never once an item. */
-export async function openRows(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<readonly OpenRow[]> {
+/** What a page's list and map read of an item past what the schedule does; the reader is $3. */
+const LISTED = `, i.updated_at, i.created_at, i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags, i.ref, i.asker_id as asker,
+                i.labels ->> 'shelf' as until, i.entered_from as back, ${READINESS_SQL} as ready, ${MINE} is true as mine`;
+
+/** The open work of these spaces, as a list and a map draw it. */
+export function openRows(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<readonly OpenRow[]> {
+  return readRows<OpenRow>(ctx, p, spaces, 'open rows', LISTED);
+}
+
+/** The open work of these spaces, as the schedule lays it out. */
+export function workRows(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<readonly WorkRow[]> {
+  return readRows<WorkRow>(ctx, p, spaces, 'work rows', '');
+}
+
+/** Its claims, its waits, what it frees, and its kept horizon are each read once for the whole set, never once an item. */
+async function readRows<R extends WorkRow>(ctx: AppContext, p: Principal, spaces: readonly string[], name: string, more: string): Promise<readonly R[]> {
   if (!spaces.length) return [];
   const ids = [...new Set(spaces)].sort();
-  return once(`open rows\n${p.userId}\n${ids.join(' ')}`, OPEN_READS, async () => {
+  return once(`${name}\n${p.userId}\n${ids.join(' ')}`, OPEN_READS, async () => {
     const reach = await reachOf(ctx, p);
-    const vis = visibleWhere(reach, 4);
-    const rows = await ctx.dbRead.query<Read>(
+    // Only a list asks what is the reader's, so only it takes the reader as a parameter.
+    const head = more ? [p.orgId, ids, p.userId] : [p.orgId, ids];
+    const vis = visibleWhere(reach, head.length + 1);
+    const rows = await ctx.dbRead.query<Read<R>>(
       `with its as materialized (
-         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, ${horizonSql('i')} as horizon, i.parent_id,
-                w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
-                i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked, i.updated_at, i.created_at,
-                i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags, i.ref, i.asker_id as asker, i.labels ->> 'shelf' as until, i.entered_from as back, ${READINESS_SQL} as ready,
-                ${MINE} is true as mine, i.plan_id
-           from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, case when hf.horizon is not null and ${KEPT} then hf.horizon else ${horizonSql('i')} end as horizon, i.parent_id,
+                i.workspace_id, i.scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
+                nullif(i.holders <> '[]'::jsonb, false) as held, nullif(jsonb_array_length(i.questions) > 0, false) as asked,
+                i.rank, ${CHANGED} as changed, i.plan_id${more}
+           from items i join item_kinds k on k.id = i.kind_id left join item_facts hf on hf.item_id = i.id
           where ${openWhere(vis.sql)}),
        claims as (select its.id as item_id, (select max(c.at) from item_events c where c.item_id = its.id and c.type = 'claimed') as at from its where its.claim_run is not null),
        waits as (select l.item_id, array_agg(${WAIT_NAME}) as names from ${WAIT_LINKS} l where l.item_id in (select id from its) and ${OPEN_WAIT} group by 1),
        frees as (select l.target, count(*)::int as n from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
                   where l.target in (select id from its) and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order' group by 1)
-       select its.*, claims.at as claimed_at, waits.names as waits, coalesce(frees.n, 0) as frees
+       select its.*, claims.at as claimed_at, waits.names as waits, frees.n as frees
          from its left join claims on claims.item_id = its.id left join waits on waits.item_id = its.id left join frees on frees.target = its.id`,
-      [p.orgId, ids, p.userId, ...vis.params],
+      [...head, ...vis.params],
     );
-    return withPlans(ctx, rows, reach);
+    return withPlans<R>(ctx, rows, reach, await spacesOf(ctx.dbRead, p.orgId));
   });
 }
 
-/** A row as read, with its own plan by id: the plan it falls in is found after, from the rows read. */
-type Read = Omit<OpenRow, 'plan'> & { readonly plan_id: string | null };
+/**
+ * A row as read, with its own plan by id: the plan it falls in is found
+ * after, from the rows read. What most rows have none of comes as null, and
+ * what the process holds of its space is put on here, so tens of thousands
+ * of rows cross from the database with only what each one says of its own.
+ */
+type Read<R extends WorkRow> = Omit<R, 'plan' | 'workspace' | 'held' | 'asked' | 'frees'> & Pick<WorkRow, 'id' | 'parent_id' | 'scope' | 'workspace_id'> & { readonly plan_id: string | null; readonly held: true | null; readonly asked: true | null; readonly frees: number | null };
 
 interface Up {
   readonly parent_id: string | null;
@@ -164,15 +193,18 @@ const PLAN_DEPTH = 8;
  * open work's parents are almost always open work of the same spaces; the
  * few above them that are not, and the plans' keys, come in one read after.
  */
-async function withPlans(ctx: AppContext, rows: readonly Read[], reach: Reach): Promise<OpenRow[]> {
+async function withPlans<R extends WorkRow>(ctx: AppContext, rows: readonly Read<R>[], reach: Reach, spaces: Spaces): Promise<R[]> {
   const known = new Map<string, Up>(rows.map((r) => [r.id, r]));
+  // The plan each item outside the rows leads up to, and how many steps up it is.
+  const leads = new Map<string, { readonly plan: string; readonly d: number }>();
   const planOf = (id: string, missing?: Set<string>): string | null | undefined => {
     let at: string | null = id;
     for (let d = 0; at && d <= PLAN_DEPTH; d++) {
       const up = known.get(at);
       if (!up) {
         missing?.add(at);
-        return undefined;
+        const lead = leads.get(at);
+        return lead && d + lead.d <= PLAN_DEPTH ? lead.plan : undefined;
       }
       if (up.plan_id) return up.plan_id;
       at = up.parent_id;
@@ -187,30 +219,32 @@ async function withPlans(ctx: AppContext, rows: readonly Read[], reach: Reach): 
   }
   for (const r of rows) if (r.plan_id) plans.add(r.plan_id);
   const keys = new Map<string, string>();
-  const open = new Map<string, NonNullable<OpenRow['inPlan']>>();
+  const open = new Map<string, NonNullable<WorkRow['inPlan']>>();
   if (missing.size || plans.size) {
-    // The items above the rows that were not read, step by step by key, and every plan's key.
+    // The items above the rows that were not read, step by step by key, each answered only where it leads to a plan, and every plan's key.
     const seen = visibleWhere(reach, 3);
-    const read = await ctx.dbRead.query<{ id: string; parent_id: string | null; plan_id: string | null; key: string | null; title: string | null; class: string | null; aside: boolean | null; seen: boolean | null }>(
-      `with recursive up(id, parent_id, plan_id, d) as (
+    const read = await ctx.dbRead.query<{ id: string; plan_id: string | null; d: number | null; key: string | null; title: string | null; class: string | null; aside: boolean | null; seen: boolean | null }>(
+      `with recursive up(start, parent_id, plan_id, d) as (
          select x.id, x.parent_id, x.plan_id, 0 from items x where x.id = any($1::text[])
-         union all select p.id, p.parent_id, p.plan_id, up.d + 1 from up cross join lateral (select p.id, p.parent_id, p.plan_id from items p where p.id = up.parent_id offset 0) p
+         union all select up.start, p.parent_id, p.plan_id, up.d + 1 from up cross join lateral (select p.parent_id, p.plan_id from items p where p.id = up.parent_id offset 0) p
           where up.plan_id is null and up.d < ${PLAN_DEPTH})
-       select id, parent_id, plan_id, null::text as key, null::text as title, null::text as class, null::boolean as aside, null::boolean as seen from up
+       select start as id, plan_id, d, null::text as key, null::text as title, null::text as class, null::boolean as aside, null::boolean as seen from up where plan_id is not null
        union all select i.id, null, null, i.key, i.title, i.class, ${ASIDE}, ${seen.sql} from items i join item_kinds k on k.id = i.kind_id where i.id = any($2::text[]) or i.id in (select plan_id from up)`,
       [[...missing], [...plans], ...seen.params],
     );
     for (const r of read) {
-      if (r.key !== null) {
+      if (r.key === null) leads.set(r.id, { plan: r.plan_id!, d: r.d ?? 0 });
+      else {
         keys.set(r.id, r.key);
         if (r.seen && !r.aside && (r.class === 'not-started' || r.class === 'in-progress')) open.set(r.id, { key: r.key, title: r.title ?? r.key, state: r.class === 'in-progress' ? 'running' : 'draft' });
-      } else known.set(r.id, r);
+      }
     }
   }
   // Each row as read, given its plan: tens of thousands of rows are never copied.
   return rows.map((r) => {
     const plan = planOf(r.id);
+    const space = spaces.byId.get(r.workspace_id);
     const own = r.plan_id ? open.get(r.plan_id) : undefined;
-    return Object.assign(r, { plan: plan ? (keys.get(plan) ?? null) : null }, own ? { inPlan: own } : {});
+    return Object.assign(r, { workspace: space?.slug ?? '', scope: r.scope ?? space?.scope ?? null, held: r.held === true, asked: r.asked === true, frees: r.frees ?? 0, plan: plan ? (keys.get(plan) ?? null) : null }, own ? { inPlan: own } : {}) as unknown as R;
   });
 }
