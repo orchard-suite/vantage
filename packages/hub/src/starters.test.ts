@@ -4,6 +4,7 @@ import { world } from './testing.ts';
 import type { Principal } from './auth/principal.ts';
 import { createAgent } from './auth/agents.ts';
 import { readDesk } from './desk/read.ts';
+import { access } from './governance/access.ts';
 import { mayStart, startReach, startsIn } from './starters.ts';
 import { spaces } from './shared/facts.ts';
 import { findItem } from './tracking/access.ts';
@@ -81,6 +82,10 @@ describe('who may start builders in a space', () => {
     await w.t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-all', org_id, id, 'org', org_id, 'author' from workspaces where slug = 'shop'");
     await w.t.ctx.db.query("update grants set starts = true where id = 'g-all'");
     expect(await mayStart(w.t.ctx.db, w.finn.principal.userId, held.bySlug.get('shop')!.id)).toBe(false);
+    // The admin's Access page says the same, an owner's own line included.
+    const { grants } = await access(w.t.ctx.db, w.root.principal.orgId);
+    expect(grants.filter((g) => g.starts && g.to === 'user').map((g) => `${g.workspace} ${g.who.split('@')[0]}`).sort()).toEqual(['dock finn', 'shop ada', 'shop di']);
+    expect(grants.filter((g) => g.to === 'org').map((g) => g.starts)).toEqual([false]);
   });
 
   test('only the owner or a Platform admin gives it, only an editor holds it, and it goes with their edit role', async () => {

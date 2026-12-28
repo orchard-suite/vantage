@@ -139,7 +139,7 @@ export function mayStartQuestion(who: string, space: string, items: readonly str
     shape: {
       header: MAY_START_HEAD,
       why: `You may start builders in ${space}. ${who} may not, so ${they} ${one ? 'waits' : 'wait'} for a yes.`,
-      before: `${who} pressed Start on ${one ? 'this item' : 'these items'}. In ${space} only the people its owner picked start builders, and you are one of them.`,
+      before: `${who} pressed Start on ${one ? 'this item' : 'these items'}. In ${space} only its owner and the people they picked start builders, and you are one of them.`,
       silent: `With no answer, no builder starts on ${it}, and ${who} keeps waiting.`,
       choices: [
         { label: one ? 'Yes, start it' : 'Yes, start them', line: `${They} ${one ? 'starts' : 'start'} in your name, on your machine and your spend.`, then: `A builder starts on ${one ? 'it' : 'each'} as soon as one is free and nothing ${they} ${one ? 'waits' : 'wait'} on is open.` },

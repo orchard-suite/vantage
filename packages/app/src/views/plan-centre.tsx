@@ -381,7 +381,7 @@ function groupWords(g: WorkGroup, m: PlanPageModel, limit: number | undefined, r
   if (g === 'building') return ['Building', live ? '' : 'started before the plan'];
   if (m.locked && (g === 'ready' || g === 'waiting')) return [g === 'ready' ? (live ? 'Next' : 'Ready') : 'Waiting', `locked while the ${m.refresh?.state === 'reading' ? 'check' : 'agent'} runs`];
   // One the reader may not start says whose yes it needs on its own row, so the group claims nothing for it.
-  if (g === 'ready' && !live && rows.every((r) => r.yes || r.no)) return ['Ready', 'waits on nothing in the plan'];
+  if (g === 'ready' && !live && rows.some((r) => r.yes || r.no)) return ['Ready', 'waits on nothing in the plan'];
   if (g === 'ready') return live ? ['Next', 'starts when a builder is free'] : ['Ready', limit ? `starts at once, ${limit} at a time` : 'starts at once'];
   if (g === 'waiting') return ['Waiting', 'starts on its own when what it waits on is done'];
   return ['Shipped', rows.every((r) => r.note?.endsWith(' today')) ? 'today' : ''];

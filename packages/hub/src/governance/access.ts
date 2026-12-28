@@ -10,7 +10,7 @@ import type { Db } from '../db/db.ts';
 import { memberTeams } from '../auth/identity.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
-import { startsIn } from '../starters.ts';
+import { STARTS, startsIn } from '../starters.ts';
 import { dayOf } from '../day.ts';
 import { ACT_WORDS, type PolicyAct } from '../tracking/standing.ts';
 import { governance, type WorkspaceRule } from './model.ts';
@@ -45,7 +45,7 @@ export interface GrantRow {
   readonly role: 'viewer' | 'author';
   readonly to: 'user' | 'team' | 'org';
   readonly who: string;
-  /** It lets them start builders there (VAN-2045). */
+  /** They may start builders there, by this grant or as its owner (VAN-2045). */
   readonly starts: boolean;
 }
 
@@ -105,7 +105,7 @@ export async function access(db: Db, orgId: string): Promise<Access> {
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   const grants = (
     await db.query<{ slug: string; name: string; role: 'viewer' | 'author'; starts: boolean; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>(
-      `select w.slug, w.name, g.role, g.starts, g.subject_kind, g.subject_id from grants g join workspaces w on w.id = g.workspace_id where g.org_id = $1 and w.disabled_at is null order by w.name, g.role desc`,
+      `select w.slug, w.name, x.role, (x.starts and x.subject_kind = 'team') or (x.subject_kind = 'user' and ${STARTS('x.subject_id')}) as starts, x.subject_kind, x.subject_id from grants x join workspaces w on w.id = x.workspace_id where x.org_id = $1 and w.disabled_at is null order by w.name, x.role desc`,
       [orgId],
     )
   ).map((g) => ({ workspace: g.slug, workspaceName: g.name, role: g.role, starts: g.starts, to: g.subject_kind, who: g.subject_kind === 'org' ? 'everyone in the organization' : g.subject_kind === 'team' ? (teamNames.get(g.subject_id) ?? g.subject_id) : (labels.get(g.subject_id) ?? g.subject_id) }));
