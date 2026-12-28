@@ -100,6 +100,10 @@ test("a list never tells one reader that another person's move is theirs: each s
   await settleModels(ctx);
   const told = async (who: typeof p) => [(await atWorkNow(ctx, who, [], [here])).waiting.rows.find((r) => r.key === three)?.says, (await nextUp(ctx, who, {}, Date.now())).items.find((x) => x.key === three)?.after];
   expect([await told(p), await told(bob)]).toEqual([[`starts after ${secret}`, { name: secret, open: 'idle' }], ['starts after other work', { open: 'idle' }]]);
+  // A wait on what is no item says so in words, never by its id.
+  await ctx.db.query("update item_links set target = 'run:orrery#f82d7800' where rel = 'waits-on' and item_id = (select id from items where key = $1)", [three]);
+  await settleModels(ctx);
+  expect((await told(p))[0]).toBe('starts after a run in Orrery');
   // Work in a space the page does not draw is not listed.
   expect(await atWorkNow(ctx, bob, [], [])).toEqual({ at: [], you: { rows: [] }, waiting: { rows: [], plans: [] } });
 });
