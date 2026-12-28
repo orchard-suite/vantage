@@ -21,7 +21,7 @@ import { SnoozeMenu, snoozedUntil } from './snooze-menu.tsx';
 import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
-import type { Act, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
+import type { Act, Ends, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
@@ -37,9 +37,13 @@ import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
 import { History, Why } from './desk-stage-folds.tsx';
 import { Compare, RepeatLine } from './desk-compare.tsx';
+import { reviewSays } from '../../../hub/src/review/contract.ts';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
-const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
+const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N', f: 'F', s: 'S' };
+
+/** An act that opens a page of this app, never another site. */
+const inApp = (href: string): boolean => href.startsWith('/');
 
 /** The cards a proposal's tick may keep. */
 const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : s.form === 'batch' ? s.rows.map((r) => r.ref) : []);
@@ -55,6 +59,8 @@ function leadOf(s: StageView): string | null {
     case 'gate':
     case 'insight':
       return s.row.title;
+    case 'review':
+      return reviewSays(s.review);
     default:
       return null;
   }
@@ -89,10 +95,10 @@ function Verdicts({ s, on, all, busy, picked, choose }: { readonly s: StageView;
     <div className="sg-verdicts" role="group" aria-label="Your answer">
       {open.map((a) =>
         a.href ? (
-          <a key={a.label} className={`sg-v${a.primary ? ' primary' : ''}`} href={a.href} target="_blank" rel="noopener">
+          <a key={a.label} className={`sg-v${a.primary ? ' primary' : ''}`} href={a.href} {...(inApp(a.href) ? {} : { target: '_blank', rel: 'noopener' })}>
             <span className="sg-vl">
               {a.label}
-              <Icon name="out" size={12} />
+              {!inApp(a.href) ? <Icon name="out" size={12} /> : a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
             </span>
             {a.result ? <span className="sg-vr">{a.result}</span> : null}
           </a>
@@ -126,7 +132,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   const [comparing, setComparing] = useState(false);
   const repeat = s.form === 'move' ? s.repeat : null;
   const box = noteLabel(s);
-  const look = lookOf(r);
+  const look = r.form === 'review' ? { ...lookOf(r), glyph: 'approve' as const, tone: 'amber' as const } : lookOf(r);
   const said = (text: string, a?: Act): Said => ({ text, ...(a?.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
   // A verdict is pressable unless the item lacks what only its page gives; the words and values it needs, its form asks for.
   const can = (a: Act): boolean => !waits(a);
@@ -168,6 +174,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   };
   // A verdict that needs words or values opens its form; one that needs nothing goes now.
   const choose = (a: Act): void => {
+    if (a.href && inApp(a.href)) return navigate(a.href);
     if (a.href) return void window.open(a.href, '_blank', 'noopener');
     if (asks(a) && picked !== a) return setPicked(a);
     run(a);
@@ -179,9 +186,9 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     const press = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && picked) return setPicked(null);
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
-      if (e.key === 'a' || e.key === 'd' || e.key === 'n') {
-        const a = s.acts.find((x) => x.key === e.key);
-        if (a && !busy && !(a.ticks && !on.size) && can(a)) {
+      const a = s.acts.find((x) => x.key === e.key);
+      if (a) {
+        if (!busy && !(a.ticks && !on.size) && can(a)) {
           e.preventDefault();
           chooseRef.current(a);
         }
@@ -215,7 +222,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
       </header>
       <h2 className="sg-ask">{next.ask}</h2>
       <p className="sg-by">
-        <AskerLine a={s.form === 'question' ? s.by : r.who} />
+        {s.form === 'review' ? <b>{s.review.plan}</b> : <AskerLine a={s.form === 'question' ? s.by : r.who} />}
         <span>{verbOf(s)}</span>
         <Ago at={s.form === 'question' ? s.at : r.at} />
         {r.started ? <span>{r.started}</span> : null}
@@ -279,7 +286,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </button>
         ) : null}
         {snooze ? <SnoozeMenu items={[r.key]} choices={snooze} onDone={(until) => onDone(said(snoozedUntil(until)))} /> : null}
-        {'end' in s && !(next.first && s.step) ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
+        {s.form === 'review' ? <AskButton about={{ item: r.key }} small /> : 'end' in s && !(next.first && s.step) ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
         <a className="btn ghost sm" href={r.href}>
           <Icon name="out" size={13} />
           <span className="lbl">{openWord(r)}</span>
@@ -291,25 +298,25 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
         <ItemFolds s={s} />
         <Why r={r} />
         {'item' in s ? <History h={s.item.history} /> : null}
-        {'end' in s ? <EffectsFold s={s} /> : null}
+        {'end' in s ? <EffectsFold acts={s.acts} closed={s.closed} step={s.step} end={endShows(s) ? undefined : s} /> : s.form === 'review' ? <EffectsFold acts={s.acts} closed={[]} /> : null}
       </div>
     </article>
   );
 }
 
 /** What each verdict does in full, who is on the other end, and the moves not open to the reader, folded. */
-function EffectsFold({ s }: { readonly s: Extract<StageView, { readonly end: unknown }> }) {
-  if (!s.acts.some((a) => a.outcome) && !s.closed.length) return null;
+function EffectsFold({ acts, closed, step, end }: { readonly acts: readonly Act[]; readonly closed: Ends['closed']; readonly step?: string | undefined; readonly end?: Ends | undefined }) {
+  if (!acts.some((a) => a.outcome) && !closed.length) return null;
   return (
     <details className="sg-how">
       <summary>
         <Icon name="right" size={12} />
         <b>What each answer does</b>
-        {s.closed.length ? <span>{`${s.closed.length} not open to you`}</span> : null}
+        {closed.length ? <span>{`${closed.length} not open to you`}</span> : null}
       </summary>
       <div className="sg-said">
-        {endShows(s) ? null : <EndLine e={s} />}
-        <Effects acts={s.acts} closed={s.closed} ask step={s.step} />
+        {end ? <EndLine e={end} /> : null}
+        <Effects acts={acts} closed={closed} ask step={step} />
       </div>
     </details>
   );

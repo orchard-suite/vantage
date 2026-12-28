@@ -7,7 +7,7 @@
  * budgets in theirs. The hub's model holds every number and word; this
  * draws it.
  */
-import { Fragment, useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { LookRow, SeaGroup } from '../../../hub/src/web/admin-load-checks.ts';
@@ -16,7 +16,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { CallButton } from '../kit/settings.tsx';
 import { HealthParts } from './admin-health.tsx';
 import { Budgets } from './admin-load-budgets.tsx';
-import { Fold, hasSplit, SplitKey } from './admin-load-folds.tsx';
+import { Fold } from './admin-load-folds.tsx';
 import { Mark, Spark } from './admin-load-kit.tsx';
 import { TimePanel } from './admin-load-time.tsx';
 
@@ -30,12 +30,13 @@ function Sea({ sea, go }: { readonly sea: readonly SeaGroup[]; readonly go: Go }
   return (
     <div className="ld-sea">
       {sea.map((g) => (
-        <div key={g.id} className="ld-g" role="group" aria-label={`${g.title}: ${many(g.n, 'check', 'checks')}${g.over ? `, ${g.over} over budget` : ''}${g.off ? `, ${g.off} outside normal` : ''}`}>
+        <div key={g.id} className="ld-g" role="group" aria-label={`${g.title}: ${many(g.n, 'check', 'checks')}${g.over ? `, ${g.over} over budget` : ''}${g.off ? `, ${g.off} outside normal` : ''}${g.few ? `, ${g.few} not judged` : ''}`}>
           <a className="ld-gl" href={`#${g.id}`} onClick={go(g.id)}>
             <span>{g.title}</span>
             <small>{g.n}</small>
             {g.over ? <b className="bad">{g.over} over budget</b> : null}
             {g.off ? <b className="warn">{g.off} outside normal</b> : null}
+            {g.few ? <b className="few">{g.few} not judged</b> : null}
           </a>
           <div className="ld-gc">
             {g.chips
@@ -132,13 +133,14 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
           </span>
           {v.over ? <span className="ld-pill bad">{v.over} over budget</span> : null}
           {v.off ? <span className="ld-pill warn">{v.off === 1 ? '1 outside its normal' : `${v.off} outside their normal`}</span> : null}
+          {v.few ? <span className="ld-pill few">{v.few.toLocaleString('en-US')} not judged</span> : null}
           <button type="button" className="ld-how" aria-expanded={judged} onClick={() => setJudged(!judged)}>
             How a check is judged
           </button>
           {judged ? (
             <p className="ld-judged">
               A check is one thing the hub does or holds: a route, a loop, a table. Each of its numbers is held to a budget and to its own normal, the range most of its days fell in over the last four weeks. A check is red when a number is at or past its budget, amber when a number passed its own normal by a clear margin, and green
-              otherwise. A number with too few calls to say anything is shown and never judged. Budgets are set in the Budgets fold, under Every check.
+              otherwise. A number with too few calls to say anything is shown and never judged, and a check whose leading number is one is gray, not green. Budgets are set in the Budgets fold, under Every check.
             </p>
           ) : null}
         </div>
@@ -155,8 +157,8 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
         <h2 className="ld-h" id="look">
           Needs a look <small>{m.looks.length}</small>
         </h2>
-        <p className="ld-say">Every check that is not green, worst first.</p>
-        <div className="ld-lks">{m.looks.length ? m.looks.map((l, i) => <Look key={i} l={l} go={go} />) : <p className="ld-none">Every check is green.</p>}</div>
+        <p className="ld-say">Every check that is red or amber, worst first.</p>
+        <div className="ld-lks">{m.looks.length ? m.looks.map((l, i) => <Look key={i} l={l} go={go} />) : <p className="ld-none">No check is red or amber.</p>}</div>
 
         <h2 className="ld-h" id="time">
           Where the time goes
@@ -167,27 +169,24 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
         <h2 className="ld-h" id="checks">
           Every check <small>{v.total.toLocaleString('en-US')}</small>
         </h2>
-        <p className="ld-say">Each row has its check, its number, its normal, and its trend.</p>
+        <p className="ld-say">Each number has its own bar and its own color. The line on a bar is its budget.</p>
         <div className="ld-folds">
           {m.folds.map((f) => (
-            <Fragment key={f.id}>
-              <Fold f={f} open={open.has(f.id)} onToggle={(on) => toggle(f.id, on)}>
-                {f.id === 'parts' ? (
-                  <div className="ld-in">
-                    <HealthParts h={m.health} />
-                  </div>
-                ) : f.id === 'budgets' ? (
-                  <Budgets b={m.budgets} />
-                ) : f.id === 'database' ? (
-                  <div className="ld-in">
-                    <p className="st-note">
-                      {m.counted}. <CallButton label="Count now" method="POST" url="/api/v1/admin/load/census" />
-                    </p>
-                  </div>
-                ) : null}
-              </Fold>
-              {open.has(f.id) && hasSplit(f) ? <SplitKey /> : null}
-            </Fragment>
+            <Fold key={f.id} f={f} open={open.has(f.id)} onToggle={(on) => toggle(f.id, on)}>
+              {f.id === 'parts' ? (
+                <div className="ld-in">
+                  <HealthParts h={m.health} />
+                </div>
+              ) : f.id === 'budgets' ? (
+                <Budgets b={m.budgets} />
+              ) : f.id === 'database' ? (
+                <div className="ld-in">
+                  <p className="st-note">
+                    {m.counted}. <CallButton label="Count now" method="POST" url="/api/v1/admin/load/census" />
+                  </p>
+                </div>
+              ) : null}
+            </Fold>
           ))}
         </div>
       </div>

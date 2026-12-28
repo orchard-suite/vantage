@@ -33,7 +33,9 @@ function messageLine(b: SentBatch, c: SentComment): string {
       ? `In view \`${a.view}\`, ${a.ids.length === 1 ? 'box' : 'boxes'} ${a.ids.map((id) => `\`${id}\``).join(', ')} (${anchorLabel(a)})`
       : a.kind === 'line'
         ? `In view \`${a.view}\`, line \`${a.id}\`, from ${a.from} to ${a.to}${a.label ? ` ("${a.label}")` : ''}`
-        : `In deck view \`${a.view}\`, slide ${a.slide + 1}, the part at ${pct(a.region.x)} across and ${pct(a.region.y)} down, ${pct(a.region.w)} wide and ${pct(a.region.h)} high${a.words ? `, which reads "${a.words}"` : ''}`;
+        : a.kind === 'picture' || a.kind === 'epic'
+          ? anchorLabel(a)
+          : `In deck view \`${a.view}\`, slide ${a.slide + 1}, the part at ${pct(a.region.x)} across and ${pct(a.region.y)} down, ${pct(a.region.w)} wide and ${pct(a.region.h)} high${a.words ? `, which reads "${a.words}"` : ''}`;
   return `${c.n}. ${where}${c.address ? ` of \`${c.address}\`` : ''}:\n   ${c.body.split('\n').join('\n   ')}${pictures}`;
 }
 
@@ -51,12 +53,13 @@ function partLine(c: SentComment): string {
   if (a.kind === 'passage') return `Part: the words "${a.text.replace(/\s+/g, ' ')}"`;
   if (a.kind === 'box') return `Part: view ${a.view}, ${a.ids.join(', ')} (${anchorLabel(a)})`;
   if (a.kind === 'line') return `Part: view ${a.view}, line ${a.id} from ${a.from} to ${a.to}${a.label ? `, "${a.label}"` : ''}`;
+  if (a.kind === 'picture' || a.kind === 'epic') return `Part: ${anchorLabel(a)}`;
   return `Part: view ${a.view}, slide ${a.slide + 1}, region ${pct(a.region.x)} ${pct(a.region.y)} ${pct(a.region.w)} ${pct(a.region.h)}${a.words ? `, "${a.words}"` : ''}`;
 }
 
 /** A sent batch as text: everything as it was sent, then each comment's result and answer lines, the only lines a write changes. */
 export function batchText(b: SentBatch): string {
-  const lines = [`# Comments on ${b.title}`, '', `Page: ${b.page}`, ...(b.comments[0]?.address ? [`Thing: ${b.comments[0].address}`] : []), `Sent: ${b.sentAt}`, `Conversation: ${b.conversationId}`, ...(b.note ? [`Note: ${b.note.replace(/\n/g, ' ')}`] : [])];
+  const lines = [`# Comments on ${b.title}`, '', `Page: ${b.page}`, ...(b.comments[0]?.address ? [`Thing: ${b.comments[0].address}`] : []), `Sent: ${b.sentAt}`, ...(b.conversationId ? [`Conversation: ${b.conversationId}`] : []), ...(b.note ? [`Note: ${b.note.replace(/\n/g, ' ')}`] : [])];
   for (const c of b.comments) {
     lines.push('', `## Comment ${c.n}`, '', partLine(c), `Comment: ${c.body.replace(/\n/g, ' ')}`, ...(c.pictures.length ? [`Pictures: ${pictureNames(c)}`] : []), '', `Comment ${c.n} result: ${c.result}`, `Comment ${c.n} answer: ${(c.answer ?? '').replace(/\n/g, ' ')}`);
   }

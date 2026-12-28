@@ -70,10 +70,10 @@ export function Face({ who }: { readonly who: Who }) {
   );
 }
 
-/** An agent's two lowercase letters: the first two of its program word, "vantage on a laptop" is va. */
+/** An agent's two lowercase letters: the first two of its program word, "vantage on a laptop" is va, and "?" stays the mark of one with no name. */
 export function agentLetters(label: string): string {
   const word = label.trim().split(/[\s·@/:-]+/)[0] ?? '';
-  return (word.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || 'ag').toLowerCase();
+  return (word.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || (word ? '?' : 'ag')).toLowerCase();
 }
 
 /** An agent's square face with its two lowercase letters; a dot while it works. */

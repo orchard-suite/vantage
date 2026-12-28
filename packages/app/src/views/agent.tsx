@@ -15,6 +15,7 @@ import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { FloorCard } from './floor-card.tsx';
+import { useEnd } from './agents.tsx';
 import { StatusDot } from './floor.tsx';
 
 const STATUS_WORDS = { working: 'working now', stopped: 'stopped before it finished', idle: 'idle' } as const;
@@ -86,6 +87,17 @@ export function Delegation({ d }: { readonly d: DelegationCard }) {
         </a>
       ) : null}
     </article>
+  );
+}
+
+/** The end of an agent, on its own page: what it stops, then the press that does it. */
+function End({ id, text }: { readonly id: string; readonly text: string }) {
+  const end = useEnd(id, () => window.location.assign('/settings/agents'));
+  return (
+    <div className="ag-end">
+      {end.button}
+      {end.sure ? <p className="fl-note">{end.error ?? text}</p> : null}
+    </div>
   );
 }
 
@@ -220,6 +232,7 @@ export function AgentView({ view: m }: { readonly view: ViewOf<'agent'> }) {
               <dt>Last called</dt>
               <dd>{m.identity.lastCalled}</dd>
             </dl>
+            {m.end ? <End id={m.id} text={m.end} /> : null}
           </section>
         </aside>
       </div>

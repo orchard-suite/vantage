@@ -5,11 +5,11 @@
  */
 import type { AskCard, CardChoice } from './questions.ts';
 
-/** What the box under a card asks for: a note beside an approval's choice, a note or a reason on a step, or the reader's own words. */
-export function cardBox(card: Pick<AskCard, 'kind' | 'step' | 'choices'>, picked?: CardChoice): string {
-  if (card.kind === 'approval') return picked?.note === 'needed' ? `Why ${picked.label.toLowerCase()}? Say it here, then Send` : 'A note to go with your choice';
-  if (card.step) return 'A note to go with it, or why you cannot do it';
-  return card.choices.length ? 'Or answer in your own words' : 'Your answer';
+/** What the box under a card asks for: a note beside an approval's choice, a note or a reason on a step, or the reader's own words; and that it takes a pasted picture, where it does (VAN-3065). */
+export function cardBox(card: Pick<AskCard, 'kind' | 'step' | 'choices' | 'pictures'>, picked?: CardChoice): string {
+  if (card.kind === 'approval') return picked?.note === 'needed' ? `Why ${picked.label.toLowerCase()}? Say it here, then Send` : card.pictures ? 'A note or a pasted picture to go with your choice' : 'A note to go with your choice';
+  if (card.step) return 'A note or a pasted picture to go with it, or why you cannot do it';
+  return card.choices.length ? 'Or answer in your own words, or paste a picture' : 'Your answer, in words or a pasted picture';
 }
 
 /** The longest question a page says as its one large sentence. */

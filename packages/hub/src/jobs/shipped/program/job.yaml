@@ -1,5 +1,6 @@
 name: program
 version: 3
+does: Sorts new work for a program
 runs: workspace
 trigger: { on: item, events: [created], kinds: [roadmap-item, insight] }
 budget: { run: 1, window: 30, per: 7d }

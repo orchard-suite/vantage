@@ -24,7 +24,8 @@ import { advance } from '../sprout/hosted.ts';
 import { pickModel } from '../sprout/model-pick.ts';
 import { placeOfPerson } from '../sprout/start.ts';
 import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
-import { fromOf, MACHINE, wakeWords, type GoNews } from './go.ts';
+import { fromOf, MACHINE, type GoNews } from './go.ts';
+import { wakeWords } from './wake-words.ts';
 import { standingFor } from './standing-run.ts';
 import { foldNews, noteWake, unwakeable } from './wake-outcome.ts';
 import type { ProgramFacts } from '../program/facts.ts';
@@ -72,11 +73,11 @@ async function sproutConversation(ctx: AppContext, s: Starter): Promise<string |
   return dayConversationOf(ctx, { orgId: s.orgId, userId: s.by });
 }
 
-/** Wakes the chief of staff in Sprout, where that is who hears it: the news goes to the conversation as a message from the hub, and its host hears it now. */
+/** Wakes the chief of staff in Sprout, where that is who hears it: the news goes to the conversation as a message from the hub, with the lines its chat draws, and its host hears it now. */
 export async function wakeHub(ctx: AppContext, s: Starter, news: GoNews): Promise<void> {
   const to = await sproutConversation(ctx, s);
   if (!to) return;
-  await sendToConversation(ctx.db, to, wakeWords(s.about, news), { scheduled: true });
+  await sendToConversation(ctx.db, to, wakeWords(s.about, news, true), { scheduled: true, news: news.lines ?? [] });
   await advance(ctx, to);
   ctx.log.info('go.woke', { about: s.carrier.key, conversation: to });
 }

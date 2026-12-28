@@ -9,6 +9,7 @@ import { FilledTicketSchema, TicketSchema, type FilledTicket, type Ticket } from
 import { TrackerSetupSchema } from './trackers/setup.ts';
 import { PAGES_MAX, WikiSchema, type Wiki, type WikiPage } from './wiki/page.ts';
 import { TimeSchema } from './time-schema.ts';
+import { EndedSchema } from './tickets.ts';
 
 /** Any JSON value. Facts arrive nested from sources; a mapping flattens them for display. */
 export type FactValue = string | number | boolean | null | FactValue[] | { [key: string]: FactValue };
@@ -42,7 +43,7 @@ export const ItemTargetSchema = z.union([
   z.object({ fact: z.string().min(1).describe('A fact name on observed entities'), value: z.string().min(1).describe('The value that fact must carry') }).strict(),
 ]);
 
-export const BatchItemSchema = OpenItemSchema.extend({ target: ItemTargetSchema }).strict();
+export const BatchItemSchema = OpenItemSchema.extend({ target: ItemTargetSchema, ended: EndedSchema.optional().describe('For a ticket its tracker dropped: how it ended there') }).strict();
 
 /** How a person reads one fact: the source's own title for it and its value as the source formats it. */
 export const DisplayFactSchema = z

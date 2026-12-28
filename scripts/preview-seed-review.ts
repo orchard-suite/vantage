@@ -1,0 +1,134 @@
+/**
+ * The preview hub's finished sprint in review (VAN-3211): what Sprint 2
+ * shipped, with a picture of each changed screen, the drawings it was
+ * approved from, two places where they do not match, a comment of the last
+ * review beside what was done about it, work with no picture, and a request
+ * whose asker reads what they got. Each picture is a plain frame drawn
+ * here, or the file of that name in the folder `PREVIEW_PICTURES` names.
+ */
+import { deflateSync } from 'node:zlib';
+import type { TestApp } from '../packages/hub/src/testing.ts';
+import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+
+type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
+type Person = { readonly headers: Record<string, string>; readonly email: string };
+
+/** Each picture: a desktop's or a phone's, and how many rows it holds, so two of one screen differ. */
+const PICTURES = { 'inbox-before': ['wide', 9], 'inbox-after': ['wide', 6], 'inbox-drawn': ['wide', 5], 'work-before': ['wide', 8], 'work-after': ['wide', 11], 'map-after': ['wide', 3], 'inboxm-after': ['phone', 7], 'goalsm-after': ['phone', 10] } as const;
+type PictureName = keyof typeof PICTURES;
+
+/** A frame of a page as a PNG: its bar, its side, and its rows. */
+function frame(kind: 'wide' | 'phone', rows: number): Uint8Array<ArrayBuffer> {
+  const [w, h] = kind === 'wide' ? [960, 600] : [390, 844];
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  const side = kind === 'wide' ? 210 : 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const row = Math.floor((y - 70) / 50);
+      const line = x > side + 24 && x < w - 24 && y > 90 && row < rows && (y - 70) % 50 > 12 && (y - 70) % 50 < 40;
+      const c = y < 56 ? [238, 232, 218] : x < side ? [246, 242, 233] : line ? [214, 224, 246] : [255, 253, 248];
+      raw.set(c, y * (w * 3 + 1) + 1 + x * 3);
+    }
+  const part = (type: string, data: Uint8Array): Buffer => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(Bun.hash.crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', deflateSync(raw)), part('IEND', Buffer.alloc(0))]));
+}
+
+async function picture(name: PictureName): Promise<Uint8Array<ArrayBuffer>> {
+  const dir = process.env['PREVIEW_PICTURES'];
+  const file = dir ? Bun.file(`${dir}/${name}.png`) : undefined;
+  if (file && (await file.exists())) return new Uint8Array(await file.arrayBuffer());
+  const [kind, rows] = PICTURES[name];
+  return frame(kind, rows);
+}
+
+export interface ReviewSeed {
+  /** The work to put in the sprint: what it held from the start, and what joined it while it ran. */
+  readonly start: readonly string[];
+  readonly joins: readonly string[];
+  /** Adds what only a finished sprint has: where it does not match, and what was said last time. */
+  readonly after: (plan: string, earlier: string) => Promise<void>;
+}
+
+export async function seedReviewWork(t: TestApp, call: Call, ada: Person, sam: Person, space: string): Promise<ReviewSeed> {
+  const put = async (body: Record<string, unknown>): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { owner: ada.email, ...body })) as { key: string }).key;
+  /** Each epic's page, told once its parts shipped. */
+  const pages: (() => Promise<void>)[] = [];
+  const epic = async (title: string, says: string): Promise<string> => {
+    const key = await put({ kind: 'BCN', title, body: says });
+    await attach(key, 'showcase.html', 'text/html', `<!doctype html><title>${title}</title><h1>${title}</h1><p>${says}</p>`);
+    pages.push(async () => {
+      await call(ada.headers, 'POST', `/items/${key}/move`, { to: 'done', note: 'Its parts shipped.' }).catch(() => undefined);
+      await call(ada.headers, 'POST', `/items/${key}/showcase`, { file: 'showcase.html', sentence: says });
+    });
+    return key;
+  };
+  const attach = async (key: string, name: string, type: string, body: Uint8Array<ArrayBuffer> | string, shot?: { readonly screen: string; readonly when: 'before' | 'after' }): Promise<void> => {
+    const q = new URLSearchParams({ name, ...(shot ? { ...shot, data: 'The preview hub' } : {}) });
+    const r = await t.app.request(`/api/v1/items/${key}/files?${q}`, { method: 'POST', headers: { ...ada.headers, 'content-type': type, 'idempotency-key': crypto.randomUUID() }, body });
+    if (r.status >= 300) throw new Error(`${name} did not attach to ${key}: ${r.status} ${await r.text()}`);
+  };
+  const shot = async (key: string, name: PictureName, screen: string, when: 'before' | 'after'): Promise<void> => attach(key, `${name}.png`, 'image/png', await picture(name), { screen, when });
+
+  const inbox = await epic('The Inbox shows each ask once', 'A person now sees every ask one time, and the count beside it is right.');
+  await attach(inbox, 'inbox-drawn.png', 'image/png', await picture('inbox-drawn'));
+  const once = await put({ kind: 'BCD', title: 'Asks no longer repeat', parent: inbox });
+  await shot(once, 'inbox-before', 'Inbox', 'before');
+  await shot(once, 'inbox-after', 'Inbox', 'after');
+  await shot(once, 'inboxm-after', 'Inbox on a phone', 'after');
+  const plans = await epic('Plans read at a glance', 'The whole program fits on one screen, and each row says what kind of work it is.');
+  const types = await put({ kind: 'BCD', title: 'Each row shows its type and size', body: 'Each row of the Work table now shows its type and its size.', parent: plans });
+  await shot(types, 'work-before', 'Work table', 'before');
+  await shot(types, 'work-after', 'Work table', 'after');
+  const map = await put({ kind: 'BCD', title: 'The whole program fits on one map', parent: plans });
+  await shot(map, 'map-after', 'Map', 'after');
+  const goals = await put({ kind: 'BCN', title: 'Goals open on a phone', body: 'A person reads the whole goal tree on a phone.' });
+  await shot(goals, 'goalsm-after', 'Goals on a phone', 'after');
+  const badge = await put({ kind: 'BCN', title: 'A read clears its badge' });
+  await call(ada.headers, 'POST', `/items/${badge}/notes`, { text: 'No picture: The badge draws the same. Only when it clears changed.' });
+  const library = await put({ kind: 'BCN', title: 'The library opens on Recent' });
+  const spend = await put({ kind: 'BCN', title: 'The digest says who wrote each line' });
+
+  // A person asked for one of them, and it names their request.
+  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Beacon requests', yaml: 'title: Beacon requests\nkind: { prefix: REQ, name: Beacon requests, base: request }\nviews: []\n' });
+  const { key: ask } = (await call(ada.headers, 'PUT', '/items', { kind: 'REQ', title: 'I cannot tell which rows are bugs', body: 'In the Work table I cannot tell which rows are bugs, so I open each one. Show the type and the size.', labels: { type: 'problem' } })) as { key: string };
+  await call(ada.headers, 'POST', `/items/${ask}/links`, { rel: 'proof', target: types });
+  await call(ada.headers, 'PUT', '/items', { item: ask, owner: sam.email });
+  await call(ada.headers, 'POST', `/items/${ask}/move`, { to: 'accepted' });
+
+  const { db } = t.ctx;
+  const row = async (key: string): Promise<{ id: string; owner: string }> => (await db.query<{ id: string; owner: string }>('select id, owner_id as owner from items where org_id = $1 and key = $2', [DEFAULT_ORG, key]))[0]!;
+  const file = async (key: string, name: string): Promise<string> => (await db.query<{ id: string }>('select f.id from item_files f join items i on i.id = f.item_id where i.key = $1 and f.name = $2', [key, name]))[0]!.id;
+  return {
+    start: [once, badge],
+    joins: [types, map, goals, library, spend],
+    after: async (plan, earlier) => {
+      for (const tell of pages) await tell();
+      // A builder's commit changed the library's screen, and nobody said why there is no picture.
+      await db.query("insert into run_commits (org_id, run_id, sha, work, closes, screens) values ($1, 'preview-library', $2, $3, $3, '{library.tsx}')", [DEFAULT_ORG, 'b'.repeat(40), [library]]);
+      const end = async (key: string, name: string, findings: readonly unknown[]): Promise<void> => void (await db.query("update review_checks set ended_at = now(), attempts = 1, outcome = $3, findings = $4 where plan_id = $1 and file_id = $2", [(await row(plan)).id, await file(key, name), findings.length ? 'differs' : 'matches', JSON.stringify(findings)]));
+      for (const [k, n] of [[once, 'inboxm-after.png'], [types, 'work-after.png'], [map, 'map-after.png']] as const) await end(k, n, []);
+      await end(once, 'inbox-after.png', [{ says: 'The alert takes two lines. The drawing shows one.', region: { x: 0.008, y: 0.265, w: 0.44, h: 0.115 }, against: { item: inbox, file: await file(inbox, 'inbox-drawn.png'), region: { x: 0.008, y: 0.265, w: 0.44, h: 0.08 } } }]);
+      await end(goals, 'goalsm-after.png', [{ says: 'On a phone, the buttons above the goals take three rows.', region: { x: 0.03, y: 0.16, w: 0.94, h: 0.25 }, against: { line: 'The top third of every page holds only what the page exists to show.', ref: 'BEA-3001', program: 'Beacon' } }]);
+      // Said in the review of the sprint before, and done in this one.
+      const { id, owner } = await row(types);
+      const page = `/w/${space}/work/${earlier}#review`;
+      await db.query("insert into comment_batches (id, org_id, user_id, page, title, sent_at) values ('cb_previewreview', $1, $2, $3, 'Sprint 1', now() - interval '14 days')", [DEFAULT_ORG, owner, page]);
+      await db.query(
+        `insert into page_comments (id, org_id, user_id, page, title, anchor, body, pictures, batch_id, n, result, answer, item_id, created_at, updated_at)
+         values ('c_previewreview', $1, $2, $3, 'Sprint 1', $4, 'I cannot tell which rows are bugs. Show the type and the size.', '[]', 'cb_previewreview', 1, 'changed', $5, $6, now() - interval '14 days', now() - interval '14 days')`,
+        [DEFAULT_ORG, owner, page, JSON.stringify({ kind: 'picture', item: types, file: await file(types, 'work-before.png'), screen: 'Work table', region: { x: 0.38, y: 0.18, w: 0.16, h: 0.8 } }), `It became ${types} (Each row shows its type and size).`, id],
+      );
+    },
+  };
+}

@@ -20,6 +20,7 @@ import { append, HUB, stateById } from './store.ts';
 import type { EventData } from './state.ts';
 import { parseShipTarget, shipWords } from './ship-target.ts';
 import { endedWords } from './waited-words.ts';
+import { answerLines } from './answer-words.ts';
 import { clip } from './notices.ts';
 import { itemTransaction } from './feed.ts';
 import { kindById } from './kinds.ts';
@@ -79,7 +80,7 @@ export async function wakePass(ctx: AppContext, orgId?: string): Promise<number>
       if (!kind) return undefined;
       const members = await membersOf(tx, d.org_id, kind.definition);
       const seat = (await maybe<{ seat: Seat | null }>(tx, 'select seat from runs where org_id = $1 and id = $2', [d.org_id, w.run]))?.seat ?? undefined;
-      const how = await howEnded(tx, s.id, w.at);
+      const how = [await howEnded(tx, s.id, w.at), ...(await answerLines(tx, s))].filter(Boolean).join(' ') || undefined;
       const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
       const session = seat?.session ?? w.run;
       await append(tx, { orgId: d.org_id, itemId: s.id, before: s, data: { type: 'woke', ...(how ? { how } : {}), run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });

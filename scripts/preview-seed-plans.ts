@@ -8,13 +8,14 @@
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { goPass } from '../packages/hub/src/tracking/go-check.ts';
 import { endPlans } from '../packages/hub/src/tracking/plan-run.ts';
+import { seedReviewWork } from './preview-seed-review.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 
 const day = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
-export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }, sam: { readonly email: string }, agent: Record<string, string>, space: string): Promise<void> {
+export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }, sam: { readonly headers: Record<string, string>; readonly email: string }, agent: Record<string, string>, space: string): Promise<void> {
   const work = async (title: string, type: string, size: string, owner = ada.email): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner, labels: { type, size } })) as { key: string }).key;
   // Finished work, timed, so a size says how long it takes.
   for (const [size, minutes] of [['S', 50], ['M', 170]] as const)
@@ -38,10 +39,13 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   await endPlans(t.ctx, DEFAULT_ORG, day(-14));
   await goPass(t.ctx, DEFAULT_ORG);
   const two = await keyOf('Sprint 2');
-  const twoDone = [await work('The Inbox shows each ask once', 'story', 'S'), await work('A read clears its badge', 'bug', 'S')];
+  // What it ships carries its pictures, so the review it opens as it finishes has something to show.
+  const review = await seedReviewWork(t, call, ada, sam, space);
+  const twoDone = [...review.start, ...review.joins];
   const twoLeft = [await work('The Inbox count stays at 17 after a read', 'bug', 'S', sam.email), proxy];
-  await fill(two, [...twoDone, twoLeft[0]!]);
+  await fill(two, [...review.start, twoLeft[0]!]);
   await call(ada.headers, 'POST', `/items/${two}/move`, { to: 'running' });
+  await fill(two, review.joins);
   // Each shipped item reports its builder's time, so the review splits where the time went.
   for (const [i, k] of twoDone.entries()) {
     await call(agent, 'POST', `/items/${k}/hold`, { claim: 60 });
@@ -51,6 +55,7 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   // Its end day passed, so its cadence finishes it, makes Sprint 3, and carries what is left there.
   await endPlans(t.ctx, DEFAULT_ORG, day(0));
   await goPass(t.ctx, DEFAULT_ORG);
+  await review.after(two, one);
   const three = await keyOf('Sprint 3');
   await call(ada.headers, 'PUT', '/items', { item: three, labels: { goal } });
   // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, two build, one waits on work outside it, and two wait in line behind it (VAN-3211).

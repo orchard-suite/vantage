@@ -9,6 +9,7 @@
 import type { Db } from '../db/db.ts';
 import { access, type Access } from '../governance/access.ts';
 import { dayOf } from '../day.ts';
+import { lastUsedSql } from '../auth/agents.ts';
 
 export interface PeoplePerson {
   readonly id: string;
@@ -46,7 +47,7 @@ export async function peopleFacts(db: Db, orgId: string): Promise<PeopleFacts> {
     db.query<{ user_id: string; address: string }>('select user_id, address from person_addresses where org_id = $1 order by learned_at, address', [orgId]),
     db.query<{ id: string; name: string; host: string | null; client: string; user_id: string; created_at: Date; last_used_at: Date | null }>(
       `select a.id, a.name, a.host, a.client, a.user_id, a.created_at,
-              greatest((select max(t.last_used_at) from tokens t where t.agent_id = a.id), (select max(g.last_used_at) from oauth_grants g where g.agent_id = a.id)) as last_used_at
+              ${lastUsedSql('a')} as last_used_at
          from agents a where a.org_id = $1 and a.revoked_at is null order by last_used_at desc nulls last, a.created_at desc`,
       [orgId],
     ),

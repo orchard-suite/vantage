@@ -14,6 +14,7 @@ import { isProposal, proposalAsk, type ProposalAsk } from '../tracking/proposal.
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
 import { deskQueue, firstWords, type Desk, type DeskInput, type PlanFacts, type Question } from './queue.ts';
+import { reviewCards } from '../review/read.ts';
 import { headOf } from '../tracking/question-shape.ts';
 import { weighRows } from './weight.ts';
 import { snoozeMine, snoozeParts } from './snoozed-view.ts';
@@ -59,7 +60,8 @@ async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[])
         [orgId, sprints],
       )
     : [];
-  const plans = new Map(planned.map((r) => [r.key, { ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), items: r.items, shipped: r.shipped }]));
+  const reviews = await reviewCards(ctx.dbRead, orgId, sprints);
+  const plans = new Map(planned.map((r) => [r.key, { ...(reviews.has(r.key) ? { review: reviews.get(r.key)! } : {}), ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), items: r.items, shipped: r.shipped }]));
   return { proposals, insights, tasks, proposalAsks, plans };
 }
 

@@ -83,6 +83,8 @@ function bareView(s: Stage): StageCore {
     }
     case 'gate':
       return { form: 'gate', row: s.row, gate: { kind: s.gate.kind, what: s.gate.what, workspaceName: s.gate.workspaceName, by: s.gate.by }, acts: s.acts };
+    case 'review':
+      return { form: 'review', row: s.row, review: s.review, acts: s.acts };
     case 'mention':
       return { form: 'mention', row: s.row, mention: { text: s.mention.text, documentName: s.mention.documentName, link: s.mention.link }, acts: s.acts };
     case 'check':

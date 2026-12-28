@@ -1,6 +1,7 @@
 // upstream: t3code timeline.minimap@6bf0941c9a070d2fedd63d683c51b645a20ec65d
 /**
- * The minimap's rules: one strip for each message the person sent, where
+ * The minimap's rules: one strip for each message the person sent, and one
+ * for each question that still waits on them where it was asked, where
  * each strip sits on the rail, which strips share a mark when the rail is
  * short, which turn the reader is on, and the words its preview shows.
  */
@@ -13,6 +14,8 @@ export interface TimelineMinimapItem {
   readonly rowIndex: number;
   readonly userText: string | null;
   readonly assistantText: string | null;
+  /** A question that still waits on the person, not a message of theirs: it starts no turn. */
+  readonly waits?: true;
 }
 
 const TIMELINE_MINIMAP_ITEM_SPACING = 8;
@@ -29,10 +32,11 @@ const TIMELINE_MINIMAP_NAVIGATION_REACH = 14;
 // The preview shows a few lines; bound the parsing work for long messages and answers that stream.
 const PREVIEW_SOURCE_CHARS = 1_500;
 
-/** One item for each message the person sent, with the last answer its turn gave. */
+/** One item for each message the person sent, with the last answer its turn gave, and one for each question that waits. */
 export function deriveTimelineMinimapItems(rows: readonly TimelineRow[]): TimelineMinimapItem[] {
   const items: TimelineMinimapItem[] = [];
   rows.forEach((row, index) => {
+    if (row.kind === 'update' && row.waits !== undefined) items.push({ id: row.id, rowIndex: index, userText: `Asked you: ${row.waits}`, assistantText: 'Still waits on your answer.', waits: true });
     if (row.kind !== 'message' || row.role !== 'user') return;
     items.push({ id: row.id, rowIndex: index, userText: row.text, assistantText: finalAssistantText(rows, index) });
   });
@@ -43,7 +47,7 @@ function finalAssistantText(rows: readonly TimelineRow[], userRowIndex: number):
   let text: string | null = null;
   for (let index = userRowIndex + 1; index < rows.length; index += 1) {
     const row = rows[index];
-    if (row?.kind !== 'message') continue;
+    if (row?.kind !== 'message' || row.under) continue;
     if (row.role === 'user') break;
     // A later answer with no words, as when a turn wakes and says nothing, keeps the reply before it.
     if (/\S/.test(row.text)) text = row.text;

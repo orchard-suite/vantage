@@ -394,9 +394,9 @@ describe("a session's hooks", () => {
     await helper(m);
     const from = calls.length;
     await m.hook('stop', { session_id: 'session-1', background_tasks: [{ id: 'b1' }] });
-    // Another test's shipper may still send for its own process: only this one's key counts.
+    // Another test's shipper may still send for its own process: only this one's key counts, and its own pulse is not the stop's.
     const key = m.file('key')!;
-    expect(calls.slice(from).filter((c) => JSON.stringify(c.headers).includes(key))).toMatchObject([{ path: '/api/v1/session/turn', body: { turn: 'paused' } }]);
+    expect(calls.slice(from).filter((c) => c.path !== '/api/v1/session/pulse' && JSON.stringify(c.headers).includes(key))).toMatchObject([{ path: '/api/v1/session/turn', body: { turn: 'paused' } }]);
     expect(m.file('turn')).not.toBe('person');
   });
 

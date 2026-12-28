@@ -126,14 +126,16 @@ function useSpots(placed: readonly Placed[]): ReadonlyMap<string, { readonly x: 
 /** A sent comment: what it said, what came of it, and an answer to Sprout's question. */
 export function SentView({ p }: { readonly p: Placed }) {
   const c = p.comment as SentComment;
+  // A review's comments became work, so no conversation holds them.
+  const chat = p.batch?.conversationId;
   const [reply, setReply] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const answer = async (): Promise<void> => {
-    if (!p.batch || !reply.trim()) return;
+    if (!p.batch || !chat || !reply.trim()) return;
     setState('sending');
     try {
-      await sendOn(p.batch.conversationId, { type: 'send', text: `About comment ${c.n} in \`comments/${p.batch.id}\`: ${reply.trim()}` });
-      dock.open(p.batch.conversationId);
+      await sendOn(chat, { type: 'send', text: `About comment ${c.n} in \`comments/${p.batch.id}\`: ${reply.trim()}` });
+      dock.open(chat);
       setState('sent');
     } catch (e) {
       setState(e instanceof Error ? e.message : 'That did not send.');
@@ -148,7 +150,7 @@ export function SentView({ p }: { readonly p: Placed }) {
       <p className="m-0 line-clamp-2 border-l-2 border-line2 ps-2 text-s text-muted">{anchorLabel(c.anchor)}</p>
       {c.body ? <p className="m-0 whitespace-pre-wrap">{c.body}</p> : null}
       {c.answer ? <p className="m-0 rounded-s bg-hover px-2 py-1.5 whitespace-pre-wrap">{c.answer}</p> : null}
-      {c.result === 'needs-you' && state !== 'sent' ? (
+      {chat && c.result === 'needs-you' && state !== 'sent' ? (
         <>
           <textarea aria-label="Your answer" rows={2} className="block w-full resize-none rounded-s border border-line bg-raise px-2 py-1.5 font-sans text-m text-ink outline-none focus:border-accent" value={reply} onChange={(e) => setReply(e.currentTarget.value)} placeholder="Answer Sprout's question" />
           <div className="flex items-center justify-end gap-2">
@@ -160,8 +162,8 @@ export function SentView({ p }: { readonly p: Placed }) {
         </>
       ) : null}
       {state === 'sent' ? <p className="m-0 text-xs text-muted">Sent to the conversation.</p> : null}
-      {p.batch ? (
-        <Button size="xs" variant="ghost-muted" className="justify-self-start" onClick={() => dock.open(p.batch!.conversationId)}>
+      {chat ? (
+        <Button size="xs" variant="ghost-muted" className="justify-self-start" onClick={() => dock.open(chat)}>
           {c.result === 'changed' ? 'Open the conversation, where Undo is' : 'Open the conversation'}
         </Button>
       ) : null}

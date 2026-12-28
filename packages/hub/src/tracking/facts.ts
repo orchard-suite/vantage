@@ -45,7 +45,7 @@ import type { Db } from '../db/db.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { goesHolding } from './go.ts';
-import { ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, WAIT_NAME, stepPartSql } from './sql-rules.ts';
+import { ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, WAIT_WORDS, stepPartSql } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear'] as const;
 export type Fact = (typeof FACTS)[number];
@@ -130,7 +130,7 @@ export interface OpenWait {
 /** SQL for every open wait of an item (aliased `i`), by name; `visible` is the reader's own condition on an item aliased `i`. A wait on what is no item is seen with the item. */
 export const openWaits = (visible: string): string =>
   `(select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'seen', x.seen) order by x.name), '[]'::jsonb) from (
-      select ${WAIT_NAME} as name, not exists (select 1 from items t where t.id = l.target) or exists (select 1 from items i where i.id = l.target and ${visible}) as seen
+      select ${WAIT_WORDS} as name, not exists (select 1 from items t where t.id = l.target) or exists (select 1 from items i where i.id = l.target and ${visible}) as seen
         from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) x)`;
 
 /** The open items that wait on this one and on nothing else open: what closing it frees, by key. */
@@ -146,6 +146,9 @@ export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not
 
 /** A question is open on the item (aliased `i`) (VAN-3137): the person it asks has the turn. */
 export const ASKED = "(i.class <> 'done' and jsonb_array_length(i.questions) > 0)";
+
+/** An answer waits to start the item (aliased `i`), and nobody started it since (answer-go.ts). */
+export const ANSWER_WAITS = "(i.answer ? 'go' and i.go is null and i.class in ('not-started', 'in-progress'))";
 
 /** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
 const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;

@@ -1,7 +1,11 @@
 /** What a move sends: the state to move to, and what the move carries. */
+import type { KeptPicture } from './answer-pictures.ts';
+
 export interface MoveInput {
   readonly to: string;
   readonly note?: string | undefined;
+  /** Pictures a person sent with the choice that is this move: they land on the item with it. */
+  readonly pictures?: readonly KeptPicture[] | undefined;
   readonly revision?: string | undefined;
   /** The day the work was done, YYYY-MM-DD, on a report-done move only: an attestation, never proof (VAN-3038). */
   readonly on?: string | undefined;

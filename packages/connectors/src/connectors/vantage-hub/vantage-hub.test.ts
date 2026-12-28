@@ -2,18 +2,20 @@ import { expect, test } from 'bun:test';
 import type { FetchLike } from '../../connector.ts';
 import { runConnector } from '../../run.ts';
 import { fixtureContext } from '../../testing.ts';
-import { closedProof } from '../../tickets.ts';
+import { closedProof, type Ended } from '../../tickets.ts';
 import { vantageHubConnector, VantageHubConfigSchema } from './vantage-hub.ts';
 
 const recorded = (await Bun.file(`${import.meta.dir}/fixtures/items.json`).json()) as Record<string, unknown>;
 
-function hub(version: string) {
+function hub(version: string, ended?: Ended) {
   const calls: string[] = [];
   const fetch: FetchLike = async (input, init) => {
     const u = new URL(String(input));
     calls.push(u.pathname);
     if (u.pathname === '/healthz') return Response.json({ ok: true, version });
     if ((init?.headers as Record<string, string>)['authorization'] !== 'Bearer hub-token') return Response.json({ error: 'sign in' }, { status: 401 });
+    // A hub older than this read answers it as no such item.
+    if (u.pathname.endsWith('/ended')) return ended ? Response.json({ ended }) : Response.json({ error: 'not found' }, { status: 404 });
     const hit = recorded[decodeURIComponent(u.pathname.split('/').pop()!)];
     return hit ? Response.json(hit) : Response.json({ error: 'no such item' }, { status: 404 });
   };
@@ -27,7 +29,7 @@ test('work done on another hub closes a ticket only once the release running her
   const h = hub('7.36.2');
   const ctx = fixtureContext(config('https://work.example.com/healthz'), h.fetch, { HUB_TOKEN: 'hub-token' });
   const { batch } = await runConnector(vantageHubConnector, ctx, 'vantage-hub');
-  expect(h.calls).toEqual(['/healthz', ...KEYS.map((k) => `/api/v1/items/${k}`)]);
+  expect(h.calls).toEqual(['/healthz', ...KEYS.flatMap((k) => [`/api/v1/items/${k}`, ...(k === 'HOME-5' ? ['/api/v1/items/HOME-5/ended'] : [])])]);
   expect(batch.items).toEqual([
     { id: 'HOME-1', kind: 'issue', title: 'HOME-1 Cache the price list', url: 'https://home.example.com/w/home/work/HOME-1', status: 'Building', target: { fact: 'ticket', value: 'HOME-1' } },
     { id: 'HOME-2', kind: 'issue', title: 'HOME-2 Show the sale price', url: 'https://home.example.com/w/home/work/HOME-2', status: 'Done, proven, 2 of 2 lines met', target: { fact: 'ticket-closed', value: 'HOME-2' } },
@@ -43,6 +45,10 @@ test('work done on another hub closes a ticket only once the release running her
   const { batch: next } = await runConnector(vantageHubConnector, fixtureContext(config('https://work.example.com/healthz'), later.fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
   expect((next.items ?? []).map((i) => `${i.id} ${i.target && 'fact' in i.target ? i.target.fact : ''}`)).toEqual(['HOME-1 ticket', 'HOME-2 ticket-closed', 'HOME-3 ticket-closed', 'HOME-4 ticket-closed', 'HOME-5 ticket-dropped', 'HOME-404 ticket-unreadable']);
   expect(closedProof(next.items![2]!.status)).toEqual({ grade: 'proven', met: 1, of: 2 });
+  // A hub that says how it ended there brings the reason and what took its place.
+  const ended: Ended = { state: 'Declined', on: '2026-12-14', why: 'One feed is enough.', next: [{ key: 'HOME-9', title: 'One feed reads sale prices', class: 'not-started' }] };
+  const { batch: told } = await runConnector(vantageHubConnector, fixtureContext(config(), hub('7.37.1', ended).fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
+  expect(told.items!.find((i) => i.id === 'HOME-5')?.ended).toEqual(ended);
   const { batch: bare } = await runConnector(vantageHubConnector, fixtureContext(config(), hub('0.0.1').fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
   expect((bare.items ?? []).filter((i) => i.status?.startsWith('Done')).map((i) => i.id)).toEqual(['HOME-2', 'HOME-3', 'HOME-4']);
 });

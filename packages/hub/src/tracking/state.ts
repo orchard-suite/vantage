@@ -13,7 +13,7 @@ import type { ActorKind } from './store.ts';
 import { liveAfter, type LiveRun, type RunEvent } from './run-shape.ts';
 import type { Failed } from './failed-shape.ts';
 import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
-import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
+import { spentGo, type AnswerFor, type WaitBy, type Waiter, type WakeAfter, type Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import { goGiven, goKept, type Go, type GoGiven, type GoKept, type GoNews } from './go.ts';
@@ -21,9 +21,9 @@ import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.t
 import type { ItemLink, LinkRel } from './link-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
+import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 export type { Choice, QuestionShape };
-
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -89,6 +89,8 @@ export interface ItemState {
   readonly plan: InPlan | null;
   /** A person's start (VAN-3211 point 12): who gave it, when, and what they said, with what the check keeps as it carries the item; null when nobody started it. */
   readonly go: Go | null;
+  /** A finished plan's review (VAN-3211): open until its owner finishes or skips it; null for one that asks for none. */
+  readonly review: Review | null;
   /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */
   readonly tags: readonly string[];
   readonly position: number;
@@ -142,10 +144,9 @@ export interface Question extends QuestionShape {
   readonly heard?: StepHeard;
 }
 
-/** Who answers for an item: a person by id, or a team by id. */
-
 /** Why, when, and by whom an item was discarded (VAN-3109), and the item id that replaced it when one was named. */
 export interface Discarded { readonly at: string; readonly by: string; readonly note: string; readonly to?: string }
+/** Who answers for an item: a person by id, or a team by id. */
 export interface Owner {
   readonly kind: 'user' | 'team';
   readonly id: string;
@@ -257,7 +258,7 @@ export type EventData =
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
-  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
+  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The pictures it holds, each a file on the item (VAN-3065). */ readonly files?: readonly { readonly id: string; readonly name: string }[]; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** The person whose answer starts the item when no session that asked resumes it (answer-go.ts). */ readonly go?: string; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
   /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
   | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string; /** The card is a card of steps: each open step is explained, or taken back. It keeps how many steps the hub's look at the press found done, and the steps left for Sprout when another writer has the rest. */ readonly steps?: { readonly found: number; readonly sprout?: readonly string[] } }
   | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent'; /** On a step, from Sprout: it may not be needed, and only the side that asked takes it back. */ readonly doubt?: true }
@@ -275,6 +276,8 @@ export type EventData =
   | { readonly type: 'told'; /** What moved on an item that has a go and why, its log line (VAN-5041 point 16); `quiet` when no conversation was told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: GoNews; readonly quiet?: true; /** The items this pass started or started again, by id. */ readonly started?: readonly string[]; /** The items a start failed on, by id, each with why: each waits for its person to start it again. */ readonly failed?: Readonly<Record<string, string>>; /** Kept from before the go: a person's press on Start again, by id. */ readonly again?: readonly string[] }
   /** A person's start, its taking back, and what the check keeps on it as it carries the item (VAN-3211 point 12). */
   | ({ readonly type: 'go' } & GoGiven) | { readonly type: 'go-off'; readonly note: string } | ({ readonly type: 'go-kept' } & GoKept)
+  /** A finished plan's review opened, or its owner ended it (VAN-3211). */
+  | ({ readonly type: 'review' } & ReviewEvent)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */
@@ -330,8 +333,6 @@ function movedGrade(d: Extract<EventData, { type: 'moved' }>, by: ItemEvent['by'
   return d.grade ?? (by === 'system' && !d.submits ? 'proven' : 'attested');
 }
 
-
-
 /** A question without what was said of it: a new round of Explain starts clean. */
 function unsaid(q: Question): Question {
   if (!q.said) return q;
@@ -340,7 +341,6 @@ function unsaid(q: Question): Question {
 }
 
 /** Folds one event into the state before it; `undefined` before the first event. */
-
 export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string): ItemState {
   const d = e.data;
   if (d.type === 'created') {
@@ -379,6 +379,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       rank: null,
       plan: null,
       go: null,
+      review: null,
       tags: [],
       labels: d.labels,
       revision: d.revision,
@@ -422,7 +423,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       // A closed item asks nobody anything (VAN-3137): its open questions close with it.
-      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, review: d.class === 'done' ? before.review : null, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -498,7 +499,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'answered': {
       // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
       const q = before.questions.find((x) => x.id === d.asked);
-      const answer = q && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at } : before.answer;
+      const answer = q && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at, ...(d.go ?? before.answer?.go ? { go: d.go ?? before.answer!.go! } : {}) } : before.answer;
       // The side that asked ended its own step from the session at work: nobody waits on it any more.
       return { ...s, questions: before.questions.filter((x) => x.id !== d.asked), answer, ...(d.via === 'agent' && before.claim ? { waiter: null } : {}) };
     }
@@ -542,12 +543,14 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, plan: d.plan };
     case 'go': {
       const { type: _t, ...given } = d;
-      return { ...s, go: goGiven(given, e.at, e.position) };
+      return { ...s, go: goGiven(given, e.at, e.position), answer: spentGo(before.answer) };
     }
     case 'go-off':
       return { ...s, go: null };
     case 'go-kept':
       return before.go ? { ...s, go: goKept(before.go, d) } : s;
+    case 'review':
+      return { ...s, review: reviewAfter(before.review, d, e.at) };
     case 'tagged':
       return { ...s, tags: d.tags };
     case 'linked': {
@@ -581,12 +584,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against':
-    case 'switched':
-    case 'tracked':
-    case 'timed':
-    case 'checkpoint':
-    case 'masked':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked':
       return s;
   }
 }

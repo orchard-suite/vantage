@@ -1,7 +1,6 @@
 /** The Floor's pages (floor-routes.ts): the Floor, the agents list, an agent's page, a run, and the delegation editor. */
 export const AGENTS_CSS = `
 .fl-page{display:flex;flex-direction:column;gap:20px;min-width:0}
-.fl-floor{gap:0}
 .bt-today{flex:none;height:auto}
 .bt-today .fl-body,.bt-today .dy-box,.bt-today .dy{flex:none}
 .bt-today .fl-bar{padding:6px 16px}
@@ -118,10 +117,6 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .dy-empty{position:sticky;left:0;width:100cqi;margin:0;padding:28px 20px;color:var(--muted)}
 @container (max-width:700px){.dy,.dy.ahead{--name:150px}.dy-name,.dy-tr{min-height:44px}.dy-acts .btn.sm{min-width:44px;height:44px;justify-content:center}.dy-al,.dy-ab,.dy-corner span{display:none}.dy-more,.dy-ask{padding:8px 12px}.dy-fold{min-height:44px;margin:-14px 0 -6px}.dy-name .key,.dy-st{display:none}.dy-name{padding-left:12px}.dy-steer{padding:8px 12px}}
 @container main (max-width:900px){.fl-line{white-space:normal;font-size:var(--fs-xl)}.fl-tools{margin-left:0}.fl-bar{padding:12px}}
-.fl-filters{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
-.fl-fl{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%}
-.fl-fl>span{color:var(--muted);font-size:var(--fs-s)}
-.fl-fl .vt-seg{overflow-x:auto}
 .fl-h{margin:0;font-size:var(--fs-m);font-weight:var(--w-strong);color:var(--ink);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .fl-h>span{font-weight:400;color:var(--muted);font-size:var(--fs-s)}
 .fl-note{margin:0;color:var(--muted);font-size:var(--fs-s);max-width:80ch}
@@ -134,11 +129,7 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .ag-table th,.rn-items th{padding:10px 14px;text-align:left;font-weight:var(--w-medium);color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
 .ag-table td,.rn-items td{padding:10px 14px;border-top:1px solid var(--line);vertical-align:middle}
 .ag-table tr:first-child td,.rn-items tr:first-child td{border-top:0}
-.ag-who{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;min-width:0}
-.ag-who>span:not(.ag-face){display:flex;flex-direction:column;min-width:0}
-.ag-who b{font-weight:var(--w-medium);white-space:nowrap}
-.ag-who small{color:var(--muted);font-size:var(--fs-xs)}
-.ag-who:hover b{text-decoration:underline;text-underline-offset:2px}
+.ag-end{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .ag-st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink2);font-size:var(--fs-s)}
 .ag-dot{width:8px;height:8px;border-radius:var(--r-pill);flex:none;background:var(--faint)}
 .ag-dot.working{background:var(--ok-ink)}
@@ -232,5 +223,5 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 @container main (max-width:980px){.ag-cols,.dg-cols{grid-template-columns:minmax(0,1fr)}.dg-side{position:static}}
 @container main (max-width:720px){.fl-frow{grid-template-columns:minmax(0,1fr) auto}.fl-fwho{grid-column:1/-1}.fl-fw{grid-column:1}.ag-run{grid-template-columns:minmax(0,1fr) auto auto}.ag-run-st{grid-column:1/-1}.ag-run-on{grid-column:1/-1}
 .ag-table thead{display:none}.ag-table,.ag-table tbody,.ag-table tr,.ag-table td{display:block}.ag-table tr{padding:10px 14px;border-top:1px solid var(--line)}.ag-table tr:first-child{border-top:0}.ag-table td{padding:3px 0;border:0}.ag-table td[data-label]{display:flex;gap:10px;align-items:center}.ag-table td[data-label]::before{content:attr(data-label);color:var(--muted);min-width:84px}}
-@media (max-width:640px){.fl-fl{flex-direction:column;align-items:stretch;width:100%}.fl-filters{flex-direction:column;align-items:stretch}.dg-act .vt-seg{width:100%}}
+@media (max-width:640px){.dg-act .vt-seg{width:100%}}
 `;

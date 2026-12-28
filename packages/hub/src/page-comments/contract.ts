@@ -44,7 +44,27 @@ export interface SlideAnchor {
   readonly words: string;
 }
 
-export type PartAnchor = PassageAnchor | BoxAnchor | LineAnchor | SlideAnchor;
+/** A picture on a finished sprint's review (VAN-3211), or a part of it, as fractions: the item and file that hold it, and the screen it is of. */
+export interface PictureAnchor {
+  readonly kind: 'picture';
+  readonly item: string;
+  readonly file: string;
+  readonly screen: string;
+  readonly region?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | undefined;
+  /** The mismatch it asks to have fixed, by the check's id for it. */
+  readonly finding?: string | undefined;
+}
+
+/** A finished epic on a sprint's review, or work that is part of none. */
+export interface EpicAnchor {
+  readonly kind: 'epic';
+  readonly key: string;
+  readonly title: string;
+  /** It is work that is part of no epic. */
+  readonly alone?: true | undefined;
+}
+
+export type PartAnchor = PassageAnchor | BoxAnchor | LineAnchor | SlideAnchor | PictureAnchor | EpicAnchor;
 
 /** A picture on a comment, kept in the person's own store by its bytes' hash. */
 export interface CommentPicture {
@@ -86,7 +106,8 @@ export interface SentBatch {
   readonly page: string;
   readonly title: string;
   readonly note?: string;
-  readonly conversationId: string;
+  /** The conversation that took it; none for a review's, whose comments each became work. */
+  readonly conversationId?: string;
   readonly sentAt: string;
   readonly comments: readonly SentComment[];
 }
@@ -121,5 +142,7 @@ export function anchorLabel(a: PartAnchor): string {
   if (a.kind === 'passage') return a.text;
   if (a.kind === 'box') return a.names.join(', ') || a.ids.join(', ');
   if (a.kind === 'line') return `The line from ${a.from} to ${a.to}${a.label ? `: ${a.label}` : ''}`;
+  if (a.kind === 'picture') return a.region ? `${a.screen}, a part of the picture` : a.screen;
+  if (a.kind === 'epic') return a.alone ? a.title : `Epic: ${a.title}`;
   return `Slide ${a.slide + 1}${a.words ? `: ${a.words}` : ''}`;
 }

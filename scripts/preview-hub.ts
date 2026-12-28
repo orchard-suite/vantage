@@ -35,6 +35,7 @@ import { seedStops } from './preview-seed-stops.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
+import { seedWakes } from './preview-seed-wakes.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
@@ -314,6 +315,12 @@ async function seed(t: TestApp): Promise<void> {
   await seedJournal(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
+  // Her chief of staff's talk of the day before: what the hub woke it with, one question she answered among them.
+  const sizes = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The beta group sees sizes in its own units', owner: ada.email, labels: { size: 'S' } })) as { key: string; title: string };
+  await call(t, comets('run-sizes'), 'POST', `/items/${sizes.key}/move`, { ask: '**Which units do the winter boxes use?** The size page can show one of the two.', header: 'Which units?', why: 'The page is built, and only the units are open.', asks: 'choice', choices: [{ label: 'Centimeters', line: 'The page shows centimeters.', pick: true, because: 'Every supplier sends them.' }, { label: 'Inches', line: 'The page shows inches.' }] });
+  await call(t, ada.headers, 'POST', `/items/${sizes.key}/answer`, { option: 'Centimeters' });
+  const named = (i: number) => ({ key: keys[i]!, title: TITLES[i]! });
+  await seedWakes(t, { orgId: DEFAULT_ORG, userId: ada.id }, { shipped: [named(27), named(28)], stopped: named(3), yours: named(20), answered: { key: sizes.key, title: 'The beta group sees sizes in its own units' }, buried: named(24), open: { key: drafted.key, title: 'Draft a reply to the newest message in the inbox' }, step: named(4) });
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
@@ -366,11 +373,13 @@ async function seed(t: TestApp): Promise<void> {
   await t.ctx.db.query("update item_rows set created_at = now() - make_interval(mins => 5 + (abs(hashtext(id || 'busy')) % 400)) where class = 'not-started' and abs(hashtext(id || 'busy')) % 3 = 0");
   await t.ctx.db.query('update item_rows set state_since = greatest(state_since, created_at)');
   // Filed by several people, one of them often, so the day sentences and Filed by read as a real team's do.
-  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(id || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null", [sam.id, bob.id, dee.id]);
+  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(id || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
   await t.ctx.db.query("update item_rows set updated_at = greatest(created_at, state_since, now() - make_interval(days => (abs(hashtext(id || 'touched')) % 6)))");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await seedSessions(t, (h, m, path, b) => call(t, h, m, path, b), { beacon: vantage, closer: await agentFor(t, ada.id, 'close-shipped', 'runtime') }, keys, 'ins_close');
+  // No autovacuum runs in this database, so the planner is told once what the seed wrote: without it the analytics pass runs for many minutes.
+  await t.ctx.db.query('analyze');
   await createWorker(t.ctx).drain();
   // After the worker gave Ada's space its task list: her review round asks her, with a pack drafted from the record.
   await seedPack(t, ada.principal, goalKeys);
