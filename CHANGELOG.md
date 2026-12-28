@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.22.0](https://github.com/orchard-suite/vantage/compare/v11.21.0...v11.22.0) (2026-12-28)
+
+### Features
+
+* **vantage:** the chief's news, one line each ([469210e](https://github.com/orchard-suite/vantage/commit/469210ec41a63c7fdea9a1ef2732e81e4deeaa38))
+
 ## [11.21.0](https://github.com/orchard-suite/vantage/compare/v11.20.0...v11.21.0) (2026-12-28)
 
 ### Features
