@@ -112,7 +112,7 @@ function RowStart({ r }: { readonly r: NonNullable<CardRow['start']> }) {
     <span className="nw-go">
       <button type="button" className={r.tone === 'primary' && !go.open ? 'btn primary' : 'btn sm'} aria-expanded={go.open} disabled={go.busy || w.busy} onClick={() => void go.press()}>
         {go.open ? null : <Icon name="play" size={14} />}
-        {go.open ? 'Cancel' : `Start ${r.key}`}
+        {go.open ? 'Cancel' : `${r.asks ? 'Ask to start' : 'Start'} ${r.key}`}
       </button>
       <WriteError text={go.error ?? w.error} />
       {go.ask}

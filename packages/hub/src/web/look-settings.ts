@@ -130,6 +130,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-make{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:0 16px 14px}
 .st-make .field{min-width:0}
+.st-make>.st-note{grid-column:1/-1;order:1}
 .st-write{display:grid;gap:8px;padding:0 16px 14px}
 .st-write .field{width:100%;min-height:132px;resize:vertical;line-height:1.5}
 .st-write .foot{display:flex;align-items:center;gap:10px}

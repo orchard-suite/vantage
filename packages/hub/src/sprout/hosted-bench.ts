@@ -182,7 +182,8 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
   const lines: TestLine[] = [];
   /** Starts a host on the machine and holds its line to the hub, as the machine's listener does; or, for `SHARED`, the shared host, as Graft does. */
   const connect = (as: Headers | typeof SHARED, o: Partial<ReferenceOptions> = {}, machine = MACHINE): TestLine => {
-    const host = new ReferenceHost({ person: as === SHARED ? '' : as['x-forwarded-user']!, laterMs: 40, ...o });
+    // A long answer writes slowly, so a turn is still under way for whatever a test does to it next.
+    const host = new ReferenceHost({ person: as === SHARED ? '' : as['x-forwarded-user']!, laterMs: 40, pieceMs: 100, ...o });
     const k: Line = as === SHARED ? sharedLine(orgId) : key(as, machine);
     const post = (lines: string[]): Promise<Answer> => (as === SHARED ? call(runtime!, '/api/v1/shared-host/frames', 'POST', { lines }) : call(as, `/api/v1/hosts/${machine}/frames`, 'POST', { lines }));
     const down: Command[] = [];

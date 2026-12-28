@@ -36,7 +36,8 @@ const FREE: FindQuery = {
 async function freeOf(ctx: AppContext, p: Principal, reach: Reach, spaces: readonly string[], query: string): Promise<FindQuery> {
   const { find: q } = await compileQuery(ctx, p, reach, query);
   const { sort, limit: _limit, offset: _offset, countBy: _count, after: _after, ...rest } = q;
-  return { ...FREE, workspaces: [...spaces], not: [...FREE.not!, { not: [rest] }], ...(sort ? { sort } : {}) };
+  // Only where the reader edits: a plan takes no work its reader may not put there.
+  return { ...FREE, workspaces: spaces.filter((id) => reach.roles.get(id) === 'author'), not: [...FREE.not!, { not: [rest] }], ...(sort ? { sort } : {}) };
 }
 
 const batchSize = (query: string): number => Math.min(orderIn(query).limit ?? MOST_PLANNED, MOST_PLANNED);

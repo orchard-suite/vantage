@@ -167,6 +167,8 @@ async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outc
   const s = f.item;
   const q = s.questions.at(-1);
   if (!q) return undefined;
+  // A yes starts the work, and Not now takes the start back (tracking/start-asks.ts).
+  if (q.gate) return { reach: 'queue', before: `Yes starts ${q.gate.items.length === 1 ? s.key : `${s.key} and ${q.gate.items.length - 1} more`} in your name. A builder takes ${q.gate.items.length === 1 ? 'it' : 'each'} as soon as one is free.`, after: `Answered. If you said yes, a builder takes ${q.gate.items.length === 1 ? s.key : 'each'} as soon as one is free.` };
   const carried = !!s.go && !s.go.walkIn && !s.go.paused;
   const starts = carried || (await answerStarts(ctx.dbRead, f, s, q, { ...f.caller, orgId: s.orgId }));
   const left = s.questions.length - 1;

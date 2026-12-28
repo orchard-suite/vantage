@@ -27,6 +27,7 @@ import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
+import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
 import { answerStarts } from './answer-starts.ts';
 import { landPictures, withPictures } from './answer-pictures.ts';
@@ -355,7 +356,8 @@ export const asks = (q: Pick<Question, 'to'>, who: { readonly userId: string; re
 /** The open question that asks this person, newest first; any open one when none asks them by name. */
 export function questionFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): Question | undefined {
   const open = [...s.questions].reverse();
-  return open.find((q) => asks(q, who)) ?? open[0];
+  // The yes a start waits on is asked only of whoever may give it (VAN-2045): anyone else reads that it waits.
+  return open.find((q) => asks(q, who)) ?? open.find((q) => !q.gate);
 }
 
 const isLabels = (s: QuestionShape | readonly string[]): s is readonly string[] => Array.isArray(s);
@@ -483,7 +485,9 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
     if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
-    if (!mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
+    // The yes a start waits on is only for whoever may start builders in the space (VAN-2045), and starts each item it covers with the answer.
+    const gate = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : undefined;
+    if (!gate && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
     // Every step offers Not needed (VAN-3188 point 6), one asked before it did too.
     const labels = [...new Set([...cardOf(q).choices.map((c) => c.label), ...(q.step ? [STEP_NOT_NEEDED] : [])])];
     // Values sent are the yes of a question that asks for them: its one send choice, picked or not.
@@ -491,6 +495,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     if (sentValues && !send) throw badRequest(`${s.key}'s question asks for no values; answer it with a choice or in words`);
     const chose = sentValues && send && !picked.length ? [send] : picked;
     if (chose.some((o) => !labels.includes(o))) throw badRequest(`${s.key}'s question offers ${labels.length ? labels.join(', ') : 'no choices to pick; answer it in words'}`);
+    await mayTryAgain(tx, p, s, q, chose[0]);
     if (chose.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);
     let values: Record<string, string> | undefined;
     if (send && chose[0] === send) {
@@ -501,8 +506,9 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const chosen = chose.length ? (q.multi ? { picks: chose } : { answer: chose[0]! }) : {};
     // A press says the act is done, never that it worked (VAN-3188): the side that asked hears what to run now. A secret is seen as it is stored.
     const verify = q.step && chose[0] === STEP_DONE && q.needs !== 'secret' ? { verify: q.verify ?? VERIFY_ANYWAY } : {};
-    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}), ...((await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
+    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}), ...(!gate && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
+    if (gate) return { events: [...(await landPictures(tx, s.id, kept)).map((d) => ({ id: s.id, data: d })), { id: s.id, data }, ...gate.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${gate.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
     const events: EventData[] = [...(await landPictures(tx, s.id, kept)), data, ...(owner ? [{ type: 'assigned' as const, owner }] : [])];
     return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}${kept.length ? ` with ${kept.length === 1 ? 'a picture' : `${kept.length} pictures`}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -537,6 +543,7 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
     if (titled.length > 1) throw new HttpError(409, `${s.key} has ${titled.length} open questions titled "${want}"; name one by its id.${open}`);
     const q = want ? (s.questions.find((x) => x.id === want) ?? titled[0]) : mine[0];
     if (!q) throw new HttpError(409, want ? `${s.key} has no open question "${want}".${open}` : `${s.key} has no open question your side asked`);
+    if (q.gate) throw new HttpError(409, `${s.key} asks for the yes its start waits on; stop the start to take the question back`);
     if (!askingSide(q, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked withdraws it, and only the person it asks answers it`);
     if (input.done) {
       // The side that asked tried what the step was for, and it works (VAN-3188): the step is found done, in the words of what it saw.

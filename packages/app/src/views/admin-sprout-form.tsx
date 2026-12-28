@@ -77,8 +77,8 @@ export function SettingsForm({ f }: { readonly f: SproutForm }) {
   const [keep, setKeep] = useState(f.keepDays === null ? '' : String(f.keepDays));
   const [turnUsd, setTurnUsd] = useState(String(f.turns.usd));
   const [turnSteps, setTurnSteps] = useState(String(f.turns.steps));
-  const [backUsd, setBackUsd] = useState(String(f.turns.backgroundUsd));
-  const [backSteps, setBackSteps] = useState(String(f.turns.backgroundSteps));
+  const [bigUsd, setBigUsd] = useState(String(f.turns.bigJobUsd));
+  const [bigSteps, setBigSteps] = useState(String(f.turns.bigJobSteps));
   const [persona, setPersona] = useState(f.persona);
   const [writers, setWriters] = useState<readonly string[]>(f.skills.workspaces);
   const [chief, setChief] = useState(f.skills.chief);
@@ -93,7 +93,7 @@ export function SettingsForm({ f }: { readonly f: SproutForm }) {
       web: { on: web, allow: lines(allow), block: lines(block) },
       desk_read: { on: desk, usd_max: Number(deskMax) },
       limits: { daily_usd: num(daily), monthly_usd: num(monthly), org_monthly_usd: num(org) },
-      turns: { turn_usd: Number(turnUsd), turn_steps: Number(turnSteps), background_usd: Number(backUsd), background_steps: Number(backSteps) },
+      turns: { turn_usd: Number(turnUsd), turn_steps: Number(turnSteps), big_job_usd: Number(bigUsd), big_job_steps: Number(bigSteps) },
       keep_days: num(keep),
       persona,
       skills: { workspaces: writers, chief },
@@ -131,17 +131,17 @@ export function SettingsForm({ f }: { readonly f: SproutForm }) {
           </Field>
         </div>
         <div className="spf-row">
-          <Field label="One turn may cost, USD" hint="A turn stops at its cap and says so.">
+          <Field label="One turn may cost, USD" hint="Every turn starts here.">
             <input className="field" type="number" min={0.01} step="any" value={turnUsd} onChange={(e) => setTurnUsd(e.target.value)} />
           </Field>
           <Field label="One turn may take, steps">
             <input className="field" type="number" min={1} max={200} step={1} value={turnSteps} onChange={(e) => setTurnSteps(e.target.value)} />
           </Field>
-          <Field label="A background turn may cost, USD">
-            <input className="field" type="number" min={0.01} step="any" value={backUsd} onChange={(e) => setBackUsd(e.target.value)} />
+          <Field label="A big job may cost, USD" hint="A turn that still gets somewhere moves up to this by itself.">
+            <input className="field" type="number" min={0.01} step="any" value={bigUsd} onChange={(e) => setBigUsd(e.target.value)} />
           </Field>
-          <Field label="A background turn may take, steps">
-            <input className="field" type="number" min={1} max={2000} step={1} value={backSteps} onChange={(e) => setBackSteps(e.target.value)} />
+          <Field label="A big job may take, steps">
+            <input className="field" type="number" min={1} max={2000} step={1} value={bigSteps} onChange={(e) => setBigSteps(e.target.value)} />
           </Field>
         </div>
         <Check label="Read each person's Inbox each morning" hint="For those who turn it on. It presses nothing." on={desk} set={setDesk} />

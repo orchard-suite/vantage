@@ -22,6 +22,7 @@ import { scopeArgs, scopeSql, scopeTree } from '../tracking/owner.ts';
 import { needsOf } from '../tracking/plan-fit.ts';
 import { playForward, type AheadTime, type AheadWork } from '../tracking/plan-likely.ts';
 import { usualMinutes } from '../tracking/sizes.ts';
+import { startsAt } from '../tracking/start-asks.ts';
 import { starterNames } from '../tracking/started.ts';
 import { floorReach, type FloorFilter } from './read.ts';
 
@@ -104,7 +105,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
             ${openWaits(vis.sql)} as waits
        from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and exists (select 1 from items g where g.id = i.id and ${GO_OPEN} and (g.key = any($2::text[]) or not ${WALKED_IN}))
-        and (i.key = any($2::text[]) or (not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 and not ${atWork('i')} and not ${DATE_WAIT}))
+        and (i.key = any($2::text[]) or (not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 and i.go ->> 'held' is distinct from 'right' and not ${atWork('i')} and not ${DATE_WAIT}))
       order by max(i.go ->> 'at') over (partition by ${groupOf('i')}) desc, i.plan_rank collate "C" nulls last, i.go ->> 'at' desc, i.key`,
     params,
   );
@@ -123,7 +124,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
   });
   const times = playForward(work, limits);
   const byKey = new Map(queue.map((r) => [r.key, r]));
-  const names = await starterNames(ctx, p.orgId);
+  const [names, may] = await Promise.all([starterNames(ctx, p.orgId), startsAt(ctx, p)]);
   const items = queue
     .filter((r) => r.shown && !r.busy)
     .flatMap((r): NextItem[] => {
@@ -143,7 +144,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
           ...(t.start !== undefined ? { start: now + t.start * 60_000 } : {}),
           ...(after ? { after } : {}),
           waits: r.past ? [] : r.waits.flatMap((w) => (w.seen ? [w.name] : [])),
-          starts: handsOut(p, reach.roles.get(r.workspace_id), r.root),
+          starts: handsOut(p, reach.roles.get(r.workspace_id), r.root) && may(r.workspace_id),
         },
       ];
     })

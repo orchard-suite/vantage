@@ -228,6 +228,19 @@ describe('the chat page', () => {
     expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
   });
 
+  test('a turn that turns out to be a big job says so over the box while it works, with a Stop', async () => {
+    const { f, h } = mount({ id: 'c1' });
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'state', state: 'working' }, { kind: 'turn.grew', turn: 't1', usd: 20, steps: 400, costUsd: 4.1 }]));
+    await nextFrame();
+    expect(page().getByText('It has passed $4.10, and it may spend up to $20.00.')).not.toBeNull();
+    fireEvent.click(page().getByRole('button', { name: 'Stop' }));
+    await nextFrame();
+    expect(h.calls).toEqual(['stop c1']);
+    f.last().sends(...events([{ kind: 'turn.ended', turn: 't1', outcome: 'stopped', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 5, ms: 1 }, { kind: 'state', state: 'done' }], 5));
+    await nextFrame();
+    expect(page().queryByText('This is a bigger job. Sprout is still working.')).toBeNull();
+  });
+
   test('a turn a limit cut short holds a card over the box through what comes after it, whose Resume names that turn', async () => {
     const { f, h } = mount({ id: 'c1' });
     const ended = { kind: 'turn.ended', outcome: 'done', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 5, ms: 1 } as const;

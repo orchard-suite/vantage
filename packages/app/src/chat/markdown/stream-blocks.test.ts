@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/markdownStreamBlocks.test.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code apps/web/src/components/chat/markdownStreamBlocks.test.ts@618ec8a30f3316cd80d38c6ba1dd460694a93f22
 import { toHtml } from "hast-util-to-html";
 import { describe, expect, it } from "bun:test";
 
@@ -27,6 +27,10 @@ describe("splitMarkdownBlocks", () => {
     "intro\n\n★ Insight ─────\nfirst\n\n```\n─────\n```\n\n- point\n─────\n\nafter\n\n`★ Insight ─────`\nsecond\n`─────`\n\nend",
     "\\[\nx\n\ny\n\\]",
     "> quote\n★ Insight ───\n\n  ★ Insight ───\n───\n\noutside",
+    "Note: <details><summary>More</summary>\n\nBody</details>",
+    "See <DIV\nclass=x>\n\ninside",
+    "Look at `foo\nbar` <details><summary>More</summary> `baz`\n\nHidden body</details>",
+    "a ` b\nUse `<details>` x\n\nbody</details>",
   ])("renders each block as the whole text renders it, at every streamed prefix: %j", (text) => {
     for (let end = 0; end <= text.length; end++) {
       const source = text.slice(0, end);

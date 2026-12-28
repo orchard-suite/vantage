@@ -26,6 +26,7 @@ const VERBS: Readonly<Record<string, string>> = {
   'workspace.purge': 'purged',
   'workspace.members': 'changed the members of',
   'workspace.owner': 'changed the owner of',
+  'workspace.starters': 'changed who may start builders in',
   'workspace.place': 'moved',
   'workspace.import': 'imported into',
   'workspace.export': 'exported',

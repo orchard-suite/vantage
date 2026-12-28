@@ -67,6 +67,8 @@ const customers = world(async (t) => {
   for (const yaml of [WORK, FIXES, NOTES]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   for (const [n, who] of [bob, vera, cy].entries()) await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, 'author', 'user', $4)", [`g${n}`, ada.principal.orgId, wsId, who.principal.userId]);
+  // Bob may start builders here; cy writes the space and may not.
+  await t.ctx.db.query("update grants set starts = true where id = 'g0'");
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('customers', undefined, 'ada@example.com')]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'customers');
   // Each template's agent signs in with an automation token of its own, pinned to the workspace it is offered in.
@@ -98,7 +100,7 @@ async function shared(s: Awaited<ReturnType<typeof seeded>>): Promise<void> {
 const keyOf = async (s: Awaited<ReturnType<typeof seeded>>, title: string) => (await s.t.ctx.db.query<{ key: string }>('select key from item_rows where title = $1', [title]))[0]!.key;
 
 describe('agent templates on an item', () => {
-  test('an item lists every template its reader may use, with its kind\'s default, for its owner alone', async () => {
+  test('an item lists every template its reader may use, with its kind\'s default, and whose yes a start waits for', async () => {
     const s = await seeded();
     await shared(s);
     const brief = await keyOf(s, 'A brief for Example Ltd');
@@ -115,8 +117,9 @@ describe('agent templates on an item', () => {
     const api = (await (await s.t.app.request(`/api/v1/items/${brief}/templates`, { headers: s.browser('bob@example.com') })).json()) as { picks: { template?: string }[]; default?: { template?: string } };
     expect(api.picks.map((x) => x.template)).toEqual(['brief-writer', 'code-fixer']);
     expect(api.default?.template).toBe('brief-writer');
-    // A reader who does not own it starts nothing.
-    expect(await itemPart(s.t.ctx, s.cy.principal, brief, 'templates')).toContain(`only ${brief}'s owner starts it`);
+    expect(part).not.toContain('waits for a yes');
+    // An author who may not start builders there reads whom their start asks (VAN-2045).
+    expect(await itemPart(s.t.ctx, s.cy.principal, brief, 'templates')).toContain('a start of yours waits for a yes from ada@example.com');
   });
 
   test('an item whose kind names no template runs on the estate\'s template for a conversation, never on the first one listed', async () => {
@@ -188,8 +191,9 @@ describe('agent templates on an item', () => {
     const brief = await keyOf('A brief for Example Ltd');
     const again = (await (await start('bob@example.com', brief)).json()) as { conversation: { id: string }; started: boolean };
     expect(again).toMatchObject({ started: false, conversation: { id: ran['brief-writer'] } });
-    // A template held from its person is no place to run, and only the owner starts an item.
+    // A template held from its person is no place to run, and an author who may not start builders opens no run.
     expect((await start('bob@example.com', await keyOf('Fix the order form'), { template: 'new-writer' })).status).toBe(200);
-    expect((await start('bob@example.com', await keyOf('A brief for Acme'))).status).toBe(403);
+    expect(await (await start('cy@example.com', await keyOf('A brief for Acme'))).json()).toMatchObject({ started: false, asked: 'ada@example.com or bob@example.com' });
+    expect(await s.t.ctx.db.query('select 1 from sprout_conversations where user_id = $1', [s.cy.principal.userId])).toEqual([]);
   });
 });

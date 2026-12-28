@@ -1,9 +1,9 @@
 {
   "kernel": {
-    "member": "ec7632f067fccaf2",
-    "admin": "0f3b54029e9968d1",
-    "web": "748e7006019ba990",
-    "chief": "389137d7de522cb7"
+    "member": "edc48d762bf18c79",
+    "admin": "e4223f427a025c9b",
+    "web": "0ec5f39986572870",
+    "chief": "06104a9fad43209a"
   },
   "web": [
     "WebSearch",
@@ -73,7 +73,7 @@
     "vantage_validate": "71d1502c2dd5d631",
     "vantage_work_import": "5170e8f8a0a48f9e",
     "vantage_workspace_icons": "1cf09bf9b18a4766",
-    "vantage_workspaces": "6a6576acf8e722be",
+    "vantage_workspaces": "c5a6e4bd6f7ae6d6",
     "vantage_write": "e2f199afd0b4d77e",
     "write_journal": "74465c9f4b374627",
     "write_page": "38d933b8d5a73cfe"

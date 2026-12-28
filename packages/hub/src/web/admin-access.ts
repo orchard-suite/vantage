@@ -41,13 +41,13 @@ export interface AdminAccessModel {
     readonly name: string;
     readonly note: string;
     readonly viewAs: boolean;
-    readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly role: string; readonly via: string }[];
+    readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly role: string; readonly via: string; readonly starts: boolean }[];
     readonly rules: readonly { readonly slug: string; readonly name: string; readonly what: string }[];
     readonly held: readonly string[];
   };
   readonly people: readonly AccessPerson[];
   readonly teams: readonly { readonly name: string; readonly slug: string; readonly from: string; readonly members: string; readonly workspaces: number }[];
-  readonly grants: readonly { readonly slug: string; readonly name: string; readonly role: 'viewer' | 'author'; readonly who: string }[];
+  readonly grants: readonly { readonly slug: string; readonly name: string; readonly role: 'viewer' | 'author'; readonly who: string; readonly starts: boolean }[];
   readonly tokens: readonly TokenLine[];
   readonly delegations: readonly DelegationRow[];
   readonly deputies: readonly DeputyRow[];
@@ -73,7 +73,7 @@ function reachModel(r: Reach, me: string): NonNullable<AdminAccessModel['reach']
     name: r.person.name,
     note: r.person.system === 'platform' ? 'A Platform admin. They can open every space and approve for an owner. Below is what they can reach as themselves.' : 'What they can reach today.',
     viewAs: r.person.id !== me,
-    workspaces: r.workspaces.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.via })),
+    workspaces: r.workspaces.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.via, starts: w.starts })),
     rules: r.rules.map((x) => ({ slug: x.workspace.slug, name: x.workspace.name, what: x.plain && x.lines ? 'Every record' : x.plain ? 'Records that set no line' : 'Records that set a line' })),
     held: [
       ...r.delegations.map((d) => `delegations/${d.number}: ${d.agent} for ${nameOf(d.forPerson)} over ${d.over}, until ${d.ends}`),
@@ -90,7 +90,7 @@ export function adminAccessModel(a: Access, reach: Reach | undefined, me: string
     ...(reach ? { reach: reachModel(reach, me) } : {}),
     people: a.people.map((p) => ({ id: p.id, name: p.name, label: p.label, pills: personPills(p), teams: p.teams.join(', '), viewAs: !p.disabled && p.id !== me })),
     teams: a.teams.map((t) => ({ name: t.name, slug: t.slug, from: t.group ? `identity group ${t.group}` : 'kept in Vantage', members: t.members.join(', ') || 'Nobody', workspaces: t.workspaces })),
-    grants: a.grants.map((g) => ({ slug: g.workspace, name: g.workspaceName, role: g.role, who: g.who })),
+    grants: a.grants.map((g) => ({ slug: g.workspace, name: g.workspaceName, role: g.role, who: g.who, starts: g.starts })),
     tokens: a.tokens.map(tokenLine),
     delegations: a.delegations,
     deputies: a.deputies,

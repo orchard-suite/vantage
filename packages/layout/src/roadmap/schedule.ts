@@ -45,12 +45,14 @@ export interface ScheduleLive {
 /**
  * Where a start stands before its builder takes the item: opening on its
  * machine, in line behind a full limit, waiting for its machine to wake,
- * or failed, with why. It is gone once a builder holds the item.
+ * asked for by someone who may not start builders there and so waiting for
+ * a yes, or failed, with why. It is gone once a builder holds the item.
  */
 export type Starting =
   | { readonly step: 'opening'; /** The machine it opens on, once one is known. */ readonly on?: string; /** Why its builder's last turn stopped, in a sentence, when it starts again. */ readonly again?: string }
   | { readonly step: 'line'; /** The limit that is full: builders at once, or spend. */ readonly why: 'builders' | 'spend'; /** Its place in that line, from 1. */ readonly place: number }
   | { readonly step: 'locked' }
+  | { readonly step: 'asked'; /** Whoever may say yes, by name: "Ada", or "Ada or 2 others". */ readonly who: string }
   | { readonly step: 'asleep'; readonly on: string }
   | { readonly step: 'failed'; readonly why: string };
 
@@ -61,6 +63,7 @@ export function startingWords(s: Starting): string {
   if (s.step === 'opening') return `${s.again ? 'Restarting' : 'Starting'}${s.on ? ` on ${s.on}` : ''}${s.again ? `. ${s.again.replace(/[.\s]+$/, '')}` : ''}`;
   if (s.step === 'asleep') return `Starts when ${s.on} is awake`;
   if (s.step === 'locked') return 'Starts when its check ends';
+  if (s.step === 'asked') return `Waits for a yes from ${s.who}`;
   if (s.step === 'failed') return `Could not start: ${s.why}`;
   return `Starts when ${s.why === 'spend' ? 'spend allows' : 'a builder is free'}, ${PLACES[s.place - 1] ?? `number ${s.place}`} in line`;
 }
@@ -244,6 +247,8 @@ export interface ScheduleProgram {
   readonly more: number;
   /** Whether the reader may steer it: place, move an item, and hand a line out. */
   readonly steer: boolean;
+  /** The reader steers it and may not start builders in it: whose yes a start waits for. */
+  readonly asks?: string;
 }
 
 /** What the reader does on one gate. */

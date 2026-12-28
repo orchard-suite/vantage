@@ -50,7 +50,7 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
           <SnoozeChoices items={[m.key]} choices={m.snooze.choices} onDone={shut} />
         ) : (
           <>
-            {c.menuStart && !m.locked && (m.builds || m.start?.default) ? item('Start', starts.menu, 'Start it: it says what to know first, and you decide') : null}
+            {c.menuStart && !m.locked && (m.builds || m.start?.default) ? item(m.ahead?.ask ? 'Ask to start' : 'Start', starts.menu, 'Start it: it says what to know first, and you decide') : null}
             {c.menuPlaces && !m.locked ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
             {(m.ahead?.warnings ?? []).flatMap((x) => x.fixes.flatMap((f) => (f.call ? [item(f.label, () => void w.run(f.call!.method, f.call!.url, f.call!.body), 'It runs in the same plan, before this one')] : [])))}
             {m.locked ? null : c.menu.map(move)}

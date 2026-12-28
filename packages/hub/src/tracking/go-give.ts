@@ -8,9 +8,11 @@
  */
 import type { Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
+import { startReach, whoStarts, noStart } from '../starters.ts';
 import { inPersonsConversation } from './filing.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
+import { dropGate } from './start-asks.ts';
 import { append, HUB, stateById, type Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
 import type { GoGiven, GoKept } from './go.ts';
@@ -20,7 +22,9 @@ export const AGENT_GIVES_NO_GO = 'only a person starts work (VAN-3211): a person
 
 /** Appends one event of a go to an item, as the actor, and answers its state after; none when the item is gone. */
 async function write(tx: Db, orgId: string, itemId: string, data: EventData, actor: Actor, answer: (s: ItemState) => string): Promise<ItemState | undefined> {
-  const s = await stateById(tx, itemId, true);
+  let s = await stateById(tx, itemId, true);
+  // The question for the yes a start waits on goes with that start: the check asks again for whatever still waits.
+  if (s && (data.type === 'go' || data.type === 'go-off')) s = await dropGate(tx, s, data.type === 'go' ? 'It was started anew.' : 'Its start was taken back.');
   const kind = s && (await kindById(tx, s.kindId));
   if (!s || !kind) return undefined;
   const members = await membersOf(tx, orgId, kind.definition);
@@ -31,9 +35,21 @@ async function write(tx: Db, orgId: string, itemId: string, data: EventData, act
  * Gives an item a go, as the actor: a new go, so what the check kept on the
  * last (its tries, a pause, a fuse) is gone. An agent working by itself is
  * refused, unless `walkIn` says its own claim gives it.
+ *
+ * Every start passes here, so here is where the right is asked first
+ * (VAN-2045). Someone who may start builders in the item's space gives
+ * a start. Someone who changes the item, or owns it, and may not gives an
+ * ask: the go stands, and the check holds it for a yes. Someone who only
+ * reads it gives nothing: they are refused, and the hub, giving many as
+ * one person, passes over it.
  */
 export async function giveGo(tx: Db, orgId: string, itemId: string, given: GoGiven, actor: Actor): Promise<ItemState | undefined> {
   if (!given.walkIn && !(await inPersonsConversation(tx, orgId, actor))) throw new HttpError(403, AGENT_GIVES_NO_GO);
+  if (!given.walkIn && !(await startReach(tx, given.by, [itemId])).has(itemId)) {
+    if (actor.kind === 'system') return undefined;
+    const s = await stateById(tx, itemId);
+    throw new HttpError(403, noStart(s?.key ?? 'it', s ? (await whoStarts(tx, [s.workspaceId])).get(s.workspaceId) : undefined));
+  }
   return write(tx, orgId, itemId, { type: 'go', ...given }, actor, (s) => `${s.key}: started${given.words ? `: ${given.words}` : ''}`);
 }
 

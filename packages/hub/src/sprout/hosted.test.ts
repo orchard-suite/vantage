@@ -234,7 +234,6 @@ describe('a conversation on a machine of its person', () => {
     const told = (what: string) => ({ error: `This chat runs on ${MACHINE}, which cannot ${what} yet.` });
     expect((await send({ type: 'model', model: 'harbor-large' })).body).toMatchObject(told('change its model'));
     expect((await send({ type: 'rewind', message: 'msg_1' })).body).toMatchObject(told('go back to an earlier message, or go on with a turn cut short'));
-    expect((await send({ type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } })).body).toMatchObject(told('run a turn in the background'));
     // A press on a card reaches the card: the shared host holds its acts for Send (GRF-2014).
     expect((await send({ type: 'act', act: 'act_1', send: false })).body).toMatchObject({ error: 'that act no longer waits' });
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).body).toMatchObject(told('open a side chat'));
@@ -405,14 +404,17 @@ describe('a machine that sleeps', () => {
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
     await line.drop();
+    // The message may have beaten the machine's first word, which said a wait and its end already.
+    const before = waits(await h.events(c.id)).length;
+    const since = (e: Parameters<typeof waits>[0]): boolean[] => waits(e).slice(before);
     // A conversation with nothing under way waits on no machine.
     const idle = await h.open(ANA);
     await h.t.ctx.db.query("update sprout_hosts set seen_at = now() - interval '2 minutes'");
     expect(await tellAway(h.t.ctx)).toBe(1);
-    expect(waits(await h.events(c.id))).toEqual([true]);
+    expect(since(await h.events(c.id))).toEqual([true]);
     expect(waits(await h.events(idle.id))).toEqual([]);
     line.mend();
-    expect(waits(await h.when(c.id, (x) => waits(x).length === 2))).toEqual([true, false]);
+    expect(since(await h.when(c.id, (x) => since(x).length === 2))).toEqual([true, false]);
     // The turn went on while the line was down, and takes a stop now it is back.
     await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' });
     const e = await h.when(c.id, (x) => h.ended(x).length === 1);

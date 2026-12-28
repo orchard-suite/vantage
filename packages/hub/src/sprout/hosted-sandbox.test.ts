@@ -23,10 +23,10 @@ afterEach(async () => {
 });
 
 const TOKENS = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 };
-const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona'];
+const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona'];
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 
-type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number }; away?: boolean; from?: unknown; template?: string; answer?: unknown } };
+type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number; more?: { usd: number; steps: number } }; from?: unknown; template?: string; answer?: unknown } };
 
 /** A hub whose shared host the test plays by hand, with every ability named. */
 async function sandbox() {
@@ -219,29 +219,25 @@ describe('a conversation on the shared host', () => {
     expect((await act({ type: 'resume', turn: last.turn })).status).toBe(409);
   });
 
-  test('a turn sent to the background runs on its card with its person away, takes no steer, and lets its sandbox go when it ends', async () => {
+  test('a turn carries the bigger budget it may move to, never past what its person has left, says so as it grows, and is held to that one', async () => {
     const s = await sandbox();
     const c = await s.chat(BEN);
-    // The chat offers the card up to what the hub allows.
-    const caps = await hubPolicy({ db: s.h.t.ctx.db, config: s.h.t.ctx.config }, s.h.orgId);
-    expect((await s.h.call(BEN, SPROUT_HOSTS_API)).body['background']).toEqual({ usd: caps.SPROUT_BACKGROUND_USD, steps: caps.SPROUT_BACKGROUND_STEPS });
-    const card = { usd: 0.25, steps: 30 };
-    expect((await s.h.say(BEN, c.id, 'Count the till.', { background: card })).status).toBe(202);
+    const db = s.h.t.ctx.db;
+    const caps = await hubPolicy({ db, config: s.h.t.ctx.config }, s.h.orgId);
+    await db.query("insert into ai_user_limits (org_id, user_id, daily_usd, blocked, updated_by) select org_id, id, 100, false, id from users where email = 'ben@example.com'");
+    await s.h.say(BEN, c.id, 'Count the till.');
     const send = await s.take(c.id, 'start');
-    expect(send.command).toMatchObject({ limits: card, away: true });
+    expect(send.command.limits).toEqual({ usd: caps.SPROUT_TURN_USD, steps: caps.SPROUT_TURN_STEPS, more: { usd: caps.SPROUT_BIG_JOB_USD, steps: caps.SPROUT_BIG_JOB_STEPS } });
+    // What it had left when it was sent is less than a big job may cost: at the end that was its limit.
+    await db.query("update ai_user_limits set daily_usd = 8 where user_id = (select id from users where email = 'ben@example.com')");
     const turn = send.command.turn!;
-    expect((await s.events(c.id)).find((e) => e.kind === 'sent')).toMatchObject({ background: card });
-    // A message sent while it runs waits for the next turn: the person is away from this one.
-    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn, message: send.command.message, model: 'claude-test' }));
-    await s.h.when(c.id, (x) => x.some((y) => y.kind === 'turn.started'));
-    expect((await s.h.say(BEN, c.id, 'And the float.')).status).toBe(202);
-    await s.up(s.event(c.id, 2, { kind: 'text', turn, block: 0, delta: 'Counted.' }), s.ended(c.id, 3, turn, { point: 'p1' }));
-    await s.up(s.ok(await s.next(c.id, 'stop')));
-    expect((await s.waiting(c.id)).some((r) => r.command.do === 'steer')).toBe(false);
-    // Its sandbox went with it: the next message opens the conversation again in its session, as an ordinary turn.
-    const again = await s.take(c.id, 'resume');
-    expect(again.command.away).toBeUndefined();
-    expect(again.command.limits?.steps).toBe(caps.SPROUT_TURN_STEPS);
+    const grew = { kind: 'turn.grew', turn, usd: 8, steps: caps.SPROUT_BIG_JOB_STEPS, costUsd: 4.1 } as const;
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn, message: send.command.message, model: 'claude-test' }), s.event(c.id, 2, { ...grew, why: 'cost' }), s.ended(c.id, 3, turn, { outcome: 'stopped', limit: 'cost', resumable: true }));
+    const e = await s.h.when(c.id, (x) => x.some((y) => y.kind === 'turn.ended'));
+    expect(e.find((x) => x.kind === 'turn.grew')).toMatchObject(grew);
+    expect(e.find((x) => x.kind === 'turn.ended')).toMatchObject({ limit: 'allowance' });
+    await s.h.say(BEN, c.id, 'And the float.');
+    expect((await s.next(c.id, 'send')).command.limits?.more?.usd).toBeCloseTo(7.99, 5);
   });
 
   test("a secret Sprout asks for in the sandbox goes from the person's card to the sealed store, and the host hears only that it was saved", async () => {

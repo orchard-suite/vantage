@@ -18,6 +18,7 @@ import { isAsk } from '../desk/words.ts';
 import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { openCounts, openFirst, openRows, wordsOf, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
+import { pressIn } from '../tracking/start-asks.ts';
 import { startingAny } from '../tracking/starting.ts';
 import { startedAny } from '../tracking/started.ts';
 import { startedText, type Started } from './go-words.ts';
@@ -158,7 +159,7 @@ const spacesIn = (places: readonly SchedulePlace[]): string[] => [...new Set(pla
 export async function workOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], ask: WorkAsk): Promise<OrchestrateWork> {
   const spaces = spacesIn(places);
   // Everything that can be asked before the rows are known goes with them, in one trip.
-  const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines] = await Promise.all([
+  const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines, press] = await Promise.all([
     ask.first ? openFirst(ctx, p, spaces, REST_FROM) : openRows(ctx, p, spaces).then((whole) => ({ rows: whole, whole })),
     deskOf(ctx, p, (s) => s),
     kindsIn(ctx.dbRead, p.orgId, spaces).then(async (all) => ({ kinds: all, minutes: await minutesOf(ctx, p, all) })),
@@ -167,6 +168,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     startedAny(ctx, p),
     startingAny(ctx, ctx.dbRead, p.orgId),
     machinesIn(ctx, p, spaces),
+    pressIn(ctx, p, spaces),
   ]);
   const items: readonly OutlineRow[] = first.rows;
   const asks = desk.rows.filter((r) => isAsk(r.lane));
@@ -220,6 +222,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     const a = askBy.get(i.key);
     const says = aside ? (w.until && w.until !== 'owner' ? `Back ${/^\d{4}-/.test(w.until) ? `on ${calendarDay(w.until, dayOf())}` : `when ${w.until} is done`}` : undefined) : starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (stateText ?? 'Shaping') : group === 'waiting' && !row.waits ? 'waits on an answer' : undefined;
     const frees = Math.max(i.frees, a?.row.weight.frees ?? 0);
+    const at = press.get(i.workspace_id);
     return {
       ...row,
       title: w.title,
@@ -243,6 +246,9 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(stopped.has(i.key) ? { stopped: true as const } : {}),
       ...(due.has(i.key) ? { due: due.get(i.key)! } : {}),
       ...(i.class === 'in-progress' && !i.claim_run && REVIEW.test(i.state) ? { review: true as const } : {}),
+      // Its owner may ask for its start in a space they only read.
+      ...(at && (!at.reads || i.mine) ? { yes: at.who } : {}),
+      ...(at?.reads ? { reads: true as const } : {}),
     };
   };
 

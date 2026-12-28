@@ -1895,7 +1895,8 @@ export interface IndexTarget {
     deployment once fixed: whether connectors and publications wait for
     an admin, how many versions each document keeps, how many days a
     deleted workspace waits for its purge, and what one Sprout turn, and
-    one sent to the background, may cost and how many steps it may take.
+    one that turns out to be a big job, may cost and how many steps it
+    may take.
     The deployment's values are the defaults; what an admin sets wins,
     with no redeploy, and every reader asks the hub, never the
     deployment. Save first shows who the change touches and saves
@@ -2658,8 +2659,10 @@ export interface IndexTarget {
   (resting, opened, turned to a thing handed over, working, done, failed)
   and moves once when its state changes. None of it shows while a diagram
   presents. An answer reads as formatted text
-  while it streams, with its code in color. HTML written in an answer shows
-  as its text, and a link that would run a script is only words. A
+  while it streams, with its code in color. A section written as
+  `<details>` starts shut and opens on a press, and the other tags on
+  GitHub's safe list draw too, with their scripts, styles, and unknown
+  attributes gone. Any other tag shows as its text, and a link that would run a script is only words. A
   mermaid block draws as a diagram in the hub's colors once it has
   streamed, and a press shows its source; a block that cannot be drawn
   says why, over its source. Nothing in a diagram is a link, loads a
@@ -3083,28 +3086,18 @@ export interface IndexTarget {
   when the turn goes on, when its person puts it away (`resume.drop`), or
   when they begin a fresh session or go back to before it; a newer cut
   turn takes its place.
-- A turn sent to the background (ORC-0071 point 6). The person sends a
-  message with a card's budget (`background`: US dollars and steps, up to
-  `SPROUT_BACKGROUND_USD` and `SPROUT_BACKGROUND_STEPS`), and its turn
-  takes that budget in place of every turn's own, still never past what
-  the person or the organization has left. It runs in a process of its
-  own, whose seat Graft holds to the card: one and a half times its money
-  at the gate, and its steps and three more as Claude Code's own limit, so
-  Graft stops a turn that goes on past the meter. It never waits for its
-  person: a question or a plan is refused with words that tell Sprout to
-  end with what it did and what it needs, and the person answers in the
-  conversation. Its process, and its computer, go when it ends. A turn
-  Claude Code ends at its steps says so. On a host (ORC-0063), the send
-  carries the card as its `limits` and says `away` to a host that named
-  `background`; the host refuses each ask as a step that failed, takes
-  no steer, and the hub stops the conversation when the turn ends, so its
-  sandbox goes. The chat's composer offers the card beside the pickers
-  where the conversation's place can do it, up to what the hub allows
-  (`background` on `/api/sprout/hosts`), and its next message carries
-  it. The conversation draws the turn as one: a line before it says what
-  its card let it take, and a line after it says why it ended (done,
-  spent its money, took its steps, needed its person, stopped, or
-  failed).
+- A big job gets more room by itself (ORC-0063 point 6). Every turn starts
+  on the limits above. Its send also names a big job's budget
+  (`limits.more`: `SPROUT_BIG_JOB_USD` and `SPROUT_BIG_JOB_STEPS`, which an
+  admin sets in Sprout's settings, still never past what the person or the
+  organization has left). A turn that nears a limit and still gets
+  somewhere moves to that budget once, in the same turn, with no stop; the
+  host decides it from the turn's own calls: one that makes the same few
+  calls over again, or whose calls all fail, ends at its first limits.
+  `turn.grew` says it did, with what it had spent by then, and the chat
+  says so in one line over the message box while the turn works, with a
+  Stop. A turn that spends the bigger budget too ends at its limit as any
+  other does.
 - What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
   A session's instructions say who it works for (their name, their
   address, and whether they are an admin or a member), and they stay the
@@ -4890,7 +4883,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   picked rows in a plan and sets their type, and its facets narrow by
   Type, Plan, Epic, and Owner, the places every piece of work stands
   in.
-  A person's start wins (VAN-3211): starting an item (`start` on the
+  A person's start wins where they may start builders (VAN-3211,
+  VAN-2045): starting an item (`start` on the
   put verb and the item tool) puts it first among the running plan's
   work no builder holds, with the plan's go, else with a go of its own. Its start answer
   names what to know first (a wait outside the plan, another builder on
@@ -4898,7 +4892,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   now, or after the builders beside it. An item's card says it before
   the press, and a row under it after one; the person starts past them, and the go keeps the start
   under `past`. Only the two hard limits, builders at once and spend,
-  hold a start, and then it waits first in line. Where a start stands
+  hold a start of someone who may start builders there, and then it
+  waits first in line. Where a start stands
   until a run holds the item is worked out on read
   (`tracking/starting.ts`), never stored: opening on its machine, in
   line behind a limit at its place (the newest press first, kept as the
@@ -4975,6 +4970,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`go-kept`), so its history says who changed what. A start of an epic
   gives each open part no go holds yet a go in its place, and each free
   part starts with a builder of its own: an epic is never a builder's.
+  Starting builders is a right of its own in each space (VAN-2045,
+  `starters.ts`): the space's owner, an area's steward, and a Platform
+  admin have it, and the owner or a Platform admin gives it to an author
+  by name, a person or a team (`grants.starts`, `starters-give.ts`). The
+  check reads it for each go before a builder begins, so taking it back
+  holds what no builder is on. A go from an author without it is `held`
+  as `right`, and one question for each asker, plan, and space
+  (`tracking/start-asks.ts`) goes to everyone who may say yes; a yes
+  gives the items a go of the answerer's, and Not now takes the asker's
+  back. A viewer is refused, with whom to ask.
   A run's `handout` gives each item it names that no open go holds a
   go from the person who handed it out, with the handout's words, from
   that run, which builds them (`tracking/go-handout.ts`), and a routine's

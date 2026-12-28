@@ -62,8 +62,8 @@ export async function builderSeats(db: Db, orgId: string): Promise<{ readonly li
   return { limits, seats: (scope) => [...limits.keys()].filter((d) => under(tree, scope, d)) };
 }
 
-/** What holds a start: spend, the builders at once of one steering scope, or the lock of an agent of the hub's at work on the item (lock.ts). */
-export type Limit = 'spend' | 'lock' | `builders/${string}`;
+/** What holds a start: a yes from someone who may start builders in its space (VAN-2045), spend, the builders at once of one steering scope, or the lock of an agent of the hub's at work on the item (lock.ts). */
+export type Limit = 'right' | 'spend' | 'lock' | `builders/${string}`;
 
 /** What holds one item: the limit, and the line on its go. */
 export interface Hold {

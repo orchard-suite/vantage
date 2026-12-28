@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.27.0](https://github.com/orchard-suite/vantage/compare/v11.26.0...v11.27.0) (2026-12-28)
+
+### Features
+
+* **vantage:** add a right to start builders ([689cde7](https://github.com/orchard-suite/vantage/commit/689cde7a82da4661a915ad1c98ce32fa0a1fe630))
+* **vantage:** say ask to start on every row ([30b72f7](https://github.com/orchard-suite/vantage/commit/30b72f70a45e760e82d317409ec5d4f5f800dc24))
+
+### Bug Fixes
+
+* **vantage:** say a start waits for a yes, not stopped ([5c68f17](https://github.com/orchard-suite/vantage/commit/5c68f17b079d80c8d6e9df814129fa440aca6eef))
+* **vantage:** show the email box on the invite form ([5df3424](https://github.com/orchard-suite/vantage/commit/5df3424fd3a986212ebf7e64e26918c84bf60437))
+* **vantage:** offer the limit to who may set it ([2bcc22b](https://github.com/orchard-suite/vantage/commit/2bcc22ba67146fbe8fb786a36b3c3733c0eea025))
+* **vantage:** show an owner as one who starts ([3385622](https://github.com/orchard-suite/vantage/commit/3385622df83acb1ece1cd13810f06546c922f691))
+* **vantage:** count a resting hub over a whole cycle ([5d213f2](https://github.com/orchard-suite/vantage/commit/5d213f2616dcc82277cff264d28b2eb6958d696d))
+* **vantage:** ask who may start just once a page ([9ee347a](https://github.com/orchard-suite/vantage/commit/9ee347a4db19d3b53e7c311fd7675ec08703dc89))
+
+## [11.26.0](https://github.com/orchard-suite/vantage/compare/v11.25.0...v11.26.0) (2026-12-28)
+
+### Features
+
+* **vantage:** give a long sprout turn more room ([28dc906](https://github.com/orchard-suite/vantage/commit/28dc9064d1d7dc685d4a61734e61f972bf67d482))
+
+### Bug Fixes
+
+* **vantage:** number the big job migration after main ([d0de665](https://github.com/orchard-suite/vantage/commit/d0de665284d612bf6fea13237a1105d764762399))
+* **vantage:** start a chat once as its host connects ([826f94c](https://github.com/orchard-suite/vantage/commit/826f94c864c58daf665c5e3292bc106e3c5b15ec))
+* **vantage:** number the big job migration last ([648c2c5](https://github.com/orchard-suite/vantage/commit/648c2c571b55914c7f28c7ec5efbcbba30376607))
+
+## [11.25.0](https://github.com/orchard-suite/vantage/compare/v11.24.1...v11.25.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw folds and safe html in answers ([61e2776](https://github.com/orchard-suite/vantage/commit/61e27768a64979bd5f18d8e065a95f36ca721704))
+
+### Bug Fixes
+
+* **vantage:** judge the ported html fix as here ([a22e558](https://github.com/orchard-suite/vantage/commit/a22e558d4d65b1fb2a5dca76ca726083ad06c0f9))
+
 ## [11.24.1](https://github.com/orchard-suite/vantage/compare/v11.24.0...v11.24.1) (2026-12-28)
 
 ### Bug Fixes

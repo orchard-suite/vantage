@@ -9,7 +9,7 @@
 import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
-import { queueGoPass } from './go-check.ts';
+import { queueGoPass } from './go-queue.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { queueReleasedPass } from '../jobs/released-queue.ts';

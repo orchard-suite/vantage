@@ -12,6 +12,7 @@ import type { PlanPageModel } from '../../../hub/src/web/plan-page.ts';
 import type { SprintRow } from '../../../hub/src/web/sprint-page.ts';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { startedWords, startWords } from '../../../hub/src/web/start-words.ts';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { readStart, useStarted } from '../lib/started.ts';
@@ -97,15 +98,19 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
   const live = m.state === 'running';
   const all = c.you + c.building + c.ready + c.waiting + c.shipped;
   const share = (n: number): string => `${(100 * n) / (all || 1)}%`;
-  const start = (): void => void run('Starting the plan', async () => { await moveTo(m.key, 'running'); return { text: `${m.title} is running.` }; });
-  const stopAndStart = (): void => void run('Stopping the check', async () => { await stopCheck(m.key); await moveTo(m.key, 'running'); return { text: `The check stopped, and ${m.title} is running.` }; });
+  // Work whose start waits for a yes, or that its reader only reads, is said on the button and after the press.
+  const partly = m.starting.asks + m.starting.not > 0;
+  const none = partly && !(m.starting.mine + m.starting.asks);
+  const ran = (what: string): string => (partly ? `${what} ${startedWords(m.starting)}` : what);
+  const start = (): void => void run('Starting the plan', async () => { await moveTo(m.key, 'running'); return { text: ran(`${m.title} is running.`) }; });
+  const stopAndStart = (): void => void run('Stopping the check', async () => { await stopCheck(m.key); await moveTo(m.key, 'running'); return { text: ran(`The check stopped, and ${m.title} is running.`) }; });
   // A plan nobody has checked since its newest work joined leads with Refresh; one that was leads with Start. Changes that wait on the person are its lead.
   const drafted = m.state === 'draft' && may('run');
   const fresh = m.checked !== undefined && !m.checked.joined;
   const leads = fresh && m.refresh?.state !== 'ready';
   const starts = (
-    <button type="button" className={`btn${leads ? ' p' : ''}`} disabled={busy !== undefined || !total} onClick={start}>
-      {leads ? `Start ${total}` : 'Start anyway'}
+    <button type="button" className={`btn${leads ? ' p' : ''}`} disabled={busy !== undefined || !total || none} onClick={start}>
+      {partly && !none ? startWords(m.starting) : leads ? `Start ${none ? 0 : total}` : 'Start anyway'}
     </button>
   );
   const back = (): void => void run('Bringing it back', async () => { await moveTo(m.key, 'draft'); return { text: `${m.title} is back, ready to start.` }; });
@@ -138,8 +143,8 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           </>
         )}
         {live && s.head.stopped ? (
-          <button type="button" className="btn p" disabled={busy !== undefined} onClick={() => void run('Starting it again', async () => void (await put({ item: m.key, start: true })))}>
-            Start again
+          <button type="button" className="btn p" disabled={busy !== undefined || none} onClick={() => void run('Starting it again', async () => { await put({ item: m.key, start: true }); return partly ? startedWords(m.starting) : undefined; })}>
+            {partly && !none ? startWords(m.starting) : 'Start again'}
           </button>
         ) : null}
         {live && !s.head.stopped && may('stop') ? <Stop m={m} run={run} busy={busy} /> : null}
@@ -221,6 +226,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
               <b>{m.open.outside}</b> {m.open.outside === 1 ? 'waits' : 'wait'} on work outside it
             </span>
           ) : null}
+          <NotMine s={m.starting} />
           {m.agent.minutes ? (
             <span>
               About <b>{hours(m.agent.minutes)}</b> of agent work{m.agent.unmeasured ? `, with ${m.agent.unmeasured} not measured` : ''}
@@ -235,6 +241,24 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The work a press on Start does not start for its reader: whose yes it waits for, and what they only read. */
+function NotMine({ s }: { readonly s: PlanPageModel['starting'] }) {
+  return (
+    <>
+      {s.asks ? (
+        <span>
+          <b>{s.asks}</b> {s.asks === 1 ? 'needs' : 'need'} a yes from {s.who.join(', and from ')}
+        </span>
+      ) : null}
+      {s.not ? (
+        <span>
+          <b>{s.not}</b> {s.not === 1 ? 'is' : 'are'} in a space you only read, so {s.not === 1 ? 'it does' : 'they do'} not start
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -387,6 +411,8 @@ function groupWords(g: WorkGroup, m: PlanPageModel, limit: number | undefined, r
   if (g === 'you') return ['Needs you', ''];
   if (g === 'building') return ['Building', live ? '' : 'started before the plan'];
   if (m.locked && (g === 'ready' || g === 'waiting')) return [g === 'ready' ? (live ? 'Next' : 'Ready') : 'Waiting', `locked while the ${m.refresh?.state === 'reading' ? 'check' : 'agent'} runs`];
+  // One the reader may not start says whose yes it needs on its own row, so the group claims nothing for it.
+  if (g === 'ready' && !live && rows.some((r) => r.yes || r.no)) return ['Ready', 'waits on nothing in the plan'];
   if (g === 'ready') return live ? ['Next', 'starts when a builder is free'] : ['Ready', limit ? `starts at once, ${limit} at a time` : 'starts at once'];
   if (g === 'waiting') return ['Waiting', 'starts on its own when what it waits on is done'];
   return ['Shipped', rows.every((r) => r.note?.endsWith(' today')) ? 'today' : ''];
@@ -434,12 +460,12 @@ function Rows({ m, run, busy, limit }: PlanProps) {
           {r.note}
         </button>
       );
-    if (r.act === 'start')
+    if (r.act === 'start' && !r.no)
       return (
         <span className="m">
           {r.note ? `${r.note} ` : ''}
           <button type="button" className="btn s" aria-expanded={asked?.item === r.key} disabled={busy !== undefined} onClick={() => (asked?.item === r.key ? setAsked(undefined) : start(r.key))}>
-            {asked?.item === r.key ? 'Cancel' : 'Start'}
+            {asked?.item === r.key ? 'Cancel' : r.yes ? 'Ask to start' : 'Start'}
           </button>
         </span>
       );

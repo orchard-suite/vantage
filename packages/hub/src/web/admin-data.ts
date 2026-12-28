@@ -84,6 +84,8 @@ export interface AdminPerson {
 export interface AdminGrant {
   readonly id: string;
   readonly role: Role;
+  /** It lets them start builders here (VAN-2045). */
+  readonly starts: boolean;
   readonly kind: 'user' | 'team' | 'org';
   readonly subjectId: string;
   readonly name: string;
@@ -193,7 +195,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
     ),
     db.query<{ id: string; name: string }>('select id, name from teams where org_id = $1', [orgId]),
     db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where org_id = $1', [orgId]),
-    db.query<{ id: string; workspace_id: string; role: Role; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>('select id, workspace_id, role, subject_kind, subject_id from grants where org_id = $1 order by created_at', [orgId]),
+    db.query<{ id: string; workspace_id: string; role: Role; starts: boolean; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>('select id, workspace_id, role, starts, subject_kind, subject_id from grants where org_id = $1 order by created_at', [orgId]),
     db.query<{ id: string; slug: string; name: string; kind: WorkspaceKind; owner_user_id: string | null; settings: Record<string, unknown>; disabled_at: Date | null; purge_after: Date | null; created_at: Date; changed_at: Date | null; diagrams: number; views: number; versions: number; items: number; connectors: number; publications: number; waiting: number }>(
       `select w.id, w.slug, w.name, w.kind, w.owner_user_id, w.settings, w.disabled_at, w.purge_after, w.created_at,
               (select max(d.updated_at) from documents d where d.workspace_id = w.id) as changed_at,
@@ -223,7 +225,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
   for (const g of grantRows) {
     const who = reached(g);
     const name = g.subject_kind === 'org' ? 'Everyone in the organization' : g.subject_kind === 'team' ? (teamName.get(g.subject_id) ?? 'A team no longer here') : (nameOf.get(g.subject_id) ?? 'Someone no longer here');
-    grants.set(g.workspace_id, [...(grants.get(g.workspace_id) ?? []), { id: g.id, role: g.role, kind: g.subject_kind, subjectId: g.subject_id, name, who: (g.subject_kind === 'user' && whoById.get(g.subject_id)) || { name }, people: who.length }]);
+    grants.set(g.workspace_id, [...(grants.get(g.workspace_id) ?? []), { id: g.id, role: g.role, starts: g.starts, kind: g.subject_kind, subjectId: g.subject_id, name, who: (g.subject_kind === 'user' && whoById.get(g.subject_id)) || { name }, people: who.length }]);
     for (const u of who) {
       const mine = access.get(u) ?? new Map<string, { role: Role; via: string }>();
       const had = mine.get(g.workspace_id);

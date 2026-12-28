@@ -11,7 +11,7 @@ import { DELETE_RULE_TEXT, ROLE_TEXT, spaceApi, type MemberRole } from '../../..
 import type { DeleteRule } from '../../../hub/src/authz.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PersonFace, PersonLine, SystemFace } from '../kit/marks.tsx';
-import { MenuButton } from '../kit/controls.tsx';
+import { MenuButton, Switch } from '../kit/controls.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall } from '../kit/settings.tsx';
 import { PolicyForm, PolicyLines } from '../kit/policy.tsx';
 import { cols } from '../kit/admin.tsx';
@@ -45,6 +45,16 @@ function How({ line, author }: { readonly line: MemberLine; readonly author: boo
       </>
     );
   return <>{h.text}</>;
+}
+
+/** Whether a member may start builders here: a switch for whoever gives the right, and words for everyone else. */
+function Starts({ line }: { readonly line: MemberLine }) {
+  const { busy, call } = useCall();
+  const s = line.starts;
+  if ('always' in s) return <>Always</>;
+  if (!s.flip) return <>{s.on ? 'Yes' : 'No'}</>;
+  const { url, who } = s.flip;
+  return <Switch on={s.on} disabled={busy} label={`${line.name} can start builders`} onFlip={(on) => void call('PUT', url, on ? { add: [who] } : { remove: [who] })} />;
 }
 
 function Invite({ slug, roles }: { readonly slug: string; readonly roles: readonly MemberRole[] }) {
@@ -88,11 +98,12 @@ export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Mem
     <Sec id="sp-members" title="Members" count={plural(m.count, 'member')}>
       {m.team ? <Invite slug={slug} roles={m.roles} /> : <Note>This is a personal space. Make a team space to work with other people.</Note>}
       {m.door ? <Note>Members file requests here. So does anyone who can file requests, and that role opens nothing else in this space.{m.door.orgFiles ? ' Everyone in the organization can file now: remove that row to close the door to them.' : ''}</Note> : null}
-      <div className="st-tbl">
+      <div className="st-tbl" style={MEMBER_COLS}>
         <div className="st-tr h">
           <span>Member</span>
           <span>How they are in</span>
           <span>Role</span>
+          <span>Can start builders</span>
           <span />
         </div>
         {m.rows.map((x) => (
@@ -116,10 +127,14 @@ export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Mem
             <div className="st-td" data-l="Role">
               <RolePick slug={slug} line={x} />
             </div>
+            <div className="st-td" data-l="Can start builders">
+              <Starts line={x} />
+            </div>
             <div className="st-td end">{x.remove ? <CallButton label={x.remove.label} method="DELETE" url={x.remove.url} {...(x.remove.confirm ? { confirm: x.remove.confirm } : {})} /> : null}</div>
           </div>
         ))}
       </div>
+      <Note>Someone who can start builders can have agents build this space's work. Anyone else who can edit asks first, and someone who can start says yes. {m.gives ? 'Only someone who can edit may be given this.' : 'The owner and Platform admins say who can.'}</Note>
       {m.deletes ? <Deletes slug={slug} d={m.deletes} /> : null}
     </Sec>
   );
@@ -306,5 +321,7 @@ export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']
     </Sec>
   );
 }
+
+const MEMBER_COLS = cols('minmax(0,2fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 112px');
 
 export const ACTIVITY_COLS = cols('minmax(0,1fr) auto');

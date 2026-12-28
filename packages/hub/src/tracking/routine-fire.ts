@@ -5,7 +5,9 @@
  * fire and puts one event on the broker naming the routine, its items,
  * and the run id the runtime works them under (VAN-6002). A schedule fires
  * on its minute. A routine whose agent, or itself, is at its budget holds
- * back, keeps why, and tells the people who answer for it. An event the
+ * back, keeps why, and tells the people who answer for it. One whose
+ * person may not start builders in an item's space holds back on that
+ * item, as does one a person who may not handed it to (VAN-2045). An event the
  * routine's own agent made never fires it, so a routine never feeds itself.
  * A routine that stamps a plan (VAN-0007) runs no agent: the hub makes the
  * copy itself, as the routine's agent under the fire's run, and notes on it
@@ -34,6 +36,8 @@ import { HttpError } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { stamp } from './stamp.ts';
 import { handoutGos } from './go-handout.ts';
+import { startReach, whoStarts } from '../starters.ts';
+import { NOT_BUILDERS } from './go.ts';
 
 /** How many item events one pass reads. */
 export const FIRE_BATCH = 500;
@@ -53,6 +57,7 @@ interface EventRow {
   readonly scope: string | null;
   readonly type: EventType;
   readonly agent_id: string | null;
+  readonly actor_id: string | null;
   readonly data: EventData;
   readonly claim_agent: string | null;
   readonly claim_until: Date | null;
@@ -121,19 +126,36 @@ export interface Fired {
   readonly held?: string;
 }
 
+/** The items a builder takes that one of these people may not start in their space, by id, with the line that says whom to ask. */
+async function barredFor(db: Db, people: readonly string[], items: readonly { readonly id: string; readonly key: string }[]): Promise<{ readonly ids: ReadonlySet<string>; readonly why: string } | undefined> {
+  if (!items.length) return undefined;
+  const built = await db.query<{ id: string; key: string; space: string }>("select i.id, i.key, i.workspace_id as space from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and coalesce(k.root, '') <> all($2::text[]) order by i.key", [items.map((i) => i.id), [...NOT_BUILDERS]]);
+  const reach = await Promise.all([...new Set(people)].map((who) => startReach(db, who, built.map((b) => b.id))));
+  const barred = built.filter((b) => reach.some((r) => r.get(b.id) !== 'starts'));
+  if (!barred.length) return undefined;
+  const yes = [...(await whoStarts(db, barred.map((b) => b.space))).values()];
+  return { ids: new Set(barred.map((b) => b.id)), why: `${barred.map((b) => b.key).join(', ')} ${barred.length === 1 ? 'needs' : 'need'} a start from someone who may start builders there: ${[...new Set(yes.map((y) => `${y.who} in ${y.space}`))].join(', and ')}` };
+}
+
 /**
  * Keeps one fire and, unless a budget holds it back, puts its event on the
  * broker. The run id is the hub's: the runtime sends it as its run, so
  * every claim, change, and cost the run makes reads back to the routine.
+ * `by` handed the items to the routine's agent, when a person did.
  */
-export async function fire(ctx: AppContext, r: Routine, s: Standing, items: readonly { readonly id: string; readonly key: string }[], cause: Cause): Promise<Fired> {
+export async function fire(ctx: AppContext, r: Routine, s: Standing, all: readonly { readonly id: string; readonly key: string }[], cause: Cause, by: readonly string[] = []): Promise<Fired> {
   const run = `routine-${r.number}-${ulid().toLowerCase()}`;
   const over = await reached(ctx.db, r.orgId, { agentId: s.agentId, routineId: r.id, personId: s.agentUser });
   const agent = (await agentLabels(ctx.db, [s.agentId])).get(s.agentId) ?? 'its agent';
   const limit = over ? (over.whose === 'person' ? `${agent}'s person is at the limit for their agents` : over.whose === 'house' ? "the house is at its cap for agents" : `${over.whose === 'agent' ? agent : `${ROUTINES}/${r.number}`} is at its budget`) : undefined;
+  const barred = r.stamp || limit ? undefined : await barredFor(ctx.db, [s.agentUser, ...by], all);
+  const may = barred ? all.filter((i) => !barred.ids.has(i.id)) : all;
+  // With none of its items its to start, the fire holds back and keeps them, with why.
+  const items = may.length ? may : all;
+  if (barred && may.length) ctx.log.info('routine.items.barred', { routine: r.number, why: barred.why });
   // A stamp is the fire's whole act: the run's item is the copy it made.
   const made = r.stamp && !limit ? await stampFor(ctx, r, s, run, agent) : undefined;
-  const held = limit ?? (made && 'held' in made ? made.held : undefined);
+  const held = limit ?? (barred && !may.length ? barred.why : undefined) ?? (made && 'held' in made ? made.held : undefined);
   const handed = made && 'key' in made ? [made] : items;
   await ctx.db.transaction(async (tx) => {
     await tx.query('insert into routine_fires (id, org_id, routine_id, run, cause, items, held) values ($1, $2, $3, $4, $5, $6, $7)', [ulid(), r.orgId, r.id, run, JSON.stringify(cause), handed.map((i) => i.id), held ?? null]);
@@ -175,7 +197,7 @@ export async function fireRoutines(ctx: AppContext, orgId: string): Promise<{ re
   // Up to the oldest write still open: the bookmark never passes an event that has yet to commit (VAN-3120).
   const bound = await feedBound(ctx.db);
   const events = await ctx.db.query<EventRow>(
-    `select e.position, e.id, e.at, e.item_id, i.key, i.kind_id, i.workspace_id, i.scope, e.type, e.agent_id, e.data, i.claim_agent, i.claim_until
+    `select e.position, e.id, e.at, e.item_id, i.key, i.kind_id, i.workspace_id, i.scope, e.type, e.agent_id, e.actor_id, e.data, i.claim_agent, i.claim_until
        from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${FIRE_BATCH}`,
     [orgId, mark.position, bound],
@@ -202,7 +224,7 @@ export async function fireRoutines(ctx: AppContext, orgId: string): Promise<{ re
     for (const e of chosen) if (!skip.has(e.item_id) && !firsts.has(e.item_id)) firsts.set(e.item_id, e);
     for (const group of HANDOUT_RULES[r.handout]([...firsts.keys()], r.pack)) {
       const first = firsts.get(group[0]!)!;
-      fired.push(await fire(ctx, r, s, group.map((id) => ({ id, key: firsts.get(id)!.key })), { event: first.id, type: first.type, item: first.key }));
+      fired.push(await fire(ctx, r, s, group.map((id) => ({ id, key: firsts.get(id)!.key })), { event: first.id, type: first.type, item: first.key }, r.trigger.on === 'delegated' ? group.flatMap((id) => firsts.get(id)!.actor_id ?? []) : []));
     }
   }
   const last = events.at(-1)?.position;

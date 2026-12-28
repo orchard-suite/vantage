@@ -11,6 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
 import { spaces as spacesOf, type Spaces } from '../shared/facts.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
+import { asksOf } from './question-shape.ts';
 import { CHANGED, OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { horizonSql, KEPT, readinessJoined } from './item-facts.ts';
 import type { Readiness } from './facts.ts';
@@ -135,7 +136,7 @@ async function liveCounts(ctx: AppContext, reach: Reach, p: Principal, spaces: r
   );
 }
 
-const HELD = "case when i.claim_until > now() then i.claim_run end as claim_run, nullif(i.holders <> '[]'::jsonb, false) as held, nullif(jsonb_array_length(i.questions) > 0, false) as asked";
+const HELD = `case when i.claim_until > now() then i.claim_run end as claim_run, nullif(i.holders <> '[]'::jsonb, false) as held, nullif(${asksOf('i')}, false) as asked`;
 const FACTS = 'left join item_facts hf on hf.item_id = i.id';
 /** What an outline reads of an item; the reader is $3. */
 const OUTLINE = `i.id, i.key, i.state, i.class, i.parent_id, i.workspace_id, i.scope, i.kind_id, ${HELD}, i.plan_id, i.updated_at, i.created_at, i.ref, i.asker_id as asker, ${MINE} is true as mine`;

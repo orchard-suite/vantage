@@ -83,6 +83,10 @@ export interface WorkRow {
   readonly due?: 'late' | 'soon';
   /** It sits in review with nobody on it. */
   readonly review?: true;
+  /** The reader may not start builders in its space, and may ask: whose yes its start waits for. */
+  readonly yes?: string;
+  /** The reader only reads its space, so they put it in no plan and set nothing on it. */
+  readonly reads?: true;
 }
 
 /** What a row is counted, ordered, and filtered by: a page over much open work reads no more of the rows it does not send. */

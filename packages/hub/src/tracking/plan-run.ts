@@ -5,8 +5,10 @@
  * starts every item of it that waits on nothing, first in the order the
  * person gave, as places open under the builder limit (VAN-3200).
  * People's own work in the plan waits for them. An item that joins the
- * running plan gets its go as it joins; one that leaves, and that no
- * builder has started, loses it.
+ * running plan gets its go as it joins, as the person who put it there: a
+ * plan that runs never lends the right of whoever ran it (VAN-2045).
+ * One that leaves, and that no builder has started, loses it. Work the
+ * giver may not start waits for a yes, and work they only read gets no go.
  *
  * A plan stopped back to a draft, or put away, takes the go from its work
  * no builder has started, and leaves its work in it. A plan finishes by
@@ -20,6 +22,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { startReach } from '../starters.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { kindById } from './kinds.ts';
@@ -45,15 +48,16 @@ async function actorOf(ctx: AppContext, plan: ItemState, position: string): Prom
 }
 
 /** Acts on each move of a plan among a pass's events, in the order they came, and gives or takes the go of each item that joined or left a running plan. */
-export async function plansMoved(ctx: AppContext, orgId: string, events: readonly { readonly item_id: string; readonly type: string; readonly data: EventData; readonly position: string }[]): Promise<void> {
+export async function plansMoved(ctx: AppContext, orgId: string, events: readonly { readonly item_id: string; readonly type: string; readonly data: EventData; readonly position: string; readonly actor_id: string | null }[]): Promise<void> {
   const moves = events.filter((e) => e.type === 'moved');
   if (moves.length) {
     const plans = await ctx.db.query<{ id: string }>("select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and k.root = 'plan'", [[...new Set(moves.map((e) => e.item_id))]]);
     const ids = new Set(plans.map((p) => p.id));
     for (const e of moves) if (ids.has(e.item_id) && e.data.type === 'moved') await planMoved(ctx, orgId, e.item_id, e.data, e.position);
   }
-  const planned = [...new Set(events.filter((e) => e.type === 'planned').map((e) => e.item_id))];
-  if (planned.length) await replanned(ctx, orgId, planned);
+  // The last to put each item where it is, when a person or their agent did.
+  const planned = new Map(events.filter((e) => e.type === 'planned').map((e) => [e.item_id, e.actor_id] as const));
+  if (planned.size) await replanned(ctx, orgId, planned);
 }
 
 /** What a plan's move asks of the hub, read by the check's pass from the move's event. */
@@ -92,17 +96,20 @@ async function runPlan(ctx: AppContext, plan: ItemState, position: string): Prom
 
 /** Gives a go to each piece of builder work in a running plan that has none, as `by`. */
 async function giveAll(ctx: AppContext, plan: ItemState, by: string, from: string | undefined, only?: readonly string[]): Promise<void> {
-  const work = await ctx.db.query<{ id: string }>(
-    `select x.id from items x join item_kinds xk on xk.id = x.kind_id
+  const work = await ctx.db.query<{ id: string; stands: boolean }>(
+    `select x.id, (x.go is not null and not coalesce((x.go ->> 'paused')::boolean, false) and x.go ->> 'held' is distinct from 'right') as stands from items x join item_kinds xk on xk.id = x.kind_id
       where x.plan_id = $1 and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> all($2::text[])
         and (x.go is null or x.go ->> 'plan' is distinct from $1) and ($3::text[] is null or x.id = any($3::text[]))
       order by x.plan_rank collate "C", x.key`,
     [plan.id, [...NOT_BUILDERS], only ? [...only] : null],
   );
   if (!work.length) return;
+  // A start that stands is never swapped for an ask: whoever may start builders there gave it.
+  const reach = await startReach(ctx.db, by, work.flatMap((w) => (w.stands ? [w.id] : [])));
+  const gives = work.filter((w) => !w.stands || reach.get(w.id) === 'starts');
   try {
     await itemTransaction(ctx.db, async (tx) => {
-      for (const w of work) await giveGo(tx, plan.orgId, w.id, { by, ...(from ? { from } : {}), plan: plan.id }, HUB);
+      for (const w of gives) await giveGo(tx, plan.orgId, w.id, { by, ...(from ? { from } : {}), plan: plan.id }, HUB);
     });
   } catch (err) {
     ctx.log.warn('plan.run.failed', { plan: plan.key, error: err as Error });
@@ -121,10 +128,12 @@ async function unrun(ctx: AppContext, orgId: string, plan: ItemState, note: stri
 /**
  * Items that joined or left a plan: one that left the running plan whose
  * go it holds, and that no builder has started, loses it; one that joined
- * a running plan gets its go, as the person whose go its work holds, else
- * who ran the plan.
+ * a running plan gets its go, as the person who put it there, by item id
+ * in `movers`. One the hub put there, as a cadence hands work on, goes in
+ * the name of whose go the plan's work holds, else of who ran the plan.
  */
-async function replanned(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<void> {
+async function replanned(ctx: AppContext, orgId: string, movers: ReadonlyMap<string, string | null>): Promise<void> {
+  const ids = [...movers.keys()];
   const left = await ctx.db.query<{ id: string }>(`select x.id from items x where x.id = any($1::text[]) and x.go ? 'plan' and x.plan_id is distinct from x.go ->> 'plan' and ${UNSTARTED}`, [[...ids]]);
   if (left.length)
     await itemTransaction(ctx.db, async (tx) => {
@@ -140,8 +149,13 @@ async function replanned(ctx: AppContext, orgId: string, ids: readonly string[])
     const plan = await stateById(ctx.db, planId);
     if (!plan) continue;
     const giver = await maybe<{ by: string; from: string | null }>(ctx.db, `select go ->> 'by' as by, go ->> 'from' as from from items where plan_id = $1 and go ->> 'plan' = $1 order by go ->> 'at' desc limit 1`, [planId]);
-    const by = giver?.by ?? (plan.owner?.kind === 'user' ? plan.owner.id : plan.askerId);
-    if (by) await giveAll(ctx, plan, by, giver?.from ?? undefined, items);
+    const planBy = giver?.by ?? (plan.owner?.kind === 'user' ? plan.owner.id : plan.askerId);
+    const byGiver = new Map<string, string[]>();
+    for (const id of items) {
+      const by = movers.get(id) ?? planBy;
+      if (by) byGiver.set(by, [...(byGiver.get(by) ?? []), id]);
+    }
+    for (const [by, theirs] of byGiver) await giveAll(ctx, plan, by, by === giver?.by ? (giver.from ?? undefined) : undefined, theirs);
   }
 }
 

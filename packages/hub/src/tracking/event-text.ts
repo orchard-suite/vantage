@@ -196,7 +196,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'go-off':
       return `stopped carrying it: ${line(d.note)}`;
     case 'go-kept':
-      return d.paused ? 'paused it' : d.held ? `held its start: ${line(d.held)}` : d.move ? `made it the move of ${d.move === 'machine' ? 'its machine' : d.move === 'proof' ? 'its proof' : d.move === 'held' ? 'a limit' : d.move === 'run' ? 'a run' : 'its person'}` : 'kept where it stands';
+      return d.paused ? 'paused it' : d.held ? (d.held === 'right' ? 'held its start for a yes from someone who may start builders here' : `held its start: ${line(d.held)}`) : d.move ? `made it the move of ${d.move === 'machine' ? 'its machine' : d.move === 'proof' ? 'its proof' : d.move === 'held' ? 'a limit' : d.move === 'run' ? 'a run' : 'its person'}` : 'kept where it stands';
     case 'review':
       return `${d.act === 'open' ? 'opened its review' : d.act === 'skip' ? 'skipped its review' : `finished its review${d.made?.length ? `, and ${d.made.length} comment${d.made.length === 1 ? '' : 's'} became work` : ''}`}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'woke':
@@ -223,7 +223,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'assigned':
       return d.owner ? 'gave it an owner' : 'left it with no owner';
     case 'delegated':
-      return d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : d.held ? 'held it back from the agents' : 'took it back from the agents';
+      return d.to ? (d.to.agentId ? 'gave it to one agent' : d.to.userId ? 'gave it to their own agents' : "gave it to the owner's agents") : d.held ? 'held it back from the agents' : 'took it back from the agents';
     case 'scoped':
       return d.scope ? `moved it to area ${d.scope}` : 'moved it back to its space';
     case 'timed':

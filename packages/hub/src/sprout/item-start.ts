@@ -10,16 +10,17 @@
  * from go: the hub sends its first message, and nothing waits on the
  * person. The press gives the item its go (VAN-3211): who started it, when,
  * and from which conversation, which builds it, so its news never wakes it
- * and the check starts no second builder beside it.
+ * and the check starts no second builder beside it. Whoever changes or owns
+ * the item and may not start builders in its space asks with the same
+ * press: it waits for a yes, and no conversation opens (VAN-2045).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { overrides } from '../roles.ts';
 import { maybe } from '../db/db.ts';
-import { badRequest, forbidden } from '../http.ts';
+import { badRequest, forbidden, type HttpError } from '../http.ts';
 import { usableTemplates, type Usable } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
-import { isOwner } from '../tracking/owner.ts';
 import { onItem, type OnItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -31,6 +32,8 @@ import { itemTransaction } from '../tracking/feed.ts';
 import { giveGo, markStarted } from '../tracking/go-give.ts';
 import { requireFree } from '../tracking/lock.ts';
 import { planOfStart } from '../tracking/start.ts';
+import { mayStart, noStart, whoStarts } from '../starters.ts';
+import { asksWho, startOf } from '../tracking/start-asks.ts';
 
 /** One place a run may go: an agent template on the shared host, or a machine of the person's own with the agent it has. */
 export interface StartPick {
@@ -60,11 +63,12 @@ export interface StartOffer {
   readonly says?: string;
 }
 
-/** Why the reader may not start the item now, if they may not: only its owner starts it, while it is open. */
-function barred(p: Principal, f: Found): string | undefined {
-  if (f.item.class === 'done' || f.item.class === 'parked') return `${f.item.key} is closed`;
-  if (!isOwner(f.item.owner, p)) return `only ${f.item.key}'s owner starts it`;
-  if (f.locked || f.managed || f.bundled) return `${f.item.key} is read only here`;
+/** Why the reader may not start the item now, if they may not: it is closed, read only here, or in a space they may neither start builders in nor ask to (VAN-2045). */
+async function barred(ctx: AppContext, p: Principal, f: Found): Promise<HttpError | undefined> {
+  const s = f.item;
+  if (s.class === 'done' || s.class === 'parked') return badRequest(`${s.key} is closed`);
+  if (!(await startOf(ctx, p, f))) return forbidden(noStart(s.key, (await whoStarts(ctx.db, [s.workspaceId])).get(s.workspaceId)));
+  if (f.locked || f.managed || f.bundled) return badRequest(`${s.key} is read only here`);
   return undefined;
 }
 
@@ -114,7 +118,7 @@ async function runsOf(ctx: AppContext, p: Principal, f: Found): Promise<ItemRun[
 export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer | undefined> {
   if (p.module) return undefined;
   const runs = await runsOf(ctx, p, f);
-  if (barred(p, f)) return runs.length ? { picks: [], runs } : undefined;
+  if (await barred(ctx, p, f)) return runs.length ? { picks: [], runs } : undefined;
   const { held: _held, ...offer } = await picksFor(ctx, p, f);
   return { ...offer, ...(runs.length ? { runs } : {}) };
 }
@@ -140,22 +144,34 @@ export async function runOnItem(ctx: AppContext, p: Principal, f: Found): Promis
   return r ? ownConversation(ctx.db, o, r.id) : undefined;
 }
 
+/** What a start of an item came to: the conversation its run is, or, with no `row`, the yes it waits for. */
+export interface ItemStarted {
+  readonly row?: ConversationRow;
+  readonly started: boolean;
+  readonly resumed?: true;
+  /** Whoever was asked for a yes. */
+  readonly asked?: string;
+  readonly line: string;
+}
+
 /**
- * Starts a run on the item for its owner: a conversation about it, on the
+ * Starts a run on the item for whoever may start builders in its space: a conversation about it, on the
  * place picked, else the default, whose first message the hub sends. The
  * item has one run: one whose turn runs, or that waits on its person's
  * reply, is answered as it stands, and one that rests between turns is
  * woken where it is, so a start is never a second run and never nothing.
  */
-export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined; readonly checked?: true }): Promise<{ readonly row: ConversationRow; readonly started: boolean; readonly resumed?: true; readonly line: string }> {
+export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined; readonly checked?: true }): Promise<ItemStarted> {
   const f = await findItem(ctx, p, ref);
-  const why = barred(p, f);
-  if (why) throw why.startsWith('only') ? forbidden(why) : badRequest(why);
+  const why = await barred(ctx, p, f);
+  if (why) throw why;
   await requireFree(ctx.db, p, f.item);
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const running = await working(ctx, o, f.item.id);
+  const rests = running?.state === 'done' || running?.state === 'failed';
+  // The check asks the right itself, over what it is about to start.
+  if (!pick.checked && (!running || rests) && !(await mayStart(ctx.db, p.userId, f.item.workspaceId))) return askToStart(ctx, p, f, pick.template);
   if (running) {
-    const rests = running.state === 'done' || running.state === 'failed';
     const row = rests ? await carryOn(ctx, o, running.id, f.item) : await ownConversation(ctx.db, o, running.id);
     if (rests) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
     return { row, started: false, ...(rests ? { resumed: true as const } : {}), line: `${f.item.key} ${rests ? 'carries on' : 'runs already'} in ${row.title || row.id}` };
@@ -179,16 +195,28 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   return { row, started: true, line: `${f.item.key} runs on ${at.title}` };
 }
 
+/** The ask an owner's press makes where they may not start builders: the item gets their go, and the check asks whoever may say yes. */
+async function askToStart(ctx: AppContext, p: Principal, f: Found, seat: string | undefined): Promise<ItemStarted> {
+  const who = await asksWho(ctx, f.item.workspaceId);
+  const line = `${f.item.key} waits for a yes from ${who}, who may start builders in its space`;
+  if (f.item.go?.held === 'right' && f.item.go.by === p.userId) return { started: false, asked: who, line };
+  const plan = await planOfStart(ctx.db, f.item);
+  await itemTransaction(ctx.db, (tx) => giveGo(tx, p.orgId, f.item.id, { by: p.userId, ...(plan ? { plan } : {}), ...(seat ? { seat } : {}) }, actorOf(p)));
+  ctx.log.info('sprout.item.asked', { item: f.item.key });
+  return { started: false, asked: who, line };
+}
+
 /** What `<KEY>#templates` reads: every place a run of the item may go for the reader, the one a start with no pick takes, and the action that starts one (ORC-0077 point 10). */
 export async function startText(ctx: AppContext, p: Principal, ref: string): Promise<string> {
   const f = await findItem(ctx, p, ref);
   const key = f.item.key;
-  const why = barred(p, f);
-  if (why) return `${key} agent templates: none to start here, ${why}`;
+  const why = await barred(ctx, p, f);
+  if (why) return `${key} agent templates: none to start here, ${why.message}`;
   const { picks, default: first, says } = await picksFor(ctx, p, f);
   if (!picks.length) return `${key} agent templates: none. ${says ?? ''}`.trim();
+  const yes = (await mayStart(ctx.db, p.userId, f.item.workspaceId)) ? undefined : await asksWho(ctx, f.item.workspaceId);
   const rows = picks.map((x) => `  ${x.template ?? x.host}  ${x.title}${x === first ? '  (the default)' : ''}`);
-  return [`${key} agent templates and machines: ${picks.length} may run it for you`, ...rows, ...(says ? [says] : []), `start a run on one: {"item": "${key}", "delegate": "<name>"}, or POST /api/v1/items/${key}/start; with no name it runs on the default`].join('\n');
+  return [`${key} agent templates and machines: ${picks.length} may run it for you`, ...rows, ...(says ? [says] : []), ...(yes ? [`a start of yours waits for a yes from ${yes}, who may start builders in its space (guide#who-may-start-builders)`] : []), `start a run on one: {"item": "${key}", "delegate": "<name>"}, or POST /api/v1/items/${key}/start; with no name it runs on the default`].join('\n');
 }
 
 /**
@@ -200,9 +228,9 @@ export async function startText(ctx: AppContext, p: Principal, ref: string): Pro
 export async function delegateTo(ctx: AppContext, p: Principal, ref: string, to: string, key: string | undefined): Promise<WriteAnswer> {
   if (!to.startsWith('agt_')) {
     const f = await findItem(ctx, p, ref);
-    if (!barred(p, f) && (await picksFor(ctx, p, f)).picks.some((x) => x.template === to)) {
+    if (!(await barred(ctx, p, f)) && (await picksFor(ctx, p, f)).picks.some((x) => x.template === to)) {
       const r = await startOnItem(ctx, p, f.item.key, { template: to });
-      return { status: r.started || r.resumed ? 'done' : 'unchanged', line: r.line, key: f.item.key };
+      return { status: r.started || r.resumed || r.asked ? 'done' : 'unchanged', line: r.line, key: f.item.key };
     }
   }
   return put(ctx, p, { item: ref, delegate: to }, key);

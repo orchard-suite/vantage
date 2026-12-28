@@ -11,7 +11,7 @@ import { randomId } from '../crypto.ts';
 import type { GoPoints } from '../go/acts.ts';
 import { HttpError } from '../http.ts';
 import { allowance, refusal, resetsAt } from '../revise/limits.ts';
-import type { Background, ConversationEvent, PageRef, SproutAttachment } from './contract.ts';
+import type { ConversationEvent, PageRef, SproutAttachment } from './contract.ts';
 import { CUT_KINDS, foldCut, saysGoOn, type CutTurn } from './cut.ts';
 import { append, appendIn } from './store.ts';
 
@@ -35,13 +35,12 @@ interface Asked {
   readonly zone: string | null;
   readonly attachments: readonly SproutAttachment[] | null;
   readonly points: GoPoints | null;
-  readonly background: Background | null;
   readonly resumes: string | null;
 }
 
 /** The message a turn answers, and every turn that has worked on it so far, the newest first: one that went on with another's answers what that one did. */
 export async function askOf(db: Db, conversationId: string, turn: string): Promise<{ readonly ask: Asked; readonly turns: readonly string[] } | undefined> {
-  const read = (t: string) => maybe<Asked>(db, 'select turn, text, page, zone, attachments, points, background, resumes from sprout_queue where conversation_id = $1 and turn = $2 and steered is null', [conversationId, t]);
+  const read = (t: string) => maybe<Asked>(db, 'select turn, text, page, zone, attachments, points, resumes from sprout_queue where conversation_id = $1 and turn = $2 and steered is null', [conversationId, t]);
   let ask = await read(turn);
   if (!ask) return undefined;
   const turns = [turn];
@@ -89,7 +88,7 @@ export async function resumeTurn(db: Db, conversationId: string, turn?: string):
     if (!m) return undefined;
     const id = `msg_${randomId()}`;
     const json = (v: unknown): string | null => (v ? JSON.stringify(v) : null);
-    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments, points, background) values ($1, $2, $3, $4, $5, now(), $6, $7, $8, $9)", [id, conversationId, m.text, json(m.page), m.zone, from, json(m.attachments), json(m.points), json(m.background)]);
+    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments, points) values ($1, $2, $3, $4, $5, now(), $6, $7, $8)", [id, conversationId, m.text, json(m.page), m.zone, from, json(m.attachments), json(m.points)]);
     await tx.query('delete from sprout_resumes where conversation_id = $1', [conversationId]);
     return id;
   });

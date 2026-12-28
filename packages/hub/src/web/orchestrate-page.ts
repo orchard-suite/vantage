@@ -18,6 +18,7 @@ import { buildersStanding } from '../tracking/fuse.ts';
 import { goalsOf, itemsById, placeFacts } from '../tracking/zoom-read.ts';
 import { ownSaved, type SavedQuery } from '../tracking/saved-query.ts';
 import { steeringOf, treeOf } from '../steering/rules.ts';
+import { maySteer } from '../steering/text.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { factsOf } from '../widgets/applies.ts';
@@ -91,7 +92,7 @@ async function treeAbove(ctx: AppContext, p: Principal, places: readonly Schedul
   return {
     ...(first && lined.length ? { lineup: { scope: first.scope, name: byId.get(first.scope)?.name ?? first.scope, keys: lined.map((l) => l.key) } } : {}),
     ...(steer ? { steer } : {}),
-    ...(root ? { top: { id: root, name: byId.get(root)?.name ?? root } } : {}),
+    ...(root && (await maySteer(ctx, p, root)) ? { top: { id: root, name: byId.get(root)?.name ?? root } } : {}),
     folds,
     foldOf: Object.fromEntries(chains.flatMap((c) => (c.up.length && c.up.at(-1) !== root ? [[c.id, c.up.at(-1)!]] : []))),
     quietLine: (id) => {

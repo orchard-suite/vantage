@@ -5,12 +5,12 @@
  * judges it as a case of its own (scripts/cold/cases).
  */
 import { RUN_ASK } from '../catalog/runs.ts';
-import { droppedWorkQuestion, orphanQuestion, personLineQuestion, stoppedQuestion } from './hub-questions.ts';
+import { droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, stoppedQuestion } from './hub-questions.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { RECORD_ASK } from './record-waits.ts';
 import { waitQuestion } from './waited.ts';
 
-export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'run-ended-badly', 'record-not-accepted', 'dropped-work'] as const;
+export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'run-ended-badly', 'record-not-accepted', 'dropped-work', 'start'] as const;
 export type HubLine = (typeof HUB_LINES)[number];
 
 /** The hub's questions about one item; each wait's words are as the hub makes them from what it waited on. */
@@ -23,6 +23,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
     'dropped-work': droppedWorkQuestion(key, [
       { key: 'HOME-5', title: 'A second price feed', url: 'https://home.example/w/home/work/HOME-5', state: 'Declined', on: '2026-12-14', why: 'The shop already reads one price feed. A second one would let two prices disagree.', next: [{ key: 'HOME-9', title: 'The price feed reads sale prices too', url: 'https://home.example/w/home/work/HOME-9', class: 'not-started' }] },
     ]),
+    start: mayStartQuestion('Bo', 'Shop', [`${key} (${title})`, 'SW-41 (Show the sale price on the cart page)'], 'Ship the shop for the spring sale'),
     'record-not-accepted': waitQuestion(RECORD_ASK, '**SHOP-2001 (Prices come from one cache) was declined.**', 'Two caches are kept until the old tills are replaced.', ' [The decision](https://hub.example/w/shop/decisions/SHOP-2001).'),
   };
 }

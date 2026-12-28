@@ -133,7 +133,7 @@ function startGrouping(counts: Readonly<Record<string, number>> | undefined, mor
 /** What a person does next about a row: start it, what it comes after, or who is on it. None where the row says nothing. */
 function nextCell(r: ItemRow): Cell | undefined {
   const s = r.start;
-  if (s?.stands === 'ready') return s.builds || s.frees ? { kind: 'next', ...(s.builds ? { start: { key: r.key, api: `/api/v1/items/${encodeURIComponent(r.key)}` } } : {}), ...(s.frees ? { frees: s.frees } : {}) } : undefined;
+  if (s?.stands === 'ready') return s.builds || s.frees ? { kind: 'next', ...(s.builds ? { start: { key: r.key, api: `/api/v1/items/${encodeURIComponent(r.key)}`, ...(s.asks ? { asks: true as const } : {}) } } : {}), ...(s.frees ? { frees: s.frees } : {}) } : undefined;
   if (s?.stands === 'blocked') return { kind: 'next', after: s.after.map((a) => ({ text: a.text, ...(a.key && a.workspace ? { href: itemUrl(a.workspace, a.key) } : {}), ...(a.title ? { title: a.title } : {}) })), ...(s.day ? { day: shortDay(s.day) } : {}) };
   if (s?.stands !== 'moving') return undefined;
   const on: Mark | undefined = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : r.holders[0] ? { kind: 'person', who: r.holders[0] } : undefined;

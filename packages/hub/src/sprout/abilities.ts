@@ -16,7 +16,7 @@ export type { Ability } from '@vantage/host/contract';
 export const SHARED_PLACE = 'sandbox';
 
 /** What the hub carries to a host of what a host may name: each other ability waits on the hub to carry it. */
-export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold'];
+export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold'];
 
 /** What a conversation on a host can do, of all its hello named. */
 export const carried = (named: readonly string[]): Ability[] => CARRIED.filter((a) => named.includes(a));
@@ -51,7 +51,7 @@ const ASKED: Readonly<Record<Ability, string>> = {
   limits: 'hold a turn to a limit',
   rewind: 'go back to an earlier message, or go on with a turn cut short',
   fork: 'open a side chat',
-  background: 'run a turn in the background',
+  grow: 'give a big job more room by itself',
   secrets: 'ask for a secret on a card',
   model: 'change its model',
   effort: 'change how hard its model thinks',

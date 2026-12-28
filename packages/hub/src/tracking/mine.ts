@@ -28,6 +28,7 @@ import { maybe } from '../db/db.ts';
 import type { Snoozed } from '../desk/snooze.ts';
 import { clockOf } from '../day.ts';
 import { statesByIds } from './store.ts';
+import { asks as asksReader } from './questions.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
 import { conflictAsk, conflictsSettledAlone, conflictsWaitingOn, NEWS_DAYS, type WaitingConflict } from '../conflicts/waiting.ts';
@@ -223,7 +224,8 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     const { turn, parts } = await itemTurn(ctx, item, def, reads);
     if (!turn) continue;
     const mover = turn.mover;
-    if (moverIsReader(mover, p)) {
+    // A yes a start waits for is asked of everyone who may give it (VAN-2045), so each of them sees it, never only the first.
+    if (moverIsReader(mover, p) || item.questions.some((q) => q.gate && asksReader(q, p))) {
       // A turn a standing rule made is not the moves the kind draws for the reader (ask-rules.ts): it asks only what the rule says.
       const own = turn.ruled || turn.guess === 'review' ? [] : moves;
       const labels = own.length ? own : [askOfTurn(item, turn)];

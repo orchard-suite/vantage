@@ -4,8 +4,8 @@
  * parts. Needs you is the reader's own move: an answer, a review, an
  * approval, a ruling, an apply. Building is a builder at it or on its way,
  * or a person holding it. Waiting is other open work, or another person's
- * answer, in its way, or a start that waits for a builder, for spend, or for
- * its machine. Ready is the rest, paused work and a start that failed
+ * answer, in its way, or a start that waits for a yes, for a builder, for
+ * spend, or for its machine. Ready is the rest, paused work and a start that failed
  * included. Shipped is what the hub
  * counts as finished; a schedule holds only open work, so it is never
  * counted here.
@@ -40,6 +40,8 @@ export function startRow(s: Starting, waits: boolean): { readonly group: 'buildi
 /** Where one open part stands for its reader. */
 export function cardGroup(c: Pick<ScheduleCard, 'key' | 'starting' | 'waitsOn' | 'live' | 'held' | 'says'>, yours: ReadonlySet<string>): OpenGroup {
   // A start already pressed is no longer the reader's to press, whatever the item waited on before it.
+  // One that waits for a yes is theirs when it asks them.
+  if (c.starting?.step === 'asked' && yours.has(c.key)) return 'you';
   if (c.starting) return startRow(c.starting, c.waitsOn.length > 0).group;
   if (yours.has(c.key)) return 'you';
   if (c.live || c.held) return 'building';

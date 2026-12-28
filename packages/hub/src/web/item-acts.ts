@@ -49,7 +49,7 @@ export interface CardRow {
   /** Answered here: the question it asks the reader. */
   readonly card?: AskCard;
   /** Started from here: work nobody started that a builder takes. */
-  readonly start?: { readonly key: string; readonly api: string; readonly tone: Tone };
+  readonly start?: { readonly key: string; readonly api: string; readonly tone: Tone; /** The press asks for a yes. */ readonly asks?: true };
   readonly open?: { readonly href: string; readonly label: string; readonly tone: Tone };
 }
 
@@ -167,6 +167,7 @@ interface Draft {
 
 /** The sentence of work that can start: what holds its start, or what is beside it, or that nothing is. */
 function readySays(a: StartAhead | undefined): string {
+  if (a?.ask) return `Ready to start, with a yes from ${a.ask.who}.`;
   if (a?.queue) return `Ready to start when ${a.queue.limit === 'spend' ? 'spend allows' : 'a builder is free'}.`;
   const heads = [...new Set((a?.warnings ?? []).map((w) => w.head))];
   if (!heads.length) return 'Ready to start. Nothing is in its way.';
@@ -178,10 +179,13 @@ const knowRows = (a: StartAhead | undefined): CardRow[] =>
   (a?.warnings ?? []).flatMap((w) => (w.id === 'waits' ? [] : [{ id: `k:${w.about.key}`, dot: w.id === 'parent' ? ('work' as const) : ('wait' as const), key: w.about.key, html: link(w.about.href, w.about.title ?? w.about.key), ...(w.says ? { says: w.says } : {}) }]));
 
 /** A Start's words: the hub's own when a limit or work under way holds it, and "anyway" only for a start that goes past a wait. */
-const startLabel = (label: string, a: StartAhead): string => (label === 'Start' || (label === WORDS.anyway && !a.warnings.some((w) => w.id === 'waits')) ? a.go.label : label);
+const startLabel = (label: string, a: StartAhead): string => (a.ask || label === 'Start' || (label === WORDS.anyway && !a.warnings.some((w) => w.id === 'waits')) ? a.go.label : label);
+
+/** Its own start stands: nobody paused it, nothing bars it, and no yes holds it. */
+const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.paused && !m.go.stuck && !m.go.asks;
 
 /** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. */
-const inLine = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.paused && !m.go.stuck && !!m.ahead && m.ahead.go.label !== 'Start' && !m.ahead.warnings.some((w) => w.id === 'waits');
+const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
 
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
@@ -202,7 +206,8 @@ export function oneCard(m: ItemFacts): OneCard {
   const label = (o: MoveModel): string => (o.way === 'back' && m.cls === 'done' ? WORDS.again : o.way === 'back' && m.cls === 'parked' ? WORDS.back : o.to === 'duplicate' ? WORDS.duplicate : o.button);
   const mv = (o: MoveModel | undefined, tone: Tone, words?: string): CardBtn | undefined => (o ? { kind: 'move', to: o.to, label: words ?? label(o), tone } : undefined);
   // Start: a builder takes it, or the reader has a place of their own to run it. Only a run at work takes it away.
-  const press = !!m.builds || !!m.start?.default;
+  // Whoever may only ask for a start has nothing to ask while one stands, or waits for its yes.
+  const press = (!!m.builds || !!m.start?.default) && !(m.ahead?.ask && (standing(m) || m.go?.asks));
   const offers = open && !working && (press || !!m.start?.picks.length);
   const start = (words: string, tone: Tone, waits = false): CardBtn | undefined => (offers && press ? { kind: 'start', label: words, tone, waits } : undefined);
   const places = offers && (m.start?.picks.length ?? 0) > (m.start?.default ? 1 : 0);
@@ -230,7 +235,7 @@ export function oneCard(m: ItemFacts): OneCard {
   const draft = ((): Draft => {
     // 1. A question or a step the item waits on: the answer is the move (VAN-3147).
     const needs = !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && !!runs?.author;
-    const retry: readonly (CardBtn | undefined)[] = needs ? [live.retry === false ? undefined : { kind: 'run', act: 'retry', label: 'Try again', tone: q ? 'plain' : 'primary' }, { kind: 'run', act: 'refine', label: 'Change and try again', tone: !q && live.retry === false ? 'primary' : 'plain' }, { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : [];
+    const retry: readonly (CardBtn | undefined)[] = needs && m.ahead?.ask ? [start('Try again', q ? 'plain' : 'primary'), { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : needs ? [live.retry === false ? undefined : { kind: 'run', act: 'retry', label: 'Try again', tone: q ? 'plain' : 'primary' }, { kind: 'run', act: 'refine', label: 'Change and try again', tone: !q && live.retry === false ? 'primary' : 'plain' }, { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : [];
     if (q) {
       const asked = live?.outcome === 'waiting';
       const title = q.header && q.header !== 'Question' && q.header !== 'Step' ? q.header : undefined;
@@ -275,6 +280,8 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     // 8. Nothing can start the go that holds it.
     if (m.go?.stuck && !working) return { at: 'go-stuck', pill: ['Stopped', 'stop'], say: m.go.above ? `Nothing can start ${m.go.above.key}, the work it was started with.` : 'It was started, and nothing can start it.', say2: m.go.stuck.why, fixes: m.go.stuck.fixes, bar: [m.go.above ? { kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'primary' } : undefined, elsewhere], ends: byClass };
+    // 8b. Its start waits for a yes from someone who may start builders here; whoever may starts it from here.
+    if (m.go?.asks && open && !working) return { at: 'asks-start', pill: ['Waiting', 'plain'], say: 'It waits for a yes to start.', say2: `${cap(m.go.by)} asked for it. ${m.go.says}`, rows: m.cls === 'not-started' ? inWay(false) : [], bar: [m.ahead && !m.ahead.ask ? start('Start', 'primary') : undefined, elsewhere], ends: byClass };
     // 9. Sprout, working it for the reader, stopped to ask them in its conversation.
     if (mine?.state === 'waiting') return { at: 'sprout-asks', pill: ['Needs your answer', 'ask'], say: 'Sprout stopped to ask you something.', say2: 'It goes on when you answer in the conversation.', bar: [talk('primary')], ends: m.author ? 'done' : 'none' };
     // 9b. A run works it now, or a part of it.
@@ -345,7 +352,7 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     // 15b. Started, and nobody is on it now.
     if (h?.look === 'paused') {
-      const again = floor?.state === 'stopped' && floor.stop?.resumable ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
+      const again = floor?.state === 'stopped' && floor.stop?.resumable && (!m.ahead?.ask || floor.person.id === m.reader) ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
       return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
     }
     // 17. A request from outside the team: the one place that asks whether to do it (VAN-3214).
