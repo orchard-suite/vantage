@@ -126,7 +126,7 @@ function reachText(kind: TokenKind | null, scope: TokenScope | null, names: Read
 }
 
 /** What a session's seat calls the program it runs in, as people know it. */
-const PROGRAM: Readonly<Record<string, string>> = { claude: 'Claude Code', codex: 'Codex' };
+const PROGRAM: Readonly<Record<string, string>> = { claude: 'Claude Code', codex: 'Codex', t3: 'T3 Code' };
 
 const here = (host: string): boolean => host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 
