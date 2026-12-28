@@ -5,6 +5,7 @@
  * suggests become hints the author reviews. Ilograph, Mermaid, and
  * PlantUML have no geometry; their views are laid out by the engine.
  */
+export { powerPointText, unzipPowerPoint } from './pptx.ts';
 import { DocumentSchema, loadModelFromText, type Diagnostic, type Document, type DocumentInput, type NodeInput, type RelationInput } from '@vantage/model';
 import { Document as YamlDocument, isMap, isScalar, isSeq, visit } from 'yaml';
 import { buildPage, IdPool, type PageReport } from './build.ts';

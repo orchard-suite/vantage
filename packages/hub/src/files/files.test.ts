@@ -1,20 +1,21 @@
-/** A Word or Excel file in a person's store, read and changed as text at `files/<id>` (VAN-5028), through a live session at the runtime's gate. */
+/** A Word, Excel, or PowerPoint file in a person's store, read as text at `files/<id>`, and a Word or Excel one changed by it (VAN-5028), through a live session at the runtime's gate. */
 import { describe, expect, test } from 'bun:test';
 import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { patch, write } from '../text/change.ts';
 import { kindOf } from './files.ts';
 import { answerOf } from '../live/gate.ts';
+import { powerPointFixture } from '../../../office/src/fixtures.ts';
 import { ALL_TOOLS, DRIVE, driveWorld, etag } from './fixture.ts';
 
 /** The first piece: a read and a save, with no cells tool, so an Excel change saves the file. */
 const world = () => driveWorld(ALL_TOOLS.filter((t) => t.id === 'files.read' || t.id === 'files.save'));
 
 describe('the answer the gate passes on', () => {
-  test('reads its status, the stamp it named, and its body; a file is Word or Excel by its name', () => {
+  test('reads its status, the stamp it named, and its body; a file is Word, Excel, or PowerPoint by its name', () => {
     expect(answerOf('200 OK\nstamp: "a,1"\n{"x":1}')).toEqual({ status: 200, stamp: '"a,1"', body: '{"x":1}' });
     expect(answerOf('404 Not Found\nnone')).toEqual({ status: 404, body: 'none' });
-    expect([kindOf('A.DOCX'), kindOf('b.xlsx'), kindOf('c.pdf')]).toEqual(['word', 'excel', undefined]);
+    expect([kindOf('A.DOCX'), kindOf('b.xlsx'), kindOf('d.pptx'), kindOf('c.pdf')]).toEqual(['word', 'excel', 'powerpoint', undefined]);
   });
 });
 
@@ -31,6 +32,17 @@ describe('a file at files/<id>', () => {
     expect(rt.ended).toHaveLength(1);
     const sheet = await readThing(t.ctx, bob.principal, parseAddress('files/XL!2'));
     expect(sheet.text).toContain('B5: =SUM(B2:B3) → 200.5');
+  });
+
+  test('a PowerPoint file loses no words on the way to the reader, and a change to its text never touches the file', async () => {
+    const { t, bob, rt, drive } = await world();
+    drive.set('PPT4', { name: 'Stock.pptx', tag: 1, bytes: powerPointFixture(), was: [] });
+    const got = await readThing(t.ctx, bob.principal, parseAddress('files/PPT4'));
+    expect(got.text).toBe(['## Slide 1: Stock review', '- Paper rolls run low\n- Order on Friday', 'Front counter', '[picture: The stock room]', 'Notes: Ask Ada first.', '## Slide 2 (hidden)', '| Item | Left |\n|---|---|\n| Paper | 12 |'].join('\n\n'));
+    const [r] = await patch(t.ctx, bob.principal, [{ address: 'files/PPT4', old: 'Friday', new: 'Monday' }], { surface: 'mcp' });
+    expect(r).toMatchObject({ status: 'refused' });
+    expect(r!.message).toContain('Change it in PowerPoint');
+    expect(rt.calls.some((c) => c.tool === 'save')).toBe(false);
   });
 
   test('a patch saves the file over the version it read, and the next read sees it', async () => {
@@ -78,7 +90,7 @@ describe('a file at files/<id>', () => {
     const { t, bob, rt } = await world();
     const read = (id: string) => readThing(t.ctx, bob.principal, parseAddress(`files/${id}`));
     await expect(read('NOPE')).rejects.toMatchObject({ status: 404 });
-    await expect(read('PDF3')).rejects.toThrow('not a Word or Excel file');
+    await expect(read('PDF3')).rejects.toThrow('not a Word, Excel, or PowerPoint file');
     await expect(read('a/b')).rejects.toMatchObject({ status: 400 });
     rt.consent = true;
     await expect(read('DOC1')).rejects.toMatchObject({ status: 403 });

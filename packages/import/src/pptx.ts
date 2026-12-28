@@ -31,9 +31,10 @@ export function isPowerPoint(files: Unzipped): boolean {
   return 'ppt/presentation.xml' in files;
 }
 
-export function unzipPowerPoint(bytes: Uint8Array): Unzipped | undefined {
+/** A PowerPoint file's parts, or none when it is not one. `wordsOnly` leaves its pictures and films packed, so a large deck costs only its words. */
+export function unzipPowerPoint(bytes: Uint8Array, wordsOnly = false): Unzipped | undefined {
   try {
-    const files = unzipSync(bytes);
+    const files = unzipSync(bytes, wordsOnly ? { filter: (f) => /\.(xml|rels)$/i.test(f.name) } : {});
     return isPowerPoint(files) ? files : undefined;
   } catch {
     return undefined;
@@ -144,8 +145,7 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
           figureArea = Number(box?.attrs['cx'] ?? 0) * Number(box?.attrs['cy'] ?? 0);
         }
       } else if (el.name === 'p:graphicFrame' && descendants(el, 'a:tbl').length) {
-        const rows = descendants(el, 'a:tr').map((tr) => childElements(tr, 'a:tc').map((tc) => descendants(tc, 'a:p').map(words).join(' ').replace(/\|/g, '\\|')));
-        if (rows.length) table = [`| ${rows[0]!.join(' | ')} |`, `|${rows[0]!.map(() => '---').join('|')}|`, ...rows.slice(1).map((r) => `| ${r.join(' | ')} |`)].join('\n');
+        table = pipeTable(el) || table;
       } else if (el.name === 'p:graphicFrame') dropped.push('a chart or diagram object');
       else if (el.name === 'p:grpSp') dropped.push(`a group of ${childElements(el).length - 2} shapes`);
       else if (el.name === 'p:cxnSp') dropped.push('a connector');
@@ -166,6 +166,62 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
     pages.push({ name: heading, index: i, shapes, edges: 0, nodes: 0, containers: 0, relations: 0, dropped, hints: [], unmappedStyles: [], warnings: [] });
   });
   return { title, markdown: out.join('\n'), files: pictures, pages };
+}
+
+/** The cells of a table as a pipe table; empty when it has no rows. */
+function pipeTable(el: XmlElement): string {
+  const rows = descendants(el, 'a:tr').map((tr) => childElements(tr, 'a:tc').map((tc) => descendants(tc, 'a:p').map(words).filter(Boolean).join(' ').replace(/\|/g, '\\|')));
+  return rows.length ? [`| ${rows[0]!.join(' | ')} |`, `|${rows[0]!.map(() => '---').join('|')}|`, ...rows.slice(1).map((r) => `| ${r.join(' | ')} |`)].join('\n') : '';
+}
+
+/**
+ * A presentation's words, slide by slide in the order it shows them, for a
+ * reader and not to make a deck from: every shape's words, those inside a
+ * group too, each table, and the speaker's notes. What holds no words it
+ * can read (a picture, a chart, a drawing) is named where it stands, so a
+ * reader knows the slide shows more. A hidden slide says it is hidden.
+ */
+export function powerPointText(files: Unzipped): string {
+  const presRels = relsOf(files, 'ppt/presentation.xml');
+  const slides = descendants(xml(files, 'ppt/presentation.xml')!, 'p:sldId').flatMap((sld) => {
+    const part = presRels.get(sld.attrs['r:id'] ?? '')?.target;
+    const doc = part ? xml(files, part) : undefined;
+    return part && doc ? [{ part, doc }] : [];
+  });
+  return slides
+    .map(({ part, doc }, i) => {
+      let title = '';
+      const blocks: string[] = [];
+      const read = (el: XmlElement): void => {
+        if (el.name === 'p:grpSp') childElements(el).forEach(read);
+        // PowerPoint writes a newer kind of shape beside a plain one that stands in for it: read the first.
+        else if (el.name === 'mc:AlternateContent') childElements(el).slice(0, 1).flatMap((c) => childElements(c)).forEach(read);
+        else if (el.name === 'p:sp') {
+          const type = placeholder(el)?.type;
+          if (type === 'dt' || type === 'ftr' || type === 'sldNum') return;
+          const body = firstChild(el, 'p:txBody');
+          const said = (body ? childElements(body, 'a:p') : []).flatMap((p) => {
+            const text = words(p);
+            return text ? [{ text, level: Number(firstChild(p, 'a:pPr')?.attrs['lvl'] ?? 0) }] : [];
+          });
+          if (!said.length) return;
+          if ((type === 'title' || type === 'ctrTitle') && !title) title = said.map((l) => l.text).join(' ');
+          else if (type === 'body' || type === 'obj') blocks.push(said.map((l) => `${'  '.repeat(l.level)}- ${l.text}`).join('\n'));
+          else blocks.push(said.map((l) => l.text).join('\n'));
+        } else if (el.name === 'p:pic') {
+          const of = (descendants(el, 'p:cNvPr')[0]?.attrs['descr'] ?? '').replace(/\s+/g, ' ').trim();
+          blocks.push(of ? `[picture: ${of}]` : '[picture]');
+        } else if (el.name === 'p:graphicFrame') blocks.push(descendants(el, 'a:tbl').length ? pipeTable(el) : descendants(el, 'c:chart').length ? '[chart]' : '[drawing]');
+      };
+      const tree = descendants(doc, 'p:spTree')[0];
+      if (tree) childElements(tree).forEach(read);
+      const notesPart = [...relsOf(files, part).values()].find((r) => r.type === 'notesSlide')?.target;
+      const notesDoc = notesPart ? xml(files, notesPart) : undefined;
+      const notes = notesDoc ? descendants(notesDoc, 'p:sp').filter((sp) => placeholder(sp)?.type === 'body').flatMap((sp) => descendants(sp, 'a:p').map(words)).filter(Boolean).join('\n') : '';
+      const head = `## Slide ${i + 1}${title ? `: ${title}` : ''}${doc.attrs['show'] === '0' ? ' (hidden)' : ''}`;
+      return [head, ...blocks.filter(Boolean), ...(notes ? [`Notes: ${notes}`] : [])].join('\n\n');
+    })
+    .join('\n\n');
 }
 
 /** A template's look as a style: the theme's colors and face, the master's first picture as its logo, and its footer words. */

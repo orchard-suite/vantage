@@ -90,3 +90,21 @@ export function excelFixture(): Uint8Array {
     'docProps/custom.xml': strToU8(LABEL),
   });
 }
+
+const NS_P = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+const SHAPE = (ph: string, ...lines: string[]): string => `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Shape"/><p:cNvSpPr/><p:nvPr>${ph && `<p:ph type="${ph}"/>`}</p:nvPr></p:nvSpPr><p:txBody><a:bodyPr/>${lines.map((l) => `<a:p><a:r><a:t>${l}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sp>`;
+const RELS = (...to: [id: string, type: string, target: string][]): Uint8Array => strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${to.map(([id, type, target]) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`).join('')}</Relationships>`);
+const SLIDE = (shapes: string, more = ''): Uint8Array => strToU8(`<p:sld ${NS_P}${more}><p:cSld><p:spTree>${shapes}</p:spTree></p:cSld></p:sld>`);
+
+/** A PowerPoint file: a slide with a title, words in a group, a picture, and notes, and a hidden slide with a table. */
+export function powerPointFixture(): Uint8Array {
+  return zipSync({
+    'ppt/presentation.xml': strToU8(`<p:presentation ${NS_P}><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>`),
+    'ppt/_rels/presentation.xml.rels': RELS(['rId1', 'slide', 'slides/slide1.xml'], ['rId2', 'slide', 'slides/slide2.xml']),
+    'ppt/slides/slide1.xml': SLIDE(`${SHAPE('title', 'Stock review')}${SHAPE('body', 'Paper rolls run low', 'Order on Friday')}<p:grpSp><p:nvGrpSpPr/><p:grpSpPr/>${SHAPE('', 'Front counter')}</p:grpSp><p:pic><p:nvPicPr><p:cNvPr id="4" name="Picture" descr="The stock room"/></p:nvPicPr></p:pic>${SHAPE('sldNum', '1')}`),
+    'ppt/slides/_rels/slide1.xml.rels': RELS(['rId1', 'notesSlide', '../notesSlides/notesSlide1.xml']),
+    'ppt/notesSlides/notesSlide1.xml': strToU8(`<p:notes ${NS_P}><p:cSld><p:spTree>${SHAPE('body', 'Ask Ada first.')}</p:spTree></p:cSld></p:notes>`),
+    'ppt/slides/slide2.xml': SLIDE(`<p:graphicFrame><a:graphic><a:graphicData><a:tbl>${[['Item', 'Left'], ['Paper', '12']].map((r) => `<a:tr>${r.map((c) => `<a:tc><a:txBody><a:p><a:r><a:t>${c}</a:t></a:r></a:p></a:txBody></a:tc>`).join('')}</a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`, ' show="0"'),
+    'ppt/media/image1.png': new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+  });
+}

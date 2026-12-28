@@ -123,9 +123,9 @@ export function excelText(bytes: Uint8Array): ExcelText {
     outline: {
       sheets: sheets.map((s) => {
         const cells = [...s.cells.values()];
-        const rows = cells.map((c) => c.row);
-        const cols = cells.map((c) => c.col);
-        const range = cells.length ? `${colName(Math.min(...cols))}${Math.min(...rows)}:${colName(Math.max(...cols))}${Math.max(...rows)}` : '';
+        // One pass, never a spread: a big sheet holds more cells than a call takes arguments.
+        const box = cells.reduce((b, c) => ({ left: Math.min(b.left, c.col), top: Math.min(b.top, c.row), right: Math.max(b.right, c.col), bottom: Math.max(b.bottom, c.row) }), { left: Infinity, top: Infinity, right: 0, bottom: 0 });
+        const range = cells.length ? `${colName(box.left)}${box.top}:${colName(box.right)}${box.bottom}` : '';
         return { name: s.name, range, cells: cells.length, formulas: cells.filter((c) => c.formula).length };
       }),
     },
