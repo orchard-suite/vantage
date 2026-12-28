@@ -26,6 +26,8 @@ export interface ComposerBannerStackItem {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
+  /** Its description is a line of its own, shown whole: what the person must read to know what to do. Its acts take a line too where the card is narrow, so the title is never cut. */
+  readonly wraps?: boolean;
   readonly dismissLabel?: string;
   readonly onDismiss?: () => void;
 }
@@ -69,15 +71,15 @@ function NoticeCard({ item, first }: { readonly item: ComposerBannerStackItem; r
       role={item.variant === 'error' || item.variant === 'warning' ? 'alert' : undefined}
       className={cn('border border-b-0 px-1 pt-1 pb-4 text-s transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none', first ? 'rounded-t-xl' : 'border-t-0', TONE[item.variant])}
     >
-      <div className="flex min-h-6 w-full min-w-0 items-center gap-1">
+      <div className={cn('flex min-h-6 w-full min-w-0 items-center gap-1', item.wraps && 'flex-wrap')}>
         <span aria-hidden className={cn('flex w-6 flex-none items-center justify-center [&_svg]:size-3', ICON_TONE[item.variant])}>
           {item.icon}
         </span>
-        <span className="flex min-w-0 grow items-baseline gap-1 whitespace-nowrap">
+        <span className={cn('flex grow items-baseline gap-1 whitespace-nowrap', !item.wraps && 'min-w-0')}>
           <NoticeText detailsLabel={typeof item.title === 'string' ? `Show full title: ${item.title}` : 'Show title details'} className="min-w-0 truncate font-medium leading-6 text-ink">
             {item.title}
           </NoticeText>
-          {item.description ? (
+          {item.description && !item.wraps ? (
             <NoticeText detailsLabel={typeof item.title === 'string' ? `Show details: ${item.title}` : 'Show notice details'} className="w-0 min-w-0 grow truncate text-muted">
               {item.description}
             </NoticeText>
@@ -94,6 +96,7 @@ function NoticeCard({ item, first }: { readonly item: ComposerBannerStackItem; r
           </span>
         ) : null}
       </div>
+      {item.description && item.wraps ? <p className="line-clamp-3 ps-7 pe-2 pb-1 text-ink wrap-anywhere">{item.description}</p> : null}
     </div>
   );
 }

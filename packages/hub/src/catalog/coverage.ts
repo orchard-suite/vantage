@@ -216,6 +216,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   sprout_personas: none('personal'),
   sprout_skills: none('personal'),
   sprout_queue: none('personal'),
+  sprout_resumes: none('personal'),
   sprout_hosts: none('personal'),
   time_log: none('personal'),
   time_hours: none('personal'),

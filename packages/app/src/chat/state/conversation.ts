@@ -6,6 +6,7 @@
 import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
+import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -112,6 +113,8 @@ export interface Conversation {
   readonly waitsOn?: string;
   /** Where the conversation opens now (ORC-0077): the shared host's sandbox, or a machine of its person's. Its agent has not begun. */
   readonly opening?: string;
+  /** The turn a limit cut short, which waits for its person through whatever comes after it (cut.ts). */
+  readonly cut?: CutTurn;
   /** The model's usage limits as last told. */
   readonly limits?: { readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string; readonly seq: number };
   /** What the gate told of calls whose start has not come yet, by call: the gate and the engine tell the hub apart, so either may come first. */
@@ -178,6 +181,12 @@ const without = <T extends { readonly id: string }>(list: readonly T[], id: stri
 /** The conversation after one more event. An event at or before the place it holds changes nothing, so a stream that repeats one is safe. */
 export function fold(c: Conversation, e: ConversationEvent): Conversation {
   if (e.seq <= c.seq) return c;
+  const { cut: held, ...next } = folded(c, e);
+  const cut = foldCut(held, e, (message) => c.entries.find((x) => x.kind === 'message' && x.id === message)?.seq);
+  return cut ? { ...next, cut } : next;
+}
+
+function folded(c: Conversation, e: ConversationEvent): Conversation {
   const at = { seq: e.seq };
   switch (e.kind) {
     case 'sent': {
@@ -255,6 +264,9 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'forked':
       // The copy's turns ran in the session it came from: none of them is gone back to, or forked again, here.
       return { ...c, ...at, session: null, turns: pointless(c.turns), entries: [...c.entries.map(closed), { kind: 'forked', id: `forked:${e.seq}`, seq: e.seq, at: e.at, from: e.from, title: e.title }] };
+    case 'resume.set':
+    case 'resume.dropped':
+      return { ...c, ...at };
     case 'state':
       return { ...c, ...at, state: e.state };
     case 'host': {
@@ -306,14 +318,22 @@ export function openTurn(c: Conversation): Turn | undefined {
   return last && !last.ended ? last : undefined;
 }
 
-/** The limit that cut the last turn short, while nothing came after it. */
-export function lastLimit(c: Conversation): TurnLimit | undefined {
-  return c.turns[c.turns.length - 1]?.ended?.limit;
+/** Whether nothing stands in the way of a turn: Sprout rests, and no message waits. */
+export const rests = (c: Conversation): boolean => c.state !== 'working' && c.queue.length === 0;
+
+/** Whether Resume can go on with the last turn: it was cut short, nothing came after it, and its person did not put it away. */
+export function canResume(c: Conversation | undefined): boolean {
+  const last = c?.turns[c.turns.length - 1];
+  return c !== undefined && rests(c) && last?.ended?.resumable === true && (last.ended.limit === undefined || c.cut?.turn === last.id);
 }
 
-/** Whether Resume can go on with the last turn: the hub cut it short, and nothing came after it. */
-export function canResume(c: Conversation | undefined): boolean {
-  return c !== undefined && c.state !== 'working' && c.queue.length === 0 && c.turns[c.turns.length - 1]?.ended?.resumable === true;
+/** The message the cut turn worked on, once its person said something after it; one that told Sprout to go on names the message before it. */
+export function cutAsk(c: Conversation): string | undefined {
+  const { cut } = c;
+  const said = c.entries.filter((x): x is EntryOf<'message'> => x.kind === 'message' && !x.hub);
+  if (!cut || !said.some((x) => x.seq > cut.seq)) return undefined;
+  const started = c.turns.find((t) => t.id === cut.turn)?.seq ?? cut.seq;
+  return said.findLast((x) => x.seq < started && !saysGoOn(x.text))?.text;
 }
 
 /** What Sprout waits on the person for now: its last ask, while unanswered and the conversation waits. */
