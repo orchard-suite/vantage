@@ -82,13 +82,13 @@ export function splitWords(s: SplitLine): string {
 function slow(v: LoadView, zone: string): LoadBlock[] {
   const rows = v.slow.map((s) => {
     const parts = Object.entries(s.parts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${PART_WORDS[k as Part | 'own'] ?? k} ${took(n)}`).join(', ');
-    return [name(s.name, parts), whenSaid(s.at, zone, 'minute'), s.caller, took(s.ms), s.status === null ? s.kind : String(s.status)];
+    return [name(s.name, s.status === null ? [s.kind, parts].filter(Boolean).join(': ') : parts), whenSaid(s.at, zone, 'minute'), s.caller, took(s.ms), s.status === null ? '' : String(s.status)];
   });
   return [grid('minmax(260px,3fr) minmax(110px,1fr) minmax(140px,1.4fr) 80px 70px', ['What, and where its time went', 'When', 'Caller', 'Took', 'Status'], rows, 'No call took two seconds or more in this window.')];
 }
 
 function jobs(v: LoadView): LoadBlock[] {
-  const rows = v.jobs.map((j: JobLine): Cell[] => [name(j.name), count(j.calls), j.errors ? count(j.errors) : '', j.extra ? count(j.extra) : '', ms(j.p50), ms(j.p95), took(j.max), ms(j.wait.p95), j.wait.max ? took(j.wait.max) : '', j.due ? count(j.due) : '', j.oldestDue !== null ? took(j.oldestDue * 1000) : '', j.lost ? { over: count(j.lost) } : '']);
+  const rows = v.jobs.map((j: JobLine): Cell[] => [name(j.name), count(j.calls), j.errors ? count(j.errors) : '', j.extra ? count(j.extra) : '', ms(j.p50), ms(j.p95), took(j.max), ms(j.wait.p95), j.wait.max ? took(j.wait.max) : '', j.due ? count(j.due) : '', j.oldestDue !== null ? took(j.oldestDue * 1000) : '', j.lost + j.reclaimed ? { over: count(j.lost + j.reclaimed) } : '']);
   return [
     grid('minmax(180px,2fr) repeat(11,minmax(60px,1fr))', ['Kind', 'Ran', 'Failed', 'Retries', 'p50', 'p95', 'Longest', 'Wait p95', 'Longest wait', 'Due now', 'Oldest due', 'Leases lost'], rows, 'No job ran in this window.'),
     ...(v.running.length ? [{ h3: 'Running now' }, grid('minmax(180px,2fr) minmax(100px,1fr) minmax(160px,1.5fr)', ['Kind', 'Running for', 'Worker'], v.running.map((r) => [name(r.kind, r.id), took(r.seconds * 1000), r.by]), '')] : []),

@@ -7203,7 +7203,8 @@ same anchors the page draws).
   not judged, and the rest are normal, a thing too small to cost
   anything among them. Each number shows on a bar of its
   own with its budget at one place on every bar, in the color of its own
-  state. An
+  state, and a check held to other numbers than the rest of its family is
+  in a table of its own, so a column holds one number and no other. An
   admin reads all of it in the Health room (`/admin/health`; `/admin/load`
   redirects there) and at `load`: how many checks are normal, a box for
   each, the ones that are not with their number and trend, and where

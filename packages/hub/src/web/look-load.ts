@@ -123,10 +123,11 @@ export const LOAD_CSS = `
 .ld-fold[open]>summary .ld-fh{padding:9px 14px;gap:8px;color:var(--muted);font-size:12.5px}
 .ld-fold[open]>summary .ld-fh b{font-weight:700}
 .ld-fold[open]>summary .ld-fh em{color:inherit}
-.ld-th,.ld-tr{display:grid;grid-template-columns:18px minmax(0,1.9fr) repeat(3,128px) 100px 56px minmax(0,1fr);gap:18px;align-items:center;padding:10px 14px}
-.ld-fold[data-c="2"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.9fr) repeat(2,128px) 100px 56px minmax(0,1fr)}
-.ld-fold[data-c="1"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.9fr) 128px 100px 56px minmax(0,1fr)}
+.ld-th,.ld-tr{display:grid;grid-template-columns:18px minmax(0,1.9fr) repeat(3,128px) 100px 72px minmax(0,1fr);gap:18px;align-items:center;padding:10px 14px}
+.ld-tab[data-c="2"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.9fr) repeat(2,128px) 100px 72px minmax(0,1fr)}
+.ld-tab[data-c="1"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.9fr) 128px 100px 72px minmax(0,1fr)}
 .ld-th{color:var(--faint);font-size:var(--fs-xs);border-bottom:1px solid var(--line)}
+.ld-tab+.ld-tab{border-top:1px solid var(--line)}
 .ld-row{border-top:1px solid var(--line)}
 .ld-th+.ld-row{border-top:0}
 .ld-tr{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
@@ -137,7 +138,6 @@ export const LOAD_CSS = `
 .ld-nm small.bad{color:var(--health-off)}
 .ld-nm small.warn{color:var(--health-risk)}
 .ld-cell{min-width:0}
-.ld-cell .of{display:block;color:var(--faint);font-size:var(--fs-xs)}
 .ld-v{display:flex;gap:5px;align-items:baseline;white-space:nowrap;margin-bottom:5px}
 .ld-v b{color:var(--ink);font-weight:var(--w-strong);font-size:13px}
 .ld-v small{color:var(--faint);font-size:var(--fs-xs)}
@@ -211,8 +211,8 @@ export const LOAD_CSS = `
 .hl-pad{padding:0 16px 14px}
 @container ld-room (max-width:1000px){
 .ld-th,.ld-tr{grid-template-columns:18px minmax(0,1.3fr) repeat(3,108px) 78px;gap:14px}
-.ld-fold[data-c="2"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.3fr) repeat(2,108px) 78px}
-.ld-fold[data-c="1"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.3fr) 108px 78px}
+.ld-tab[data-c="2"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.3fr) repeat(2,108px) 78px}
+.ld-tab[data-c="1"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.3fr) 108px 78px}
 .ld-n,.ld-pt,.ld-v em{display:none}
 .ld-row .ld-open{padding-left:46px}
 .ld-mr1{grid-template-columns:104px minmax(70px,1fr) 70px 104px 96px 106px;gap:10px}
@@ -222,7 +222,6 @@ export const LOAD_CSS = `
 .ld-tr{grid-template-columns:18px minmax(0,1fr)!important;gap:8px 10px}
 .ld-tr>.ld-cell{grid-column:2}
 .ld-tr>.ld-cell.none,.ld-tr>.ld-tn{display:none}
-.ld-cell .of{display:none}
 .ld-cell::before{content:attr(data-l);font-size:var(--fs-xs);color:var(--faint)}
 .ld-v em{display:inline}
 .ld-mr1{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}

@@ -6,7 +6,7 @@
  * color, that opens to every number of it and what can be done. The judging is the hub's (load/checks.ts);
  * this only says it.
  */
-import { FAMILIES, STATE_ORDER, edgeOf, isPast, isWrong, rangeSaid, tally, worstFirst, type Check, type CheckState, type FamilyId, type Measure, type Needs } from '../load/checks.ts';
+import { FAMILIES, KINDS, STATE_ORDER, edgeOf, isPast, isWrong, rangeSaid, tally, worstFirst, type Check, type CheckState, type FamilyId, type KindId, type Measure, type Needs, type Shape } from '../load/checks.ts';
 import { count, said } from '../load/signals.ts';
 import type { LoadView } from '../load/view.ts';
 import { splitWords, type LoadBlock } from './admin-load-lists.ts';
@@ -47,9 +47,9 @@ export interface CheckRow {
   readonly sub?: string;
   /** Why it is not green, a line for each way, or that it is too small to matter. */
   readonly says: readonly { readonly tone: CheckTone; readonly text: string }[];
-  /** Its numbers under the table's columns, null where it has none; `of` names one that is not the column's own. */
-  readonly cells: readonly ((Meter & { readonly of?: string }) | null)[];
-  /** Its leading number, one point a day, then now, in that number's own tone. */
+  /** Its numbers under the table's columns, each the column's own, null where it has none. */
+  readonly cells: readonly (Meter | null)[];
+  /** The first column's number, one point a day, then now, in that number's own tone. */
   readonly spark: readonly number[];
   readonly sparkTone: CheckTone;
   readonly change: string;
@@ -89,6 +89,14 @@ export interface SeaGroup {
 }
 
 /** One family's checks, in a fold: its rows, the rest folded, and every number behind them. The slowest calls are a fold too, a list with no check. */
+export interface CheckTable {
+  readonly head: { readonly name: string; readonly columns: readonly string[]; readonly trend: string; readonly calls: string };
+  readonly rows: readonly CheckRow[];
+  readonly more: readonly CheckRow[];
+  readonly moreTone: CheckTone;
+  readonly moreSays: string;
+}
+
 export interface LoadFold {
   readonly id: string;
   readonly title: string;
@@ -99,7 +107,10 @@ export interface LoadFold {
   /** `all normal`, or what is off. */
   readonly says: string;
   readonly open: boolean;
-  readonly table?: { readonly head: { readonly name: string; readonly columns: readonly string[]; readonly trend: string; readonly calls: string }; readonly rows: readonly CheckRow[]; readonly more: readonly CheckRow[]; readonly moreTone: CheckTone; readonly moreSays: string; readonly none: string };
+  /** Its checks, a table for each kind it holds, all of as many columns. */
+  readonly tables?: readonly CheckTable[];
+  /** What it says when it holds no check. */
+  readonly none?: string;
   readonly blocks: readonly LoadBlock[];
 }
 
@@ -131,8 +142,8 @@ function changeSaid(m: Measure): string {
 
 const saysOf = (n: Record<CheckState, number>): string => [n.over ? `${n.over} over budget` : '', n.off ? `${n.off} outside normal` : '', n.few ? `${n.few} not judged` : ''].filter(Boolean).join(', ') || 'all normal';
 
-/** The numbers a family's table shows as columns: its leading one, how often it fails, and its second. */
-const columnsOf = (f: (typeof FAMILIES)[number], list: readonly Check[]): string[] => {
+/** The numbers a table shows as columns: its leading one, how often it fails, and its second. */
+const columnsOf = (f: Shape, list: readonly Check[]): string[] => {
   const has = (label: string): boolean => list.some((c) => c.measures.some((m) => m.label === label));
   return [f.primary, 'Failed', f.extra].filter((l, i, all) => l && all.indexOf(l) === i && (l === f.primary || has(l)));
 };
@@ -197,8 +208,8 @@ function whyOf(c: Check, columns: readonly string[]): CheckRow['says'] {
   return [...line('over', 'Over budget'), ...line('off', 'Outside its normal')];
 }
 
-function rowOf(c: Check, f: (typeof FAMILIES)[number], columns: readonly string[], v: LoadView): CheckRow {
-  const first = c.measures.find((x) => x.label === f.primary) ?? c.measures[0];
+function rowOf(c: Check, f: Shape, columns: readonly string[], v: LoadView): CheckRow {
+  const first = c.measures.find((x) => x.label === f.primary);
   // Opened, its numbers stand in the order of the columns, then the rest.
   const place = (m: Measure): number => (m === first ? -1 : columns.includes(m.label) ? columns.indexOf(m.label) : columns.length);
   const s = c.work ? v.split.find((y) => y.work === c.work) : undefined;
@@ -211,8 +222,8 @@ function rowOf(c: Check, f: (typeof FAMILIES)[number], columns: readonly string[
     ...(c.label ? { sub: c.name } : {}),
     says: whyOf(c, columns),
     cells: columns.map((l) => {
-      const m = l === f.primary ? first : c.measures.find((x) => x.label === l && x !== first);
-      return m ? { ...bare(meterOf(m)), ...(m.label !== l ? { of: m.label } : {}) } : null;
+      const m = c.measures.find((x) => x.label === l);
+      return m ? bare(meterOf(m)) : null;
     }),
     spark: first ? sparkOf(first) : [],
     sparkTone: toneOf(first?.state ?? 'ok'),
@@ -250,6 +261,35 @@ function partsOf(h: HealthModel): { group: SeaGroup; looks: LookRow[]; fold: Loa
   };
 }
 
+/** One table of a family's checks: what is wrong shows, and what would be had it been judged; the rest fold past a few rows. */
+function tableOf(list: readonly Check[], shape: Shape, about: { readonly many: string; readonly calls: string }, v: LoadView): CheckTable {
+  const past = (c: Check): boolean => c.state === 'few' && c.measures.some((m) => isPast(m.value, m.unit, m.budget?.at));
+  const ranked = [...list].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || Number(past(b)) - Number(past(a)) || b.ms - a.ms || b.calls - a.calls);
+  const shown = Math.max(ROWS_SHOWN, ranked.filter((c) => isWrong(c.state) || past(c)).length);
+  const left = tally(ranked.slice(shown));
+  const columns = columnsOf(shape, list);
+  const rows = ranked.map((c) => rowOf(c, shape, columns, v));
+  return {
+    head: { name: shape.head ?? shape.one, columns: columns.map((l) => headOf(l, list)), trend: rows.some((r) => r.change || r.spark.length > 1) ? `${shape.primary}, 7 days` : '', calls: about.calls },
+    rows: rows.slice(0, shown),
+    more: rows.slice(shown),
+    moreTone: left.ok || !left.few ? 'ok' : 'few',
+    moreSays: `${rows.length - shown} more ${about.many}, ${left.few ? (left.ok ? `${left.ok} normal, ${left.few} not judged` : 'not judged') : 'all normal'}`,
+  };
+}
+
+/** A family's tables, the one with the worst check first, the family's own first of two alike. A narrow one is filled out with empty columns, so all of them line up. */
+function tablesOf(f: (typeof FAMILIES)[number], list: readonly Check[], v: LoadView): CheckTable[] {
+  const by = new Map<KindId | undefined, Check[]>();
+  for (const c of list) by.set(c.kind, [...(by.get(c.kind) ?? []), c]);
+  const worst = (checks: readonly Check[]): number => Math.min(...checks.map((c) => STATE_ORDER[c.state]));
+  const tables = [...by].sort(([a, x], [b, y]) => worst(x) - worst(y) || Number(!!a) - Number(!!b)).map(([k, checks]) => tableOf(checks, k ? KINDS[k] : f, { many: k ? KINDS[k].many : f.many, calls: k ? '' : COUNT_HEAD[f.id] }, v));
+  const wide = Math.max(...tables.map((t) => t.head.columns.length));
+  const fill = <T,>(cells: readonly T[], with_: T): T[] => [...cells, ...Array<T>(wide - cells.length).fill(with_)];
+  const wider = (r: CheckRow): CheckRow => ({ ...r, cells: fill<CheckRow['cells'][number]>(r.cells, null) });
+  return tables.map((t) => ({ ...t, head: { ...t.head, columns: fill(t.head.columns, '') }, rows: t.rows.map(wider), more: t.more.map(wider) }));
+}
+
 export function checksModel(v: LoadView, h: HealthModel, blocks: Readonly<Record<string, readonly LoadBlock[]>>): ChecksModel {
   const parts = partsOf(h);
   const by = new Map<FamilyId, Check[]>(FAMILIES.map((f) => [f.id, []]));
@@ -261,14 +301,6 @@ export function checksModel(v: LoadView, h: HealthModel, blocks: Readonly<Record
     const list = by.get(f.id)!;
     const n = tally(list);
     sea.push({ id: f.id, title: f.title, n: list.length, over: n.over, off: n.off, few: n.few, boxes: list.map((c) => ({ tone: toneOf(c.state), title: `${c.label ?? c.name}${c.measures[c.lead] ? `: ${c.measures[c.lead]!.label.toLowerCase()} ${said(c.measures[c.lead]!.value, c.measures[c.lead]!.unit)}` : ''}` })) });
-    const ranked = [...list].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.ms - a.ms || b.calls - a.calls);
-    // What is wrong shows, and what would be had it been judged.
-    const past = (c: Check): boolean => c.state === 'few' && c.measures.some((m) => isPast(m.value, m.unit, m.budget?.at));
-    ranked.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || Number(past(b)) - Number(past(a)));
-    const shown = Math.max(ROWS_SHOWN, n.over + n.off + ranked.filter(past).length);
-    const rest = ranked.slice(shown);
-    const left = tally(rest);
-    const columns = columnsOf(f, list);
     folds.push({
       id: f.id,
       title: f.title,
@@ -277,14 +309,8 @@ export function checksModel(v: LoadView, h: HealthModel, blocks: Readonly<Record
       tone: n.over ? 'bad' : n.off ? 'warn' : n.few && !n.ok ? 'few' : 'ok',
       says: `${saysOf(n)}${f.id === 'budgets' ? ', set them here' : ''}`,
       open: f.id === 'routes',
-      table: {
-        head: { name: f.one, columns: columns.map((l) => headOf(l, list)), trend: `${f.primary}, 7 days`, calls: COUNT_HEAD[f.id] },
-        rows: ranked.slice(0, shown).map((c) => rowOf(c, f, columns, v)),
-        more: rest.map((c) => rowOf(c, f, columns, v)),
-        moreTone: left.ok || !left.few ? 'ok' : 'few',
-        moreSays: `${rest.length} more ${f.many}, ${left.few ? (left.ok ? `${left.ok} normal, ${left.few} not judged` : 'not judged') : 'all normal'}`,
-        none: f.id === 'budgets' ? 'No budget is set.' : 'Nothing counted in this window.',
-      },
+      tables: tablesOf(f, list, v),
+      none: f.id === 'budgets' ? 'No budget is set.' : 'Nothing counted in this window.',
       blocks: blocks[f.id] ?? [],
     });
   }
