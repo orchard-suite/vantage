@@ -1,5 +1,6 @@
 name: goals
 version: 1
+does: Keeps your goals current
 runs: personal
 trigger: { on: nightly, at: "21:00" }
 budget: { run: 1, window: 20, per: 7d }

@@ -26,7 +26,12 @@ export interface AnswerFor {
   readonly agentId: string | null;
   readonly userId: string | null;
   readonly at: string;
+  /** The person whose answer starts a new session on the item when none that asked resumes it (answer-go.ts); spent once the item is started. */
+  readonly go?: string;
 }
+
+/** An answer once the item is started: it still waits to be read, and starts nothing more. */
+export const spentGo = (a: AnswerFor | null): AnswerFor | null => (a ? { agentId: a.agentId, userId: a.userId, at: a.at } : null);
 
 /**
  * Where a run sits, as its bridge says it: the machine, the app it runs

@@ -6,6 +6,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
+import { answerLines } from '../tracking/answer-words.ts';
 import { openCriteria } from '../tracking/criteria.ts';
 import { bodyOf } from '../tracking/read.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
@@ -20,12 +21,14 @@ const LINES = 12;
 export async function carryOnWords(ctx: AppContext, item: ItemState): Promise<string> {
   const end = await maybe<{ data: Extract<EventData, { type: 'run-ended' } | { type: 'released' }> }>(ctx.db, "select data from item_events where item_id = $1 and type in ('run-ended', 'released') order by position desc limit 1", [item.id]);
   const why = end ? stopWords(end.data) : undefined;
+  const answers = await answerLines(ctx.db, item);
   const body = (await bodyOf(ctx, item)) ?? '';
   const open = openCriteria(body, item.ticks);
   const reword = await rewordFirst(ctx, item.orgId, item.key, body, item.ticks);
   return [
     RUN_RESUMED,
     ...(why ? [`Why it stopped: ${why}`] : []),
+    ...(answers.length ? ['', 'Answered since you last took it up:', ...answers] : []),
     ...(open.length ? ['', 'Still open in its Done when:', ...open.slice(0, LINES), ...(open.length > LINES ? [`and ${open.length - LINES} more on the item`] : [])] : []),
     ...(reword.length ? ['', ...reword] : []),
     '',

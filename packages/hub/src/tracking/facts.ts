@@ -147,6 +147,9 @@ export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not
 /** A question is open on the item (aliased `i`) (VAN-3137): the person it asks has the turn. */
 export const ASKED = "(i.class <> 'done' and jsonb_array_length(i.questions) > 0)";
 
+/** An answer waits to start the item (aliased `i`), and nobody started it since (answer-go.ts). */
+export const ANSWER_WAITS = "(i.answer ? 'go' and i.go is null and i.class in ('not-started', 'in-progress'))";
+
 /** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
 const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
 

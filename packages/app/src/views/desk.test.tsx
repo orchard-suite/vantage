@@ -127,7 +127,7 @@ describe('the stage', () => {
   test('takes words in place of a choice, and several picks on a question that allows them', async () => {
     const { sent } = wire({ state: 'done' });
     const first = drawIn(<DeskView view={desk({}, question)} />);
-    const send = (c: HTMLElement): HTMLButtonElement => c.querySelector<HTMLButtonElement>('.iq-box button')!;
+    const send = (c: HTMLElement): HTMLButtonElement => c.querySelector<HTMLButtonElement>('.iq-box .btn.primary')!;
     expect(send(first.container).disabled).toBe(true);
     fireEvent.change(first.container.querySelector('.iq-box textarea')!, { target: { value: 'Two days.' } });
     fireEvent.click(send(first.container));
@@ -174,10 +174,10 @@ describe('the stage', () => {
     wire({ error: 'The item moved.' }, 409);
     const { container } = drawIn(<DeskView view={desk({}, question)} />);
     fireEvent.change(container.querySelector('.iq-box textarea')!, { target: { value: 'Yes.' } });
-    fireEvent.click(container.querySelector('.iq-box button')!);
+    fireEvent.click(container.querySelector('.iq-box .btn.primary')!);
     await settle();
     expect(container.querySelector('.iq .alert')?.textContent).toBe('The item moved.');
-    expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(false);
+    expect(container.querySelector<HTMLButtonElement>('.iq-box .btn.primary')!.disabled).toBe(false);
   });
 
   test('a proposal keeps the ticked parts, and its act says how many', async () => {

@@ -20,6 +20,9 @@ import { classOf, stateOf } from '../tracking/kinds.ts';
 import { planOfItem } from '../tracking/plan-ready.ts';
 import type { AskCard, CardChoice } from '../tracking/questions.ts';
 import { people } from '../tracking/read.ts';
+import type { CommentPicture } from '../page-comments/contract.ts';
+import { pictureNote, withPictures } from '../tracking/answer-pictures.ts';
+import { isProposal } from '../tracking/proposal.ts';
 import { move } from '../tracking/write.ts';
 import { leadUp, noAnswer, waysOf } from './card-facts.ts';
 import { outcomeOf } from './other-end.ts';
@@ -92,6 +95,8 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
   const ask = planned ? `Is the design for ${s.key} good enough to build?` : `${cap(yes[0]!.label)} ${s.key}?`;
   const card: AskCard = {
     kind: 'approval',
+    // Accepting a proposal is a write of its own, which takes no picture.
+    ...(isProposal(def) ? {} : { pictures: true as const }),
     id: `move:${s.state}`,
     api: api(s.key),
     header: planned ? 'Approve the design?' : `${cap(yes[0]!.label)}?`,
@@ -165,6 +170,8 @@ export interface DecideInput {
   readonly option: string;
   /** The reader's words, sent with the choice as its note. */
   readonly text?: string | undefined;
+  /** What the reader pasted: it goes with a choice that is the item's own move. */
+  readonly pictures?: readonly CommentPicture[] | undefined;
 }
 
 /** Makes the choice a reader picked on an approval card: the approval itself, with no second step. */
@@ -176,8 +183,9 @@ export async function decide(ctx: AppContext, p: Principal, ref: string, input: 
   const does = b.does.get(input.option);
   if (!choice || !does) throw badRequest(`This card offers: ${[...b.does.keys()].join(', ')}.`);
   const note = input.text?.trim() || undefined;
-  if (choice.note === 'needed' && !note) throw badRequest(`${choice.label} needs a few words: say why in the box, then send.`);
-  if ('move' in does) return { line: (await move(ctx, p, f.item.key, { to: does.move, note }, key)).line };
+  if (input.pictures?.length && !b.card.pictures) throw badRequest('This card takes no pictures. Say it in words.');
+  if (choice.note === 'needed' && !note && !input.pictures?.length) throw badRequest(`${choice.label} needs a few words: say why in the box${b.card.pictures ? ', or paste a picture' : ''}, then send.`);
+  if ('move' in does) return withPictures(ctx, p, f.item.id, input.pictures, async (kept) => ({ line: (await move(ctx, p, f.item.key, { to: does.move, note: [note, pictureNote(f.item.key, kept)].filter(Boolean).join('\n\n') || undefined, pictures: kept }, key)).line }));
   // Only a person decides an approval in another system (VAN-5013).
   if (p.via !== 'session' && p.via !== 'proxy') throw new HttpError(403, 'only your person decides an approval, on its card');
   const acted = await actOn(ctx, p, does.approval, does.action, does.input && note ? { [does.input]: note } : {});

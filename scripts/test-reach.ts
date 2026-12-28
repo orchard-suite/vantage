@@ -32,11 +32,16 @@ const HARNESS = /(^|\/)(testing\.tsx?|testing\/[^/]+|scratch\.ts|db\/test-[a-z-]
 /** Changes that reach every test: what every test process is built from. */
 const WHOLE = /^(bun\.lock|package\.json|bunfig\.toml|tsconfig\.json|packages\/[^/]+\/package\.json|scripts\/(test|test-[a-z]+|check)\.ts)$/;
 
-/** Files no test names one by one, and the folders whose tests read them. An entry marked `code` holds code its readers run and never import, such as the tools a pin test lists from a running hub. */
+/** Files no test names one by one, and the folders whose tests read them. An entry marked `code` holds code its readers run or read and never import: the tools a pin test lists from a running hub, or the pages a test of the app's look reads one after another. */
 const READ_BY: readonly (readonly [RegExp, readonly string[], 'code'?])[] = [
   [/^packages\/hub\/migrations\//, ['packages/hub/src/db/', 'packages/hub/src/catalog/coverage.test.ts']],
   [/^examples\//, ['packages/layout/', 'packages/cli/', 'scripts/']],
   [/^(docs|skills|evals|hooks)\/|^[^/]+\.md$/, ['scripts/']],
+  [
+    /^packages\/[^/]+\/src\//,
+    ['packages/app/src/kit/one-look.test.ts', 'packages/hub/src/web/look.test.ts', 'packages/render/src/viewport.test.ts', 'scripts/motion.test.ts', 'scripts/one-home.test.ts', 'scripts/plain-words.test.ts', 'scripts/words.test.ts'],
+    'code',
+  ],
   [/^packages\/mcp\/src\//, ['packages/hub/src/mcp/client-schema.test.ts', 'packages/hub/src/sprout/surface.test.ts'], 'code'],
 ];
 
@@ -87,8 +92,10 @@ export function reach(changed: readonly string[], tree: Tree): Reach {
     }
     const direct = importers.get(file) ?? [];
     for (const t of users(file, importers)) if (TEST.test(t)) pick(t, `imports ${file}`, direct.includes(t) && !HARNESS.test(file));
-    const [, readers = [], runs] = READ_BY.find(([files]) => files.test(file)) ?? [];
-    if (runs || !CODE.test(file)) for (const folder of readers) for (const t of tests) if (t.startsWith(folder)) pick(t, `${folder} reads ${file}`);
+    for (const [files, readers, runs] of READ_BY) {
+      if (!files.test(file) || (!runs && CODE.test(file))) continue;
+      for (const folder of readers) for (const t of tests) if (t.startsWith(folder)) pick(t, `${folder} reads ${file}`);
+    }
     if (CODE.test(file)) continue;
     const name = basename(file);
     for (const t of tests) if (tree.text.get(t)?.includes(name)) pick(t, `names ${file}`);

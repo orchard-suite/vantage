@@ -62,6 +62,33 @@ describe('files on items', () => {
     expect(gone!.data).toEqual({ type: 'detached', fileId: row!.id, name: 'board.png', note: 'shows a real address' });
     expect(gone!.actor_id).toBe(cy.principal.userId);
   });
+
+  test('a picture alone answers a question, and the agent that asked reads the picture itself; an answer refused leaves no file', async () => {
+    const t = await shared();
+    const { ada, cy } = t.made;
+    const hub = await agent(t, ada.headers);
+    const ask = (question: string) => hub.call('vantage_item', { actions: [{ item: 'SW-1', ask: question, header: 'The board', why: 'The board waits on it.', words: true, asks: 'yours' }] });
+    await ask('What does the board show now?');
+    const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
+    const bytes = Buffer.from('\x89PNG\r\n\x1a\n the board', 'latin1');
+    const form = new FormData();
+    form.set('file', new File([bytes], 'board.png', { type: 'image/png' }));
+    const kept = (await (await t.app.request('/api/v1/me/comments/pictures', { method: 'POST', headers: browser, body: form })).json()) as { id: string };
+    const answer = (headers: Record<string, string>, body: unknown) => t.json('/api/v1/items/SW-1/answer', { method: 'POST', headers: { ...headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+    const files = () => t.ctx.db.query<{ id: string; name: string }>('select id, name from item_files');
+    // A picture that is not in the reader's own store, and one named by somebody else, land nothing.
+    expect((await answer(cy.headers, { pictures: [kept] })).status).toBe(409);
+    expect(await files()).toEqual([]);
+    expect((await answer(browser, { pictures: [kept] })).status).toBe(200);
+    const [file] = await files();
+    expect(file!.name).toBe('board.png');
+    expect(await hub.call('vantage_read', { addresses: ['SW-1#history'] })).toContain(`#files/${file!.id}`);
+    const seen = (await hub.client.callTool({ name: 'vantage_read', arguments: { addresses: [`SW-1#files/${file!.id}`] } })).content as { type: string; data?: string; mimeType?: string }[];
+    expect(seen.filter((c) => c.type === 'image')).toEqual([{ type: 'image', data: bytes.toString('base64'), mimeType: 'image/png' }]);
+    // With its question answered, the same picture sent again lands nothing.
+    expect((await answer(browser, { pictures: [kept] })).status).toBeGreaterThanOrEqual(400);
+    expect((await files()).length).toBe(1);
+  });
 });
 
 /** A shared space: ada owns it, bo and cy write it, and SW-1, ada's, has a picture line. */

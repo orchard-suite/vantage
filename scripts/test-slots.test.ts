@@ -38,14 +38,15 @@ describe('test processes shared across runs', () => {
     first.close();
   });
 
-  test('a line of one goes in the order its runs came, and tells each how many are ahead', async () => {
+  test('a line of one goes in the order its runs came, tells each how many are ahead, and gives a run that comes back its place', async () => {
     const dir = pool();
     const order: string[] = [];
     const told: number[] = [];
     const first = new Slots(dir, 1, fast);
     const slot = await first.take();
-    const wait = async (name: string, onPlace: (ahead: number) => void = () => {}): Promise<void> => {
-      const line = new Slots(dir, 1, { ...fast, onPlace });
+    const began = Date.now();
+    const wait = async (name: string, onPlace: (ahead: number) => void = () => {}, since?: number): Promise<void> => {
+      const line = new Slots(dir, 1, { ...fast, onPlace, ...(since === undefined ? {} : { since }) });
       await line.run(async () => void order.push(name));
       line.close();
     };
@@ -53,10 +54,12 @@ describe('test processes shared across runs', () => {
     await Bun.sleep(10);
     const third = wait('third', (n) => told.push(n));
     await Bun.sleep(20);
+    const back = wait('back', () => {}, began - 1000);
+    await Bun.sleep(20);
     first.give(slot);
-    await Promise.all([second, third]);
+    await Promise.all([second, third, back]);
     first.close();
-    expect(order).toEqual(['second', 'third']);
+    expect(order).toEqual(['back', 'second', 'third']);
     expect(told[0]).toBe(2);
   });
 

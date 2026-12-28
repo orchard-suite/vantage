@@ -13,6 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { findItem } from '../tracking/access.ts';
+import { answerLines } from '../tracking/answer-words.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { stateOf, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, openMoves, type Caller, type Members } from '../tracking/gate.ts';
@@ -110,6 +111,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const job = step ? stepJob(def, s.state) : undefined;
   // A run the hub starts is handed what it begins from: where to read first, and what the work it waited on left (VAN-3211).
   const read = start ? [`${s.key} (its card and body)`, ...(await climb(ctx, p, await climbReach(ctx, p), { id: s.id, parentId: s.links.find((l) => l.rel === 'part-of')?.target ?? null, workspaceId: s.workspaceId, scope: s.scope }))] : [];
+  const answers = start ? await answerLines(ctx.dbRead, s) : [];
   const built = start ? await builtOn(ctx, p, s) : [];
   const repository = start ? await itemRepository(ctx, ctx.dbRead, { orgId: p.orgId, workspaceId: s.workspaceId, feature: s.labels['feature'] }) : undefined;
   // A line only days or other people could meet is reworded before the work begins, so nothing waits on it later (VAN-3131).
@@ -121,6 +123,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     `State: ${stateOf(def, s.state)?.text ?? s.state}.`,
     `Who is on the other end: ${end.line}`,
     ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, ...(q.card.before ? [`What led here: ${q.card.before}`] : []), ...(q.card.why ? [`Why now: ${q.card.why}`] : []), q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}${c.line ? `: ${c.line}` : ''}${c.then ? ` Picking it: ${c.then}` : ''}`), ...(q.card.silent ? [q.card.silent] : [])] : []),
+    ...(answers.length ? ['', '## What was answered', 'The agent before you waited for this, and you go on from it.', ...answers.map((a) => `- ${a}`)] : []),
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),

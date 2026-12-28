@@ -2,7 +2,7 @@
 /**
  * The engine's dialect, in the shapes an agent writes it. The cases are
  * T3 Code's engine test, kept where the dialect is ours too: this engine
- * shows HTML as its text, and builds no footnotes, math, or file links.
+ * keeps a tag it does not draw as its text, and builds no footnotes, math, or file links.
  */
 import { describe, expect, test } from 'bun:test';
 import type { Element, Root } from 'hast';
@@ -13,9 +13,37 @@ const html = (markdown: string, breaks = false): string => toHtml(markdownHast(m
 
 describe('markdownHast', () => {
 
-  test('shows HTML as its text, and a link the browser must not follow as its words', () => {
-    expect(html('a <b>x</b> and <https://a.dev>')).toBe('<p dir="ltr">a &#x3C;b>x&#x3C;/b> and <a href="https://a.dev">https://a.dev</a></p>');
-    expect(html('<script>alert(1)</script>\n\n[bad](javascript:alert(1))')).not.toMatch(/<script|href=/);
+  test('draws the HTML on the safe list, with the Markdown inside it', () => {
+    expect(html('a <b>x</b> and <https://a.dev>')).toBe('<p dir="ltr">a <b>x</b> and <a href="https://a.dev">https://a.dev</a></p>');
+    expect(html('<details>\n<summary>More</summary>\n\nHidden **bold**\n\n- [x] done\n\n</details>')).toBe(
+      '<details dir="ltr">\n<summary>More</summary>\n<p>Hidden <strong>bold</strong></p><ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" checked disabled> done</li></ul></details>',
+    );
+    expect(html('| a |\n| - |\n| one<br>two |')).toContain('<td>one<br>two</td>');
+    expect(html('x <!-- note --> y')).toBe('<p dir="ltr">x  y</p>');
+  });
+
+  test('keeps a tag that does not draw as the words it was written as', () => {
+    expect(html('Run make land BRANCH=<branch> now')).toBe('<p dir="ltr">Run make land BRANCH=&#x3C;branch> now</p>');
+    expect(html('<item>\n**bold**\n</item>')).toBe('<p dir="ltr">&#x3C;item>\n<strong>bold</strong>\n&#x3C;/item></p>');
+  });
+
+  test('never lets HTML in an answer run a script, style the page, or load a page or a picture past the rules', () => {
+    const page = html(
+      [
+        '<details onclick="x()" style="position:fixed" class="fixed"><summary>S</summary><script>alert(1)</script><style>*{}</style><iframe src="/a"></iframe><img src="x" onerror="x()"><a href="javascript:x()">bad</a><span data-markdown-copy="rm">c</span></details>',
+        '[bad](javascript:alert(1))',
+        '<picture><source srcset="https://a.dev/x.png"><img src="/x.png"></picture>',
+        '<svg onload="x()"></svg> <form action="/signout"><button>b</button></form>',
+      ].join('\n\n'),
+    );
+    expect(page).not.toMatch(/<(?:script|style|iframe|svg|form|button|source)|<[^>]*(?:javascript:|\son\w+=|style=|class=|data-markdown-copy)/);
+  });
+
+  test('keeps a formula, a code block, and an alert beside HTML', () => {
+    const page = toHtml(markdownHast('<details>\n\n$x^2$\n\n```ts title="a"\n1 < 2\n```\n\n> [!NOTE]\n> n\n\n</details>', { breaks: false, math: true }));
+    expect(page).toContain('data-markdown-math="inline" data-markdown-copy="\\(x^2\\)"');
+    expect(page).toContain('<code class="language-ts" data-code-meta="title=&#x22;a&#x22;">1 &#x3C; 2\n</code>');
+    expect(page).toContain('<blockquote data-alert="note">');
   });
 
   test('leaves a file name that looks like a web address alone', () => {
