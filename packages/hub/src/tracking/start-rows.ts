@@ -14,6 +14,7 @@ import { READINESS_SQL } from './item-facts.ts';
 import { OFF_THE_LIST } from '../web/off-the-list.ts';
 import { goesHolding, handsOut } from './go.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { startsAt } from './start-asks.ts';
 
 /** One thing a blocked row comes after: an item by its key where the reader may see it, else its words. */
 export interface After {
@@ -34,6 +35,8 @@ export interface StartRow {
   readonly frees: number;
   /** A builder takes it, and the reader may hand it out. */
   readonly builds: boolean;
+  /** Their press asks someone who may start builders there (VAN-2045). */
+  readonly asks?: true;
   /** What holds a started row in line, where the reader may see it: the running plan that started it, or the item above it a person started. */
   readonly line?: { readonly key: string; readonly title: string; readonly workspace: string };
 }
@@ -49,7 +52,7 @@ function wordsOf(target: string, name: string): string {
 /** Each row's start facts, by key. */
 export async function startRows(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, StartRow>> {
   if (!keys.length) return new Map();
-  const reach = await reachOf(ctx, p);
+  const [reach, may] = await Promise.all([reachOf(ctx, p), startsAt(ctx, p)]);
   const rows = await ctx.dbRead.query<{ id: string; key: string; workspace_id: string; slug: string; root: string | null; stands: Readiness; day: string | null; asked: boolean; mine: boolean; gate: boolean }>(
     `select i.id, i.key, i.workspace_id, (select w.slug from workspaces w where w.id = i.workspace_id) as slug, k.root, ${READINESS_SQL} as stands, case when ${DATE_WAIT} then i.labels ->> 'start' end as day,
             ${ASKED} as asked, i.questions @> $3::jsonb as mine, ${UNAPPROVED} as gate
@@ -108,7 +111,7 @@ export async function startRows(ctx: AppContext, p: Principal, keys: readonly st
       const said: After[] = own ? [{ text: own, key: r.key, workspace: r.slug }, ...waits] : waits;
       const builds = handsOut(p, reach.roles.get(r.workspace_id), r.root);
       const line = inLine.get(r.id);
-      return [r.key, { stands: r.stands, after: said, ...(r.day ? { day: r.day } : {}), frees: freed.get(r.id) ?? 0, builds, ...(line ? { line } : {}) }];
+      return [r.key, { stands: r.stands, after: said, ...(r.day ? { day: r.day } : {}), frees: freed.get(r.id) ?? 0, builds, ...(builds && !may(r.workspace_id) ? { asks: true as const } : {}), ...(line ? { line } : {}) }];
     }),
   );
 }

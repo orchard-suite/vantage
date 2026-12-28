@@ -49,7 +49,7 @@ export interface CardRow {
   /** Answered here: the question it asks the reader. */
   readonly card?: AskCard;
   /** Started from here: work nobody started that a builder takes. */
-  readonly start?: { readonly key: string; readonly api: string; readonly tone: Tone };
+  readonly start?: { readonly key: string; readonly api: string; readonly tone: Tone; /** The press asks for a yes. */ readonly asks?: true };
   readonly open?: { readonly href: string; readonly label: string; readonly tone: Tone };
 }
 

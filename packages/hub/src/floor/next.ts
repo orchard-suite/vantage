@@ -14,8 +14,6 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { spaces as spacesOf } from '../shared/facts.ts';
-import { startsIn } from '../starters.ts';
 import { visibleWhere, type Reach } from '../tracking/access.ts';
 import { DATE_WAIT, openWaits, type OpenWait } from '../tracking/facts.ts';
 import { builderSeats, buildersAtWork } from '../tracking/fuse.ts';
@@ -24,6 +22,7 @@ import { scopeArgs, scopeSql, scopeTree } from '../tracking/owner.ts';
 import { needsOf } from '../tracking/plan-fit.ts';
 import { playForward, type AheadTime, type AheadWork } from '../tracking/plan-likely.ts';
 import { usualMinutes } from '../tracking/sizes.ts';
+import { startsAt } from '../tracking/start-asks.ts';
 import { starterNames } from '../tracking/started.ts';
 import { floorReach, type FloorFilter } from './read.ts';
 
@@ -125,11 +124,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
   });
   const times = playForward(work, limits);
   const byKey = new Map(queue.map((r) => [r.key, r]));
-  const [names, starts, spaces] = await Promise.all([starterNames(ctx, p.orgId), startsIn(ctx.dbRead, p), spacesOf(ctx.dbRead, p.orgId)]);
-  const may = (id: string): boolean => {
-    const ws = spaces.byId.get(id);
-    return !!ws && starts(ws);
-  };
+  const [names, may] = await Promise.all([starterNames(ctx, p.orgId), startsAt(ctx, p)]);
   const items = queue
     .filter((r) => r.shown && !r.busy)
     .flatMap((r): NextItem[] => {

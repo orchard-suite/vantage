@@ -4874,7 +4874,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   picked rows in a plan and sets their type, and its facets narrow by
   Type, Plan, Epic, and Owner, the places every piece of work stands
   in.
-  A person's start wins (VAN-3211): starting an item (`start` on the
+  A person's start wins where they may start builders (VAN-3211,
+  VAN-2045): starting an item (`start` on the
   put verb and the item tool) puts it first among the running plan's
   work no builder holds, with the plan's go, else with a go of its own. Its start answer
   names what to know first (a wait outside the plan, another builder on
@@ -4882,7 +4883,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   now, or after the builders beside it. An item's card says it before
   the press, and a row under it after one; the person starts past them, and the go keeps the start
   under `past`. Only the two hard limits, builders at once and spend,
-  hold a start, and then it waits first in line. Where a start stands
+  hold a start of someone who may start builders there, and then it
+  waits first in line. Where a start stands
   until a run holds the item is worked out on read
   (`tracking/starting.ts`), never stored: opening on its machine, in
   line behind a limit at its place (the newest press first, kept as the
@@ -4959,6 +4961,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`go-kept`), so its history says who changed what. A start of an epic
   gives each open part no go holds yet a go in its place, and each free
   part starts with a builder of its own: an epic is never a builder's.
+  Starting builders is a right of its own in each space (VAN-2045,
+  `starters.ts`): the space's owner, an area's steward, and a Platform
+  admin have it, and the owner or a Platform admin gives it to an author
+  by name, a person or a team (`grants.starts`, `starters-give.ts`). The
+  check reads it for each go before a builder begins, so taking it back
+  holds what no builder is on. A go from an author without it is `held`
+  as `right`, and one question for each asker, plan, and space
+  (`tracking/start-asks.ts`) goes to everyone who may say yes; a yes
+  gives the items a go of the answerer's, and Not now takes the asker's
+  back. A viewer is refused, with whom to ask.
   A run's `handout` gives each item it names that no open go holds a
   go from the person who handed it out, with the handout's words, from
   that run, which builds them (`tracking/go-handout.ts`), and a routine's

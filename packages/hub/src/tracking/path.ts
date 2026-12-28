@@ -20,6 +20,7 @@ import { handsOut } from './go.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
 import { sizeTimesIn } from './sizes.ts';
+import { startsAt } from './start-asks.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -100,7 +101,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
   };
   await place([f.item.id]);
 
-  const reach = await reachOf(ctx, p);
+  const [reach, may] = await Promise.all([reachOf(ctx, p), startsAt(ctx, p)]);
   const vis = visibleWhere(reach, 3);
   // Read outward from the item: each round reads whole chains of waits, and the next the other items of the lines they cross.
   // The item's own line is known already, so the first round reads it too.
@@ -157,7 +158,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       waits: r.waits.map(waitOf),
       leaves: leavesOf(r.id),
       visible: r.visible,
-      ...(handsOut(p, reach.roles.get(r.space), r.root) ? { takes: true as const } : {}),
+      ...(handsOut(p, reach.roles.get(r.space), r.root) ? { takes: true as const, ...(may(r.space) ? {} : { asks: true as const }) } : {}),
     });
   }
   // The lines in the lineup's order: initiatives by their place, then work under no initiative, kind by kind.

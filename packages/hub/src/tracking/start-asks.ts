@@ -159,13 +159,19 @@ export interface Press {
   readonly reads: boolean;
 }
 
+/** Whether the reader may start builders in a space, by its id, from the facts the request holds. */
+export async function startsAt(ctx: AppContext, p: Principal): Promise<(workspaceId: string) => boolean> {
+  const [starts, held] = await Promise.all([startsIn(ctx.dbRead, p), spacesOf(ctx.dbRead, p.orgId)]);
+  return (id) => {
+    const ws = held.byId.get(id);
+    return !!ws && starts(ws);
+  };
+}
+
 /** What a press on Start does for the reader in each of these spaces; a space where they start builders themselves is left out. */
 export async function pressIn(ctx: AppContext, p: Principal, workspaceIds: readonly string[]): Promise<ReadonlyMap<string, Press>> {
-  const [starts, held, reach] = await Promise.all([startsIn(ctx.dbRead, p), spacesOf(ctx.dbRead, p.orgId), reachOf(ctx, p)]);
-  const not = [...new Set(workspaceIds)].filter((id) => {
-    const ws = held.byId.get(id);
-    return !ws || !starts(ws);
-  });
+  const [starts, reach] = await Promise.all([startsAt(ctx, p), reachOf(ctx, p)]);
+  const not = [...new Set(workspaceIds)].filter((id) => !starts(id));
   const yes = await whoStarts(ctx.dbRead, not);
   return new Map(not.map((id) => [id, { who: yes.get(id)?.who ?? 'a Platform admin', reads: reach.roles.get(id) !== 'author' }]));
 }

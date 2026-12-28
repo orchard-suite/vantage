@@ -50,7 +50,7 @@ export type Cell =
    * What a person does next about a row of work (VAN-5084): start it, with how many it frees; what it comes after,
    * each an item by its key or words; who is on it, with the way into their conversation; or the order it is in line in.
    */
-  | { readonly kind: 'next'; readonly start?: { readonly key: string; readonly api: string }; readonly frees?: number; readonly after?: readonly { readonly text: string; readonly href?: string; readonly title?: string }[]; readonly day?: string; readonly on?: Mark; readonly talk?: string; /** It is started and in line: the page of the plan or the item above it that started it. */ readonly line?: { readonly href: string; readonly key: string; readonly title: string } }
+  | { readonly kind: 'next'; readonly start?: { readonly key: string; readonly api: string; /** The press asks for a yes. */ readonly asks?: true }; readonly frees?: number; readonly after?: readonly { readonly text: string; readonly href?: string; readonly title?: string }[]; readonly day?: string; readonly on?: Mark; readonly talk?: string; /** It is started and in line: the page of the plan or the item above it that started it. */ readonly line?: { readonly href: string; readonly key: string; readonly title: string } }
   /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` is its measure, when it has gone past its target: the share it reached, over 1, and in words. */
   | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: Past }
   /** The one act a row asks of the reader, as a button that opens where it is done: Answer, Approve. */
