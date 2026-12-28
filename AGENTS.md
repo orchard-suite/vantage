@@ -55,6 +55,16 @@ same pass.
 - The authoring guide in `docs/agent-guide.md` is what the MCP server hands to
   agents. Keep it true to the engine: a behaviour change lands with its guide
   change in the same commit.
+- Vantage's own user guide is `guide/` (VAN-5098), and it ships in the
+  release. A change to what a person sees or can do lands with the change
+  to its guide page in the same landing: `guide/guide.vantage.yaml` names
+  each feature's page, and `guide#a-guide` says how a page is written. A
+  new door (a route, a page, a tool, a command, a job) goes under its
+  feature in `orrery.yaml`, and a new feature gets a page:
+  `scripts/doors.test.ts` and `scripts/guide.test.ts` name what is
+  missing. A task a film shows is a walk in `guide/walks/`; `make films`
+  does every walk and names the step that stopped. GitHub makes the films
+  readers see, beside a release and never in it.
 - Every size lives in `packages/layout/src/style.ts`. Every color, radius,
   shadow, and motion value lives in `packages/render/src/tokens.ts` (the
   chrome and the hub pages) and `packages/render/src/theme.ts` (the

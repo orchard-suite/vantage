@@ -28,7 +28,9 @@
 | **Waiting** | It needs other work, a release, or a decision first. |
 | **Needs you** | It stopped until you answer or act. |
 | **Building** | An agent or a person is on it. |
-| **Verifying** | It is built, and its proof is being checked. |
+| **Started, nobody on it** | Someone began it, and nobody works on it now. |
+| **Asked for** | Someone asked, and nobody said yes yet. |
+| **Set aside** | A person put it down on purpose. It is never ready until they pick it up. |
 
 ## Limits
 

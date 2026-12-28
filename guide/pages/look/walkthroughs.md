@@ -4,7 +4,7 @@
 |---|---|
 | **Record** | Asks for your microphone. Talk, move through the views, and press boxes. |
 | **Play** | Plays your voice and moves the picture along with it. |
-| **Made on version** | Which version you recorded on. It warns when the diagram changed since. |
+| **Recorded on an older version** | The diagram changed since. Steps whose boxes are gone are skipped. |
 
 ## Limits
 

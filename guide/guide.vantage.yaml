@@ -250,7 +250,7 @@ views:
   - {id: standards, kind: doc, title: 'Standards', line: 'Every rule your team follows, on one page, built from the decisions that set them.', file: pages/look/standards.md, features: [standards]}
   - {id: exceptions, kind: doc, title: 'Exceptions', line: 'Leave to break one rule, for a reason, until a day.', file: pages/look/exceptions.md, features: [exceptions]}
   - {id: sprout, kind: doc, title: 'Sprout', line: 'Your agent inside Vantage. It answers, writes, finds, and does work for you, as you.', file: pages/look/sprout.md, features: [sprout]}
-  - {id: your-sprout, kind: doc, title: 'Your Sprout', line: 'Teach Sprout who you are, how to talk to you, and how to write as you.', file: pages/look/your-sprout.md, features: [your-sprout]}
+  - {id: your-sprout, kind: doc, title: 'Your Sprout', line: 'Customize Sprout. Teach it who you are, how to talk to you, and how to write as you.', file: pages/look/your-sprout.md, features: [your-sprout]}
   - {id: voice, kind: doc, title: 'Writing voices', line: 'How writing sounds when it goes out as you, or as your team.', file: pages/look/voice.md, features: [voice]}
   - {id: sprout-office, kind: doc, title: 'Sprout in Office and Teams', line: 'The same Sprout inside Outlook, Word, Excel, PowerPoint, and Teams.', file: pages/look/sprout-office.md, features: [sprout-office]}
   - {id: sprout-tools, kind: doc, title: 'Sprout''s outside tools', line: 'Lets Sprout use your other systems, such as mail, a calendar, or a ticket system, as you.', file: pages/look/sprout-tools.md, features: [sprout-tools]}

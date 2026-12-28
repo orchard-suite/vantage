@@ -15,7 +15,7 @@ An agent can do the first read. It says who else has the problem, whether someth
 ## Give one of three answers
 
 - **Yes.** It becomes an item. The person who asked sees how it goes, all the way to the release.
-- **We already have it.** Join it to the item that exists. Now you can see that five people want it.
+- **You have it already.** Join it to the item that exists. Now you can see that five people want it.
 - **No.** Say why, in one honest sentence. They are told.
 
 A request nobody answers is the worst answer. Clear them every few days.
