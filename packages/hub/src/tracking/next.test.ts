@@ -1,6 +1,6 @@
 /** The one lineup (VAN-3164, VAN-3165, VAN-5055): every reader that names a next item names the same one, for a stream and for a program. */
 import { describe, expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { world, settleModels } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -138,6 +138,7 @@ describe('the one lineup', () => {
     await w.t.ctx.db.query('update item_rows set plan_id = $2 where key = $1', [shut, sprint.id]);
     for (const key of [shut, printed]) await w.happen(key, { type: 'moved', from: (await w.item(key)).state, to: 'done', class: 'done' } as EventData);
     const kindIds = (await w.t.ctx.db.query<{ id: string }>("select id from item_kinds where address like '%shop-roadmap'")).map((k) => k.id);
+    await settleModels(w.t.ctx);
     const rows = await workRows(w.t.ctx, w.p, [(await w.item(now)).workspaceId]);
     // The part of a closed item is in its plan, and has no place in the lineup.
     expect(rows.find((r) => r.key === under)?.plan).toBe(sprint.key);
