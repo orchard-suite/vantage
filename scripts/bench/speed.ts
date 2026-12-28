@@ -7,13 +7,14 @@
  *
  *   bun scripts/bench/speed.ts [--only today,inbox] [--seconds 40] [--people 200 | 1,10,200]
  *     [--tier 1x | 10m | 10x] [--shape <file>] [--json out.json] [--delay <ms>]
- *   bun scripts/bench/speed.ts --trace --only board [--loads 5]
+ *   bun scripts/bench/speed.ts --trace --only board [--loads 5] [--item <key>]
  *   bun scripts/bench/speed.ts --browser [--only today,inbox] [--loads 5] [--wire <ms>]
  *
  * `--trace` is the inner loop of a fix (perf/trace.ts): one person loads
  * each surface named a few times, and it prints why each is slow (each
- * request's trips and parts, the database's own time, the statements that
- * cost most, and each budget it misses) in about half a minute. Trace,
+ * request's trips, statements, and parts, the database's own time, the
+ * statements that cost most, and each budget it misses) in about half a
+ * minute; `--item` opens that item in place of each person's own. Trace,
  * change, trace again: the budgets say what to cut next, and the
  * 200-person score against the bar says when the fix is done.
  *
@@ -445,7 +446,7 @@ async function main(): Promise<number> {
     await reachOutside(db, outside).finally(() => db.close());
     await caughtUp(straight);
     if (tracing) {
-      const traces = await traceSurfaces(hub, server, kept.manifest, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, loads: Number(opt('loads', '5')), model, log });
+      const traces = await traceSurfaces(hub, server, kept.manifest, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, item: args.includes('--item') ? opt('item', '') : undefined, loads: Number(opt('loads', '5')), model, log });
       printTraces(traces, model);
       if (args.includes('--json')) writeFileSync(opt('json', 'trace.json'), JSON.stringify(traces, null, 1));
       console.log(JSON.stringify({ value: Math.max(...traces.map((t) => t.ms)), over: traces.reduce((n, t) => n + t.over.length, 0) }));
