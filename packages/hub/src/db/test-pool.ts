@@ -37,6 +37,9 @@ const ON_SESSION = /\bset\s+(?!local\b)(session\s+)?\w+\s*(=|to\b)|\bset_config\
 /** How long a database given back waits for work its test left running, before it is thrown away. */
 const LEFT_RUNNING_MS = 5_000;
 
+/** How long a database may take to be made ready before the run says which step it waits on. */
+const SLOW_MS = 10_000;
+
 /** Rows kept aside in a schema of their own, with where each sequence stood. */
 interface Rows {
   readonly schema: string;
@@ -135,10 +138,21 @@ function migrated(): Promise<Template> {
 export class TestPool {
   private readonly idle: Member[] = [];
   private schemas = 0;
+  /** What the loan being made waits on now. */
+  private step = '';
   private plans: Promise<Db> | undefined;
 
   /** A database holding the template's rows, or the named world's when it has them. */
   async take(world?: string): Promise<Loan> {
+    const slow = setInterval(() => console.error(`a test database is not ready after ${SLOW_MS / 1000}s: ${this.step}`), SLOW_MS);
+    try {
+      return await this.ready(world);
+    } finally {
+      clearInterval(slow);
+    }
+  }
+
+  private async ready(world: string | undefined): Promise<Loan> {
     const at = world === undefined ? -1 : this.idle.findIndex((m) => m.worlds.has(world));
     const member = at >= 0 ? this.idle.splice(at, 1)[0]! : (this.idle.pop() ?? (await this.start()));
     const ready = (await this.set(member, world)) ? member : await this.start();
@@ -158,7 +172,11 @@ export class TestPool {
   }
 
   private async start(): Promise<Member> {
-    const name = await copyOf((await migrated()).rows);
+    this.step = 'the template';
+    const from = (await migrated()).rows;
+    this.step = 'a copy of the template';
+    const name = await copyOf(from);
+    this.step = `the first reads of ${name}`;
     const db = connectTo(name);
     return { name, db, worlds: new Map(), shape: await one(db, SHAPE), restore: await one(db, RESTORE), sizes: await one(db, SIZES) };
   }
@@ -173,16 +191,20 @@ export class TestPool {
         member.worlds.delete(world!);
         member.worlds.set(world!, has);
       }
+      this.step = `the shape of ${member.name}`;
       if ((await one(db, SHAPE)) !== member.shape) throw new Error('the schema moved');
       const written = (await db.query<{ t: string }>(WRITTEN)).map((r) => r.t);
       if (written.length) {
+        this.step = `the wipe of ${member.name}`;
         // No trigger and no foreign key runs for the wipe: an append-only table empties like any other, in any order.
         await db.exec(['set session_replication_role = replica', ...written.map((t) => `delete from public.${ident(t)}`), 'set session_replication_role = default'].join('; '));
         // Emptied files, so the next rows land where a new database would put them.
+        this.step = `the vacuum of ${member.name}`;
         await db.exec(`vacuum ${written.map((t) => `public.${ident(t)}`).join(', ')}`);
         // Vacuum records each table as empty, and the planner then plans a read for an empty table, unlike a new database's.
         await db.exec(member.sizes);
       }
+      this.step = `the rows put back in ${member.name}`;
       await db.exec((has ?? member).restore);
       return true;
     } catch {
@@ -193,13 +215,15 @@ export class TestPool {
   }
 
   private async discard(member: Member): Promise<void> {
+    this.step = `the drop of ${member.name}`;
     await drop(member.name).catch(() => undefined);
     await member.db.close().catch(() => undefined);
   }
 
   private lend(member: Member, world: string | undefined, kept: unknown | undefined): Loan {
     const heard: (() => Promise<void>)[] = [];
-    const running = new Set<Promise<unknown>>();
+    /** The work not yet answered, and what it is. */
+    const running = new Map<Promise<unknown>, string>();
     let lent = true;
     let marked = false;
     // Refused a moment later, as a real database fails: a promise made already rejected has no handler for a moment, and the runner fails whichever test waits on a rejection of its own just then.
@@ -208,9 +232,9 @@ export class TestPool {
       throw new Error('this test database was given back; a test that ended still reads it');
     };
     /** Follows a piece of work until it ends, so the database is not wiped under it. */
-    const follow = <T>(work: Promise<T>): Promise<T> => {
+    const follow = <T>(what: string, work: Promise<T>): Promise<T> => {
       const ended = work.then(() => undefined, () => undefined).finally(() => running.delete(ended));
-      running.add(ended);
+      running.set(ended, what);
       return work;
     };
     /** The member's connections with each statement read, inside a transaction too. */
@@ -241,10 +265,10 @@ export class TestPool {
         member.shape = await one(member.db, SHAPE);
       },
       db: {
-        query: <T extends object = Row>(text: string, params?: readonly unknown[]) => (lent ? follow(db.query<T>(text, params)) : gone()),
-        exec: (text) => (lent ? follow(db.exec(text)) : gone()),
-        transaction: (fn) => (lent ? follow(db.transaction(fn)) : gone()),
-        notify: (channel, payload) => (lent ? follow(db.notify(channel, payload)) : gone()),
+        query: <T extends object = Row>(text: string, params?: readonly unknown[]) => (lent ? follow(text, db.query<T>(text, params)) : gone()),
+        exec: (text) => (lent ? follow(text, db.exec(text)) : gone()),
+        transaction: (fn) => (lent ? follow('a transaction', db.transaction(fn)) : gone()),
+        notify: (channel, payload) => (lent ? follow(`a notice on ${channel}`, db.notify(channel, payload)) : gone()),
         tell: (channel, payload) => {
           if (lent) db.tell(channel, payload);
         },
@@ -260,8 +284,11 @@ export class TestPool {
           if (!lent) return;
           lent = false;
           await Promise.all(heard.map((un) => un().catch(() => undefined)));
-          const quiet = await Promise.race([Promise.all(running).then(() => true), Bun.sleep(LEFT_RUNNING_MS).then(() => false)]);
-          if (!quiet) return this.discard(member);
+          const quiet = await Promise.race([Promise.all(running.keys()).then(() => true), Bun.sleep(LEFT_RUNNING_MS).then(() => false)]);
+          if (!quiet) {
+            console.error(`a test left work running on ${member.name}, which is thrown away: ${[...running.values()].map((w) => w.replace(/\s+/g, ' ').slice(0, 300)).join('; ')}`);
+            return this.discard(member);
+          }
           if (marked) {
             await member.db.close();
             member.db = connectTo(member.name);

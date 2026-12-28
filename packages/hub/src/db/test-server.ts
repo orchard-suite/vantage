@@ -258,8 +258,10 @@ export async function leaveServer(): Promise<void> {
   if (!(await answers())) return;
   const sql = admin();
   try {
+    // The databases first: one made since, by a process that came since, is in neither list.
+    const names = await sql<{ name: string }[]>`select datname as name from pg_database`;
     const live = new Set((await sql<{ pid: number }[]>`select pid from pg_stat_activity`).map((r) => r.pid));
-    for (const { name } of await sql<{ name: string }[]>`select datname as name from pg_database`) {
+    for (const { name } of names) {
       const owner = OWN.exec(name)?.[1];
       if (owner !== undefined && !live.has(Number(owner))) await sql.unsafe(`drop database if exists ${name} with (force)`);
     }

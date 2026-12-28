@@ -27,9 +27,12 @@ const BY_ITEM_OR_POSITION = /\bitem_id\b|\bposition\b/;
 /** A filter that starts the scan at a position, or names one, reads by position however the planner walks to it. */
 const FROM_POSITION = /"?\bposition"?\s*(>|>=|=)\s*([$('\d]|COALESCE\()|\bitem_id"?\s*=/;
 
+/** A filter that is a position's bound and nothing more: the log read by position up to there, as one that fills a table of its own reads it. */
+const TO_POSITION = /^\("?position"? (<|<=) [^()]*\)$/;
+
 /** Whether a scan of one piece of the log reads by item or by position. */
 function byItemOrPosition(scan: PlanNode): boolean {
-  return BY_ITEM_OR_POSITION.test(scan['Index Cond'] ?? '') || FROM_POSITION.test(scan.Filter ?? '');
+  return BY_ITEM_OR_POSITION.test(scan['Index Cond'] ?? '') || FROM_POSITION.test(scan.Filter ?? '') || TO_POSITION.test(scan.Filter ?? '');
 }
 
 /** A node as a scan of the log, with the conditions it reads by; undefined when it is no such scan. */
