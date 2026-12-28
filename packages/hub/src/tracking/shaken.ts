@@ -124,6 +124,16 @@ export async function requireMarks(ctx: AppContext, p: Principal, what: string, 
   return shaken;
 }
 
+/**
+ * The approved work a waiting revision's proposer marked `holds`, as it is when a ruler accepts it. Work moves while
+ * a revision waits, so a mark on an item the ruling no longer shakes does nothing and never refuses the ruling. A
+ * `reshape` mark needs nothing here: the ruling sends back all the work it held (held.ts).
+ */
+export async function markedStanding(ctx: AppContext, p: Principal, grounds: readonly Ground[], marks: Marks | undefined): Promise<Writable[]> {
+  if (!marks || !grounds.length) return [];
+  return writableOf(ctx, p, (await shakenBy(ctx, p.orgId, grounds)).filter((s) => marks[s.key] === 'holds'));
+}
+
 /** Acts on the writer's marks once the write has landed; a reshape the writer may not move leaves a note for the item's owner instead. */
 export async function applyMarks(ctx: AppContext, p: Principal, shaken: readonly Writable[], marks: Marks | undefined, grounds: readonly Ground[], change: string): Promise<void> {
   const only = groundIds(grounds);
