@@ -1,5 +1,6 @@
 name: briefing
 version: 1
+does: Writes your short briefing
 runs: personal
 fits: [personal]
 work: each

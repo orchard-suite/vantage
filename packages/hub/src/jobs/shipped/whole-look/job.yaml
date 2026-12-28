@@ -1,5 +1,6 @@
 name: whole-look
 version: 1
+does: Reads a whole program and says what to reopen
 runs: workspace
 model: strongest
 settings:

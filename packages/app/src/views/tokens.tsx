@@ -1,6 +1,6 @@
 /**
  * Tokens and connections: what may act as the reader on this hub. Their
- * agents (disconnect one), the acts they take for the reader under a
+ * agents (a link to their page), the acts they take for the reader under a
  * grant (grant or revoke one), the standing delegations they granted or their
  * agents hold (VAN-2010), their tokens (make one and see it once, revoke
  * one), the apps they let in, their machines (name one as a host of their
@@ -31,42 +31,20 @@ const Who = ({ name, line }: { readonly name: string; readonly line: string }) =
   </span>
 );
 
-function Agents({ m }: { readonly m: Tokens }) {
-  return (
-    <section className="st-sec" id="agents" aria-labelledby="h-agents">
-      <div className="st-h">
-        <h2 id="h-agents">Your agents</h2>
-        <span className="n">{m.agents.length}</span>
-        <span className="sp" />
-        <a className="btn sm" href="/settings/agents">
-          Open Agents
-          <Icon name="right" size={13} />
-        </a>
-        <p>Agents act for you. Disconnect one to stop it.</p>
-      </div>
-      {m.agents.length ? (
-        <div className="st-tbl" style={THREE}>
-          {m.agents.map((a) => (
-            <div key={a.id} className="st-tr">
-              <div className="st-td">
-                <AgentFace label={a.label} size="lg" />
-                <Who name={a.label} line={a.line} />
-              </div>
-              <div className="st-td" data-l="Last">
-                {a.last}
-              </div>
-              <div className="st-td end">
-                <Revoke label="Disconnect" url={`/api/v1/agents/${encodeURIComponent(a.id)}`} />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Note>No agent acts for you yet. Connect one below.</Note>
-      )}
-    </section>
-  );
-}
+/** Where the agents went: the Agents page lists them, says what each is, and disconnects one. */
+const AgentsLink = () => (
+  <section className="st-sec" id="agents" aria-labelledby="h-agents">
+    <div className="st-h">
+      <h2 id="h-agents">Your agents</h2>
+      <span className="sp" />
+      <a className="btn sm" href="/settings/agents">
+        Open Agents
+        <Icon name="right" size={13} />
+      </a>
+      <p>See what can act as you, and disconnect it, on the Agents page.</p>
+    </div>
+  </section>
+);
 
 /** Grants the reader's agents one act, from a button. */
 function Grant({ act }: { readonly act: string }) {
@@ -278,7 +256,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
   return (
     <>
       <PageHeader tile={{ form: 'icon', icon: 'link' }} title="Tokens and connections" help="What can act as you in Vantage, and the apps you let in." />
-      <Agents m={m} />
+      <AgentsLink />
       <Grants m={m} />
       <Delegations m={m} />
       <TokenList m={m} />
@@ -303,7 +281,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
           </div>
         </Sec>
       ) : null}
-      <Sec id="connect" title="Connect an agent" lead="Run this on the agent's machine. It opens your browser once to sign in, then shows up under Your agents.">
+      <Sec id="connect" title="Connect an agent" lead="Run this on the agent's machine. It opens your browser once to sign in, then shows up on the Agents page.">
         <div className="st-pad">
           <AgentBox a={frame.agents} />
         </div>

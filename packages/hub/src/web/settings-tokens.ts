@@ -1,7 +1,7 @@
 /**
  * Tokens and connections at /settings/tokens: what may act as the reader
- * on this hub. The agents acting for them (disconnect one; what each may
- * do alone is on its agent page), the standing delegations they granted or
+ * on this hub. The agents acting for them, each to let work alone (the
+ * Agents page lists and disconnects them), the standing delegations they granted or
  * their agents hold (each edited on its agent's page), the tokens that let
  * a script or an agent act as them (make one and see it once, revoke one),
  * the apps they let in by signing in, their machines (name one as a host
