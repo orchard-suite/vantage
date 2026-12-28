@@ -251,6 +251,8 @@ const SAID: Readonly<Record<string, string>> = {
   'workspace.starters': 'changed who may start builders',
   'workspace.place': 'changed where the space sits',
   'workspace.archive': 'archived the space',
+  'voice.save': 'changed the publishing voice',
+  'voice.study': "asked Sprout to study the team's pages",
 };
 
 export interface ActivityLine {

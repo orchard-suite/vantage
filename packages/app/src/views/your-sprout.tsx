@@ -60,7 +60,7 @@ function Meter({ m }: { readonly m: ReadsMeter }) {
 
 export function YourSproutView({ view: m }: { readonly view: ViewOf<'your-sprout'> }) {
   return (
-    <div className="ys">
+    <div className="ys ys-home">
       <PageHeader
         lead={<Leaf size={38} />}
         title="Your Sprout"

@@ -44,6 +44,7 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/views/jobs.tsx: personal, team, program, program:KEY, scope:KEY', 'the values a person types in the field, as the field reads them'],
   ['packages/app/src/widgets/orrery-actions.tsx: Run', "running an Orrery self-service action, Orrery's own verb on its own button"],
   ['packages/app/src/widgets/orrery-actions.tsx: See the run in Orrery', "a run of an Orrery action, on Orrery's page of that name"],
+  ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);
 
 function sources(): string[] {

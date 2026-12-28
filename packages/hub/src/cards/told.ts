@@ -27,7 +27,7 @@ const BEFORE: Partial<Record<CardId, string>> = {
 export function pointers(form: Form, cards: Prefs['sprout.cards'], voice: { readonly person: boolean; readonly spaces: readonly string[]; readonly org: boolean }): string[] {
   const out = cardsOf(form).flatMap((c) => (c.when === 'needed' && cardText(c, cards[c.id], form) ? [`- Before ${BEFORE[c.id] ?? 'work it is about'}: ${cardAddress(c.id)}`] : []));
   if (voice.person) out.push('- Before you write mail or a chat as them: voice/@me/for/<to addresses, by commas>, with /cc/<copied> after it. It is their voice for those readers. Say which voice you used when you show a draft.');
-  if (voice.spaces.length || voice.org) out.push(`- Before you write a page, a blog post, or news many will read: voice/<space>/docs, /blog, or /news${voice.spaces.length ? ` (${voice.spaces.join(', ')} have their own; another space reads the organization's)` : ''}. A published page is in the team's voice, not theirs.`);
+  if (voice.spaces.length || voice.org) out.push(`- Before you write a page, a blog post, or news many will read: voice/<space>/docs, /blog, or /news${voice.spaces.length ? ` (${voice.spaces.join(', ')} ${voice.spaces.length === 1 ? 'has its own' : 'have their own'}; another space reads the organization's)` : ''}. A published page is in the team's voice, not theirs.`);
   return out;
 }
 

@@ -118,7 +118,7 @@ function Always({ v, busy, save }: { readonly v: PersonVoice; readonly busy: boo
   }, [v]);
   const lines = [...new Set(rules.split('\n').map((l) => l.trim()).filter(Boolean))];
   return (
-    <Sec id="always" title="True in every group" lead="Said once here. A group holds only what is different.">
+    <Sec id="always" className="ys-rule" title="True in every group" lead="Said once here. A group holds only what is different.">
       {open ? (
         <div className="ys-form">
           <label>
@@ -185,7 +185,7 @@ function Who({ v, busy, save }: { readonly v: PersonVoice; readonly busy: boolea
     void save({ ...v, groups: [...v.groups.filter((x) => x.id !== EVERYONE), g, start] }).then((ok) => ok && setName(undefined));
   };
   return (
-    <Sec id="who" title="Who is in which group">
+    <Sec id="who" className="ys-rule" title="Who is in which group">
       <Line label="People I place by name" small="Always wins, whatever their title.">
         <button type="button" className="btn sm ghost" aria-expanded={list} onClick={() => setList(!list)}>
           {placed.length} {placed.length === 1 ? 'person' : 'people'}
@@ -258,7 +258,7 @@ function VoicePage({ m }: { readonly m: VoiceAt<PersonVoice> }) {
       <div className="ys-start">
         <Segmented label="The message shown" options={SAMPLES.map((s) => ({ label: s.label, value: s.id, pressed: s.id === say }))} onPick={(x) => setSay(x as SampleId)} />
       </div>
-      <div className={`ys-g3${first ? '' : ' more'}`}>
+      <div className={`ys-g3${first ? '' : ' ys-flat'}`}>
         {v.groups.map((at) => {
           const g = draft?.id === at.id ? draft : at;
           return (

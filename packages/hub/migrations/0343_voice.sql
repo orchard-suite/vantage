@@ -53,7 +53,7 @@ create table voice_suggestions (
   source text not null check (source in ('study', 'edits', 'agent')),
   state text not null default 'open' check (state in ('open', 'taken', 'refused')),
   said text,
-  created_at timestamptz not null default now(),
+  created_at timestamptz not null default clock_timestamp(),
   settled_at timestamptz,
   settled_by text references users(id) on delete set null,
   check (user_id is null or workspace_id is null)

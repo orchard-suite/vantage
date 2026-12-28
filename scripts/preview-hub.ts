@@ -331,7 +331,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
   // Only a person signed in changes these, so they go as the browser's own calls do, never on her token.
-  await seedYourSprout(t, ada.principal, (m, path, b) => call(t, { 'x-forwarded-user': READER.subject, 'x-forwarded-email': READER.email }, m, path, b), platform.slug);
+  await seedYourSprout(t, ada.principal, (m, path, b) => call(t, { 'x-forwarded-user': READER.subject, 'x-forwarded-email': READER.email, origin: `http://localhost:${port}` }, m, path, b), platform.slug);
   await seedStarted((h, m, path, b) => call(t, h, m, path, b), vantage('run-started'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key }, { headers: sam.headers, items: [keys[24]!, keys[25]!, 'PAY-2'] });
   await seedPlans(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam, vantage('run-plans'), beacon.slug);
   // Parts agents stopped on more than once, under the roadmap's last open item, filed last so every key above keeps its number.

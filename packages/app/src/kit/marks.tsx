@@ -244,7 +244,7 @@ export function PageHeader({
 }) {
   const parts = (sub ?? []).filter((s) => s !== null && s !== undefined && s !== false && s !== '');
   return (
-    <header className={`phead${above ? ' above' : ''}${lead ? ' lead' : ''}`}>
+    <header className={`phead${above ? ' above' : ''}${lead ? ' lead' : tile || above ? '' : ' bare'}`}>
       {lead ? <div className="plead">{lead}</div> : tile ? <MarkTile tile={tile} /> : null}
       <div className="pmain">
         {above ? <div className="pabove">{above}</div> : null}

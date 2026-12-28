@@ -35,6 +35,9 @@ const PLURAL = /\bplural\([^,()]+,\s*['"]([^'"]+)['"]/g;
  */
 const said = (text: string): string => text.replace(/^['"`]|['"`]$/g, '').replace(/`[^`]*`/g, '').replace(/^[\w#./:-]+ {2}/, '');
 
+/** A retired word a page uses in its everyday sense, each with why. Keyed by the file and the exact text. */
+const EVERYDAY = new Map<string, string>([['packages/hub/src/cards/fields.ts: My work', "the person's own work, the title of their card about it (VAN-5096), never the page that was named so"]]);
+
 const guide = await Bun.file(join(ROOT, GUIDE)).text();
 const words = retired(guide);
 
@@ -51,7 +54,7 @@ describe("Vantage's words", () => {
       for (const s of shownNodes(f, src, true)) {
         const raw = s.spans.map(([from, to]) => said(src.slice(from, to))).join(' … ');
         const hit = words.find((w) => w.pattern.test(raw));
-        if (hit) found.push(`${f}:${s.line} "${s.text}": "${hit.word}" retired (guide#vantages-words)`);
+        if (hit && !EVERYDAY.has(`${f}: ${s.text}`)) found.push(`${f}:${s.line} "${s.text}": "${hit.word}" retired (guide#vantages-words)`);
       }
       // A lone noun counted into a sentence is shown too: plural(n, 'outcome').
       for (const [i, line] of (await Bun.file(join(ROOT, f)).text()).split('\n').entries()) {

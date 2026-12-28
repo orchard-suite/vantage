@@ -39,7 +39,7 @@ describe('own-file guard', () => {
     const out = guard(own.env, { tool_name: 'Edit', tool_input: { file_path: join(own.home, '.claude', 'CLAUDE.md'), old_string: 'a', new_string: 'b' } });
     const answer = JSON.parse(out) as { hookSpecificOutput: { permissionDecision: string; permissionDecisionReason: string } };
     expect(answer.hookSpecificOutput.permissionDecision).toBe('deny');
-    expect(answer.hookSpecificOutput.permissionDecisionReason).toContain('https://hub.example/settings/preferences');
+    expect(answer.hookSpecificOutput.permissionDecisionReason).toContain('https://hub.example/settings/sprout');
     expect(guard(own.env, { tool_name: 'Write', tool_input: { file_path: '~/.claude/CLAUDE.md', content: 'x' } })).toContain('"deny"');
   });
 
@@ -83,7 +83,7 @@ describe('own-file guard', () => {
     const env = { HOME: h, PATH: process.env['PATH'] ?? '', CLAUDE_CONFIG_DIR: join(h, 'conv'), VANTAGE_STACK_HANDED: 'https://hub.example' };
     const out = guard(env, { tool_name: 'Write', tool_input: { file_path: join(h, 'conv', 'CLAUDE.md'), content: 'x' } });
     expect(out).toContain('"deny"');
-    expect(out).toContain('https://hub.example/settings/preferences');
+    expect(out).toContain('https://hub.example/settings/sprout');
     expect(guard(env, { tool_name: 'Write', tool_input: { file_path: '~/.claude/AGENTS.md', content: 'x' } })).toContain('"deny"');
     expect(guard(env, { tool_name: 'Bash', tool_input: { command: `echo x > ${join(h, 'conv', 'AGENTS.md')}` } })).toContain('"deny"');
     expect(guard(env, { tool_name: 'Write', tool_input: { file_path: join(h, 'work', 'CLAUDE.md'), content: 'x' } })).toBe('');

@@ -72,6 +72,7 @@ export function SproutTalkView({ view: m }: { readonly view: ViewOf<'sprout-talk
       ) : null}
       <Sec
         id="tune"
+        className="ys-rule"
         title="Fine tuning"
         {...(m.persona
           ? {

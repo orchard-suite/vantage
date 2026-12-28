@@ -72,6 +72,6 @@ case "$tool" in
 esac
 [ -n "$hit" ] || exit 0
 
-where="${hub:+ at $hub/settings/preferences}"
-reason="Your instructions come from the Vantage hub, which writes them whole at each session start: an edit to this file is replaced or never read, and the hub never sees it. Do not change it, and do not work around this. To change the person's instructions, they change them on their Vantage settings page, Preferences, For you$where; a layer above theirs is changed by whoever keeps that layer. Tell the person what you would change, and where."
+where="${hub:+ at $hub/settings/sprout}"
+reason="Your instructions come from the Vantage hub, which writes them whole at each session start: an edit to this file is replaced or never read, and the hub never sees it. Do not change it, and do not work around this. To change the person's instructions, they change them in their Vantage preferences, Your Sprout$where; a layer above theirs is changed by whoever keeps that layer. Tell the person what you would change, and where."
 printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"

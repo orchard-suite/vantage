@@ -102,6 +102,7 @@ async function reading<T>(ctx: AppContext, p: Principal, use: (call: ProductCall
   return withTools(ctx, p, async (tools) => {
     const at = tools('voice');
     if (at.gap === 'sign-in') throw new CannotRead('Sprout may not read your mail yet. Sign in to Microsoft 365 on the Agents page, then study again.');
+    if (at.gap === 'failed') throw new CannotRead('Microsoft 365 did not answer Sprout just now. Nothing changed. Try again in a while.');
     const call = at.gap ? undefined : at.reads(GRAPH);
     if (!call) throw new CannotRead('Sprout has no way to read your mail here. An admin turns Microsoft 365 on for everyone.');
     return use(call, at.person);

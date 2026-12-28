@@ -77,7 +77,7 @@ export function TeamVoiceBody({ m, whose }: { readonly m: TeamVoiceModel; readon
           <Bring api={m.api} as="profile" line="Bring it in whole, from a page or a file. It becomes version 1." />
         </Sec>
       ) : null}
-      <Sec id="kinds" title="What each kind adds">
+      <Sec id="kinds" className="ys-rule" title="What each kind adds">
         {KINDS.map((k) => (
           <EditRow key={k} label={KIND_WORDS[k]} text={v.kinds[k]} none={NONE[k]} hint={HINT[k]} mine={m.mine} busy={w.busy} onSave={(x) => set({ kinds: { ...v.kinds, [k]: x } })} />
         ))}

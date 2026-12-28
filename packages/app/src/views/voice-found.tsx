@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { PersonVoice } from '../../../hub/src/voice/model.ts';
 import type { Suggestion } from '../../../hub/src/voice/suggestions.ts';
 import type { Found } from '../../../hub/src/voice/study.ts';
+import { Alert } from '../kit/alert.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { Sec } from '../kit/settings.tsx';
@@ -98,14 +99,10 @@ function Ask({ s, m }: { readonly s: Suggestion; readonly m: VoiceAt<PersonVoice
   );
 }
 
-function Read({ f }: { readonly f: Found }) {
+function Ways({ f }: { readonly f: Found }) {
   const thin = f.groups.filter((g) => !g.clear);
   const most = Math.max(...f.groups.map((g) => g.count), 0);
-  const made = f.made;
-  const top = made ? Math.max(made.edited, made.typed, made.asis, made.ai) : 0;
-  return (
-    <>
-      {f.groups.length ? (
+  return f.groups.length ? (
         <Sec id="ways" title={`You write in ${NUMBERS[f.groups.length] ?? f.groups.length} ${f.groups.length === 1 ? 'way' : 'ways'}`}>
           <div className="ys-bars">
             {f.groups.map((g) => (
@@ -113,14 +110,19 @@ function Read({ f }: { readonly f: Found }) {
             ))}
           </div>
           {thin.length ? (
-            <p className="ys-note">
-              {thin[0]!.count ? `Only ${n(thin[0]!.count)} ${thin[0]!.count === 1 ? 'message' : 'messages'} went to ${thin[0]!.name}.` : `No message went to ${thin[0]!.name}.`} Sprout will not guess from that. It asks you to pick between a few samples.
-            </p>
+            <Alert tone="warn" closable={false} className="ys-inset" more="Sprout will not guess from that. It asks you to pick between a few samples.">
+              {thin[0]!.count ? `Only ${n(thin[0]!.count)} ${thin[0]!.count === 1 ? 'message' : 'messages'} went to ${thin[0]!.name}.` : `No message went to ${thin[0]!.name}.`}
+            </Alert>
           ) : null}
           {f.noTitles ? <p className="ys-note">The company directory would not give Sprout anyone's title, so only the people you placed by name are in a group.</p> : null}
         </Sec>
-      ) : null}
-      {made ? (
+  ) : null;
+}
+
+function Sorted({ f }: { readonly f: Found }) {
+  const made = f.made;
+  const top = made ? Math.max(made.edited, made.typed, made.asis, made.ai) : 0;
+  return made ? (
         <Sec id="read" title="What Sprout read" lead={`Sent mail and Teams${f.since ? `, back to ${month(f.since)}` : ''}. No message is kept.`}>
           <h3 className="ys-h3">How each message was written</h3>
           <div className="ys-bars">
@@ -129,11 +131,17 @@ function Read({ f }: { readonly f: Found }) {
             <Bar label="Draft, sent as is" value={made.asis} most={top} words="a little" tone="dim" />
             <Bar label="Looks like Copilot" value={made.ai} most={top} words={f.mostlyAi ? 'your voice now' : 'left out'} tone="warn" />
           </div>
-          <p className="ys-note">{f.mostlyAi ? 'Most of what you send is AI written, so Sprout took that as your voice. It suggests ways to sound more human on your voice page.' : 'If most of what you send is AI written, Sprout says so and takes that as your voice. It then offers ways to sound more human.'}</p>
+          {f.mostlyAi ? (
+            <Alert tone="warn" closable={false} className="ys-inset" more="It suggests ways to sound more human on your voice page.">
+              Most of what you send is AI written, so Sprout took that as your voice.
+            </Alert>
+          ) : (
+            <Alert closable={false} className="ys-inset" more="It then offers ways to sound more human.">
+              If most of what you send is AI written, Sprout says so and takes that as your voice.
+            </Alert>
+          )}
         </Sec>
-      ) : null}
-    </>
-  );
+  ) : null;
 }
 
 export function VoiceFound({ m }: { readonly m: VoiceAt<PersonVoice> }) {
@@ -151,6 +159,7 @@ export function VoiceFound({ m }: { readonly m: VoiceAt<PersonVoice> }) {
           {changes === 1 ? '1 suggestion waits' : `${changes} suggestions wait`} on your voice. <a href="/settings/sprout/voice">Look at {changes === 1 ? 'it' : 'them'}</a>
         </p>
       ) : null}
+      {found ? <Ways f={found} /> : null}
       {asks.length ? (
         <Sec id="asks" title={asks.length === 1 ? 'It has a question' : `It has ${NUMBERS[asks.length] ?? asks.length} questions`}>
           {asks.map((s) => (
@@ -158,7 +167,7 @@ export function VoiceFound({ m }: { readonly m: VoiceAt<PersonVoice> }) {
           ))}
         </Sec>
       ) : null}
-      {found ? <Read f={found} /> : null}
+      {found ? <Sorted f={found} /> : null}
       <Sec id="more" title="Want to add more?" act={<span className="ys-pill n">Optional</span>}>
         <Bring api={m.api} as="like" line="Point at writing you like, even if you did not write it." />
       </Sec>

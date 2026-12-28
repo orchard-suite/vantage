@@ -190,6 +190,10 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   journal_versions: none('personal'),
   person_prefs: none('personal'),
   person_pref_versions: none('personal'),
+  voices: none('personal'),
+  voice_studies: none('personal'),
+  voice_suggestions: none('personal'),
+  voice_uses: none('personal'),
   // A dashboard is text a person writes at an address: a layout of widgets, each read live for whoever opens it.
   dashboards: none('content'),
   program_bookmarks: none('personal'),

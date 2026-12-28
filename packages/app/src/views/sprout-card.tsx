@@ -159,7 +159,7 @@ function FieldLine({ f, alone, answers, busy, set }: { readonly f: Field; readon
   const v = answers[f.id];
   if (f.kind === 'switch')
     return (
-      <Line label={f.label} small={`Writes: "${f.writes}"`}>
+      <Line label={f.label} {...(f.plain ? {} : { small: `Writes: "${f.writes}"` })}>
         <Switch on={v === true} label={f.label} disabled={busy} onFlip={(on) => set(f.id, on)} />
       </Line>
     );

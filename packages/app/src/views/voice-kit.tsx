@@ -119,17 +119,15 @@ function One({ s, api, team }: { readonly s: Suggestion; readonly api: string; r
         <div className="l">
           <b>{s.body.title}</b>
           <span>{s.evidence.line}</span>
-          <span>Before: {s.body.before}</span>
-          <span>Now: {s.body.after}</span>
         </div>
         {mode === 'both' ? (
           <div className="ys-two">
             <q>
-              <small>Before</small>
+              <small>Before: {s.body.before}</small>
               {s.body.samples.before}
             </q>
             <q>
-              <small>Now</small>
+              <small>Now: {s.body.after}</small>
               {s.body.samples.after}
             </q>
           </div>
@@ -221,7 +219,7 @@ export function Suggestions({ m, team = false }: { readonly m: VoiceAt; readonly
   const list = changesOf(m);
   if (!list.length) return null;
   return (
-    <Sec id="suggestions" title={`${list.length} ${list.length === 1 ? 'suggestion' : 'suggestions'}`} {...(team ? { act: <span className="ys-pill">For the owners</span> } : {})}>
+    <Sec id="suggestions" className="ys-rule" title={`${list.length} ${list.length === 1 ? 'suggestion' : 'suggestions'}`} {...(team ? { act: <span className="ys-pill">For the owners</span> } : {})}>
       {list.map((s) => (
         <One key={s.id} s={s} api={m.api} team={team} />
       ))}

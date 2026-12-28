@@ -35,6 +35,8 @@ export interface TextField extends FieldBase {
 export interface SwitchField extends FieldBase {
   readonly kind: 'switch';
   readonly writes: string;
+  /** Its label already says what it writes, so the page shows the label alone. */
+  readonly plain?: true;
 }
 
 /** People, each with an address and a word on who they are. */
@@ -144,16 +146,15 @@ export const CARDS: readonly CardSpec[] = [
         fields: [
           { id: 'people', kind: 'people', label: 'People who always matter', lead: 'Mail from these people always matters:' },
           { id: 'directors', kind: 'switch', label: 'Anyone at director level or above', writes: 'Mail from a director or above always matters.' },
-          { id: 'direct', kind: 'switch', label: 'Any mail sent straight to me', writes: 'Mail sent straight to them, with nobody else on it, always matters.' },
-          { id: 'also', kind: 'text', label: 'Anything else that matters', lead: 'This matters too:', rows: 2 },
+          { id: 'direct', kind: 'switch', label: 'Any mail sent straight to me', writes: 'Mail sent straight to them, with nobody else on it, always matters.', plain: true },
         ],
       },
       {
         id: 'archive',
         title: 'Safe to archive',
         fields: [
-          { id: 'newsletters', kind: 'switch', label: 'Newsletters, webinars, and vendor pitches', writes: 'Newsletters, webinars, and vendor pitches are safe to archive.' },
-          { id: 'meetings', kind: 'switch', label: 'Meeting accepts and declines', writes: 'Meeting accepts and declines are safe to archive.' },
+          { id: 'newsletters', kind: 'switch', label: 'Newsletters, webinars, and vendor pitches', writes: 'Newsletters, webinars, and vendor pitches are safe to archive.', plain: true },
+          { id: 'meetings', kind: 'switch', label: 'Meeting accepts and declines', writes: 'Meeting accepts and declines are safe to archive.', plain: true },
           { id: 'noise', kind: 'text', label: 'Anything else', lead: 'This is safe to archive too:', rows: 3 },
         ],
       },
