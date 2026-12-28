@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.4.0](https://github.com/orchard-suite/vantage/compare/v11.3.0...v11.4.0) (2026-12-28)
+
+### Features
+
+* **vantage:** read PowerPoint files as text ([c68a2f1](https://github.com/orchard-suite/vantage/commit/c68a2f13a58fbcf54858192d79f07c9211dc45eb))
+
+### Bug Fixes
+
+* **vantage:** read a sheet of over a million cells ([6175a40](https://github.com/orchard-suite/vantage/commit/6175a40cd906bab3bf8fb4d6ed58b7ff3fa9c899))
+
 ## [11.3.0](https://github.com/orchard-suite/vantage/compare/v11.2.1...v11.3.0) (2026-12-28)
 
 ### Features
