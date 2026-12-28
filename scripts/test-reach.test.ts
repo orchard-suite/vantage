@@ -6,7 +6,7 @@ import { changedSince, reach, readTree, type Tree } from './test-reach.ts';
 
 /** A shop's tree: a till and a basket in one folder, a ledger in another, and a harness that imports the whole app. */
 const TREE: Tree = {
-  tests: ['packages/shop/src/till/till.test.ts', 'packages/shop/src/till/basket.test.ts', 'packages/shop/src/ledger/ledger.test.ts', 'packages/shop/src/db/migrate.test.ts', 'scripts/words.test.ts'],
+  tests: ['packages/shop/src/till/till.test.ts', 'packages/shop/src/till/basket.test.ts', 'packages/shop/src/ledger/ledger.test.ts', 'packages/shop/src/db/migrate.test.ts', 'scripts/prose.test.ts'],
   imports: new Map([
     ['packages/shop/src/till/till.test.ts', ['packages/shop/src/till/till.ts', 'packages/shop/src/testing.ts']],
     ['packages/shop/src/till/basket.test.ts', ['packages/shop/src/till/basket.ts']],
@@ -17,7 +17,7 @@ const TREE: Tree = {
     ['packages/shop/src/ledger/ledger.ts', ['packages/shop/src/till/prices.ts']],
     ['packages/shop/src/till/till.ts', ['packages/shop/src/till/prices.ts']],
   ]),
-  text: new Map([['packages/shop/src/ledger/ledger.test.ts', "readFileSync('rates.json')"], ['scripts/words.test.ts', 'every doc']]),
+  text: new Map([['packages/shop/src/ledger/ledger.test.ts', "readFileSync('rates.json')"], ['scripts/prose.test.ts', 'every doc']]),
   preloads: ['packages/shop/src/db/test-hooks.ts'],
 };
 const picked = (...changed: string[]): string[] => [...reach(changed, TREE).picked.keys()].sort();
@@ -34,7 +34,7 @@ describe('the tests a change reaches', () => {
     const witness: Tree = { ...TREE, tests: [...TREE.tests, 'scripts/seeds.witness.test.ts'], imports: new Map([...TREE.imports, ['scripts/seeds.witness.test.ts', ['scripts/seeds.ts', 'packages/shop/src/testing.ts']]]) };
     const of = (...changed: string[]): boolean => reach(changed, witness).picked.has('scripts/seeds.witness.test.ts');
     expect([of('scripts/seeds.witness.test.ts'), of('scripts/seeds.ts')]).toEqual([true, true]);
-    expect([of('scripts/words.ts'), of('packages/shop/src/testing.ts'), of('packages/shop/src/db/test-pool.ts'), of('docs/guide.md')]).toEqual([false, false, false, false]);
+    expect([of('scripts/prose.ts'), of('packages/shop/src/testing.ts'), of('packages/shop/src/db/test-pool.ts'), of('docs/guide.md')]).toEqual([false, false, false, false]);
   });
 
   test('a changed test is run, and one that is gone is not', () => {
@@ -50,7 +50,9 @@ describe('the tests a change reaches', () => {
 
   test('a file no import names reaches the tests that name it and the folders listed as its readers', () => {
     expect(picked('packages/shop/data/rates.json')).toEqual(['packages/shop/src/ledger/ledger.test.ts']);
-    expect(picked('docs/guide.md')).toEqual(['scripts/words.test.ts']);
+    expect(picked('docs/guide.md')).toEqual(['scripts/prose.test.ts']);
+    // The words test reads every page's code, and imports none of it.
+    expect([...reach(['packages/shop/src/till/prices.ts'], { ...TREE, tests: [...TREE.tests, 'scripts/words.test.ts'] }).picked.keys()]).toEqual(['scripts/words.test.ts']);
     expect(picked('packages/hub/migrations/0001_first.sql')).toEqual([]);
   });
 
