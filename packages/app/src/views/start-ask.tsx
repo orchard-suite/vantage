@@ -1,19 +1,23 @@
 /**
- * The start ask (VAN-3211): what a person should know before they start an
- * item, each thing with its fixes beside it, the two hard limits, and the
- * start itself. A person's start wins, so the ask never refuses: it says,
- * and the person picks. Orchestrate's Plan look and an item's own page
- * draw this one ask from the one start answer.
+ * A person's start (VAN-3211), which wins: what they should know first is
+ * said, and they pick. An item's own page says it on its card before the
+ * press (VAN-5084), so there a press starts. A row has no room to, so its
+ * press opens the start ask under it: what to know, and each way to start
+ * once. The row's own button is Cancel while the ask is open, so no two
+ * buttons do one thing. Every ask draws the one start answer
+ * (tracking/start.ts).
  */
-import type { StartAnswer, StartFix } from '../../../hub/src/tracking/start.ts';
-import { useState, type ReactNode } from 'react';
+import type { StartAhead, StartAnswer, StartFix, StartWarning } from '../../../hub/src/tracking/start.ts';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useActs } from '../lib/acts.tsx';
 import { readStart, useStarted } from '../lib/started.ts';
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
 
 export { readStart };
 
-/** Runs one fix: its call, or its page. `after` runs once the call is saved, in place of reading the page again. */
+/** Runs one way to start, or one fix: its call, or its page. `after` runs once the call is saved, in place of reading the page again. */
 export async function runFix(w: Write, f: StartFix, after?: () => Promise<void>): Promise<boolean> {
   if (f.href) {
     location.assign(f.href);
@@ -22,82 +26,115 @@ export async function runFix(w: Write, f: StartFix, after?: () => Promise<void>)
   return f.call ? w.run(f.call.method, f.call.url, f.call.body, after) : false;
 }
 
-/** The start ask: each thing to know first with its fixes, the two hard limits, and the start. */
-export function StartAsk({ a, close }: { readonly a: StartAnswer; readonly close: () => void }) {
+/** Whether a start says something first, so a row asks. */
+export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.queue;
+
+const why = (e: unknown): string => (e instanceof Error ? e.message : 'The start could not be read.');
+const cannot = (a: StartAnswer): string => `${a.not ?? `${a.item} cannot start now`}.`;
+
+/** The start ask, under the row it asks about. `cancel` draws its own Cancel, where no row button is there to be it. */
+export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readonly close: () => void; readonly cancel?: boolean }) {
   const w = useWrite();
   const started = useStarted();
   const act = async (f: StartFix): Promise<void> => {
     if (await runFix(w, f, () => started(a.item))) close();
   };
-  const n = a.warnings.length + (a.queue ? 1 : 0);
-  const things = n === 1 ? 'One thing' : `${['Two', 'Three', 'Four'][n - 2] ?? n} things`;
-  const rows = [...a.warnings.map((x) => ({ id: x.id, why: x.why, fixes: x.fixes })), ...(a.queue ? [{ id: 'queue', ...a.queue }] : [])];
+  const fixes = a.warnings.flatMap((x) => x.fixes);
   return (
-    <div className="pr-pop" role="dialog" aria-label={`Start ${a.item}`}>
-      <h4>Start {a.item} now?</h4>
-      <div className="pr-pops">You can. {things} to know first, each with its fix.</div>
-      {rows.map((x) => (
-        <div className="pr-w" key={x.id + x.why}>
-          <span className="pr-i">!</span>
-          <div>
-            <p>{x.why}</p>
-            <div className="pr-acts">
-              {x.fixes.map((f) => (
-                <button key={f.label} type="button" className={`btn sm${f.label === 'Start anyway' ? ' ghost' : ''}`} disabled={w.busy} onClick={() => void act(f)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+    <div className="pr-ask" role="group" aria-label={`Start ${a.item}`} onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && close()}>
+      {a.queue ? <p>{a.queue.why}</p> : null}
+      {a.warnings.map((x) => (
+        <p key={x.id + x.about.key}>
+          <b>{x.head}:</b> <About x={x} />.{x.id === 'over' && x.says ? ` ${x.says}` : null}
+        </p>
       ))}
-      <div className="pr-wall">
-        <b>The two hard limits</b>
-        <span>
-          Builders at once: {a.limits.builders.at}
-          {a.limits.builders.of !== undefined ? ` of ${a.limits.builders.of}` : ''}
-        </span>
-        {a.limits.spend ? <span>Spend: {a.limits.spend.line}</span> : null}
-      </div>
-      <WriteError text={w.error} />
-      <div className="pr-foot">
-        <button type="button" className="btn sm ghost" onClick={close}>
-          Cancel
-        </button>
-        <button type="button" className="btn sm primary" disabled={w.busy} onClick={() => void act(a.go)}>
+      <div className="pr-acts">
+        <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void act(a.go)}>
+          <Icon name="play" size={12} />
           {a.go.label}
         </button>
+        {a.after ? (
+          <button type="button" className="btn sm" disabled={w.busy} onClick={() => void act(a.after!)}>
+            {a.after.label}
+          </button>
+        ) : null}
+        {fixes.map((f) => (
+          <button key={f.label} type="button" className="btn sm" disabled={w.busy} onClick={() => void act(f)}>
+            {f.label}
+          </button>
+        ))}
+        {cancel ? (
+          <button type="button" className="btn sm ghost" onClick={close}>
+            Cancel
+          </button>
+        ) : null}
       </div>
+      <WriteError text={w.error} />
     </div>
   );
 }
 
+function About({ x }: { readonly x: StartWarning }) {
+  const text = x.id === 'over' ? (x.about.title ?? x.about.key) : x.about.title ? `${x.about.key} (${x.about.title})` : x.about.key;
+  return x.about.href ? <a href={x.about.href}>{text}</a> : <>{text}</>;
+}
+
 /**
- * A start from an item's own page. A press reads the start answer: with
- * nothing to know first it starts, and with anything it opens the ask.
- * Work no builder takes has no answer, and starts as `plain` says.
+ * A start from a row. A press reads the start answer: with nothing to know
+ * first it starts, and with anything it opens the ask; a press while the
+ * ask is open closes it, so the row's button reads Cancel then. Work no
+ * builder takes has no answer, and starts as `plain` says.
  */
-export function useStart(item: string, plain?: () => void): { readonly press: () => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly open: boolean; readonly ask: ReactNode } {
+export function useStart(item: string, plain?: () => void, cancel?: boolean): { readonly press: () => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly open: boolean; readonly ask: ReactNode } {
   const w = useWrite();
   const started = useStarted();
   const [asked, setAsked] = useState<StartAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const press = async (): Promise<void> => {
     setError(null);
+    if (asked) return setAsked(null);
     try {
       const a = await readStart(item);
       if (!a) return plain?.();
-      if (!a.can) return setError(`${a.not ?? `${item} cannot start now`}.`);
-      if (!a.warnings.length && !a.queue) return void (await runFix(w, a.go, () => started(item)));
-      setAsked(a);
+      if (!a.can) return setError(cannot(a));
+      if (asksFirst(a)) return setAsked(a);
+      await runFix(w, a.go, () => started(item));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The start could not be read.');
+      setError(why(e));
     }
   };
-  const ask = asked ? (
-    <div className="pr-anchor item-ask">
-      <StartAsk a={asked} close={() => setAsked(null)} />
-    </div>
-  ) : null;
-  return { press, busy: w.busy, error: error ?? w.error, open: !!asked, ask };
+  return { press, busy: w.busy, error: error ?? w.error, open: !!asked, ask: asked ? <StartAsk a={asked} close={() => setAsked(null)} {...(cancel ? { cancel } : {})} /> : null };
+}
+
+/** What a start should know that the card did not say when it was drawn. */
+export const unsaid = (a: StartAhead, said: StartAhead | undefined): StartWarning | undefined => a.warnings.find((x) => !said?.warnings.some((s) => s.id === x.id && s.about.key === x.about.key));
+
+/**
+ * A start from an item's own page, whose card says what to know first. A
+ * press starts it. Something new since the page was read is put on the
+ * card and said, and the next press starts past it. `later` starts it
+ * after the builders beside it, or at once when they are done by now.
+ */
+export function useCardStart(item: string, said: StartAhead | undefined, plain?: () => void): { readonly press: (later?: boolean) => Promise<void>; readonly busy: boolean; readonly error: string | null } {
+  const w = useWrite();
+  const started = useStarted();
+  const { refresh } = useActs();
+  const [error, setError] = useState<string | null>(null);
+  const press = async (later = false): Promise<void> => {
+    setError(null);
+    try {
+      const a = await readStart(item);
+      if (!a) return plain?.();
+      if (!a.can) return setError(cannot(a));
+      const news = unsaid(a, said);
+      if (news) {
+        setError(`It has not started. ${news.why} Press Start to start it anyway.`);
+        return void (await refresh());
+      }
+      await runFix(w, later && a.after ? a.after : a.go, () => started(item));
+    } catch (e) {
+      setError(why(e));
+    }
+  };
+  return { press, busy: w.busy, error: error ?? w.error };
 }

@@ -17,6 +17,8 @@ export const nth = (n: number): string => PLACES[n] ?? `${n}th`;
 export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export const WORDS = {
+  /** Start past what it waits on. */
+  anyway: 'Start this one anyway',
   /** Out of a done state, back into the work. */
   again: 'Open it again',
   /** Out of a parked state, back onto the road. */

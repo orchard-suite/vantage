@@ -77,8 +77,6 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .iq-because{margin:0;padding:8px 12px;border:1px solid var(--line2);border-width:0 1px;background:var(--ok-bg);color:var(--ink)}.iq-because b{color:var(--ok-ink);font-weight:600}
 .snooze-day{display:flex;flex-wrap:wrap;align-items:end;gap:6px;padding:8px;border-top:1px solid var(--line)}.snooze-day label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);color:var(--muted)}
 .item-more>.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:180px}
-.item-ask{flex-basis:100%;order:9;height:auto}
-.item-ask>.pr-pop{position:static;width:auto;max-width:560px;box-shadow:none}
 .item-quiet>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--muted);font-size:var(--fs-s);cursor:pointer}
 .item-quiet>summary::-webkit-details-marker{display:none}
 .item-quiet>summary:hover{color:var(--ink)}

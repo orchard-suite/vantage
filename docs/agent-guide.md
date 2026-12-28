@@ -8770,9 +8770,11 @@ is the backlog.
   an epic starts its open parts, never the epic (guide#starting-work). Its start answer says what
   to know first: `GET /api/v1/items/SW-12/moves` carries `start`, with
   `warnings` (it waits on work outside the plan, another builder is on
-  the same parent, or the plan no longer fits), each with its `fixes`
-  as calls or pages, and `limits`, the two hard limits: builders at
-  once, and spend. A start with warnings answers 409 with the answer in
+  the same parent, or the plan no longer fits), each with what it is
+  `about` and its `fixes` as calls or pages; the ways to start it, `go`
+  now and `after` once the builders beside it finish; and `limits`, the
+  two hard limits: builders at once, and spend. An item's page says all
+  of it on its card before the press, and a row under it after one. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
   and its go remembers it under `past`. Only three things hold a
   start, and never as a warning: the two limits, and a lock while an
@@ -9936,8 +9938,10 @@ what no answer does, Explain, and Something else open with one press of
 "More about this", on the same card. The Inbox and Today draw the card
 whole. Start is on the card's
 bar whenever a builder takes the work and no run works it, whatever the
-card asks and whatever it waits on: a press says what to know first, and
-the person decides (VAN-3211). On an epic nobody has handed out yet, the
+card asks and whatever it waits on: the card says what to know first,
+each way to start it is one button (Start, and Start after the work a
+builder is on beside it), and one press starts it (VAN-3211). The
+reader's other places to run it are in the menu. On an epic nobody has handed out yet, the
 one Start opens one order that runs its open parts in order. A move that
 ends the work is always on the card too: on its bar, or in its menu
 while an answer is owed. Every act the card offers is one answer of the

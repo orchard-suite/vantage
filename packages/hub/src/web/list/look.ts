@@ -164,10 +164,12 @@ export const LIST_CSS = `
 .ls-after{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border:1px solid var(--warn-line);border-radius:var(--r-pill);color:var(--warn-ink);font-size:var(--fs-xs);white-space:pre}
 .ls-after a{display:inline-flex;align-items:center;min-height:24px;color:inherit;text-decoration:none}
 .ls-after a:hover{text-decoration:underline;text-underline-offset:2px}
-.ls-next>.item-ask{position:absolute;right:0;top:100%;height:0;flex-basis:auto}
-.ls-next>.item-ask>.pr-pop{position:absolute;left:auto;right:0;top:6px;width:470px;max-width:calc(100vw - 32px);box-shadow:var(--shadow3);white-space:normal;text-align:left}
-.ls-list:has(.pr-pop){overflow:visible}
-.ls-row:has(.pr-pop){z-index:3}
+/* A start with something to know first opens under its row, the row's whole width (start-ask.tsx). */
+.ls-row:has(.pr-ask) :is(.ls-end,.ls-next){display:contents}
+.ls-row:has(.pr-ask) .ls-frees{display:none}
+.ls-next:has(.pr-ask)>.ls-start{grid-column:end;grid-row:1;justify-self:end}
+.ls-next>.pr-ask{grid-column:title/-1;grid-row:5;padding:8px 0 5px}
+@container ls (max-width:640px){.ls-next:has(.pr-ask)>.ls-start{grid-row:2}.pr-ask .btn{min-height:44px}}
 .wk-say{margin:0;color:var(--ink2)}
 .ls-more{grid-column:1/-1;display:block;padding:9px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-s);text-align:center;text-decoration:none}
 .ls-more:hover{background:var(--hover);color:var(--ink)}

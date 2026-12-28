@@ -15,7 +15,7 @@ import { beat } from './liveness.ts';
 import { goPass } from './go-check.ts';
 import { link } from './link-write.ts';
 import { listsFor } from './projects.ts';
-import { startItem } from './start.ts';
+import { startAnswer, startItem } from './start.ts';
 import { startingOf } from './starting.ts';
 import { append, HUB, stateById } from './store.ts';
 import { claim } from './work.ts';
@@ -112,6 +112,26 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await w.press(w.one, 3);
     await w.pass();
     expect([await w.at(w.one), (await w.chats(w.one)).length]).toEqual([asleep, 3]);
+  });
+
+  test('beside a builder on another part of its parent, "Start after" holds the start until that work ends, and a plain start does not', async () => {
+    const w = await pressed();
+    for (const part of [w.one, w.two]) await link(w.t.ctx, w.p, part, { rel: 'part-of', target: w.three }, `part-${part}`);
+    await w.press(w.one);
+    await w.pass();
+    const answer = async () => startAnswer(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, w.two));
+    const a = await answer();
+    expect([a.warnings.map((x) => [x.id, x.about.key]), a.after?.label, a.go]).toEqual([[['parent', w.one]], `Start after ${w.one}`, { label: 'Start', call: { method: 'PUT', url: '/api/v1/items', body: { item: w.two, start: 'anyway' } } }]);
+    const sent = await w.t.json(a.after!.call!.url, { method: a.after!.call!.method, headers: w.as, body: JSON.stringify(a.after!.call!.body) });
+    expect([sent.status, JSON.stringify(sent.body).includes('"status":"refused"')]).toEqual([200, false]);
+    await w.pass();
+    expect(await w.chats(w.two)).toEqual([]);
+    // It waits on that work now, and nothing asks about it again.
+    const held = await answer();
+    expect([held.warnings, held.after, held.go.label]).toEqual([[], undefined, `Start after ${w.one}`]);
+    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
+    await w.pass();
+    expect(await w.chats(w.two)).toHaveLength(1);
   });
 
   test('past the builder limit each start says its place, the newest press first, and takes the room in that order', async () => {

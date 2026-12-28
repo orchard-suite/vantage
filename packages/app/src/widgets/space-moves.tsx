@@ -18,7 +18,7 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
-import { readStart, runFix, StartAsk } from '../views/start-ask.tsx';
+import { asksFirst, readStart, runFix, StartAsk } from '../views/start-ask.tsx';
 import { Missing } from './pinned.tsx';
 import { SpaceHere } from './space.tsx';
 
@@ -42,7 +42,7 @@ function StartAll({ act, primary }: { readonly act: Extract<MoveAct, { kind: 'st
         const a = await readStart(key);
         if (!a) continue;
         if (!a.can) not.push(`${a.not ?? `${key} cannot start now`}.`);
-        else if (a.warnings.length || a.queue) return setAsked({ a, rest: keys.slice(i + 1) });
+        else if (asksFirst(a)) return setAsked({ a, rest: keys.slice(i + 1) });
         else await runFix(w, a.go);
       } catch (e) {
         not.push(e instanceof Error ? e.message : `${key} could not be read.`);
@@ -58,15 +58,13 @@ function StartAll({ act, primary }: { readonly act: Extract<MoveAct, { kind: 'st
   };
   return (
     <>
-      <button type="button" className={`btn sm${primary ? ' primary' : ''}`} disabled={w.busy} onClick={() => void go(act.keys)}>
-        <Icon name="play" size={12} />
-        {act.label}
+      <button type="button" className={`btn sm${primary && !asked ? ' primary' : ''}`} aria-expanded={!!asked} disabled={w.busy} onClick={() => (asked ? close() : void go(act.keys))}>
+        {asked ? null : <Icon name="play" size={12} />}
+        {asked ? 'Cancel' : act.label}
       </button>
       <WriteError text={error ?? w.error} />
       {asked ? (
-        <div className="pr-anchor item-ask">
-          <StartAsk a={asked.a} close={close} />
-        </div>
+        <StartAsk a={asked.a} close={close} />
       ) : null}
     </>
   );

@@ -465,7 +465,7 @@ describe('a plan', () => {
     const stands = async () => (await planMeasures(ctx.db))[0]?.items;
     expect(await stands()).toEqual({ working: 0, asked: 0, held_outside: 1, held_plan: 0, free: 0, quiet: 0 });
     const refused = await w.refusal(startItem(ctx, w.p, waits, false, 's1'));
-    expect([refused.includes(`It waits on ${first} (Read the queue), which is not in Sprint 1`), refused.includes('Add it to the plan'), refused.includes('"start": "anyway"')]).toEqual([true, true, true]);
+    expect([refused.includes(`It waits on ${first} (Read the queue), which is not in Sprint 1`), refused.includes(`Add ${first} to the plan`), refused.includes('"start": "anyway"')]).toEqual([true, true, true]);
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
     expect(await w.refusal(link(ctx, alone, waits, { rel: 'waits-on', target: first, remove: true }, 'a0'))).toContain('takes no wait away from work a person started');
     expect(await w.refusal(startItem(ctx, alone, waits, true, 'a1'))).toContain('an agent working by itself never starts an item past a warning');

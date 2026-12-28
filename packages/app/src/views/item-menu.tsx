@@ -50,8 +50,9 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
           <SnoozeChoices items={[m.key]} choices={m.snooze.choices} onDone={shut} />
         ) : (
           <>
-            {c.menuStart && !m.locked && (m.builds || m.start?.default) ? item('Start', starts.press, 'Start it: it says what to know first, and you decide') : null}
-            {c.menuStart && !m.locked ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
+            {c.menuStart && !m.locked && (m.builds || m.start?.default) ? item('Start', starts.menu, 'Start it: it says what to know first, and you decide') : null}
+            {c.menuPlaces && !m.locked ? starts.others.map((x) => item(`Start on ${x.title}`, () => starts.on(x))) : null}
+            {(m.ahead?.warnings ?? []).flatMap((x) => x.fixes.flatMap((f) => (f.call ? [item(f.label, () => void w.run(f.call!.method, f.call!.url, f.call!.body), 'It runs in the same plan, before this one')] : [])))}
             {m.locked ? null : c.menu.map(move)}
             {m.author && !m.locked && !onBar('let-go') ? item(m.held ? 'Stop working on it' : "I'm working on it", post(m.held ? 'release' : 'hold', { person: 'me' })) : null}
             {onBar('watch') ? null : item(m.watching ? 'Stop watching' : 'Watch', post(m.watching ? 'release' : 'hold', { watch: true }), m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it')}

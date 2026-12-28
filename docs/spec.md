@@ -4852,9 +4852,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A person's start wins (VAN-3211): starting an item (`start` on the
   put verb and the item tool) puts it first among the running plan's
   work no builder holds, with the plan's go, else with a go of its own. Its start answer
-  names what to know first, each with its fixes (a wait outside the
-  plan, another builder on the same parent, a plan that no longer
-  fits); the person starts past them, and the go keeps the start
+  names what to know first (a wait outside the plan, another builder on
+  the same parent, a plan that no longer fits), and each way to start:
+  now, or after the builders beside it. An item's card says it before
+  the press, and a row under it after one; the person starts past them, and the go keeps the start
   under `past`. Only the two hard limits, builders at once and spend,
   hold a start, and then it waits first in line. Where a start stands
   until a run holds the item is worked out on read

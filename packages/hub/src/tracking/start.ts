@@ -71,21 +71,36 @@ export interface StartFix {
 /** Something a person should know before they start an item; a start sent `anyway` starts past it. */
 export interface StartWarning {
   readonly id: 'waits' | 'parent' | 'over';
-  /** One sentence, in plain words. */
+  /** One sentence, in plain words, that names what it is about. */
   readonly why: string;
+  /** The same in few words, for a line that names what it is about beside it. */
+  readonly head: string;
+  /** What it is about: the work it waits on, the other builder's work, or the plan. */
+  readonly about: { readonly key: string; readonly title?: string; readonly href?: string };
+  /** What it means for the start, in a line under what it is about. */
+  readonly says?: string;
+  /** Ways to clear it that are no start: work the plan takes in, or the plan to open. */
   readonly fixes: readonly StartFix[];
 }
 
-/** What starting an item now would do, as its page and Orchestrate's start ask show it. */
-export interface StartAnswer {
+/** What a person should know before they start an item, and each way to start it. */
+export interface StartAhead {
+  readonly warnings: readonly StartWarning[];
+  /** A hard limit is full: the start queues first in line and starts the moment it lets go. Never a warning. */
+  readonly queue?: { readonly limit: 'builders' | 'spend'; readonly why: string };
+  /** Starts it once the builders on other parts of its parent finish; none when nobody is on one, or when it waits on work nobody does. */
+  readonly after?: StartFix;
+  /** The start with no warning open; with one, the same start sent anyway. */
+  readonly go: StartFix;
+}
+
+/** What starting an item now would do, as its page and each list's start ask show it. */
+export interface StartAnswer extends StartAhead {
   readonly item: string;
   /** It may start: it is open, and nobody works it yet. */
   readonly can: boolean;
   /** Why it may not, when it may not. */
   readonly not?: string;
-  readonly warnings: readonly StartWarning[];
-  /** A hard limit is full: the start queues first in line and starts the moment it lets go. Never a warning. */
-  readonly queue?: { readonly why: string; readonly fixes: readonly StartFix[] };
   /** Each start under way with no builder at it yet, by key: the item's own, or an epic's open parts'. */
   readonly starting?: Readonly<Record<string, Starting>>;
   readonly limits: {
@@ -95,8 +110,6 @@ export interface StartAnswer {
   };
   /** The running plan it starts in. */
   readonly plan?: { readonly key: string; readonly title: string };
-  /** The start with no warning open; with one, the same start sent anyway. */
-  readonly go: StartFix;
 }
 
 const ITEMS = '/api/v1/items';
@@ -127,68 +140,130 @@ async function startsUnder(ctx: AppContext, p: Principal, s: Pick<ItemState, 'id
   return Object.fromEntries([...all].map(([id, x]) => [keys.get(id)!, x.starting]));
 }
 
-/** What starting the item now would do: the warnings, each with its fixes, the two hard limits, and the start itself. */
-export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Promise<StartAnswer> {
-  const s = f.item;
+/** What a start reads before it answers: who is at work, the two limits, and the plan that runs it. */
+interface Stands {
+  readonly plan?: ItemState | undefined;
+  readonly working: ReadonlySet<string>;
+  readonly limits: StartAnswer['limits'];
+  readonly ahead: StartAhead;
+}
+
+/** "Start after SW-6", "Start after both", or "Start after all 3". */
+const afterWords = (keys: readonly string[]): string => `Start after ${keys.length === 1 ? keys[0]! : keys.length === 2 ? 'both' : `all ${keys.length}`}`;
+
+/** What to know before the item starts, and each way to start it, whether or not it may start now. */
+async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<Stands> {
   const db = ctx.dbRead;
-  const plan = await runningPlan(db, s);
-  const atWork = await buildersAtWork(db, p.orgId);
-  const working = new Set(atWork.map((w) => w.key));
-  const scope = (await maybe<{ scope: string | null }>(db, 'select coalesce(i.scope, w.scope) as scope from items i join workspaces w on w.id = i.workspace_id where i.id = $1', [s.id]))?.scope ?? null;
-  const [builders, spent, begun] = await Promise.all([buildersStanding(db, p.orgId, scope), standings(db, p.orgId, [{ person: p.userId }, { house: true }]), startsUnder(ctx, p, s)]);
-  const own = begun[s.key];
+  const atWork = buildersAtWork(db, p.orgId);
+  const [plan, facts, waits, work, spent] = await Promise.all([
+    runningPlan(db, s),
+    maybe<{ scope: string | null; parent: string | null; key: string | null; title: string | null; top: boolean }>(
+      db,
+      'select coalesce(i.scope, w.scope) as scope, p.id as parent, p.key, p.title, p.parent_id is null as top from items i join workspaces w on w.id = i.workspace_id left join items p on p.id = i.parent_id where i.id = $1',
+      [s.id],
+    ),
+    db.query<{ name: string; title: string | null; plan: string | null; space: string | null }>(
+      `select ${WAIT_NAME} as name, t.title, t.plan_id as plan, tw.slug as space from ${WAIT_LINKS} l left join items t on t.id = l.target left join workspaces tw on tw.id = t.workspace_id where l.item_id = $1 and ${OPEN_WAIT} order by name`,
+      [s.id],
+    ),
+    atWork,
+    standings(db, p.orgId, [{ person: p.userId }, { house: true }]),
+  ]);
+  const builders = await buildersStanding(db, p.orgId, facts?.scope ?? null, atWork);
   const spend = spendOf(spent);
-  const go = { label: 'Start', call: startCall(s.key, false) };
-  const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) }, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
-  const closed = s.class === 'done' || s.class === 'parked';
-  // One on its way needs no second press: the answer says where it stands.
-  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^(Res|S)tarting/, (w) => `is ${w.toLowerCase()}`).replace(/^S/, 's')}`, warnings: [], go };
-  const lock = closed || working.has(s.key) ? undefined : await lockOf(ctx.db, p.orgId, s.id);
-  if (lock) return { ...base, can: false, not: `${s.key} is ${lockedWhile(lock, lock.planId === s.id).replace(/^L/, 'l').replace(/\.$/, '')}`, warnings: [], go };
-  if (closed || working.has(s.key)) return { ...base, can: false, not: closed ? `${s.key} is ${s.class === 'done' ? 'done' : 'parked'}` : `${s.key} is at work now`, warnings: [], go };
+  const working = new Set(work.map((w) => w.key));
 
   const warnings: StartWarning[] = [];
-  const anyway: StartFix = { label: 'Start anyway', call: startCall(s.key, true) };
-  const waits = await db.query<{ name: string; title: string | null; plan: string | null }>(
-    `select ${WAIT_NAME} as name, t.title, t.plan_id as plan from ${WAIT_LINKS} l left join items t on t.id = l.target where l.item_id = $1 and ${OPEN_WAIT} order by name`,
-    [s.id],
-  );
   const outside = waits.filter((w) => !(plan && w.plan === plan.id) && !working.has(w.name));
   for (const w of outside) {
     const what = w.title ? named({ key: w.name, title: w.title }) : w.name;
-    const add: StartFix[] = plan && w.title ? [{ label: 'Add it to the plan', call: { method: 'PUT', url: ITEMS, body: { item: w.name, plan: plan.key, place: { before: s.key } } } }] : [];
-    warnings.push({ id: 'waits', why: `It waits on ${what}, which is ${plan ? `not in ${plan.title}` : 'not done'}, and no builder works it.`, fixes: [...add, anyway] });
+    const add: StartFix[] = plan && w.title ? [{ label: `Add ${w.name} to the plan`, call: { method: 'PUT', url: ITEMS, body: { item: w.name, plan: plan.key, place: { before: s.key } } } }] : [];
+    warnings.push({
+      id: 'waits',
+      why: `It waits on ${what}, which is ${plan ? `not in ${plan.title}` : 'not done'}, and no builder works it.`,
+      head: 'It waits on work no builder is on',
+      about: { key: w.name, ...(w.title ? { title: w.title } : {}), ...(w.space ? { href: itemUrl(w.space, w.name) } : {}) },
+      fixes: add,
+    });
   }
-  const parent = (await maybe<{ id: string | null; key: string | null; title: string | null }>(db, 'select p.id, p.key, p.title from items i left join items p on p.id = i.parent_id where i.id = $1', [s.id])) ?? undefined;
-  if (parent?.id) {
-    const waitsOn = new Set(waits.map((w) => w.name));
-    const sibs = await db.query<{ key: string; title: string }>('select key, title from items where parent_id = $1 and id <> $2 order by key', [parent.id, s.id]);
-    for (const b of sibs.filter((x) => working.has(x.key) && !waitsOn.has(x.key))) {
-      const queue: StartFix = { label: 'Queue behind it', call: { method: 'POST', url: `${ITEMS}/batch`, body: { actions: [{ verb: 'link', item: s.key, rel: 'waits-on', target: b.key, key: `queue:${s.key}:${b.key}:${Date.now()}` }, { verb: 'put', item: s.key, start: true, key: `start:${s.key}:${Date.now()}` }] } } };
-      warnings.push({ id: 'parent', why: `A builder is on ${named(b)}, another part of ${named({ key: parent.key!, title: parent.title! })}.`, fixes: [queue, anyway] });
-    }
+  const waitsOn = new Set(waits.map((w) => w.name));
+  const beside = facts?.parent ? work.filter((w) => w.parent === facts.parent && w.key !== s.key && !waitsOn.has(w.key)) : [];
+  for (const b of beside) {
+    const whole = facts!.top ? 'its epic' : facts!.key!;
+    warnings.push({
+      id: 'parent',
+      why: `A builder is on ${named(b)}, another part of ${named({ key: facts!.key!, title: facts!.title! })}.`,
+      head: `A builder is on another part of ${whole}`,
+      about: { key: b.key, title: b.title, href: itemUrl(b.workspace, b.key) },
+      says: `A builder is on it now. It is part of ${facts!.top ? 'the same epic' : `${facts!.key!} too`}, so the two may touch the same code.`,
+      fixes: [],
+    });
   }
   if (plan) {
     const line = fitLine(await planFit(ctx, p, plan, new Date().toISOString().slice(0, 10)));
-    if (line.fits === false) warnings.push({ id: 'over', why: `${plan.title} is ${line.head.toLowerCase()}: ${line.hours}.`, fixes: [{ label: 'Open plan', href: itemUrl(await slugOf(db, plan.workspaceId), plan.key) }, anyway] });
+    if (line.fits === false) {
+      const href = itemUrl(await slugOf(db, plan.workspaceId), plan.key);
+      warnings.push({ id: 'over', why: `${plan.title} is ${line.head.toLowerCase()}: ${line.hours}.`, head: 'Its plan holds more work than fits', about: { key: plan.key, title: plan.title, href }, says: `${line.head}: ${line.hours}.`, fixes: [{ label: 'Open plan', href }] });
+    }
   }
-  const full = builders.of !== undefined && builders.at >= builders.of;
-  const keep: StartFix = { label: 'Keep it first', call: startCall(s.key, warnings.length > 0) };
-  const queue = spend?.reached
-    ? { why: `The spend limit is reached, ${spend.line}. It starts when that lifts, first in line.`, fixes: [keep] }
-    : full
-      ? { why: `${builders.of === 1 ? 'The one builder is' : builders.of === 2 ? 'Both builders are' : `All ${builders.of} builders are`} busy. It starts the moment one lets go, first in line.`, fixes: [keep] }
+  // It waits for the builders beside it as for any other work: a link each, then its start. Past a wait nobody works, it would start past these too, so there it is not offered.
+  const over = warnings.some((w) => w.id === 'over');
+  const stamp = Date.now();
+  const after: StartFix | undefined =
+    beside.length && !outside.length
+      ? {
+          label: afterWords([...waitsOn, ...beside.map((b) => b.key)]),
+          call: { method: 'POST', url: `${ITEMS}/batch`, body: { actions: [...beside.map((b) => ({ verb: 'link', item: s.key, rel: 'waits-on', target: b.key, key: `queue:${s.key}:${b.key}:${stamp}` })), { verb: 'put', item: s.key, start: over ? 'anyway' : true, key: `start:${s.key}:${stamp}` }] } },
+        }
       : undefined;
-  return { ...base, can: true, warnings, ...(queue ? { queue } : {}), go: { label: queue ? (spend?.reached ? 'Start when spend allows' : 'Start when a builder is free') : warnings.length ? 'Start' : 'Start now', call: startCall(s.key, warnings.length > 0) } };
+  const full = builders.of !== undefined && builders.at >= builders.of;
+  const queue: StartAhead['queue'] = spend?.reached
+    ? { limit: 'spend', why: `The spend limit is reached, ${spend.line}. It goes first in line.` }
+    : full
+      ? { limit: 'builders', why: `${builders.of === 1 ? 'The one builder is' : builders.of === 2 ? 'Both builders are' : `All ${builders.of} builders are`} busy. It goes first in line.` }
+      : undefined;
+  // Work that waits only on what is being built, or on its own plan's work, starts when that ends, and its button says so.
+  const label = waitsOn.size && !outside.length ? afterWords([...waitsOn]) : queue ? (queue.limit === 'spend' ? 'Start when spend allows' : 'Start when a builder is free') : 'Start';
+  return {
+    plan,
+    working,
+    limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) },
+    ahead: { warnings, ...(queue ? { queue } : {}), ...(after ? { after } : {}), go: { label, call: startCall(s.key, warnings.length > 0) } },
+  };
+}
+
+/** What an item's own page says before a start: nothing for work that is over, or that a builder is on now. */
+export async function startAhead(ctx: AppContext, p: Principal, f: Found): Promise<StartAhead | undefined> {
+  if (f.item.class === 'done' || f.item.class === 'parked') return undefined;
+  const at = await standing(ctx, p, f.item);
+  return at.working.has(f.item.key) ? undefined : at.ahead;
+}
+
+/** What starting the item now would do: the warnings, the two hard limits, and each way to start it. */
+export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Promise<StartAnswer> {
+  const s = f.item;
+  const [{ plan, working, limits, ahead }, begun] = await Promise.all([standing(ctx, p, s), startsUnder(ctx, p, s)]);
+  const own = begun[s.key];
+  const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
+  const no = (not: string): StartAnswer => ({ ...base, can: false, not, warnings: [], go: { label: 'Start', call: startCall(s.key, false) } });
+  const closed = s.class === 'done' || s.class === 'parked';
+  // One on its way needs no second press: the answer says where it stands.
+  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return no(`${s.key} ${startingWords(own).replace(/^(Res|S)tarting/, (w) => `is ${w.toLowerCase()}`).replace(/^S/, 's')}`);
+  if (closed) return no(`${s.key} is ${s.class === 'done' ? 'done' : 'parked'}`);
+  if (working.has(s.key)) return no(`${s.key} is at work now`);
+  const lock = await lockOf(ctx.db, p.orgId, s.id);
+  if (lock) return no(`${s.key} is ${lockedWhile(lock, lock.planId === s.id).replace(/^L/, 'l').replace(/\.$/, '')}`);
+  return { ...base, can: true, ...ahead };
 }
 
 async function slugOf(db: Db, workspaceId: string): Promise<string> {
   return (await workspaceById(db, workspaceId))?.slug ?? '';
 }
 
-/** The refusal of a start with warnings open: each warning, its fixes, and the start that goes past them. */
+/** The refusal of a start with warnings open: each warning, its fixes, the start that waits, and the start that goes past them. */
 function refusal(a: StartAnswer): HttpError {
-  const lines = a.warnings.map((w) => `${w.why} ${w.fixes.filter((x) => x.call).map((x) => `${x.label}: ${x.call!.method} ${x.call!.url} ${JSON.stringify(x.call!.body)}`).join('; ')}`);
+  const say = (x: StartFix): string[] => (x.call ? [`${x.label}: ${x.call.method} ${x.call.url} ${JSON.stringify(x.call.body)}`] : []);
+  const lines = [...a.warnings.map((w) => [w.why, ...w.fixes.flatMap(say)].join(' ')), ...(a.after ? say(a.after) : [])];
   return new HttpError(409, `${a.item} has ${a.warnings.length === 1 ? 'one thing' : `${a.warnings.length} things`} to know before it starts (VAN-3211). ${lines.join(' ')} A person may start it past them with {"item": "${a.item}", "start": "anyway"}.`, { start: a });
 }
 

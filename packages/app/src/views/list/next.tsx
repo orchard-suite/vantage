@@ -25,9 +25,9 @@ function RowStart({ s }: { readonly s: NonNullable<Next['start']> }) {
   const go = useStart(s.key, () => void w.run('POST', `${s.api}/start`, {}));
   return (
     <>
-      <button type="button" className="btn sm ls-start" disabled={go.busy || w.busy} aria-label={`Start ${s.key}`} onClick={() => void go.press()}>
-        <Icon name="play" size={12} />
-        Start
+      <button type="button" className="btn sm ls-start" aria-expanded={go.open} disabled={go.busy || w.busy} aria-label={go.open ? `Do not start ${s.key}` : `Start ${s.key}`} onClick={() => void go.press()}>
+        {go.open ? null : <Icon name="play" size={12} />}
+        {go.open ? 'Cancel' : 'Start'}
       </button>
       <WriteError text={go.error ?? w.error} />
       {go.ask}
