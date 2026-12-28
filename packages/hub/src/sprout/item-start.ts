@@ -19,7 +19,8 @@ import type { Principal } from '../auth/principal.ts';
 import { overrides } from '../roles.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, type HttpError } from '../http.ts';
-import { usableTemplates, type Usable } from '../catalog/templates.ts';
+import { NONE_TOLD } from '../templates/store.ts';
+import { agentsFor, type Usable } from '../templates/usable.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { onItem, type OnItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
@@ -59,7 +60,7 @@ export interface StartOffer {
   readonly runs?: readonly ItemRun[];
   /** The pick a press with no choice takes. */
   readonly default?: StartPick;
-  /** Why Start offers nothing here, or why the catalog did not answer. */
+  /** Why Start offers nothing here. */
   readonly says?: string;
 }
 
@@ -72,32 +73,32 @@ async function barred(ctx: AppContext, p: Principal, f: Found): Promise<HttpErro
   return undefined;
 }
 
-/** Every place the reader's run may go, and the default: the machine they run their conversations on first, while the hub reaches it; else the kind's template on the shared host, else the estate's template for a conversation that names none, else the first machine of theirs; never a template only because it comes first. While the catalog does not answer, a kind that names a template has no default: a press would run it somewhere its owner did not pick. `held` is each template they hold, as the catalog said. */
+/** Every place the reader's run may go, and the default: the machine they run their conversations on first, while the hub reaches it; else the kind's template on the shared host, else the estate's template for a conversation that names none, else the first machine of theirs; never a template only because it comes first. While the runtime has not said which agents it runs, a kind that names a template has no default: a press would run it somewhere its owner did not pick. `held` is each agent they may use. */
 async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer & { readonly held: readonly Usable[] }> {
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const shared = await sharedHost(ctx.db, p.orgId);
-  const usable = shared ? await usableTemplates(ctx, p) : undefined;
-  const templates: StartPick[] = (usable?.templates ?? []).map((t) => ({ host: SHARED_HOST, template: t.name, title: t.title }));
-  const [hosts, prefs] = await Promise.all([hostsOf(ctx.db, o), readPrefs(ctx.db, p.userId)]);
+  const [{ told, usable: held }, hosts, prefs] = await Promise.all([shared ? agentsFor(ctx, p) : { told: true, usable: [] }, hostsOf(ctx.db, o), readPrefs(ctx.db, p.userId)]);
+  const untold = !told;
+  const templates: StartPick[] = held.map((t) => ({ host: SHARED_HOST, template: t.name, title: t.title }));
   const machines: StartPick[] = hosts.map((h) => ({ host: h.machine, title: `Your machine, ${h.machine}${h.agent ? ` (${h.agent})` : ''}` }));
   const picks = [...templates, ...machines];
   const named = f.kind.definition.template;
   const estate = shared ? (await sproutSettings(ctx.db, p.orgId)).hostTemplate : undefined;
   // The machine its person runs their conversations on first, while the hub reaches it, comes before any template.
   const first = hosts.some((h) => h.here && h.machine === prefs['sprout.host']) ? machines.find((m) => m.host === prefs['sprout.host']) : undefined;
-  const preferred = first ?? (named && usable?.error ? undefined : ((named ? templates.find((t) => t.template === named) : undefined) ?? (estate ? templates.find((t) => t.template === estate) : undefined) ?? machines[0]));
-  const says = usable?.error
-    ? `The catalog did not answer for the agent templates: ${usable.error}`
+  const preferred = first ?? (untold && named ? undefined : (named ? templates.find((t) => t.template === named) : undefined) ?? (estate ? templates.find((t) => t.template === estate) : undefined) ?? machines[0]);
+  const says = untold
+    ? `There is no agent to start on yet: ${NONE_TOLD}.`
     : !picks.length
-      ? shared
-        ? 'No agent template is yours to use, and you named no machine of your own as a host.'
-        : 'This hub runs no shared host, and you named no machine of your own as a host.'
-      : named && !templates.some((t) => t.template === named)
-        ? `This kind of item runs on ${named} by default, which is not yours to use here.`
-        : !preferred
-          ? 'Pick where it runs: its kind names no agent template, and the estate names none for a conversation.'
-          : undefined;
-  return { picks, held: usable?.templates ?? [], ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
+    ? shared
+      ? 'No agent is yours to use, and you named no machine of your own as a host.'
+      : 'This hub runs no shared host, and you named no machine of your own as a host.'
+    : named && !templates.some((t) => t.template === named)
+      ? `This kind of item runs on ${named} by default, which is not yours to use here; an admin of the hub gives it.`
+      : !preferred
+        ? 'Pick where it runs: its kind names no agent template, and the estate names none for a conversation.'
+        : undefined;
+  return { picks, held, ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
 }
 
 /** How many of the reader's conversations about an item its page lists. */

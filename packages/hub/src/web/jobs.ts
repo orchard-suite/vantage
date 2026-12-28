@@ -91,10 +91,9 @@ export function spaceJobsPage(d: SpaceJobsData, name: string): SpaceJobsPage {
   };
 }
 
-/** What the admin may install: nothing with no catalog, the catalog's refusal, or its templates and the workspaces to install into. */
+/** What the admin may install: nothing while the runtime runs no job template, or the templates and the workspaces to install into. */
 export type JobOffer =
   | { readonly kind: 'none' }
-  | { readonly kind: 'error'; readonly error: string }
   | { readonly kind: 'offer'; readonly templates: readonly { readonly name: string; readonly title: string; readonly mode: string; readonly fits: readonly string[] }[]; readonly targets: readonly { readonly slug: string; readonly name: string }[]; readonly into?: string };
 
 /** A share of a whole, as a bar and its words. */
@@ -177,7 +176,7 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
   const scale = scaleOf(d);
   const total = d.installs.reduce((s, i) => s + (i.meter?.month ?? 0), 0);
   const failed = d.installs.reduce((s, i) => s + (i.meter?.failed ?? 0), 0);
-  const t = d.templates;
+  const t = d.templates.filter((x) => x.mode !== 'live');
   const byWorkspace = [...d.installs.reduce((acc, i) => acc.set(i.workspace, (acc.get(i.workspace) ?? 0) + (i.meter?.month ?? 0)), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const names = new Map(d.targets.map((w) => [w.slug, w.name]));
   const spaces = [...new Set(d.installs.map((i) => i.workspace))].sort((a, b) => (names.get(a) ?? a).localeCompare(names.get(b) ?? b));
@@ -202,7 +201,7 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
     ...(tab === 'add'
       ? {
           add: {
-            offer: !t ? { kind: 'none' } : t.error ? { kind: 'error', error: t.error } : { kind: 'offer', templates: t.templates.filter((x) => x.mode !== 'live').map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
+            offer: !t.length ? { kind: 'none' } : { kind: 'offer', templates: t.map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
             rules: d.rules.map((r) => {
               const made = d.installs.filter((i) => i.rule === r.id);
               const triage = (r.settings.trigger?.on ?? made[0]?.trigger.on) === 'triage';

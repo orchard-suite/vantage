@@ -8,17 +8,17 @@ import type { Seed } from '../../scripts/eval-hub.ts';
 import { check, jobPass } from '../../packages/hub/src/jobs/fire.ts';
 import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
-import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { item, keyOf, lines, shop } from '../worlds/shop.ts';
 
 const TEMPLATE = 'triage';
 
 export default {
-  options: jobOptions({ key: TEMPLATE, title: 'Triage', runs: 'workspace', tools: 'items: machine' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const { lead, bob } = await shop(hub, ada);
     const { requests } = await lines(ada);
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Triage', runs: 'workspace', tools: 'items: machine' });
     const file = async (who: string, title: string, body: string): Promise<string> => keyOf(await (await hub.as(who)).call('vantage_write', { writes: [{ address: requests, text: item(title, body) }] }));
     const expectKey = (got: string, want: string): void => {
       if (got !== want) throw new Error(`the triage case names ${want}, and the hub filed ${got}`);

@@ -2,10 +2,10 @@
  * The names of agents that came with none. An agent that comes through the
  * company sign-in is an application there, and its token may name that
  * application by its id alone, so the agent it makes here reads as "an app"
- * and an id nobody knows. The catalog knows it one of two ways. An agent
- * template says which identity is its own (GRF-2009), and its agent takes
- * the template's name, as a job's agent has. Any other application is a
- * thing of its own there, found by its `app_id`: its agent takes that
+ * and an id nobody knows. The hub learns it one of two ways. The runtime
+ * says which identity is each agent template's own (GRF-2009), and its
+ * agent takes the template's name, as a job's agent has. Any other
+ * application is a thing of its own in the catalog, found by its `app_id`: its agent takes that
  * thing's title and what it says the application is, and follows both when
  * they change. A name a person gave an agent is never touched.
  */
@@ -15,9 +15,9 @@ import type { Db } from '../db/db.ts';
 import { unnamed } from '../auth/agents.ts';
 import { catalogCall } from './ask.ts';
 import { catalogAsk } from './setting.ts';
-import { TEMPLATE_BLUEPRINT } from './templates.ts';
+import { agentTemplates } from '../templates/store.ts';
 
-/** The most templates one read takes; an estate keeps a handful. */
+/** The most things one read takes. */
 const ROWS = 200;
 /** The applications one question names. */
 const APPS = 50;
@@ -29,22 +29,20 @@ const SIGNED = `revoked_at is null and host is null and client <> 'token' and cl
 const DUE = `(template is null or catalog_asked_at is null or catalog_asked_at < now() - case when ${UNNAMED} then interval '1 hour' else interval '1 day' end)`;
 
 const text = z.string().nullish().transform((s) => s?.replace(/\s+/g, ' ').trim() || null);
-const TemplatesSchema = z.object({ entities: z.array(z.object({ key: z.string().min(1), fields: z.object({ identity: text, runs: text }).loose().default({ identity: null, runs: null }) }).loose()).default([]) }).loose();
 const AppsSchema = z.object({ entities: z.array(z.object({ title: text, fields: z.object({ app_id: text, description: text }).loose().default({ app_id: null, description: null }) }).loose()).default([]) }).loose();
 
-/** The organizations with an agent of the company sign-in to ask the catalog about. */
+/** The organizations with an agent of the company sign-in to learn the name of. */
 export async function unnamedOrgs(db: Db): Promise<string[]> {
   return (await db.query<{ org_id: string }>(`select distinct org_id from agents where ${SIGNED} and ${DUE}`)).map((r) => r.org_id);
 }
 
 /** Tells each agent that signs in as a template's identity its template, and names one that has no name; answers how many it named. */
-async function fromTemplates(ctx: AppContext, orgId: string, ask: (path: string) => Promise<unknown>): Promise<number> {
+async function fromTemplates(ctx: AppContext, orgId: string): Promise<number> {
   let named = 0;
-  const { entities } = TemplatesSchema.parse(await ask(`/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=identity,runs&limit=${ROWS}`));
-  for (const e of entities) {
-    if (!e.fields.identity) continue;
-    const of = [orgId, e.fields.identity, e.key];
-    await ctx.db.query('update agents set template = $3, template_job = $4 where org_id = $1 and client = $2 and revoked_at is null and (template, template_job) is distinct from ($3, $4)', [...of, e.fields.runs !== null]);
+  for (const t of await agentTemplates(ctx.db, orgId)) {
+    if (!t.now?.facts.identity) continue;
+    const of = [orgId, t.now.facts.identity, t.name];
+    await ctx.db.query('update agents set template = $3, template_job = $4 where org_id = $1 and client = $2 and revoked_at is null and (template, template_job) is distinct from ($3, $4)', [...of, t.now.facts.runs !== '']);
     named += (await ctx.db.query(`update agents set name = $3 where org_id = $1 and client = $2 and revoked_at is null and ${UNNAMED} returning id`, of)).length;
   }
   await ctx.db.query(`update agents set template = '' where org_id = $1 and template is null and ${SIGNED}`, [orgId]);
@@ -70,16 +68,13 @@ async function fromApps(ctx: AppContext, orgId: string, ask: (path: string) => P
   return named;
 }
 
-/** Names the organization's agents from the catalog; answers how many it named. A catalog that does not answer changes no name, and a later pass asks again. */
+/** Names the organization's agents from the runtime's templates, then from the catalog where the hub reads one; answers how many it named. A catalog that does not answer changes no name, and a later pass asks again. */
 export async function nameAgents(ctx: AppContext, orgId: string): Promise<number> {
   const setting = catalogAsk(ctx.config);
-  if (!setting) return 0;
   const log = ctx.log.child({ task: 'agents.names', orgId });
-  const ask = (path: string): Promise<unknown> => catalogCall(ctx, orgId, setting, 'GET', path);
-  let named = 0;
+  let named = await fromTemplates(ctx, orgId);
   try {
-    named += await fromTemplates(ctx, orgId, ask);
-    named += await fromApps(ctx, orgId, ask);
+    if (setting) named += await fromApps(ctx, orgId, (path) => catalogCall(ctx, orgId, setting, 'GET', path));
   } catch (err) {
     log.warn('agents.names.failed', { error: (err as Error).message });
   }

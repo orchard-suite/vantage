@@ -15,7 +15,7 @@ import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-w
 import { workspaceAt } from '../../packages/hub/src/text/workspace-at.ts';
 import { fileAsks } from '../../packages/hub/src/tracking/checkpoint-ask.ts';
 import { listsFor } from '../../packages/hub/src/tracking/projects.ts';
-import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { keyOf } from '../worlds/shop.ts';
 
 const TEMPLATE = 'goals';
@@ -64,10 +64,10 @@ const dayText = (day: string): string =>
   ].join('\n');
 
 export default {
-  options: jobOptions({ key: TEMPLATE, title: 'Goals', runs: 'personal', tools: 'journal: person; items: person' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const lead = await hub.as('lead', { admin: true });
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Goals', runs: 'personal', tools: 'journal: person; items: person' });
     const day = dayOf();
     const year = day.slice(0, 4);
     await lead.call('vantage_workspaces', { action: 'create', name: 'Operations', slug: 'ops' });

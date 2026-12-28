@@ -1,6 +1,7 @@
 /** Job templates by kind of space (VAN-3112): where a template fits, installs into every workspace of a kind, the values each person picks, and a briefing that runs at the times picked. */
+import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
-import { seeded } from './fixture.ts';
+import { BRIEFING, seeded } from './fixture.ts';
 import type { HttpError } from '../http.ts';
 import { checkValues, fitsOf, optionsOf, periodsOf, templateFits, timesOf } from './fit.ts';
 import { installJob, putJobSettings, setValues, switchInstall } from './install-write.ts';
@@ -125,8 +126,8 @@ describe('job templates by kind of space', () => {
 
   test("a briefing waits for its person's triage run at the time of the same name, goes when that run ends, and goes on the clock when there is none", async () => {
     const { t, ada, bob, net } = await seeded();
-    const sorter = { blueprint: 'agent_template', key: 'sorter', title: 'Sorter', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 16:30; cleanup: sort, archive', work: 'each' } };
-    net.templates = [...net.templates.map((x) => ((x as { key: string }).key === 'day-brief' ? { ...(x as object), fields: { ...(x as { fields: object }).fields, after: 'sorter' } } : x)), sorter];
+    const sorter = { name: 'sorter', title: 'Sorter', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 16:30; cleanup: sort, archive', work: 'each' };
+    await tell(t.ctx, ada.principal.orgId, { ...BRIEFING, version: 2, after: 'sorter' }, sorter);
     await makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal' });
     await makeRule(t.ctx, ada.principal, { template: 'sorter', fit: 'personal' });
     const mine = async (name: string) => (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.template === name && i.people.some((x) => x.user === bob.principal.userId))!;
@@ -159,7 +160,7 @@ describe('job templates by kind of space', () => {
     expect(await fire(brief.id)).toMatchObject({ held: null, waits_on: null });
 
     // A new version of a template moves every install made before it.
-    net.templates = net.templates.map((x) => ((x as { key: string }).key === 'day-brief' ? { ...(x as object), fields: { ...(x as { fields: object }).fields, after: '', settings: 'times: morning 07:00, afternoon 13:00, end of day 16:30' } } : x));
+    await tell(t.ctx, ada.principal.orgId, { ...BRIEFING, version: 3, settings: 'times: morning 07:00, afternoon 13:00, end of day 16:30' });
     expect(await followTemplates(t.ctx, ada.principal.orgId)).toBeGreaterThan(0);
     const moved = await mine('day-brief');
     expect(moved).toMatchObject({ after: null, people: [{ values: { times: ['afternoon', 'end of day'] } }] });
@@ -169,7 +170,7 @@ describe('job templates by kind of space', () => {
 
   test("a template that offers how often runs as often as its space's owner picks, and one that names the strongest model runs on the one the estate names", async () => {
     const { t, net, ada, bob, cy, wsId } = await seeded();
-    net.templates.push({ blueprint: 'agent_template', key: 'whole-look', title: 'Whole look', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'strongest', tested: 'passed', settings: 'every: month, quarter, week, fortnight' } });
+    await tell(t.ctx, ada.principal.orgId, { name: 'whole-look', title: 'Whole look', version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'strongest', tested: 'passed', settings: 'every: month, quarter, week, fortnight' });
     // How often is one of the periods the hub knows, each due in the morning of its first day.
     const options = optionsOf('every: month, quarter, week, fortnight');
     expect(options).toEqual([{ name: 'every', choices: [{ name: 'month' }, { name: 'quarter' }, { name: 'week' }] }]);

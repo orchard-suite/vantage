@@ -1,18 +1,13 @@
 /**
- * An initiative's run sheet (VAN-3181): the head of the page of an item
- * with open parts. It says how the initiative stands in a word, its parts
+ * An item's run sheet (VAN-3181): how work with open parts stands as a
+ * whole. It says so in a word, its parts
  * done of the total, the part at work and its builder, the agent time it
  * likely still takes, what shipped and when, the parts still to run in the
- * order they run, and what it waits on and what waits on it. The
- * card's Start starts it whole, or it names the started work that carries it, and each part after
- * the first offers start from the top (VAN-5063). It reads the same plan
+ * order they run, and what it waits on and what waits on it. Its page's
+ * groups are item-epic.ts. It reads the same plan
  * the schedule draws, so the order of parts is the one Orchestrate shows.
  */
 import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, startPlan, type ScheduleData, type StartAsk, type Standing } from '@vantage/layout';
-import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
-import type { Found } from '../tracking/access.ts';
-import { itemSchedule } from '../tracking/schedule.ts';
 import { dayOf, shortDay } from '../day.ts';
 
 /** How many parts still to run the sheet lists before it counts the rest. */
@@ -32,7 +27,7 @@ export interface RunPart extends RunRef {
   readonly start?: StartAsk;
 }
 
-/** One wait across the initiative's edge, said in words. */
+/** One wait across the item's edge, said in words. */
 export interface RunCrossing extends RunRef {
   readonly says: string;
 }
@@ -54,7 +49,7 @@ export interface RunSheet {
   readonly free: number;
   readonly waits: readonly RunCrossing[];
   readonly waitedBy: readonly RunCrossing[];
-  /** Starting the initiative whole, when it can start here. */
+  /** Starting the item whole, when it can start here. */
   readonly whole?: StartAsk;
   /** The started work that carries it, when some does. */
   readonly carried?: RunRef;
@@ -64,7 +59,7 @@ export interface RunSheet {
 
 const ref = (r: { readonly key: string; readonly title: string; readonly short?: string; readonly url?: string }): RunRef => ({ key: r.key, title: r.short ?? r.title, ...(r.url ? { url: r.url } : {}) });
 
-/** The run sheet of `key` in a schedule read with it as an initiative of its own; none when it has no open part there. */
+/** The run sheet of `key` in a schedule read with it as an epic of its own; none when it has no open part there. */
 export function runSheet(d: ScheduleData, key: string, holder?: string): RunSheet | undefined {
   const p = d.programs.find((x) => x.streams.some((s) => s.key === key));
   const s = p?.streams.find((x) => x.key === key);
@@ -100,10 +95,4 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
     ...(s.startedBy ? { carried: ref(s.startedBy) } : {}),
     ...(plan?.why && !s.startedBy ? { why: plan.why } : {}),
   };
-}
-
-/** The run sheet of an open item with parts, read from its own schedule. */
-export async function runSheetOf(ctx: AppContext, p: Principal, f: Found, holder?: string): Promise<RunSheet | undefined> {
-  if (f.item.class === 'done' || f.item.class === 'parked') return undefined;
-  return runSheet(await itemSchedule(ctx, p, f), f.item.key, holder);
 }

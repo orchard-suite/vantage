@@ -31,6 +31,9 @@ export interface MoveLine {
 export type MoveAct =
   | { readonly kind: 'link'; readonly label: string; readonly href: string; readonly primary?: true }
   | { readonly kind: 'create'; readonly label: string; readonly form: 'item' | 'record'; readonly primary?: true }
+  /** An ask about the space's work, for the person's chief of staff (VAN-5021 point 7). */
+  | { readonly kind: 'chief'; readonly label: string; readonly ask: string; readonly primary?: true }
+  /** Something new to make, in a conversation of its own. */
   | { readonly kind: 'sprout'; readonly label: string; readonly ask: string; readonly primary?: true }
   | { readonly kind: 'start'; readonly label: string; readonly keys: readonly string[]; readonly primary?: true };
 
@@ -150,7 +153,7 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
         lines: linesOf(paused),
         total: paused.length,
         acts: away || m.press?.reads
-          ? [{ kind: 'sprout', label: 'Ask its lead', ask: `Ask the people who lead the work in ${keysText(paused.map((r) => r.key))} to start it, and tell me what keeps it from moving.`, primary: true }]
+          ? [{ kind: 'chief', label: 'Ask its lead', ask: `Ask the people who lead the work in ${keysText(paused.map((r) => r.key))} to start it, and tell me what keeps it from moving.`, primary: true }]
           : [{ kind: 'start', label: `${m.press ? 'Ask to start' : 'Start'} ${paused.length === 1 ? paused[0]!.key : `all ${paused.length}`}`, keys: paused.map((r) => r.key), primary: true }, { kind: 'link', label: 'Pick which', href: '/orchestrate' }],
       }),
     );
@@ -183,11 +186,11 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
         story: `${plural(f.overdue.total, 'item')} ${are(f.overdue.total)} past due`,
         lines: linesOf(f.overdue.rows),
         total: f.overdue.total,
-        acts: [...see(`See ${them(f.overdue.total)}`, 'late'), { kind: 'sprout', label: 'Set new dates with Sprout', ask: `These items are past due: ${keysText(f.overdue.rows.map((r) => r.key))}. Help me set a new date for each, or close the ones nobody needs.` }],
+        acts: [...see(`See ${them(f.overdue.total)}`, 'late'), { kind: 'chief', label: 'Set new dates', ask: `These items are past due: ${keysText(f.overdue.rows.map((r) => r.key))}. Help me set a new date for each, or close the ones nobody needs.` }],
       }),
     );
   if (m.review)
-    out.push(make({ id: 'review', lane: 'do', weight: 65, title: `${plural(m.review.n, 'item')} ${are(m.review.n, 'waits', 'wait')} in review`, why: 'Reviewed as one set, they move together.', story: `${plural(m.review.n, 'item')} ${are(m.review.n, 'waits', 'wait')} in review`, lines: m.review.keys.slice(0, MOVE_LINES).map((k) => ({ key: k, title: '' })), total: m.review.n, acts: [{ kind: 'sprout', label: `Review ${them(m.review.n)} with Sprout`, ask: m.review.ask }] }));
+    out.push(make({ id: 'review', lane: 'do', weight: 65, title: `${plural(m.review.n, 'item')} ${are(m.review.n, 'waits', 'wait')} in review`, why: 'Reviewed as one set, they move together.', story: `${plural(m.review.n, 'item')} ${are(m.review.n, 'waits', 'wait')} in review`, lines: m.review.keys.slice(0, MOVE_LINES).map((k) => ({ key: k, title: '' })), total: m.review.n, acts: [{ kind: 'chief', label: `Review ${them(m.review.n)}`, ask: m.review.ask }] }));
   if (f.waits.total)
     out.push(make({ id: 'waits', lane: 'do', weight: 60, title: `${plural(f.waits.total, 'item')} ${are(f.waits.total, 'waits', 'wait')} on something else`, why: 'Each stays put until what it waits on moves.', story: `${plural(f.waits.total, 'item')} ${are(f.waits.total, 'waits', 'wait')}`, lines: linesOf(f.waits.rows), total: f.waits.total, acts: see('See what they wait on', 'waits') }));
   if (f.aging.total) {
@@ -202,7 +205,7 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
         story: m.mirrored ? 'most of its work has stalled' : `${plural(stale, 'item')} ${stale === 1 ? 'has' : 'have'} stalled`,
         lines: linesOf(f.aging.rows),
         total: stale,
-        acts: [{ kind: 'sprout', label: 'Ask each owner', ask: `These items have not moved in two weeks: ${keysText(f.aging.rows.map((r) => r.key))}. Ask each owner what keeps it from moving, and whether it should close.` }, ...see(`See ${them(stale)}`, 'late')],
+        acts: [{ kind: 'chief', label: 'Ask each owner', ask: `These items have not moved in two weeks: ${keysText(f.aging.rows.map((r) => r.key))}. Ask each owner what keeps it from moving, and whether it should close.` }, ...see(`See ${them(stale)}`, 'late')],
       }),
     );
   }
@@ -249,9 +252,9 @@ function decide(m: MovesIn): Move[] {
     out.push(make({ id: 'asks', lane: 'decide', weight: 65, title: `${plural(f.asks.total, 'question')} ${are(f.asks.total, 'waits', 'wait')} on an answer`, why: `The work ${f.asks.total === 1 ? 'it is' : 'they are'} on stops until someone answers.`, story: `${plural(f.asks.total, 'question')} ${are(f.asks.total, 'waits', 'wait')}`, lines: linesOf(f.asks.rows, (r) => (r.asks ? `asks: ${r.asks}` : r.note)), total: f.asks.total, acts: [{ kind: 'link', label: f.asks.total === 1 ? 'Answer it in the Inbox' : 'Answer them in the Inbox', href: '/inbox?tab=answer' }] }));
   const exposed = f?.risks.rows.filter((r) => (r.exposure ?? 0) >= HIGH_EXPOSURE) ?? [];
   if (exposed.length)
-    out.push(make({ id: 'risks', lane: 'decide', weight: 62, title: `${plural(exposed.length, 'risk')} ${are(exposed.length)} highly exposed`, why: `Each scores ${HIGH_EXPOSURE} or more of 25.`, story: `${plural(exposed.length, 'risk')} ${are(exposed.length)} highly exposed`, lines: exposed.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: `exposure ${r.exposure}` })), acts: [{ kind: 'sprout', label: 'Plan a response with Sprout', ask: `These risks are highly exposed: ${keysText(exposed.map((r) => r.key))}. Help me decide how to answer each.` }] }));
+    out.push(make({ id: 'risks', lane: 'decide', weight: 62, title: `${plural(exposed.length, 'risk')} ${are(exposed.length)} highly exposed`, why: `Each scores ${HIGH_EXPOSURE} or more of 25.`, story: `${plural(exposed.length, 'risk')} ${are(exposed.length)} highly exposed`, lines: exposed.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: `exposure ${r.exposure}` })), acts: [{ kind: 'chief', label: 'Plan a response', ask: `These risks are highly exposed: ${keysText(exposed.map((r) => r.key))}. Help me decide how to answer each.` }] }));
   if (f?.proposals.total)
-    out.push(make({ id: 'proposals', lane: 'decide', weight: 45, title: `${plural(f.proposals.total, 'proposal')} ${are(f.proposals.total, 'waits', 'wait')} to be accepted or declined`, story: `${plural(f.proposals.total, 'proposal')} ${are(f.proposals.total, 'waits', 'wait')}`, lines: linesOf(f.proposals.rows), total: f.proposals.total, acts: [{ kind: 'sprout', label: `Weigh ${them(f.proposals.total)} with Sprout`, ask: `These proposals wait to be accepted or declined: ${keysText(f.proposals.rows.map((r) => r.key))}. Weigh each against the program's lines with me.` }] }));
+    out.push(make({ id: 'proposals', lane: 'decide', weight: 45, title: `${plural(f.proposals.total, 'proposal')} ${are(f.proposals.total, 'waits', 'wait')} to be accepted or declined`, story: `${plural(f.proposals.total, 'proposal')} ${are(f.proposals.total, 'waits', 'wait')}`, lines: linesOf(f.proposals.rows), total: f.proposals.total, acts: [{ kind: 'chief', label: `Weigh ${them(f.proposals.total)}`, ask: `These proposals wait to be accepted or declined: ${keysText(f.proposals.rows.map((r) => r.key))}. Weigh each against the program's lines with me.` }] }));
   const year = Number(m.today.slice(0, 4));
   const left = m.pace?.daysLeft ?? Math.round((Date.parse(`${year}-12-31`) - Date.parse(m.today)) / 86_400_000);
   if (m.goals.keeps && !m.goals.nextYear && left <= GOALS_AHEAD)
@@ -264,15 +267,15 @@ function tidy(f: ProgramFacts, m: MovesIn): Move[] {
   const out: Move[] = [];
   const part = (p: string, label: string): MoveAct[] => (m.program ? [{ kind: 'link', label, href: `/program/${encodeURIComponent(m.program)}?part=${p}` }] : []);
   if (f.requests.total)
-    out.push(make({ id: 'requests', lane: 'tidy', weight: 35, title: `${plural(f.requests.total, 'request')} ${are(f.requests.total, 'waits', 'wait')} to be sorted`, story: `${plural(f.requests.total, 'request')} ${are(f.requests.total, 'waits', 'wait')}`, lines: f.requests.rows.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: `since ${shortDay(r.asked.slice(0, 10), m.today)}` })), total: f.requests.total, acts: [{ kind: 'sprout', label: `Sort ${them(f.requests.total)} with Sprout`, ask: `Help me sort these new requests: ${keysText(f.requests.rows.map((r) => r.key))}.` }, ...part('requests', `See ${them(f.requests.total)}`)] }));
+    out.push(make({ id: 'requests', lane: 'tidy', weight: 35, title: `${plural(f.requests.total, 'request')} ${are(f.requests.total, 'waits', 'wait')} to be sorted`, story: `${plural(f.requests.total, 'request')} ${are(f.requests.total, 'waits', 'wait')}`, lines: f.requests.rows.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: `since ${shortDay(r.asked.slice(0, 10), m.today)}` })), total: f.requests.total, acts: [{ kind: 'chief', label: `Sort ${them(f.requests.total)}`, ask: `Help me sort these new requests: ${keysText(f.requests.rows.map((r) => r.key))}.` }, ...part('requests', `See ${them(f.requests.total)}`)] }));
   if (f.stray.total)
-    out.push(make({ id: 'stray', lane: 'tidy', weight: 25, title: `${plural(f.stray.total, 'open item')} ${are(f.stray.total, 'sits', 'sit')} under no open epic`, why: 'No lineup reaches them, so nothing says when they come up.', story: `${plural(f.stray.total, 'item')} ${are(f.stray.total, 'sits', 'sit')} outside the roadmap`, lines: linesOf(f.stray.rows), total: f.stray.total, acts: [{ kind: 'sprout', label: `Place ${them(f.stray.total)} with Sprout`, ask: `These open items sit under no open epic: ${keysText(f.stray.rows.map((r) => r.key))}. Put each under the epic it serves, or close it.` }] }));
+    out.push(make({ id: 'stray', lane: 'tidy', weight: 25, title: `${plural(f.stray.total, 'open item')} ${are(f.stray.total, 'sits', 'sit')} under no open epic`, why: 'No lineup reaches them, so nothing says when they come up.', story: `${plural(f.stray.total, 'item')} ${are(f.stray.total, 'sits', 'sit')} outside the roadmap`, lines: linesOf(f.stray.rows), total: f.stray.total, acts: [{ kind: 'chief', label: `Place ${them(f.stray.total)}`, ask: `These open items sit under no open epic: ${keysText(f.stray.rows.map((r) => r.key))}. Put each under the epic it serves, or close it.` }] }));
   if (f.orphan.total)
     out.push(make({ id: 'orphan', lane: 'tidy', weight: 22, title: `${plural(f.orphan.total, 'released item')} ${f.orphan.total === 1 ? 'has' : 'have'} no next turn`, why: 'Nobody is on them, so nothing will move them to done.', story: `${plural(f.orphan.total, 'item')} ${are(f.orphan.total, 'waits', 'wait')} for an owner`, lines: linesOf(f.orphan.rows), total: f.orphan.total, acts: part('orphan', `See ${them(f.orphan.total)}`) }));
   if (f.unproven.total)
     out.push(make({ id: 'unproven', lane: 'tidy', weight: 20, title: `${plural(f.unproven.total, 'item')} ${are(f.unproven.total, 'waits', 'wait')} on proof`, why: 'Each is done on a person’s word, and the proof it names has not certified it.', story: `${plural(f.unproven.total, 'item')} ${are(f.unproven.total, 'waits', 'wait')} on proof`, lines: linesOf(f.unproven.rows), total: f.unproven.total, acts: part('unproven', `See ${them(f.unproven.total)}`) }));
   if (f.insights.total)
-    out.push(make({ id: 'insights', lane: 'tidy', weight: 18, title: `${plural(f.insights.total, 'insight')} ${are(f.insights.total, 'waits', 'wait')} to be acted on`, story: `${plural(f.insights.total, 'insight')} ${are(f.insights.total, 'waits', 'wait')}`, lines: f.insights.rows.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: r.severity })), total: f.insights.total, acts: [{ kind: 'sprout', label: `Work ${them(f.insights.total)} with Sprout`, ask: `Work these insights with me, the most severe first: ${keysText(f.insights.rows.map((r) => r.key))}.` }, ...part('insights', `See ${them(f.insights.total)}`)] }));
+    out.push(make({ id: 'insights', lane: 'tidy', weight: 18, title: `${plural(f.insights.total, 'insight')} ${are(f.insights.total, 'waits', 'wait')} to be acted on`, story: `${plural(f.insights.total, 'insight')} ${are(f.insights.total, 'waits', 'wait')}`, lines: f.insights.rows.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: r.severity })), total: f.insights.total, acts: [{ kind: 'chief', label: `Work ${them(f.insights.total)}`, ask: `Work these insights with me, the most severe first: ${keysText(f.insights.rows.map((r) => r.key))}.` }, ...part('insights', `See ${them(f.insights.total)}`)] }));
   return out;
 }
 

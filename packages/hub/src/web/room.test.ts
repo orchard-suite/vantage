@@ -42,7 +42,7 @@ describe('the next moves (VAN-5059)', () => {
     expect(here.lanes.do.map((m) => m.id)).toEqual(['overdue']);
     // A department's page names work its programs hold: it asks their lead, and never starts it for them.
     const above = spaceMoves(space({ facts: facts({ next: [{ stream: 'PAY-1 Refunds', running: false, free: [item('PAY-2', 'payments')], freeMore: 0, next: item('PAY-2', 'payments'), skipped: [] }] }) }));
-    expect(above.lead?.acts.map((a) => a.kind)).toEqual(['sprout']);
+    expect(above.lead?.acts.map((a) => a.kind)).toEqual(['chief']);
   });
 });
 

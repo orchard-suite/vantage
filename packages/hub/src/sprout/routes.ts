@@ -10,7 +10,7 @@ import { askedIn } from './asked.ts';
 import { chiefNews } from './chief-news.ts';
 import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
 import { OFFICE_TYPES } from '../files/file-model.ts';
-import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
+import { heldTemplate, usableTemplates } from '../templates/usable.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -189,7 +189,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       if (err instanceof HttpError) return err;
       throw err;
     });
-    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.map((t) => ({ name: t.name, title: t.title })) } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
@@ -225,7 +225,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       return c.json(summaryOf(made && picked.length ? await ownConversation(ctx.db, o, row.id) : row), made ? 201 : 200);
     }
     const p = c.get('principal')!;
-    // A template runs only for a person who holds it, as the catalog says now (ORC-0077 point 13).
+    // A template runs only for a person who holds it, as the hub says now (ORC-0077 point 13, ORC-2008).
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
     const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona });
     return c.json(summaryOf(row), again ? 200 : 201);

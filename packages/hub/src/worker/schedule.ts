@@ -32,7 +32,6 @@ import { queueReconcile } from '../indexing/reconcile.ts';
 import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
 import { hubPolicy } from '../hub-settings.ts';
-import { switchedOrgs } from '../live/switches.ts';
 import { unnamedOrgs } from '../catalog/agent-names.ts';
 import { stepNet } from '../tracking/step-wake.ts';
 import { goOrgs } from '../tracking/go-check.ts';
@@ -114,10 +113,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await waitingOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-runs', payload: {}, dedupeKey: `catalog-runs:${orgId}` });
   // The net under a wait on a release or a pipeline: a read of each repository one names, and an end for one nothing can read.
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
-  // Each minute, the version the catalog offers of every switch that is on, so a newer one that serves nobody reaches the admins at once (ORC-0067).
-  if (ctx.config.CATALOG_ASK) for (const orgId of await switchedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'tool-switches', payload: {}, dedupeKey: `tool-switches:${orgId}` });
-  // An agent that signed in with no name takes its template's, once the catalog says whose identity it is.
-  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await unnamedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'agent-names', payload: {}, dedupeKey: `agent-names:${orgId}` });
+  // An agent that signed in with no name takes its template's, once the runtime or the catalog says whose identity it is.
+  if (cronMatches(NET_CRON, at)) for (const orgId of await unnamedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'agent-names', payload: {}, dedupeKey: `agent-names:${orgId}` });
   // A typed secret whose time has ended is taken away within the minute (VAN-2044).
   if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
   // The net under the check: all started work is worked out again, so a start nothing took up is tried again.
@@ -137,9 +134,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await waitingFires(ctx, at)) await enqueue(ctx.db, { orgId, kind: 'job-send', payload: {}, dedupeKey: `job-send:${orgId}` });
   // A job's run tells its person as it ends (VAN-6006): while a sent run is untold, the catalog is read for its end.
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await untoldOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });
-  // A job waiting on another's run starts once that run ends, or never came (VAN-3217); each install follows what its template says now.
+  // A job waiting on another's run starts once that run ends, or never came (VAN-3217); each install follows its template when the runtime tells of it.
   if (cronMatches(NET_CRON, at)) for (const orgId of await afterOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-after', payload: {}, dedupeKey: `job-after:${orgId}` });
-  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>('select distinct org_id from job_installs where removed_at is null')) await enqueue(ctx.db, { orgId: o.org_id, kind: 'job-templates', payload: {}, dedupeKey: `job-templates:${o.org_id}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = await runRefusal(s, ctx);

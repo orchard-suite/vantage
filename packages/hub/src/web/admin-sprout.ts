@@ -16,6 +16,7 @@ import { plural } from './library.ts';
 import { sproutForm, type SproutForm } from './sprout-form.ts';
 import { CHIEF_OF_STAFF } from '../sprout/instructions.ts';
 import { SPROUT_TABS, sproutHref, type SproutTab } from './sprout-paths.ts';
+import type { AgentsPage } from './admin-agents.ts';
 import type { ToolsPage } from './tools.ts';
 
 /** A token count in a few characters: 1.2M, 48.5k, 900. */
@@ -105,6 +106,8 @@ export interface AdminSproutModel {
   readonly stack: readonly StackLayer[];
   /** Sprout's tools: each personal template's switch for everyone, and the workspace templates; read on the tools tab only. */
   readonly toolsPage?: ToolsPage;
+  /** Which agents run here, and who may use each; read on the agents tab only. */
+  readonly agentsPage?: AgentsPage;
   readonly runs: readonly SproutFact[];
   readonly powers: { readonly has: readonly string[]; readonly lacks: readonly string[] };
   /** The estate's settings: skills' sources, the web and its lists, limits, and how long conversations are kept. */
@@ -238,7 +241,7 @@ function measures(d: SproutAdminData): AdminSproutModel['measures'] {
   });
 }
 
-const TAB_WORDS: Readonly<Record<SproutTab, string>> = { overview: 'Overview', settings: 'Settings', instructions: 'Instructions', personas: 'Personas', form: 'The Sprout form', tools: 'Tools and skills', use: 'Use' };
+const TAB_WORDS: Readonly<Record<SproutTab, string>> = { overview: 'Overview', settings: 'Settings', instructions: 'Instructions', personas: 'Personas', agents: 'Agents', form: 'The Sprout form', tools: 'Tools and skills', use: 'Use' };
 
 /** The layers top to bottom: Sprout's own rules, the organization's, each persona, each workspace's, and each person's own. */
 function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['estate']) => LayerHistoryRow[]): StackLayer[] {
@@ -256,7 +259,7 @@ function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['est
   ];
 }
 
-export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer: SproutText, tab: SproutTab = 'overview', toolsPage?: ToolsPage, now = Date.now()): AdminSproutModel {
+export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer: SproutText, tab: SproutTab = 'overview', pages: { readonly toolsPage?: ToolsPage; readonly agentsPage?: AgentsPage } = {}, now = Date.now()): AdminSproutModel {
   const month = parseMonth(d.month)!;
   const next = addMonths(month, 1);
   const link = (m: Date): string => sproutHref('use', monthKey(m));
@@ -273,7 +276,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
     tabs: SPROUT_TABS.map((id) => ({ id, label: TAB_WORDS[id], href: sproutHref(id), current: id === tab })),
     form: sproutForm(settings, { refused: d.web.refused, personas: d.personas.rows.map((p) => p.name), teams: d.personas.teams, chiefs: d.skills.chiefs, shipped: CHIEF_OF_STAFF }),
     stack: stackOf(d, history),
-    ...(toolsPage ? { toolsPage } : {}),
+    ...pages,
     intro: 'Sprout is the agent inside the hub. Everything here is counts and settings: no number reads a conversation. Each change below is saved as text, the same text an agent reads and writes at its address, and goes in the audit log with what it was before.',
     runs: runsOn(d),
     powers: powers(d),

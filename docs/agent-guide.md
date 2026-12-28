@@ -1520,16 +1520,18 @@ none they draw the timeline, and an export of Epics draws the
 timeline too. `?item=<key>` reads the program of the item's type with
 that item as an epic of its own, even a part of a larger one.
 
-An open item with parts opens its page with its run sheet (VAN-3181),
-read that way: how it stands in a word, its parts done of the total, the
-part at work and its builder, the agent time left, what shipped and
-when, the parts still to run in order, and the work it crosses. Start on
-its card starts it whole, each part with a go of its own, or the card
-names the started work that carries it, and each part after the
-first offers Start here, which starts the epic from the top up to
-that part. Its Parts list offers the same start on each part that is
-ready: Start on the first starts the epic whole, and on a later
-one starts it from the top up to that part. The page is one layout for
+An open item with parts groups them by what can start now (VAN-3181):
+Working now, Next (started, waiting for a free builder), Ready to start,
+Starts by itself later (each names the part it waits for), and Yours to
+do; the ones set aside, shipped, and dropped fold under them. A ready
+part has its own Start. A part that waits on other parts offers Start
+both, or Start all 3: each of them gets a go of its own, in order. An
+item with parts and no parent is an epic: its page says Epic above the
+title, its card draws one block for each part and says how many can start
+now, and Start on it gives each open part a go of its own, but for one
+that is set aside. Under that the card says what the whole epic still
+needs: the reader's own steps, and the work outside it that it waits on.
+The page is one layout for
 every kind: everything in one column beside the rail of its facts, from
 the top. On a started item the rail holds Started: by whom and when, the
 item above whose go holds it or the plan it runs in, their words, and
@@ -8077,22 +8079,34 @@ it do alone and never.
 ### Agent templates
 
 An estate's agent templates are types of agent a runtime such as Graft
-runs. Each is an entry of the catalog's `agent_template` blueprint, which
-the runtime writes, and a named agent here that signs in with an
-automation token of its own. With the hub's catalog setting
-(`CATALOG_ASK`), any item may run on any template the catalog lets its
-reader see (ORC-0077 point 10). A template held for vetting is seen by
-its vetting audience alone, so only they may use it. When a new version
-of a template waits to be vetted, everyone else keeps the version
-released to them before it, and the runtime runs that one.
+runs. The runtime tells the hub which it has, and the hub says who may
+use each (ORC-2008). What a person sees in the catalog never decides it.
+
+- **Who may use one.** An agent is closed until an admin gives it to
+  everyone, a team, or a person, at Admin, Sprout, Agents
+  (`/admin/sprout?tab=agents`), or with `PUT
+  /api/v1/templates/<name>/access` and `{"add": ["everyone"]}`, an email
+  address, or `team:<slug>` (`remove` takes one back). The agent Sprout
+  runs on is open to everyone. An admin may use every one. A job or a
+  live template is not given: its install or its switch says whom it
+  serves.
+- **Which version runs.** An admin approves one. A new version that can
+  reach no more than the approved one serves once its tests pass. One
+  that reaches something else waits for an admin, and the approved
+  version serves on until then. An admin's own conversations run the
+  newest tested version, so they can try it first. An agent never
+  approves one.
+- `GET /api/v1/templates` lists them for an admin: the version that
+  runs, the one approved, whether one waits, and who holds each.
+
+Any item may run on any agent its person may use (ORC-0077 point 10).
 
 Start runs an item as a conversation on a template (ORC-0077). Its owner
 presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
 `{"template": "<name>"}` or `{"host": "<machine>"}`. Every template the
-catalog lets the owner see may run any item, on the shared host; Start
+owner may use may run any item, on the shared host; Start
 also offers each machine the owner named as a host. The shared host runs
-only a template its person holds: a Sprout chat that names none stays in
-the hub as the assistant, which writes no code (ORC-0077 point 13). A
+only a template its person may use (ORC-0077 point 13). A
 person holds five conversations open there at once, unless the hub sets
 another number; a quiet one counts for nothing. Past that the next waits
 until one goes quiet, and says so: a person's own machine runs more. With no pick, the run
@@ -8122,8 +8136,7 @@ Paused, with when its last turn ended, and Resume is that press.
 
 A job is an agent template a runtime such as Graft runs on its own, for a
 space or for its people (VAN-3106). A System admin installs a template
-whose `agent_template` entry says it runs as a space job or a
-personal job into one space, on request, or into every space of
+that runs as a space job or a personal job into one space, on request, or into every space of
 a type; nothing is installed by default. The install is the consent.
 Read them as text:
 

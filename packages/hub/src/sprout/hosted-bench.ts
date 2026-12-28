@@ -5,12 +5,12 @@
  * `shared`, the hub also runs new conversations on the shared host, whose
  * line the runtime's own agent holds, as Graft does.
  */
+import { openToAll, tell, type Told } from '../templates/fixture.ts';
 import { expect } from 'bun:test';
 import type { Meter } from '@opentelemetry/api';
 import { parseCommand, ReferenceHost, type Command, type Fetch, type ReferenceOptions, type Wire } from '@vantage/host';
 import { gitConnector, type Connector } from '@vantage/connectors';
 import { createLive } from '../live.ts';
-import { putSecret } from '../secrets.ts';
 import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
@@ -105,28 +105,20 @@ async function naming(t: TestApp): Promise<Made> {
 }
 /** The hub knows the kind of connector that reads a repository, so a test may give Ana's space one. */
 const named = world(naming, { connectors: [gitConnector as Connector] });
-/** The catalog's agent templates: everyone holds all but `HELD`. `LIVE` has no agent of its own, so no conversation runs on it; `JOB` and `UNHOSTED` are personal jobs, which the hub fires and no person's conversation runs on, and only `JOB` runs on the shared host. */
+/** The runtime's agent templates: everyone holds `CODER`, and nobody but an admin `HELD`. `LIVE` has no agent of its own, so no conversation runs on it; `JOB` and `UNHOSTED` are personal jobs, which the hub fires and no person's conversation runs on, and only `JOB` runs on the shared host. */
 export const CODER = 'code-helper';
 export const HELD = 'repo-writer';
 export const JOB = 'day-writer';
 export const UNHOSTED = 'week-writer';
 const LIVE = 'shop-lookup';
-const TEMPLATES = [
-  ...[CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed' } })),
-  { blueprint: 'agent_template', key: JOB, title: JOB, fields: { version: 1, discipline: 'work', tested: 'passed', runs: 'personal', hosted: true } },
-  { blueprint: 'agent_template', key: UNHOSTED, title: UNHOSTED, fields: { version: 1, discipline: 'work', tested: 'passed', runs: 'personal' } },
-  { blueprint: 'agent_template', key: LIVE, title: LIVE, fields: { version: 1, runs: 'live' } },
+const TEMPLATES: readonly Told[] = [
+  ...[CODER, HELD].map((key) => ({ name: key, version: 1, tested: 'passed' })),
+  { name: JOB, title: JOB, version: 1, tested: 'passed', runs: 'personal', hosted: true },
+  { name: UNHOSTED, title: UNHOSTED, version: 1, tested: 'passed', runs: 'personal' },
+  { name: LIVE, title: LIVE, version: 1, runs: 'live' },
 ];
-const catalog = Object.assign(
-  async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const url = input instanceof Request ? input.url : String(input);
-    if (url.endsWith('/v1/access/lets-in')) return Response.json({ letsIn: !String(init?.body).includes(`agent_template:${HELD}`) });
-    return Response.json({ entities: TEMPLATES, total: TEMPLATES.length });
-  },
-  { preconnect: () => undefined },
-);
 
-/** The same hub with Graft beside it: its admin turned the shared host on, the runtime's own agent holds its line, and the catalog lists the templates that run there. */
+/** The same hub with Graft beside it: its admin turned the shared host on, the runtime's own agent holds its line, and it told the hub of the templates that run there. */
 const sharing = world(
   async (t) => {
     const made = await naming(t);
@@ -137,16 +129,17 @@ const sharing = world(
     const ws = ((await call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
     const minted = await call(ANA, '/api/v1/tokens', 'POST', { name: 'runtime', kind: 'automation', workspace: ws.slug, role: 'viewer', agent: 'Graft' });
     expect(minted.status).toBeLessThan(300);
-    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, made.orgId, 'catalog-ask', 'ask-token');
+    await tell(t.ctx, made.orgId, ...TEMPLATES);
+    await openToAll(t.ctx, made.orgId, CODER);
     return { ...made, runtime: { authorization: `Bearer ${minted.body['token'] as string}` } };
   },
-  { env: { JOB_RUNNER: JSON.stringify({ events: 'https://graft-events.example.com/v1/events', token: 'env:GRAFT_TOKEN' }), CATALOG_ASK: JSON.stringify({ url: 'https://catalog.example.com', token: 'catalog-ask' }) } },
+  { env: { JOB_RUNNER: JSON.stringify({ events: 'https://graft-events.example.com/v1/events', token: 'env:GRAFT_TOKEN' }) } },
 );
 
 /** `bare` is the hub before its admin allowed hosts; without it, hosts are allowed and Ana named `MACHINE`; `shared` turns the shared host on too. */
 export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean; readonly meter?: Meter } = {}) {
   // No model credential: a conversation on a machine needs none of the hub's.
-  const t = await (o.bare ? bare : o.shared ? sharing : named)({ ...(o.meter ? { meter: o.meter } : {}), ...(o.shared ? { fetch: catalog } : {}) });
+  const t = await (o.bare ? bare : o.shared ? sharing : named)(o.meter ? { meter: o.meter } : {});
   const app = createHubApp(t.ctx, { sprout: { chats: hostedChats(t.ctx), conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
   const origin = originOf(t);
   const call = caller(app, origin);

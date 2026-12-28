@@ -7,7 +7,7 @@
  * it types (`ASKS` in @vantage/host).
  */
 import { ReferenceHost } from '@vantage/host';
-import { holdShared, RUNTIME_ENV, runtimeCatalog, shareHost } from '../../../../hub/src/sprout/shared-runtime.ts';
+import { holdShared, RUNTIME_ENV, shareHost } from '../../../../hub/src/sprout/shared-runtime.ts';
 import { bare } from '../../../../hub/src/testing.ts';
 import { createHubApp } from '../../../../hub/src/web/app.ts';
 
@@ -36,7 +36,7 @@ export async function startChatHub(): Promise<ChatHub> {
   });
   const url = `http://localhost:${server.port}`;
   // The hub's one-turn helpers still read a model credential; no chat reaches it.
-  const t = await bare({ env: { PUBLIC_URL: url, AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'e2e-not-a-key', ...RUNTIME_ENV }, fetch: runtimeCatalog });
+  const t = await bare({ env: { PUBLIC_URL: url, AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'e2e-not-a-key', ...RUNTIME_ENV } });
   const ada = await t.bearer(READER.subject, { admin: true });
   const token = await shareHost(t.ctx, ada.principal);
   app = createHubApp(t.ctx);

@@ -46,19 +46,27 @@ describe("Sprout's dock", () => {
     const c = drawIn(<SproutDock configured page={undefined} from={store} />).container;
     expect(c.querySelector('.sdock')).toBeNull();
   });
-  test("words for the chief of staff land in its draft, never in the open chat's", async () => {
+  test("words for the chief of staff land in its draft, never in the open chat's, and a press that sends goes there once and keeps what was typed", async () => {
     const { store } = kept();
     const chat = { model: 'harbor-large', host: 'sandbox', state: 'done', seq: 1, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z' };
-    const conversations = [{ ...chat, id: 'chief', title: 'Chief of staff', day: dayOf() }, { ...chat, id: 'c1', title: 'Cache the prices' }];
-    wire((url) => (url.endsWith('/news') ? { lines: [] } : url.includes('/models') ? hubAnswers(url) : { configured: true, conversations }));
+    const conversations = [{ ...chat, id: 'chief', title: 'Chief of staff', day: dayOf(), seq: 0 }, { ...chat, id: 'c1', title: 'Cache the prices' }];
+    const sent = wire((url) => (url.endsWith('/news') ? { lines: [] } : url.includes('/models') ? hubAnswers(url) : { configured: true, conversations }));
     drawIn(<SproutDock configured page={undefined} from={store} />);
     act(() => store.open('c1'));
     await settle();
-    act(() => store.handOver('What waits on me?', null));
+    act(() => store.toChief('What waits on me?'));
     await settle();
     expect(store.get().conversation).toBeNull();
     expect(composerDrafts.read('chief').prompt).toBe('What waits on me? ');
     expect(composerDrafts.read('c1').prompt).toBe('');
+    act(() => store.open('c1'));
+    await settle();
+    act(() => store.sendChief('Catch me up.'));
+    await settle();
+    await settle();
+    const said = (): unknown[] => sent.filter((s) => s.url.endsWith('/send')).map((s) => [s.url, (s.body as { text?: string }).text]);
+    expect(said()).toEqual([[expect.stringContaining('/chief/send'), 'Catch me up.']]);
+    expect(composerDrafts.read('chief').prompt).toBe('What waits on me? ');
   });
   test('a double-click on its button always ends full screen, or hidden from full screen, on the same conversation', () => {
     const { store } = kept();

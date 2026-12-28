@@ -39,6 +39,10 @@ export interface PartRow {
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The open part with the latest 85% date: the one its parent finishes with. */
   readonly setsDate?: true;
+  /** Its state sets it aside. */
+  readonly aside?: true;
+  /** The day it came to the state it stands in. */
+  readonly since: string;
 }
 
 /** A thing a link names, in the words people use, with its page when it has one. */
@@ -205,6 +209,8 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
       workspace: r.workspace,
       stateText: stateOf(r.definition, r.state)?.text ?? r.state,
       class: r.class,
+      since: dayOf(r.state_since),
+      ...(stateOf(r.definition, r.state)?.aside ? { aside: true as const } : {}),
       look: lookOf({ class: r.class, grade: r.grade, live: r.holders.length > 0 }),
       owner: r.owner_kind && r.owner_id ? (owners.get(ownerKey({ kind: r.owner_kind, id: r.owner_id })) ?? 'a person') : null,
       ...(holder ? { holder } : {}),

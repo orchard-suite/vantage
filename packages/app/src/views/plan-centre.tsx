@@ -17,6 +17,8 @@ import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { readStart, useStarted } from '../lib/started.ts';
 import { useWrite } from '../lib/write.ts';
+import { mentionSource } from '../chat/composer/menu-items.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { count, hours, typeWord } from './orchestrate-model.ts';
 import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
@@ -120,6 +122,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
         {edit === 'name' ? <Rename m={m} run={run} close={() => setEdit(undefined)} /> : <h2>{m.title}</h2>}
         {m.review && !m.review.ended ? <span className="rq-tag">In review</span> : null}
         {m.review ? <span className="sp" /> : null}
+        <AskChief className="btn" ask={`About the plan ${mentionSource(m.key)}:`} says="Say what to change in this plan, and your chief of staff changes it." />
         {m.fills ? (
           <button type="button" className="btn" aria-expanded={adding && !m.locked} disabled={m.locked !== undefined} onClick={() => setAdding(!adding)}>
             Add work

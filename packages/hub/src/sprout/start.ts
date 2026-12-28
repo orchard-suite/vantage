@@ -10,7 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
 import type { Db } from '../db/db.ts';
-import type { Usable } from '../catalog/templates.ts';
+import type { Usable } from '../templates/usable.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
 import { PLAN_REFRESHED } from './plan-refresh.ts';
@@ -19,7 +19,7 @@ import { advance } from './hosted.ts';
 import { canAt, firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { personPrincipal } from '../models/desk.ts';
-import { heldTemplate } from '../catalog/templates.ts';
+import { heldTemplate } from '../templates/usable.ts';
 import { pickModel } from './model-pick.ts';
 import { carryOnWords } from './carry-on.ts';
 import type { ItemState } from '../tracking/state.ts';
@@ -36,7 +36,7 @@ export interface Opening {
   readonly about?: AboutRef;
   /** A machine of the person's own, by the name they gave it, or the shared host. */
   readonly host?: string;
-  /** The agent template it runs on, on the shared host: one its person holds, as the catalog said to the caller. */
+  /** The agent template it runs on, on the shared host: one its person holds, as the hub said to the caller. */
   readonly template?: Usable;
   readonly zone?: string;
   /** How hard its model thinks and the persona it follows, picked before its first message; none takes the model's own and the person's default. */
@@ -101,10 +101,10 @@ export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner, shar
   if (own) return { host: own };
   const name = s.hostTemplate;
   if (!name) throw await sproutOff(ctx.db, o.orgId, 'Sprout is off on this hub: it names no agent template for chats');
+  // Everyone may use the agent chats run on, so one that does not run is off for the whole hub, never for one person.
   const template = await heldTemplate(ctx, p, name).catch(async (err: unknown) => {
-    // A template the person does not hold, or a hub that reads no catalog, is no place for them; a catalog that did not answer is the error it was.
     if (!(err instanceof HttpError) || err.status >= 500) throw err;
-    throw await sproutOff(ctx.db, o.orgId, err.status === 403 ? `Sprout is off for you: its agent template, ${name}, is not open to you` : `Sprout is off on this hub: ${err.message}`);
+    throw await sproutOff(ctx.db, o.orgId, `Sprout is off on this hub: ${err.message}`);
   });
   return { host: SHARED_HOST, template };
 }

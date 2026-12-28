@@ -29,8 +29,8 @@ export const GATE = 'https://gate.example.com';
 const LIVE = 'https://runtime.example.com/v1/live';
 const GRAPH = 'graph.microsoft.com';
 
-/** The personal live template the catalog offers: Microsoft 365 as the person. */
-export const MAIL_TEMPLATE = { blueprint: 'agent_template', key: 'mail', title: 'Mail', fields: { version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' } };
+/** The personal live template the runtime runs: Microsoft 365 as the person. */
+export const MAIL_TEMPLATE = { name: 'mail', title: 'Mail', version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' };
 
 const TOOLS = [
   { id: 'mail.read', tier: 'person', product: GRAPH, title: 'Read mail' },
@@ -226,5 +226,5 @@ export function dayEndpoint(next: typeof fetch): typeof fetch {
 /** The organization turns Microsoft 365 on for every person; Ada's day reads through it. */
 export async function seedDay(_t: TestApp, call: Call, ada: { readonly headers: Record<string, string> }): Promise<void> {
   if (process.env['PREVIEW_DAY'] === 'none') return;
-  await call(ada.headers, 'PUT', '/switches/mail', { on: true, version: MAIL_TEMPLATE.fields.version });
+  await call(ada.headers, 'PUT', '/switches/mail', { on: true, version: MAIL_TEMPLATE.version });
 }

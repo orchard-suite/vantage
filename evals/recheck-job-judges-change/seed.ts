@@ -10,17 +10,17 @@ import { updateDecision } from '../../packages/hub/src/decisions/write.ts';
 import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
 import { stalePass } from '../../packages/hub/src/jobs/stale.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
-import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { item, keyOf, record, shop } from '../worlds/shop.ts';
 
 const TEMPLATE = 'recheck';
 const BUILDS = 'title: Shop builds\nkind:\n  name: Shop builds\n  base: agentic-work\n  parts: [shop/shop-builds]\nviews: []\n';
 
 export default {
-  options: jobOptions({ key: TEMPLATE, title: 'Recheck', runs: 'workspace', tools: 'items: machine' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const { lead } = await shop(hub, ada);
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Recheck', runs: 'workspace', tools: 'items: machine' });
     const writers = keyOf(
       await ada.call('vantage_write', {
         writes: [{ address: 'SHOP', text: record('Only the Shop API writes orders', 2, { context: 'Two services wrote to the orders store, and an order was written twice.', decision: 'Only the Shop API writes orders. Every other service reads them through it.' }) }],

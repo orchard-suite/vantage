@@ -40,15 +40,16 @@ export function useFolds(): { readonly open: (id: string) => boolean; readonly s
 /** Whether the address names this part of the page, as a link to it does. */
 const named = (anchor: string): boolean => typeof location !== 'undefined' && location.hash === `#${anchor}`;
 
-export function Fold({ id, anchor = id, title, n, right, children }: { /** The name its open state is kept by. */ readonly id: string; /** Its place on the page, for a link to it. */ readonly anchor?: string; readonly title: string; readonly n?: number | undefined; /** What it says while it is shut: its newest or first words. */ readonly right?: string | undefined; readonly children: ReactNode }) {
+export function Fold({ id, anchor = id, title, n, right, holds, children }: { /** The name its open state is kept by. */ readonly id: string; /** Its place on the page, for a link to it. */ readonly anchor?: string; readonly title: string; readonly n?: number | undefined; /** What it says while it is shut: its newest or first words. */ readonly right?: string | undefined; /** The places inside it a link may name, which open it too. */ readonly holds?: readonly string[]; readonly children: ReactNode }) {
   const folds = useFolds();
   // A link to it opens it for this visit, and changes nothing the person kept.
-  const [linked, setLinked] = useState(() => named(anchor));
+  const at = [anchor, ...(holds ?? [])].join(' ');
+  const [linked, setLinked] = useState(() => at.split(' ').some(named));
   useEffect(() => {
-    const look = (): void => setLinked((was) => was || named(anchor));
+    const look = (): void => setLinked((was) => was || at.split(' ').some(named));
     window.addEventListener('hashchange', look);
     return () => window.removeEventListener('hashchange', look);
-  }, [anchor]);
+  }, [at]);
   const open = folds.open(id) || linked;
   const press = (): void => {
     setLinked(false);

@@ -6,6 +6,7 @@
  */
 import { ASIDE } from './zoom-read.ts';
 import type { StateClass } from '@vantage/model';
+import { goStands, NOT_BUILDERS } from './go.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
@@ -14,7 +15,7 @@ import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { asksOf } from './question-shape.ts';
 import { CHANGED, OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { horizonSql, KEPT, readinessJoined } from './item-facts.ts';
-import type { Readiness } from './facts.ts';
+import { DATE_WAIT, type Readiness } from './facts.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
 export const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
@@ -80,7 +81,9 @@ const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kin
 
 const MINE = "((i.owner_kind = 'user' and i.owner_id = $3) or i.holders ? $3)";
 /** The open work of some spaces: the organization is $1, the spaces $2, and the reader $3. */
-const openWhere = (visible: string): string => `i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${visible}`;
+const openWhere = (visible: string): string => `i.workspace_id = any($2::text[]) and ${openIn(visible)}`;
+/** Open work the reader may see, in any space. */
+const openIn = (visible: string): string => `i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${visible}`;
 
 /** Open items that stand alike: in one space and scope, with open parts in the same places. */
 export interface OpenCount {
@@ -167,11 +170,21 @@ export interface PartRow extends WorkRow {
   readonly outside: boolean;
   /** Somebody started it: it has a go, or a conversation a Start opened. Where its start stands is read only then. */
   readonly pressed: boolean;
+  /** Its priority, as written. */
+  readonly priority: string | null;
+  /** Where it stands for a person who wants to start work, by the one rule every list reads. */
+  readonly ready: Readiness;
+  /** A builder takes its kind. */
+  readonly builds: boolean;
+  /** Its own start stands: it needs no second press. */
+  readonly stands: boolean;
+  /** The day it waits for, when it names one that has not come. */
+  readonly starts: string | null;
 }
 
 /**
- * One item, its open parts at any depth, and the open work of the same
- * space on the other end of their waits, as the schedule lays out a row:
+ * One item, its open parts at any depth in any space, and the open work
+ * of the item's own spaces on the other end of their waits, as the schedule lays out a row:
  * what a run sheet draws (VAN-3181), read by the parts' own index, never
  * from every open item of the space. Work outside comes only when it is a
  * card of its own, with no open part. A row names no sprint here: a sheet
@@ -181,11 +194,11 @@ export async function partRows(ctx: AppContext, p: Principal, spaces: readonly s
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 4);
   const open = openWhere(vis.sql);
-  const under = (parent: string): string => `select i.id from items i join item_kinds k on k.id = i.kind_id where i.parent_id = ${parent} and ${open}`;
+  const under = (parent: string): string => `select i.id from items i join item_kinds k on k.id = i.kind_id where i.parent_id = ${parent} and ${openIn(vis.sql)}`;
   const [rows, all] = await Promise.all([
     ctx.dbRead.query<Read<PartRow>>(
       `with recursive under(id) as (
-         select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = $3 and ${open}
+         select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = $3 and ${openIn(vis.sql)}
          union select x.id from under u cross join lateral (${under('u.id')} offset 0) x),
        across as (
          select i.id from items i join item_kinds k on k.id = i.kind_id
@@ -193,7 +206,8 @@ export async function partRows(ctx: AppContext, p: Principal, spaces: readonly s
                          union select l.target from item_links l where l.rel = 'waits-on' and l.item_id in (select id from under))
             and i.id not in (select id from under) and ${open}),
        ${itsSql(
-         `${WORK}, i.id not in (select id from under) as outside, (i.go is not null or exists (select 1 from sprout_conversations c where c.item_id = i.id and c.works = 'start' and c.settled_at is null)) as pressed`,
+         `${WORK}, i.id not in (select id from under) as outside, (i.go is not null or exists (select 1 from sprout_conversations c where c.item_id = i.id and c.works = 'start' and c.settled_at is null)) as pressed,
+          i.labels ->> 'priority' as priority, ${readinessJoined('hf')} as ready, case when ${DATE_WAIT} then i.labels ->> 'start' end as starts, coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]) as builds, ${goStands('i')} as stands`,
          FACTS,
          'i.id in (select id from under union all select a.id from across a where not exists (' + under('a.id') + '))',
        )}`,

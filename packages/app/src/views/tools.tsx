@@ -93,7 +93,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
             ))}
           </div>
         ) : (
-          <Note>The catalog offers no personal template.</Note>
+          <Note>The runtime runs no personal template.</Note>
         )}
       </Sec>
       <Sec id="workspaces" title="In a space" lead="A space template names a system a team uses. Installed into a space, it gives Sprout its tools for each person who belongs there. It starts off, and the space's owner turns it on.">
@@ -126,7 +126,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
             </label>
           </CallForm>
         ) : (
-          <Note>The catalog offers no space template to install.</Note>
+          <Note>The runtime runs no space template to install.</Note>
         )}
       </Sec>
     </>

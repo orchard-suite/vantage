@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.34.0](https://github.com/orchard-suite/vantage/compare/v11.33.3...v11.34.0) (2026-12-28)
+
+### Features
+
+* **vantage:** say who may use each agent here ([ed2d784](https://github.com/orchard-suite/vantage/commit/ed2d78470125cce60d055523be74ed62f9af41f4))
+
+## [11.33.3](https://github.com/orchard-suite/vantage/compare/v11.33.2...v11.33.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** name the limit an epic waits for ([6551ef2](https://github.com/orchard-suite/vantage/commit/6551ef2bfb41a775a76ea6b7eb43e1c1ad8257c3))
+
+## [11.33.2](https://github.com/orchard-suite/vantage/compare/v11.33.1...v11.33.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** never call a tried key a helper's run ([aaa7641](https://github.com/orchard-suite/vantage/commit/aaa764195baacfb7cf14895f0eadb20714acc0c4))
+
+## [11.33.1](https://github.com/orchard-suite/vantage/compare/v11.33.0...v11.33.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** call t3 T3 Code on the Agents page ([e5dda28](https://github.com/orchard-suite/vantage/commit/e5dda2823f820661747e0a08b4ceaab0909d8a29))
+
+## [11.33.0](https://github.com/orchard-suite/vantage/compare/v11.32.0...v11.33.0) (2026-12-28)
+
+### Features
+
+* **vantage:** send asks about the day to the chief ([a0a2f41](https://github.com/orchard-suite/vantage/commit/a0a2f417553adde123f0cbaea4b1b0c746df4c3f))
+
+## [11.32.0](https://github.com/orchard-suite/vantage/compare/v11.31.1...v11.32.0) (2026-12-28)
+
+### Features
+
+* **vantage:** group an epic's parts by next step ([9933189](https://github.com/orchard-suite/vantage/commit/9933189b73499bad8feb1125e815678c63a964a8))
+
 ## [11.31.1](https://github.com/orchard-suite/vantage/compare/v11.31.0...v11.31.1) (2026-12-28)
 
 ### Bug Fixes

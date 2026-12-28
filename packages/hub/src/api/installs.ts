@@ -33,12 +33,10 @@ const ValuesBody = z.object({ values: z.record(z.string(), z.array(z.string().mi
 export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/jobs/templates', summary: "The job templates an admin may install (VAN-3106): the catalog's agent_template entries that run as a space or personal job, which the runtime writes", tag: 'jobs' });
+  reg.add({ method: 'get', path: '/jobs/templates', summary: "The job templates an admin may install (VAN-3106): each agent template the runtime told the hub of that runs as a space or personal job", tag: 'jobs' });
   app.get('/jobs/templates', async (c) => {
     const p = requireRoom(principal(c), 'jobs', 'read');
-    const read = await jobTemplates(ctx, p);
-    if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates');
-    return c.json({ templates: read.templates, ...(read.error ? { error: read.error } : {}) });
+    return c.json({ templates: await jobTemplates(ctx, p) });
   });
 
   reg.add({ method: 'get', path: '/jobs/shipped', summary: "The jobs Vantage ships, at this hub's release (ORC-0060 point 5, VAN-3216): each job's template as the runtime takes it, and the shelf tools they name at the levels Vantage's API has. The runtime lays the estate's wiring on top", tag: 'jobs' });
@@ -76,7 +74,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json((await viewsOf(ctx, [i]))[0], 201);
   });
 
-  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, space, mode, model, budget ({amount, per} or null, VAN-3119), whether it is on and who turned it on, and with person the one it names (a live install: the person when they belong to its space). The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
+  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, space, mode, model, budget ({amount, per} or null, VAN-3119), whether it is on and who turned it on, and with person the one it names (a live install: the person when they belong to its space), and with serves the copy of its template that runs, or why none does (ORC-2008). The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
   app.get('/installs/:id', async (c) => c.json(await readBack(ctx, principal(c), c.req.param('id'), c.req.query('person'))));
 
   reg.add({ method: 'get', path: '/installs/{id}/history', summary: "An install's history, oldest first: each act, who did it, and for a switch for whom", tag: 'jobs' });

@@ -1,5 +1,5 @@
 /** A person's conversation for the day (VAN-5042 point 5): one a day, in their zone, where Sprout is their chief of staff. */
-import { chatsOn, placeChats } from './testing.ts';
+import { placeChats } from './testing.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createLive } from '../live.ts';
@@ -21,7 +21,7 @@ afterEach(async () => {
 const idle: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub(env: Record<string, string> = {}) {
-  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', ...env } }));
+  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', ...env } });
   await placeChats(t.ctx);
   opened.push(t);
   const app = createHubApp(t.ctx, { sprout: { chats: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });

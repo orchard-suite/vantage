@@ -1,4 +1,5 @@
 /** A message as proof (VAN-3207): only the person an item is owed by names one, a draft never proves, and a read message closes or raises the item to proven. */
+import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { RUNNER, jobsWorld } from '../jobs/fixture.ts';
 import { agent } from '../mcp/testing.ts';
@@ -6,7 +7,7 @@ import { agent } from '../mcp/testing.ts';
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
 const GRAPH = 'graph.microsoft.com';
-const template = { blueprint: 'agent_template', key: 'mail', title: 'mail', fields: { version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' } };
+const template = { name: 'mail', title: 'mail', version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' };
 const ERRANDS = 'title: Errands\nkind: { prefix: ERR, name: Errands, base: task }\nviews: []\n';
 
 const world = jobsWorld(async (t, floor) => {
@@ -23,7 +24,7 @@ const world = jobsWorld(async (t, floor) => {
 /** A gate whose mail read reaches the person's own mailbox: one sent mail and one draft. */
 async function gated() {
   const s = await world({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
-  s.net.templates.push(template);
+  await tell(s.t.ctx, s.ada.principal.orgId, template);
   const me = { id: 'u-ada', mail: 'ada@example.com' };
   const sent = { id: 'm-sent', subject: 'The oven is fixed', isDraft: false, sentDateTime: '2026-12-18T18:35:28Z', from: { emailAddress: { name: 'Ada', address: me.mail } }, toRecipients: [{ emailAddress: { name: 'Sam Sample', address: 'sam@example.com' } }], webLink: 'https://outlook.example.com/m-sent' };
   // The newest mail is all notices got since: the sent mail is only in Sent Items.

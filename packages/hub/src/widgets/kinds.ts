@@ -23,7 +23,7 @@ export type WidgetSize = (typeof WIDGET_SIZES)[number];
 export const SIZE_WORD: Readonly<Record<WidgetSize, string>> = { s: 'Small', m: 'Medium', l: 'Large' };
 
 /** The kinds Today shows, in the order it reads them within a column. */
-export const TODAY_KINDS = ['day', 'asks', 'sprout', 'journal', 'agents', 'delivered', 'goals', 'upkeep', 'shipped', 'programs'] as const;
+export const TODAY_KINDS = ['sprout', 'day', 'asks', 'journal', 'agents', 'delivered', 'goals', 'upkeep', 'shipped', 'programs'] as const;
 /** The parts of a space's Overview, in the order the hub lays them out. */
 export const SPACE_KINDS = ['space-health', 'space-moves', 'space-pulse', 'space-work', 'space-orders', 'space-goals', 'space-incoming', 'space-decided', 'space-lead', 'space-next', 'space-under', 'space-agents', 'space-docs', 'space-start'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
@@ -94,7 +94,7 @@ export interface WidgetInfo {
 export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   day: { name: 'Your day', need: 'always', icon: 'clock', sizes: ['s', 'l'], shows: { s: 'Its counts and the meeting that just ended', l: 'The whole day to scale: talk, mail, work, asks, and agents' }, spans: { s: 3, l: 12 }, today: 'l', shelf: 'today' },
   asks: { name: 'Clear these first', need: 'always', icon: 'inbox', sizes: ['m', 'l'], shows: { m: 'The next ask, answered in place, and 5 more', l: 'The next ask, answered in place, and 12 more' }, spans: { m: 6, l: 9 }, today: 'm', shelf: 'today' },
-  sprout: { name: 'Ask Sprout', need: 'always', icon: 'chat', sizes: ['m'], shows: { m: 'Questions built from this page' }, spans: { m: 6 }, today: 'm', shelf: 'today' },
+  sprout: { name: 'Chief of staff', need: 'always', icon: 'briefcase', sizes: ['m'], shows: { m: 'What it is doing, its news, and a button for the time of day' }, spans: { m: 6 }, today: 'm', shelf: 'today' },
   journal: { name: 'Your journal', need: 'always', icon: 'clock', sizes: ['s', 'm'], shows: { s: 'How many subjects today, and when it was last written', m: "Today's subjects, each opening the day" }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
   agents: { name: 'Your agents', need: 'agents', icon: 'bot', sizes: ['s', 'm'], shows: { s: 'How many work now, and what stopped', m: 'Each run since yesterday' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
   delivered: { name: 'Delivered', need: 'agents', icon: 'page', sizes: ['s', 'm'], shows: { s: 'How many today, and the newest', m: 'Each thing your jobs made today' }, spans: { s: 3, m: 6 }, today: 'm', shelf: 'today' },
@@ -132,10 +132,10 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
 /** Where a widget sits on Today: the stage across the top, the asks' column, or the column of instruments beside it. */
 export type TodayPlace = 'top' | 'main' | 'side';
 
-/** The hub's rule for Today (VAN-5057): the day at its large size is the stage; the asks and Sprout lead; the rest are instruments beside them. */
+/** The hub's rule for Today (VAN-5057): the day at its large size is the stage; the asks lead; the chief of staff heads the column of instruments beside them. */
 export function todayPlace(kind: WidgetKind, size: WidgetSize): TodayPlace {
   if (kind === 'day') return size === 'l' ? 'top' : 'side';
-  return kind === 'asks' || kind === 'sprout' ? 'main' : 'side';
+  return kind === 'asks' ? 'main' : 'side';
 }
 
 /** A size the kind offers: the one asked for when it offers it, else its size on Today, else its smallest. */

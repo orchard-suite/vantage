@@ -15,7 +15,7 @@ import { forbidden, notFound } from '../http.ts';
 import { installRoom } from '../jobs/room.ts';
 import { installById, type Acts, type Mode } from '../jobs/install.ts';
 import type { FiredJob } from '../jobs/conversation.ts';
-import { isRunner } from '../jobs/view.ts';
+import { isRunner } from '../jobs/runner.ts';
 import { allowance, left } from '../revise/limits.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
@@ -26,6 +26,8 @@ import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { pickModel } from './model-pick.ts';
 import { servedBy } from '../proving/org.ts';
+import { mayUse } from '../templates/access.ts';
+import { agentTemplates, served, type Served } from '../templates/store.ts';
 
 /** The job a conversation on the shared host is, as the runtime reads it back: its install, run, workspace, mode, how it acts, and who turned it on; with what the install may still spend. */
 export interface SharedJob {
@@ -60,6 +62,8 @@ export interface SharedBack {
   readonly budget_usd: number;
   /** The fired job's run it is, with the install it runs for (ORC-0077 point 1); then budget_usd is what the install may still spend. */
   readonly job?: SharedJob;
+  /** The copy of its agent template that runs, or why none does: the person may no longer use it, or no admin approved one (ORC-2008). Absent while the runtime has told the hub of no templates. */
+  readonly template?: Served;
   /** The model it runs on; empty is its agent template's own. */
   readonly model: string;
   /** How hard its model thinks, where its person picked; none is the model's own. */
@@ -72,6 +76,14 @@ export interface SharedBack {
   readonly web?: WebSettings;
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
   readonly stack?: { readonly text: string; readonly version: string; readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[] };
+}
+
+/** The copy of a conversation's template that runs. A job runs what an admin installed; a person's own conversation asks again whether they may use it. */
+async function templateBack(ctx: AppContext, orgId: string, name: string, person: Principal | undefined): Promise<Served | undefined> {
+  const told = await agentTemplates(ctx.db, orgId);
+  if (!told.length) return undefined;
+  if (person && !(await mayUse(ctx.db, person))(name)) return { name, version: 0, mark: '', why: `${name} is not an agent its person may use now; an admin of the hub gives it` };
+  return served(told.find((t) => t.name === name), name, person);
 }
 
 /** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
@@ -92,9 +104,11 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
   const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
+  const template = r.template ? await templateBack(ctx, r.org_id, r.template, person) : undefined;
   return {
     id,
     person: await personOf(ctx.db, r.user_id),
+    ...(template ? { template } : {}),
     ...(who?.display_name ? { person_name: who.display_name } : {}),
     open: r.host === SHARED_HOST,
     budget_usd: usd,

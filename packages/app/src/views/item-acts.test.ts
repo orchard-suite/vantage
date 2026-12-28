@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { stuck, type CardBtn, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
 import type { MoveModel } from '../../../hub/src/web/item-model.ts';
+import type { Split, SplitAt } from '../../../hub/src/web/item-epic.ts';
 import { api, item } from './item-fixture.ts';
 
 type Part = Partial<ItemFacts>;
@@ -28,6 +29,12 @@ const tone = (t: string) => (b: CardBtn): boolean => 'tone' in b && b.tone === t
 const started = (state: 'working' | 'waiting' | 'done'): Part => ({ sprout: { button: 'Continue in Sprout', lead: false, open: { id: 'cnv_1', state, works: 'start', ended: '2026-12-20T22:10:00Z' } } });
 const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices moved.', evidence: [], changes: [], cards: [], gone: [], stale: [], lenses: [] }, open: true, ask: 'Where do these changes go?', cards: [] };
 
+/** An epic's parts, by how many stand in each group. */
+const split = (n: Partial<Record<SplitAt, number>>, o: Partial<Split> = {}): Part => ({
+  epic: true,
+  split: { epic: true, total: 9, open: 5, shipped: 4, groups: Object.entries(n).map(([at, k]) => ({ at: at as SplitAt, title: at, n: k, rows: [] })), folds: [], blocks: [], follow: n.later ?? 0, unstarted: n.later ?? 0, agents: n.working ?? 0, people: false, last: [], ...o },
+});
+
 /** Every part that has a say in what the card offers, each with the ways it can stand. */
 const PARTS: readonly (readonly Part[])[] = [
   [{ cls: 'not-started' }, { cls: 'in-progress' }],
@@ -38,6 +45,7 @@ const PARTS: readonly (readonly Part[])[] = [
   [none, { proposal }],
   [none, { sprout: { button: 'Shape it with Sprout', lead: true } }, started('working'), started('waiting'), started('done')],
   [none, { track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }] }],
+  [none, split({ ready: 2 }), split({ working: 1 }), split({ yours: 1 })],
 ];
 
 function* walk(i = 0, acc: Part = {}): Generator<Part> {
@@ -103,6 +111,16 @@ describe('what a person can do with an item', () => {
     const [works, asks] = [item({ ...ours, ...started('working') }).card, item({ ...ours, ...started('waiting') }).card];
     expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'Sprout is building it for you.', 'sprout-asks', 'Needs your answer']);
     expect([works, asks].map((c) => [c.bar.filter(tone('primary')).map((b) => b.kind), c.bar.some((b) => b.kind === 'start'), c.menuStart])).toEqual([[['talk'], false, false], [['talk'], false, false]]);
+  });
+
+  test("an epic's card offers a start only while a part can start, and a part's question never hides that agents are at work (VAN-3181)", () => {
+    const theirs = blockers({ ready: false, steps: [{ id: 'q:SW-9', html: 'Answer the question on SW-9.', dot: 'ask', key: 'SW-9', yours: true, open: { href: '/w/shop/work/SW-9', label: 'Answer' }, card: { ...question, api } }] });
+    const paused = item({ builds: true, ...planned, ...theirs, ...split({ ready: 2, later: 1, yours: 1 }) }).card;
+    expect([paused.at, paused.pill.word, paused.bar.filter(tone('primary'))]).toEqual(['epic', 'Epic paused', [{ kind: 'start', label: 'Start 2 parts', tone: 'primary', waits: false }]]);
+    const moving = item({ builds: true, ...planned, ...theirs, ...split({ working: 3, next: 5, yours: 1 }) }).card;
+    expect([moving.at, moving.pill.word, moving.say, moving.bar.some((b) => b.kind === 'start')]).toEqual(['epic', 'Epic moving', 'Agents are on 3 parts. 5 more are next.', false]);
+    // Held by the spend limit, it never says a free builder would start it.
+    expect(item({ builds: true, ...planned, ...split({ next: 5 }, { spend: true }) }).card.note).toBe('Nothing to press. The next part starts when spend allows.');
   });
 
   test('only a request from outside the team is asked whether to do it; work the team filed is offered its Start (VAN-3214)', () => {

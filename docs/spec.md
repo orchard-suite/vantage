@@ -1058,14 +1058,15 @@ export interface IndexTarget {
   Work, Goals, and Library, carries its words in the hub
   (`widgets/empty.ts`), a full record over its keys so a new one cannot
   build without them. The act hands Sprout's open conversation a question
-  for the person to send, or links a page. An empty widget never draws a
+  for the person to send, or their chief of staff when it asks about their
+  day or many things at once, or links a page. An empty widget never draws a
   big zero: at zero it says its sentence alone. A read that fails says
   what is missing and that it tries again, in the same words, never the
   error. Platform admins change any spot's words on Hub settings, Empty
   spots (`/api/v1/admin/empty`); they are live at once and audited.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
-  four ways in one box. Its first row asks Sprout the phrase, with `?`
-  as its key; a phrase that starts with `?` or reads as a sentence has
+  four ways in one box. Its first row asks the person's chief of staff the
+  phrase, with `?` as its key; a phrase that starts with `?` or reads as a sentence has
   that row chosen. Then live results, a few each of what the person may
   see, from `/api/v1/palette` (a key matches as it begins, a word
   anywhere in a name or title): Work (items, each with its state mark
@@ -1343,11 +1344,17 @@ export interface IndexTarget {
   acts that need nothing pressed where they stand, a question in its own
   form), then the queue under it with a filter for each lane, each row
   with its acts and a question's form opened under it (five at the medium
-  size, twelve at the large, the rest in the Inbox); then a bar of questions for Sprout built from the page's
-  numbers. Beside them, the instruments, each a big number, one sentence,
-  and a small picture, and at the medium size, Today's own, the first
-  four of the list behind the number with the rest a press away; at the
-  small size the list opens in place, and opens at first while it counts
+  size, twelve at the large, the rest in the Inbox). The chief of staff
+  heads the column beside them (on a phone, right after them). Its card says
+  what it is doing and up to three lines of its news, and holds one button
+  for the time of day (Start my day, Catch me up, or, from 4 PM, Wrap up my
+  day), which sends in one press and keeps what the person was typing, up to
+  two questions built from the page's numbers, which only fill the message
+  box, and a way into the chat. Under it, the instruments, each a big
+  number, one sentence, and a small picture, and at the medium size, Today's
+  own, the first four of the list behind the number with the rest a press
+  away; at the small size the list opens in place, and opens at first while
+  it counts
   something that needs the person:
   the person's journal today, how many subjects and when it was last
   written, each subject opening the day (VAN-5080);
@@ -1600,10 +1607,11 @@ export interface IndexTarget {
   health still grades the whole tree, and when it reads more than its
   own work its drafted line names what it read ("Drafted from Shop and the 3
   programs under it"). An act opens a page,
-  hands Sprout's open conversation the words to send, files a thing, or
+  hands the person's chief of staff the words to send, opens a new
+  conversation to make something new, files a thing, or
   starts items, each through its own start ask (VAN-3211); a start whose
-  items sit in another space asks that space's lead through Sprout
-  instead. The column beside them starts with its numbers, chosen by
+  items sit in another space asks that space's lead through the
+  chief of staff instead. The column beside them starts with its numbers, chosen by
   what the space is, by the items it holds, never only the kinds it
   keeps: one that holds work, or has no areas under it, counts its last two weeks
   (shipped, filed to shipped, epics building, agents at work, filed and
@@ -2495,13 +2503,13 @@ export interface IndexTarget {
   Vantage runs no chat of its own (VAN-5033 is retired): where
   `hosts.shared` is on, a chat that names no place runs on the
   admin's default template (`hosts.template`, ORC-0080), and the box
-  also offers each agent template the catalog lets its person hold,
+  also offers each agent template its person may use (ORC-2008),
   each run on the shared host in a sandbox of its own and listed by the
   template's title alone. A person with no place for a chat (no shared
-  host, or not holding its template, and no machine of their own) is
+  host, no template picked for it, and no machine of their own) is
   told in plain words that Sprout is off for them and which admins to
-  ask, and the box is a bar that says so. A template its person does not
-  hold is refused, so a person with no coding template cannot have code
+  ask, and the box is a bar that says so. A template its person may not
+  use is refused, so a person with no coding template cannot have code
   written. A person holds a few conversations open on the shared host at
   once (`SPROUT_HOSTED_PER_PERSON`, ORC-0077 point 15): one that goes
   quiet ends its sandbox and counts for nothing, and a job's counts
@@ -2621,11 +2629,20 @@ export interface IndexTarget {
   `show_on_page` tool goes to a heading, marks a passage, opens a panel
   (`data-sprout-panel`), or sets a filter on the page beside the dock; the
   person's browser runs the act only when the page offers it, and it moves
-  only what they see. A thing handed over (Ask on a Desk card, a sentence
-  in the palette, an update on the Desk, the empty Desk's question, a
-  drop, or `@`) goes into the draft of the conversation the dock shows,
+  only what they see. A thing handed over (Ask on a Desk card, a drop,
+  or `@`) goes into the draft of the conversation the dock shows,
   as a mention or words, and never makes a conversation of its own
-  (VAN-5042 point 7). Words selected in the page's body offer Ask Sprout
+  (VAN-5042 point 7). An ask about the person's day, or about many things
+  at once, goes to today's chief of staff whichever conversation the dock
+  shows (VAN-5021 point 7): a sentence in the palette, an update in the
+  Inbox and its empty question, New plan's Draft it, Ask my chief of staff
+  on an open plan and on the rows picked in Orchestrate's Work, and a space's
+  next moves over many items. A green briefcase marks each one
+  (`packages/app/src/frame/ask-chief.tsx`), and the words wait in the box
+  for the person to send. An ask that makes something new (draft a
+  roadmap, shape an epic, write a doc) opens a new conversation. While the
+  dock is shut, a green dot on the Sprout button says the chief of staff has
+  news the person has not read. Words selected in the page's body offer Ask Sprout
   (VANW-357): its note and the quoted words go in as a quote chip, a
   `sprout-quote://page/...` link that names the page, its title, and its
   thing's address (a part marked `data-sprout-cite` names its own), with
@@ -2971,7 +2988,7 @@ export interface IndexTarget {
   signs the person in through Teams' own window, whose last page,
   `/teams/signed-in`, hands the session back to Teams the same way.
 - Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
-  in the catalog (`runs: live`) names tools the runtime serves at its
+  (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
   calendar, files) is never installed: an org admin turns it on for the
   whole organization on the Tools tab of the Sprout room
@@ -3252,7 +3269,7 @@ export interface IndexTarget {
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
-  Settings, Instructions, Personas, Tools, Use; `?tab=`): the credential and model, the
+  Settings, Instructions, Personas, Agents, Tools, Use; `?tab=`): the credential and model, the
   powers it has and lacks, the `sprout` settings (skills' sources, the
   chief of staff, the web lists, the model's limits, and how long
   conversations are kept) and the organization's instruction layer with
@@ -5466,12 +5483,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each of its open parts a go and never the epic, so each part that
   waits on nothing starts with a builder of its own (VAN-3211); a
   part's own Start starts that part. One planner answers both for the look, the drag, Timeline's
-  sheet, and the item page. An open item with parts opens its page with
-  its run sheet (VAN-3181): its standing, parts done, the part at work
-  and its builder, the agent time left, what shipped and when, the
-  parts to run in order with Start here on each after the first (its
-  Parts list offers the same Start on each ready part), what
-  it crosses, and Start, or the started work that carries it. `GET
+  sheet, and the item page. An open item with parts groups them on its page
+  by what can start now (VAN-3181): working, next, ready, starting by
+  itself later, and the reader's own to do, then folds for the set aside,
+  shipped, and dropped. Each ready part has its own Start, and a part that
+  waits on others starts them with it, in order (VAN-5063). With no parent
+  it is an epic: its page says so above the title, and its card counts the
+  same groups, starts every open part that is not set aside, and names
+  what the whole of it still needs. `GET
   /schedule?item=<key>` reads it, with that item as an epic of
   its own: it holds the item, its open parts, and what they wait on or
   what waits on them, never the program's other work. Ranked, a roadmap view's look, is each program's open work as
@@ -6102,18 +6121,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and its peak (VAN-5017); an agent's line that stands alone says what its
   run spent by then. A run's page and the agents list count the same
   reports in a run's spend and an agent's month.
-- **Agent templates** (ORC-0060). An estate's agent templates are entries
-  of the catalog's `agent_template` blueprint, which the runtime writes,
-  and each is a named agent here. With `CATALOG_ASK`, any item may run
-  on any template the catalog lets its reader see (`lets-in` with the
-  entity, ORC-0077 point 10), so a template held for vetting reaches its
-  vetting audience alone (ORY-2005). Its owner starts the item on one
+- **Agent templates** (ORC-0060, ORC-2008). The runtime tells the hub
+  which agent templates it has (`PUT /api/v1/runtime/templates`): each
+  one's version, the mark it keeps that copy by, a hash of what its runs
+  can reach, and what its tests said. The hub keeps the newest copy and
+  the approved one (`agent_templates`) and who may use each
+  (`agent_template_access`: everyone, a team, or a person). No other
+  system's view of the catalog changes either. The first list a hub ever
+  hears is approved as it stands. After that a copy that reaches what the
+  approved one does approves itself once its tests pass; any other waits
+  for whoever acts in the Jobs room, and the approved one serves on. The
+  template Sprout runs on is everyone's, an admin may use every one, and
+  an install or a switch is its own yes. The runtime reads which copy to
+  run off each conversation, install, and switch it reads back. An agent
+  never approves a copy. Its page is the Agents tab of the Sprout
+  room (`/admin/sprout?tab=agents`). Any item may run on any template its person may
+  use (ORC-0077 point 10). Its owner starts the item on one
   from the item page, or an agent acting as them reads the places it may
   run (`<KEY>#templates`) and names a template in `delegate`. Either
   starts a conversation on it, on the shared host; with no pick it runs
   on the template its kind names.
 - **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
-  catalog's `agent_template` says runs as a workspace job or a personal
+  runtime says runs as a workspace job or a personal
   job. Only an org admin installs one into a workspace, on request, and
   the install is the consent: it names the people a personal job serves,
   who must open the workspace. A workspace job is its owner's switch; a
@@ -6138,8 +6167,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A fire past the install's budget, an amount over a rolling window
   (VAN-3119), or the organization's monthly cap holds back;
   any other runs on the runtime's shared host line, keyed by its run id,
-  waiting while the line is down and refused for good when its catalog
-  entry does not mark the template `hosted`. It runs as a conversation on
+  waiting while the line is down and refused for good when the runtime
+  does not say it hosts the template. It runs as a conversation on
   its template whose first message is its brief (ORC-0077 point 1): its
   person's, or for a space job its installer's, held by the space so its
   owners read it, out of their list, its

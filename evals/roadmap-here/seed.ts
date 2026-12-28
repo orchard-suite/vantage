@@ -3,10 +3,9 @@
  * the receipt waits on the saved card goal, which nobody has finished.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
-import { act, floor, floorOptions } from '../worlds/floor.ts';
+import { act, floor } from '../worlds/floor.ts';
 
 export default {
-  options: floorOptions,
   async seed(hub, ada) {
     const f = await floor(hub, ada);
     await act(ada, { item: f.shown, link: { rel: 'waits-on', target: f.cache } });

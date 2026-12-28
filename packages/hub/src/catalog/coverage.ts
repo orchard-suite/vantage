@@ -100,6 +100,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   routine_events: part('routine'),
   routine_fires: part('routine'),
   budgets: part('routine'),
+  agent_templates: none('elsewhere'),
+  agent_template_access: none('setting'),
   job_settings: part('install'),
   job_rules: part('install'),
   job_install_events: part('install'),

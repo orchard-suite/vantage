@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { startWords } from '../../../hub/src/web/start-words.ts';
 import { send } from '../lib/api.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { count, PRIORITIES, sizeWord, typeWord } from './orchestrate-model.ts';
 import { bringBack, Drop, each, item, Line, Panes, put, setAside, useOz, usePlans, type Oz } from './orchestrate-kit.tsx';
@@ -43,6 +44,9 @@ export function PlanMenu({ keys, from, close }: { readonly keys: readonly string
   );
 }
 
+/** The picks as the chief of staff reads them, for the person to say what they want done. */
+const aboutThese = (keys: readonly string[]): string => (keys.length === 1 ? `About ${keys[0]!}:` : `About these ${keys.length} items, ${keys.join(', ')}:`);
+
 export function Dock() {
   const { p, v, n, busy } = useOz();
   const on = usePicks();
@@ -71,6 +75,7 @@ export function Dock() {
       <Drop label="Set" up wide right disabled={busy !== undefined || !sets.length}>
         {(close) => <SetMenu rows={sets} close={close} />}
       </Drop>
+      <AskChief className="btn" ask={aboutThese([...on])} />
       <button type="button" className="btn g" aria-label="Let the picks go" onClick={() => picks.clear()}>
         <Icon name="close" size={14} />
       </button>

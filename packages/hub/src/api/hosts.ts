@@ -18,7 +18,7 @@ import { eventStream, follower } from '../web/event-stream.ts';
 import { commandsUnsent, hostSaid } from '../sprout/hosted.ts';
 import { hostLine } from '../sprout/hosted-line.ts';
 import { heldHost, hostsOf, MACHINE_MAX, nameHost, personOf, sharedLine, unnameHost, type HostKey, type Line } from '../sprout/hosts.ts';
-import { isRunner } from '../jobs/view.ts';
+import { isRunner } from '../jobs/runner.ts';
 import type { HubEnv } from '../web/env.ts';
 import { body, principal } from './common.ts';
 import type { OpenApiRegistry } from './openapi.ts';

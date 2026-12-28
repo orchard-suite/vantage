@@ -12,7 +12,7 @@ import { check, jobPass } from '../../packages/hub/src/jobs/fire.ts';
 import { makeRule } from '../../packages/hub/src/jobs/rules.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { readSince } from '../../packages/hub/src/program/since.ts';
-import { firedRun, jobAgent, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobAgent, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { day, payments, paymentsOptions } from '../worlds/payments.ts';
 import { item, keyOf } from '../worlds/shop.ts';
 
@@ -20,12 +20,12 @@ const TEMPLATE = 'program';
 
 export default {
   options: () => {
-    const job = jobOptions({ key: TEMPLATE, title: 'Program', runs: 'workspace', tools: 'items: machine' })();
+    const job = jobOptions();
     return { ...paymentsOptions(), ...job };
   },
   async seed(hub, ada, rig) {
     const { lead, bob } = await payments(hub, ada, rig);
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Program', runs: 'workspace', tools: 'items: machine' });
 
     // The estate's rule gives every program's space the job, on, with its shipped trigger: nobody installs it in payments or switches it on (VANW-6777).
     const { applied } = await makeRule(hub.ctx, lead.principal, { template: TEMPLATE, fit: 'program', acts: 'do', on: true });

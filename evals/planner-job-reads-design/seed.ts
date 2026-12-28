@@ -14,7 +14,7 @@ import { planLook } from '../../packages/hub/src/jobs/plan-look.ts';
 import type { PlanLookJob } from '../../packages/hub/src/jobs/plan-queue.ts';
 import { goPass } from '../../packages/hub/src/tracking/go-check.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
-import { firedRun, jobAgent, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobAgent, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { day } from '../worlds/payments.ts';
 import { item, keyOf, shop } from '../worlds/shop.ts';
 
@@ -34,10 +34,10 @@ const DESIGN = [
 ].join('\n');
 
 export default {
-  options: jobOptions({ key: TEMPLATE, title: 'Planner', runs: 'workspace', tools: 'items: machine' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const { lead } = await shop(hub, ada);
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Planner', runs: 'workspace', tools: 'items: machine' });
     const epic = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Shoppers see where each order is', DESIGN, { size: 'M', priority: 'high' }) }] }));
 
     // The planner is installed and on, and its agent holds Ada's delegation over the shop: it links and asks alone.

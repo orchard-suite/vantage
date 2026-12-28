@@ -219,7 +219,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'ship-waits') return shipsNet(ctx, job.org_id);
     // The organization's forecast, kept so no request computes it (VAN-3030).
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
-    // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
+    // The version the runtime runs of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
     // An agent that signed in with no name takes its template's.
     if (job.kind === 'agent-names') return nameAgents(ctx, job.org_id).then(() => undefined);

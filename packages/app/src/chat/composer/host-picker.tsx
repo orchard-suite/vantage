@@ -30,7 +30,7 @@ export function useSproutHosts(read: ReadHosts = readHosts): SproutHosts {
     let live = true;
     read().then(
       // An answer without the list is no list, as when the hub is older than hosts.
-      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}), ...(typeof l.off === 'string' ? { off: l.off } : {}) }),
+      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}), ...(typeof l.off === 'string' ? { off: l.off } : {}) }),
       () => undefined,
     );
     return () => {
@@ -44,8 +44,6 @@ export interface HostPickerProps {
   readonly hosts: readonly SproutHost[];
   /** The templates the person holds, which run on the shared host. */
   readonly templates?: readonly SproutTemplate[] | undefined;
-  /** Why no template is listed, when the catalog did not answer. */
-  readonly says?: string | undefined;
   /** What a conversation on the shared host can do, as it named it. */
   readonly shared?: { readonly can: readonly Ability[] } | undefined;
   /** The machine the conversation runs on, or the shared host; empty for a new chat with no place yet. */
@@ -76,7 +74,7 @@ export const hostLabel = (machine: string, agent?: string): string => (machine =
 /** How a template reads in the list and on the picker. */
 const templateLabel = (t: SproutTemplate): string => t.title;
 
-export function HostPicker({ hosts, templates = [], says, host, agent, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
+export function HostPicker({ hosts, templates = [], host, agent, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
   const [open, setOpen] = useState(false);
   const layer = useComposerMenuProps();
   if (!onHost) {
@@ -86,7 +84,7 @@ export function HostPicker({ hosts, templates = [], says, host, agent, onHost, h
       </span>
     ) : null;
   }
-  if (hosts.length === 0 && templates.length === 0 && !says) return null;
+  if (hosts.length === 0 && templates.length === 0) return null;
   const picked = host === SHARED_HOST ? templates.find((t) => t.name === agent) : undefined;
   const shown = picked ? templateLabel(picked) : host ? hostLabel(host) : SPROUT;
   const value = host === SHARED_HOST ? `${TEMPLATE_AT}${agent ?? ''}` : host;
@@ -102,7 +100,6 @@ export function HostPicker({ hosts, templates = [], says, host, agent, onHost, h
       <MenuPopup align="start" side="top" {...layer}>
         <MenuGroup>
           <MenuGroupLabel>Where it runs</MenuGroupLabel>
-          {says ? <p className="max-w-64 px-2 pb-1 text-xs text-muted-foreground">{says}</p> : null}
           <MenuRadioGroup value={value} onValueChange={(next: unknown) => typeof next === 'string' && next !== value && pick(next)}>
             {templates.map((t) => (
               <MenuRadioItem key={t.name} value={`${TEMPLATE_AT}${t.name}`}>

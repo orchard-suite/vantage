@@ -1,4 +1,5 @@
 /** Alignment (VAN-3151, VAN-3148, VAN-3149): an ask from outside the team is weighed before anyone accepts it, a decline alone quotes its line, and its asker answers back. */
+import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { jobsWorld } from '../jobs/fixture.ts';
 import { installJob, switchInstall } from '../jobs/install-write.ts';
@@ -9,7 +10,7 @@ import { declinesByLine } from './align.ts';
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
 const BUILD = 'title: Build work\nkind: { prefix: BLD, name: Build work, base: agentic-work }\nviews: []\n';
-const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
+const TRIAGE = { name: 'triage', title: 'Triage', version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' };
 const LINE = 'Every price in the shop is read through the Shop API, never straight from a database.';
 const RECORD = { title: 'Prices go through the Shop API', status: 'accepted', category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Two pages once showed two prices for one product.', decision: `${LINE} A page that needs a price asks the API for it.`, consequences: 'One hop more for each read.', alternatives: [] };
 const BRIEF = '**Asked by** a filer. **Problem:** search is slow because price reads are slow. **Ours:** yes.';
@@ -30,7 +31,7 @@ const floor = jobsWorld(async (t, { ada, bob }) => {
 
 async function shop() {
   const { made: record, ...s } = await floor();
-  s.net.templates.push(TRIAGE);
+  await tell(s.t.ctx, s.ada.principal.orgId, TRIAGE);
   const as = (headers: Record<string, string>) => (method: string, path: string, body?: unknown) => s.t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const bobDoes = as(s.bob.headers);
   const cyDoes = as(s.cy.headers);

@@ -16,6 +16,7 @@ import { AdmSec, GovTable } from '../kit/admin.tsx';
 import { Personas } from './admin-sprout-personas.tsx';
 import { CardForm } from './admin-card-form.tsx';
 import { SettingsForm } from './admin-sprout-form.tsx';
+import { AgentsBody } from './admin-sprout-agents.tsx';
 import { ToolsBody } from './tools.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 
@@ -266,6 +267,7 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
       {m.tab === 'instructions' ? <Instructions m={m} /> : null}
       {m.tab === 'personas' ? <Personas m={m} /> : null}
       {m.tab === 'form' && m.cards ? <CardForm form={m.cards.form} org={m.cards.org} /> : null}
+      {m.agentsPage ? <AgentsBody m={m.agentsPage} /> : null}
       {m.tab === 'tools' ? (
         <>
           {m.toolsPage ? <ToolsBody m={m.toolsPage} /> : null}

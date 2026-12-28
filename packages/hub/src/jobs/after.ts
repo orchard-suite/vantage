@@ -104,9 +104,7 @@ const plain = (options: readonly Option[]): string => JSON.stringify(options.map
 
 /** Brings each of an organization's installs to what its template says now of its settings and the job it starts after. */
 export async function followTemplates(ctx: AppContext, orgId: string): Promise<number> {
-  const read = await jobTemplates(ctx, { orgId });
-  if (!read || read.error) return 0;
-  const byName = new Map(read.templates.map((t) => [t.name, t]));
+  const byName = new Map((await jobTemplates(ctx, { orgId })).map((t) => [t.name, t]));
   let moved = 0;
   for (const i of await liveInstalls(ctx.db, orgId)) {
     const t = byName.get(i.template);

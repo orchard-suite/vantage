@@ -30,6 +30,7 @@ import { escapeHtml } from './html.ts';
 import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
 import { num, nth, plural, WORDS } from './item-card-words.ts';
+import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
 
 /** How a button is drawn: the one main button, a plain act, or a quiet one. */
 export type Tone = 'primary' | 'plain' | 'ghost';
@@ -109,6 +110,8 @@ export interface OneCard {
   readonly fixes?: readonly string[];
   readonly nums?: readonly { readonly big: string; readonly small: string }[];
   readonly note?: string;
+  /** What the whole of an epic needs before it can finish, that no start gives it. */
+  readonly last?: readonly SplitLast[];
   readonly bar: readonly CardBtn[];
   /** The moves at the bar's end: the one that ends the work, and the one that drops it. */
   readonly ends: readonly { readonly to: string; readonly label: string }[];
@@ -160,6 +163,7 @@ interface Draft {
   readonly nums?: OneCard['nums'];
   readonly note?: string | undefined;
   readonly rows?: readonly CardRow[];
+  readonly last?: OneCard['last'];
   readonly bar: readonly (CardBtn | undefined | false)[];
   /** Which moves stand at the bar's end: both ends of the work, only the one that ends it, or none. */
   readonly ends: 'both' | 'done' | 'none';
@@ -232,6 +236,9 @@ export function oneCard(m: ItemFacts): OneCard {
   const under = m.cls === 'in-progress' && m.blockers?.steps.length ? { rows: inWay(false), note: `It cannot finish before ${m.blockers.steps.length === 1 ? 'this does' : 'these do'}.` } : {};
   const byClass: Draft['ends'] = !open || !m.author ? 'none' : m.cls === 'in-progress' ? 'done' : 'both';
 
+  // Its parts, when it is an epic: the card speaks for them all, and its Start gives each a builder of its own.
+  const epic = m.split?.epic && m.split.open ? m.split : undefined;
+
   const draft = ((): Draft => {
     // 1. A question or a step the item waits on: the answer is the move (VAN-3147).
     const needs = !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && !!runs?.author;
@@ -286,7 +293,7 @@ export function oneCard(m: ItemFacts): OneCard {
     if (mine?.state === 'waiting') return { at: 'sprout-asks', pill: ['Needs your answer', 'ask'], say: 'Sprout stopped to ask you something.', say2: 'It goes on when you answer in the conversation.', bar: [talk('primary')], ends: m.author ? 'done' : 'none' };
     // 9b. A run works it now, or a part of it.
     const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
-    if (working || part) {
+    if (working || (part && !epic)) {
       const sproutOn = mine?.state === 'working' ? mine : undefined;
       const who = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : live && live.outcome === null ? (live.agent ?? live.runtime) : undefined;
       const at = floor?.started ?? (live && live.outcome === null ? live.startedAt : undefined);
@@ -324,6 +331,14 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     if (h?.look === 'dropped') return { at: 'dropped', pill: [m.state.text, 'plain'], say: 'Not doing this.', say2: h.line, bar: [mv(backMv, 'plain')], ends: 'none' };
     if (!open) return { at: 'ended', pill: [m.state.text, m.cls === 'done' ? 'done' : 'plain'], say: `${m.state.text}.`, say2: m.state.says, bar: [mv(backMv, m.cls === 'done' ? 'ghost' : 'plain')], ends: 'none' };
+    // 15a. An epic: what its parts are doing, how many can start, and what the whole of it still needs (VAN-3181).
+    const own = m.state.yours || !m.parts ? undefined : m.parts.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!m.me && (x.holder ?? x.owner) === m.me);
+    if (epic && !m.incoming && !m.shape && (m.author || !own)) {
+      const s = splitSays(epic, { begun: m.cls === 'in-progress', queue: m.ahead?.queue?.why, asks: !!m.ahead?.ask });
+      // With nothing moving and nothing to start, a decision the reader makes is answered here, as on any item it holds.
+      if (s.starts || goesOn(epic) || !m.blockers?.steps[0]?.card)
+        return { at: 'epic', pill: s.pill, say: s.say, say2: s.say2 ?? (m.blockers ? `About ${m.blockers.span} of agent time is left.` : undefined), note: press || !s.starts ? s.note : m.start?.says, last: epic.last, bar: m.author ? [s.starts ? start(`Start ${plural(s.starts, 'part')}`, 'primary') : undefined, s.starts ? elsewhere : undefined, rests ? talk('plain') : undefined, m.held ? { kind: 'let-go' } : undefined] : [{ kind: 'watch' }], ends: m.author && s.starts ? 'done' : 'none' };
+    }
     // 15. A person works it.
     if (m.holders.length && m.cls === 'in-progress') {
       const day = `Since ${m.since}.`;
@@ -347,7 +362,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const last = mine.ended ? `Sprout’s last turn ended ${ended(mine.ended)}. ` : '';
       const left = m.builds && m.run ? m.run.next.length + m.run.more : 0;
       // With open parts a builder takes, Resume orders them as Start does; else it wakes the run where it rests.
-      if (left && m.run) return { at: 'rests', pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last}Resume runs its ${plural(left, 'open part')} in the order below.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
+      if (left && m.run) return { at: 'rests', pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last}Resume runs its ${plural(left, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
       return { at: 'rests', pill: ['Paused', 'plain'], say: 'Paused. Nobody is on it now.', say2: `${last}Resume tells that conversation to carry on.`, bar: [{ kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }, talk('plain')], ends: m.author ? 'done' : 'none' };
     }
     // 15b. Started, and nobody is on it now.
@@ -377,7 +392,6 @@ export function oneCard(m: ItemFacts): OneCard {
       return { at: 'design-waits', pill: ['Waiting', 'plain'], say: 'The design is written. It waits on its approval.', ...(size ? { say2: size } : {}), bar: [{ kind: 'watch' }, sprout('ghost')], ends: byClass };
     }
     // 19. The reader's own part of someone else's item.
-    const own = m.state.yours || !m.parts ? undefined : m.parts.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!m.me && (x.holder ?? x.owner) === m.me);
     if (own && !m.author) {
       const when = own.when?.replace(/^By /, 'due ');
       return { at: 'your-part', pill: ['Needs you', 'ask'], say: 'Your part of it is yours to move.', ...(m.owner && m.owner !== m.me ? { say2: `The rest is with ${m.owner}.` } : {}), rows: [{ id: `p:${own.key}`, dot: own.cls === 'in-progress' ? 'work' : 'go', key: own.key, html: link(own.url, own.title), says: `${own.state}.${own.setsDate ? ` It sets the date${when ? `, ${when}` : ''}.` : when ? ` It is ${when}.` : ''}`, open: { href: own.url, label: `Open ${own.key}`, tone: 'primary' } }], bar: [], ends: 'none' };
@@ -401,7 +415,7 @@ export function oneCard(m: ItemFacts): OneCard {
     if (offers && m.cls === 'not-started' && !m.task) {
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
       const span = sb ? `About ${sb.span} of agent time.` : '';
-      const carries = m.run ? (m.run.whole ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')}, each with a builder of its own.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
+      const carries = m.run ? (m.run.whole ? ` Start gives one builder its ${plural(m.run.next.length + m.run.more, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
       const queued = m.ahead?.queue ? `${m.ahead.queue.why} ` : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
       return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead), ...(sb?.handout ? { html2: sb.handout.html } : queued || says ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
@@ -439,11 +453,13 @@ export function oneCard(m: ItemFacts): OneCard {
     ...(draft.fixes?.length ? { fixes: draft.fixes } : {}),
     ...(draft.nums?.length ? { nums: draft.nums } : {}),
     ...(draft.note ? { note: draft.note } : {}),
+    ...(draft.last?.length ? { last: draft.last } : {}),
     bar: one,
-    ends: ends.map((o) => ({ to: o.to, label: label(o) })),
+    // The one that ends an epic names it, so no one takes it for a part's.
+    ends: ends.map((o) => ({ to: o.to, label: m.epic && o.done ? label(o).replace(/^(\w+) done$/, '$1 epic done') : label(o) })),
     menu: rest.filter((o) => !o.byHand).map((o) => o.to),
     hand: rest.filter((o) => o.byHand).map((o) => o.to),
-    menuStart: offers && !one.some((b) => b.kind === 'start' || b.kind === 'elsewhere' || b.kind === 'resume'),
+    menuStart: offers && draft.at !== 'epic' && !one.some((b) => b.kind === 'start' || b.kind === 'elsewhere' || b.kind === 'resume'),
     menuPlaces: places && !one.some((b) => b.kind === 'elsewhere'),
   };
 }
@@ -459,7 +475,7 @@ export function stuck(m: ItemFacts, c: OneCard): string | undefined {
   const lost = m.state.moves.find((o) => !reach.has(o.to));
   if (lost) return `${lost.button} is a move the reader has and it is nowhere on the card`;
   const starts = c.bar.some((b) => b.kind === 'start' || b.kind === 'resume') || c.menuStart;
-  if (m.builds && !worksNow(m) && !starts) return 'a builder takes it and Start is not on the card';
+  if (m.builds && !worksNow(m) && !starts && c.at !== 'epic') return 'a builder takes it and Start is not on the card';
   if (c.bar.filter((b) => 'tone' in b && b.tone === 'primary').length + c.rows.filter((r) => (r.start ?? r.open)?.tone === 'primary').length > 1) return 'the card has more than one main button';
   return undefined;
 }
