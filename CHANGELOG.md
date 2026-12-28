@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.7.0](https://github.com/orchard-suite/vantage/compare/v11.6.0...v11.7.0) (2026-12-28)
+
+### Features
+
+* **vantage:** lock work a hub agent holds ([9ac2968](https://github.com/orchard-suite/vantage/commit/9ac296812da1abe330f1e7937b86614fa873bc8d))
+* **vantage:** plan a batch from a saved view ([442fbf2](https://github.com/orchard-suite/vantage/commit/442fbf2bb7691cad664903d0e6b3c439fa7dde17))
+* **vantage:** refresh finds causes across a plan ([54403c8](https://github.com/orchard-suite/vantage/commit/54403c80cc226315bc8d4a66bfb5cb680f521259))
+
+### Bug Fixes
+
+* **vantage:** match plans to the approved drawing ([bfd70b4](https://github.com/orchard-suite/vantage/commit/bfd70b43c2896cf4126f91f7abe473b3ebc09bf7))
+
 ## [11.6.0](https://github.com/orchard-suite/vantage/compare/v11.5.0...v11.6.0) (2026-12-28)
 
 ### Features
