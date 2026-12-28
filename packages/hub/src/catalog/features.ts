@@ -12,6 +12,8 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { entityPage, readerFor, type Reader } from '../widgets/panel/orrery.ts';
+import { catalogCall } from './ask.ts';
+import { catalogAsk } from './setting.ts';
 
 /** The catalog's kinds for a domain and a feature, as Muster offers them. */
 export const DOMAIN_KIND = 'sw_domain';
@@ -135,6 +137,14 @@ export async function programFeatures(ctx: AppContext, p: Principal, program: st
     ctx.log.warn('catalog.features', { program, error: e instanceof Error ? e.message : String(e) });
     return undefined;
   }
+}
+
+/** The key of every feature a program's repositories declare, read as the hub itself, for a push that no person asked for; none when the hub reads no catalog. */
+export async function featureKeysOf(ctx: AppContext, orgId: string, program: string): Promise<string[]> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return [];
+  const got = Rows.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/query?limit=${MOST}`, { sources: [{ blueprint: FEATURE_KIND, filter: { relation: 'domain', where: { relation: 'program', target: program } } }], columns: ['$key'] }));
+  return got.rows.map((x) => x.key);
 }
 
 /** The catalog key of the program a space serves: its program, else its own scope when that is one. A scope id may carry its kind (`program:beacon`); the key never does. */

@@ -9,6 +9,8 @@ import { HttpError } from '../http.ts';
 import { findItem } from '../tracking/access.ts';
 import { link, put } from '../tracking/write.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
+import { shippedCovered } from '../guide/coverage.ts';
+import { shippedFeatures } from '../guide/shipped.ts';
 import { BLUEPRINTS, PREFIX, offered as offeredKinds, personBlueprint } from './kinds.ts';
 import { claim } from '../tracking/work.ts';
 import { askWholePush, pushCatalog } from './push.ts';
@@ -306,6 +308,17 @@ describe('what the hub holds around its spaces (ORC-1001)', () => {
     expect(quiet.title).not.toContain('Plan my week');
     expect(quiet.fields).toMatchObject({ machine: 'laptop-1', app: 'claude', state: 'ended', ended: 'exited' });
     expect(quiet.fields['handed']).toBeUndefined();
+  });
+
+  test('a guide page names its features by the keys the catalog holds them under, so none is left pointing at nothing', async () => {
+    const { t, ada, org, entities } = await seeded({ ...PUSH, features: {} });
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    const page = entities().find((e) => e.blueprint === `${PREFIX}guide_page` && e.key === `${org}/guide/help/plans`)!;
+    const { service } = shippedFeatures();
+    expect(page.relations['features']).toContain(`sw_feature:${service}/plans`);
+    expect(String(page.fields['url'])).toEndWith('/guide/plans');
+    // Work names the feature by the same key, so work that shipped marks the page that explains it.
+    expect(shippedCovered().find((f) => f.id === 'plans')!.key).toBe(`${service}/plans`);
   });
 
   test('with the estate\'s kinds for people and for features, each kind offers a link to them beside the field or label its rule matches', () => {

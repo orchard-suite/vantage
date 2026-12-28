@@ -50,6 +50,20 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     relations: { workspace: rel('workspace', 'Workspace', 'Documents') },
   },
   {
+    id: `${PREFIX}guide_page`,
+    title: 'Guide page',
+    group: GROUP,
+    description: inventory("a page of a program's guide (VAN-5098): a chapter that teaches, or the page that explains a feature."),
+    fields: {
+      guide: { type: 'string', title: 'Guide' },
+      program: { type: 'string', title: 'Program', description: 'The program the guide explains, by its key.' },
+      line: { type: 'string', title: 'In a line' },
+      chapter: { type: 'number', title: 'Chapter', description: 'Its number in the book; empty for a page to look something up on.' },
+      url,
+    },
+    relations: { document: rel('document', 'Document', 'Guide pages') },
+  },
+  {
     id: `${PREFIX}term`,
     title: 'Term',
     group: GROUP,
@@ -434,6 +448,7 @@ export function offered(people?: string, features?: FeatureKinds): Blueprint[] {
     const links = PEOPLE_LINKS[b.id];
     const extra: Record<string, RelationDef> = people && links ? Object.fromEntries(Object.entries(links).map(([name, l]) => [name, { target: people, many: l.many, title: l.title, inverseTitle: l.inverseTitle }])) : {};
     if (features && b.id === `${PREFIX}item`) Object.assign(extra, { features: { target: features.feature, many: true, title: 'Features', inverseTitle: 'Work in Vantage' }, domains: { target: features.domain, many: true, title: 'Domains', inverseTitle: 'Work in Vantage' } });
+    if (features && b.id === `${PREFIX}guide_page`) Object.assign(extra, { features: { target: features.feature, many: true, title: 'Explains', inverseTitle: 'Guide' } });
     return Object.keys(extra).length ? { ...b, relations: { ...b.relations, ...extra } } : b;
   };
   return [...BLUEPRINTS.map(linked), personBlueprint(people)];

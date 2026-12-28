@@ -900,7 +900,9 @@ check; only the hub's settings do.
 
 With `CATALOG_PUSH` set, the hub offers its own kinds to the estate's
 catalog and pushes what it holds as inventory under them (VAN-3021):
-`vantage_workspace`, `vantage_document`, `vantage_registry`,
+`vantage_workspace`, `vantage_document`, `vantage_guide_page` (a page of
+a program's guide, with the features it explains, VAN-5098),
+`vantage_registry`,
 `vantage_decision`, `vantage_standard` (an edition),
 `vantage_standard_line`, `vantage_exception`, `vantage_conflict`,
 `vantage_kind`, `vantage_item` (risks, requests, insights, and proposals
@@ -964,6 +966,7 @@ reports over it.
 | `approvals.person` | How the catalog keys a person, over their email: `{email}` (default) or a template such as `person:{email}` |
 | `people.blueprint` | Optional; the estate's kind for people. With it, each kind that names a person offers a relation to it beside the field the estate's relation rule matches on: `members` on a workspace and a team, `owner` on an agent, a run, a token, a listening machine, a saved query, and a guest link |
 | `people.members` | Optional, `true` once the estate's catalog keeps `vantage_workspace` and `vantage_team` to their members (ORC-1001 point 4). Only then does a workspace's or a team's row name who belongs, by email: its owner, each person granted it, and each person of a team or the organization granted it |
+| `features.feature`, `features.domain` | Optional; the estate's kinds for a feature and a domain of its software (`sw_feature` and `sw_domain` when the block names neither). With `features`, each item relates to the features and the domain its labels name, and each guide page to the features it explains, so a feature's page in the catalog links to its guide page and its open work |
 | `approvals.delegate` | Optional; the catalog's delegate for calling the hub as the person who decides. With it, each push declares the row actions `vantage_approve` and `vantage_decline` on the approvals kind, which call `POST /api/v1/approvals/decide` in that person's name. The catalog's admin opens them to approvers, and its source needs the actions grant |
 
 Deciding from the catalog takes the hub's own path, so every rule holds:

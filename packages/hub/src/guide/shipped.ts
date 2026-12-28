@@ -62,6 +62,7 @@ export const firstFilm = (text: string): { readonly film: string; readonly still
 
 const Surfaces = z.object({ api: z.array(z.string()).optional(), pages: z.array(z.string()).optional(), tools: z.array(z.string()).optional(), commands: z.array(z.string()).optional(), jobs: z.array(z.string()).optional() });
 const Declared = z.object({
+  service: z.string(),
   program: z.string(),
   domains: z.array(z.object({ id: z.string(), title: z.string() }).loose()),
   features: z.array(z.object({ id: z.string(), title: z.string(), domain: z.string(), status: z.string(), surfaces: Surfaces.optional() }).loose()),
@@ -74,3 +75,6 @@ export function shippedFeatures(): z.output<typeof Declared> {
   declared ??= Declared.parse(parse(readFileSync(join(ROOT, 'orrery.yaml'), 'utf8')));
   return declared;
 }
+
+/** A feature's key in a catalog: the service that builds it, then its id (ORC-1011). */
+export const shippedFeatureKey = (id: string): string => `${shippedFeatures().service}/${id}`;
