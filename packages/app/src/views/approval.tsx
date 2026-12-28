@@ -14,6 +14,7 @@ import { Icon } from '../kit/icon.tsx';
 import { navigate } from '../lib/router.ts';
 import { useWrite, type Write } from '../lib/write.ts';
 import { Time } from '../kit/time.tsx';
+import { WhereChip } from './desk-marks.tsx';
 
 function Act({ k, a, i, w, source }: { readonly k: string; readonly a: ApprovalAct; readonly i: number; readonly w: Write; readonly source: string }) {
   if ('out' in a)
@@ -58,7 +59,12 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
     <div className="pane ap-page">
       <PageHeader
         tile={{ form: 'icon', icon: 'check' }}
-        above={<span className="ref">{m.source}</span>}
+        above={
+          <>
+            {m.where ? <WhereChip where={m.where} /> : null}
+            <span className="ref">{m.source}</span>
+          </>
+        }
         title={m.title}
         {...(m.url
           ? {
@@ -89,6 +95,7 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
           ) : null}
         </dl>
       ) : null}
+      {m.reason && m.planned ? <div className="ap-why" dangerouslySetInnerHTML={{ __html: m.reason.html }} /> : null}
       {m.acts.length ? (
         <div className="work-actions ap-acts" aria-label="Decide">
           {m.acts.map((a, i) => (
@@ -112,7 +119,7 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
           ) : null}
         </p>
       )}
-      {m.reason ? (
+      {m.reason && !m.planned ? (
         <section className="ap-why" aria-labelledby="ap-why-h">
           <h2 id="ap-why-h">Why it was asked</h2>
           <div className="dec-body" dangerouslySetInnerHTML={{ __html: m.reason.html }} />
