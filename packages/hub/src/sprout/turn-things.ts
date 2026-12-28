@@ -4,7 +4,7 @@
  * its words or its sources name, resolved for the person through the one
  * resolver (VAN-0005), and the keys among them that wait on the person,
  * whose own question cards the chat draws under the answer (VAN-3142
- * point 4). The hub calls it once a host's turn ends. A turn that ended before the hub kept them has them kept once,
+ * point 4, asked.ts). The hub calls it once a host's turn ends. A turn that ended before the hub kept them has them kept once,
  * after the migrations (`backfillTurnThings`). A turn holds one such
  * event however many keepers reach it at once: the keeper checks while it
  * holds the conversation, and the table's index refuses a second.
@@ -13,12 +13,11 @@ import { splitKeys } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
-import type { AskCard } from '../tracking/questions.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { linksFor } from '../text/links.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { waitingCard } from '../web/waiting-card.ts';
-import type { EventBody, TurnLink } from './contract.ts';
+import type { EventBody, NewsLine, TurnLink } from './contract.ts';
 import { turnSources } from './sources.ts';
 import { append } from './store.ts';
 import { noProving } from '../proving/org.ts';
@@ -105,7 +104,9 @@ export async function turnThings(ctx: AppContext, t: EndedTurn): Promise<Extract
   const keysIn = (text: string): string[] => splitKeys(text).flatMap((p) => ('key' in p ? [p.key] : []));
   // What may wait on the person: a thing the answer names, or one the turn opened.
   const named = new Set([...keysIn(words), ...sources.flatMap((s) => (s.how === 'read' && s.address ? keysIn(s.address) : []))]);
-  const keys = new Set([...named, ...sources.flatMap((s) => (s.address ? keysIn(s.address) : []))]);
+  // A wake's own items link in the chat beside what the turn read, whether its words name them or not.
+  const woke = (await ctx.db.query<{ news: readonly NewsLine[] | null }>('select news from sprout_queue where conversation_id = $1 and turn = $2 and news is not null', [t.conversationId, t.turn])).flatMap((r) => (r.news ?? []).map((l) => l.key));
+  const keys = new Set([...named, ...woke, ...sources.flatMap((s) => (s.address ? keysIn(s.address) : []))]);
   if (!sources.length && !keys.size) return undefined;
   const person = await personPrincipal(ctx.db, t.userId);
   if (!person) return undefined;
@@ -121,32 +122,4 @@ export async function turnThings(ctx: AppContext, t: EndedTurn): Promise<Extract
   // A source the hub knows by key reads with its title.
   const titled = sources.map((s) => (s.address && !s.title && links[s.address]?.title ? { ...s, title: links[s.address]!.title! } : s));
   return { kind: 'turn.things', turn: t.turn, sources: titled, links, asks };
-}
-
-/** The cards a turn's things hold for the person now, in the order the turn named them. A thing a later turn names again shows its card there alone, so one card stands for it in the conversation. */
-export async function turnCards(ctx: AppContext, p: Principal, conversationId: string, turn: string): Promise<AskCard[]> {
-  const row = await ctx.db.query<{ body: EventBody }>(`select body from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.things' and body->>'turn' = $2 order by seq desc limit 1`, [conversationId, turn]);
-  const things = row[0]?.body;
-  if (things?.kind !== 'turn.things' || !things.asks.length) return [];
-  const later = await askedLater(ctx.db, conversationId, turn);
-  const cards: AskCard[] = [];
-  for (const key of things.asks) {
-    if (later.has(key)) continue;
-    const kind = things.links[key]?.kind;
-    const card = kind === 'item' || kind === 'record' ? await waitingCard(ctx, p, key, kind) : undefined;
-    if (card) cards.push(card);
-  }
-  return cards;
-}
-
-/** The things that turns ended after this one name as waiting on the person: by when each turn ended, never by when its things were kept, so a turn kept late (the backfill) keeps its place. */
-export async function askedLater(db: Db, conversationId: string, turn: string): Promise<Set<string>> {
-  const rows = await db.query<{ key: string }>(
-    `select distinct jsonb_array_elements_text(t.body->'asks') as key
-       from sprout_events t join sprout_events e on e.conversation_id = t.conversation_id and e.body->>'kind' = 'turn.ended' and e.body->>'turn' = t.body->>'turn'
-      where t.conversation_id = $1 and t.body->>'kind' = 'turn.things'
-        and e.seq > (select max(seq) from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.ended' and body->>'turn' = $2)`,
-    [conversationId, turn],
-  );
-  return new Set(rows.map((r) => r.key));
 }

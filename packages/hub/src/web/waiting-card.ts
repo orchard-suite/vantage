@@ -11,7 +11,7 @@ import { askCard } from '../decisions/ask.ts';
 import { present, requireDecision } from '../decisions/read.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
 import { questionOf } from '../desk/stage.ts';
-import { findItem } from '../tracking/access.ts';
+import { findItem, type Found } from '../tracking/access.ts';
 import { asks, type AskCard } from '../tracking/questions.ts';
 
 /** A record's ask, when it is proposed and the reader may rule it. */
@@ -27,7 +27,12 @@ export async function itemCard(ctx: AppContext, p: Principal, key: string, put =
   const part = await findItem(ctx, p, key).catch(() => undefined);
   const open = part?.item.questions.length ? part : undefined;
   if (!open || (put && !open.item.questions.some((q) => asks(q, p)))) return undefined;
-  const q = await questionOf(ctx, p, open);
+  return cardOn(ctx, p, open, key);
+}
+
+/** The card of an item already read, for the open questions it is handed with. */
+export async function cardOn(ctx: AppContext, p: Principal, f: Found, key: string): Promise<AskCard> {
+  const q = await questionOf(ctx, p, f);
   return { ...q.card, id: q.card.id || null, api: `/api/v1/items/${encodeURIComponent(key)}/answer` };
 }
 

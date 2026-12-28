@@ -18,7 +18,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { badRequest } from '../http.ts';
-import { WAKE_OPENING } from '../tracking/go.ts';
+import { WAKE_OPENING } from '../tracking/wake-words.ts';
 import { marked } from '../areas/mark.ts';
 
 /** Where a turn a person's agent sends comes from. */

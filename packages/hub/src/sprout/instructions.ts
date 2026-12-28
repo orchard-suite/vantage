@@ -12,7 +12,7 @@
  * them. What changes from message to message, the day and the page, goes
  * with each message instead, so a session open for days still knows the day.
  */
-import { CHAT_FACTS } from './chat-facts.ts';
+import { CHAT_FACTS, CHIEF_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PageRef, PersonaFell } from './contract.ts';
@@ -107,7 +107,7 @@ export function sproutKernel(person: Person): string {
     `- You do not have these powers: ${LACKS.filter((l) => !(person.web && l === WEB_LACK)).join('; ')}.`,
     '',
     CHAT_FACTS,
-    ...(person.chief ? ['', 'Your role in this conversation:', '<chief-of-staff>', person.chief, '</chief-of-staff>'] : []),
+    ...(person.chief ? [CHIEF_FACTS, '', 'Your role in this conversation:', '<chief-of-staff>', person.chief, '</chief-of-staff>'] : []),
   ].join('\n');
 }
 

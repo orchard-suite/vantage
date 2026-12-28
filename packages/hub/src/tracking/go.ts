@@ -14,6 +14,7 @@
  * without it.
  */
 import { hostedConversation, type Principal } from '../auth/principal.ts';
+import type { NewsLine } from './wake-words.ts';
 
 /** Whose move an open item with a go is, as its check keeps it: a run's, the person's machine's, the person's, the hub's while only proof moves it, or a fuse's while one holds it (VAN-3200). */
 export const MOVES = ['run', 'machine', 'person', 'proof', 'held'] as const;
@@ -116,21 +117,10 @@ export interface GoNews {
   readonly shipped: readonly string[];
   readonly next: readonly string[];
   readonly waits: readonly string[];
-}
-
-/** How a hub wake's words open: a turn that opens so was not typed by its person (VAN-3196). */
-export const WAKE_OPENING = 'Vantage: the work you started ';
-
-/** The words a woken conversation hears: each part on its own line, an empty one said as empty, then what to tell its person and what to leave out. */
-export function wakeWords(about: string, news: GoNews): string {
-  const part = (label: string, lines: readonly string[], none: string) => `${label}: ${lines.length ? lines.join(' ') : none}`;
-  return [
-    `${WAKE_OPENING}(${about}) moved.`,
-    part('Shipped', news.shipped, 'nothing new.'),
-    part('Next', news.next, 'nothing starts now.'),
-    part('Waits on you', news.waits, 'nothing.'),
-    'Read each item it names on the hub, and act on what is yours. Then tell your person in a few lines what shipped and what waits on them. The Next line is for you alone, to act on: say nothing to them about what runs next or what else is open, because they steer that on the hub. When nothing shipped and nothing waits on them, tell them nothing.',
-  ].join('\n');
+  /** What is new in it, one line for each thing, as the chat shows its person. */
+  readonly lines?: readonly NewsLine[];
+  /** What waits on its person now, each by what it is and never by its words: a question by its id. A later pass that finds the same thing has nothing new to say of it. */
+  readonly ids?: readonly string[];
 }
 
 /** The roots whose items no builder takes: a person works them, or nobody builds them. */

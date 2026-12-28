@@ -39,6 +39,8 @@ import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { HtmlRenderTimelineRow, SentMessageTimelineRow } from './shown-rows.tsx';
 import { MadeRow, ReadRow } from './made-row.tsx';
+import { CheckedInRow, UpdateFootRow, UpdateRow } from './update-rows.tsx';
+import { updateFold, type Asked } from './news-rows.ts';
 import { useQuoteReveal } from './use-quote-reveal.ts';
 import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
@@ -88,6 +90,10 @@ export interface MessagesTimelineProps {
   readonly footer?: ReactNode;
   /** How many steps show and what a finished turn folds, as the reader chose. */
   readonly view?: ChatView;
+  /** The questions put before the person, once they are read. */
+  readonly asked?: Asked | undefined;
+  /** The hub wakes this conversation with news of its person's work. */
+  readonly chief?: boolean;
 }
 
 const NOTHING_OPEN: ReadonlySet<string> = new Set();
@@ -115,6 +121,12 @@ function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
 
 /** The room under a row: rows that belong together sit closer. */
 function spacing(row: TimelineRow): string {
+  // The lines of a wake read as one group, and what a line opens sits close under it.
+  // Its rule ends with the words, so the room after them is outside the row.
+  if (row.last === 'near' && row.under) return 'mb-1.5';
+  if (row.last === true) return row.under ? 'mb-5' : 'pb-5';
+  if (row.under) return row.kind === 'update-foot' ? 'pb-0.5' : row.kind === 'message' ? 'pb-2' : 'pb-1';
+  if (row.kind === 'update' || row.kind === 'checked-in') return 'pb-0.5';
   if (row.kind === 'turn-fold' || row.kind === 'working') return 'pb-1.5';
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
@@ -142,8 +154,14 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <MadeRow row={row} />;
     case 'read':
       return <ReadRow row={row} />;
+    case 'update':
+      return <UpdateRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
+    case 'checked-in':
+      return <CheckedInRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
+    case 'update-foot':
+      return <UpdateFootRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
     case 'turn-asks':
-      return <TurnAsksRow row={row} conversationId={conversationId} />;
+      return <TurnAsksRow row={row} />;
     case 'work':
       return (
         <WorkLogBlock layout={row.isExpandedToolGroup ? 'group-content' : 'standalone'}>
@@ -194,13 +212,13 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
 const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, conversationId }: { readonly row: TimelineRow; readonly onToggleFold: OnToggleFold; readonly conversationId: string | null }) {
   const message = row.kind === 'message';
   return (
-    <div className={cn(spacing(row), ((message && row.role === 'assistant') || row.kind === 'assistant-meta') && 'group/assistant')} data-timeline-row-id={row.id} data-timeline-row-kind={row.kind} data-message-id={message ? row.id : undefined} data-message-role={message ? row.role : undefined}>
+    <div className={cn(spacing(row), row.under && 'ms-3 border-line2 border-s ps-3.5 text-ink2', ((message && row.role === 'assistant') || row.kind === 'assistant-meta') && 'group/assistant')} data-timeline-row-id={row.id} data-timeline-row-kind={row.kind} data-message-id={message ? row.id : undefined} data-message-role={message ? row.role : undefined}>
       {content(row, onToggleFold, conversationId)}
     </div>
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onStop, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onStop, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -213,10 +231,10 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   // Find reads every reply, so while its bar is open answers only shows the replies and hides the steps.
   const tools = find !== null && view.tools === 'zen' ? 'hideAll' : view.tools;
   const rows = useMemo(() => {
-    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups, view: { tools, fold: view.fold } }));
+    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups, view: { tools, fold: view.fold }, asked, chief, finding: find !== null }));
     kept.current = new Map(next.map((row) => [row.id, row]));
     return next;
-  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups, tools, view.fold]);
+  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups, tools, view.fold, asked, chief, find !== null]);
   const now = useMemo(() => deriveThreadNow(conversation), [conversation]);
   const run = useMemo(() => timelineRun(conversation), [conversation]);
   const disclosures = useMemo<TimelineDisclosures>(() => ({ turns: expandedTurns, workGroups: expandedWorkGroups, workGroupState }), [expandedTurns, expandedWorkGroups, workGroupState]);
@@ -243,8 +261,8 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   const forwardMinimapWheel = useStableCallback((event: WheelEvent): void => {
     if (scroller.current) forwardWheelToTimeline(event, scroller.current);
   });
-  // A quote's link opens the turn its answer folds in, then shows the quoted words.
-  const openTurn = useStableCallback((turn: string): void => reopen((was) => (was.turns.has(turn) ? was : { turns: toggled(was.turns, turn), groups: was.groups })));
+  // A quote's link opens the turn its answer folds in, and the line a wake's words fold behind, then shows the quoted words.
+  const openTurn = useStableCallback((turn: string): void => reopen((was) => ({ turns: new Set([...was.turns, turn, updateFold(turn)]), groups: was.groups })));
   useQuoteReveal({ request: useQuoteRequest(), conversationId, conversation, loading, scroller, openTurn, releaseFollow: follower.releaseFollow });
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setViewport(scroller.current), [scroller]);

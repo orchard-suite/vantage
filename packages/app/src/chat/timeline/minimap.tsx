@@ -1,7 +1,8 @@
 // upstream: t3code timeline.minimap@6bf0941c9a070d2fedd63d683c51b645a20ec65d
 /**
  * A rail of strips in the gutter beside the conversation, one for each
- * message the person sent. A strip lights while its turn is in view;
+ * message the person sent, and one in the mark's color for each question
+ * that still waits on them. A strip lights while its turn is in view;
  * hovering one shows what was asked and answered, and a click, the arrows,
  * or Enter jump to it. A wheel over the rail scrolls the conversation.
  */
@@ -81,8 +82,8 @@ export function TimelineMinimap({
   const navigationInteractive = resolveTimelineMinimapNavigationInteractive(hitStripWidth) && !passThrough;
   const activeTopPercent = resolvedActiveIndex === null ? 0 : resolveTimelineMinimapTopPercent(resolvedActiveIndex, items.length);
   const resolvedCurrentIndex = currentIndex !== null && currentIndex >= 0 && currentIndex < items.length ? currentIndex : null;
-  const previousItem = resolvedCurrentIndex === null ? null : (items[resolvedCurrentIndex - 1] ?? null);
-  const nextItem = resolvedCurrentIndex === null || atEnd ? null : (items[resolvedCurrentIndex + 1] ?? null);
+  const previousItem = resolvedCurrentIndex === null ? null : (items.slice(0, resolvedCurrentIndex).findLast((item) => !item.waits) ?? null);
+  const nextItem = resolvedCurrentIndex === null || atEnd ? null : (items.slice(resolvedCurrentIndex + 1).find((item) => !item.waits) ?? null);
 
   // A rail too short for every item groups neighbours onto one strip; the pointer and keys still reach single items.
   const markCount = resolveTimelineMinimapMarkCount(items.length, railHeight);
@@ -168,11 +169,15 @@ export function TimelineMinimap({
                 // Only transform and opacity move: every scroll lights a band of strips.
                 <span
                   aria-hidden="true"
-                  className={cn(
-                    'pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-pill transition-transform duration-(--d-1) after:absolute after:inset-0 after:rounded-pill after:bg-ink after:opacity-0 after:transition-opacity after:duration-(--d-1) data-[in-view=true]:after:opacity-60',
-                    distance === 0 ? 'bg-muted' : 'bg-line2',
-                    stripScale(distance),
-                  )}
+                  className={
+                    markItems.some((item) => item.waits)
+                      ? 'pointer-events-none absolute left-0 h-[3px] w-3.5 -translate-y-1/2 rounded-pill bg-mark'
+                      : cn(
+                          'pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-pill transition-transform duration-(--d-1) after:absolute after:inset-0 after:rounded-pill after:bg-ink after:opacity-0 after:transition-opacity after:duration-(--d-1) data-[in-view=true]:after:opacity-60',
+                          distance === 0 ? 'bg-muted' : 'bg-line2',
+                          stripScale(distance),
+                        )
+                  }
                   data-in-view="false"
                   data-minimap-strip=""
                   key={markItems[0]?.id ?? index}
@@ -191,7 +196,7 @@ export function TimelineMinimap({
               // Shown only: it lies over the conversation, and the strip keeps tracking under it.
               <span className="pointer-events-none absolute left-8 w-80 -translate-y-1/2" style={{ top: `${activeTopPercent}%` }} data-minimap-preview="">
                 <span className="block rounded-xl border border-line bg-raise p-3 text-left text-ink shadow-3">
-                  <span className="block max-w-full truncate text-m font-medium leading-5">{activeItem.userText ?? 'Your message'}</span>
+                  <span className={cn('max-w-full text-m font-medium leading-5', activeItem.waits ? 'line-clamp-3' : 'block truncate')}>{activeItem.userText ?? 'Your message'}</span>
                   {activeItem.assistantText ? <span className="mt-1 line-clamp-3 text-muted text-m leading-5">{activeItem.assistantText}</span> : null}
                 </span>
               </span>

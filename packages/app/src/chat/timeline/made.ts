@@ -8,7 +8,7 @@
  * rests on (VANW-151).
  */
 import { madeThings, type MadeThing } from '../../../../hub/src/text/change-lines.ts';
-import type { Source } from '../../../../hub/src/sprout/contract.ts';
+import type { AskedQuestion, Source } from '../../../../hub/src/sprout/contract.ts';
 import type { TurnThings } from '../state/conversation.ts';
 import { resolveToolCall } from '../work-log/entry.ts';
 import type { WorkSource } from './work-rows.ts';
@@ -30,16 +30,15 @@ export interface ReadRow {
   readonly things: readonly (Source & { readonly href?: string })[];
 }
 
-/** The things a turn's answer names that wait on the person: their own question cards, read live, under the answer. */
+/** Open questions put before the person: their own cards, under the answer or the line that asks them. */
 export interface AsksRow {
   readonly kind: 'turn-asks';
   readonly id: string;
-  readonly turn: string;
-  readonly keys: readonly string[];
+  readonly questions: readonly AskedQuestion[];
 }
 
 /** The page a link names, as this app routes it. */
-function pathOf(link: string): string {
+export function pathOf(link: string): string {
   try {
     const u = new URL(link);
     return `${u.pathname}${u.search}${u.hash}`;
@@ -66,10 +65,6 @@ export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
   return [...by.values()];
 }
 
-/** The rows a turn's things add under its answer: what it read or found, and the cards of what waits on the person. */
-export function thingsRowsOf(turn: string, at: string, things: TurnThings | undefined): (ReadRow | AsksRow)[] {
-  if (!things) return [];
-  const read: ReadRow | undefined = things.sources.length ? { kind: 'read', id: `read:${turn}`, at, things: things.sources.map((t) => ({ ...t, ...(t.link ? { href: pathOf(t.link) } : {}) })) } : undefined;
-  const asks: AsksRow | undefined = things.asks.length ? { kind: 'turn-asks', id: `turn-asks:${turn}`, turn, keys: things.asks } : undefined;
-  return [...(read ? [read] : []), ...(asks ? [asks] : [])];
-}
+/** The line of what a turn read or found, under its answer; none when it read nothing. */
+export const readRowOf = (turn: string, at: string, things: TurnThings): ReadRow[] =>
+  things.sources.length ? [{ kind: 'read', id: `read:${turn}`, at, things: things.sources.map((t) => ({ ...t, ...(t.link ? { href: pathOf(t.link) } : {}) })) }] : [];
