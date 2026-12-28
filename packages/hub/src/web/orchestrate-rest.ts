@@ -8,17 +8,17 @@
  * its counts as from its rows.
  */
 import { judged, leavesAside, OPEN, readQuery, viewNamed } from './orchestrate-filter.ts';
-import type { OrchestrateWork, WorkRow, WorkSum, WorkTile } from './orchestrate-work-model.ts';
+import type { CountedRow, OrchestrateWork, WorkRow, WorkSum, WorkTile } from './orchestrate-work-model.ts';
 
 /** Open items a page holds before it stops sending each one, and the rows of the list it sends then. */
 export const REST_FROM = 2000;
 export const FIRST_ROWS = 400;
 
 /** Someone started it, and nobody is on it now. */
-export const resting = (r: WorkRow): boolean => r.started === true && r.state !== 'building' && r.state !== 'you' && r.state !== 'aside' && !r.off;
+export const resting = (r: CountedRow): boolean => r.started === true && r.state !== 'building' && r.state !== 'you' && r.state !== 'aside' && !r.off;
 
 /** What the map draws of the rows in view: open work alone, never a request or what is out of the way. */
-export const onMap = (rows: readonly WorkRow[]): readonly WorkRow[] => rows.filter((r) => !r.request && !r.off && !r.closed && !r.epicItself && r.state !== 'aside');
+export const onMap = <R extends CountedRow>(rows: readonly R[]): readonly R[] => rows.filter((r) => !r.request && !r.off && !r.closed && !r.epicItself && r.state !== 'aside');
 
 /** What narrows the page: a view with a rule of its own, a query, and one program. */
 export interface Narrow {
@@ -28,7 +28,7 @@ export interface Narrow {
 }
 
 /** The open rows a page keeps. `keys` is the hub's own answer to the query; without it a row is judged by what it says of itself. */
-export function rowsIn(rows: readonly WorkRow[], at: Narrow, keys: ReadonlySet<string> | undefined, today: string): readonly WorkRow[] {
+export function rowsIn<R extends CountedRow>(rows: readonly R[], at: Narrow, keys: ReadonlySet<string> | undefined, today: string): readonly R[] {
   const rule = viewNamed(at.view)?.only;
   const parsed = readQuery(at.query);
   const plain = at.query === OPEN;
@@ -43,7 +43,7 @@ export function rowsIn(rows: readonly WorkRow[], at: Narrow, keys: ReadonlySet<s
   });
 }
 
-export function sumUp(rows: readonly WorkRow[]): WorkSum {
+export function sumUp(rows: readonly CountedRow[]): WorkSum {
   const s = { open: rows.length, you: 0, building: 0, rest: 0, waiting: 0, snags: 0, plans: {} as Record<string, number> };
   for (const r of rows) {
     if (r.state === 'you') s.you++;
@@ -64,8 +64,8 @@ export function plus(a: WorkSum, b: WorkSum): WorkSum {
 }
 
 /** The map's rows by the epic they are in and the place each falls in: an epic that spans places is one of these in each. */
-export function tilesIn(rows: readonly WorkRow[]): readonly (WorkTile & { readonly rows: readonly WorkRow[] })[] {
-  const by = new Map<string, { epic?: string; lane?: string; rows: WorkRow[] }>();
+export function tilesIn<R extends CountedRow>(rows: readonly R[]): readonly (WorkTile & { readonly rows: readonly R[] })[] {
+  const by = new Map<string, { epic?: string; lane?: string; rows: R[] }>();
   for (const r of onMap(rows)) {
     const id = `${r.lane ?? ''}\n${r.epic ?? ''}`;
     (by.get(id) ?? by.set(id, { ...(r.epic ? { epic: r.epic } : {}), ...(r.lane ? { lane: r.lane } : {}), rows: [] }).get(id)!).rows.push(r);
@@ -73,15 +73,21 @@ export function tilesIn(rows: readonly WorkRow[]): readonly (WorkTile & { readon
   return [...by.values()].map((t) => ({ ...t, sum: sumUp(t.rows) }));
 }
 
-const newest = (a: WorkRow, b: WorkRow): number => (b.created ?? '').localeCompare(a.created ?? '') || b.key.localeCompare(a.key, 'en', { numeric: true });
-const byRef = (a: WorkRow, b: WorkRow): number => Number(!a.ref) - Number(!b.ref) || (a.ref ?? '').localeCompare(b.ref ?? '', 'en', { numeric: true });
+// One collator for every compare: localeCompare with options makes one each time, which took half a second over tens of thousands of rows.
+const names = new Intl.Collator('en', { numeric: true });
+/** Days are written year first, so they compare as they stand. */
+const newest = (a: CountedRow, b: CountedRow): number => {
+  const [x, y] = [a.created ?? '', b.created ?? ''];
+  return x === y ? names.compare(b.key, a.key) : x < y ? 1 : -1;
+};
+const byRef = (a: CountedRow, b: CountedRow): number => Number(!a.ref) - Number(!b.ref) || names.compare(a.ref ?? '', b.ref ?? '');
 
 /** The rows a page over much open work opens with, and the rest of them as counts. */
-export function restOf(rows: readonly WorkRow[], at: Narrow & { readonly list: boolean }, keys: ReadonlySet<string> | undefined, today: string, stamp: string): { readonly rows: readonly WorkRow[]; readonly rest: NonNullable<OrchestrateWork['rest']> } {
+export function restOf<R extends CountedRow>(rows: readonly R[], at: Narrow & { readonly list: boolean }, keys: ReadonlySet<string> | undefined, today: string, stamp: string): { readonly rows: readonly R[]; readonly rest: NonNullable<OrchestrateWork['rest']> } {
   const { list, ...narrow } = at;
   const seen = rowsIn(rows, narrow, keys, today);
   const first = list ? [...seen].sort(seen.every((r) => r.request) ? byRef : newest).slice(0, FIRST_ROWS) : [];
-  const sent = new Set([...rows.filter((r) => r.state === 'you' || r.off), ...first]);
+  const sent = new Set<R>([...rows.filter((r) => r.state === 'you' || r.off), ...first]);
   return {
     rows: rows.filter((r) => sent.has(r)),
     rest: { ...narrow, stamp, n: seen.length, aside: rows.filter((r) => r.state === 'aside').length, tiles: tilesIn(seen).map(({ rows: _rows, ...t }) => t) },

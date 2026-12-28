@@ -41,6 +41,7 @@ export function setTimeZone(tz: string): void {
   const problem = zoneProblem(tz);
   if (problem) throw new Error(problem);
   zone = tz;
+  turns.clear();
 }
 
 /** The estate's time zone. */
@@ -97,9 +98,44 @@ export function instantOf(wall: number): Date {
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
+const readDay = (at: number): string => new Date(read(at).wall).toISOString().slice(0, 10);
+
+/** Within one UTC day the estate's day turns at most once: when, and the day on each side. */
+interface Turn {
+  readonly at: number;
+  readonly before: string;
+  readonly after: string;
+}
+
+/** The turn of each UTC day asked about, by its number since 1970: a list of tens of thousands of dates reads the zone's clock a few times a day, not once a date. */
+const turns = new Map<number, Turn>();
+/** Some eleven years of days. */
+const MOST_TURNS = 4_000;
+
+function turnOf(utcDay: number): Turn {
+  const held = turns.get(utcDay);
+  if (held) return held;
+  // The estate's day reads `before` at `lo` and `after` at `hi`, until the two meet at the first instant of the later day.
+  let [lo, hi] = [utcDay * DAY_MS, (utcDay + 1) * DAY_MS - 1];
+  const [before, after] = [readDay(lo), readDay(hi)];
+  if (before === after) hi = lo;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (readDay(mid) === before) lo = mid;
+    else hi = mid;
+  }
+  const turn = { at: hi, before, after };
+  if (turns.size >= MOST_TURNS) turns.clear();
+  turns.set(utcDay, turn);
+  return turn;
+}
+
 /** The day `at` falls on in the estate's time zone, as YYYY-MM-DD; today when `at` is left out. */
 export function dayOf(at: When = Date.now()): string {
-  return new Date(read(ms(at)).wall).toISOString().slice(0, 10);
+  const t = ms(at);
+  if (!Number.isFinite(t)) return readDay(t);
+  const turn = turnOf(Math.floor(t / DAY_MS));
+  return t < turn.at ? turn.before : turn.after;
 }
 
 /** `at` as a person reads it: the day and the minute in the estate's time zone, with the zone's short name (2026-11-27 19:05 CST). */

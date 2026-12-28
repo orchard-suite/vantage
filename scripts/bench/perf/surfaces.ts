@@ -102,6 +102,7 @@ export const SURFACES: readonly Surface[] = [
   { id: 'day', name: 'The timeline alone', who: 'person', routes: ['GET /api/v1/day'], steps: (s) => [[get(`/api/v1/day?sources=all&day=${s.day}`)]] },
   { id: 'frame', name: 'The frame: rail, spaces, and counts', who: 'person', routes: ['GET /api/app/frame'], steps: () => [[get('/api/app/frame')]] },
   { id: 'inbox', name: 'Inbox', who: 'person', routes: ['GET /inbox'], steps: () => [[page('/inbox')]] },
+  { id: 'plans', name: "Orchestrate's Plans tab", who: 'person', routes: ['GET /orchestrate'], steps: () => [[page('/orchestrate?tab=plans')]] },
   { id: 'mine', name: "Orchestrate's Work tab", who: 'person', routes: ['GET /orchestrate'], steps: () => [[page('/orchestrate?tab=work')]] },
   // The map draws from the page; the epic lines under it read the board after.
   { id: 'map', name: "Orchestrate's map", who: 'person', routes: ['GET /orchestrate'], steps: () => [[page('/orchestrate?tab=map')]] },

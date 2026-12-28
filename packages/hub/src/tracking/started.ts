@@ -27,19 +27,26 @@ export async function starterNames(ctx: AppContext, orgId: string): Promise<Read
   return new Map([...byId].map(([id, u]) => [id, u.displayName?.trim() || labelOf(u)]));
 }
 
-/** Each of these items someone started, by key, as this reader is told of it. An item nobody started, or a closed one, has none. */
-export async function startedOn(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, Started>> {
-  const asked = new Set(keys);
-  if (!asked.size) return new Map();
-  const rows = await ctx.dbRead.query<Row>(
+/** Every open item of the organization someone started: the read is one, whichever items are asked about. */
+const started = (ctx: AppContext, orgId: string): Promise<Row[]> =>
+  ctx.dbRead.query<Row>(
     `with gos as materialized (select g.id, g.go from items g where g.org_id = $1 and ${GO_OPEN}),
           holds as (select id as item_id, go, 0 as depth from gos union all select a.item_id, gos.go, a.depth from gos join item_above a on a.above_id = gos.id where a.depth between 1 and ${GO_DEPTH})
      select distinct on (i.id) i.key, h.go, i.questions, ${atWork('i')} as busy from holds h join items i on i.id = h.item_id where i.class in ('not-started', 'in-progress') order by i.id, h.depth`,
-    [p.orgId],
+    [orgId],
   );
-  const kept = rows.filter((r) => asked.has(r.key));
-  const names = await starterNames(ctx, p.orgId);
-  return new Map(kept.map((r) => [r.key, startedBy(p, r, names)]));
+
+/** Each of these items someone started, by key, as this reader is told of it. An item nobody started, or a closed one, has none. */
+export async function startedOn(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, Started>> {
+  if (!keys.length) return new Map();
+  return (await startedAny(ctx, p))(keys);
+}
+
+/** The same for a page that learns its items beside this read: it is sent at once, and asked by key when they are known. An item the reader may not see is never asked about. */
+export async function startedAny(ctx: AppContext, p: Principal): Promise<(keys: readonly string[]) => Map<string, Started>> {
+  const [rows, names] = await Promise.all([started(ctx, p.orgId), starterNames(ctx, p.orgId)]);
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  return (keys) => new Map(keys.flatMap((k) => (byKey.has(k) ? [[k, startedBy(p, byKey.get(k)!, names)] as const] : [])));
 }
 
 /** One go as this reader is told of it. An open question is the move of whoever it asks, and a builder at it is the builder's, whatever the check last kept. */

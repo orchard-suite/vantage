@@ -90,6 +90,37 @@ describe('the read models', () => {
     expect([await leaves(), await home()]).toEqual([2, []]);
   });
 
+  test('what a place holds, folded through parts, moves, and a part taken away, equals what is worked out from nothing', async () => {
+    const { t, ada, file } = await seeded();
+    for (const title of ['Cache the prices', 'Warm the cache', 'Warm the plates']) await file(title);
+    await settleModels(t.ctx);
+    const keys = (await t.ctx.db.query<{ key: string }>('select key from items order by created_at, number')).map((r) => r.key);
+    const send = async (path: string, method: string, body: unknown): Promise<void> => {
+      const r = await t.json(path, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada }, body: JSON.stringify(body) });
+      expect([path, r.status < 300 ? 'ok' : r.body]).toEqual([path, 'ok']);
+    };
+    const kept = async (): Promise<unknown> => [
+      await t.ctx.db.query('select workspace_id, place, kind_id, n, changed from place_open where n <> 0 order by 1, 2, 3'),
+      await t.ctx.db.query('select workspace_id, place, kind_id, hour, top, leaf, n from place_shipped where n <> 0 order by 1, 2, 3, 4, 5, 6'),
+    ];
+    const agrees = async (): Promise<{ open: number; shipped: number }> => {
+      await settleModels(t.ctx);
+      const folded = await kept();
+      await t.ctx.db.query("update feed_bookmarks set version = -1 where name = 'place-work'");
+      await t.ctx.db.query('update place_open set n = 99');
+      await settleModels(t.ctx);
+      expect(folded).toEqual(await kept());
+      return (await t.ctx.db.query<{ open: number; shipped: number }>('select (select coalesce(sum(n), 0)::int from place_open) as open, (select coalesce(sum(n) filter (where leaf), 0)::int from place_shipped) as shipped'))[0]!;
+    };
+    expect(await agrees()).toEqual({ open: 3, shipped: 0 });
+    await send(`/api/v1/items/${keys[2]}/links`, 'POST', { rel: 'part-of', target: keys[1] });
+    for (const key of [keys[1], keys[0]]) await send(`/api/v1/items/${key}/move`, 'POST', { to: 'done', note: 'Shipped.' });
+    // The second still has a part under it, so only the first is work with nothing under it.
+    expect(await agrees()).toEqual({ open: 1, shipped: 1 });
+    await send(`/api/v1/items/${keys[2]}/links`, 'POST', { rel: 'part-of', target: keys[1], remove: true });
+    expect(await agrees()).toEqual({ open: 1, shipped: 2 });
+  });
+
   test('two web processes give the same open work at the same moment, before and after the worker folds a change', async () => {
     const { t, file } = await seeded();
     const other = createHubApp({ ...t.ctx });

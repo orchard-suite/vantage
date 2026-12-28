@@ -83,6 +83,9 @@ export const placeSql = (a = 'i'): string => `coalesce((select pf.scope from ite
  */
 export const READINESS_SQL = `coalesce((select rf.ready from item_facts rf where rf.item_id = i.id and ${KEPT}), ${READINESS_RULE})`;
 
+/** The same word where the read has joined the item's facts row as `f`, so a read of many rows looks each up once. */
+export const readinessJoined = (f: string): string => `case when ${f}.ready is not null and ${KEPT} then ${f}.ready else ${READINESS_RULE} end`;
+
 /** The horizon of the item aliased `a` (horizon.ts): its kept fact, else the rule. */
 export const horizonSql = (a = 'i'): string => horizonFrom(KEPT, a);
 

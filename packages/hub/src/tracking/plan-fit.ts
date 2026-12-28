@@ -17,7 +17,7 @@ import type { Principal } from '../auth/principal.ts';
 import { expectedOn, timeSetting, type TimeSetting } from '../time/settings.ts';
 import { plannedOf } from '../time/planned.ts';
 import { kindById } from './kinds.ts';
-import { sizesIn, SIZE_SAMPLE } from './sizes.ts';
+import { sizeTimesIn, SIZE_SAMPLE } from './sizes.ts';
 import { NOT_BUILDERS } from './go.ts';
 import { buildersLimit } from './fuse.ts';
 import { addDays } from './plan-run.ts';
@@ -52,7 +52,7 @@ export interface Fit {
 /** Each item's need in hours, by its kind and size; undefined when its size is not measured yet. */
 export async function needsOf(ctx: AppContext, p: Principal, items: readonly FitItem[]): Promise<(number | null | undefined)[]> {
   const kinds = await Promise.all([...new Set(items.map((i) => i.kindId))].map((id) => kindById(ctx.dbRead, id)));
-  const sizes = await sizesIn(ctx, p, kinds.filter((k) => k !== undefined));
+  const sizes = await sizeTimesIn(ctx, p, kinds.filter((k) => k !== undefined));
   return items.map((i) => {
     if (!i.size) return null;
     const row = sizes.get(i.kindId)?.find((s) => s.size === i.size);
