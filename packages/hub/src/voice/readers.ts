@@ -1,6 +1,7 @@
 /**
  * Who a message goes to, as the organization's directory knows them
- * (VAN-5097): the title that puts a reader in a group by rule. It is read
+ * (VAN-5097): the title that puts a reader in a group by rule, and each
+ * address they are known by, since a message may go to any of them. It is read
  * live as the person who writes, and kept in memory for the day. A title
  * the directory will not give leaves its reader with everyone else, and
  * the agent is told it was not read.
@@ -19,6 +20,7 @@ interface Known {
   readonly name?: string | undefined;
   readonly title?: string | undefined;
   readonly mail?: string | undefined;
+  readonly also?: readonly string[] | undefined;
 }
 const known = new Map<string, Known>();
 export const forgetReaders = (): void => known.clear();
@@ -27,25 +29,47 @@ interface GraphUser {
   readonly displayName?: string;
   readonly jobTitle?: string | null;
   readonly mail?: string | null;
+  readonly userPrincipalName?: string;
+  readonly proxyAddresses?: readonly string[];
 }
-const FIELDS = 'displayName,jobTitle,mail';
+const FIELDS = 'displayName,jobTitle,mail,userPrincipalName,proxyAddresses';
+const quoted = (s: string): string => s.replace(/'/g, "''");
+const usersIn = (body: unknown): readonly GraphUser[] => (body as { value?: readonly GraphUser[] })?.value ?? [];
 
-async function ask(call: ProductCall, who: string): Promise<GraphUser | undefined> {
-  if (who.includes('@')) {
-    const got = await call(`/v1.0/users/${encodeURIComponent(who)}`, { $select: FIELDS });
-    return got.status === 200 ? (got.body as GraphUser) : undefined;
+export type Person = Omit<Known, 'at'>;
+function personOf(u: GraphUser): Person {
+  const proxies = (u.proxyAddresses ?? []).flatMap((x) => (/^smtp:/i.test(x) ? [x.slice(5)] : []));
+  return { name: u.displayName, title: u.jobTitle ?? undefined, mail: u.mail?.toLowerCase(), also: [...new Set([u.mail, u.userPrincipalName, ...proxies].flatMap((x) => (x ? [x.toLowerCase()] : [])))] };
+}
+
+/** How many addresses one question to the directory may name. */
+const EACH = 15;
+
+/** Who holds each address, by whichever of a person's addresses it is. Nothing when the directory would not answer the first question. */
+export async function peopleAt(call: ProductCall, addresses: readonly string[]): Promise<ReadonlyMap<string, Person> | undefined> {
+  const out = new Map<string, Person>();
+  for (let i = 0; i < addresses.length; i += EACH) {
+    const some = addresses.slice(i, i + EACH);
+    const got = await call('/v1.0/users', { $select: FIELDS, $top: String(EACH), $filter: some.map((a) => `proxyAddresses/any(x:x eq 'smtp:${quoted(a)}')`).join(' or ') });
+    if (got.status >= 300) return i ? out : undefined;
+    for (const u of usersIn(got.body)) { const who = personOf(u); for (const a of who.also ?? []) out.set(a, who); }
   }
-  // By name, only when one person has it.
-  const got = await call('/v1.0/users', { $select: FIELDS, $top: '2', $filter: `displayName eq '${who.replace(/'/g, "''")}'` });
-  const all = got.status === 200 ? ((got.body as { value?: GraphUser[] })?.value ?? []) : [];
-  return all.length === 1 ? all[0] : undefined;
+  return out;
+}
+
+/** A person by name, only when one person has it. */
+async function named(call: ProductCall, name: string): Promise<Person | undefined> {
+  const got = await call('/v1.0/users', { $select: FIELDS, $top: '2', $filter: `displayName eq '${quoted(name)}'` });
+  const all = got.status === 200 ? usersIn(got.body) : [];
+  return all.length === 1 ? personOf(all[0]!) : undefined;
 }
 
 /** The readers with the names and titles the directory gives, and whether it was read. */
 export async function withTitles(ctx: AppContext, p: Principal, voice: PersonVoice, readers: readonly Reader[]): Promise<{ readonly readers: readonly Reader[]; readonly read: boolean }> {
   const key = (r: Reader): string => `${p.userId}\n${r.address}`;
   const fresh = (r: Reader): Known | undefined => { const k = known.get(key(r)); return k && Date.now() - k.at < KEEP_MS ? k : undefined; };
-  const unknown = voice.titles.on ? readers.filter((r) => placeOf(voice, r).by !== 'name' && !r.title && !fresh(r)).slice(0, 25) : [];
+  const unknown = readers.filter((r) => placeOf(voice, r).by !== 'name' && !fresh(r));
+  const keep = (r: Reader, who: Person | undefined): void => void known.set(key(r), { at: Date.now(), ...who });
   let read = true;
   if (unknown.length) {
     try {
@@ -53,7 +77,11 @@ export async function withTitles(ctx: AppContext, p: Principal, voice: PersonVoi
         const at = tools('voice');
         const call = at.gap ? undefined : at.reads(GRAPH);
         if (!call) return false;
-        await Promise.all(unknown.map(async (r) => { const u = await ask(call, r.address); known.set(key(r), { at: Date.now(), name: u?.displayName, title: u?.jobTitle ?? undefined, mail: u?.mail?.toLowerCase() }); }));
+        const mailed = unknown.filter((r) => r.address.includes('@'));
+        const held = await peopleAt(call, mailed.map((r) => r.address));
+        if (!held) return false;
+        for (const r of mailed) keep(r, held.get(r.address));
+        await Promise.all(unknown.filter((r) => !r.address.includes('@')).slice(0, 25).map(async (r) => keep(r, await named(call, r.address))));
         return true;
       });
     } catch (err) {
@@ -61,5 +89,5 @@ export async function withTitles(ctx: AppContext, p: Principal, voice: PersonVoi
       read = false;
     }
   }
-  return { read, readers: readers.map((r) => { const k = fresh(r); return k ? { ...r, name: r.name ?? k.name, title: r.title ?? k.title, address: r.address.includes('@') ? r.address : (k.mail ?? r.address) } : r; }) };
+  return { read, readers: readers.map((r) => { const k = fresh(r); return k ? { ...r, name: r.name ?? k.name, title: r.title ?? k.title, also: k.also, address: r.address.includes('@') ? r.address : (k.mail ?? r.address) } : r; }) };
 }

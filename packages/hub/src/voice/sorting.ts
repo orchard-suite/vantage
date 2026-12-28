@@ -126,6 +126,9 @@ export interface Peer {
   readonly seen: readonly Sent[];
 }
 
+/** The newest few, each from a day of its own, to show where a thing was seen. */
+export const lately = <T extends { readonly at: string }>(list: readonly T[]): T[] => [...new Map([...list].sort((a, b) => a.at.localeCompare(b.at)).map((m) => [m.at.slice(0, 10), m])).values()].slice(-3);
+
 /** People written to alone, often, and the casual way: the ones a study asks whether they are close peers. */
 export function peersIn(list: readonly Sorted[], placed: (r: Reader) => boolean): Peer[] {
   const by = new Map<string, Sorted[]>();
@@ -135,7 +138,7 @@ export function peersIn(list: readonly Sorted[], placed: (r: Reader) => boolean)
     .flatMap((ms): Peer[] => {
       const reader = ms.at(-1)!.readers[0]!;
       const traits = traitsOf(ms);
-      return ms.length >= PEER_LEAST && !placed(reader) && casual(traits, all) ? [{ reader, traits, seen: ms.slice(-3) }] : [];
+      return ms.length >= PEER_LEAST && !placed(reader) && casual(traits, all) ? [{ reader, traits, seen: lately(ms) }] : [];
     })
     .sort((a, b) => b.traits.n - a.traits.n)
     .slice(0, PEERS_ASKED);

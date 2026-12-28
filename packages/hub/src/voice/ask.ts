@@ -71,6 +71,9 @@ export const TEAM_SYSTEM = [
   '{"changes": [{"section", "title", "before", "after", "seen": [ids]}]}',
 ].join('\n');
 
+/** Said when the voice holds nothing yet: a first draft is what was asked for, so an answer with no change is no answer. */
+export const FIRST_DRAFT = '<first-draft>\nThe voice says nothing yet. Write its first draft: three to ten changes that add, each the plainest thing the texts show again and again. Do not answer with none.\n</first-draft>';
+
 const jsonIn = (answer: string): unknown => {
   try {
     return JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1));
