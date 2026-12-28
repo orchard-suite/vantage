@@ -54,6 +54,10 @@ export async function listFile(db: Db, p: Principal, f: FileRow): Promise<void> 
   );
 }
 
+/** The file in the person's own store that a link just saved to opens, by the feed's own words for it. */
+export const listedAt = async (db: Db, userId: string, link: string): Promise<string | undefined> =>
+  (await maybe<{ item_id: string }>(db, "select item_id from drive_files where user_id = $1 and not is_folder and modified_at > now() - interval '1 day' and open_url = $2 order by modified_at desc limit 1", [userId, link]))?.item_id;
+
 /** A row of the list as a file, its folder by the row that holds it; the top of the store has none. */
 const LISTED = `d.item_id as file_id, d.name, 'onedrive' as home, 'Your OneDrive' as place, coalesce(o.name, '') as folder, d.open_url, d.size::float8 as size, f.version, d.modified_at`;
 const HELD_BY = `left join drive_files o on o.user_id = d.user_id and o.item_id = d.parent_id and o.parent_id is not null

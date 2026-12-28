@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.8.1](https://github.com/orchard-suite/vantage/compare/v11.8.0...v11.8.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** list a saved file with its undo at once ([bed1b29](https://github.com/orchard-suite/vantage/commit/bed1b2991366f74e2b69674d8e17d388b78614aa))
+* **vantage:** know the chat a sandbox's call is from ([ec05273](https://github.com/orchard-suite/vantage/commit/ec05273dc7c20b4c58409e83de250bab7f9f65f1))
+
 ## [11.8.0](https://github.com/orchard-suite/vantage/compare/v11.7.2...v11.8.0) (2026-12-28)
 
 ### Features
