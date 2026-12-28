@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.14.2](https://github.com/orchard-suite/vantage/compare/v11.14.1...v11.14.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** pass a held version, undo a finish ([eaf754b](https://github.com/orchard-suite/vantage/commit/eaf754b1a1807723f64a1a823b94a96571db1a70))
+* **vantage:** send one change's events in order ([a77f791](https://github.com/orchard-suite/vantage/commit/a77f7913a31f3ebc7449131fd972d959851d163d))
+
 ## [11.14.1](https://github.com/orchard-suite/vantage/compare/v11.14.0...v11.14.1) (2026-12-28)
 
 ### Bug Fixes
