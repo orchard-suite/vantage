@@ -480,6 +480,7 @@ async function main(): Promise<number> {
   const scale = scaleOf(shape, TIER);
   log(`shape: ${shapeFile}, counted ${shape.counted}, tier ${TIER}, at ${scale} times${ROOM ? `, held by ${shape.people} people` : ''}; the database has ${CORES} cores and the hub ${WEBS} web processes`);
   const key = createHash('sha256').update(`${scale}\n${shapeText}`).digest('hex');
+  still = await quiet(log);
   const server = await postgres();
   const was = existsSync(BUILT) ? (JSON.parse(readFileSync(BUILT, 'utf8')) as Kept) : undefined;
   const found = was?.key === key && existsSync(FILES_KEPT) && (await holds(server, KEPT)) ? was : await build(server, shape, key, scale);
@@ -488,7 +489,6 @@ async function main(): Promise<number> {
   standIn = Bun.spawn([process.execPath, join(import.meta.dir, 'outside.ts'), '--port', String(outsidePort)], { env: { ...process.env, OUTSIDE_TOKEN }, stdout: 'ignore', stderr: 'ignore' });
   await ripen(server);
   const kept = await readyKept(server, found, outside);
-  still = quiet(log);
   const stamp = await stampOf(server, KEPT, kept.key);
   if ((await copyStamp(server, RUN)) === stamp) await setCopyStamp(server, RUN, null);
   else await fresh(server);
@@ -509,7 +509,6 @@ async function main(): Promise<number> {
     const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
     await reachOutside(db, outside).finally(() => db.close());
     await caughtUp(straight);
-    await still.ready;
     if (tracing) {
       const traces = await traceSurfaces(hub, server, kept.manifest, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, item: args.includes('--item') ? opt('item', '') : undefined, loads: Number(opt('loads', '5')), model, log });
       printTraces(traces, model);
@@ -565,7 +564,6 @@ async function main(): Promise<number> {
     log(behind.length ? `read models behind at the end: ${behind.map((l) => `${l.model} ${Math.round(l.seconds)} s`).join(', ')}; a page read after a save waited up to ${CATCH_UP_MS / 1000} s for them, so these times are not the pages' own` : 'read models: every one kept up to the end');
     // The run's rows are thrown away, so nothing waits for its hub to put its work down.
     hub.kill();
-    still.end();
     await ahead(server, stamp).catch((err: Error) => log(`fresh: the next run's copy was not made, so it makes its own: ${err.message}`));
   }
 }

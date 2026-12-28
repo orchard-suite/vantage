@@ -37,9 +37,9 @@ same pass.
   so a test file never shares a fixed port, path, or database with
   another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
   stay in one process. Run tests only through `bun run test <files>`: a
-  bare `bun test` takes no place. The speed bench takes every place, and
-  the landing line's, for the minute or two it measures, so a run or a
-  landing may wait that long for one.
+  bare `bun test` takes no place. The speed bench waits its turn
+  in the landing line, then takes every place for the two to four minutes
+  it works, so nothing is measured beside a landing.
 - Every hub test runs on a real Postgres, of the major version production
   runs: one server for the whole machine, which the first test process
   starts and the last run stops (`packages/hub/src/db/test-server.ts`).
