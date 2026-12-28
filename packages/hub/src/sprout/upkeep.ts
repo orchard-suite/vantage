@@ -2,7 +2,8 @@
  * What the worker keeps up for Sprout, beside its jobs: reading the
  * estate's skill marketplace (skills/reads.ts), each person's morning
  * read of their Desk (desk-read-run.ts), the explanations of cards no
- * agent is there to write (explain-run.ts), the rewording of a hub's
+ * agent is there to write (explain-run.ts), a finished sprint's screens held
+ * against what was approved (review/check.ts), the rewording of a hub's
  * titles while its admin has it on (desk/title-backlog.ts), the rewording
  * of what records' people said (decisions/said-words.ts), the judge of
  * friction points counted by judgment (friction/point-reads.ts), each person's
@@ -14,6 +15,7 @@
 import type { AppContext } from '../context.ts';
 import { skillReads } from './skills/reads.ts';
 import { deskReads } from './desk-read-run.ts';
+import { reviewChecks } from '../review/check.ts';
 import { explains } from './explain-run.ts';
 import { titleBacklog } from '../desk/title-backlog.ts';
 import { saidWords } from '../decisions/said-words.ts';
@@ -52,6 +54,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     skillReads(ctx),
     deskReads(ctx),
     explains(ctx),
+    reviewChecks(ctx),
     titleBacklog(ctx),
     saidWords(ctx),
     pointReads(ctx),

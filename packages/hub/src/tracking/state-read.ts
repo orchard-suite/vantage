@@ -5,6 +5,7 @@
  * reads its own inside its transaction.
  */
 import type { Go } from './go.ts';
+import type { Review } from './review-shape.ts';
 import type { Failed } from './failed-shape.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -65,6 +66,7 @@ export interface ItemRow {
   readonly plan_rank: string | null;
   readonly tags: string[] | null;
   readonly go: Go | null;
+  readonly review: Review | null;
   readonly position: string | number;
   readonly events: number;
   readonly notes: number;
@@ -167,6 +169,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     plan: row.plan_id ? { id: row.plan_id, rank: row.plan_rank ?? '' } : null,
     tags: row.tags ?? [],
     go: row.go ?? null,
+    review: row.review ?? null,
     links,
     position: Number(row.position),
     events: Number(row.events),

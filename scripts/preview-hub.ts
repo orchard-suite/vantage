@@ -366,11 +366,13 @@ async function seed(t: TestApp): Promise<void> {
   await t.ctx.db.query("update item_rows set created_at = now() - make_interval(mins => 5 + (abs(hashtext(id || 'busy')) % 400)) where class = 'not-started' and abs(hashtext(id || 'busy')) % 3 = 0");
   await t.ctx.db.query('update item_rows set state_since = greatest(state_since, created_at)');
   // Filed by several people, one of them often, so the day sentences and Filed by read as a real team's do.
-  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(id || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null", [sam.id, bob.id, dee.id]);
+  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(id || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
   await t.ctx.db.query("update item_rows set updated_at = greatest(created_at, state_since, now() - make_interval(days => (abs(hashtext(id || 'touched')) % 6)))");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await seedSessions(t, (h, m, path, b) => call(t, h, m, path, b), { beacon: vantage, closer: await agentFor(t, ada.id, 'close-shipped', 'runtime') }, keys, 'ins_close');
+  // No autovacuum runs in this database, so the planner is told once what the seed wrote: without it the analytics pass runs for many minutes.
+  await t.ctx.db.query('analyze');
   await createWorker(t.ctx).drain();
   // After the worker gave Ada's space its task list: her review round asks her, with a pack drafted from the record.
   await seedPack(t, ada.principal, goalKeys);

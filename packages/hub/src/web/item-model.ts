@@ -40,6 +40,7 @@ import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
 import { CHART_NOTE, partsHref, type QuestionKind } from './item-tree.ts';
 import type { ItemPageModel } from './item-page.ts';
+import type { AskedGot } from '../review/contract.ts';
 import type { Alignment } from '../tracking/align.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
@@ -140,6 +141,8 @@ export interface ItemModel {
   readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef };
   /** Who asked for it, when someone did. */
   readonly asker?: string;
+  /** For its asker, once the work it became shipped: their words, as HTML, beside what they got (VAN-3211). */
+  readonly got?: AskedGot & { readonly words: string };
   /** The day it was filed, as a person says it. */
   readonly filed: string;
   /** Where it stands and the moves open to the reader; for a task that is the reader's, what its Done does (VAN-3139). */
@@ -472,6 +475,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
+    ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
     filed: dayText(c.filed),
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),

@@ -17,7 +17,8 @@ import { hubLines, type HubLine } from '../../packages/hub/src/tracking/hub-ques
 import { stateOf } from '../../packages/hub/src/tracking/kinds.ts';
 import { hubAsksOf } from '../../packages/hub/src/tracking/questions.ts';
 import { stateById } from '../../packages/hub/src/tracking/store.ts';
-import { shop } from '../../evals/worlds/shop.ts';
+import { goPass } from '../../packages/hub/src/tracking/go-check.ts';
+import { item, keyOf, plan, shop } from '../../evals/worlds/shop.ts';
 import type { ColdWorld } from './case.ts';
 import { phoneScreen } from './screen.ts';
 
@@ -81,4 +82,19 @@ export async function hubLineCard(w: ColdWorld, line: HubLine): Promise<string> 
   const on = asked ? await cardOn(w.t.ctx, p, now, asked.id) : undefined;
   if (!on) throw new Error(`the hub asked nothing for ${line}`);
   return cardText(now.item, stateOf(def, now.item.state)?.text ?? now.item.state, on.card);
+}
+
+/** A sprint of Ada's that ran and shipped the page of a saved cart, with a picture of its page, and now waits for her review (VAN-3211). Answers the sprint's key. */
+export async function finishedSprint(w: ColdWorld): Promise<string> {
+  const { orgId, userId } = w.ada.principal;
+  const page = keyOf(await w.ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-work', text: item('A shopper opens a saved cart again', 'A saved cart has a page of its own, with everything the shopper put in it.') }] }));
+  const key = await plan(w.hub, w.ada, 'Sprint 5', [page], true);
+  const authorization = `Bearer ${(await createToken(w.t.ctx.db, { orgId, userId, kind: 'personal', name: 'cold sprint' })).plaintext}`;
+  const picture = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+  const attached = await w.t.app.request(`/api/v1/items/${page}/files?name=cart.png&screen=Saved%20cart&when=after&data=The%20shop`, { method: 'POST', headers: { authorization, 'content-type': 'image/png', 'idempotency-key': 'cold-cart' }, body: picture });
+  if (attached.status >= 300) throw new Error(`the picture did not attach: ${await attached.text()}`);
+  await w.ada.call('vantage_item', { actions: [{ item: page, move: 'doing' }, { item: page, move: 'done' }] });
+  await goPass(w.t.ctx, orgId);
+  await goPass(w.t.ctx, orgId);
+  return key;
 }
