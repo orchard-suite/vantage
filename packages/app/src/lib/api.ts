@@ -9,7 +9,7 @@ import type { PageModel } from '../../../hub/src/web/app-page.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
 import { hubFetch } from './door.ts';
 import { writeStarted } from './telemetry.ts';
-import { builtRelease } from './release.ts';
+import { knowsPage, updated } from './release.ts';
 
 let csrf: string | undefined;
 
@@ -114,7 +114,7 @@ export async function getText(url: string, signal?: AbortSignal): Promise<string
 
 /**
  * What asking for a page came to: its model at the address it settled on, an error to draw in the frame, an address
- * the app cannot draw, or a page another release of the hub answered, which this app's code may not know.
+ * the app cannot draw, or a page another release of the hub answered in a shape this app's code does not know.
  */
 export type Fetched =
   | { readonly kind: 'page'; readonly href: string; readonly model: PageModel }
@@ -127,21 +127,24 @@ export async function fetchPage(href: string, signal?: AbortSignal): Promise<Fet
   const r = await hubFetch(href, { headers: { [PAGE_HEADER]: '1', accept: 'application/json' }, ...(signal ? { signal } : {}) });
   const at = new URL(r.url || href, location.origin);
   const settled = at.origin === location.origin ? `${at.pathname}${at.search}` : at.href;
-  const release = r.headers.get(RELEASE_HEADER);
-  const built = builtRelease();
-  if (r.ok && built && release && release !== built) return { kind: 'release', href: settled };
-  if (r.ok && r.headers.get(PAGE_HEADER) === '1') return { kind: 'page', href: settled, model: (await r.json()) as PageModel };
+  if (r.ok && r.headers.get(PAGE_HEADER) === '1') {
+    const model = (await r.json()) as PageModel;
+    return knowsPage(r.headers.get(RELEASE_HEADER), model) ? { kind: 'page', href: settled, model } : { kind: 'release', href: settled };
+  }
   if (r.ok || at.origin !== location.origin) return { kind: 'elsewhere', href: settled };
   const body = (await r.json().catch(() => ({}))) as { error?: string; details?: { exists?: boolean } };
   return { kind: 'error', href: settled, status: r.status, ...(body.details?.exists && body.error ? { message: body.error } : {}) };
 }
 
 /**
- * Reads the page at an address, beside what is drawn there now. A page another release answered is never drawn with
- * this app's code: one already drawn stays as it is, so a release never takes the reader's place or their words, and
- * one not drawn yet comes back as the release's, to open in full.
+ * Reads the page at an address, beside what is drawn there now. A page another release answered is drawn like any
+ * other while its shape is the one this code was built for (VAN-6008), so a page left open goes on updating. In a
+ * shape this code does not know, one already drawn stays as it is and says it stopped, so a release never takes the
+ * reader's place or their words, and one not drawn yet comes back as the release's, to open in full.
  */
 export async function readPage(href: string, drawn: Fetched | undefined, signal?: AbortSignal): Promise<Fetched> {
   const f = await fetchPage(href, signal);
-  return f.kind === 'release' && drawn?.kind === 'page' ? drawn : f;
+  const kept = f.kind === 'release' && drawn?.kind === 'page';
+  updated('page', !kept);
+  return kept ? drawn : f;
 }
