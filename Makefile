@@ -1,9 +1,14 @@
 .PHONY: check evals eval-schedule land proof
 
 # The check: sizes, the typecheck, and tests. On the machine that lands it
-# runs the tests the change reaches (scripts/test-reach.ts). GitHub runs
-# every test on every push, in parts at once: make check PART=2/6.
+# waits its turn in the landing line (scripts/turn.ts), then runs the tests
+# the change reaches (scripts/test-reach.ts). GitHub runs every test on
+# every push, in parts at once: make check PART=2/6.
 check:
+	@bun scripts/turn.ts $(MAKE) check-now
+
+.PHONY: check-now
+check-now:
 	bun install --frozen-lockfile
 	bun run build
 	bun run check $(if $(PART),--all --part $(PART))
@@ -65,8 +70,6 @@ land:
 # The proofs that need a real Postgres (VAN-3006, VAN-3010, VAN-2009, VAN-0001), on a
 # throwaway container; CI runs them on its own Postgres service. A proof is any
 # test file that reads VANTAGE_TEST_DATABASE_URL, so a new one needs no edit here.
-# A query PGlite accepts can still fail on Postgres (the driver binds arrays
-# differently): code that writes typed arrays proves itself here.
 PROOF_PORT ?= 55439
 PROOFS = $(shell git grep -l VANTAGE_TEST_DATABASE_URL -- 'packages/*.test.ts')
 proof:

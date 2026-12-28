@@ -15,7 +15,9 @@
 import { expect, test } from 'bun:test';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
-import { settleModels, SAMPLE_YAML, world, type TestApp } from '../testing.ts';
+import { settleModels, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { migratedCopy } from '../scratch.ts';
+import { connectPglite } from '../db/pglite.ts';
 import { currentWork, type Work } from '../load/work.ts';
 import { changeOf } from '../load/loader.ts';
 import { BUDGETS, GROWS, READS_SHARED, SURFACES, type Asked, type At } from './surface-budgets.ts';
@@ -33,8 +35,19 @@ const RECORD = { category: 1, deciders: ['ada@example.com'], title: 'Beacon keep
 const RUN = 'budget-run';
 const KEY = 'k'.repeat(43);
 
+/**
+ * A seeded hub on Postgres in memory, which answers every statement in the
+ * order it was sent. A server answers statements sent side by side in any
+ * order, and what each answer leads to then goes in one trip or in two: a
+ * count of trips would change with how busy the machine is.
+ */
+async function hub() {
+  const t = await testApp({ db: connectPglite(await migratedCopy()) });
+  return { ...t, made: await seed(t) };
+}
+
 /** Two spaces, three kinds, 20 items with a parent, a wait, and a note, a map, a record, a journal day, and Ada's agent with its session. */
-const hub = world(async (t) => {
+async function seed(t: TestApp) {
   const ada = await t.bearer('ada', { admin: true });
   const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
   for (const name of ['Beacon', 'Harbor']) await send('POST', '/workspaces', { name });
@@ -54,7 +67,7 @@ const hub = world(async (t) => {
   const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'claude-code', version: '2.1.0' } } };
   await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, authorization: `Bearer ${plaintext}`, 'x-vantage-run': RUN, 'x-vantage-run-key': KEY }, body: JSON.stringify(init) });
   return { headers: ada.headers, token: plaintext, journal, day, record: 'BEA-1001', orgId: ada.principal.orgId };
-});
+}
 
 const MCP = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
 

@@ -1,4 +1,4 @@
-/** The test Db over PGlite: in-memory Postgres with LISTEN and NOTIFY. */
+/** The Db over PGlite: Postgres in the process's own memory, with LISTEN and NOTIFY, for a hub that must share nothing (`scratch.ts`). */
 import { PGlite, type PGliteInterface, type Transaction } from '@electric-sql/pglite';
 import { Notices, type Db, type Row } from './db.ts';
 import { noticesOf, Teller, type Notice } from './tell.ts';
