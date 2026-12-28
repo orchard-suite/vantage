@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.11.1](https://github.com/orchard-suite/vantage/compare/v11.11.0...v11.11.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** hear catalog keys that hold a space ([723e332](https://github.com/orchard-suite/vantage/commit/723e3329a8d695e38b0ba068744e70dafbef7bb1))
+
 ## [11.11.0](https://github.com/orchard-suite/vantage/compare/v11.10.0...v11.11.0) (2026-12-28)
 
 ### Features
