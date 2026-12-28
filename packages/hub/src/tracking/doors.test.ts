@@ -90,10 +90,10 @@ describe('items through the doors', () => {
     expect(await hub.call('vantage_write', { writes: [{ address: '~/tasks', text: task }] })).toMatch(new RegExp(`created \\[[A-Z]+-\\d+ .*w/${space}/work/`));
   });
 
-  test('vantage_item moves, holds, and notes in one call, each landing alone', async () => {
+  test('vantage_item moves, holds, and notes in one call, each landing alone; a move named by its label or kind of state is the one open move it fits', async () => {
     const { hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
-    const r = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', move: 'doing' }, { item: 'AUTH-1', hold: 'me' }, { item: 'AUTH-1', move: 'done' }, { item: 'AUTH-1', note: 'Cached behind the API.' }] } });
+    const r = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', move: 'start' }, { item: 'AUTH-1', hold: 'me' }, { item: 'AUTH-1', move: 'complete' }, { item: 'AUTH-1', note: 'Cached behind the API.' }] } });
     expect(r.split('\n')).toEqual(['[AUTH-1 (Cache the price list)](http://hub.test/w/author/work/AUTH-1) moved open → doing (start); you hold it while you work it', 'unchanged: you already hold AUTH-1', 'AUTH-1 moved doing → done (finish), done, attested', 'noted on AUTH-1']);
     const refusal = (await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', move: 'review' }] } })).text;
     expect(refusal).toContain('draws no move from done to review');
