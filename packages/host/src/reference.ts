@@ -25,7 +25,12 @@ export interface ReferenceOptions {
   readonly pieceMs?: number;
   /** A long answer goes on until it is steered or stopped, for a test of either: however slow the machine, the turn is still under way when the steer or the stop comes. */
   readonly endless?: boolean;
+  /** What the agent does with each message in place of the scripted asks, one act at a time: a preview or a film plays its part with it. */
+  readonly play?: (words: string, conversation: string) => AsyncIterable<Act>;
 }
+
+/** One thing a playing agent does: says words, calls a tool, which ended when the act is given, or stops a while, as a model that thinks does. */
+export type Act = { readonly say: string } | { readonly tool: string; readonly input: unknown; readonly output: string } | { readonly wait: number };
 
 /** A session the host keeps past its process: its id, and what its person said in it. */
 interface Kept {
@@ -56,6 +61,9 @@ const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const TICK_MS = 2;
 /** Lines of a long answer in one piece: it runs long enough to be stopped part way, and a host that cannot stop it ends well inside a case's wait. */
 const LINES_PER_PIECE = 10;
+/** A playing agent's pace: a few words at a time, as a model's words come, and as long in each tool as a short call takes. */
+const PLAY = { words: /(?:\S+\s*){1,3}/g, sayMs: 45, toolMs: 700 } as const;
+const rest = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export class ReferenceHost {
   /** What the host keeps on its disk: a conversation's session outlives the process that ran it. */
@@ -173,6 +181,30 @@ export class ReferenceHost {
         emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: Array.from({ length: last - next + 1 }, (_, i) => `${next + i}\n`).join('') });
         later(this.o.pieceMs ?? TICK_MS, () => step(last + 1));
       };
+      /** Plays the turn: every act in its order, until the turn is stopped. */
+      const play = async (acts: AsyncIterable<Act>): Promise<void> => {
+        let block = 0;
+        let calls = 0;
+        for await (const act of acts) {
+          if (!live) return;
+          if ('wait' in act) await rest(act.wait);
+          else if ('tool' in act) {
+            const call = `call_${c.turn}_${++calls}`;
+            emit(c.conversation, at, { kind: 'tool.started', turn: c.turn, call, name: act.tool, input: act.input });
+            await rest(PLAY.toolMs);
+            if (!live) return;
+            emit(c.conversation, at, { kind: 'tool.ended', call, output: act.output, error: false });
+            block++;
+          } else
+            for (const piece of act.say.match(PLAY.words) ?? []) {
+              if (!live) return;
+              emit(c.conversation, at, { kind: 'text', turn: c.turn, block, delta: piece });
+              await rest(PLAY.sayMs);
+            }
+        }
+        if (live) end('done');
+      };
+      if (this.o.play) return void play(this.o.play(c.words, c.conversation)).catch((err: unknown) => live && (say(`This agent's part stopped: ${err instanceof Error ? err.message : String(err)}`), end('done')));
       later(TICK_MS, () => step(1));
     };
 
