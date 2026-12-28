@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.5](https://github.com/orchard-suite/vantage/compare/v11.35.4...v11.35.5) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** know a chat run on its own machine ([9c7a2ee](https://github.com/orchard-suite/vantage/commit/9c7a2ee10a296faa54d23e4566958dcf765057fc))
+
 ## [11.35.4](https://github.com/orchard-suite/vantage/compare/v11.35.3...v11.35.4) (2026-12-28)
 
 ### Bug Fixes
