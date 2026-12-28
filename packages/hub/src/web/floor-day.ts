@@ -9,7 +9,8 @@
  * then the runs no person started, the jobs, in a group of their own. Each lane
  * says how the run stands (working, waiting on its person, stopped,
  * finished) and the acts it takes there: steer and stop while it works,
- * resume or restart once it stopped.
+ * resume or restart once it stopped. Today also says what comes next
+ * (floor-next.ts).
  */
 import { userWho, type Who } from '../auth/address.ts';
 import { instantOf, wallOf } from '../day.ts';
@@ -17,6 +18,8 @@ import type { FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
 import { agentName, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { tookText } from '../tracking/took.ts';
+import type { NextRead } from '../floor/next.ts';
+import { dayNext, type DayNext } from './floor-next.ts';
 import { itemHref } from './item-href.ts';
 
 /** How a lane stands: working on an item, waiting on its person, open with no item in hand, stopped before it finished, or finished. */
@@ -90,6 +93,8 @@ export interface DayLine {
   readonly rows: readonly DayRow[];
   /** The runs no person started, apart from the sessions. */
   readonly jobs: readonly DayRow[];
+  /** What comes next today; none on a day that is over, or with nothing in line. */
+  readonly next?: DayNext;
 }
 
 const HOUR = 3_600_000;
@@ -168,7 +173,7 @@ function marked(own: readonly RunMark[], share: (at: number) => number): DayMark
 }
 
 /** One day's runs on the whole day; the runs that need their person first, then those at work, idle, stopped, and finished, each by when it started. Every run of the day has a lane; the jobs have theirs apart. */
-export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], marks: readonly RunMark[], programOf: (workspace: string) => string | null, reader: string, day: Date, now: number): DayLine {
+export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], marks: readonly RunMark[], programOf: (workspace: string) => string | null, reader: string, day: Date, now: number, ahead?: { readonly next: NextRead; readonly plan: (key: string) => string }): DayLine {
   const wall0 = wallOf(day).getTime();
   const t0 = day.getTime();
   const t1 = dayEnd(day).getTime();
@@ -209,5 +214,6 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
         words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(r.heard)}, ${status}`,
       };
     });
-  return { hours, work: { from: hours[WORK_HOURS.from]!.at, to: hours[WORK_HOURS.to]!.at }, now: now >= t0 && now < t1 ? share(now) : null, rows: lanes.filter((l) => !l.job), jobs: lanes.filter((l) => l.job) };
+  const next = ahead && now >= t0 && now < t1 ? dayNext(ahead.next, { t1, share }, now, ahead.plan) : undefined;
+  return { hours, work: { from: hours[WORK_HOURS.from]!.at, to: hours[WORK_HOURS.to]!.at }, now: now >= t0 && now < t1 ? share(now) : null, rows: lanes.filter((l) => !l.job), jobs: lanes.filter((l) => l.job), ...(next ? { next } : {}) };
 }

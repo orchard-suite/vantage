@@ -5580,7 +5580,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person its agent acts for, its key, its title, and its state in a word, the full title and status on hover; its
   bars wear the run colors (green working, amber striped waits, red
   stopped, slate done). The lanes are one list, or grouped under the
-  program their item's space serves (`group=program`). The day pages
+  program their item's space serves (`group=program`). Under the lanes at
+  work, today shows Up next: each piece of started work that waits for
+  other work or a free builder (`floor/next.ts`), hidden names left out,
+  in the order it is likely to start. The likely times play the work
+  forward as the check starts it (`tracking/plan-likely.ts`): each size at
+  its usual time, no more at once than each person's builders, an item
+  only once what it waits on has ended. A size its own kind has not
+  measured takes the hub's usual time for the size. A start nobody can
+  say has a bar that fades out from now and says why. Start now on a
+  line starts it at once, past what it waits on (`start: "now"`), or
+  first in line when no builder is free. A draft plan that holds work a
+  builder is at says how much more it holds. The day pages
   (VANW-1365): `day=YYYY-MM-DD` shows a day that is over, its runs and how
   many of them stopped, with no now line; back and forward step to the
   nearest day agents worked, a calendar marks every such day in the last

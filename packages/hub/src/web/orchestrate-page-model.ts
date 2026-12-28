@@ -105,8 +105,10 @@ export interface AtWorkRow {
   readonly href: string;
   /** Who started it. */
   readonly by?: string;
-  /** How long its builder has been at it, or whose move it is. */
+  /** How long its builder has been at it, what it starts after, or whose move it is. */
   readonly says: string;
+  /** It starts by itself once other work ends. */
+  readonly next?: true;
   /** No builder is at it now, so it takes no place under the limit. */
   readonly waits?: true;
   readonly type?: string;
