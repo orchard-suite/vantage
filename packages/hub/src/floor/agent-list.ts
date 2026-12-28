@@ -32,6 +32,8 @@ export interface AgentFacts {
   readonly reach: string;
   /** What a helper does. */
   readonly does: string | null;
+  /** When a helper last ran its job for the reader, or a space's; null for one that has no run on record. */
+  readonly ran: string | null;
   /** The program its newest session on that computer runs in, once one said. */
   readonly program: string | null;
   /** It comes through the company sign-in: disconnecting it here does not stop it from coming back. */
@@ -43,6 +45,8 @@ export interface AgentFacts {
 interface Row {
   readonly id: string;
   readonly template: string | null;
+  /** Its template runs as a job, as the catalog says. */
+  readonly template_job: boolean | null;
   readonly kept: boolean;
   readonly held: boolean;
   readonly live: boolean;
@@ -101,9 +105,9 @@ const here = (host: string): boolean => host === 'localhost' || host === '127.0.
 export async function agentFacts(ctx: AppContext, p: Principal, cards: readonly AgentCard[]): Promise<ReadonlyMap<string, AgentFacts>> {
   const mine = cards.filter((c) => c.person.id === p.userId);
   if (!mine.length) return new Map();
-  const [rows, installed, sprout, programs] = await Promise.all([
+  const [rows, installed, sprout, programs, fires] = await Promise.all([
     ctx.dbRead.query<Row>(
-      `select a.id, a.template, a.kept_at is not null as kept,
+      `select a.id, a.template, a.template_job, a.kept_at is not null as kept,
               t.id is not null or exists (select 1 from oauth_grants g where g.agent_id = a.id) as held,
               exists (select 1 from tokens x where x.agent_id = a.id and x.grant_id is null and x.revoked_at is null and (x.expires_at is null or x.expires_at > now()))
                 or exists (select 1 from oauth_grants g where g.agent_id = a.id and g.revoked_at is null and g.refresh_expires_at > now()) as live,
@@ -116,7 +120,14 @@ export async function agentFacts(ctx: AppContext, p: Principal, cards: readonly 
     ctx.dbRead.query<{ template: string }>('select distinct template from job_installs where org_id = $1 and removed_at is null', [p.orgId]),
     sproutSettings(ctx.db, p.orgId),
     ctx.dbRead.query<{ agent: string; app: string }>("select distinct on (agent_id) agent_id as agent, seat ->> 'app' as app from runs where org_id = $1 and agent_id = any($2::text[]) and seat ? 'app' order by agent_id, last_at desc", [p.orgId, mine.filter((c) => c.host).map((c) => c.id)]),
+    // A job's run is the runtime's: it reaches the Floor only when its agent works on items, so the fire that sent it is its record, as in Your jobs.
+    ctx.dbRead.query<{ template: string; at: Date }>(
+      `select i.template, max(f.at) as at from job_installs i join job_fires f on f.install_id = i.id
+        where i.org_id = $1 and f.sent_at is not null and f.refused is null and (case when i.mode = 'personal' then f.person = $2 else f.person is null end) group by i.template`,
+      [p.orgId, p.userId],
+    ),
   ]);
+  const ranOf = new Map(fires.map((f) => [f.template, new Date(f.at).toISOString()]));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const programOf = new Map(programs.map((x) => [x.agent, PROGRAM[x.app] ?? x.app]));
   const jobs = new Set(installed.map((i) => i.template));
@@ -144,7 +155,7 @@ export async function agentFacts(ctx: AppContext, p: Principal, cards: readonly 
       const s = seen.find((x) => x.id === c.id);
       if (!r || !s) return [];
       const job = r.template || c.name;
-      const does = shippedJob(job)?.does ?? (r.template && r.template === sprout.hostTemplate ? 'Answers you in chat' : jobs.has(job) ? 'Runs a job in your spaces' : 'Builds work you start');
+      const does = shippedJob(job)?.does ?? (r.template && r.template === sprout.hostTemplate ? 'Answers you in chat' : jobs.has(job) ? 'Runs a job in your spaces' : r.template_job || r.scope?.reach === 'installs' ? 'Its job is not installed' : 'Builds work you start');
       const bare = c.name === unnamed(c.client);
       return [[c.id, {
         kind: s.kind,
@@ -153,6 +164,7 @@ export async function agentFacts(ctx: AppContext, p: Principal, cards: readonly 
         key: r.granted ? null : r.token,
         reach: s.ended ? 'Its sign-in has ended' : reachText(r.token_kind, r.scope, names),
         does: s.kind === 'helper' ? does : null,
+        ran: s.kind === 'helper' ? ([ranOf.get(job), c.lastRun].flatMap((x) => x ?? []).sort().at(-1) ?? null) : null,
         program: programOf.get(c.id) ?? null,
         signIn: s.signIn,
         unused: unusedWhy(s, seen),

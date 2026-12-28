@@ -1,5 +1,6 @@
 /** Job installs (VAN-3106): who installs and switches, the read-back the runtime takes, and a template agent that reaches only where its template is installed. */
 import { describe, expect, test } from 'bun:test';
+import { pageModel } from '../testing.ts';
 import { seeded } from './fixture.ts';
 import { agentById, agentForClient, unnamed } from '../auth/agents.ts';
 import { nameAgents, unnamedOrgs } from '../catalog/agent-names.ts';
@@ -119,5 +120,37 @@ describe('job installs', () => {
     expect((await agentById(t.ctx.db, made.id))!.name).toBe('shop-builder');
     expect((await agentById(t.ctx.db, kept.id))!.name).toBe('My builder');
     expect(await unnamedOrgs(t.ctx.db)).toEqual([]);
+  });
+
+  test("an app that is no template's takes its name from the catalog and follows it, one the catalog does not know waits, and a name its person gave stays", async () => {
+    const { t, net, ada, bob } = await seeded();
+    const orgId = ada.principal.orgId;
+    const make = (p: typeof ada, client: string, name = unnamed(client)) => agentForClient(t.ctx.db, { orgId, userId: p.principal.userId, name, client });
+    const [till, own, lost] = [await make(ada, 'app-of-till'), await make(bob, 'app-of-till', 'My till'), await make(ada, 'app-of-nobody')];
+    const names = async () => Promise.all([till, own, lost].map(async (a) => (await agentById(t.ctx.db, a.id))!.name));
+    let title = 'Till sign-in';
+    // The catalog holds the app twice, and only one of the two says what it is.
+    net.also = ({ url }) => (new URL(url).searchParams.get('filter')?.includes('app-of-till') ? Response.json({ entities: [{ title: 'till', fields: { app_id: 'app-of-till' } }, { title, fields: { app_id: 'app-of-till', description: 'Signs the tills in.' } }] }) : undefined);
+    expect(await nameAgents(t.ctx, orgId)).toBe(1);
+    expect(await names()).toEqual(['Till sign-in', 'My till', unnamed('app-of-nobody')]);
+    expect(await unnamedOrgs(t.ctx.db)).toEqual([]);
+    title = 'Shop till';
+    await t.ctx.db.query("update agents set catalog_asked_at = now() - interval '2 days'");
+    expect(await unnamedOrgs(t.ctx.db)).toEqual([orgId]);
+    await nameAgents(t.ctx, orgId);
+    expect(await names()).toEqual(['Shop till', 'My till', unnamed('app-of-nobody')]);
+  });
+
+  test("a helper's last run is its job's, as Your jobs has it: the reader's own, never another person's", async () => {
+    const { t, ada, bob } = await seeded();
+    const people = ['ada@example.com', 'bob@example.com'];
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people });
+    for (const p of [ada, bob]) await agentForClient(t.ctx.db, { orgId: ada.principal.orgId, userId: p.principal.userId, name: 'goal-coach', client: 'app-of-coach' });
+    await t.ctx.db.query('update agents set last_used_at = null');
+    const when = async (who: typeof ada) => (await pageModel(t, '/settings/agents', who.headers, 'agents')).view.helpers.map((h) => [h.title, h.when]);
+    expect(await when(bob)).toEqual([['goal-coach', 'No work on record']]);
+    await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, at, cause, sent_at) values ('f1', $1, $2, $3, 'r1', now(), '{}', now())", [ada.principal.orgId, coach.id, bob.principal.userId]);
+    expect((await when(bob))[0]![1]).toStartWith('Ran ');
+    expect(await when(ada)).toEqual([['goal-coach', 'No work on record']]);
   });
 });
