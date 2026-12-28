@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.5.0](https://github.com/orchard-suite/vantage/compare/v11.4.1...v11.5.0) (2026-12-28)
+
+### Features
+
+* **vantage:** a stage line names its work type ([541582f](https://github.com/orchard-suite/vantage/commit/541582fcf742be37f307f7a24582553bfd962b60))
+
 ## [11.4.1](https://github.com/orchard-suite/vantage/compare/v11.4.0...v11.4.1) (2026-12-28)
 
 ### Bug Fixes
