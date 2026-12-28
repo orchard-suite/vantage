@@ -7,9 +7,8 @@
  * deputy, who rules in their place while they are away, closes the page.
  * An admin switches the page to the organization's defaults
  * (`?tier=organization`), where the same rows set what everyone who never
- * chose follows. Where the hub runs Sprout, the reader also writes the
- * standing instructions their own Sprout follows; those are theirs alone,
- * so the organization's tier has no such section. The reader's saved
+ * chose follows. What the reader sets for their own Sprout has pages of its
+ * own (your-sprout.ts), which draw from this model too. The reader's saved
  * views list here too, each with where it shows and a way to remove it.
  */
 import { STANDING_MAX, type Prefs, type PrefName } from '../prefs/model.ts';
@@ -79,7 +78,7 @@ export interface PrefsModel {
   readonly chat?: true;
 }
 
-/** The page's sections: where the reader starts and the pages it opens on first, then the look; an organization's defaults stop at the chat, and the chat and Sprout show only where the hub runs one. */
+/** The page's sections: where the reader starts and the pages it opens on first, then the look; an organization's defaults stop at the chat, where the hub runs Sprout. What a person sets for their own Sprout is on its pages (your-sprout.ts). */
 export function prefsSections(o: { readonly org: boolean; readonly sprout: boolean; readonly packs?: boolean }): readonly SettingsSection[] {
   return [
     { label: 'Where you start', id: 'start' },
@@ -88,9 +87,8 @@ export function prefsSections(o: { readonly org: boolean; readonly sprout: boole
     { label: 'Appearance', id: 'appearance' },
     { label: 'Language and time', id: 'time' },
     { label: 'Keyboard', id: 'keys' },
-    ...(o.sprout ? [{ label: 'Chat', id: 'chat' }] : []),
-    ...(o.org || !o.sprout ? [] : [{ label: 'Sprout', id: 'sprout' }]),
-    ...(o.org || !o.packs ? [] : [{ label: 'Your tools', id: 'tools' }]),
+    ...(o.org && o.sprout ? [{ label: 'Chat', id: 'chat' }] : []),
+    ...(o.packs && !o.sprout ? [{ label: 'Your tools', id: 'tools' }] : []),
     ...(o.org ? [] : [{ label: 'Saved views', id: 'views' }]),
     ...(o.org ? [] : [{ label: 'While you are away', id: 'away' }]),
   ];

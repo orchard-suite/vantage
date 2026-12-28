@@ -3,7 +3,8 @@
  * reader's account (General, Notifications, Tokens and connections, Your
  * jobs), the spaces they own (each one's settings). Every preferences page
  * carries it in its model, and the app draws the page's body beside it, so
- * the nav is the same on each. An admin page carries Admin's nav in its
+ * the nav is the same on each. Where the hub runs Sprout, Your Sprout comes
+ * first, with its own pages under it (VAN-5096). An admin page carries Admin's nav in its
  * place (VAN-5075 point 6): the Control room first, then every room in its
  * group. On a phone the nav gives way to the page; /settings lists it
  * instead.
@@ -11,16 +12,19 @@
 import type { IconName } from './icons.ts';
 import type { Room } from '../roles.ts';
 
-export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'agents' | 'jobs';
+export type AccountPage = 'menu' | 'sprout' | 'preferences' | 'notifications' | 'tokens' | 'agents' | 'jobs';
 /** An admin room is a row of the roles table (VAN-2034). */
 export type AdminPage = Room;
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin page: the Control room or a room. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage | 'control' };
 
-export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, string, IconName, string])[] = [
+/** Your Sprout, the first line of the nav (VAN-5096): what the reader's own Sprout knows and how it talks and writes. */
+export const YOUR_SPROUT = { label: 'Your Sprout', href: '/settings/sprout', line: 'What it knows, how it talks to you, how it writes as you' } as const;
+
+export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu' | 'sprout'>, string, IconName, string])[] = [
   ['preferences', 'General', 'sliders', '/settings/preferences'],
   ['notifications', 'Notifications', 'bell', '/settings/notifications'],
-  ['tokens', 'Tokens and connections', 'link', '/settings/tokens'],
+  ['tokens', 'Tokens', 'link', '/settings/tokens'],
   ['agents', 'Agents', 'bot', '/settings/agents'],
   ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
@@ -54,7 +58,7 @@ export const ADMIN_GROUPS: readonly (readonly [string, readonly AdminPage[]])[] 
 export const CONTROL_ROOM = { label: 'Control room', icon: 'overview', href: '/hub' } as const satisfies { readonly label: string; readonly icon: IconName; readonly href: string };
 
 /** What each account page holds, in a line, for the Settings home. */
-export const ACCOUNT_LINE: Readonly<Record<Exclude<AccountPage, 'menu'>, string>> = {
+export const ACCOUNT_LINE: Readonly<Record<Exclude<AccountPage, 'menu' | 'sprout'>, string>> = {
   preferences: 'The look, density, dates, names, start page, and your deputy',
   notifications: 'What reaches your email, and what waits in the Inbox',
   tokens: 'Your agents, tokens, apps, and how to connect an agent',
@@ -68,11 +72,17 @@ export interface SettingsHomeModel {
 }
 
 export const spaceSettingsHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}`;
+/** Where a team space keeps the voice it publishes in (VAN-5097). */
+export const teamVoiceHref = (slug: string): string => `${spaceSettingsHref(slug)}/voice`;
 
 /** One of the page's own sections, linked under its line in the nav. */
 export interface SettingsSection {
   readonly label: string;
   readonly id: string;
+  /** The page it is, when it is one of its own and not a part of this one. */
+  readonly href?: string;
+  /** It is the page on screen. */
+  readonly on?: true;
 }
 
 /** The nav beside a settings page, and how wide the page's body runs. */

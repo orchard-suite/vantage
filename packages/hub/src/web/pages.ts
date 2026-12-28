@@ -18,6 +18,7 @@ import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
+import { yourSproutPages } from './your-sprout-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
@@ -282,6 +283,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/admin', adminRoutes(ctx));
   app.route('/', space.routes);
   app.route('/', settingsRoutes(ctx));
+  app.route('/', yourSproutPages(ctx));
   app.route('/', workRoutes(ctx));
   app.route('/', floorRoutes(ctx));
   app.route('/', mapRoutes(ctx));

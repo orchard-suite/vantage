@@ -122,8 +122,8 @@ export function deriveTurnFolds(conversation: Pick<Conversation, 'turns'>, group
       const isCompaction = entry.kind === 'compacted';
       const isFoldableTrailingActivity = entry.kind === 'tool' && entry.ended !== undefined && !entry.ended.error;
       if (!isCompaction && index > lastKept && !isFoldableTrailingActivity) continue;
-      // A question and its answer stay where they were asked, and so does an act held for the person's Send.
-      if (entry.id === visibleCompactionId || retained.has(entry.id) || entry.kind === 'ask' || entry.kind === 'act') continue;
+      // A question and its answer stay where they were asked, and so does an act held for the person's Send, and a card of theirs that changed.
+      if (entry.id === visibleCompactionId || retained.has(entry.id) || entry.kind === 'ask' || entry.kind === 'act' || entry.kind === 'tuned') continue;
       hiddenEntryIds.add(entry.id);
       // A reply with nothing in it draws no row, so it is nothing to fold.
       // Nor is the line where the turn moved to another copy of the engine: alone, it stays in view.

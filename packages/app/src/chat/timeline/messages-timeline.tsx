@@ -28,7 +28,8 @@ import { AssistantMessageRow, AssistantMetaTimelineRow } from './assistant-messa
 import { ContextCompactionRow } from './compaction-row.tsx';
 import { EventTimelineRow } from './event-row.tsx';
 import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
-import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
+import { HeldActCtx, HeldActRow, TuneCtx, type OnAct, type OnTune } from './held-act-row.tsx';
+import { TunedRow } from './tuned-row.tsx';
 import { ToolCardRow, ToolCardStopCtx } from './tool-card-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
 import { AskRow, ProposedPlanRow } from './ask-rows.tsx';
@@ -74,6 +75,7 @@ export interface MessagesTimelineProps {
   readonly onShowScrollToEndChange: (show: boolean) => void;
   /** The person's Send or Cancel on a held act's card; without it the cards only show. */
   readonly onAct?: OnAct | undefined;
+  readonly onTune?: OnTune | undefined;
   /** Saves or declines the secret Sprout waits on, from its private card. */
   readonly onSecret?: OnSecret | undefined;
   /** Stops the answer under way, from a slow call's live card. */
@@ -188,6 +190,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <ProposedPlanRow row={row} />;
     case 'act':
       return <HeldActRow row={row} />;
+    case 'tuned':
+      return <TunedRow row={row} />;
     case 'tool-card':
       return <ToolCardRow row={row} conversationId={conversationId} />;
     case 'turn-fold':
@@ -218,7 +222,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onStop, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onTune, onSecret, onStop, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -278,6 +282,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
               {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
               <MarkdownFindContext value={find !== null}>
               <HeldActCtx value={onAct ?? null}>
+                <TuneCtx value={onTune ?? null}>
                 <ToolCardStopCtx value={onStop ?? null}>
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
@@ -289,6 +294,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                   </WorkLogCtx>
                 </SecretAskCtx>
                 </ToolCardStopCtx>
+                </TuneCtx>
               </HeldActCtx>
               </MarkdownFindContext>
               <ThreadNow {...now} />

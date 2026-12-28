@@ -38,6 +38,7 @@ import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
+import type { SproutCardModel, SproutEngineModel, SproutReadsModel, SproutTalkModel, SproutVoiceModel, SproutWordsModel, TeamVoiceModel, YourSproutModel } from './your-sprout.ts';
 import type { AdminWorkspacesModel } from './admin.ts';
 import type { AdminHubModel } from './hub-settings-room.ts';
 import type { RecordsRoomModel } from './records-room.ts';
@@ -110,6 +111,14 @@ export type View =
   | ({ readonly kind: 'notify' } & NotifyModel)
   | ({ readonly kind: 'tokens' } & TokensModel)
   | ({ readonly kind: 'space-settings' } & SpaceSettingsModel)
+  | ({ readonly kind: 'your-sprout' } & YourSproutModel)
+  | ({ readonly kind: 'sprout-card' } & SproutCardModel)
+  | ({ readonly kind: 'sprout-talk' } & SproutTalkModel)
+  | ({ readonly kind: 'sprout-voice' } & SproutVoiceModel)
+  | ({ readonly kind: 'sprout-words' } & SproutWordsModel)
+  | ({ readonly kind: 'sprout-engine' } & SproutEngineModel)
+  | ({ readonly kind: 'sprout-reads' } & SproutReadsModel)
+  | ({ readonly kind: 'team-voice' } & TeamVoiceModel)
   | ({ readonly kind: 'hub' } & HubMapModel)
   | ({ readonly kind: 'admin-workspaces'; readonly areas?: readonly AreaLine[] } & AdminWorkspacesModel)
   | ({ readonly kind: 'admin-people' } & PeopleModel)

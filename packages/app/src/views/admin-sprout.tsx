@@ -2,7 +2,8 @@
  * The Sprout room (VAN-5042 point 19, VAN-5048 point 4), by tab: what it
  * runs on, may do, and how it is doing; its settings as a form with the text
  * one fold away; the instruction layers as one stack with the
- * organization's versions and checks; personas; tools and skills; and what
+ * organization's versions and checks; personas; the form people shape their
+ * own Sprout with; tools and skills; and what
  * it did and cost. Each editor saves through the text API, so a change from here
  * is audited the same as an agent's.
  */
@@ -13,6 +14,7 @@ import { PageHeader } from '../kit/marks.tsx';
 import { useCall } from '../kit/settings.tsx';
 import { AdmSec, GovTable } from '../kit/admin.tsx';
 import { Personas } from './admin-sprout-personas.tsx';
+import { CardForm } from './admin-card-form.tsx';
 import { SettingsForm } from './admin-sprout-form.tsx';
 import { ToolsBody } from './tools.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
@@ -263,6 +265,7 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
       ) : null}
       {m.tab === 'instructions' ? <Instructions m={m} /> : null}
       {m.tab === 'personas' ? <Personas m={m} /> : null}
+      {m.tab === 'form' && m.cards ? <CardForm form={m.cards.form} org={m.cards.org} /> : null}
       {m.tab === 'tools' ? (
         <>
           {m.toolsPage ? <ToolsBody m={m.toolsPage} /> : null}

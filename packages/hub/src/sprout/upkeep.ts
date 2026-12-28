@@ -1,7 +1,8 @@
 /**
  * What the worker keeps up for Sprout, beside its jobs: reading the
  * estate's skill marketplace (skills/reads.ts), each person's morning
- * read of their Desk (desk-read-run.ts), the explanations of cards no
+ * read of their Desk (desk-read-run.ts), the studies of how people write
+ * (voice/study-run.ts), the explanations of cards no
  * agent is there to write (explain-run.ts), a finished sprint's screens held
  * against what was approved (review/check.ts), the rewording of a hub's
  * titles while its admin has it on (desk/title-backlog.ts), the rewording
@@ -25,6 +26,7 @@ import { resumeDue } from './resume.ts';
 import { advance } from './hosted.ts';
 import { forgetAttachments } from './attachments.ts';
 import { pointReads } from '../friction/point-reads.ts';
+import { voiceStudies } from '../voice/study-run.ts';
 
 /** How often a copy looks for conversations that wait on a host it has not heard from. */
 const AWAY_MS = 15_000;
@@ -58,6 +60,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     titleBacklog(ctx),
     saidWords(ctx),
     pointReads(ctx),
+    voiceStudies(ctx),
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
     every(ctx, 'sprout resume', RESUME_MS, async () => {
       for (const id of await resumeDue(ctx)) await advance(ctx, id);

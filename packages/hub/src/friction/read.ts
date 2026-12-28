@@ -225,7 +225,7 @@ async function rulesOf(db: Db, orgId: string, first: string, userId?: string): P
   );
   const own = userId
     ? await db.query<{ name: string; version: number; at: Date }>(
-        `select case when name = 'person.facts' then 'your facts' else 'your instructions' end as name, version, created_at as at from person_pref_versions where user_id = $1 and created_at >= $2::date - 1 order by created_at`,
+        `select case when name = 'person.facts' then 'your facts' when name = 'sprout.cards' then 'your Sprout cards' else 'your instructions' end as name, version, created_at as at from person_pref_versions where user_id = $1 and created_at >= $2::date - 1 order by created_at`,
         [userId, first],
       )
     : [];

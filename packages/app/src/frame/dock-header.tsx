@@ -20,6 +20,7 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, Me
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { NEW_CHAT, type DockStore } from './dock-store.ts';
 import { FACE_SAYS, SproutFace, type FaceState } from './sprout-face.tsx';
+import { TuneButton } from './tune-button.tsx';
 import { useChiefNews } from './use-chief-news.ts';
 
 /** How many of the person's conversations the menu lists; the rest are on Sprout's page. */
@@ -233,6 +234,7 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
         </MenuPopup>
       </Menu>
       <span className="sdock-acts">
+        <TuneButton />
         {atChief ? null : <ChiefButton news={news} seen={chief?.visitedAt} onOpen={() => from.show(null)} />}
         <button type="button" className="ib" aria-label="New conversation" title="New conversation" onClick={() => from.show(NEW_CHAT)}>
           <Icon name="pen" size={15} />

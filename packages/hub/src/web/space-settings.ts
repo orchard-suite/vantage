@@ -14,7 +14,7 @@ import type { WorkspaceScope } from '../scopes/outline.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
 import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
-import type { SettingsSection } from './settings-model.ts';
+import { teamVoiceHref, type SettingsSection } from './settings-model.ts';
 import { accessModel, lockModel, type AccessModel, type LockModel } from './mirror-view.ts';
 import { authorityModel, type AuthorityModel } from './authority.ts';
 import { spaceName } from './library.ts';
@@ -67,6 +67,8 @@ export interface SpaceSettingsModel {
   readonly journal?: JournalModel;
   readonly steps?: StepsModel;
   readonly sprout?: SpaceSproutModel;
+  /** Where a team space keeps the voice it publishes in (VAN-5097). */
+  readonly voice?: string;
   readonly authority?: AuthorityModel;
   readonly access?: AccessModel;
   readonly activity: readonly ActivityLine[];
@@ -110,6 +112,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Kinds of work', id: 'sp-kinds' },
   { label: 'Who does each step', id: 'sp-steps' },
   { label: 'Sprout', id: 'sp-sprout' },
+  { label: 'Publishing voice', id: 'sp-voice' },
   { label: 'Connectors', id: 'sp-connectors' },
   { label: 'Publications', id: 'sp-pubs' },
   { label: 'Notifications', id: 'sp-notify' },
@@ -127,6 +130,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-kinds': m.kinds !== undefined,
     'sp-steps': m.steps !== undefined,
     'sp-sprout': m.sprout !== undefined,
+    'sp-voice': m.voice !== undefined,
     'sp-connectors': m.connectors !== undefined,
     'sp-pubs': m.publications !== undefined,
     'sp-notify': m.notify !== undefined,
@@ -160,6 +164,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
           sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
+          ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),
           connectors: { approval: d.connectorApproval, cards: connectorCards(ws, d.sources, d.connectorApproval, now) },
           publications: { approval: d.approvalRequired, lines: publicationLines(ws, d.publications, d.approvalRequired, now) },
           notify: spaceNotifyModel(ws),

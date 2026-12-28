@@ -94,6 +94,7 @@ export function standingRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   app.post('/me/prefs/:name/versions/:version/restore', async (c) => {
     const p = signedIn(principal(c));
     const name = nameOf(c.req.param('name'));
+    if (name === 'sprout.cards') throw badRequest('put a card back at /me/sprout/cards/<card>/undo, one at a time');
     const version = versionNumber(c.req.param('version'));
     const v = await versionOf(ctx.db, p.userId, name, version);
     if (!v) throw notFound(`version ${version} of ${name}`);

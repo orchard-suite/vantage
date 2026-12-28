@@ -14,6 +14,7 @@ import type { Prefs, PrefName } from '../prefs/model.ts';
 import type { Writing } from '../writing/settings.ts';
 import type { EmptyChanges } from '../widgets/empty.ts';
 import type { ViewTab } from './view-tabs.ts';
+import type { TeamVoiceModel } from './your-sprout.ts';
 import type { Footprint } from './admin-data.ts';
 import { settingsOf, type HubPolicy, type HubSettings, type PolicyKey } from '../hub-settings.ts';
 import { CHAT_FOLDS, CHAT_FOLDS_WORDS, CHAT_TOOLS, CHAT_TOOLS_WORDS } from '../sprout/chat-view.ts';
@@ -62,6 +63,8 @@ export interface AdminHubModel {
   readonly notices: NoticesSetting;
   readonly defaults: readonly DefaultRow[];
   readonly writing: Writing;
+  /** The organization's publishing voice, on the Writing tab (VAN-5097). */
+  readonly voice?: TeamVoiceModel;
   /** The writing differs from the house defaults. */
   readonly custom: boolean;
   /** What this estate changed of the words empty spots say. */
@@ -144,6 +147,7 @@ export interface HubSettingsFacts {
   readonly writing: Writing;
   readonly custom: boolean;
   readonly empty: EmptyChanges;
+  readonly voice?: TeamVoiceModel;
 }
 
 export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubModel {
@@ -157,6 +161,7 @@ export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubMo
       .sort((a, b) => Number(a.kind === 'personal') - Number(b.kind === 'personal') || a.name.localeCompare(b.name))
       .map((w) => ({ slug: w.slug, name: w.name })),
     notices: f.notices,
+    ...(f.voice ? { voice: f.voice } : {}),
     defaults: defaultRows(f.orgPrefs, f.hubPrefs, f.sprout),
     writing: f.writing,
     custom: f.custom,

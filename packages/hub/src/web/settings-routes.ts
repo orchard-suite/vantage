@@ -4,9 +4,6 @@
  * connections, and each space's settings. The old addresses answer here:
  * /account sends to Tokens and connections.
  */
-import { hostsOf } from '../sprout/hosts.ts';
-import { holding } from '../toolshed/packs.ts';
-import { readDeskCount } from './rail-badges.ts';
 import { spaceCode } from '../tracking/codes.ts';
 import { codeFixed } from '../tracking/code-rename.ts';
 import { Hono, type Context } from 'hono';
@@ -15,11 +12,6 @@ import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isWorkspaceOwner, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import { unauthorized } from '../http.ts';
-import { readLayered, readOrgPrefs, type PrefSource } from '../prefs/repo.ts';
-import { defaultPrefs, PREF_NAMES, type PrefName } from '../prefs/model.ts';
-import { dayOf, timeZone } from '../day.ts';
-import { readerTheme } from '../theme.ts';
-import { find } from '../tracking/read.ts';
 import { channels } from '../notify/notify.ts';
 import { listTokens } from '../auth/tokens.ts';
 import { listGrants } from '../auth/oauth.ts';
@@ -35,8 +27,8 @@ import { workspaceScope } from '../scopes/outline.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
-import { prefsModel, prefsSections } from './settings-prefs.ts';
-import { ownSaved } from '../tracking/saved-query.ts';
+import { prefsSections } from './settings-prefs.ts';
+import { prefsData } from './settings-prefs-data.ts';
 import { notifyModel } from './settings-notify.ts';
 import { tokensModel } from './settings-tokens.ts';
 import { jobsPage } from './jobs.ts';
@@ -46,8 +38,6 @@ import { jobActsIn } from '../jobs/triage.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
-import { chatsOn, sproutSettings } from '../sprout/settings.ts';
-import { openPersonas } from '../sprout/persona-follow.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { can, overrides } from '../roles.ts';
 
@@ -75,30 +65,9 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = signedIn(c);
     // An admin may open the organization's defaults instead of their own.
     const org = c.req.query('tier') === 'organization' && can(p, 'hub', 'act');
-    const [workspaces, layered, orgPrefs, sample, saved, deputies, desk] = await Promise.all([
-      memberWorkspaces(ctx.db, p),
-      readLayered(ctx.dbRead, p.userId),
-      org ? readOrgPrefs(ctx.dbRead, p.orgId) : Promise.resolve({}),
-      find(ctx, p, { open: true, limit: 2 }),
-      org ? Promise.resolve([]) : ownSaved(ctx, p),
-      ctx.dbRead.query<{ deputy: string; until: string }>(
-        "select coalesce(lower(u.email), u.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until from deputies d join users u on u.id = d.deputy_id where d.user_id = $1 and d.until >= current_date order by 1",
-        [p.userId],
-      ),
-      org ? Promise.resolve(undefined) : readDeskCount(ctx, p),
-    ]);
-    const spaces = workspaces.map((w) => ({ slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name));
-    const tier = org
-      ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
-      : layered;
-    const sprout = await sproutSettings(ctx.db, p.orgId);
-    const email = org ? undefined : (await ctx.dbRead.query<{ email: string | null }>('select email from users where id = $1', [p.userId]))[0]?.email?.toLowerCase();
-    const set = email ? sprout.people.get(email) : undefined;
-    const packs = email ? await holding(ctx.config, email) : undefined;
-    const machines = org ? [] : (await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId })).map((h) => h.machine);
-    const view = prefsModel({ machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: chatsOn(sprout), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+    const { view, desk, sprout } = await prefsData(ctx, p, org);
     const title = org ? 'Default preferences' : 'General';
-    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: chatsOn(sprout), packs: packs !== undefined }), view: { kind: 'prefs', ...view } }, desk);
+    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout, packs: view.packs !== undefined }), view: { kind: 'prefs', ...view } }, desk);
   });
 
   app.get('/settings/notifications', async (c) => {

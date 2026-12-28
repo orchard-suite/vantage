@@ -6,6 +6,7 @@
  * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and drift, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
+import { maybe } from '../db/db.ts';
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -49,6 +50,8 @@ import { flameOf, loadCopy } from '../load/kept.ts';
 import { adminJobsData } from './jobs-data.ts';
 import { toolsData, toolsPage } from './tools.ts';
 import { sproutHref, SPROUT_TABS } from './sprout-paths.ts';
+import { orgVoiceModel } from './your-sprout-routes.ts';
+import { sproutForm } from '../cards/form.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
@@ -186,7 +189,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
       writingSetting(ctx.dbRead, p.orgId),
       emptyChanges(ctx.dbRead, p.orgId),
     ]);
-    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), sprout: chatsOn(await sproutSettings(ctx.db, p.orgId)), writing, custom: !isDefault(writing), empty });
+    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), sprout: chatsOn(await sproutSettings(ctx.db, p.orgId)), writing, custom: !isDefault(writing), empty, ...(tab === 'writing' ? { voice: await orgVoiceModel(ctx, p) } : {}) });
     return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...model });
   });
 
@@ -290,7 +293,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
     const tab = SPROUT_TABS.find((t) => t === c.req.query('tab')) ?? (c.req.query('month') ? 'use' : 'overview');
     const tools = tab === 'tools' ? toolsPage(await toolsData(ctx, p)) : undefined;
-    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, tools) });
+    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, tools), ...(tab === 'form' ? { cards: { form: await sproutForm(ctx.dbRead, p.orgId), org: (await maybe<{ name: string }>(ctx.dbRead, 'select name from orgs where id = $1', [p.orgId]))?.name ?? 'your organization' } } : {}) });
   });
 
   // Sprout's tools are a tab of the Sprout room now (VAN-5048 point 4).

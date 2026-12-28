@@ -6,12 +6,14 @@
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Channel } from '../../../hub/src/notify/notify.ts';
-import { ACCOUNT_LINE, ACCOUNT_LINKS, spaceSettingsHref } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINE, ACCOUNT_LINKS, spaceSettingsHref, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
 import type { IconName } from '../../../hub/src/web/icons.ts';
 import { Icon } from '../kit/icon.tsx';
 import { MarkTile, PageHeader, type Tile } from '../kit/marks.tsx';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
+import { SproutFace } from '../frame/sprout-face.tsx';
+import { useFrame } from '../lib/frame.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
 
@@ -35,6 +37,20 @@ export function SettingsHomeView({ view: m }: { readonly view: ViewOf<'settings-
   return (
     <>
       <PageHeader tile={{ form: 'settings' }} title="Preferences" help="Your account and the spaces you own." />
+      {useFrame().sprout.configured ? (
+        <div className="st-mg">
+          <Item
+            href={YOUR_SPROUT.href}
+            tile={
+              <span className="st-ic ys-leaf">
+                <SproutFace state="resting" size={18} />
+              </span>
+            }
+            title={YOUR_SPROUT.label}
+            line={`${YOUR_SPROUT.line}.`}
+          />
+        </div>
+      ) : null}
       <h2 className="st-hsec">Your account</h2>
       <div className="st-mg">
         {ACCOUNT_LINKS.map(([page, label, icon, href]) => (

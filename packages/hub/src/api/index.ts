@@ -74,6 +74,7 @@ import { journalTurnRoutes } from './journal-turns.ts';
 import { prefRoutes } from './prefs.ts';
 import { standingRoutes } from './standing.ts';
 import { stackRoutes } from './stack.ts';
+import { yourSproutRoutes } from './your-sprout.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 import { thingRoutes } from './things.ts';
@@ -100,6 +101,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', prefRoutes(ctx, reg));
   app.route('/', standingRoutes(ctx, reg));
   app.route('/', stackRoutes(ctx, reg));
+  app.route('/', yourSproutRoutes(ctx, reg));
   app.route('/', displayRoutes(ctx, reg));
   app.route('/', paletteRoutes(ctx, reg));
   app.route('/', adminRoutes(ctx, reg));

@@ -27,6 +27,8 @@ export type Entry =
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
+  /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096); `undone` once they took it back. */
+  | (Placed & { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[]; readonly undone?: true })
   /** `quiet`: the hub compacted it while it was quiet, before its cache ran out (VAN-5042 point 8). */
   | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number; readonly quiet?: true })
   /** The card the conversation was opened from, with what it showed (VAN-5039). */
@@ -242,6 +244,10 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: [...c.entries, { kind: 'act', id: e.act, seq: e.seq, at: e.at, turn: e.turn, tool: e.tool, body: e.body }] };
     case 'act.settled':
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'act' && x.id === e.act, (x) => ({ ...(x as EntryOf<'act'>), settled: { at: e.at, outcome: e.outcome, text: e.text } })) };
+    case 'tuned':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'tuned', id: `tuned:${e.version}`, seq: e.seq, at: e.at, turn: e.turn, card: e.card, title: e.title, version: e.version, added: e.added, removed: e.removed }] };
+    case 'tuned.undone':
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tuned' && x.version === e.version, (x) => ({ ...(x as EntryOf<'tuned'>), undone: true })) };
     case 'todos':
       return { ...c, ...at, todos: e.todos };
     case 'turn.things':

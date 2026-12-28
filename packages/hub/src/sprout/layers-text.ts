@@ -17,6 +17,8 @@
  * - `instructions/@me`: what a session of the caller's is told, each part
  *   under the layer it came from. Read only: the person's own layer is
  *   their `sprout.instructions` preference, set on their settings page.
+ * - `instructions/@me/cards`, `instructions/@me/cards/<card>`: the
+ *   caller's Sprout cards (cards/text.ts, VAN-5096).
  *
  * A write takes the layer's text, with or without the header a read gives;
  * `restore: <n>` in the header goes back to version n in one act.
@@ -29,6 +31,8 @@ import { audit } from '../audit.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
+import { cardsThing, writeCards } from '../cards/text.ts';
+import { cardsTold } from '../cards/told.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import type { ChangeResult } from '../text/change.ts';
@@ -55,11 +59,14 @@ export const personaAddress = (name: string): string => `${INSTRUCTIONS}/${PERSO
 export const domainAddress = (name: string): string => `${INSTRUCTIONS}/${DOMAIN}/${name}`;
 
 /** What an address under `instructions` names. */
-type Target = { readonly kind: 'estate' } | { readonly kind: 'mine' } | { readonly kind: 'persona'; readonly name: string } | { readonly kind: 'domain'; readonly name: string } | { readonly kind: 'workspace'; readonly slug: string };
+type Target = { readonly kind: 'estate' } | { readonly kind: 'mine' } | { readonly kind: 'cards'; readonly card: string | undefined } | { readonly kind: 'persona'; readonly name: string } | { readonly kind: 'domain'; readonly name: string } | { readonly kind: 'workspace'; readonly slug: string };
+
+type LayerTarget = Exclude<Target, { kind: 'mine' | 'cards' }>;
 
 function targetOf(rest: string | undefined): Target {
   if (!rest) return { kind: 'estate' };
   if (rest === MINE) return { kind: 'mine' };
+  if (rest === `${MINE}/cards` || rest.startsWith(`${MINE}/cards/`)) return { kind: 'cards', card: rest.slice(`${MINE}/cards/`.length) || undefined };
   if (rest.startsWith(`${PERSONA}/`)) {
     const name = rest.slice(PERSONA.length + 1);
     if (!PERSONA_NAME.test(name)) throw badRequest(`${personaAddress(name)}: a persona's name is lowercase words joined by hyphens, such as engineer`);
@@ -86,7 +93,8 @@ async function teamsOf(ctx: AppContext, p: Principal): Promise<AccessibleWorkspa
 export async function sessionLayers(ctx: AppContext, p: Principal, pick?: string | null): Promise<Layers> {
   const teams = await teamsOf(ctx, p);
   const [{ estate, workspaces }, { persona, fell }, domains, prefs] = await Promise.all([liveLayers(ctx.db, p.orgId, teams.map((w) => w.id)), followedPersona(ctx, p, new Set(teams.map((w) => w.id)), pick ?? null), domainWords(ctx, p), readPrefs(ctx.db, p.userId)]);
-  return { estate, domains: domains.map(({ name, text }) => ({ name, text })), facts: factsText(prefs['person.facts']), ...(persona ? { persona } : {}), ...(fell ? { fell } : {}), workspaces: workspaces.map(({ slug, name, text }) => ({ slug, name, text })) };
+  const cards = await cardsTold(ctx, p, prefs);
+  return { estate, domains: domains.map(({ name, text }) => ({ name, text })), facts: factsText(prefs['person.facts']), ...(cards ? { cards } : {}), ...(persona ? { persona } : {}), ...(fell ? { fell } : {}), workspaces: workspaces.map(({ slug, name, text }) => ({ slug, name, text })) };
 }
 
 const when = (d: Date | null): string => (d ? d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '');
@@ -114,19 +122,19 @@ function personaLine(r: PersonaRow, slugs: ReadonlyMap<string, string>, live: nu
 }
 
 /** The key of the layer a target names; ws is the workspace it names, when it names one. */
-function keyFor(t: Exclude<Target, { kind: 'mine' }>, ws: AccessibleWorkspace | undefined): LayerKey {
+function keyFor(t: LayerTarget, ws: AccessibleWorkspace | undefined): LayerKey {
   if (ws) return workspaceLayer(ws.id);
   return t.kind === 'persona' ? personaLayer(t.name) : t.kind === 'domain' ? domainLayer(t.name) : ESTATE;
 }
 
 /** The address of the layer a target names. */
-function addressFor(t: Exclude<Target, { kind: 'mine' }>, ws: AccessibleWorkspace | undefined): string {
+function addressFor(t: LayerTarget, ws: AccessibleWorkspace | undefined): string {
   if (ws) return instructionsAddress(ws.slug);
   return t.kind === 'persona' ? personaAddress(t.name) : t.kind === 'domain' ? domainAddress(t.name) : INSTRUCTIONS;
 }
 
 /** One layer as text: a header that says its version, its state, and its history, then its live text. */
-async function layerThing(ctx: AppContext, p: Principal, t: Exclude<Target, { kind: 'mine' }>): Promise<{ address: string; version: string; text: string }> {
+async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promise<{ address: string; version: string; text: string }> {
   const ws = t.kind === 'workspace' ? await layerOf(ctx, p, t.slug, 'viewer') : undefined;
   const row = t.kind === 'persona' ? await personaRow(ctx.db, p.orgId, t.name) : undefined;
   if (t.kind === 'persona' && !row) throw notFound(`${personaAddress(t.name)}: no persona ${t.name}; an admin makes it by writing it`);
@@ -188,7 +196,9 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
         : l.layer === 'persona'
           ? `Persona ${l.persona}: set by its admins, at ${personaAddress(l.persona)}`
           : l.layer === 'facts'
-            ? 'Your facts: the person.facts preference on your settings page'
+            ? 'Your facts: the person.facts preference, on the About me card'
+            : l.layer === 'cards'
+            ? 'You: your Sprout cards, at instructions/@me/cards'
             : l.layer === 'domain'
             ? `Domain ${l.domain}: for those who hold its pack, at ${domainAddress(l.domain)}`
             : l.layer === 'workspace'
@@ -201,7 +211,7 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
 
 export async function instructionsThing(ctx: AppContext, p: Principal, rest: string | undefined): Promise<{ address: string; version: string; text: string }> {
   const t = targetOf(rest);
-  return t.kind === 'mine' ? mineThing(ctx, p) : layerThing(ctx, p, t);
+  return t.kind === 'mine' ? mineThing(ctx, p) : t.kind === 'cards' ? cardsThing(ctx, p, t.card) : layerThing(ctx, p, t);
 }
 
 /** What a write gives: its body, the version its header asks to go back to, a persona's state its header sets, and the domains a space's header names (null clears them). */
@@ -272,6 +282,7 @@ async function writeSpaceDomains(ctx: AppContext, p: Principal, ws: AccessibleWo
 /** Saves a new version of a layer, or goes back to an old one; a persona's header also sets whether it is on and its teams. */
 export async function writeInstructions(ctx: AppContext, p: Principal, rest: string | undefined, text: string): Promise<ChangeResult> {
   const t = targetOf(rest);
+  if (t.kind === 'cards') return writeCards(ctx, p, t.card, text);
   if (t.kind === 'mine') throw badRequest(`${instructionsAddress(MINE)} is read only; your own layer is your sprout.instructions preference, which only you set, signed in, on your settings page`);
   const ws = t.kind === 'workspace' ? await layerOf(ctx, p, t.slug, 'author') : undefined;
   if (ws ? !isWorkspaceOwner(p, ws) : !overrides(p)) throw forbidden(ws ? `only ${ws.slug}'s owner or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : t.kind === 'domain' ? "only an admin changes a domain's instructions" : "only an admin changes the estate's instructions");
