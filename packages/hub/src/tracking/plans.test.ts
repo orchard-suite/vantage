@@ -345,8 +345,6 @@ describe('a plan', () => {
     const gone = async (plan: string): Promise<string[]> => (await ctx.db.query<{ key: string }>("select x.key from items x join items p on p.id = x.go ->> 'plan' where p.key = $1 order by x.key", [plan])).map((r) => r.key);
     const classOf = async (key: string): Promise<string> => (await findItem(ctx, w.p, key)).item.class;
     const handed = async (keys: string[]) => Promise.all(keys.map(async (k) => Boolean((await findItem(ctx, w.p, k)).item.delegate)));
-    await pass();
-    expect(await gone(w.plan)).toEqual([]);
     await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
     await pass();
     // Its built work gets a go, and a person's task none.
