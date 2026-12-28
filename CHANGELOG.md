@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.11.3](https://github.com/orchard-suite/vantage/compare/v11.11.2...v11.11.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** end a pulse shipper with its session ([30247fd](https://github.com/orchard-suite/vantage/commit/30247fd2f63660e0d04523d476f78189afe0b28c))
+
 ## [11.11.2](https://github.com/orchard-suite/vantage/compare/v11.11.1...v11.11.2) (2026-12-28)
 
 ### Bug Fixes
