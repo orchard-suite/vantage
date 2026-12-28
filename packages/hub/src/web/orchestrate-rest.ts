@@ -73,8 +73,14 @@ export function tilesIn(rows: readonly WorkRow[]): readonly (WorkTile & { readon
   return [...by.values()].map((t) => ({ ...t, sum: sumUp(t.rows) }));
 }
 
-const newest = (a: WorkRow, b: WorkRow): number => (b.created ?? '').localeCompare(a.created ?? '') || b.key.localeCompare(a.key, 'en', { numeric: true });
-const byRef = (a: WorkRow, b: WorkRow): number => Number(!a.ref) - Number(!b.ref) || (a.ref ?? '').localeCompare(b.ref ?? '', 'en', { numeric: true });
+// One collator for every compare: localeCompare with options makes one each time, which took half a second over tens of thousands of rows.
+const names = new Intl.Collator('en', { numeric: true });
+/** Days are written year first, so they compare as they stand. */
+const newest = (a: WorkRow, b: WorkRow): number => {
+  const [x, y] = [a.created ?? '', b.created ?? ''];
+  return x === y ? names.compare(b.key, a.key) : x < y ? 1 : -1;
+};
+const byRef = (a: WorkRow, b: WorkRow): number => Number(!a.ref) - Number(!b.ref) || names.compare(a.ref ?? '', b.ref ?? '');
 
 /** The rows a page over much open work opens with, and the rest of them as counts. */
 export function restOf(rows: readonly WorkRow[], at: Narrow & { readonly list: boolean }, keys: ReadonlySet<string> | undefined, today: string, stamp: string): { readonly rows: readonly WorkRow[]; readonly rest: NonNullable<OrchestrateWork['rest']> } {
