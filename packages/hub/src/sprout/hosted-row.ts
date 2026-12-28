@@ -31,13 +31,15 @@ export interface Hosted {
   turn: string | null; held: string | null;
   /** Its session is new to it: the next message it is handed carries what was said before (hosted-recall.ts). */
   recall: boolean;
+  /** Its host keeps it in its person's view for the hub, which has yet to say it is through with it (put-away.ts). */
+  in_view: boolean;
 }
 
 /** The conversation's place on its host, held until the transaction ends. Nothing when it runs in the hub, or is gone. */
 export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.model, c.effort, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.model, c.effort, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, h.in_view, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id, cap],
@@ -45,16 +47,17 @@ export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | un
 }
 
 /** Changes the conversation's row, and the copy the step holds. */
-export async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'recall'>>): Promise<void> {
+export async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'recall' | 'in_view'>>): Promise<void> {
   const keys = Object.keys(change) as (keyof typeof change)[];
   if (keys.length === 0) return;
   Object.assign(at, change);
   await tx.query(`update sprout_hosted set ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} where conversation_id = $1`, [at.id, ...keys.map((k) => change[k])]);
 }
 
-/** Puts a command on its way to the conversation's host, with only what the host named it can do. */
+/** Puts a command on its way to the conversation's host, with only what the host named it can do. A send its host holds, and the hub's word that it is through, say whether the host keeps the conversation in view. */
 export async function put(tx: Db, at: Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host'>, order: Order): Promise<void> {
   const fit = fitTo(order, await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host));
   await tx.query('insert into sprout_host_commands (org_id, user_id, machine, conversation_id, command) values ($1, $2, $3, $4, $5)', [at.org_id, at.user_id, at.host, at.id, JSON.stringify(fit)]);
+  if (fit.do === 'settle' || (fit.do === 'send' && fit.hold)) await tx.query('update sprout_hosted set in_view = $2 where conversation_id = $1', [at.id, fit.do === 'send']);
   await tx.notify(hostLine(lineOf(at)), at.id);
 }
