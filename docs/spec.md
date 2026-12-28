@@ -7251,8 +7251,9 @@ Required additions, in order:
 - Eval cases per skill under `evals/`, each against a real hub of its
   own, in memory, seeded by the case. They judge the plugin agents load and never hold a landing (VAN-5047). After
   a landing, an eval run judges only the cases the change touches. Agents
-  load the branch `evaluated`: a pass moves it to the newest release whose
-  plugin inputs passed, and a case of the plugin that stays low holds it
+  load the branch `evaluated`: it moves to the newest release whose
+  plugin inputs passed and whose every test passed, after a run and each
+  hour, so a release that changes no plugin input waits for no run, and a case of the plugin that stays low holds it
   and files one work item. A case of the hub's own (the cold reader's,
   Sprout's) holds nothing agents load, and files an item of its own. Each run keeps its cases, scores, time, and cost. The
   program evals (VAN-0003) each carry a call budget.
