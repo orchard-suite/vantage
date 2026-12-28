@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.9.1](https://github.com/orchard-suite/vantage/compare/v11.9.0...v11.9.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** order a long work list in a blink ([386ca2c](https://github.com/orchard-suite/vantage/commit/386ca2c4c21efde19b906160a41cb5ea542c8cd3))
+* **vantage:** open the work tab from kept counts ([2fb3f47](https://github.com/orchard-suite/vantage/commit/2fb3f474aa011b21c31c042821479f931ea71f58))
+* **vantage:** read words only for rows a page sends ([6b98cba](https://github.com/orchard-suite/vantage/commit/6b98cba4ddea57ed15f6c42888d64f027c2b310d))
+* **vantage:** ask for a tab's facts in one trip ([573c971](https://github.com/orchard-suite/vantage/commit/573c97172e2ae9946383dfdbb5c74b4b12dd01c6))
+
 ## [11.9.0](https://github.com/orchard-suite/vantage/compare/v11.8.1...v11.9.0) (2026-12-28)
 
 ### Features
