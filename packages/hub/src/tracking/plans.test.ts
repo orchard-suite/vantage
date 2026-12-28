@@ -225,10 +225,10 @@ describe('a plan', () => {
     const first = await view();
     expect([first.views.map((x) => [x.name, x.n, x.says]), first.batch!.rows.map((r) => r.key), first.batch!.total]).toEqual([[['Old cache work', 2, 'Next 2 of 3, oldest first']], built.slice(0, 2), 3]);
     for (const k of built.slice(0, 2)) await put(ctx, w.p, { item: k, plan: w.plan }, `vp-${k}`);
-    expect((await view()).batch!.rows.map((r) => r.key)).toEqual(built.slice(2));
     // Saved again by a caller that says nothing of Plans, it stays there.
     await save({ name: 'Old cache work', query: 'cache kind: BW sort: -created limit: 2' });
-    expect((await view()).views.length).toBe(1);
+    const then = await view();
+    expect([then.batch!.rows.map((r) => r.key), then.views.length]).toEqual([built.slice(2), 1]);
   });
 
   test('a refresh files the missing root cause in the plan with what waits on it, and leaves as it is an item that started since the read', async () => {
@@ -349,7 +349,6 @@ describe('a plan', () => {
     expect(await gone(w.plan)).toEqual([]);
     await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
     await pass();
-    await pass();
     // Its built work gets a go, and a person's task none.
     expect(await gone(w.plan)).toEqual([a, b].sort());
     // Built work starts, at once, in the plan's order; a person's task waits for them.
@@ -370,7 +369,6 @@ describe('a plan', () => {
     const next = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Sprint 2' }, 'plan-2')).key;
     await move(ctx, w.p, w.one, { to: 'done' }, 'done-one');
     await put(ctx, w.p, { item: c, plan: next }, 'c-leaves');
-    await pass();
     await pass();
     expect([await classOf(w.plan), await gone(w.plan)]).toEqual(['done', [a, b].sort()]);
     expect([await w.inPlan(w.plan), await w.inPlan(next)]).toEqual([[b, w.one, a], [c]]);
@@ -454,7 +452,6 @@ describe('a plan', () => {
     await put(ctx, w.p, { item: waits, plan: w.plan }, 'in-waits');
     await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
     const pass = () => goPass(ctx, w.p.orgId);
-    await pass();
     await pass();
     const started = async (): Promise<string[]> => {
       const ids = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from items x join items p on p.id = x.plan_id join item_events e on e.item_id = x.id where p.key = $1 and e.type = 'told' and e.data ? 'started'", [w.plan])).flatMap((r) => r.started);
