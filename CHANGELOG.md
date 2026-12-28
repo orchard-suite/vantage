@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.10](https://github.com/orchard-suite/vantage/compare/v11.1.9...v11.1.10) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep host commands from file searches ([ad59bca](https://github.com/orchard-suite/vantage/commit/ad59bca3aed9177e1d1e009b752ff630ef68e645))
+* **vantage:** list opus 5.6 and sonnet 5.6 by name ([42d7f83](https://github.com/orchard-suite/vantage/commit/42d7f83e1941aea9a276fc70b20da8ca453971a6))
+
 ## [11.1.9](https://github.com/orchard-suite/vantage/compare/v11.1.8...v11.1.9) (2026-12-28)
 
 ### Bug Fixes
