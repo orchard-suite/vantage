@@ -82,8 +82,9 @@ export interface PlanLine {
   readonly items: number;
   readonly shipped: number;
   readonly open: number;
-  /** While it runs: builders at it, and what of it waits on the reader. */
+  /** While it runs: what is started in it, how much of that a builder is at now, and what of it waits on the reader. */
   readonly building: number;
+  readonly working: number;
   readonly you: number;
   /** One line under its name. */
   readonly says?: string;
@@ -98,29 +99,45 @@ export interface PlanLine {
 /** What Plans opens on when the address names nothing: the first plan that runs, else the first ready one, else who is at work. */
 export const firstPlan = (plans: readonly PlanLine[]): string => (plans.find((x) => x.group === 'running') ?? plans.find((x) => x.group === 'ready'))?.key ?? NOW;
 
-/** A piece of started work: one a builder is at, or a walk-in that waits. */
+/** A piece of started work: one a builder is at, one that needs the reader, or one that waits. */
 export interface AtWorkRow {
   readonly key: string;
   readonly title: string;
   readonly href: string;
   /** Who started it. */
   readonly by?: string;
-  /** How long its builder has been at it, what it starts after, or whose move it is. */
+  /** How long its builder has been at it, since when its question waits, what it starts after, or whose move it is. */
   readonly says: string;
   /** It starts by itself once other work ends. */
   readonly next?: true;
-  /** No builder is at it now, so it takes no place under the limit. */
-  readonly waits?: true;
+  /** The question that stops it, in its own few words: the reader answers it on the item's page. */
+  readonly asks?: string;
+  /** The running plan it is in. */
+  readonly plan?: string;
   readonly type?: string;
   readonly size?: string;
 }
 
-/** The builders at work, by the plan that started them; last, the walk-ins: open work a person started outside a running plan. */
+/** Builders at work, by the plan their work is in; last, the walk-ins, which a person started outside a plan. */
 export interface AtWorkGroup {
   readonly plan?: { readonly key: string; readonly title: string };
   readonly rows: readonly AtWorkRow[];
-  /** How many more started items wait than the rows hold. */
+}
+
+/** Started work no builder is at, so none of it takes a place under the limit. */
+export interface Stopped {
+  readonly rows: readonly AtWorkRow[];
+  /** How many more there are than the rows hold. */
   readonly more?: number;
+}
+
+/** At work now: only builders at work are in `at`, so its rows and the free places add up to the limit. */
+export interface AtWorkNow {
+  readonly at: readonly AtWorkGroup[];
+  /** What stops until the reader acts, in a plan or not. */
+  readonly you: Stopped;
+  /** The rest: walk-ins as rows, and a running plan's as a count, since its own page holds them. */
+  readonly waiting: Stopped & { readonly plans: readonly { readonly key: string; readonly title: string; readonly n: number }[] };
 }
 
 /** A view its person saved. */
@@ -197,7 +214,7 @@ export interface OrchestratePage extends PageAt {
   /** The fold each place sits right under, by place id. */
   readonly foldOf: Readonly<Record<string, string>>;
   /** Builders at work in the house, and the most it lets run at once. */
-  readonly house: { readonly at: number; readonly of?: number };
+  readonly house: { readonly at: number; readonly of?: number; /** Started work that stops until the reader acts; read for the Plans tab. */ readonly you?: number };
   readonly plans: readonly PlanLine[];
   /** The views a plan is made from: the reader's own, then the hub's for each program that has such work. Read on Plans alone. */
   readonly views: readonly PlanView[];
@@ -206,7 +223,7 @@ export interface OrchestratePage extends PageAt {
   /** The plan in view. */
   readonly plan?: PlanPageModel;
   /** Every builder at work, where that is in view. */
-  readonly now?: readonly AtWorkGroup[];
+  readonly now?: AtWorkNow;
   /** The open work: on Work and Map, and never read for Plans. */
   readonly work?: OrchestrateWork;
   readonly saved: readonly SavedView[];
