@@ -123,7 +123,7 @@ sprout:
     # Steps one turn may take: a step is one answer of the model, with the tools it calls.
     steps: 40
     # What one turn may cost, in US dollars.
-    usd: 2
+    usd: 5
 
 worker:
   # Two, so renders and source runs go on through an upgrade or a lost node.

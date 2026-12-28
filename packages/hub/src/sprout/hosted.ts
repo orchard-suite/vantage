@@ -32,6 +32,7 @@ import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
 import { sessionStart } from './rewind.ts';
+import { goesOn } from './resume.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
 import { keep, lock, put, type Hosted } from './hosted-row.ts';
@@ -166,10 +167,11 @@ async function steer(o: Sending, at: Hosted, turn: string): Promise<void> {
   const { tx } = o;
   if (at.state !== 'open' || at.held !== null || !(await steers(tx, at))) return;
   const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
-  if (!next || next.scheduled || next.fresh || next.background || next.steered !== null || (await awayTurn(tx, at.id, turn))) return;
+  if (!next || next.scheduled || next.fresh || next.resumes || next.background || next.steered !== null || (await awayTurn(tx, at.id, turn))) return;
+  const from = await goesOn(tx, at.id, next);
   await tx.query("update sprout_queue set state = 'taken', turn = $2, steered = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [{ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}) }]);
-  await put(tx, at, { do: 'steer', conversation: at.id, turn, message: next.id, words: (await handedTo(o, at, next)).words });
+  await put(tx, at, { do: 'steer', conversation: at.id, turn, message: next.id, words: (await handedTo(o, at, { ...next, resumes: from })).words });
 }
 
 /** A steer the agent never read waits again, for the next turn. */
@@ -212,13 +214,15 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     if (opened === 'start') await keep(tx, at, { recall: true });
   }
   const turn = `trn_${randomId()}`;
+  // Told to keep going, it goes on with the turn a limit cut short; read before the message is said, which ends that wait.
+  const from = await goesOn(tx, at.id, next);
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
     ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}), ...(next.background ? { background: next.background } : {}) }]),
     ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(quotesToPlainText(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
     { kind: 'state', state: 'working' },
   ]);
-  await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, ...(await handedTo(o, at, next)) });
+  await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, ...(await handedTo(o, at, { ...next, resumes: from })) });
 }
 
 /** The host will not run the conversation: the message that waited is shown with why, and its turn ends failed. */
@@ -455,7 +459,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
             ended.push(end);
             // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
             bodies.push(
-              { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
+              { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
               { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' },
             );
           }

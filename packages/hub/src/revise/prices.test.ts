@@ -69,7 +69,7 @@ describe("a deployment's prices", () => {
     const c = loadConfig(base);
     expect(c.AI_DAILY_USD).toBe(5);
     expect(c.SPROUT_TURN_STEPS).toBe(40);
-    expect(c.SPROUT_TURN_USD).toBe(2);
+    expect(c.SPROUT_TURN_USD).toBe(5);
   });
 
   test('a hub that still sets its daily limit in tokens refuses to start, and says what to set', () => {
