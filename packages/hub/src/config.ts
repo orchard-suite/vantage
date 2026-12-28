@@ -236,10 +236,10 @@ export const ConfigSchema = z
     SPROUT_TURN_STEPS: int(1, 40),
     /** What one Sprout turn may cost, in US dollars. A turn also never spends more than its person, or the organization, has left. */
     SPROUT_TURN_USD: money(5),
-    /** The most a turn sent to the background may cost, in US dollars: its card offers no more (ORC-0071 point 6). It still never spends more than its person, or the organization, has left. */
-    SPROUT_BACKGROUND_USD: money(20),
-    /** The most steps a turn sent to the background may take: its card offers no more. */
-    SPROUT_BACKGROUND_STEPS: int(1, 400),
+    /** What a turn that turns out to be a big job may cost, in US dollars (ORC-0063 point 6): one that nears its cap and still gets somewhere moves to this by itself. It still never spends more than its person, or the organization, has left. */
+    SPROUT_BIG_JOB_USD: money(20),
+    /** Steps a turn that turns out to be a big job may take. */
+    SPROUT_BIG_JOB_STEPS: int(1, 400),
     /** Conversations one person holds open on the shared host at once (ORC-0077 point 15): their next waits, and says so, until one goes quiet. A quiet one holds no sandbox and does not count, and a job's does not either. */
     SPROUT_HOSTED_PER_PERSON: int(1, 5),
     /** The personal template that reaches a person's file store at the runtime's gate, by its name there: its `read` and `save` tools carry a file's bytes, so `files/<id>` reads a Word, Excel, or PowerPoint file as text and writes a Word or Excel one (VAN-5028). */

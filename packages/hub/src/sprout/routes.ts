@@ -91,7 +91,7 @@ const SendText = z.string().transform(trimMessageText).pipe(z.string().max(MESSA
 
 export const SendSchema = z.discriminatedUnion('type', [
   z
-    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional(), points: Points.optional(), background: z.object({ usd: z.number().positive(), steps: z.number().int().positive() }).optional() })
+    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional(), points: Points.optional() })
     .refine((s) => s.text.length > 0 || (s.attachments?.length ?? 0) > 0 || s.points !== undefined, { message: 'a message needs words, a file, or a thing it points at', path: ['text'] }),
   z.object({ type: z.literal('comments'), page: z.string().min(1).max(2000).regex(/^\/(?!\/)/), note: z.string().max(NOTE_MAX_LENGTH).optional(), zone: z.string().max(64).optional() }).strict(),
   z.object({ type: z.literal('stop') }),
@@ -118,7 +118,7 @@ const NewSchema = z
 const PICKS: ReadonlySet<Send['type']> = new Set(['model', 'effort', 'persona']);
 /** The ability a send asks of its conversation's place, if any (abilities.ts). */
 function needs(s: Send): Ability | undefined {
-  if (s.type === 'send') return s.attachments?.length ? 'files' : s.background ? 'background' : undefined;
+  if (s.type === 'send') return s.attachments?.length ? 'files' : undefined;
   if (s.type === 'rewind' || s.type === 'resume') return 'rewind';
   return s.type === 'model' || s.type === 'effort' || s.type === 'persona' ? s.type : undefined;
 }
@@ -184,8 +184,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       if (err instanceof HttpError) return err;
       throw err;
     });
-    const caps = await hubPolicy(ctx, o.orgId);
-    return c.json({ hosts: await hostsOf(ctx.db, o), background: { usd: caps.SPROUT_BACKGROUND_USD, steps: caps.SPROUT_BACKGROUND_STEPS }, ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
@@ -382,7 +381,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     if (!sends.allow(p.userId)) throw new HttpError(429, 'too many messages; wait a moment');
     const s = await body(c, SendSchema);
     // An admin of the item's space steers a run in words, and may stop it; the rest of it is its person's.
-    if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.points && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
+    if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.points && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     // A pick is made before the first message and kept: the chat began on it.
     if (PICKS.has(s.type) && row.sent_at !== null) throw new HttpError(409, PICKED_AT_START);
     // A place does what it named it can do, and the person is told when it cannot.
@@ -404,11 +403,9 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     }
     switch (s.type) {
       case 'send': {
-        const caps = await hubPolicy(ctx, o.orgId);
-        if (s.background && (s.background.usd > caps.SPROUT_BACKGROUND_USD || s.background.steps > caps.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(caps.SPROUT_BACKGROUND_USD)} and take up to ${caps.SPROUT_BACKGROUND_STEPS} steps`);
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, admin ? fromAdmin(await personOf(ctx.db, p.userId), s.text) : s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, points: s.points, background: s.background });
+        const id = await enqueue(ctx.db, row.id, admin ? fromAdmin(await personOf(ctx.db, p.userId), s.text) : s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, points: s.points });
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await chats.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);

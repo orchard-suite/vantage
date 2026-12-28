@@ -1,6 +1,5 @@
 /** Where a person's new chat may run: their own machines, or the shared host with a template they hold (ORC-0077). Vantage runs none itself. */
 import type { Ability } from './abilities.ts';
-import type { Background } from './contract.ts';
 
 /** The machines a person named as hosts of their own conversations (ORC-0077). */
 export const SPROUT_HOSTS_API = '/api/sprout/hosts';
@@ -38,6 +37,4 @@ export interface SproutHosts {
   readonly says?: string;
   /** What a conversation on the shared host can do, where the hub runs one (abilities.ts). */
   readonly shared?: { readonly can: readonly Ability[] };
-  /** The most a turn sent to the background may take, which its card offers up to. */
-  readonly background?: Background;
 }

@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
 import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
@@ -19,7 +19,7 @@ interface Placed {
 /** One row of the conversation, in the order it happened. */
 export type Entry =
   /** `news`: what the hub woke the conversation with, one line each. `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true; readonly news?: readonly NewsLine[]; readonly background?: Background })
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true; readonly news?: readonly NewsLine[] })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   /** `live`: what the runtime's gate told of a slow call that shows on a live card (ORC-0085). */
@@ -61,8 +61,8 @@ export interface Turn {
   readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
   /** What the turn rested on and named, once the hub kept it (turn.things). */
   readonly things?: TurnThings;
-  /** Its person sent it to the background, on this budget: it ran with them away. */
-  readonly background?: Background;
+  /** It turned out to be a big job and moved to a bigger budget of `usd`; `costUsd` is what it had spent by then. */
+  readonly grew?: { readonly usd: number; readonly costUsd?: number };
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -196,7 +196,7 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       const back = !e.fresh && !e.resumes && c.session !== null;
       // A wake from before its message carried its lines is read back from its words.
       const news = e.hub ? (e.news ?? newsOfWords(e.text)) : undefined;
-      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}), ...(news ? { news } : {}), ...(e.background ? { background: e.background } : {}) }] };
+      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}), ...(news ? { news } : {}) }] };
     }
     case 'queued':
       // What the hub sends on its own waits unseen: the person never wrote it.
@@ -213,10 +213,7 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     case 'queue.waiting':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, waits: e.why })) };
     case 'turn.started': {
-      // A turn begins on the message sent since the turn before it: one sent to the background makes the turn one.
-      const sent = c.entries.findLast((x) => x.kind === 'message');
-      const away = sent?.kind === 'message' && sent.background && sent.seq > (c.turns.at(-1)?.seq ?? 0) ? sent.background : undefined;
-      return { ...c, ...at, turns: [...c.turns, { id: e.turn, seq: e.seq, model: e.model, startedAt: e.at, ...(away ? { background: away } : {}) }] };
+      return { ...c, ...at, turns: [...c.turns, { id: e.turn, seq: e.seq, model: e.model, startedAt: e.at }] };
     }
     case 'text':
     case 'thinking':
@@ -267,6 +264,8 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     case 'forked':
       // The copy's turns ran in the session it came from: none of them is gone back to, or forked again, here.
       return { ...c, ...at, session: null, turns: pointless(c.turns), entries: [...c.entries.map(closed), { kind: 'forked', id: `forked:${e.seq}`, seq: e.seq, at: e.at, from: e.from, title: e.title }] };
+    case 'turn.grew':
+      return { ...c, ...at, turns: c.turns.map((t) => (t.id === e.turn ? { ...t, grew: { usd: e.usd, ...(e.costUsd !== undefined ? { costUsd: e.costUsd } : {}) } } : t)) };
     case 'resume.set':
     case 'resume.dropped':
       return { ...c, ...at };

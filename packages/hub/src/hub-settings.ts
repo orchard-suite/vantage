@@ -23,7 +23,7 @@ const KEY = 'hub';
 /** The settings the Hub settings room sets. */
 export const HUB_KEYS = ['CONNECTOR_APPROVAL', 'PUBLICATION_APPROVAL', 'RETENTION_VERSIONS', 'PURGE_GRACE_DAYS', 'LISTENERS'] as const;
 /** What a Sprout turn may spend, which Sprout's settings set (VAN-2034 point 7). */
-export const TURN_KEYS = ['SPROUT_TURN_USD', 'SPROUT_TURN_STEPS', 'SPROUT_BACKGROUND_USD', 'SPROUT_BACKGROUND_STEPS'] as const;
+export const TURN_KEYS = ['SPROUT_TURN_USD', 'SPROUT_TURN_STEPS', 'SPROUT_BIG_JOB_USD', 'SPROUT_BIG_JOB_STEPS'] as const;
 /** The deployment settings the hub now holds, by their deployment names. */
 export const POLICY_KEYS = [...HUB_KEYS, ...TURN_KEYS] as const;
 export type PolicyKey = (typeof POLICY_KEYS)[number];
@@ -63,8 +63,8 @@ export const TurnCapsSchema = z
   .object({
     turn_usd: usd.describe('What one Sprout turn may cost, in US dollars'),
     turn_steps: z.number().int().min(1).max(200).describe('Steps one Sprout turn may take'),
-    background_usd: usd.describe('The most a turn sent to the background may cost'),
-    background_steps: z.number().int().min(1).max(2000).describe('The most steps a turn sent to the background may take'),
+    big_job_usd: usd.describe('What a turn that turns out to be a big job may cost: one that nears its cap and still gets somewhere moves to this by itself'),
+    big_job_steps: z.number().int().min(1).max(2000).describe('Steps a turn that turns out to be a big job may take'),
   })
   .strict();
 
@@ -95,7 +95,7 @@ export function settingsOf(p: HubPolicy): HubSettings {
 }
 
 /** A turn's caps, as Sprout's settings read them. */
-export const turnCapsOf = (p: HubPolicy): TurnCaps => ({ turn_usd: p.SPROUT_TURN_USD, turn_steps: p.SPROUT_TURN_STEPS, background_usd: p.SPROUT_BACKGROUND_USD, background_steps: p.SPROUT_BACKGROUND_STEPS });
+export const turnCapsOf = (p: HubPolicy): TurnCaps => ({ turn_usd: p.SPROUT_TURN_USD, turn_steps: p.SPROUT_TURN_STEPS, big_job_usd: p.SPROUT_BIG_JOB_USD, big_job_steps: p.SPROUT_BIG_JOB_STEPS });
 
 /** The part of the policy the hub's settings make. */
 export function policyOf(s: HubSettings): Pick<HubPolicy, HubKey> {
@@ -109,7 +109,7 @@ export function policyOf(s: HubSettings): Pick<HubPolicy, HubKey> {
 }
 
 /** The part of the policy a turn's caps make. */
-const turnPolicyOf = (t: TurnCaps): Pick<HubPolicy, TurnKey> => ({ SPROUT_TURN_USD: t.turn_usd, SPROUT_TURN_STEPS: t.turn_steps, SPROUT_BACKGROUND_USD: t.background_usd, SPROUT_BACKGROUND_STEPS: t.background_steps });
+const turnPolicyOf = (t: TurnCaps): Pick<HubPolicy, TurnKey> => ({ SPROUT_TURN_USD: t.turn_usd, SPROUT_TURN_STEPS: t.turn_steps, SPROUT_BIG_JOB_USD: t.big_job_usd, SPROUT_BIG_JOB_STEPS: t.big_job_steps });
 
 /** The keys a deployment sets that the hub follows, because nothing here changed them. */
 export async function followsDeployment(db: Db, orgId: string): Promise<readonly PolicyKey[]> {

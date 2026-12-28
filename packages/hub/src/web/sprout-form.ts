@@ -20,7 +20,7 @@ export interface SproutForm {
   readonly deskRead: { readonly on: boolean; readonly usdMax: number };
   readonly limits: { readonly daily: number | null; readonly monthly: number | null; readonly org: number | null };
   /** What one turn may spend (VAN-2034 point 7). */
-  readonly turns: { readonly usd: number; readonly steps: number; readonly backgroundUsd: number; readonly backgroundSteps: number };
+  readonly turns: { readonly usd: number; readonly steps: number; readonly bigJobUsd: number; readonly bigJobSteps: number };
   readonly keepDays: number | null;
   readonly persona: string;
   readonly personas: readonly string[];
@@ -39,7 +39,7 @@ export function sproutForm(t: { readonly version: string; readonly text: string 
     web: { on: s.web.on, allow: s.web.allow, block: s.web.block, ...(c.refused ? { refused: c.refused } : {}) },
     deskRead: { on: s.desk_read.on, usdMax: s.desk_read.usd_max },
     limits: { daily: s.limits?.daily_usd ?? null, monthly: s.limits?.monthly_usd ?? null, org: s.limits?.org_monthly_usd ?? null },
-    turns: { usd: s.turns?.turn_usd ?? 0, steps: s.turns?.turn_steps ?? 0, backgroundUsd: s.turns?.background_usd ?? 0, backgroundSteps: s.turns?.background_steps ?? 0 },
+    turns: { usd: s.turns?.turn_usd ?? 0, steps: s.turns?.turn_steps ?? 0, bigJobUsd: s.turns?.big_job_usd ?? 0, bigJobSteps: s.turns?.big_job_steps ?? 0 },
     keepDays: s.keep_days ?? null,
     persona: s.persona,
     personas: c.personas,

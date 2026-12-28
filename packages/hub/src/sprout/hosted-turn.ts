@@ -12,7 +12,7 @@ import { maybe, type Db } from '../db/db.ts';
 import type { HostEvent } from '@vantage/host/contract';
 import { hubPolicy } from '../hub-settings.ts';
 import { allowance, left, resetsAt } from '../revise/limits.ts';
-import type { Background, TurnLimit } from './contract.ts';
+import type { TurnLimit } from './contract.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { ToolTally } from './tool-tally.ts';
 import { keepTurnThings } from './turn-things.ts';
@@ -53,11 +53,13 @@ async function tally(tx: Db, conversationId: string, turn: string): Promise<Tool
   return t;
 }
 
-/** The limit that cut the turn: a cost limit is its person's allowance where they had less of it left than a turn may cost. */
-async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly org_id: string; readonly user_id: string }, e: Ended, card: Background | null | undefined): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
+/** The limit that cut the turn: a cost limit is its person's allowance where they had less of it left than the turn may cost, which is a big job's cap once it grew. */
+async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, e: Ended): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
   if (e.limit !== 'cost') return e.limit ? { limit: e.limit } : {};
   const spent = await allowance(tx, ctx.config, at.org_id, at.user_id);
-  const most = card?.usd ?? (await hubPolicy({ db: tx, config: ctx.config }, at.org_id)).SPROUT_TURN_USD;
+  const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
+  const grew = await maybe(tx, "select 1 as grew from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.grew' and body->>'turn' = $2 limit 1", [at.id, e.turn]);
+  const most = grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
   // This turn's own cost is not in what they spent yet, so what they have left now is what it was let to spend.
   if (left(spent) >= most) return { limit: 'cost' };
   const resets = resetsAt(spent);
@@ -66,13 +68,13 @@ async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly o
 
 /** Keeps the turn's use in the host's transaction, and answers what is kept after it, with the limit that cut it. `shared` is a turn on the shared host. */
 export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, e: Ended, shared: boolean): Promise<HostedEnd> {
-  const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null; background: Background | null }>(
+  const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null }>(
     tx,
-    `select q.id, q.resumes, q.background, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
+    `select q.id, q.resumes, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
        from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.steered is null`,
     [at.id, e.turn],
   );
-  const cut = await limitOf(ctx, tx, at, e, sent?.background);
+  const cut = await limitOf(ctx, tx, at, e);
   const { limit } = cut;
   const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent ? { message: sent.id } : {}), ...cut };
   if (!shared) return base;

@@ -2,8 +2,8 @@
  * What the conversation shows for an event its host sent, where showing it
  * changes nothing of where the conversation stands on its host: what the
  * agent's tools did, its list of things to do, the tasks it set going, the
- * context it compacted, the suggestion for what to say next, and the
- * limits of the credential it spends. Each is written as the event
+ * context it compacted, the suggestion for what to say next, the limits
+ * of the credential it spends, and a turn that went on with a bigger budget. Each is written as the event
  * Sprout's chat has always drawn it from.
  *
  * A picture a tool handed the agent comes by its path at the hub, where
@@ -16,9 +16,9 @@ import { servedAs } from './attachments.ts';
 import type { EventBody, MadeThing } from './contract.ts';
 import { sharedFilePath } from './hosted-words.ts';
 
-export type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' }>;
+export type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' | 'turn.grew' }>;
 
-const SHOWS: ReadonlySet<string> = new Set<Shows['kind']>(['tool.started', 'tool.ended', 'todos', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits']);
+const SHOWS: ReadonlySet<string> = new Set<Shows['kind']>(['tool.started', 'tool.ended', 'todos', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits', 'turn.grew']);
 
 /** Whether the conversation only shows the event. */
 export const onlyShows = (e: HostEvent): e is Shows => SHOWS.has(e.kind);
@@ -53,6 +53,8 @@ export function bodyOf(conversationId: string, e: Shows, made: readonly MadeThin
       return { kind: 'task.ended', task: e.task, status: e.status, summary: e.summary };
     case 'compacted':
       return { kind: 'compacted', trigger: e.trigger, before: e.before, ...(e.after !== undefined ? { after: e.after } : {}) };
+    case 'turn.grew':
+      return { kind: 'turn.grew', turn: e.turn, usd: e.usd, steps: e.steps, ...(e.costUsd !== undefined ? { costUsd: e.costUsd } : {}) };
     case 'limits':
       return { kind: 'limits', status: e.status, ...(e.window !== undefined ? { window: e.window } : {}), ...(e.used !== undefined ? { used: e.used } : {}), ...(e.resetsAt !== undefined ? { resetsAt: e.resetsAt } : {}) };
   }
