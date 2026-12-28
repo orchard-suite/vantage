@@ -37,7 +37,7 @@ export const JUDGED: readonly Judgment[] = [
   { sha: '7d506d4d', sort: 'not-ours', why: 'Already in our side chat' },
   { sha: '6bf0941c', sort: 'fix', why: 'Our minimap takes a blank later reply over the turn\'s real one', work: 'VANW-888' },
   { sha: 'dc31290b', sort: 'fix', why: 'Escape throws away a quote\'s comment without asking', work: 'VANW-888' },
-  { sha: 'da1696bc', sort: 'not-ours', why: 'Our Markdown shows raw HTML as text, so no block opens mid-line' },
+  { sha: 'da1696bc', sort: 'fix', why: 'An answer draws HTML now, so a block opened mid-line must stay whole while it streams; ported' },
   { sha: '2d9f43eb', sort: 'not-ours', why: 'File links, which Sprout does not have' },
   { sha: '10e01ce3', sort: 'not-ours', why: 'Diff comments, which Sprout does not have' },
   { sha: '378973a2', sort: 'not-ours', why: 'An answer to Sprout\'s question takes no pictures' },

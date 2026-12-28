@@ -20,14 +20,26 @@ beforeAll(() => {
 
 describe('an answer as formatted text', () => {
 
-  test('shows HTML written in an answer as its text, and never loads a picture from another site', () => {
+  test('never loads a picture from another site, written as HTML or as Markdown', () => {
     const { container } = render(<ChatMarkdown text={'<img src="https://example.com/x.png" onerror="alert(1)">\n\n![A chart](https://example.com/chart.png)'} />);
     const root = rootOf(container);
     expect(root.querySelector('img')).toBeNull();
-    expect(root.textContent).toContain('<img src="https://example.com/x.png" onerror="alert(1)">');
+    expect(root.querySelector('a[href="https://example.com/x.png"]')).toBeTruthy();
+    expect(root.innerHTML).not.toContain('onerror');
     const picture = root.querySelector('a[href="https://example.com/chart.png"]')!;
     expect(picture.textContent).toBe('A chart');
     expect(picture.getAttribute('data-markdown-copy')).toBe('![A chart](https://example.com/chart.png)');
+  });
+
+  test('a section written as details starts shut and opens on a press, with its Markdown drawn', () => {
+    const { container } = render(<ChatMarkdown text={'<details><summary><b>Discard 13 more</b> (needs your yes)</summary>\n\n- [SW-12](/w/shop/work/SW-12): done\n\n</details>\n\n<details open><summary>Move 15</summary>\n\nShown\n\n</details>'} />);
+    expect(rootOf(container).textContent).not.toMatch(/<\/?(?:details|summary|b)>/);
+    const fold = page().getByRole('button', { name: 'Discard 13 more (needs your yes)' });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(page().queryByRole('link', { name: 'SW-12' })).toBeNull();
+    expect(page().getByText('Shown')).toBeTruthy();
+    fireEvent.click(fold);
+    expect(page().getByRole('link', { name: 'SW-12' }).getAttribute('href')).toBe('/w/shop/work/SW-12');
   });
 
   test('a web link opens outside, a hub page moves in place, and a script is only words', () => {

@@ -4,7 +4,7 @@
  * kept, so a block that is finished is never read again while the rest
  * streams in: only the last block changes. Most of an answer is plain HTML
  * the browser builds on its own; a link, a code block, a table, a picture,
- * a formula, and an alert are the parts React draws, because each one does
+ * a formula, an alert, and a section that folds are the parts React draws, because each one does
  * something.
  * A fence of Markdown can show its source or how that source reads.
  * A copy of a selection puts its Markdown on the clipboard.
@@ -19,6 +19,7 @@ import { CodeIcon, ErrorIcon, EyeIcon, FlagIcon, InfoIcon, LightbulbIcon, Warnin
 import { RenderErrorBoundary } from '../ui/render-error-boundary.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { chatMarkdownClipboardPayload } from './clipboard.ts';
+import { MarkdownDetails } from './details.tsx';
 import { extractCodeBlock, extractFenceLanguage, extractFenceTitle, extractPreCodeMeta } from './code-block.logic.ts';
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from './code-block.tsx';
 import { MarkdownConversationLink } from './conversation-link.tsx';
@@ -83,6 +84,8 @@ function orderedListGutterStyle(itemValues: ReadonlyArray<unknown>, start: unkno
   if (markerWidth <= 1) return undefined;
   return { '--list-gutter': `${markerWidth + 2}ch` };
 }
+
+const listItemValues = (list: HastElement | undefined): unknown[] => (list?.children ?? []).flatMap((child) => (child.type === 'element' && child.tagName === 'li' ? [child.properties.value] : []));
 
 // Relative addresses, and absolute ones with a protocol a click may follow. A picture may also carry itself in its address.
 const SAFE_PROTOCOL = /^(?:https?|ircs?|mailto|xmpp)$/i;
@@ -168,6 +171,24 @@ function MarkdownBlockquote({ node: _node, children, ...props }: Props<'blockquo
   );
 }
 
+/** A numbered list inside a part React draws gets the room its numbers need, as one outside does. */
+function MarkdownOrderedList({ node, children, style, ...props }: Props<'ol'>) {
+  const gutter = orderedListGutterStyle(listItemValues(node), node?.properties.start);
+  return (
+    <ol {...props} style={{ ...style, ...gutter }}>
+      {children}
+    </ol>
+  );
+}
+
+function MarkdownDetailsIsland({ children, open, dir }: Props<'details'>) {
+  return (
+    <MarkdownDetails open={open} dir={dir}>
+      {children}
+    </MarkdownDetails>
+  );
+}
+
 function MarkdownTableIsland({ node: _node, ...props }: Props<'table'>) {
   return <MarkdownTable {...props} />;
 }
@@ -244,6 +265,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
   a: MarkdownAnchor,
   img: MarkdownImage,
   blockquote: MarkdownBlockquote,
+  details: MarkdownDetailsIsland,
+  ol: MarkdownOrderedList,
   table: MarkdownTableIsland,
   pre: MarkdownPre,
   span: MarkdownSpan,
@@ -256,6 +279,7 @@ const ISLAND_OPTIONS: MarkdownIslandOptions = {
   isIsland: (node) => {
     switch (node.tagName) {
       case 'a':
+      case 'details':
       case 'img':
       case 'pre':
       case 'table':
@@ -271,8 +295,7 @@ const ISLAND_OPTIONS: MarkdownIslandOptions = {
   staticElement: (node) => {
     switch (node.tagName) {
       case 'ol': {
-        const itemValues = node.children.flatMap((child) => (child.type === 'element' && child.tagName === 'li' ? [child.properties.value] : []));
-        const gutter = orderedListGutterStyle(itemValues, node.properties.start);
+        const gutter = orderedListGutterStyle(listItemValues(node), node.properties.start);
         if (!gutter) return node;
         const authored = typeof node.properties.style === 'string' ? node.properties.style : '';
         return withProperties(node, { style: `${authored}${authored ? ';' : ''}--list-gutter:${gutter['--list-gutter']}` });

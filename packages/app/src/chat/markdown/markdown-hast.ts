@@ -5,7 +5,8 @@
  * one dialect: CommonMark with tables, strikethrough, task lists, alerts
  * (`> [!NOTE]`), and bare web addresses as links, and with math: a formula
  * is an element of its own that carries its source. HTML written in an
- * answer is shown as its text and never run. A Windows path keeps its
+ * answer draws when its tag is on the safe list (raw-html.ts), and is shown
+ * as its text when it is not. None of it ever runs. A Windows path keeps its
  * backslashes: `C:\Users\me\.config` reads as it is written.
  *
  * A code block knows where it sits in the source, so a reader can tell a
@@ -22,6 +23,7 @@ import { rehypeHeadingIds } from './fragments.ts';
 import { rehypeTextDirection } from './markdown-text-direction.ts';
 import { isClosedMathFence, markdownMath, mathElement } from './math.logic.ts';
 import { markStandaloneImages } from './media.logic.ts';
+import { joinRawHtml, markdownRawHtml, rawHtml } from './raw-html.ts';
 
 export interface MarkdownHastOptions {
   /** A line break inside a paragraph breaks the line, as a person's own message reads. */
@@ -56,7 +58,7 @@ let followable: (url: string) => boolean = () => false;
 function parser(math: boolean): MarkdownIt {
   const kept = math ? parsers.math : parsers.plain;
   if (kept) return kept;
-  const shared = new MarkdownIt({ html: false, linkify: true, typographer: false });
+  const shared = new MarkdownIt({ html: true, linkify: true, typographer: false });
   // Every link is read as a link, so one the browser must not follow is drawn as its words, not as its source. Its address is dropped where the tree is built.
   followable = shared.validateLink.bind(shared);
   shared.validateLink = () => true;
@@ -70,6 +72,7 @@ function parser(math: boolean): MarkdownIt {
   });
   // CommonMark's flanking rules leave `**文本。**后续` unclosed; this lets CJK emphasis close.
   shared.use(cjkFriendly);
+  shared.use(markdownRawHtml);
   shared.inline.ruler.after('text', 'drive_path', drivePath);
   if (math) shared.use(markdownMath);
   parsers[math ? 'math' : 'plain'] = shared;
@@ -167,8 +170,11 @@ function leaf(token: Token, source: string, lines: Lines, options: MarkdownHastO
       return [element('hr')];
     case 'image':
       return [element('img', { ...propertiesOf(token), alt: token.content })];
+    case 'html_inline':
+    case 'html_block':
+      return [rawHtml(token.content)];
     default:
-      // HTML is off, so what is left is text the parser kept as it was written.
+      // What is left is text the parser kept as it was written.
       return token.content ? [text(token.content)] : [];
   }
 }
@@ -247,7 +253,7 @@ function alertQuote(quote: Element): void {
   if (first.children.length === 0) quote.children.shift();
 }
 
-function refine(nodes: readonly ElementContent[]): void {
+function refine(nodes: Root['children']): void {
   for (const node of nodes) {
     if (node.type !== 'element') continue;
     if (node.tagName === 'pre') continue;
@@ -263,9 +269,8 @@ function refine(nodes: readonly ElementContent[]): void {
 
 /** The tree an answer's Markdown draws as. */
 export function markdownHast(source: string, options: MarkdownHastOptions): Root {
-  const children = content(parser(options.math).parse(source, {}), source, linesOf(source), options);
-  refine(children);
-  const tree: Root = { type: 'root', children };
+  const tree = joinRawHtml({ type: 'root', children: content(parser(options.math).parse(source, {}), source, linesOf(source), options) });
+  refine(tree.children);
   markStandaloneImages(tree);
   rehypeHeadingIds()(tree);
   rehypeChipPunctuation()(tree);

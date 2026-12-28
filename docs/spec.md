@@ -2658,8 +2658,10 @@ export interface IndexTarget {
   (resting, opened, turned to a thing handed over, working, done, failed)
   and moves once when its state changes. None of it shows while a diagram
   presents. An answer reads as formatted text
-  while it streams, with its code in color. HTML written in an answer shows
-  as its text, and a link that would run a script is only words. A
+  while it streams, with its code in color. A section written as
+  `<details>` starts shut and opens on a press, and the other tags on
+  GitHub's safe list draw too, with their scripts, styles, and unknown
+  attributes gone. Any other tag shows as its text, and a link that would run a script is only words. A
   mermaid block draws as a diagram in the hub's colors once it has
   streamed, and a press shows its source; a block that cannot be drawn
   says why, over its source. Nothing in a diagram is a link, loads a
