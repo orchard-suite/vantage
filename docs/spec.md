@@ -3068,7 +3068,7 @@ export interface IndexTarget {
   person's limit by at most one turn's cost limit.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
-  VAN-5033 point 6). The chat pins an amber card over the message box: the
+  VAN-5094). The chat pins an amber card over the message box: the
   limit it reached, Resume, and Snooze for the conversation. The card stays
   through every message and turn that comes after it, and names the
   message the work began on once that is out of sight. Resume names the
