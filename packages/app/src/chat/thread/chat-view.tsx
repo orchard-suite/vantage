@@ -26,7 +26,7 @@ import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { attachFile, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
+import { attachFile, deleteConversation, forkConversation, readAttachment, changeConversation, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
 import { useTimelineRewind, type RewindApi } from './use-timeline-rewind.ts';
 import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
 import { openAsk, type Queued } from '../state/conversation.ts';
@@ -43,6 +43,7 @@ import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
 import { planApprovalBannerItem } from '../composer/plan-approval.tsx';
+import { useLimitCard } from '../composer/limit-card.tsx';
 import { freshSessionArms, freshSessionBannerItem, isClearComposerCommand, useFreshSessionArmed, type FreshSessionArms } from '../composer/fresh-session.ts';
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
 import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } from '../composer/queued-edit.ts';
@@ -85,10 +86,12 @@ export interface ChatApi extends RewindApi {
   /** Saves the secret Sprout waits on into the hub's sealed store. */
   secret(id: string, ask: string, value: string): Promise<unknown>;
   rename(id: string, title: string): Promise<unknown>;
+  /** Takes the conversation out of the list until a time. */
+  snooze(id: string, until: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, snooze: (id, until) => changeConversation(id, { snoozedUntil: until }), remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -435,14 +438,15 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   const acts = useConversationActs({ shown, conversation, api, newChat: { setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona } });
   const { stop, resumable, resume } = acts;
+  const limitCard = useLimitCard(conversation, acts);
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
     if (queued.editingId !== null) return undefined;
     const provider = providerStatusItem({ models: modelList, dismissed: providerDismissed, refreshing: refreshingModels, onRefresh: refreshModels });
-    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : [])];
+    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : []), ...(limitCard ? [limitCard] : [])];
     return all.length > 0 ? all : undefined;
-  }, [freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
+  }, [limitCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
 
   const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
   const onSecret = useMemo(() => ({ waiting: secretAsk, save: acts.saveAsked, decline: acts.declineAsked }), [secretAsk, acts.saveAsked, acts.declineAsked]);

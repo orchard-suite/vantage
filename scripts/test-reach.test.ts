@@ -23,8 +23,9 @@ const TREE: Tree = {
 const picked = (...changed: string[]): string[] => [...reach(changed, TREE).picked.keys()].sort();
 
 describe('the tests a change reaches', () => {
-  test('a changed file reaches the tests beside it and the tests that import it, never the tests of what imports it', () => {
-    expect(picked('packages/shop/src/till/prices.ts')).toEqual(['packages/shop/src/till/basket.test.ts', 'packages/shop/src/till/till.test.ts']);
+  test('a changed file reaches the tests that import it, never the rest of its folder or the tests of what imports it', () => {
+    expect(picked('packages/shop/src/till/prices.ts')).toEqual([]);
+    expect(picked('packages/shop/src/till/till.ts')).toEqual(['packages/shop/src/till/till.test.ts']);
     expect(picked('packages/shop/src/ledger/ledger.ts')).toEqual(['packages/shop/src/ledger/ledger.test.ts']);
     expect(reach(['packages/shop/src/ledger/ledger.ts'], TREE).picked.get('packages/shop/src/ledger/ledger.test.ts')).toBe('imports packages/shop/src/ledger/ledger.ts');
   });
@@ -43,7 +44,7 @@ describe('the tests a change reaches', () => {
   test('a change to the harness, or to what it is built on, reaches every test that imports the harness', () => {
     const through = ['packages/shop/src/ledger/ledger.test.ts', 'packages/shop/src/till/till.test.ts'];
     expect(picked('packages/shop/src/testing.ts')).toEqual(through);
-    expect(picked('packages/shop/src/db/test-pool.ts')).toEqual(['packages/shop/src/db/migrate.test.ts', ...through]);
+    expect(picked('packages/shop/src/db/test-pool.ts')).toEqual(through);
     expect(picked('packages/shop/src/app.ts')).toEqual([]);
   });
 

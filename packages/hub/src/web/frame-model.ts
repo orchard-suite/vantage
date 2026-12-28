@@ -22,6 +22,7 @@ import { homeCounts, readerIdentity } from './home-data.ts';
 import { frameWorkspaces } from './home.ts';
 import { shellNav, type ShellNav } from './shell-data.ts';
 import { HUB_VERSION } from '../version.ts';
+import { frameShape } from './shapes.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { orgPeople } from '../auth/people.ts';
 import type { Who } from '../auth/address.ts';
@@ -83,6 +84,8 @@ export interface FrameModel {
   readonly zone: string;
   /** The release the hub runs: the app it came with keeps its own until the reader moves or reloads. */
   readonly version: string;
+  /** The shape of the frame's data, as its release built it (shapes.ts), as a page's is. */
+  readonly shape?: string;
   /** Sprout's dock on every page (VAN-5042): whether the hub holds a model credential, so a message can be sent. */
   readonly sprout: { readonly configured: boolean };
   /** The frame's version (shared/tag.ts): the app sends it back, and an unchanged frame is answered 304. Absent where none can be trusted. */
@@ -117,6 +120,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     p.viewAs ? viewingOf(ctx, p, p.viewAs.by) : Promise.resolve(undefined),
     requestPeople() ?? orgPeople(ctx.dbRead, p.orgId),
   ]);
+  const shape = frameShape();
   const { spaces, shared, starred } = frameWorkspaces(workspaces, counts, p.userId);
   return {
     user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: overrides(p), hub: opensHub(p), makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
@@ -132,6 +136,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     accounts: Object.fromEntries(people.accounts),
     zone: timeZone(),
     version: HUB_VERSION,
+    ...(shape ? { shape } : {}),
     sprout: { configured: chatsOn(await sproutSettings(ctx.db, p.orgId)) },
     ...(tag ? { tag } : {}),
   };

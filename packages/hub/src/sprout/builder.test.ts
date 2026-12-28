@@ -6,7 +6,8 @@ import { RUN_RESUMED } from './about.ts';
 import { until } from './testing.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { findItem } from '../tracking/access.ts';
-import { goPass } from '../tracking/go-check.ts';
+import { goNet, goPass } from '../tracking/go-check.ts';
+import { move } from '../tracking/write.ts';
 import { startItem } from '../tracking/start.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -45,4 +46,31 @@ test("a builder's turn is its hold on the item: one that ends early starts again
   await pass();
   await until(async () => line.down.map((d) => d.do), (d) => d.at(-1) === 'settle');
   expect(h.ended(await h.events(first!.id)).length).toBe(2);
+});
+
+test("a builder whose item closed while its turn still ran is put away when the turn ends, and one the hub missed by the net", async () => {
+  const h = (bench = await hostBench());
+  const { db } = h.t.ctx;
+  const line = h.connect(ANA, { can: ['hold'] });
+  await until(async () => (await h.call(ANA, SPROUT_HOSTS_API)).body['hosts'] as SproutHost[], (x) => x[0]?.agent !== undefined);
+  const p = (await personPrincipal(db, h.key(ANA).userId))!;
+  await startItem(h.t.ctx, p, ITEM.key, false, 'press-1');
+  // Nothing crosses while the line is down, so the turn is under way for as long as the test needs.
+  line.drop();
+  await goPass(h.t.ctx, h.orgId);
+  const settles = () => line.down.filter((d) => d.do === 'settle').length;
+  const inView = async () => (await db.query<{ in_view: boolean }>("select h.in_view from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.works = 'start'")).map((r) => r.in_view);
+  await move(h.t.ctx, p, ITEM.key, { to: 'done', note: 'Done by hand.' }, 'd1');
+  await goPass(h.t.ctx, h.orgId);
+  expect(settles()).toBe(0);
+  // Its turn ends, and nothing changes the item again.
+  line.mend();
+  await until(async () => settles(), (n) => n === 1, 10_000);
+  expect(await inView()).toEqual([false]);
+  // One the hub never told of, as after a hub that stopped between the two; one it told of is not told again.
+  await db.query('update sprout_hosted set in_view = true');
+  await goNet(h.t.ctx, h.orgId);
+  await goNet(h.t.ctx, h.orgId);
+  await until(async () => settles(), (n) => n === 2, 10_000);
+  expect(await inView()).toEqual([false]);
 });

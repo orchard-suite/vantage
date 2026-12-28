@@ -251,6 +251,23 @@ describe("a session's hooks", () => {
     expect(m.file('pulse') ?? '').toBe('');
   });
 
+  test('a shipper whose session is gone ends when the hub does not take what is left, and never tries it forever', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    // No connection named a hub, so nothing it sends is ever taken.
+    await m.hook('prompt', { session_id: 'session-1', prompt: 'Look at the login page' });
+    for (let i = 0; i < 100 && !m.file('ship'); i++) await Bun.sleep(50);
+    const shipper = Number(m.file('ship'));
+    expect(shipper).toBeGreaterThan(0);
+    m.claude.kill();
+    await m.claude.exited;
+    const alive = (): boolean => Bun.spawnSync(['kill', '-0', String(shipper)]).exitCode === 0;
+    for (let i = 0; i < 200 && alive(); i++) await Bun.sleep(50);
+    const left = alive();
+    if (left) process.kill(shipper);
+    expect(left).toBe(false);
+  });
+
   test('a tool that asks the person makes the turn theirs while it waits, and the agent\'s once they answer', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
