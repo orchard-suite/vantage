@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.29.0](https://github.com/orchard-suite/vantage/compare/v11.28.3...v11.29.0) (2026-12-28)
+
+### Features
+
+* **vantage:** put the chief of staff first ([2b67105](https://github.com/orchard-suite/vantage/commit/2b6710561907224af299bcd3f4344bcd7a6ec163))
+
 ## [11.28.3](https://github.com/orchard-suite/vantage/compare/v11.28.2...v11.28.3) (2026-12-28)
 
 ### Bug Fixes
