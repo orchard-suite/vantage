@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.28.2](https://github.com/orchard-suite/vantage/compare/v11.28.1...v11.28.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** true names and times for agents ([148fa4a](https://github.com/orchard-suite/vantage/commit/148fa4adadc8d8ec5fd225294b503770f562e7ce))
+
 ## [11.28.1](https://github.com/orchard-suite/vantage/compare/v11.28.0...v11.28.1) (2026-12-28)
 
 ### Bug Fixes
