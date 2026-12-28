@@ -10796,6 +10796,9 @@ At work now over them. A plan opens beside the list:
   a dashed bar where it is likely to start, as long as work of its size
   usually takes, and the times move as work ends. "No time yet" means
   nobody can say, and its tooltip says why. Start now starts one at once.
+  Pointing at a line on today's runs draws a wire from the work it waits
+  on, through it, to all the work it frees, down to the last, and fades
+  the rest; on a touch screen a tap on the line does it.
   A plan nobody started that holds work a builder is at says how much
   more it holds, and that it starts only when the plan does.
 
