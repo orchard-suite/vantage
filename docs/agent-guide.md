@@ -9109,8 +9109,16 @@ it, and you do not watch it.
   under `Next:`. In that turn, read each item it names and act on what
   is yours (on a machine, open a worker for each item the news says
   starts, unless it says the item starts on a machine of the person's:
-  then the hub started it), and tell the person in a few lines what
-  shipped and what waits on them. `Next:` is for you alone, to act on:
+  then the hub started it). On a machine, tell the person in a few lines
+  what shipped and what waits on them. In a Sprout conversation the chat
+  tells them itself (VAN-5041 point 15): one line for each thing that is
+  new, and the full card of each question, which takes their answer.
+  Your words there stay folded behind the line, so never say again what
+  shipped, its checks, or the question: say only what the line and the
+  card lack, in three short lines at most, or `Nothing to add.` A
+  question wakes the conversation once, however it is worded later, and
+  one the person talks past waits over the message box until they answer
+  it, so never ask it again to keep it in view. `Next:` is for you alone, to act on:
   say nothing to them about what runs next or what else is open, since
   they steer that on the hub (VAN-3186). When nothing shipped and
   nothing waits on them, tell them nothing. The hub never wakes a

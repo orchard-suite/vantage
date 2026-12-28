@@ -49,14 +49,17 @@ export function useTimelineMinimap(rows: readonly TimelineRow[], scroller: RefOb
     });
     const visible = visibleRowRange(rects, 0, s.clientHeight);
     const lit = new Map<HTMLSpanElement, boolean>();
-    items.forEach((item, index) => {
+    // A question that waits starts no turn, so it neither lights nor ends the turn it sits in.
+    const said = items.flatMap((item, index) => (item.waits ? [] : [{ item, index }]));
+    said.forEach(({ item }, at) => {
       const node = stripMap.get(item.id);
-      if (node) lit.set(node, (lit.get(node) ?? false) || isTimelineMinimapTurnVisible(item.rowIndex, items[index + 1]?.rowIndex, visible.start, visible.end));
+      if (node) lit.set(node, (lit.get(node) ?? false) || isTimelineMinimapTurnVisible(item.rowIndex, said[at + 1]?.item.rowIndex, visible.start, visible.end));
     });
     for (const [node, inView] of lit) node.dataset['inView'] = String(inView);
     // A row that ends inside the room a jump leaves above its target is behind the reader.
     const reading = visibleRowRange(rects, TIMELINE_MINIMAP_TARGET_OFFSET + 1, s.clientHeight);
-    setCurrentIndex(resolveTimelineMinimapCurrentIndex({ visibleStart: reading.start, visibleEnd: reading.end, rowIndices: items.map((item) => item.rowIndex) }));
+    const current = resolveTimelineMinimapCurrentIndex({ visibleStart: reading.start, visibleEnd: reading.end, rowIndices: said.map(({ item }) => item.rowIndex) });
+    setCurrentIndex(current === null ? null : (said[current]?.index ?? null));
     setAtEnd(s.scrollHeight - s.scrollTop - s.clientHeight <= 1);
   });
 

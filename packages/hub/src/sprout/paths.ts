@@ -14,8 +14,8 @@ export const forkPath = (conversationId: string): string => `${SPROUT_API}/${enc
 /** Where a conversation is read whole as Markdown, for another conversation to take in. */
 export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
 
-/** Where the cards a turn's things hold for the person are read, as they stand now (turn-things.ts). */
-export const cardsPath = (conversationId: string, turn: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/cards?turn=${encodeURIComponent(turn)}`;
+/** Where the questions a conversation put before its person are read, as they stand now (asked.ts). */
+export const questionsPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/questions`;
 
 /** Where the rows a conversation's live cards answered are read as one Excel file, a sheet for each call named (ORC-0085). */
 export const rowsPath = (conversationId: string, calls: readonly string[]): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows.xlsx?${calls.map((c) => `call=${encodeURIComponent(c)}`).join('&')}`;

@@ -35,6 +35,7 @@ import { seedStops } from './preview-seed-stops.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
+import { seedWakes } from './preview-seed-wakes.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
@@ -314,6 +315,12 @@ async function seed(t: TestApp): Promise<void> {
   await seedJournal(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
+  // Her chief of staff's talk of the day before: what the hub woke it with, one question she answered among them.
+  const sizes = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The beta group sees sizes in its own units', owner: ada.email, labels: { size: 'S' } })) as { key: string; title: string };
+  await call(t, comets('run-sizes'), 'POST', `/items/${sizes.key}/move`, { ask: '**Which units do the winter boxes use?** The size page can show one of the two.', header: 'Which units?', why: 'The page is built, and only the units are open.', asks: 'choice', choices: [{ label: 'Centimeters', line: 'The page shows centimeters.', pick: true, because: 'Every supplier sends them.' }, { label: 'Inches', line: 'The page shows inches.' }] });
+  await call(t, ada.headers, 'POST', `/items/${sizes.key}/answer`, { option: 'Centimeters' });
+  const named = (i: number) => ({ key: keys[i]!, title: TITLES[i]! });
+  await seedWakes(t, { orgId: DEFAULT_ORG, userId: ada.id }, { shipped: [named(27), named(28)], stopped: named(3), yours: named(20), answered: { key: sizes.key, title: 'The beta group sees sizes in its own units' }, buried: named(24), open: { key: drafted.key, title: 'Draft a reply to the newest message in the inbox' }, step: named(4) });
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);

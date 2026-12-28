@@ -50,26 +50,26 @@ const ICON_TONE: Readonly<Record<ComposerBannerVariant, string>> = {
   warning: 'text-warn-ink',
 };
 
-/** The notices, in their fixed order; each card tucks its bottom under the box. */
-export function ComposerBannerStack({ items }: { readonly items: ReadonlyArray<ComposerBannerStackItem> }) {
+/** The notices, in their fixed order; each card tucks its bottom under the box. Joined, they go on from a card above them. */
+export function ComposerBannerStack({ items, joined = false }: { readonly items: ReadonlyArray<ComposerBannerStackItem>; readonly joined?: boolean }) {
   const ordered = GROUPS.flatMap((group) => items.filter((item) => (item.group ?? 'attention') === group));
   if (ordered.length === 0) return null;
   return (
     <div data-composer-banner-stack="true" className="mx-3 -mb-3 flex flex-col">
       {ordered.map((item, index) => (
-        <NoticeCard key={item.id} item={item} first={index === 0} />
+        <NoticeCard key={item.id} item={item} top={index > 0 ? 'border-t-0' : joined ? '' : 'rounded-t-xl'} />
       ))}
     </div>
   );
 }
 
-function NoticeCard({ item, first }: { readonly item: ComposerBannerStackItem; readonly first: boolean }) {
+function NoticeCard({ item, top }: { readonly item: ComposerBannerStackItem; readonly top: string }) {
   return (
     <div
       data-slot="composer-banner"
       data-variant={item.variant}
       role={item.variant === 'error' || item.variant === 'warning' ? 'alert' : undefined}
-      className={cn('border border-b-0 px-1 pt-1 pb-4 text-s transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none', first ? 'rounded-t-xl' : 'border-t-0', TONE[item.variant])}
+      className={cn('border border-b-0 px-1 pt-1 pb-4 text-s transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none', top, TONE[item.variant])}
     >
       <div className={cn('flex min-h-6 w-full min-w-0 items-center gap-1', item.wraps && 'flex-wrap')}>
         <span aria-hidden className={cn('flex w-6 flex-none items-center justify-center [&_svg]:size-3', ICON_TONE[item.variant])}>

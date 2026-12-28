@@ -5060,7 +5060,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   conversation that gave the go with a message that opens `Vantage: the
   work you started` (`tracking/go-wake.ts`): a Sprout conversation takes
   it as a message from the hub (the person's conversation of the day
-  once that one rolled into history), and a session on a machine gets a
+  once that one rolled into history), with the news as data beside the
+  words, and draws it as lines (`chat/timeline/news-rows.ts`):
+  `Shipped`, `Stopped`, `Asks you`, or `Needs you` with the item's
+  title, the full card under a question, and the turn's words and steps
+  folded behind the line. A wake with nothing new is one quiet line that
+  says how long it took. A question is news once, by its id, whatever
+  its wording. Its card sits in the talk until the person sends their
+  next message; then a strip over the message box holds it until they
+  answer, its place keeps `Asked you` (a step's keeps `Needs you`),
+  and the minimap marks it. An
+  answered one reads `You answered`. A session on a machine gets a
   `woke` event its listener resumes, with the news. A session that
   builds the work itself (a walk-in, or a run a `handout` gave it, a
   `handed` go) is never woken with it: the news is its own work, so the
