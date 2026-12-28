@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.9.0](https://github.com/orchard-suite/vantage/compare/v11.8.1...v11.9.0) (2026-12-28)
+
+### Features
+
+* **vantage:** count a page's statements in a trace ([24a4e5c](https://github.com/orchard-suite/vantage/commit/24a4e5c2a534d9aac3c6783804f48852ac8a159e))
+
+### Bug Fixes
+
+* **vantage:** open an item in under 40 statements ([fc0d424](https://github.com/orchard-suite/vantage/commit/fc0d424a93f63ed498804bf4bc24128537e95884))
+* **vantage:** hold the rules a start reads ([f420e44](https://github.com/orchard-suite/vantage/commit/f420e44f6063abc41689cdeb813368547f736ecc))
+
 ## [11.8.1](https://github.com/orchard-suite/vantage/compare/v11.8.0...v11.8.1) (2026-12-28)
 
 ### Bug Fixes
