@@ -9,6 +9,7 @@ import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { formatDayAwareTimestamp } from '../chat/timeline/timestamp-format.ts';
 import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { Icon } from '../kit/icon.tsx';
+import { PlainWords } from './plain-words.tsx';
 import { send as post } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -182,10 +183,10 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
             ) : null}
             {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
             {s.said ? (
-              <p className="iq-look">
-                <b>{s.said.doubt ? 'Maybe not needed.' : 'Still needed.'}</b> {s.said.text}
+              <div className="iq-look">
+                <b>{s.said.doubt ? 'Maybe not needed.' : 'Still needed.'}</b> <PlainWords text={s.said.text} />
                 {s.said.doubt ? ` Sprout asked the ${s.byPerson ? 'person who' : 'agent that'} asked to take this step back.` : null}
-              </p>
+              </div>
             ) : null}
             <span className="iq-acts">
               {s.act ? (

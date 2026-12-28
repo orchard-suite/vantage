@@ -4403,8 +4403,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   three ways out (VAN-0014 points 6 and 7): Answer, a choice or words,
   with a line by the box that says the box is the answer; Explain, one
   press (`POST /cards/<item>/explain`, `desk/explain.ts`) that writes on
-  the card what this is, what happened since the reader last acted, and
-  what each answer does, and moves nothing; and Something else, which
+  the card what this is, what the reader does, and what is left, each in
+  a line a five-year-old follows, and moves nothing; and Something else, which
   hands the item to Sprout's conversation and leaves the question open.
   On an item's own page the card is short (VAN-3142 point 4, VAN-0014
   point 12): the item's one card says the question as its sentence
@@ -4425,9 +4425,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `GET /cards/<item>/explain` until the words are there. On a card of
   steps (VAN-0014 points 6, 7, and 13; `desk/explain-steps.ts`) the hub
   looks at every step again, then the side that asked explains each one
-  left on its row (`explain: "<title>"`): what it asks in plain words,
-  how to do it, and why it is still needed. Or it takes the step back
-  with the reason. Sprout reads the steps nobody who asked is there
+  left on its row (`explain: "<title>"`), in the same three lines. Or it
+  takes the step back with the reason. The hub measures every
+  explanation (`tracking/explain-words.ts`): an agent's that is not plain
+  is refused with what is wrong, and Sprout's is written again, three
+  tries at most, before a person sees it. Sprout reads the steps nobody who asked is there
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.
   The card's summary is the hub's own words, counted from the item's

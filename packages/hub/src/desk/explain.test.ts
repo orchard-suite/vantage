@@ -15,7 +15,10 @@ import { questionOf } from './stage.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const SPROUT_ENV = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' };
-const SAID = 'You are asked how long a price stays in the cache. An agent worked on it once since you filed it. A day keeps prices fresh. A week makes the fewest calls.';
+const PLAIN = { what: 'The shop keeps a copy of each price so pages load fast.', do: 'Pick how long to keep it. A day keeps prices fresh. A week does less work.', left: 'An agent then builds it.' };
+const SAID = 'What this is: The shop keeps a copy of each price so pages load fast.\nWhat you do: Pick how long to keep it. A day keeps prices fresh. A week does less work.\nWhat is left: An agent then builds it.';
+const step = (n: number, what: string) => ({ step: n, needed: true, what, do: 'Go to the build host and add it.', left: 'Nothing.' });
+const row = (what: string) => `What this is: ${what}\nWhat you do: Go to the build host and add it.\nWhat is left: Nothing.`;
 const CHOICES = [
   { label: 'A day', line: 'Prices stay fresh; twice the calls.', pick: true, because: 'Prices change daily during a sale.' },
   { label: 'A week', line: 'The fewest calls; a price can be six days old.' },
@@ -29,11 +32,13 @@ afterEach(async () => {
 async function world() {
   // Sprout's one call, as the copy that runs Sprout would make it.
   const calls: Parameters<ReadAsk>[0][] = [];
-  const said = { text: SAID };
+  const said: { text: string; first?: string } = { text: JSON.stringify(PLAIN) };
   const sprout: ReadAsk = async (req) => {
     calls.push(req);
     if (!said.text) throw new Error('the model is away');
-    return { text: said.text, model: req.model, usage: { input: 900, output: 60, cacheRead: 0, cacheWrite: 0 } };
+    const text = said.first ?? said.text;
+    delete said.first;
+    return { text, model: req.model, usage: { input: 900, output: 60, cacheRead: 0, cacheWrite: 0 } };
   };
   const t = await testApp({ env: SPROUT_ENV });
   opened.push(t);
@@ -69,7 +74,12 @@ describe('Explain on a card', () => {
     expect(r.body).toEqual({ writing: 'sprout' });
     expect((await card()).explained).toEqual({ writing: 'sprout' });
     expect(calls).toEqual([]);
+    // Its first try is long and full of inside words: the hub sends it back with what is wrong, and no person sees it.
+    said.first = JSON.stringify({ ...PLAIN, what: 'ADA-1 asks the steward which TTL the price cache must carry before the agent that holds the claim can finish the deploy of it.' });
     expect(await write()).toBe(1);
+    expect(calls[1]!.prompt).toContain('"ADA-1" is a key');
+    expect(calls[1]!.prompt).toContain('"TTL" is a short form');
+    expect(calls[1]!.prompt).toContain('"steward" is an inside word');
     expect(await shown(before.id!)).toEqual({ text: SAID, by: 'sprout' });
     expect((await card()).explained).toEqual({ text: SAID, by: 'sprout' });
     // A press is written once.
@@ -80,8 +90,8 @@ describe('Explain on a card', () => {
     expect(now.questions.map((q) => q.id)).toEqual(was.questions.map((q) => q.id));
     expect(await events('answered')).toEqual([]);
 
-    // One plain call: the cold reader's instructions, and every line the reader sees on the card.
-    expect(calls).toHaveLength(1);
+    // The call reads the cold reader's instructions, and every line the reader sees on the card.
+    expect(calls).toHaveLength(2);
     expect(calls[0]!.model).toBe('claude-test');
     expect(calls[0]!.system).toStartWith(COLD_READER);
     const facts = calls[0]!.prompt;
@@ -89,8 +99,10 @@ describe('Explain on a card', () => {
     expect(facts).toContain('What led here: You last acted on ADA-1 today: you filed it.');
     expect(facts).toContain('- A day (marked Recommended): Prices stay fresh; twice the calls. If picked: ');
     expect(facts).toContain('With no answer: ');
+    // What is left comes from the item itself.
+    expect(facts).toContain('- not done yet: The build host builds.');
     // The call is metered to the person as an ask.
-    expect(await t.ctx.db.query('select ask from ai_asks where user_id = $1', [ada.principal.userId])).toEqual([{ ask: 'explain' }]);
+    expect(await t.ctx.db.query('select ask from ai_asks where user_id = $1', [ada.principal.userId])).toEqual([{ ask: 'explain' }, { ask: 'explain' }]);
     // The press is kept against whoever wrote the card, and counts as a miss of theirs.
     expect(await t.ctx.db.query('select miss, writer_kind, writer_name, card from card_misses')).toEqual([{ miss: 'explain', writer_kind: 'agent', writer_name: 'claude-code on laptop-1', card: before.id }]);
     expect((await events('explain-asked')).map((e) => e.data)).toEqual([{ type: 'explain-asked', asked: before.id, writer: { kind: 'agent', name: 'claude-code on laptop-1' }, to: 'sprout' }]);
@@ -120,11 +132,13 @@ describe('Explain on a card', () => {
     expect((await events('explain-asked'))[0]!.data).toMatchObject({ asked: id, to: 'run-1', writer: { kind: 'agent' } });
 
     // The agent explains with the ask verb; the question it asked stays open and still waits.
-    const line = (await ask(t.ctx, agent, 'ADA-1', 'I need to know how long a price may be kept before it is read again.', 'x1', { explain: true })).line;
+    const line = (await ask(t.ctx, agent, 'ADA-1', SAID, 'x1', { explain: true })).line;
     expect(line).toContain('the question stays open');
-    expect((await card()).explained).toEqual({ text: 'I need to know how long a price may be kept before it is read again.', by: 'agent' });
+    expect((await card()).explained).toEqual({ text: SAID, by: 'agent' });
     expect((await item()).questions.map((q) => q.id)).toEqual([id]);
-    // An explanation is short enough for a phone.
+    // One that is not in the three parts, or not plain, is refused with what is wrong.
+    expect(ask(t.ctx, agent, 'ADA-1', 'I need to know how long a price may be kept.', 'x3', { explain: true })).rejects.toThrow('What is left');
+    expect(ask(t.ctx, agent, 'ADA-1', SAID.replace('An agent', 'The mover'), 'x4', { explain: true })).rejects.toThrow('"mover" is an inside word');
     expect(ask(t.ctx, agent, 'ADA-1', 'x'.repeat(1_201), 'x2', { explain: true })).rejects.toThrow('at most 1200 characters');
   });
 
@@ -139,14 +153,14 @@ describe('Explain on a card', () => {
     // Nobody who asked is there, so Sprout reads them. It says why one is needed. Of the other it may only say it looks unneeded: the step stays open.
     const id = (await card()).id!;
     expect((await press(id, 'e1')).body).toMatchObject({ writing: 'sprout', steps: { done: false } });
-    said.text = '[{"step": 1, "needed": true, "why": "The cache cannot start without its key."}, {"step": 2, "needed": false, "why": "The port was opened when the host was set up."}]';
+    said.text = JSON.stringify([step(1, 'The cache cannot start without its key.'), { step: 2, needed: false, why: 'The port was opened when the host was set up.' }]);
     expect(await write()).toBe(1);
     // It is told what the step is for and why only the reader can do it, so it can say more than the card does.
     expect(calls[0]!.prompt).toContain('The build host builds.');
     expect(calls[0]!.prompt).toContain('Why only the reader can do it: Only a person at the build host can do it.');
     expect(await titles()).toEqual(['**Add the cache key**\n\nAt the build host, by hand.', '**Open the cache port**\n\nAt the build host, by hand.', '**Sign the cache order**\n\nAt the build host, by hand.']);
     const after = await card();
-    expect(after.steps?.map((s) => s.said)).toEqual([{ text: 'The cache cannot start without its key.', by: 'sprout' }, { text: 'The port was opened when the host was set up.', by: 'sprout', doubt: true }]);
+    expect(after.steps?.map((s) => s.said)).toEqual([{ text: row('The cache cannot start without its key.'), by: 'sprout' }, { text: 'The port was opened when the host was set up.', by: 'sprout', doubt: true }]);
     expect(after.explained?.steps).toMatchObject({ head: 'Explained by Sprout', done: true });
     expect(await events('withdrawn')).toEqual([]);
 
@@ -167,9 +181,9 @@ describe('Explain on a card', () => {
     expect(String(told?.['text'])).toContain('"Add the cache key"');
     // A new press starts clean: what was said before is gone until it is said again.
     expect((await card()).steps?.map((s) => s.said)).toEqual([undefined, undefined]);
-    await ask(t.ctx, agent, 'ADA-1', 'The cache still has no key.', 'x1', { explain: 'Add the cache key' });
+    await ask(t.ctx, agent, 'ADA-1', row('The cache still has no key.'), 'x1', { explain: 'Add the cache key' });
     await withdrawQuestion(t.ctx, agent, 'ADA-1', { question: 'Open the cache port', note: 'The port was opened when the host was set up.' }, 'w1');
-    expect((await card()).steps?.map((s) => s.said)).toEqual([{ text: 'The cache still has no key.', by: 'agent' }]);
+    expect((await card()).steps?.map((s) => s.said)).toEqual([{ text: row('The cache still has no key.'), by: 'agent' }]);
     expect(await shown((await card()).id!)).toMatchObject({ steps: { head: 'Explained by the agent that asked', done: true, back: { summary: 'The agent that asked took one step back', items: ['Open the cache port. The port was opened when the host was set up.'] } } });
     void ada;
   });
