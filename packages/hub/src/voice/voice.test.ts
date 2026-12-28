@@ -14,6 +14,7 @@ import { tell } from '../templates/fixture.ts';
 import { cardsThing, writeCards } from '../cards/text.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
 import { bringIn } from './bring.ts';
+import { goesOut } from './message.ts';
 import { chooseGroup, PERSON_START, placePerson, type PersonVoice } from './model.ts';
 import { askStudy, studyOf } from './study.ts';
 import { workStudy } from './study-run.ts';
@@ -259,6 +260,14 @@ test('a message goes in the most careful voice of the people on it, and a person
   const other = { address: 'cy.moss@example.com', also: ['cy.moss@example.com', 'cy@example.com'] };
   expect(group(other)).toBe('peers');
   expect(placePerson(v, { name: 'Cy', email: other.address }, 'leaders', other.also).groups.map((g) => g.people.length)).toEqual([0, 1, 0]);
+});
+
+test("a message sent through a tool server is known for one, whatever path carries the call, so its voice is checked", () => {
+  const act = (name: string, inputs: Record<string, unknown>) => ({ method: 'POST', path: '/teams/v1/mcp', body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: inputs } } });
+  expect(goesOut('teams-send', act('send_chat_message', { chat_id: '48:notes', body: 'Moved to 2 PM.' }))).toEqual({ kind: 'message', channel: 'teams', readers: [] });
+  expect(goesOut('mail-send', act('send_email', { to: ['Bob@example.com'], body: 'Ask cy@example.com.' }))).toMatchObject({ channel: 'email', readers: [{ address: 'bob@example.com' }] });
+  expect(goesOut('sharepoint', act('publish_news', { title: 'Counters' }))).toEqual({ kind: 'page' });
+  expect(goesOut('teams-send', act('delete_chat_message', { chat_id: '48:notes' }))).toBeUndefined();
 });
 
 test('a voice sent back with a heading it does not have is refused, not lost', () => {

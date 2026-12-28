@@ -4,6 +4,7 @@
  * page published for many. Read from the call's own inputs, the people
  * fields alone: an address in the words of a message is not a reader.
  */
+import { toolsCall } from '../live/held.ts';
 import type { Reader } from './model.ts';
 
 export type Goes = { readonly kind: 'message'; readonly channel: 'email' | 'teams'; readonly readers: readonly Reader[] } | { readonly kind: 'page' };
@@ -47,17 +48,18 @@ export function eachOnce(readers: readonly Reader[]): Reader[] {
 
 /** What a held call sends, or nothing when it is neither a message nor a page. */
 export function goesOut(tool: string, args: Readonly<Record<string, unknown>>): Goes | undefined {
-  const path = typeof args['path'] === 'string' ? args['path'].split('?')[0]! : '';
+  // An MCP server's act is the tool it calls and what it hands it; the path that carries the call says nothing of what goes.
+  const rpc = toolsCall(args['body']);
+  const path = !rpc && typeof args['path'] === 'string' ? args['path'].split('?')[0]! : '';
   const method = typeof args['method'] === 'string' ? args['method'].toUpperCase() : 'POST';
   if (method === 'DELETE' || method === 'GET') return undefined;
-  const readers = eachOnce(readersIn(args));
+  const readers = eachOnce(readersIn(rpc ? rpc.arguments : args));
   if (/\/(sendMail|reply|replyAll|forward)$/i.test(path) || /\/messages\/[^/]+\/send$/i.test(path)) return { kind: 'message', channel: 'email', readers };
   if (/\/(chats|channels)\/[^/]+\/messages(\/[^/]+\/replies)?$/i.test(path)) return { kind: 'message', channel: 'teams', readers };
   if (/\/sites\/.+\/pages(\/|$)/i.test(path)) return { kind: 'page' };
   if (path) return undefined;
-  const body = args['body'];
-  const rpc = body && typeof body === 'object' && 'params' in body ? (body.params as { name?: unknown } | null) : undefined;
-  const name = `${tool} ${typeof rpc?.name === 'string' ? rpc.name : ''}`;
+  if (/(delete|remove)/i.test(rpc?.name ?? '')) return undefined;
+  const name = `${tool} ${rpc?.name ?? ''}`;
   if (/(teams|chat|channel)/i.test(name) && /(send|post|reply|message)/i.test(name)) return { kind: 'message', channel: 'teams', readers };
   if (/(mail|email|outlook)/i.test(name) && /(send|reply|forward)/i.test(name)) return { kind: 'message', channel: 'email', readers };
   if (/sharepoint/i.test(name) && /(page|news|publish)/i.test(name)) return { kind: 'page' };
