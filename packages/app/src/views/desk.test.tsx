@@ -186,7 +186,7 @@ describe('the stage', () => {
   describe('after an answer', () => {
     const answered = async (c: HTMLElement, words: string): Promise<void> => {
       fireEvent.change(c.querySelector('.iq-box textarea')!, { target: { value: words } });
-      fireEvent.click(c.querySelector('.iq-box button')!);
+      fireEvent.click(c.querySelector('.iq-box .btn.primary')!);
       await settle();
       await settle();
     };
