@@ -129,7 +129,7 @@ describe('Explain on a card', () => {
   });
 
   test('on a card of steps whoever asked says why each is still needed or takes it back, and Sprout never takes back a step another side asked', async () => {
-    const { t, ada, agent, item, card, press, events, said, shown, write } = await world();
+    const { t, ada, agent, item, card, press, events, calls, said, shown, write } = await world();
     const bob = await t.bearer('bob');
     const unseen = 'Only the cache host shows it.';
     await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen, verify: 'Try what the step was for, and see it work.' }, { title: 'Open the cache port', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen, verify: 'Try what the step was for, and see it work.' }] }, 's1');
@@ -141,6 +141,9 @@ describe('Explain on a card', () => {
     expect((await press(id, 'e1')).body).toMatchObject({ writing: 'sprout', steps: { done: false } });
     said.text = '[{"step": 1, "needed": true, "why": "The cache cannot start without its key."}, {"step": 2, "needed": false, "why": "The port was opened when the host was set up."}]';
     expect(await write()).toBe(1);
+    // It is told what the step is for and why only the reader can do it, so it can say more than the card does.
+    expect(calls[0]!.prompt).toContain('The build host builds.');
+    expect(calls[0]!.prompt).toContain('Why only the reader can do it: Only a person at the build host can do it.');
     expect(await titles()).toEqual(['**Add the cache key**\n\nAt the build host, by hand.', '**Open the cache port**\n\nAt the build host, by hand.', '**Sign the cache order**\n\nAt the build host, by hand.']);
     const after = await card();
     expect(after.steps?.map((s) => s.said)).toEqual([{ text: 'The cache cannot start without its key.', by: 'sprout' }, { text: 'The port was opened when the host was set up.', by: 'sprout', doubt: true }]);

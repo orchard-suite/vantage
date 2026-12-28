@@ -4423,10 +4423,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the cold reader's instructions (`desk/cold-reader.md`), the one file
   the daily eval run judges by too. The card reads
   `GET /cards/<item>/explain` until the words are there. On a card of
-  steps Explain asks whether each step is still needed (VAN-0014 points
-  6 and 7, as ruled for steps; `desk/explain-steps.ts`): the hub looks
-  at every step again, then the side that asked says why each one left
-  is still needed, on its row (`explain: "<title>"`), or takes it back
+  steps (VAN-0014 points 6, 7, and 13; `desk/explain-steps.ts`) the hub
+  looks at every step again, then the side that asked explains each one
+  left on its row (`explain: "<title>"`): what it asks in plain words,
+  how to do it, and why it is still needed. Or it takes the step back
   with the reason. Sprout reads the steps nobody who asked is there
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.

@@ -106,7 +106,7 @@ export async function explain(ctx: AppContext, p: Principal, ref: string, cardId
   const claimed = await workingRun(ctx, f.item);
   const conversation = claimed ? undefined : await runOnItem(ctx, p, f);
   if (on.card.steps?.length) {
-    // A card of steps asks whether each is still needed: the hub looks again, and whoever asked says why, or takes it back.
+    // On a card of steps the hub looks at each again, and whoever asked explains it on its row, or takes it back.
     const shown = await explainSteps(ctx, p, f, cardId, { claimed, conversation, writer: on.writer });
     await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'explain', writer: on.writer, itemId: f.item.id, card: cardId });
     return shown;

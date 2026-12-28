@@ -80,7 +80,7 @@ export interface AskShape {
   readonly asks?: Asks | undefined;
   /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
   readonly reword?: string | true | undefined;
-  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. A step's title or id in place of true: the words are why that step is still needed. */
+  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. A step's title or id in place of true: the words explain that step: what it asks, how to do it, and why it is still needed. */
   readonly explain?: boolean | string | undefined;
   /** It is a Start card (VAN-3201): the work the item waits on, which another job owes; the hub writes its header and choices. */
   readonly work?: StartInput | undefined;
@@ -89,8 +89,8 @@ export interface AskShape {
 /** The longest explanation a card keeps: it is read on a phone. */
 export const EXPLAIN_MAX = 1_200;
 
-/** The longest line a step's row keeps for why it is still needed. */
-export const STEP_WHY_MAX = 300;
+/** The longest explanation a step's row keeps: what it asks, how to do it, and why it is still needed. */
+export const STEP_SAID_MAX = 700;
 
 /** The asking side explains its own open question, after its person pressed Explain: the newest, or the step it names, where the words are why that step is still needed. Nothing moves, and the question still waits on its answer. */
 async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, which?: string): Promise<WriteAnswer> {
@@ -104,10 +104,10 @@ async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: stri
     const want = which?.trim().toLowerCase();
     const old = want ? mine.find((x) => x.id === which?.trim() || headOf(x.text).toLowerCase() === want) : mine[0];
     if (!old) throw new HttpError(409, want ? `${s.key} has no open step "${which}" your side asked. Your side's open ones: ${mine.map((x) => `"${headOf(x.text)}"`).join('; ') || 'none'}` : `${s.key} has no open question your side asked`);
-    if (old.step && text.length > STEP_WHY_MAX) throw badRequest(`why a step is still needed is at most ${STEP_WHY_MAX} characters: one or two plain sentences, on its row`);
+    if (old.step && text.length > STEP_SAID_MAX) throw badRequest(`the explanation of a step is at most ${STEP_SAID_MAX} characters: what it asks, how to do it, and why it is still needed`);
     // On a card of steps each step is explained by name: true would explain only the newest, and leave the rest unsaid.
-    if (old.step && !want && mine.filter((x) => x.step).length > 1) throw badRequest(`${s.key} has ${mine.filter((x) => x.step).length} open steps your side asked; say why each is still needed by its title: explain: "<title>". Withdraw one that is no longer needed. They are: ${mine.filter((x) => x.step).map((x) => `"${headOf(x.text)}"`).join('; ')}`);
-    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: old.step ? `${s.key}: why "${headOf(old.text)}" is still needed is on its row; the step stays open` : `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+    if (old.step && !want && mine.filter((x) => x.step).length > 1) throw badRequest(`${s.key} has ${mine.filter((x) => x.step).length} open steps your side asked; explain each by its title: explain: "<title>". Withdraw one that is no longer needed. They are: ${mine.filter((x) => x.step).map((x) => `"${headOf(x.text)}"`).join('; ')}`);
+    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: old.step ? `${s.key}: your explanation of "${headOf(old.text)}" is on its row; the step stays open` : `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
@@ -166,7 +166,7 @@ export interface StepCard {
   readonly verify?: string | undefined;
   /** What the hub last saw of it, when it says how the hub can tell it is done: its person's word ends it only where the hub cannot see. */
   readonly look?: StepLook | undefined;
-  /** What the asking side said of it since its person pressed Explain: why it is still needed, or, from Sprout, why it may not be. */
+  /** What the asking side said of it since its person pressed Explain: what it asks and why it is still needed, or, from Sprout, why it may not be. */
   readonly said?: StepSaid | undefined;
   /** A person asked for it, where most are asked by an agent. */
   readonly byPerson?: true | undefined;

@@ -118,7 +118,8 @@ export async function leadUp(ctx: AppContext, f: Found, q: Pick<Question, 'id' |
   if (last) opens = `You last acted on ${s.key} ${on(last.at)}: you ${did(last.data, state)}.`;
   else {
     const who = s.askerId ? (await people(ctx, [s.askerId])).get(s.askerId) : undefined;
-    opens = first ? `${who ?? 'Someone'} filed ${s.key} ${on(first.at)}, and you have not acted on it.` : `You have not acted on ${s.key}.`;
+    const forYou = s.askerId === reader && !!first?.agent_id;
+    opens = forYou ? `An agent filed ${s.key} for you ${on(first.at)}, and you have not acted on it yourself.` : first ? `${who ?? 'Someone'} filed ${s.key} ${on(first.at)}, and you have not acted on it.` : `You have not acted on ${s.key}.`;
   }
   const since = rows.filter((r) => (last ? BigInt(r.position) > BigInt(last.position) : r !== first) && !(r.data.type === 'asked' && r.data.id === q.id));
   const moves = since.filter((r): r is Row & { data: Extract<EventData, { type: 'moved' }> } => r.data.type === 'moved');
