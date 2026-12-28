@@ -226,24 +226,35 @@ refused() {
   return 1
 }
 
+# Opens a pipe, to read on 5 and to write on 6, and takes its name away: a program that searches the config folder would
+# open a pipe it finds there, and take what was meant for the host. Opening it both ways on 4 waits for no other end.
+pipe() {
+  mkfifo "$1" || return 1
+  exec 4<> "$1" 5< "$1" 6> "$1"
+  exec 4>&-
+  rm -f "$1"
+}
+
 # Carries one process of the host from its start to its end, as the host contract's carrier does: the host's hello goes up
 # before the hub's commands come down, what the host says goes up in order and again when the hub did not take it, the
 # line down opens again when it drops, and a quiet line beats. Sets c_how: ended, refused, or stopped.
 carry() {
   c="$n_dir/carry"
-  if ! { rm -rf "$c" && mkdir "$c" && mkfifo "$c/in" "$c/down"; }; then c_how=ended; return; fi
+  if ! { rm -rf "$c" && mkdir "$c" && pipe "$c/in"; }; then c_how=ended; return; fi
   : > "$c/said"
   printf '%s\n' "$r_argv" > "$c/argv"
   (
+    # On a line of its own: bash hands a program copies of what the line that starts it closes, and the host would hold its own input open.
+    exec <&5 5<&- 6>&-
     set -f
     IFS='
 '
     # shellcheck disable=SC2046
-    exec $(cat "$c/argv") < "$c/in" >> "$c/said"
+    exec $(cat "$c/argv") >> "$c/said"
   ) &
   c_host=$!
   # The one end the hub's commands go in by: the host holds only its own, so it reads to the end once this closes.
-  exec 3> "$c/in"
+  exec 3>&6 5<&- 6>&-
   c_off=0
   c_greeted=""
   c_curl=""
@@ -302,13 +313,14 @@ carry() {
         c_curl=""
         c_retry=$((c_tick + 10))
       fi
-      if [ "$c_tick" -ge "$c_retry" ]; then
+      if [ "$c_tick" -ge "$c_retry" ] && pipe "$c/down"; then
         : > "$c/head"
         # A shell read takes each line as it comes; an awk that reads in blocks (mawk) would hold a command until more followed.
-        while IFS= read -r c_line; do case "$c_line" in 'data: '*) printf '%s\n' "${c_line#data: }" ;; esac; done < "$c/down" >&3 &
+        while IFS= read -r c_line; do case "$c_line" in 'data: '*) printf '%s\n' "${c_line#data: }" ;; esac; done <&5 >&3 5<&- 6>&- &
         c_reader=$!
-        printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -N -K - -D "$c/head" -H 'accept: text/event-stream' "$n_url/api/v1/hosts/$n_at/frames" > "$c/down" 2>/dev/null &
+        printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -N -K - -D "$c/head" -H 'accept: text/event-stream' "$n_url/api/v1/hosts/$n_at/frames" >&6 2>/dev/null 3>&- 5<&- 6>&- &
         c_curl=$!
+        exec 5<&- 6>&-
       fi
     fi
     # Quick while the host speaks, a second at a time while it is quiet.

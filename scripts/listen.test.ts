@@ -125,7 +125,7 @@ describe('the listener', () => {
     expect(readFileSync(join(listener, 'listen.sh'), 'utf8')).toBe('# newer\n');
   });
 
-  test('holds a named machine\'s line as a host with no checkout: the hello goes up first, a command reaches the host, and a line with quotes and slashes goes up whole', async () => {
+  test('holds a named machine\'s line as a host with no checkout: the hello goes up first, a command reaches the host, a line with quotes and slashes goes up whole, and no pipe is left on disk for a search of the config folder to drain', async () => {
     const m = machine();
     const said: string[][] = [];
     let downAfterHello = false;
@@ -157,6 +157,7 @@ describe('the listener', () => {
       expect(said.flat()).toEqual(['{"hello":"for ada@example.com, a \\"quote\\" and a \\\\ slash"}', '{"got":{"start":"c1"}}']);
       expect(JSON.parse(said.flat()[0]!)).toEqual({ hello: 'for ada@example.com, a "quote" and a \\ slash' });
       expect(downAfterHello).toBe(true);
+      expect(Bun.spawnSync(['find', listener, '-type', 'p']).stdout.toString()).toBe('');
     } finally {
       p.kill();
       await p.exited;
