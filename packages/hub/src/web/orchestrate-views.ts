@@ -45,7 +45,7 @@ const spacesOf = (places: readonly SchedulePlace[]): string[] => [...new Set(pla
 /** Next 10 of 47, oldest first. */
 function lineWords(n: number, total: number, order: string | undefined): string {
   if (!total) return 'Nothing new to plan';
-  return `${n < total ? `Next ${n} of ${total.toLocaleString('en-US')}` : `All ${total} of them`}${order ? `, ${order}` : ''}`;
+  return `${n < total ? `Next ${n} of ${total.toLocaleString('en-US')}` : total === 1 ? 'Just 1' : `All ${total} of them`}${order ? `, ${order}` : ''}`;
 }
 
 /** The programs' ready work of high priority in no plan, by program, the highest first and then the oldest. */

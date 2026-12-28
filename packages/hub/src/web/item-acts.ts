@@ -369,7 +369,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const span = sb ? `About ${sb.span} of agent time.` : '';
       const carries = m.run ? (m.run.whole ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')}, each with a builder of its own.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
-      return { at: 'ready', pill: ['Ready', 'ready'], say: 'Ready to start. Nothing is in its way.', ...(sb?.handout ? { html2: sb.handout.html } : says ? { say2: says } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
+      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : 'Ready to start. Nothing is in its way.', ...(sb?.handout ? { html2: sb.handout.html } : says ? { say2: says } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }
     // 21. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };

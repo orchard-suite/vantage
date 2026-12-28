@@ -4,7 +4,7 @@
  * Plans. The order and the most are part of the view's query, so an agent
  * reads the same view.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MOST_PLANNED, orderIn, VIEW_ORDERS, withOrder } from '../../../hub/src/web/orchestrate-filter.ts';
 import type { SavedView } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { send } from '../lib/api.ts';
@@ -29,6 +29,12 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export function SaveForm({ of, close }: { readonly of?: SavedView | undefined; readonly close: () => void }) {
   const { p, v, go, run } = useOz();
   const was = orderIn(of?.query ?? v.query);
+  // On a phone it opens under a long list of views, so it comes into sight whole.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const at = requestAnimationFrame(() => form.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(at);
+  }, []);
   const [name, setName] = useState(of?.name ?? '');
   const [sort, setSort] = useState(was.sort ?? VIEW_ORDERS[0]!.sort);
   const [most, setMost] = useState(was.limit ? String(was.limit) : '');
@@ -46,7 +52,7 @@ export function SaveForm({ of, close }: { readonly of?: SavedView | undefined; r
     });
   };
   return (
-    <form className="save" onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && close()}>
+    <form className="save" ref={form} onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && close()}>
       <b>{of ? 'Change this view' : 'Save this view'}</b>
       <label>
         Name

@@ -185,7 +185,9 @@ export const ORCHESTRATE_CSS = `
 .oz .save>b{font:400 22px/1 var(--display)}
 .oz .save label{display:grid;gap:4px;color:var(--muted);font-size:var(--fs-s)}
 .oz .save :is(input,select){height:32px;width:100%;min-width:0;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:var(--fs-m)/1.4 var(--font)}
-.oz .two{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:10px}
+.oz .two{display:flex;flex-wrap:wrap;gap:12px 10px}
+.oz .two label{flex:3 1 126px}
+.oz .two label+label{flex:1 1 84px}
 .oz .save .tk{display:flex;gap:9px;align-items:start;color:var(--ink);font-size:var(--fs-m);cursor:pointer}
 .oz .tk .ck{margin-top:3px}
 .oz .tk small{display:block;color:var(--muted);font-size:var(--fs-s)}
@@ -240,6 +242,7 @@ export const ORCHESTRATE_CSS = `
 .oz .row .k{grid-area:2/2}
 .oz .row .m{grid-area:3/2}
 .oz .row .sz{grid-area:1/3}
+.oz .row .m:has(.lk){grid-area:2/3;justify-self:center}
 .oz .row .el{display:none}
 .oz .row{row-gap:2px}
 .oz .row :is(a.k,.olink),.oz .gh a{display:inline-flex;align-items:center;min-height:24px;justify-self:start}

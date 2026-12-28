@@ -152,7 +152,7 @@ describe('agents on items', () => {
     await move(t.ctx, other.principal, 'AUTH-1', { to: 'done' }, 'm2');
     const built = 'AUTH-1 (Cache the prices), done. Its handoff: The cache warms on deploy; check the miss rate.';
     expect((await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'AUTH-2')?.builtOn).toEqual([built]);
-    expect((await openingOf(t.ctx, other.principal, { item: 'AUTH-2', start: true })).about.text).toContain(`## What it is built on\nEach item below is work this one waited on. Its handoff is what that run left for you.\n- ${built}`);
+    expect((await openingOf(t.ctx, other.principal, { item: 'AUTH-2', start: true })).about.text.split('## What it is built on')[1]).toContain(`\n- ${built}`);
     expect((await claim(t.ctx, me.principal, 'AUTH-2', undefined, 'c2')).line).toEndWith(`\nBuilt on ${built}`);
     // A builder that closes its work by a commit leaves its handoff there: the hub keeps the commit's Handoff line as the item's word for whoever builds next.
     await linkCommits(t.ctx, me.principal.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: 'c'.repeat(40), commits: [{ sha: 'c'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'retire the old reports', files: [], work: ['AUTH-3'], handoff: 'The new reports read the cache, never the API.' }] }], '2026-11-02T10:00:00Z');

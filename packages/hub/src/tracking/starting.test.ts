@@ -155,12 +155,12 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     const locked = `${w.one} is locked while its plan is checked. 0 of 2 checked.`;
     expect(await refusal(edit('k1'))).toContain(locked);
     expect(await refusal(w.press(w.one))).toContain(locked);
-    // It counts the items the agent is through with, by the line it says on each.
-    await appendEvents(ctx.db, row.id, [{ kind: 'text', turn: 't1', delta: `I read both. ${w.one} and ${w.two} share a cause.\n\n- **${w.two}**: stands.` }]);
-    expect(await refusal(edit('k1b'))).toContain('1 of 2 checked.');
     expect(await refusal(claim(ctx, w.session, w.one, undefined, 'k2'))).toContain(locked);
     expect(await refusal(put(ctx, w.p, { item: w.three, plan }, 'k3'))).toContain(`${plan} is locked while it is checked.`);
     expect(await refusal(move(ctx, w.p, plan, { to: 'running' }, 'k4'))).toContain(`${plan} is locked`);
+    // It counts the items the agent is through with, by the line it says on each.
+    await appendEvents(ctx.db, row.id, [{ kind: 'text', turn: 't1', block: 0, delta: `I read both. ${w.one} and ${w.two} share a cause.\n\n- **${w.two}**: stands.` }]);
+    expect(await refusal(edit('k1b'))).toContain('1 of 2 checked.');
     await note(ctx, w.p, w.one, 'The old cache is gone.', 'k5');
     await w.pass();
     expect((await w.chats(w.two)).length).toBe(0);

@@ -10,7 +10,7 @@ import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { FIRST_ROWS } from '../../../hub/src/web/orchestrate-rest.ts';
 import { send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
-import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_BY_WORD, grouped, groupOf, GROUPS, lineOf, orderOf, plansOf, sizeWord, sorted, stateWord, typeWord, type Column, type Names } from './orchestrate-model.ts';
+import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_BY_WORD, grouped, groupOf, GROUPS, lineOf, orderOf, plansOf, sizeWord, sorted, sortOf, stateWord, typeWord, type Column, type Names } from './orchestrate-model.ts';
 import { Drop, Line, Tick, useOz } from './orchestrate-kit.tsx';
 import { Filters, Views } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
@@ -89,12 +89,13 @@ export function WorkTab() {
   const [spot, setSpot] = useState<{ readonly key: string; readonly side: 'before' | 'after' } | null>(null);
   const asked = asksOnly(v.rows);
   const cols = columnsOf(p.cols, asked);
-  const order = orderOf(p.sort, asked);
+  const sort = sortOf(p.sort, v.query);
+  const order = orderOf(sort, asked);
   const by = groupOf(p.group);
-  const list = v.view === 'you' && !p.sort ? [...v.rows].sort((a, b) => (a.rank ?? 1e6) - (b.rank ?? 1e6)) : sorted(v.rows, order, n);
+  const list = v.view === 'you' && !sort ? [...v.rows].sort((a, b) => (a.rank ?? 1e6) - (b.rank ?? 1e6)) : sorted(v.rows, order, n);
   // A page over much open work holds its first rows as it opens: they are the first only in the order they came in.
   const part = p.work?.rest !== undefined && v.n > v.rows.length;
-  const early = part && (!!p.sort || by !== 'none');
+  const early = part && (!!sort || by !== 'none');
   const shown = early ? [] : all || by !== 'none' ? list : list.slice(0, FIRST);
   const left = early ? 0 : v.n - shown.length;
   const keys = list.map((r) => r.key);
@@ -202,7 +203,7 @@ export function WorkTab() {
                   <Tick on={every && !part} label="Pick all" onPick={() => (part ? undefined : picks.toggle(keys))} />
                 </th>
                 {cols.map((c) => {
-                  const is = order.by === c && !(v.view === 'you' && !p.sort);
+                  const is = order.by === c && !(v.view === 'you' && !sort);
                   return (
                     <th key={c} className={is ? 'sorted' : ''} aria-sort={is ? (order.desc ? 'descending' : 'ascending') : 'none'}>
                       <button type="button" onClick={() => go({ sort: is && !order.desc ? `-${c}` : c })}>

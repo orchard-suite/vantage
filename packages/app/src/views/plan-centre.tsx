@@ -193,9 +193,11 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           <span>
             <b>{m.open.now}</b> can start now
           </span>
-          <span>
-            <b>{m.open.waits}</b> {m.open.waits === 1 ? 'waits' : 'wait'} on others in it
-          </span>
+          {m.open.waits ? (
+            <span>
+              <b>{m.open.waits}</b> {m.open.waits === 1 ? 'waits' : 'wait'} on others in it
+            </span>
+          ) : null}
           {m.open.outside ? (
             <span>
               <b>{m.open.outside}</b> {m.open.outside === 1 ? 'waits' : 'wait'} on work outside it

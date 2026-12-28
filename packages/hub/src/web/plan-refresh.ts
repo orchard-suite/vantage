@@ -109,7 +109,6 @@ export function refreshRows(changes: readonly Resolved[], hrefs: ReadonlyMap<str
   group('Mark', take((r) => r.change.do === 'report'), (n) => `${n} as shipped`, note);
   group('Drop', take((r) => r.change.do === 'drop'), (n) => `${s(n)}, closed as not needed`, note);
   group('Take out', take((r) => r.change.do === 'plan' && !r.planning?.to), (n) => `${s(n)}, back to the backlog`, note);
-  group('Add', take((r) => r.change.do === 'plan'), (n) => `${n} from outside the ${outside}`, note);
   const merges = take((r) => r.change.do === 'merge');
   for (const into of new Set(merges.map((r) => (r.change.do === 'merge' ? r.change.into.trim().toUpperCase() : '')))) {
     const of = merges.filter((r) => r.change.do === 'merge' && r.change.into.trim().toUpperCase() === into);
@@ -122,6 +121,7 @@ export function refreshRows(changes: readonly Resolved[], hrefs: ReadonlyMap<str
     const why = [...(r.change.note ? [r.change.note] : []), ...waits.map((x) => `${x.target!.item.key} waits on ${x.made!.title}.`)].join(' ');
     rows.push({ verb: 'Split', ids: [r.change.id, ...waits.map((x) => x.change.id)], line: `${r.target!.item.key} (${r.target!.item.title}) into ${r.change.into.length}`, items: [], ...(why ? { why } : {}) });
   }
+  group('Add', take((r) => r.change.do === 'plan'), (n) => `${n} from outside the ${outside}`, note);
   const waits = take((r) => r.change.do === 'link' && r.change.rel === 'waits-on');
   const order = take((r) => r.change.do === 'arrange');
   if (order.length || waits.length) {
