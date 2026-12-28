@@ -122,6 +122,18 @@ describe('a forge push', () => {
   });
 });
 
+describe('things the catalog keeps that changed', () => {
+  test('are heard whatever their keys hold, and a name with no key is refused', async () => {
+    const t = await forwarder();
+    const fwd = await t.connector('fwd', { roles: [TEST_MODULE_ROLE] });
+    const send = (id: string, entities: string[]) => t.json('/api/v1/events', { method: 'POST', headers: { ...fwd, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify({ specversion: '1.0', id, source: 'app:fwd', type: 'orrery.entities.changed', data: { entities } }) });
+    const heard = await send('e1', ['workload/pricing-service', 'repository/shop/gift cards/gift cards']);
+    expect(heard.status).toBe(202);
+    expect(heard.body).toMatchObject({ event: 'heard' });
+    expect((await send('e2', ['workload/'])).status).toBe(400);
+  });
+});
+
 describe('the envelope', () => {
   test('extension attributes are lower-case letters and digits, and data is JSON', () => {
     const base = { specversion: '1.0', id: 'x', source: 'app:forms-client', type: 't' };

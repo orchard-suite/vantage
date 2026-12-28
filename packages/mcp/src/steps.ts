@@ -46,6 +46,9 @@ export const STEP_LINE_MAX = 200;
 
 const WHERE = ['connector', 'catalog', 'tool', 'hub'] as const;
 
+/** A thing the estate's catalog keeps, as kind/key. The catalog takes any text as a key, so a key may hold a space or a slash. */
+export const CatalogThingSchema = z.string().regex(/^[a-z][a-z0-9_]*\/./, 'kind/key').max(300);
+
 /** What the person will change, each by the address its own system gives it. */
 export const StepWatchSchema = z.array(z.string().min(3).max(500)).min(1).max(5);
 
@@ -64,7 +67,7 @@ export const StepCheckSchema = z
   .object({
     connector: z.string().min(1).max(120).optional().describe('An http connector on this hub, by name, or space/connector, in a space you author: it makes the call with its own headers and secrets, as a named check does (guide#checks)'),
     path: z.string().min(1).max(500).optional().describe("With connector: added to the connector's URL. Default the URL itself"),
-    catalog: z.string().regex(/^[a-z][a-z0-9_]*\/\S+$/, 'kind/key').max(300).optional().describe("A thing in the estate's catalog, as kind/key: workload/pricing-service. The hub reads it there as your person, so it sees only what they may. The catalog says when the thing changed, and the hub looks at once"),
+    catalog: CatalogThingSchema.optional().describe("A thing in the estate's catalog, as kind/key: workload/pricing-service. The hub reads it there as your person, so it sees only what they may. The catalog says when the thing changed, and the hub looks at once"),
     tool: z.string().min(1).max(120).optional().describe("A tool on the gate's shelf, by name, called at its read level as the step's own person, with their rights and never a key of the hub's. A hub nothing calls a shelf tool for says it cannot see, and asks them"),
     args: z.record(z.string(), z.unknown()).optional().describe('With tool: what the tool is called with'),
     hub: z.string().min(1).max(300).optional().describe('An address on this hub, as vantage_read takes one: shop/orders#nodes.api, SHOP-2001#status. It is one you can read now, and the hub reads it as your person from then on'),
