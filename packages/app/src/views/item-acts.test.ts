@@ -82,6 +82,13 @@ describe('what a person can do with an item', () => {
     expect(beside.menuPlaces).toBe(true);
     const full = item({ ...ready, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
     expect([full.say, full.bar.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['Ready to start when a builder is free.', ['Start when a builder is free']]);
+    // Started already, and held only by a builder's work or a limit: it says so, and offers no second start.
+    const go = { by: 'you', at: '2026-12-28T12:23:00Z', says: 'It runs on your machine.' };
+    const line = item({ ...ready, go, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
+    expect([line.say, line.say2, line.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['It is in line. It starts by itself when its turn comes.', 'You started it. All 10 builders are busy.', []]);
+    const root = { id: 'i:SW-7', html: 'Read the price feed', dot: 'work', key: 'SW-7' } as const;
+    const held = item({ cls: 'not-started', ...planned, ...blockers({ ready: false, steps: [root] }), builds: true, go, ahead: { warnings: [], go: { label: 'Start after SW-7' } } }).card;
+    expect([held.at, held.say2, held.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['blocked', 'You started it. It starts by itself when that is done.', []]);
   });
 
   test('a Start run that rests between turns is never said to be building: the card says Paused, and Resume is its one main button (VAN-5085)', () => {
