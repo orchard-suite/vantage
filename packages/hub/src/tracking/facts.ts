@@ -23,6 +23,8 @@
  *   it: its work shipped and nobody closed it. The close-shipped job fires
  *   on it (VAN-3129), with lines of its Done when open or none. Work its
  *   owner set aside is never released: it waits for them, on the shelf.
+ *   A goal, a milestone, or a risk is never released: a commit that names
+ *   one is progress toward it, and shipping that commit finishes nothing.
  * - orphan: released, and nothing names whose turn it is (VAN-3129): no open line of its
  *   Done when, no open part, no item it waits on, no question waiting. Its work shipped,
  *   but nobody will move it. `unreported`, its old name, reads the same set.
@@ -40,7 +42,8 @@
  *   person to retitle it.
  */
 import type { Db } from '../db/db.ts';
-import type { KindDef } from './kinds.ts';
+import { NOT_WORK } from '../forecast/not-work.ts';
+import { rootOf, type KindDef } from './kinds.ts';
 import { goesHolding } from './go.ts';
 import { ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, WAIT_NAME, stepPartSql } from './sql-rules.ts';
 
@@ -70,9 +73,12 @@ const certifiedBy = (def: Pick<KindDef, 'states' | 'moves'>): boolean => {
 /** Whether a kind draws an approval, so its items pin a footing (VAN-3111). */
 const approves = (def: Pick<KindDef, 'moves'>): boolean => def.moves.some((m) => m.approval);
 
-/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, orphan when proof moves it, unproven when a person can make it done where proof moves it on, and blocked and waiting always. */
-export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>): Fact[] {
-  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'orphan' || f === 'released' ? provedBy(def) : f === 'unproven' ? certifiedBy(def) : true));
+/** Whether a kind's items are work a release can finish: a goal, a milestone, or a risk a commit names is not (VAN-3129). */
+const shipsAsWork = (def: Pick<KindDef, 'base' | 'root'>): boolean => !(NOT_WORK as readonly string[]).includes(rootOf(def) ?? '');
+
+/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, released and orphan when proof moves it and it is work, unproven when a person can make it done where proof moves it on, and blocked and waiting always. */
+export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays' | 'base' | 'root'>): Fact[] {
+  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'orphan' || f === 'released' ? provedBy(def) && shipsAsWork(def) : f === 'unproven' ? certifiedBy(def) : true));
 }
 
 /** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
@@ -147,8 +153,11 @@ export const ANSWER_WAITS = "(i.answer ? 'go' and i.go is null and i.class in ('
 /** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
 const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
 
-/** Shipped work nobody closed (VAN-3129): open, not set aside by its owner, nobody at it, and a release carries every commit that names it. Landed work is progress, not a start (VAN-3136), so an item nobody ever held counts too. */
-const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and not ${marked('aside')} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
+/** The item's kind (aliased `k`) is work a release can finish, the rule `shipsAsWork` reads from a kind. */
+export const SHIPS_AS_WORK = `(coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}]))`;
+
+/** Shipped work nobody closed (VAN-3129): work a release can finish, open, not set aside by its owner, nobody at it, and a release carries every commit that names it. Landed work is progress, not a start (VAN-3136), so an item nobody ever held counts too. */
+const RELEASED = `(${OPEN} and ${SHIPS_AS_WORK} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and not ${marked('aside')} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
 /** A state with a gate out: an approval, a check, or a review by someone who did not work it, whose turn names who makes it (VAN-3152). */
 export const AT_A_GATE = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mg where mg ->> 'from' = i.state and (coalesce((mg ->> 'approval')::boolean, false) or mg ->> 'step' = 'check' or coalesce((mg ->> 'independent')::boolean, false)))";

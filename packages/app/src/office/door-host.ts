@@ -5,10 +5,13 @@
  * person's session; the pane does the rest the same way in every one.
  */
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
+import type { OfficeReads } from '../../../hub/src/web/app-paths.ts';
 import type { PaneSignIn } from '../../../hub/src/web/office-routes.ts';
 import { TEAMS_SIGN_IN_PATH } from '../../../office/src/teams.ts';
 import type { OfficeApi } from './office-host.ts';
+import type { Starters } from '../chat/thread/starters.tsx';
 import { openMail } from './mail.ts';
+import { outlookStarters } from './starters.ts';
 import { readHandBack, signInWithDialog } from './sign-in.ts';
 import type { TeamsApi } from './teams-host.ts';
 
@@ -19,12 +22,14 @@ export interface DoorHost {
   signIn(origin: string): Promise<PaneSignIn>;
   /** What the person has open in the app beside the pane, which a message points at: in Outlook, the email being read. */
   readonly open?: (() => GoPoints | undefined) | undefined;
+  /** What a new chat beside this app offers to start from, by what the person's Sprout reads. */
+  readonly starters?: ((reads: OfficeReads) => Starters) | undefined;
 }
 
 /** `host` is the Office app that holds the pane, as Office names it. */
 export function officeDoor(office: OfficeApi, host: string | null): DoorHost {
   const about = host === 'Outlook' ? 'this mail' : 'this file';
-  return { invite: `Sign in to your hub to ask Sprout about ${about}.`, signIn: (origin) => signInWithDialog(office, origin), ...(host === 'Outlook' ? { open: () => openMail(office.context.mailbox) } : {}) };
+  return { invite: `Sign in to your hub to ask Sprout about ${about}.`, signIn: (origin) => signInWithDialog(office, origin), ...(host === 'Outlook' ? { open: () => openMail(office.context.mailbox), starters: (reads: OfficeReads) => outlookStarters(openMail(office.context.mailbox), reads) } : {}) };
 }
 
 export function teamsDoor(teams: TeamsApi): DoorHost {

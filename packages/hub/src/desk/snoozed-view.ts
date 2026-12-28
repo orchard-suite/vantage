@@ -8,7 +8,21 @@ import type { Principal } from '../auth/principal.ts';
 import type { Mine, MineList } from '../tracking/mine.ts';
 import type { Row } from '../tracking/read.ts';
 import type { DeskParts } from './read.ts';
-import { snoozesOf, type Snoozed } from './snooze.ts';
+import type { AccessibleWorkspace } from '../authz.ts';
+import { ITEM_FORMS, type DeskRow } from './queue.ts';
+import { choicesOf, snoozesOf, type Snoozed } from './snooze.ts';
+
+/** The space a row about one item sits in. */
+export function spaceOf(row: DeskRow, workspaces: readonly AccessibleWorkspace[]): AccessibleWorkspace | undefined {
+  const slug = ITEM_FORMS.has(row.form) ? /^\/w\/([^/]+)\/work\//.exec(row.keyHref)?.[1] : undefined;
+  return slug ? workspaces.find((w) => w.slug === decodeURIComponent(slug)) : undefined;
+}
+
+/** What a row's card offers to snooze it with: its space's choices; none for a row about no item. */
+export function snoozeOf(row: DeskRow, workspaces: readonly AccessibleWorkspace[]): { readonly snooze?: readonly string[] } {
+  const ws = spaceOf(row, workspaces);
+  return ws ? { snooze: choicesOf(ws.settings).map((c) => c.label) } : {};
+}
 
 /** The reader's own work without what they snoozed, and what they snoozed, soonest back first. */
 export async function snoozeMine(ctx: AppContext, p: Principal, m: Mine, parts?: Pick<DeskParts, 'freed'>): Promise<Mine> {

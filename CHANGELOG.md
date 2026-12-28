@@ -2,6 +2,52 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.18.1](https://github.com/orchard-suite/vantage/compare/v11.18.0...v11.18.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep the test server while it is used ([f7c4f8b](https://github.com/orchard-suite/vantage/commit/f7c4f8b18138dec4f938e5e07282ae4f9e6e85e1))
+
+## [11.18.0](https://github.com/orchard-suite/vantage/compare/v11.17.0...v11.18.0) (2026-12-28)
+
+### Features
+
+* **vantage:** measure room at 500 and 1,000 people ([372c76d](https://github.com/orchard-suite/vantage/commit/372c76d10340b5a5c50376a3af1f3771cb463dea))
+* **vantage:** run the speed bench in two minutes ([3cfae11](https://github.com/orchard-suite/vantage/commit/3cfae11bb2297b2e1ecf363d7961d7239769bedb))
+
+### Bug Fixes
+
+* **vantage:** keep a busy database from ending the hub ([5f6bf41](https://github.com/orchard-suite/vantage/commit/5f6bf41598d8b9d9237ae046c04e3c30b1a737e1))
+
+## [11.17.0](https://github.com/orchard-suite/vantage/compare/v11.16.0...v11.17.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw an infra approval as orrery does ([d3a8633](https://github.com/orchard-suite/vantage/commit/d3a8633623a9cfd8dc85094927171ef606b8d4e4))
+* **vantage:** show where a plan lands on its approval ([cc3433d](https://github.com/orchard-suite/vantage/commit/cc3433d3663bdd2b961d488b3a5fbdc1ef13cf00))
+
+## [11.16.0](https://github.com/orchard-suite/vantage/compare/v11.15.0...v11.16.0) (2026-12-28)
+
+### Features
+
+* **vantage:** snooze the lead ask on today ([fbd0b9b](https://github.com/orchard-suite/vantage/commit/fbd0b9b562d7b03fb2de5d8e4d712ce29a44de70))
+
+### Bug Fixes
+
+* **vantage:** give each ask its lane color again ([844587e](https://github.com/orchard-suite/vantage/commit/844587e52fff9e292f3989fb9b2646c72e22041d))
+
+## [11.15.0](https://github.com/orchard-suite/vantage/compare/v11.14.3...v11.15.0) (2026-12-28)
+
+### Features
+
+* **vantage:** offer ideas in a new outlook chat ([6b988a1](https://github.com/orchard-suite/vantage/commit/6b988a139351cc78ed9f09d5c41c2ae6f3a4c590))
+
+## [11.14.3](https://github.com/orchard-suite/vantage/compare/v11.14.2...v11.14.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** stop calling a goal shipped work ([bc5d5e0](https://github.com/orchard-suite/vantage/commit/bc5d5e027b502d390c222fc593c1b43022899799))
+
 ## [11.14.2](https://github.com/orchard-suite/vantage/compare/v11.14.1...v11.14.2) (2026-12-28)
 
 ### Bug Fixes

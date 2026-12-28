@@ -22,6 +22,7 @@ import { waitingGates } from './gates.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { startedOn } from '../tracking/started.ts';
+import { closable } from './closes.ts';
 import { placesIn, programNext, streamKinds } from '../tracking/next.ts';
 
 /** How long a mention stays on the Desk unanswered. */
@@ -156,8 +157,8 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions, carried, held, started] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), carriedGoals(ctx, p, m.stopped.rows), holdingRulings(ctx, p, m), startedOn(ctx, p, keys)]);
-  return { parts: { proposals, proposalAsks, insights, tasks, carried, mentions, orphan: orphan.rows, freed, weights, questions, plans, gates, holds: held, started }, mine: m };
+  const [weights, questions, carried, held, started, closes] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), carriedGoals(ctx, p, m.stopped.rows), holdingRulings(ctx, p, m), startedOn(ctx, p, keys), closable(ctx, p, orphan.rows.map((r) => r.key))]);
+  return { parts: { proposals, proposalAsks, insights, tasks, carried, mentions, orphan: orphan.rows, closes, freed, weights, questions, plans, gates, holds: held, started }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
