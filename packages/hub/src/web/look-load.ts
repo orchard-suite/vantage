@@ -178,10 +178,10 @@ export const LOAD_CSS = `
 .ld-mr{padding:9px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:8px;align-items:center}
 .ld-key{display:flex;flex-wrap:wrap;gap:5px 18px;color:var(--muted);font-size:11.5px;margin:0;padding:10px 14px;border-top:1px solid var(--line)}
 .ld-key i{display:inline-block;width:9px;height:9px;border-radius:var(--r-2xs);margin-right:5px}
-.ld-key :is(.ld-k-ok,.ld-k-bad,.ld-k-warn,.ld-k-few){width:18px;height:7px;background:var(--fill)}
+.ld-key :is(.ld-k-ok,.ld-k-bad,.ld-k-off,.ld-k-few){width:18px;height:7px;background:var(--fill)}
 .ld-k-ok{--fill:var(--ok-fill)}
 .ld-k-bad{--fill:var(--health-off)}
-.ld-k-warn{--fill:var(--warn-fill)}
+.ld-k-off{--fill:var(--warn-fill)}
 .ld-key .ld-k-n{width:18px;height:3px;background:var(--path-slate);vertical-align:middle}
 .ld-key .ld-k-l{width:0;height:12px;border-left:2px solid var(--ink);border-radius:0;vertical-align:-2px}
 .ld-key .ld-k-l.own{border-left-style:dotted}
