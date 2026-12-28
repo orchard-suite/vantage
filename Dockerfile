@@ -24,8 +24,6 @@ COPY --from=build /app/examples ./examples
 COPY --from=build /app/skills ./skills
 COPY --from=build /app/guide ./guide
 COPY --from=build /app/orrery.yaml ./orrery.yaml
-# The guide's films, made from its walks beside the releases (.github/workflows/films.yml): the newest there are.
-COPY --from=ghcr.io/orchard-suite/vantage:films-latest /films ./guide/films
 COPY deploy/entrypoint.sh /entrypoint.sh
 # How a dev cluster environment starts a command, its pods and its template task alike (dev.yaml).
 COPY deploy/dev/hub/start.sh /dev-start.sh
