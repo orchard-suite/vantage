@@ -14,6 +14,8 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { noteMade } from '../sprout/made.ts';
+import { recordLink } from '../text/links.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { grantsOf, topicHomes, type Holder } from '../scopes/topics.ts';
@@ -160,6 +162,7 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   await resolvePending(tx, p.orgId, refOf(row), rowId);
   const snapshot = (await present({ ...ctx, db: tx }, p, [row], undefined, true))[0]!;
   await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface, agent: p.agent?.label ?? null });
+  await noteMade(tx, p, { verb: what === 'decision.create' ? 'created' : 'saved', address: snapshot.ref, title: snapshot.title, link: recordLink(ctx, snapshot.workspace, snapshot.ref) });
   await audit(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), what, surface: p.surface, target: `decision:${rowId}`, details: { ref: refOf(row), message, ...details } });
   // An acceptance and the edition it changes land together (VAN-3018).
   await rebuildFor(ctx, tx, p.orgId, whoOf(p), [rowId]);

@@ -13,7 +13,7 @@
  */
 import type { HostEvent, HostFile } from '@vantage/host/contract';
 import { servedAs } from './attachments.ts';
-import type { EventBody } from './contract.ts';
+import type { EventBody, MadeThing } from './contract.ts';
 import { sharedFilePath } from './hosted-words.ts';
 
 export type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' }>;
@@ -34,14 +34,14 @@ export function picturesOf(conversationId: string, pictures: readonly HostFile[]
   return [...new Set(ids)];
 }
 
-/** What the conversation shows for an event it only shows. */
-export function bodyOf(conversationId: string, e: Shows): EventBody {
+/** What the conversation shows for an event it only shows; a step's end carries what the hub noted it wrote while it ran. */
+export function bodyOf(conversationId: string, e: Shows, made: readonly MadeThing[] = []): EventBody {
   switch (e.kind) {
     case 'tool.started':
       return { kind: 'tool.started', turn: e.turn, call: e.call, name: e.name, input: e.input, ...(e.parent !== undefined ? { parent: e.parent } : {}) };
     case 'tool.ended': {
       const images = picturesOf(conversationId, e.pictures);
-      return { kind: 'tool.ended', call: e.call, output: e.output, error: e.error, ...(images.length ? { images } : {}) };
+      return { kind: 'tool.ended', call: e.call, output: e.output, error: e.error, ...(images.length ? { images } : {}), ...(made.length ? { made } : {}) };
     }
     case 'todos':
       return { kind: 'todos', turn: e.turn, todos: e.todos };

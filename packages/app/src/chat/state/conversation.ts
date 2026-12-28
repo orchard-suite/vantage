@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
@@ -21,7 +21,7 @@ export type Entry =
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   /** `live`: what the runtime's gate told of a slow call that shows on a live card (ORC-0085). */
-  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly live?: ToolLive; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
+  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly live?: ToolLive; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[]; readonly made?: readonly MadeThing[] } })
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
@@ -224,7 +224,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), live: told((x as EntryOf<'tool'>).live) })) };
     }
     case 'tool.ended':
-      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error, ...(e.images ? { images: e.images } : {}) } })) };
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error, ...(e.images ? { images: e.images } : {}), ...(e.made ? { made: e.made } : {}) } })) };
     case 'ask':
       return { ...c, ...at, entries: [...c.entries, { kind: 'ask', id: e.ask, seq: e.seq, at: e.at, turn: e.turn, body: e.body }] };
     case 'ask.answered':

@@ -2622,9 +2622,11 @@ export interface IndexTarget {
   gone, the chip says the passage changed and shows what was quoted. A
   thing Sprout made or changed (a diagram, a deck, a page, a record)
   shows in the conversation as a card under the steps that made it,
-  read from what the hub's write answers (VAN-5042 point 11), whether a
-  tool of the hub's carried it or a plain call to its API, whose writes
-  answer the same `results`: its title and its link, never its text. Open moves the page beside the
+  read from what the hub noted it wrote for the conversation while the
+  step ran (VAN-5042 point 11): each store that saves a document, a
+  record, or a file notes it, so a write through any tool or a plain call
+  to the API, and an answer too long to come back whole, each get their
+  card. The card shows its title and its link, never its text. Open moves the page beside the
   dock to the thing, drawn by its own page, and the full-screen view
   moves into the dock to do it. The next change the person asks for
   lands on the same thing, which redraws in place. A document's card

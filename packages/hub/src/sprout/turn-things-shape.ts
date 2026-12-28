@@ -25,7 +25,25 @@ export interface TurnLink {
   readonly kind: 'item' | 'record' | 'term';
 }
 
+/** One thing a step made or saved, as the hub noted it when it wrote it (made.ts); its card names it and links to it, never its text. */
+export interface MadeThing {
+  /** `created` for a new record or file; a document says `saved` whether it was new or not. */
+  readonly verb: 'created' | 'saved';
+  /** `workspace/document`, a record's key, or `files/<id>`. */
+  readonly address: string;
+  /** The version the change saved, where it has one. */
+  readonly version?: string;
+  /** A record's or a new file's title. */
+  readonly title?: string;
+  /** The thing's page on the hub. */
+  readonly link: string;
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Whether a value is a whole made thing. */
+export const isMadeThing = (v: unknown): v is MadeThing =>
+  isObject(v) && (v['verb'] === 'created' || v['verb'] === 'saved') && typeof v['address'] === 'string' && typeof v['link'] === 'string' && (v['version'] === undefined || typeof v['version'] === 'string') && (v['title'] === undefined || typeof v['title'] === 'string');
 
 /** Whether a `turn.things` event's body is whole. */
 export function isTurnThings(o: Record<string, unknown>): boolean {

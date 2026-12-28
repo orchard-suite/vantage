@@ -3,6 +3,7 @@ import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { settle, wire, withWire } from '../../testing/wire.ts';
+import type { MadeThing } from '../../../../hub/src/sprout/contract.ts';
 import type { EntryOf } from '../state/conversation.ts';
 import { madeRowsOf, type MadeRow as Row } from './made.ts';
 import { MadeRow } from './made-row.tsx';
@@ -27,6 +28,20 @@ describe('the things a run of steps made', () => {
       ['HAR-2001', 'created', 'Berths open at dawn', '/w/harbor/decisions/HAR-2001'],
       ['harbor/berth-deck', 'saved', '01JXB', '/w/harbor/berth-deck'],
       ['files/DOC1', 'saved', '"{D},3"', '/files/DOC1'],
+    ]);
+  });
+
+  test('what the hub noted a step wrote is its card, whatever tool carried it and however its answer came back', () => {
+    const noted = (c: EntryOf<'tool'>, made: readonly MadeThing[]): EntryOf<'tool'> => ({ ...c, ended: { ...c.ended!, made } });
+    const rows = madeRowsOf([
+      // A record made by a plain call to the API, whose answer is the record and no line.
+      noted(call('c1', 'Bash', '{"decision":{"ref":"HAR-2002"}}'), [{ verb: 'created', address: 'HAR-2002', title: 'Moorings are booked a week ahead', link: 'https://hub.example.com/w/harbor/decisions/HAR-2002' }]),
+      // A save whose answer was cut before its line.
+      noted(call('c2', 'mcp__vantage__vantage_write', `${'x'.repeat(20)}\n[cut at 20000 characters]`), [{ verb: 'saved', address: 'harbor/berth-deck', version: '01JXD', link: 'https://hub.example.com/w/harbor/berth-deck' }]),
+    ]);
+    expect(rows.map((r) => [r.thing.address, r.thing.verb, r.thing.version ?? r.thing.title, r.href])).toEqual([
+      ['HAR-2002', 'created', 'Moorings are booked a week ahead', '/w/harbor/decisions/HAR-2002'],
+      ['harbor/berth-deck', 'saved', '01JXD', '/w/harbor/berth-deck'],
     ]);
   });
 });
