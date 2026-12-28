@@ -1,7 +1,7 @@
-/** A page another hub release answered is never drawn with this app's code, and a page already drawn is never reloaded under its reader. */
+/** A page another hub release answered is drawn only in a shape this app's code knows, and a page already drawn is never reloaded under its reader. */
 import { afterEach, expect, test } from 'bun:test';
 import { readPage, send, type Fetched } from './api.ts';
-import { builtFor, forgetRelease, releaseReady } from './release.ts';
+import { builtFor, forgetRelease, hasStopped, releaseReady } from './release.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
 
 const real = globalThis.fetch;
@@ -10,29 +10,43 @@ afterEach(() => {
   forgetRelease();
 });
 
-const answering = (release: string): void => {
+const answering = (release: string, title = 'A record', shape?: string): void => {
   globalThis.fetch = (async () =>
-    new Response(JSON.stringify({ title: 'A record', view: { kind: 'record' } }), {
+    new Response(JSON.stringify({ title, view: { kind: 'record' }, ...(shape ? { shape } : {}) }), {
       headers: { 'content-type': 'application/json', [PAGE_HEADER]: '1', [RELEASE_HEADER]: release },
     })) as unknown as typeof fetch;
 };
 
-test('a release while a reader types keeps their page drawn, and only the next page they open loads it', async () => {
+test('a page open across a release goes on updating, and one whose shape changed keeps its words and says it stopped', async () => {
   if (typeof location === 'undefined') Object.assign(globalThis, { location: new URL('https://hub.example') });
   const href = '/w/shop/decisions/SHOP-1';
   forgetRelease();
-  builtFor('1.0.0');
-  answering('1.0.0');
-  const drawn: Fetched = await readPage(href, undefined);
-  expect(drawn.kind).toBe('page');
-  // An older copy answering mid roll out is no news; a newer one is.
-  answering('0.9.0');
-  expect(await readPage(href, drawn)).toBe(drawn);
-  expect(releaseReady()).toBe(false);
-  answering('1.1.0');
-  expect(await readPage(href, drawn)).toBe(drawn);
+  builtFor('1.0.0', { pages: { record: 'r1' }, frame: 'f1' });
+  answering('1.0.0', 'Asked', 'r1');
+  const asked: Fetched = await readPage(href, undefined);
+  // The reader answers after a release that left this page's shape alone: they see it answered.
+  answering('1.1.0', 'Answered', 'r1');
+  const drawn = await readPage(href, asked);
+  expect(drawn).toMatchObject({ kind: 'page', model: { title: 'Answered' } });
   expect(releaseReady()).toBe(true);
+  expect(hasStopped()).toBe(false);
+  // A release that changed the shape, or names none, is never drawn with this code.
+  for (const shape of ['r2', undefined]) {
+    answering('1.2.0', 'New', shape);
+    expect(await readPage(href, drawn)).toBe(drawn);
+    expect(hasStopped()).toBe(true);
+  }
   expect(await readPage('/w/shop/decisions/SHOP-2', undefined)).toEqual({ kind: 'release', href: '/w/shop/decisions/SHOP-2' });
+});
+
+test('an older copy answering mid roll out is no news', async () => {
+  forgetRelease();
+  builtFor('1.0.0', { pages: { record: 'r1' }, frame: 'f1' });
+  answering('1.0.0', 'A record', 'r1');
+  const drawn = await readPage('/w/shop/decisions/SHOP-1', undefined);
+  answering('0.9.0', 'Old', 'r0');
+  expect(await readPage('/w/shop/decisions/SHOP-1', drawn)).toBe(drawn);
+  expect([releaseReady(), hasStopped()]).toEqual([false, false]);
 });
 
 test('a write names itself once, so the hub takes an item write from a control that keeps no key of its own', async () => {

@@ -7167,9 +7167,13 @@ same anchors the page draws).
   keeps loading its own code while a release rolls out and after it. A
   release retired 30 days is cleared, with the files no kept release names.
   Every answer carries `x-vantage-release`. An open page never reloads on
-  its own: it keeps the page drawn, says in one line that a newer release
-  is out with a Reload, and loads it on the reader's next move to another
-  page.
+  its own: it says in one line that a newer release is out with a Reload,
+  and loads it on the reader's next move to another page. Until then it
+  goes on updating with the code it has: each page and the frame answer the
+  shape of their data, which the app's build prints from their types, and
+  the app draws a newer release's answer when that shape is the one it was
+  built for. Where a release changed the shape, the page keeps what it
+  shows, says it stopped updating, and shuts an answer already sent.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 
