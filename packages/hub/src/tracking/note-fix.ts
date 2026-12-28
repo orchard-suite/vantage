@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { findItem, requireNotManaged, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -47,8 +48,7 @@ export async function mayChangeNote(db: Db, p: NoteChanger, f: Pick<Found, 'item
   if (overrides(p)) return true;
   if (author.actorId === p.userId || (author.said ?? null) === p.userId) return true;
   if (isOwner(f.item.owner, p)) return true;
-  const ws = await maybe<{ owner: string | null }>(db, 'select owner_user_id as owner from workspaces where id = $1', [f.kind.workspace_id]);
-  return ws?.owner === p.userId;
+  return (await workspaceById(db, f.kind.workspace_id))?.owner_user_id === p.userId;
 }
 
 async function requireChange(tx: Db, p: Principal, f: Found, t: Target, verb: 'edit' | 'retract'): Promise<void> {

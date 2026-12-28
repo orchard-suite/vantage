@@ -47,6 +47,7 @@ export const NUMBERED = {
   ...SETS,
   reach: ['person_managers', 'analytics_grants'],
   settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'decision_registries'],
+  rules: ['steering', 'budgets', 'routines'],
   documents: ['documents', 'folders', 'things', 'restrictions', 'sensitive_marks', 'bundle_members'],
   records: ['decisions', 'standard_editions'],
   journals: ['journal_days'],

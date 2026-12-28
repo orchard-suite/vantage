@@ -6,7 +6,8 @@
  * keys in its words through `linksFor`. Records are read through the one
  * resolver (VAN-3045), so a number a record held before it moved still links.
  */
-import { itemsByKey } from '../tracking/keys.ts';
+import { KEY_SHAPE } from '../tracking/keys.ts';
+import { shared } from '../shared/held.ts';
 import { parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
@@ -92,11 +93,10 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
     }
   }
   // A key names an item only when the item keys hold it, so the keys are looked up as they are, beside the registries.
-  const [named, registries] = await Promise.all([
-    itemsByKey(ctx.dbRead, orgId, wanted.filter((k) => !k.startsWith(TERM_KEY))),
-    ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId]),
-  ]);
-  if (named.size) {
+  // The items those keys name are read in the same statement, a key once held among them (VAN-3144).
+  const typed = new Map(wanted.filter((k) => !k.startsWith(TERM_KEY) && KEY_SHAPE.test(k.trim())).map((k) => [k.trim().toUpperCase(), k]));
+  const prefixes = shared(ctx.dbRead, orgId, ['settings'], 'registry prefixes', async () => new Set((await ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId])).map((r) => r.prefix)));
+  if (typed.size) {
     const reach = isCopy(reader) ? undefined : await reachOf(ctx, reader);
     // Only what the reader may see; a copy that leaves the hub links whatever the organization holds.
     const seen = (params: unknown[]): string => {
@@ -106,19 +106,16 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       return ` and ${v.sql}`;
     };
     // A key typed in text names its item for good (VAN-3144): one the item held once links to it, and the hover says its key now.
-    const params: unknown[] = [orgId, [...new Set(named.values())]];
+    const params: unknown[] = [orgId, [...typed.keys()]];
     const where = seen(params);
     // A discarded item stays citable (VAN-3109): its key reads as its pointer and opens the item that replaced it.
-    const byId = new Map(
-      (
-        await ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; to: string | null; gone: boolean }>(
-          `select i.id, i.key, i.title, w.slug, i.discarded ->> 'to' as to, i.discarded is not null as gone from item_rows i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.id = any($2::text[])${where}`,
-          params,
-        )
-      ).map((r) => [r.id, r]),
+    const found = await ctx.dbRead.query<{ asked: string; key: string; title: string; slug: string; to: string | null; gone: boolean }>(
+      `select k.key as asked, i.key, i.title, w.slug, i.discarded ->> 'to' as to, i.discarded is not null as gone
+         from item_keys k join item_rows i on i.id = k.item_id join workspaces w on w.id = i.workspace_id where k.org_id = $1 and k.key = any($2::text[])${where}`,
+      params,
     );
     // Each row under the key as it was typed.
-    const rows = [...named].flatMap(([typed, id]) => (byId.has(id) ? [{ ...byId.get(id)!, typed }] : []));
+    const rows = found.map((r) => ({ ...r, typed: typed.get(r.asked)! }));
     const live = rows.filter((r) => !r.gone);
     for (const r of live) out.set(r.typed, { kind: 'item', url: itemLink(ctx, r.slug, r.key), title: r.typed === r.key ? r.title : `${r.key} ${r.title}` });
     const tos = [...new Set(rows.flatMap((r) => (r.gone && r.to ? [r.to] : [])))];
@@ -135,7 +132,7 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       out.set(r.typed, { kind: 'item', url: next ? itemLink(ctx, next.slug, next.key) : itemLink(ctx, r.slug, r.key), title: aside, aside });
     }
   }
-  const regSet = new Set(registries.map((r) => r.prefix));
+  const regSet = await prefixes;
   const records = wanted.filter((k) => {
     if (out.has(k)) return false;
     const ref = parseDecisionRef(k);

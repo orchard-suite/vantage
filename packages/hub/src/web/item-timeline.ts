@@ -8,6 +8,8 @@
  * theirs, at the tracker's time, and the stream is in the order things
  * happened; the mirror's own writes read as the tracker.
  */
+import { once } from '../load/loader.ts';
+import type { RoundRow } from '../tracking/item-runs.ts';
 import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
@@ -379,12 +381,27 @@ function peopleIn(d: EventData): (string | null)[] {
 /** The most events a page folds; an item with more starts its timeline at the newest of them. */
 const TIMELINE_MAX = 500;
 
+interface HistoryRow extends RoundRow {
+  readonly agent_id: string | null;
+  readonly run: string | null;
+}
+
+/** The newest of an item's history its reader may see, oldest first: what its timeline folds, read once a request. */
+function historyOf(ctx: AppContext, f: Found): Promise<HistoryRow[]> {
+  return once(`item history\n${f.item.id}\n${f.caller.userId}`, ['item_events', 'items', 'item_rows'], async () =>
+    ctx.dbRead.query<HistoryRow>(
+      `select * from (select at, actor_id, agent_id, data, position, run from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
+      [f.item.id, await timeSeenBy(ctx.dbRead, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true })],
+    ),
+  );
+}
+
+/** The item's history where its page holds all of it, for the page's other lists; none for one longer than a page folds. */
+export const wholeHistory = async (ctx: AppContext, f: Found): Promise<readonly RoundRow[] | undefined> => (f.item.events <= TIMELINE_MAX ? historyOf(ctx, f) : undefined);
+
 /** An item's timeline from its log, oldest first. */
 export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger): Promise<{ entries: TimelineEntry[]; older: number }> {
-  const rows = await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; data: EventData; position: string; run: string | null }>(
-    `select * from (select at, actor_id, agent_id, data, position, run from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
-    [f.item.id, await timeSeenBy(ctx.dbRead, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true })],
-  );
+  const rows = await historyOf(ctx, f);
   const ids = rows.flatMap((r) => [r.actor_id, ...peopleIn(r.data)]);
   const source = rows.find((r) => r.data.type === 'created')?.data;
   const tracker = source?.type === 'created' ? source.imported?.tracker : undefined;

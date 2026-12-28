@@ -32,6 +32,9 @@ import { MINE_CUT, SPACE_CUT } from '../tracking/goals-place.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { spaceName } from './library.ts';
+import { documentHome } from '../shared/facts.ts';
+import { stateRead } from '../tracking/state-read.ts';
+import { turnsAhead } from '../tracking/turn-reads.ts';
 import { findItem, notesAsAsker, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { scoreOf } from '../friction/read.ts';
@@ -261,9 +264,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       ];
       return sendPage(ctx, c, { title: f.item.title, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.address}`, crumbs, view: { kind: 'plan', ...view } });
     }
+    // The page folds the item's turn and its parent's, so what both ask is read ahead, together.
+    const parentId = f.item.links.find((l) => l.rel === 'part-of')?.target;
+    const above = parentId ? await stateRead(ctx.db, parentId) : undefined;
+    if (above) await turnsAhead(ctx, [f.item, above]);
     // The page lists every part the reader may see, up to the most one page draws.
+    // Its alignment is the one the card read, so asked after the card it costs no read of its own.
+    const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
     const alignment = await alignmentOn(ctx.dbRead, f.item);
-    const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS, { alignment });
     // Shape this is for its owner, on an open item whose kind takes parts; once handed off to be charted, the page says it waits (VAN-0007).
     const chartable = !!f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked;
     const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
@@ -272,7 +280,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
-    const lifecycleDoc = await maybe<{ slug: string; ws: string }>(ctx.db, 'select d.slug, w.slug as ws from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [drawer?.document_id ?? f.kind.document_id]);
+    const lifecycleDoc = await documentHome(ctx.db, p.orgId, drawer?.document_id ?? f.kind.document_id);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
@@ -282,7 +290,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const def = f.kind.definition;
     const shown = new Set(shownStates(def, levelOf('check', def.steps, spaceSteps(ws?.settings))).map((x) => x.id));
     const up = card.related.chain[card.related.chain.length - 1];
-    const parent = up ? await parentTurn(ctx, p, up.key) : undefined;
+    const parent = up && parentId ? await parentTurn(ctx, p, parentId) : undefined;
     const page: ItemPageModel = {
       card,
       parent,
@@ -329,7 +337,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       findsProof: isWorked(def) && owedBy(f.item) === p.userId && f.item.class !== 'parked' && f.item.grade !== 'proven' ? true : undefined,
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
-      run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
+      run: card.related.partsDone < card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       stops: await stopsFor(ctx, p, f),

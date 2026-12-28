@@ -11,6 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import type { Found } from '../tracking/access.ts';
+import { neighboursOf } from '../tracking/neighbours.ts';
 import { planUnder } from '../tracking/stamp.ts';
 import { cycleOf, spreadOf, type FlowEvent, type Spread } from './flow.ts';
 import { STEP_MIN } from './simulate.ts';
@@ -79,6 +80,9 @@ export interface Steps {
 
 /** The steps of the plan under an item, each with its runs; undefined for an item on no line of copies. */
 export async function stepsOf(ctx: AppContext, p: Principal, f: Found): Promise<Steps | undefined> {
+  // An item that came from nothing, and that nothing came from, is on no line: its own links and the items around it say so with no read (neighbours.ts).
+  const came = (l: { readonly rel: string }): boolean => l.rel === 'came-from';
+  if (!f.item.links.some(came) && !(await neighboursOf(ctx, p, f.item)).into.some(came)) return undefined;
   // Most items are on no line; one look at their own links says so before the organization's lines are read.
   const near = await ctx.db.query("select 1 from item_links l join items a on a.id = l.item_id join items b on b.id = l.target where l.rel = 'came-from' and (l.item_id = $1 or l.target = $1) and a.kind_id = b.kind_id limit 1", [f.item.id]);
   if (!near.length) return undefined;

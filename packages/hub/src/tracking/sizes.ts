@@ -15,6 +15,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { once } from '../load/loader.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import type { KindDef } from './kinds.ts';
 import { tookText } from './runs-text.ts';
@@ -91,19 +92,62 @@ const EDGE_SQL = (edge: 'from' | 'to'): string => `(case i.labels ->> 'size' ${S
 type SizedKind = { readonly id: string; readonly definition: KindDef };
 
 /** The sizes of one kind as the caller may see its items, in the order its size label lists them. */
-export const sizesOf = async (ctx: AppContext, p: Principal, kind: SizedKind): Promise<SizeRow[]> => (await sizesIn(ctx, p, [kind], true)).get(kind.id)!;
+export const sizesOf = async (ctx: AppContext, p: Principal, kind: SizedKind): Promise<SizeRow[]> => (await sizesIn(ctx, p, [kind])).get(kind.id)!;
 
-/** The sizes of several kinds, by kind id, in one read for all of them; `past` names each one's open items past one run too, which takes a read of every open item. */
-export async function sizesIn(ctx: AppContext, p: Principal, kinds: readonly SizedKind[], past = false): Promise<Map<string, SizeRow[]>> {
+/** The sizes of several kinds, by kind id, in one read for all of them. */
+export async function sizesIn(ctx: AppContext, p: Principal, kinds: readonly SizedKind[]): Promise<Map<string, SizeRow[]>> {
   if (!kinds.length) return new Map();
-  const reach = await reachOf(ctx, p);
+  const [done, open] = await Promise.all([finishedIn(ctx, p, kinds), pastOneRun(ctx, p, kinds)]);
+  return byKind(kinds, done, open);
+}
+
+/** As `sizesIn`, for a page that only draws how long a size takes: what its finished items took, and none of the open items past one run. */
+export async function sizeTimesIn(ctx: AppContext, p: Principal, kinds: readonly SizedKind[]): Promise<Map<string, SizeRow[]>> {
+  return kinds.length ? byKind(kinds, await finishedIn(ctx, p, kinds), []) : new Map();
+}
+
+interface Finished {
+  readonly kind: string;
+  readonly size: string;
+  readonly finished: number;
+  readonly over: number;
+  readonly median: number;
+  readonly timed: number;
+  readonly t50: number | null;
+  readonly t85: number | null;
+  readonly clocked: number;
+  readonly c50: number | null;
+  readonly c85: number | null;
+  readonly scored: number;
+  readonly ratio: number | null;
+  readonly below: number;
+  readonly within: number;
+  readonly above: number;
+}
+
+interface Past {
+  readonly kind: string;
+  readonly size: string;
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly runs: number;
+}
+
+/** The sized items of some kinds, as a condition on `i` and its two parameters. */
+function sizedWhere(kinds: readonly SizedKind[]): { readonly sized: string; readonly of: readonly string[][] } {
   // A kind on the scale counts only items sized on it; an old word is read into the scale as the hub starts (VAN-3174).
   const sized = `i.kind_id = any($1::text[]) and i.labels ? 'size' and (i.kind_id <> all($2::text[]) or i.labels ->> 'size' in (${SIZES.map((x) => `'${x}'`).join(', ')}))`;
-  const of = [kinds.map((k) => k.id), kinds.filter((k) => onScale(k.definition)).map((k) => k.id)];
-  const minutes = 'r.seconds / 60.0';
-  const [vd, vo] = [visibleWhere(reach, 4), visibleWhere(reach, 3)];
-  const [done, open] = await Promise.all([
-    ctx.dbRead.query<{ kind: string; size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; clocked: number; c50: number | null; c85: number | null; scored: number; ratio: number | null; below: number; within: number; above: number }>(
+  return { sized, of: [kinds.map((k) => k.id), kinds.filter((k) => onScale(k.definition)).map((k) => k.id)] };
+}
+
+/** What the finished items of each size took. The path to an item and its run sheet ask the same of the same kinds, so it is read once a request. */
+async function finishedIn(ctx: AppContext, p: Principal, kinds: readonly SizedKind[]): Promise<readonly Finished[]> {
+  return once(`sizes finished\n${p.userId}\n${kinds.map((k) => k.id).sort().join(' ')}`, ['items', 'item_rows', 'item_events', 'item_kinds', 'grants'], async () => {
+    const { sized, of } = sizedWhere(kinds);
+    const minutes = 'r.seconds / 60.0';
+    const vd = visibleWhere(await reachOf(ctx, p), 4);
+    return ctx.dbRead.query<Finished>(
       `select i.kind_id as kind, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over, percentile_disc(0.5) within group (order by i.runs) as median,
               count(r.seconds) filter (where r.measured)::int as timed, percentile_cont(0.5) within group (order by r.seconds) filter (where r.measured) as t50, percentile_cont(0.85) within group (order by r.seconds) filter (where r.measured) as t85,
               count(r.seconds) filter (where not r.measured)::int as clocked, percentile_cont(0.5) within group (order by r.seconds) filter (where not r.measured) as c50, percentile_cont(0.85) within group (order by r.seconds) filter (where not r.measured) as c85,
@@ -112,27 +156,36 @@ export async function sizesIn(ctx: AppContext, p: Principal, kinds: readonly Siz
          from items i left join lateral (${ITEM_TIME_SQL('i')}) r on true
         where ${sized} and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $3) and ${vd.sql} group by 1, 2`,
       [...of, SIZE_DAYS, ...vd.params],
-    ),
-    !past ? [] : ctx.dbRead.query<{ kind: string; size: string; key: string; title: string; state: string; runs: number }>(
-      `select kind, size, key, title, state, runs
-         from (select i.kind_id as kind, i.labels ->> 'size' as size, i.key, i.title, i.state, i.runs, row_number() over (partition by i.kind_id order by i.runs desc, i.key) as nth
-                 from items i where ${sized} and i.runs > 1 and i.class in ('not-started', 'in-progress') and ${vo.sql}) o
-        where nth <= ${OPEN_ROWS} order by runs desc, key`,
-      [...of, ...vo.params],
-    ),
-  ]);
+    );
+  });
+}
+
+/** Each kind's open items already past one run, the most runs first. */
+async function pastOneRun(ctx: AppContext, p: Principal, kinds: readonly SizedKind[]): Promise<readonly Past[]> {
+  const { sized, of } = sizedWhere(kinds);
+  const vo = visibleWhere(await reachOf(ctx, p), 3);
+  return ctx.dbRead.query<Past>(
+    `select kind, size, key, title, state, runs
+       from (select i.kind_id as kind, i.labels ->> 'size' as size, i.key, i.title, i.state, i.runs, row_number() over (partition by i.kind_id order by i.runs desc, i.key) as nth
+               from items i where ${sized} and i.runs > 1 and i.class in ('not-started', 'in-progress') and ${vo.sql}) o
+      where nth <= ${OPEN_ROWS} order by runs desc, key`,
+    [...of, ...vo.params],
+  );
+}
+
+function byKind(kinds: readonly SizedKind[], done: readonly Finished[], open: readonly Past[]): Map<string, SizeRow[]> {
   return new Map(kinds.map((k) => [k.id, rowsOf(k.definition, done.filter((d) => d.kind === k.id), open.filter((o) => o.kind === k.id))]));
 
-  function rowsOf(def: KindDef, ended: typeof done, again: typeof open): SizeRow[] {
+  function rowsOf(def: KindDef, ended: readonly Finished[], past: readonly Past[]): SizeRow[] {
     const choices = def.labels.find((l) => l.name === 'size')?.choices ?? [];
-    const sizes = [...new Set([...ended.map((d) => d.size), ...again.map((o) => o.size)])].sort((a, b) => rank(choices, a) - rank(choices, b) || a.localeCompare(b));
+    const sizes = [...new Set([...ended.map((d) => d.size), ...past.map((o) => o.size)])].sort((a, b) => rank(choices, a) - rank(choices, b) || a.localeCompare(b));
     return sizes.map((size) => {
       const d = ended.find((x) => x.size === size);
       const time = d && Number(d.timed) ? { timed: Number(d.timed), median: Number(d.t50), p85: Number(d.t85) } : null;
       const clock = d && Number(d.clocked) ? { timed: Number(d.clocked), median: Number(d.c50), p85: Number(d.c85) } : null;
       const estimates = d && Number(d.scored) ? { scored: Number(d.scored), ratio: Number(d.ratio) } : null;
       const band = onScale(def) && d && Number(d.timed) ? { below: Number(d.below), within: Number(d.within), above: Number(d.above) } : null;
-      return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, band, open: again.filter((o) => o.size === size).map(({ key, title, state, runs }) => ({ key, title, state, runs: Number(runs) })) };
+      return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, band, open: past.filter((o) => o.size === size).map(({ key, title, state, runs }) => ({ key, title, state, runs: Number(runs) })) };
     });
   }
 }

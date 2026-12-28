@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { createHubApp } from '../web/app.ts';
 import { Load } from '../load/load.ts';
+import { NUMBERED } from './held.ts';
 import { silentLogger } from '../log.ts';
 import { world } from '../testing.ts';
 
@@ -33,4 +34,13 @@ test('a grant or a team taken away on one process refuses the person on another 
   expect((await t.json(`/api/v1/admin/teams/${t.made.team}/members/${t.made.bobId}`, { method: 'DELETE', headers: t.made.ada })).status).toBe(204);
   expect(await opens('beacon')).toBeGreaterThanOrEqual(400);
   expect(await opens('harbor')).toBeGreaterThanOrEqual(400);
+});
+
+test('a table of a numbered set with no trigger to move its number would leave every process on an old fact', async () => {
+  const t = await beacon();
+  const rows = await t.ctx.db.query<{ at: string }>("select c.relname || ' ' || split_part(encode(g.tgargs, 'escape'), '\\000', 1) as at from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_proc f on f.oid = g.tgfoid where f.proname like 'shared_bump%'");
+  const moved = new Set(rows.map((r) => r.at));
+  // The worker moves `items` as it folds the feed.
+  const { items: _, ...sets } = NUMBERED;
+  expect(Object.entries(sets).flatMap(([set, tables]) => tables.map((x) => `${x} ${set}`)).filter((x) => !moved.has(x))).toEqual([]);
 });

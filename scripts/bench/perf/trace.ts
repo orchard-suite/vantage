@@ -24,6 +24,8 @@ import { SURFACES } from './surfaces.ts';
 
 export interface TraceOptions {
   readonly only?: readonly string[] | undefined;
+  /** The item each person's loads open, by its key, in place of their own. */
+  readonly item?: string | undefined;
   /** Loads of each surface, each by the next person in turn, after one load that warms the processes. */
   readonly loads: number;
   readonly model: Model;
@@ -35,7 +37,7 @@ export interface SurfaceTrace {
   readonly surface: string;
   readonly ms: number;
   readonly error?: string;
-  readonly requests: readonly { readonly path: string; readonly ms: number; readonly trips: number; readonly parts: Readonly<Record<string, number>> }[];
+  readonly requests: readonly { readonly path: string; readonly ms: number; readonly trips: number; readonly sent: number; readonly parts: Readonly<Record<string, number>> }[];
   /** The database's own time a load took, from its own counters; every process's statements while the loads ran. */
   readonly dbOwn: number;
   readonly trips: number;
@@ -43,6 +45,8 @@ export interface SurfaceTrace {
   /** Where a caller on the wire waits; absent when the model holds no wire. */
   readonly room?: Room;
   readonly statements: readonly { readonly sql: string; readonly perLoad: number; readonly ms: number; readonly rows: number }[];
+  /** Every statement the database counted while the loads ran, any process's, most sent first. */
+  readonly counted: readonly { readonly sql: string; readonly perLoad: number; readonly ms: number }[];
   readonly over: readonly string[];
 }
 
@@ -56,7 +60,8 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
   const chosen = SURFACES.filter((s) => !o.only || o.only.includes(s.id));
   if (!chosen.length) throw new Error(`no surface is named ${o.only?.join(', ')}; the surfaces are in scripts/bench/perf/surfaces.ts`);
   // A few people in turn, so no answer one process held for a person a moment ago answers their next load.
-  const people = await subjects(hub, m, m.people.slice(0, Math.max(1, Math.min(o.loads, m.people.length))));
+  const found = await subjects(hub, m, m.people.slice(0, Math.max(1, Math.min(o.loads, m.people.length))));
+  const people = o.item ? found.map((p) => ({ ...p, subject: { ...p.subject, item: o.item! } })) : found;
   const chats = chosen.some((s) => s.chat) ? await openChats(hub, m.lead, people.map((p) => p.subject.email), o.log) : undefined;
   const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token, p.sessionToken, chats?.doors[i]));
   // Straight to the run's own database, past the relay: the counters live where the extension was made.
@@ -87,7 +92,7 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
         const at = loads.map((l) => l.traces[i]?.trace).filter((x): x is RequestTrace => x !== undefined);
         const parts: Record<string, number> = {};
         for (const k of new Set(at.flatMap((x) => Object.keys(x.parts)))) parts[k] = r1(median(at.map((x) => x.parts[k] ?? 0)));
-        return { path: t.path, ms: r1(median(at.map((x) => x.ms))), trips: median(at.map((x) => x.trips)), parts };
+        return { path: t.path, ms: r1(median(at.map((x) => x.ms))), trips: median(at.map((x) => x.trips)), sent: median(at.map((x) => x.sent)), parts };
       });
       const byStatement = new Map<string, { calls: number; ms: number; rows: number }>();
       for (const l of loads) for (const t of l.traces) for (const st of t.trace.statements) {
@@ -100,6 +105,7 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
         .sort((a, b) => b[1].ms - a[1].ms)
         .slice(0, 8)
         .map(([sql, x]) => ({ sql, perLoad: r1(x.calls / o.loads), ms: r1(x.ms / o.loads), rows: Math.round(x.rows / o.loads) }));
+      const all = [...counted].sort((a, b) => Number(b.calls) - Number(a.calls)).map((x) => ({ sql: x.query.replace(/\s+/g, ' ').trim(), perLoad: r1(Number(x.calls) / o.loads), ms: r1(x.total / o.loads) }));
       const trips = requests.reduce((n, x) => n + x.trips, 0);
       const own = r1(requests.reduce((n, x) => n + (x.parts['own'] ?? 0), 0));
       // A budget is one request's (surface-budgets.ts): the load's costliest request is held to its trips and its own time; the database's counters cannot tell requests apart, so the whole load is held to its time there.
@@ -115,7 +121,7 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
       const ms = median(loads.map((l) => l.ms));
       const { wire, database: db } = o.model;
       const room = wire && db ? roomOf({ hubMs: ms, rounds: s.steps(people[0]!.subject).length, trips }, wire, db.tripMs) : undefined;
-      out.push({ surface: s.id, ms: Math.round(ms), ...(error ? { error } : {}), ...(room ? { room } : {}), requests, dbOwn: r1(dbOwn), trips, own, statements, over });
+      out.push({ surface: s.id, ms: Math.round(ms), ...(error ? { error } : {}), ...(room ? { room } : {}), requests, dbOwn: r1(dbOwn), trips, own, statements, counted: all, over });
       o.log(`trace: ${s.id} ${Math.round(ms)} ms`);
     }
   } finally {
@@ -131,7 +137,7 @@ export function printTraces(traces: readonly SurfaceTrace[], model: Model): void
   for (const t of traces) {
     console.log(`\n${t.surface}: ${t.ms} ms a load, ${t.trips} trips, ${t.dbOwn} ms in the database itself (every process while it loaded), ${t.own} ms of Vantage's own${t.over.length ? `\n  over: ${t.over.join('; ')}` : '\n  inside its budgets'}${t.error ? `\n  failed: ${t.error.slice(0, 160)}` : ''}`);
     if (t.room) console.log(`  ${roomWords(t.room)}`);
-    for (const r of t.requests) console.log(`  ${r.path.padEnd(52)} ${String(r.ms).padStart(8)} ms ${String(r.trips).padStart(4)} trips  ${Object.entries(r.parts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    for (const r of t.requests) console.log(`  ${r.path.padEnd(52)} ${String(r.ms).padStart(8)} ms ${String(r.trips).padStart(4)} trips ${String(r.sent).padStart(4)} statements  ${Object.entries(r.parts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
     for (const s of t.statements) console.log(`    ${String(s.ms).padStart(8)} ms ${String(s.perLoad).padStart(5)}x ${String(s.rows).padStart(6)} rows  ${s.sql.slice(0, 140)}`);
   }
   const capacity = capacityOf(traces, model);

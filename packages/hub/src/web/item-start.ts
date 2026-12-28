@@ -87,10 +87,8 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
   const steps: StartStep[] = [];
   // The item's own approval is its card's ask, never a step before itself.
   const atStep = person.some((s) => s.kind === 'gate' && s.id === f.item.id);
-  for (const s of person) {
-    if (s.kind === 'handout' || (s.kind === 'gate' && s.id === f.item.id)) continue;
-    steps.push(await stepOf(ctx, p, s, items, link, f));
-  }
+  // Asked side by side, so what each step reads of its own item goes with the others' in one statement (VAN-3123).
+  steps.push(...(await Promise.all(person.flatMap((s) => (s.kind === 'handout' || (s.kind === 'gate' && s.id === f.item.id) ? [] : [stepOf(ctx, p, s, items, link, f)])))));
   // Work it waits on that no step above speaks for: nothing starts by itself, so it is said, with who moves it.
   const said = new Set(person.flatMap((s) => ('id' in s ? [s.id] : [])));
   const work: { readonly step: StartStep; readonly deep: number }[] = [];

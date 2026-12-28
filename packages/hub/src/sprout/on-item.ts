@@ -14,6 +14,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { channelName } from '../db/db.ts';
+import { byId } from '../load/loader.ts';
 import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { hubSession } from '../auth/principal.ts';
@@ -80,9 +81,12 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
 /** How a run Sprout claims under begins: the conversation's id follows. */
 const CLAIMS = hubSession(SPROUT_AGENT.id, '');
 
-/** The conversations on one item now. */
+/** What the read of an item's conversations reads, so a request that wrote one of them reads it again. */
+const ON_READS = ['item_rows', 'runs', 'sprout_conversations', 'sprout_conversation_rows', 'sprout_queue'];
+
+/** The conversations on one item now, read with the request's other items' in one statement (VAN-3123). */
 export async function onItem(db: Db, orgId: string, itemId: string): Promise<OnItem[]> {
-  return (await onItems(db, orgId, [itemId])).get(itemId) ?? [];
+  return (await byId(`on-item\n${orgId}`, itemId, ON_READS, (ids) => onItems(db, orgId, ids))) ?? [];
 }
 
 /**

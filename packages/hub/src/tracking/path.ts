@@ -19,7 +19,7 @@ import { comparePlace, laidOutAt, streamKinds, type Laid, type StreamPlace } fro
 import { handsOut } from './go.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
-import { sizesIn } from './sizes.ts';
+import { sizeTimesIn } from './sizes.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -54,10 +54,12 @@ interface Row {
   readonly waits: { target: string; name: string; item: boolean; held: boolean }[];
 }
 
-/** These items and every open item under them, with what each waits on and is not closed, and whether the reader may see it. */
+/** These items, every open item under them, and the open items any of those wait on, however far, with what each waits on and is not closed, and whether the reader may see it. */
 async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vis: { readonly sql: string; readonly params: readonly unknown[] }): Promise<Row[]> {
   return ctx.dbRead.query<Row>(
-    `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
+    `with recursive t(id) as (select unnest($2::text[]) union select n.id from t cross join lateral (
+         select c.id from items c where c.parent_id = t.id and c.class in ('not-started', 'in-progress')
+         union all select w.id from item_links l join items w on w.id = l.target where l.item_id = t.id and l.rel = 'waits-on' and w.class not in ('done', 'parked')) n)
      select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, k.root, i.workspace_id as space, w.slug as workspace, i.labels ->> 'size' as size,
             case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, i.owner_kind, i.owner_id, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
             (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target), 'held', l.rel = 'held') order by l.target), '[]'::json)
@@ -88,6 +90,8 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
     for (const id of fresh) placed.add(id);
     const got = await laidOutAt(ctx.dbRead, orgId, kindIds, fresh);
     for (const [k, v] of got.defs) defs.set(k, v);
+    // Every item of a line read here has its place now, so none of them is asked about again.
+    for (const n of got.nodes) placed.add(n.id);
     for (const s of got.streams) {
       if (s.leaves.some((n) => lineOf.has(n.id))) continue;
       streams.push({ s, place: s.top ? [got.horizon(s.top), s.top.rank, s.top.changed, s.top.key] : null });
@@ -98,7 +102,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
 
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  // Read outward from the item: each round reads what the last one reached, its line's other items and its waits.
+  // Read outward from the item: each round reads whole chains of waits, and the next the other items of the lines they cross.
   // The item's own line is known already, so the first round reads it too.
   const rows = new Map<string, Row>();
   const asked = new Set<string>();
@@ -126,7 +130,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
   const people = holders.length ? await personLabels(ctx.dbRead, holders) : new Map<string, string>();
   // Only a kind with a sized item on the path reads its sizes; an item with no size is drawn at the default.
   const kinds = await Promise.all([...new Set([...rows.values()].filter((r) => r.size).map((r) => r.kind_id))].map((id) => kindById(ctx.dbRead, id)));
-  const sized = await sizesIn(ctx, p, kinds.filter((k) => k !== undefined));
+  const sized = await sizeTimesIn(ctx, p, kinds.filter((k) => k !== undefined));
 
   const open = (r: Row): boolean => r.class === 'not-started' || r.class === 'in-progress';
   const kids = new Map<string, string[]>();

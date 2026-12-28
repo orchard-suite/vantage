@@ -208,8 +208,13 @@ export async function findItems(ctx: AppContext, p: Principal, refs: readonly st
  * discarded, to restore it (VAN-3109).
  */
 export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: Reach, discarded?: 'discarded'): Promise<Found> {
-  const reach = r ?? (await reachOf(ctx, p));
-  const item = await itemOf(ctx, p.orgId, ref.trim());
+  return foundItem(ctx, p, ref, await itemOf(ctx, p.orgId, ref.trim()), r ?? (await reachOf(ctx, p)), discarded);
+}
+
+/** As `findItem`, for an item known by its id: what another item's link names. */
+export const findItemById = async (ctx: AppContext, p: Principal, id: string): Promise<Found> => foundItem(ctx, p, id, await stateRead(ctx.db, id), await reachOf(ctx, p));
+
+async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemState | undefined, reach: Reach, discarded?: 'discarded'): Promise<Found> {
   if (!item || item.orgId !== p.orgId) throw missing(ref);
   const role = reach.roles.get(item.workspaceId);
   const app = reach.appKinds?.includes(item.kindId) === true;

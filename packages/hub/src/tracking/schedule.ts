@@ -10,20 +10,21 @@ import type { LaneRun, ScheduleData, ScheduleMove, ScheduleProgram, ScheduleTime
 import { minutesText, STUCK_QUIET } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { reachOf, visibleWhere } from './access.ts';
+import { reachOf, visibleWhere, type Found, type Reach } from './access.ts';
+import { kindHome } from './scope-map.ts';
 import { kindsIn, type KindDef, type KindRow } from './kinds.ts';
-import { workRows, WORK_ROOT, type WorkRow } from './open-rows.ts';
-import { placesOf, streamKinds } from './next.ts';
-import { sizesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
+import { partRows, workRows, WORK_ROOT, type WorkRow } from './open-rows.ts';
+import { placesIn, placesOf, streamKinds, type Place } from './next.ts';
+import { sizeTimesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
-import { floorRuns, startOfToday, type FloorRun } from '../floor/read.ts';
+import { asLive, floorRuns, liveOn, startOfToday, type FloorRun, type LiveRun } from '../floor/read.ts';
 import { laneRunOf, type LaneWindow } from '../floor/lane.ts';
 import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { untilOf, type Until } from '../steering/lift.ts';
-import { planProgram, streamsOf, type PlanDone, type PlanGroup, type PlanItem, type PlanRun, type PlanShipped } from './schedule-plan.ts';
+import { planProgram, PROGRAM_ITEMS, streamsOf, type PlanDone, type PlanGroup, type PlanItem, type PlanRun, type PlanShipped } from './schedule-plan.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
@@ -31,7 +32,7 @@ import { spaces as spacesOf } from '../shared/facts.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import { GO_OPEN, groupOf, WALKED_IN } from './go.ts';
-import { startingOf } from './starting.ts';
+import { startingOf, type ItemStart } from './starting.ts';
 import type { HoldingPlan } from './plans.ts';
 
 /** A program or a space the schedule draws, and the spaces whose items fall in it. */
@@ -101,8 +102,8 @@ async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string
 }
 
 /** The started work as the schedule groups it: each group's items in the order they were started, named by its running plan, else by its first item. */
-function goGroups(rows: readonly { readonly grp: string; readonly key: string; readonly title: string; readonly workspace: string; readonly walk_in: boolean; readonly plan: { readonly key: string; readonly title: string; readonly workspace: string } | null }[]): PlanGroup[] {
-  const by = new Map<string, (typeof rows)[number][]>();
+function goGroups(rows: readonly StartedRow[]): PlanGroup[] {
+  const by = new Map<string, StartedRow[]>();
   for (const r of rows) by.set(r.grp, [...(by.get(r.grp) ?? []), r]);
   return [...by.entries()].map(([id, its]) => {
     const first = its[0]!;
@@ -111,66 +112,149 @@ function goGroups(rows: readonly { readonly grp: string; readonly key: string; r
   });
 }
 
+/** An item of started work, and the run and the running plan that started it. */
+interface StartedRow {
+  readonly grp: string;
+  readonly key: string;
+  readonly title: string;
+  readonly workspace: string;
+  readonly walk_in: boolean;
+  readonly run: string | null;
+  readonly plan: { readonly key: string; readonly title: string; readonly workspace: string } | null;
+}
+
+/** The work people started, by the group the check carries whole (go.ts): a running plan's, a walk-in, or one conversation's starts. */
+function startedWork(ctx: AppContext, orgId: string, reach: Reach): Promise<StartedRow[]> {
+  const vis = visibleWhere(reach, 2);
+  return ctx.dbRead.query<StartedRow>(
+    `select ${groupOf('g')} as grp, g.key, g.title, w.slug as workspace, ${WALKED_IN} as walk_in, case when g.go ->> 'from' like 'run:%' then substr(g.go ->> 'from', 5) end as run,
+            (select jsonb_build_object('key', pl.key, 'title', pl.title, 'workspace', pw.slug) from items pl join workspaces pw on pw.id = pl.workspace_id where pl.id = g.go ->> 'plan') as plan
+       from items g join items i on i.id = g.id join workspaces w on w.id = g.workspace_id
+      where g.org_id = $1 and ${GO_OPEN} and ${vis.sql}
+      order by g.go ->> 'at', g.key`,
+    [orgId, ...vis.params],
+  );
+}
+
+/** What a schedule is drawn from, read for whole places or for one item. */
+interface Facts {
+  readonly items: readonly WorkRow[];
+  readonly started: readonly StartedRow[];
+  readonly kindRows: readonly KindRow[];
+  /** Each item's place in its program's lineup, by id. */
+  readonly order: ReadonlyMap<string, Place>;
+  readonly starts: ReadonlyMap<string, ItemStart>;
+  readonly parts: Map<string, PlanShipped>;
+  /** The runs at work now. */
+  readonly live: readonly LiveRun[];
+  /** Whole places alone: what finished today, today's runs, and each program's limit. */
+  readonly done: readonly DoneRow[];
+  readonly runs: readonly FloorRun[];
+  readonly limit: Awaited<ReturnType<typeof limitOf>>;
+}
+
+interface DoneRow {
+  readonly key: string;
+  readonly title: string;
+  readonly workspace: string;
+  readonly workspace_id: string;
+  readonly scope: string | null;
+  readonly run: string | null;
+  readonly release: string | null;
+}
+
+/** The items whose start is not over: nobody holds them, and none asks. */
+const unheld = (items: readonly WorkRow[]): string[] => items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id);
+
 /** The schedule of these places for one reader. */
-export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean; readonly top?: string }): Promise<ScheduleData> {
-  const now = Date.now();
+export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean }): Promise<ScheduleData> {
   const reach = await reachOf(ctx, p);
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))];
   const vis = visibleWhere(reach, 3);
-  const visGos = visibleWhere(reach, 2);
   const today = startOfToday();
   const [items, done, started, kindRows, runs, limit] = await Promise.all([
     workRows(ctx, p, spaces),
-    ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; scope: string | null; run: string | null; release: string | null }>(
+    ctx.dbRead.query<DoneRow>(
       `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run, ${NEWEST_RELEASE} as release
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
         where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class = 'done' and i.state_since >= $${vis.params.length + 3} and ${WORK_ROOT} and ${vis.sql}
         order by i.state_since desc limit 100`,
       [p.orgId, spaces, ...vis.params, today],
     ),
-    // The work people started, by the group the check carries whole (go.ts): a running plan's, a walk-in, or one conversation's starts.
-    ctx.dbRead.query<{ grp: string; key: string; title: string; workspace: string; walk_in: boolean; run: string | null; plan: { key: string; title: string; workspace: string } | null }>(
-      `select ${groupOf('g')} as grp, g.key, g.title, w.slug as workspace, ${WALKED_IN} as walk_in, case when g.go ->> 'from' like 'run:%' then substr(g.go ->> 'from', 5) end as run,
-              (select jsonb_build_object('key', pl.key, 'title', pl.title, 'workspace', pw.slug) from items pl join workspaces pw on pw.id = pl.workspace_id where pl.id = g.go ->> 'plan') as plan
-         from items g join items i on i.id = g.id join workspaces w on w.id = g.workspace_id
-        where g.org_id = $1 and ${GO_OPEN} and ${visGos.sql}
-        order by g.go ->> 'at', g.key`,
-      [p.orgId, ...visGos.params],
-    ),
+    startedWork(ctx, p.orgId, reach),
     kindsIn(ctx.dbRead, p.orgId, spaces),
     floorRuns(ctx, p, { since: today }),
     limitOf(ctx, p.orgId),
   ]);
-  const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
-  const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const lineup = await streamKinds(ctx.dbRead, p.orgId);
   const [order, starts, parts, handouts] = await Promise.all([
     placesOf(ctx.dbRead, p.orgId, lineup, items),
-    startingOf(ctx, ctx.dbRead, p.orgId, items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id)),
-    shippedUnder(ctx, p.orgId, items, visibleWhere(reach, 2), opts.top),
-    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null }>('select r.id, r.handout from runs r where r.org_id = $1 and r.id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
+    startingOf(ctx, ctx.dbRead, p.orgId, unheld(items)),
+    shippedUnder(ctx, p.orgId, items, visibleWhere(reach, 2)),
+    ctx.dbRead.query<{ id: string; handout: LiveRun['handout'] }>('select r.id, r.handout from runs r where r.org_id = $1 and r.id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
   ]);
+  const handoutOf = new Map(handouts.map((h) => [h.id, h.handout]));
+  const live = runs.filter((r) => r.state === 'working' && r.live).map((r) => asLive(r, handoutOf.get(r.id) ?? null));
+  const { programs, times } = await drawn(ctx, p, reach, places, { items, started, kindRows, order, starts, parts, live, done, runs, limit });
+  return { now: new Date().toISOString(), programs, moves: await movesOf(ctx, p, programs, spaces, opts.person), times };
+}
+
+/**
+ * An item's own schedule: its program's place with the item as an epic of
+ * its own, for its run sheet (VAN-3181). It reads the item, its open parts,
+ * and what they wait on or what waits on them, never the program's other
+ * work (VAN-3123): no limit, no gates, and nothing the program finished
+ * today. Its parts run in the order the whole schedule gives them.
+ */
+export async function itemSchedule(ctx: AppContext, p: Principal, f: Found): Promise<ScheduleData> {
+  const reach = await reachOf(ctx, p);
+  const [home, lineup] = await Promise.all([kindHome(ctx, p, f.kind), streamKinds(ctx.dbRead, p.orgId)]);
+  const [items, kindRows] = await Promise.all([partRows(ctx, p, home.workspaces, f.item.id), kindsIn(ctx.dbRead, p.orgId, home.workspaces)]);
+  const pressed = items.some((i) => i.pressed);
+  const [order, starts, parts, [started, live]] = await Promise.all([
+    placesIn(ctx.dbRead, p.orgId, lineup, [f.item.id, ...items.filter((i) => i.outside).map((i) => i.id)]),
+    pressed ? startingOf(ctx, ctx.dbRead, p.orgId, unheld(items)) : new Map<string, ItemStart>(),
+    shippedUnder(ctx, p.orgId, items, visibleWhere(reach, 2), f.item.key),
+    startedOn(ctx, p, reach, items, pressed),
+  ]);
+  const place = { ...home, open: items.filter((i) => !i.outside).length };
+  const { programs, times } = await drawn(ctx, p, reach, [place], { items, started, kindRows, order, starts, parts, live, done: [], runs: [], limit: () => ({}) }, f.item.key);
+  return { now: new Date().toISOString(), programs, moves: [], times };
+}
+
+/** The started work these items are in, and the runs at work on them: the ones that claim one, were handed one, or started that work. */
+async function startedOn(ctx: AppContext, p: Principal, reach: Reach, items: readonly WorkRow[], pressed: boolean): Promise<[StartedRow[], LiveRun[]]> {
+  const started = pressed ? await startedWork(ctx, p.orgId, reach) : [];
+  const keys = items.map((i) => i.key);
+  const theirs = new Set(started.filter((s) => keys.includes(s.key)).map((s) => s.grp));
+  return [started, await liveOn(ctx, p, keys, [...items.flatMap((i) => i.claim_run ?? []), ...started.flatMap((s) => (s.run && theirs.has(s.grp) ? [s.run] : []))])];
+}
+
+/** The programs of these places, planned from what was read; `top` is an item to draw as an epic of its own. */
+async function drawn(ctx: AppContext, p: Principal, reach: Reach, places: readonly SchedulePlace[], facts: Facts, top?: string): Promise<{ readonly programs: ScheduleProgram[]; readonly times: string }> {
+  const { items, started, kindRows, order, starts, parts, done, runs, limit } = facts;
+  const now = Date.now();
+  const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
+  const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const groups = goGroups(started);
   const groupOfKey = new Map(groups.flatMap((g) => g.goals.map((k) => [k, g] as const)));
   const groupOfRun = new Map(started.flatMap((s) => (s.run ? [[s.run, groupOfKey.get(s.key)!] as const] : [])));
-  const drawn = new Set(items.map((i) => i.kind_id));
-  const sized = await sizesIn(ctx, p, kindRows.filter((k) => drawn.has(k.id)));
-  const handoutOf = new Map(handouts.map((h) => [h.id, h]));
-  const planRun = (r: (typeof runs)[number]): PlanRun => {
-    const h = handoutOf.get(r.id);
-    return {
+  // An item with no size takes the default, so an item's own schedule reads what sizes took only for a kind with a sized one here.
+  const sizedKinds = new Set(items.filter((i) => !top || i.size).map((i) => i.kind_id));
+  const sized = await sizeTimesIn(ctx, p, kindRows.filter((k) => sizedKinds.has(k.id)));
+  const allRuns = facts.live.map(
+    (r): PlanRun => ({
       id: r.id,
       name: r.name,
-      live: r.state === 'working' && r.live,
+      live: true,
       heard: r.heard,
-      waits: r.waits !== null,
-      ...(r.claimed && r.item ? { claimed: r.item.key } : {}),
-      handout: (h?.handout?.items ?? []).map((k) => k.toUpperCase()),
+      waits: r.waits,
+      ...(r.claimed ? { claimed: r.claimed } : {}),
+      handout: (r.handout?.items ?? []).map((k) => k.toUpperCase()),
       ...(groupOfRun.has(r.id) ? { group: groupOfRun.get(r.id)!.key } : {}),
-      ...(h?.handout?.name ? { handoutName: h.handout.name } : {}),
-    };
-  };
-  const allRuns = runs.filter((r) => r.state === 'working' && r.live).map(planRun);
+      ...(r.handout?.name ? { handoutName: r.handout.name } : {}),
+    }),
+  );
   const steerable = new Set([...reach.roles.entries()].filter(([, role]) => role === 'author').map(([id]) => id));
   // What ends each limit, by its title and link, while it has not ended (VAN-3173).
   const untils = new Map<string, Until>();
@@ -178,8 +262,11 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const read = await untilOf(ctx, p.orgId, u);
     if (read && !read.ended) untils.set(u, read);
   }
-  const names = await namesOf(ctx, p, [...new Set(items.flatMap((i) => i.waits ?? []))], [...reach.roles.keys()], vis);
-  const epics = streamsOf(items.map((i) => ({ id: i.id, key: i.key, ...(i.parent_id ? { parentId: i.parent_id } : {}) })), opts.top);
+  // An open part with none of its own is drawn as a card, which says its title: an item's own schedule reads the names of the rest alone.
+  const above = new Set(items.flatMap((i) => i.parent_id ?? []));
+  const cards = new Set(top && items.length <= PROGRAM_ITEMS ? items.filter((i) => !above.has(i.id)).map((i) => i.key) : []);
+  const names = await namesOf(ctx, p, [...new Set(items.flatMap((i) => i.waits ?? []))].filter((k) => !cards.has(k)), [...reach.roles.keys()], reach);
+  const epics = streamsOf(items.map((i) => ({ id: i.id, key: i.key, ...(i.parent_id ? { parentId: i.parent_id } : {}) })), top);
   // Each space's items once, so a person's schedule of a hundred places never walks every item for each.
   const inSpace = new Map<string, WorkRow[]>();
   for (const i of items) (inSpace.get(i.workspace_id) ?? inSpace.set(i.workspace_id, []).get(i.workspace_id)!).push(i);
@@ -230,31 +317,31 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       items: planItems,
       epics,
       parts,
-      ...(opts.top ? { top: opts.top } : {}),
+      ...(top ? { top } : {}),
       runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.group !== undefined && planGroups.some((o) => o.key === r.group)) || planDone.some((d) => d.run === r.id)),
       groups: planGroups,
       done: planDone,
       now,
     });
-    return withToday(plan, runs, planDone, { start: today.getTime(), end: now }, now);
+    return withToday(plan, runs, planDone, { start: startOfToday().getTime(), end: now }, now);
   });
   // Each epic names the plans that hold its work (VAN-3211), read from the open rows already in hand.
   const holding = plansUnder(items);
   const named = programs.map((x) => ({ ...x, streams: x.streams.map((st) => (holding.get(st.key)?.length ? { ...st, plans: holding.get(st.key)! } : st)) }));
-  return { now: new Date(now).toISOString(), programs: named, moves: await movesOf(ctx, p, named, spaces, opts.person), times: timesLine(sized) };
+  return { programs: named, times: timesLine(sized) };
 }
 
 /**
  * What each initiative shipped (VAN-3180): every done part under its top
  * item, at any depth, that the reader may see; how many, and the newest
  * with the day each shipped. A top is an open item with open parts whose
- * own parent is not open, and the item a run sheet asks for. `vis` is the
+ * own parent is not open, or the one item a run sheet asks for. `vis` is the
  * reader's sight, its parameters from $2.
  */
 async function shippedUnder(ctx: AppContext, orgId: string, items: readonly WorkRow[], vis: { readonly sql: string; readonly params: unknown[] }, top?: string): Promise<Map<string, PlanShipped>> {
   const open = new Set(items.map((i) => i.id));
   const parents = new Set(items.flatMap((i) => i.parent_id ?? []));
-  const tops = items.filter((i) => parents.has(i.id) && (i.key === top || !(i.parent_id && open.has(i.parent_id))));
+  const tops = items.filter((i) => parents.has(i.id) && (top ? i.key === top : !(i.parent_id && open.has(i.parent_id))));
   if (!tops.length) return new Map();
   // Each part is read once, on the way down and by its parent's index, with whether it is done and the reader may see it.
   const part = `i.key, i.title, i.workspace_id, i.state_since as at, (i.class = 'done' and ${vis.sql}) as seen`;
@@ -284,25 +371,19 @@ async function shippedUnder(ctx: AppContext, orgId: string, items: readonly Work
 }
 
 /** The title and page of each thing these items wait on, as the reader may see it: an item by its key, a record by its citation. A run or a ticket keeps its bare name. */
-async function namesOf(ctx: AppContext, p: Principal, keys: readonly string[], spaces: readonly string[], vis: { readonly sql: string; readonly params: unknown[] }): Promise<Record<string, { title: string; url: string }>> {
+async function namesOf(ctx: AppContext, p: Principal, keys: readonly string[], spaces: readonly string[], reach: Reach): Promise<Record<string, { title: string; url: string }>> {
   if (!keys.length) return {};
-  const [items, records] = await Promise.all([
-    ctx.dbRead.query<{ key: string; title: string; short: string | null; workspace: string }>(
-      `select i.key, i.title, i.labels ->> 'short' as short, w.slug as workspace from items i join workspaces w on w.id = i.workspace_id
-        where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql}`,
-      [p.orgId, keys, ...vis.params],
-    ),
-    ctx.dbRead.query<{ ref: string; title: string; workspace: string }>(
-      `select g.prefix || '-' || lpad(d.number::text, 4, '0') as ref, d.title, w.slug as workspace
-         from decisions d join decision_registries g on g.id = d.registry_id join workspaces w on w.id = g.workspace_id
-        where g.org_id = $1 and g.prefix || '-' || lpad(d.number::text, 4, '0') = any($2::text[]) and g.workspace_id = any($3::text[])`,
-      [p.orgId, keys, spaces],
-    ),
-  ]);
-  return Object.fromEntries([
-    ...items.map((r) => [r.key, { title: r.short ?? r.title, url: itemUrl(r.workspace, r.key) }] as const),
-    ...records.map((r) => [r.ref, { title: r.title, url: recordUrl(r.workspace, r.ref) }] as const),
-  ]);
+  const vis = visibleWhere(reach, 4);
+  const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; record: boolean }>(
+    `select i.key, coalesce(i.labels ->> 'short', i.title) as title, w.slug as workspace, false as record from items i join workspaces w on w.id = i.workspace_id
+      where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql}
+     union all
+     select g.prefix || '-' || lpad(d.number::text, 4, '0'), d.title, w.slug, true
+       from decisions d join decision_registries g on g.id = d.registry_id join workspaces w on w.id = g.workspace_id
+      where g.org_id = $1 and g.prefix || '-' || lpad(d.number::text, 4, '0') = any($2::text[]) and g.workspace_id = any($3::text[])`,
+    [p.orgId, keys, spaces, ...vis.params],
+  );
+  return Object.fromEntries(rows.map((r) => [r.key, { title: r.title, url: r.record ? recordUrl(r.workspace, r.key) : itemUrl(r.workspace, r.key) }]));
 }
 
 /** What the reader does on one row of their Inbox. */

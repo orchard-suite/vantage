@@ -23,7 +23,7 @@ import { startedAny } from '../tracking/started.ts';
 import { startedText, type Started } from './go-words.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
 import { TOP_DAYS } from '../friction/tops.ts';
-import { sizesIn, SIZE_SAMPLE } from '../tracking/sizes.ts';
+import { sizeTimesIn, SIZE_SAMPLE } from '../tracking/sizes.ts';
 import { people, spaces as spacesOf } from '../shared/facts.ts';
 import { mapPlaces } from '../tracking/scope-map.ts';
 import { factsOf } from '../widgets/applies.ts';
@@ -89,7 +89,7 @@ async function askersOf(ctx: AppContext, orgId: string, ids: ReadonlySet<string>
 
 /** Minutes of agent time a finished item of each kind and size took, where enough of them were timed. */
 async function minutesOf(ctx: AppContext, p: Principal, kinds: readonly KindRow[]): Promise<Record<string, Record<string, number>>> {
-  const sizes = await sizesIn(ctx, p, kinds);
+  const sizes = await sizeTimesIn(ctx, p, kinds);
   return Object.fromEntries(kinds.map((k) => [k.address, Object.fromEntries((sizes.get(k.id) ?? []).flatMap((s) => (s.time && s.time.timed >= SIZE_SAMPLE ? [[s.size, Math.max(1, Math.round(s.time.median / 60))]] : [])))]));
 }
 
