@@ -87,8 +87,13 @@ a.cal-d:hover,a.cal-d:focus-visible{background:var(--hover);color:var(--ink)}
 .dy-bar.next.open{border-right:0;-webkit-mask:linear-gradient(90deg,black 35%,transparent);mask:linear-gradient(90deg,black 35%,transparent)}
 .dy-row.next .dy-t{color:var(--ink2)}
 .dy-when{padding:4px 4px 4px 0;background:var(--panel);color:var(--ink2);font:400 var(--fs-xs)/1 var(--mono)}
+.dy-wires{position:absolute;inset:0;z-index:2;width:100%;height:100%;overflow:visible;pointer-events:none}
+.dy-wires path{fill:none;stroke:var(--hi);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dy-wires .tip{fill:var(--hi);stroke:none}
+.dy.lit .dy-row:not(.on) .dy-name>*,.dy.lit .dy-row:not(.on) .dy-tr>*{opacity:.25}
+.dy.lit .on .key{color:var(--hi)}.dy.lit .on .dy-t{color:var(--ink)}
 .dy-more,.dy-ask{position:sticky;left:0;z-index:3;width:100cqi;padding:7px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
-.dy-more{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--muted);font-size:var(--fs-s)}
+.dy-more{z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--muted);font-size:var(--fs-s)}
 .dy-more b{color:var(--ink2);font-weight:var(--w-strong)}
 .dy-more .btn{height:24px;min-height:0;font-size:var(--fs-xs)}
 .dy-mark{position:absolute;top:50%;z-index:1;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:var(--r-pill);background:var(--ink2);box-shadow:0 0 0 1.5px var(--panel)}

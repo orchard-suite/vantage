@@ -1,9 +1,9 @@
 /**
- * The test processes every `bun run test` on one machine shares. Each run
- * sizes its split for the whole machine, so two runs at once (two agents,
- * two worktrees) would each start that many processes. A run takes a slot
- * before it starts a process and gives it back when the process ends, so all
- * the runs together never hold more processes than the pool has slots.
+ * A pool of places every checkout on one machine shares: the test
+ * processes of `bun run test`, and the one place of the landing line
+ * (`turn.ts`). A run takes a slot before it starts its work and gives it
+ * back when the work ends, so all the runs together never hold more than
+ * the pool has.
  *
  * A slot is a file in a directory every checkout shares, made with a hard
  * link so only one run can make it. It names the run's process id, and the
@@ -33,10 +33,15 @@ export interface Waiting {
   readonly since: number;
 }
 
+/** The runs that wait, in the order the next free slots go to them. */
+function inOrder(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting[] {
+  const has = (w: Waiting): number => held.get(w.run) ?? 0;
+  return [...waiting].sort((a, b) => has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket));
+}
+
 /** The waiting run the next free slot goes to: the one that holds the fewest slots, then the one that has waited longest. */
 export function nextUp(waiting: readonly Waiting[], held: ReadonlyMap<string, number>): Waiting | undefined {
-  const has = (w: Waiting): number => held.get(w.run) ?? 0;
-  return [...waiting].sort((a, b) => has(a) - has(b) || a.since - b.since || a.ticket.localeCompare(b.ticket))[0];
+  return inOrder(waiting, held)[0];
 }
 
 export interface SlotOptions {
@@ -46,6 +51,8 @@ export interface SlotOptions {
   readonly pollMs?: number;
   /** Called once, the first time this pool has to wait. */
   readonly onWait?: () => void;
+  /** Called with how many are ahead, those at work and those who wait, each time that changes while this pool waits. */
+  readonly onPlace?: (ahead: number) => void;
 }
 
 export class Slots {
@@ -53,6 +60,8 @@ export class Slots {
   private readonly staleMs: number;
   private readonly pollMs: number;
   private readonly onWait: (() => void) | undefined;
+  private readonly onPlace: ((ahead: number) => void) | undefined;
+  private place: number | undefined;
   private readonly beat: ReturnType<typeof setInterval> | undefined;
   private readonly queue: ((slot: number) => void)[] = [];
   private ticket: string | undefined;
@@ -67,6 +76,7 @@ export class Slots {
     this.staleMs = options.staleMs ?? 60_000;
     this.pollMs = options.pollMs ?? 50;
     this.onWait = options.onWait;
+    this.onPlace = options.onPlace;
     mkdirSync(dir, { recursive: true });
     this.beat = Number.isFinite(this.staleMs) ? setInterval(() => this.touch(), this.staleMs / 4) : undefined;
     this.beat?.unref();
@@ -128,8 +138,10 @@ export class Slots {
       const run = this.holder(this.path(i));
       if (run !== undefined) held.set(run, (held.get(run) ?? 0) + 1);
     }
-    if (nextUp(this.waiting(), held)?.ticket !== this.ticket) return undefined;
-    for (let i = 0; i < this.size; i++) if (!this.held.has(i) && this.claim(i)) return i;
+    const waiting = this.waiting();
+    if (nextUp(waiting, held)?.ticket === this.ticket) for (let i = 0; i < this.size; i++) if (!this.held.has(i) && this.claim(i)) return i;
+    const ahead = held.size + inOrder(waiting, held).findIndex((w) => w.ticket === this.ticket);
+    if (ahead > 0 && ahead !== this.place) this.onPlace?.((this.place = ahead));
     return undefined;
   }
 

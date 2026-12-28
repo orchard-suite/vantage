@@ -1,7 +1,8 @@
 /**
- * The item's files, each a download, with a remove control beside each
- * file the reader may remove. Removing asks why, since the history keeps
- * it, and deletes the file's bytes for good.
+ * The item's files, with a remove control beside each file the reader may
+ * remove. A file the browser can draw opens over the page (file-viewer.tsx,
+ * which the page holds); any other downloads. Removing asks why, since the
+ * history keeps it, and deletes the file's bytes for good.
  */
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';

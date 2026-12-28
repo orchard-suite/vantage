@@ -53,7 +53,7 @@ describe('a picture line', () => {
     const line = criteriaOf(await bodyOf(t.ctx, f.item), f.item.ticks)[1]!;
     expect(evidenceText(line.tick!.evidence)).toBe('picture board.png');
     const file = (await t.ctx.db.query<{ id: string }>("select id from item_files where name = 'board.png'"))[0]!.id;
-    expect(pictureSrc('AUTH-1', line.tick!.evidence)).toBe(`/api/v1/items/AUTH-1/files/${file}`);
+    expect(pictureSrc('AUTH-1', line.tick!.evidence)).toBe(`/api/v1/items/AUTH-1/files/${file}/view`);
     // Every line proved: the hub asks for the check, and proof passes it.
     expect(f.item.state).toBe('shipping');
   });

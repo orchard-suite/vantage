@@ -20,6 +20,8 @@ export interface NextRow {
   readonly person: Who;
   /** Why it is not at work: "after SW-6", or "next free builder". */
   readonly tag: string;
+  /** All the work it waits on that the reader may see, by key: each has a wire to it when the line is pointed at. */
+  readonly waits: readonly string[];
   /** Its bar, as shares of the day; none when it starts after the day ends. */
   readonly bar?: { readonly from: number; readonly to: number };
   /** When it is likely to start; none when nobody can say, and the bar fades out. */
@@ -69,6 +71,7 @@ export function dayNext(next: NextRead, day: { readonly t1: number; readonly sha
       href: itemHref(r.workspace, r.key),
       person: userWho(r.person.id, r.person.name),
       tag: r.after ? `after ${r.after.name ?? 'other work'}` : 'next free builder',
+      waits: r.waits,
       ...(later ? {} : { bar: { from: day.share(from), to: day.share(from + (r.minutes === undefined ? UNKNOWN : r.minutes * MINUTE)) } }),
       ...(r.start === undefined ? {} : { when: `${later ? `${dayText(dayOf(r.start))}, ` : ''}${minuteText(r.start)}` }),
       tip: tipOf(r),

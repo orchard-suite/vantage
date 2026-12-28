@@ -3,14 +3,14 @@ import { expect, test } from 'bun:test';
 import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { connectPglite } from '../db/pglite.ts';
+import { blankDatabase } from '../db/test-server.ts';
 import { migrate, MIGRATIONS_DIR, readMigrations } from '../db/migrate.ts';
 import { silentLogger } from '../log.ts';
 
 test('a record that named an outside standard keeps it as the last paragraph of its Context', async () => {
   const before = mkdtempSync(join(tmpdir(), 'vantage-migrate-'));
   for (const m of readMigrations().filter((x) => x.name < '0038')) copyFileSync(join(MIGRATIONS_DIR, m.name), join(before, m.name));
-  const db = connectPglite();
+  const db = await blankDatabase();
   await migrate(db, silentLogger, before);
   await db.query("insert into orgs (id, name, slug) values ('o', 'Acme', 'acme')");
   await db.query("insert into workspaces (id, org_id, kind, name, slug) values ('w', 'o', 'team', 'Shop', 'shop')");
