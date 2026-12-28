@@ -327,4 +327,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   artifacts: none('machinery'),
   leases: none('machinery'),
   schema_migrations: none('machinery'),
+  guide_pages: none('machinery'),
+  guide_marks: none('history'),
+  guide_readers: none('personal'),
 };

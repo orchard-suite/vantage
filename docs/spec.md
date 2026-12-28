@@ -7018,6 +7018,38 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and keeps each view's old place as its alias, so the source's page with `?view=` of
   one redirects to the document that holds it.
 
+### Guides (VAN-5098)
+
+- **One format.** A guide is a document whose `guide:` block orders its
+  `doc` views into a book (parts, paths) and a shelf
+  (`packages/model/src/schema-guide.ts`). One renderer draws it wherever
+  it lives (`packages/hub/src/web/guide-model.ts`, the app's
+  `views/guide.tsx`).
+- **Two sources.** Vantage's own ships in the release (`guide/`) and is
+  read at `/guide` and at the address `help`, so it is true of the hub
+  that shows it. Any other program's is the document in its space.
+- **Help in place.** Each kind of page of the app names its guide page in
+  one typed map (`packages/app/src/frame/page-guide.ts`), and a part may
+  carry a mark that opens its own row. `scripts/guide.test.ts` holds
+  every name to a page and part the guide has.
+- **Coverage** (`packages/hub/src/guide/coverage.ts`) reads the program's
+  features from the catalog, and Vantage's own from the release's
+  `orrery.yaml`. Four things mark a page: finished work on its feature,
+  its doors or cited code changed, its film's look changed or its walk
+  stopped, and its feature gone. `guide_pages` keeps when each page was
+  last right and what the hub saw then; `guide_marks` keeps what a person
+  said of it.
+- **Doors.** `scripts/doors.test.ts` holds `orrery.yaml` to every route,
+  page, tool, command, and job in the code, each in exactly one feature.
+- **Films** (`packages/film`) are made by doing a task in a running app
+  from its walk. GitHub makes this guide's beside releases, never in
+  one, and the image takes the last set made.
+- **The guide job** (`packages/hub/src/jobs/shipped/guide`) is off until
+  an admin turns it on. A plain count comes first: it starts a run only
+  for pages no run was handed, at most three, and each is one proposal.
+- **Text.** `help`, `help/<page>`, `help/stale`, and
+  `<space>/<guide>/stale`.
+
 ### Time and timesheets
 
 VAN-3095. A person logs time on items and off them, and reads it as a

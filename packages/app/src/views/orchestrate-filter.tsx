@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { APART, chipsIn, OPEN, picked, ticked, viewNamed, VIEWS } from '../../../hub/src/web/orchestrate-filter.ts';
+import { GuideMark } from '../frame/guide-dock.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { chipText, choicesOf, FIELD_WORD, FIELDS, SINGLE, type Choice, type Field } from './orchestrate-model.ts';
 import { Drop, Line, Panes, useOz } from './orchestrate-kit.tsx';
@@ -55,6 +56,7 @@ export function Filters({ map }: { readonly map?: boolean }) {
       <Drop label="Filter" icon="plus" className="btn s" chevron={false} wide>
         {() => <Picks />}
       </Drop>
+      <GuideMark at="work-list#filters" />
     </>
   );
 }
@@ -118,7 +120,9 @@ export function Views({ close }: { readonly close?: () => void }) {
   const aside = p.work?.rest?.aside ?? p.work?.rows.filter((r) => r.state === 'aside').length;
   return (
     <>
-      <h3>Views</h3>
+      <h3>
+        Views <GuideMark at="work-list#views" />
+      </h3>
       {VIEWS.map((x) => (
         <button type="button" key={x.id} className={`sl v${on(x.id) ? ' on' : ''}`} aria-pressed={on(x.id)} onClick={() => open(x.id === 'open' ? undefined : x.id)}>
           <b>{x.name}</b>

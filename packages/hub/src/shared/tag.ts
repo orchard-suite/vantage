@@ -34,7 +34,7 @@ export const VERSIONED = NUMBERED;
 export type Versioned = NumberedSet;
 
 /** The tables whose writes move the reader's own numbers. */
-export const READER_TABLES: readonly string[] = ['person_prefs', 'workspace_favorites', 'stars', 'recent_visits', 'person_files', 'item_snoozes', 'catalog_waits', 'desk_rows', 'desk_wanted'];
+export const READER_TABLES: readonly string[] = ['person_prefs', 'workspace_favorites', 'stars', 'recent_visits', 'person_files', 'item_snoozes', 'catalog_waits', 'guide_readers', 'desk_rows', 'desk_wanted'];
 
 interface ReaderNumbers {
   readonly reader: number | null;

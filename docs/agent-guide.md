@@ -749,6 +749,127 @@ removed on its page: `vantage_patch` its section
 the estate's catalog as `vantage_term`, definition and all; Vantage
 never reads a glossary from a catalog.
 
+### A guide
+
+A guide teaches a program's product and looks its parts up. It is a
+document of `doc` pages with a `guide:` block, in the program's own
+space, and the space shows it on its Guide tab. It has two kinds of page:
+
+- **A chapter** teaches one thing. The chapters are the book, and a
+  person picks which comes first: a reader who knows nothing starts at
+  the top, and each chapter builds on the ones before it.
+- **A look-up page** says what one feature does, what each of its parts
+  does, who can use it, and what it does not do. The look-up pages are
+  the shelf.
+
+```yaml
+title: Shop guide
+guide:
+  line: The shop's till, its orders, and its prices. Start at the top.
+  parts:                       # the book, in order
+    - { name: Your first day, line: What it is., chapters: [what-the-shop-is, take-an-order] }
+  paths:                       # optional: ways through the book, the first the default
+    - { id: new, name: I am new here }
+    - id: till
+      name: I only work the till
+      parts:
+        - { name: At the till, chapters: [take-an-order] }
+  shelf:                       # the look-up pages, in groups
+    - { name: Orders, pages: [order-list, refunds] }
+views:
+  - id: take-an-order
+    kind: doc
+    title: Take an order
+    line: Take one, and find it again.      # the page in one line, under its title
+    file: pages/learn/take-an-order.md
+    chapter:
+      before: What the shop is.             # what the reader knows by now
+      after: You can take an order.         # what they can do after it
+      teaches: [order]                      # words it teaches: none before it may use one
+      uses: [order-list]                    # the look-up pages it leans on
+  - id: order-list
+    kind: doc
+    title: Order list
+    line: Every order, newest first.
+    file: pages/look/order-list.md
+    features: [orders]                      # the features it documents, as orrery.yaml names them
+```
+
+Rules a save and `vantage lint` hold it to:
+
+- Every page is in the book or on the shelf, a feature has one page, and
+  a path never names a chapter twice (`guide-page`).
+- No chapter uses a word that a later chapter teaches, on any path
+  (`guide-early-word`). Say it in words the reader has by then, link the
+  words to the page that explains them, or teach the word earlier. A
+  word inside a link or in code does not count.
+
+How to write one:
+
+- The page's `title` and `line` stand above it, so its file starts with
+  its first paragraph, never with a heading that says the title again.
+- Write to a person who has the screen in front of them: everyday words,
+  short sentences, what they see, what they press, and what happens. Name
+  a button in **bold**, by the words on it. Check each on the screen.
+- The first chapters show the whole product and press nothing. Later ones
+  each teach one task, then say when to use it and when not.
+- A look-up page keeps the same headings on every feature. A table under
+  `## What each part does` gives each part its row, and a question mark
+  beside that part on the screen can open that row alone.
+- Slides explain an idea best. Write them as a deck in the same document
+  (guide#deck-slides) and put it on a line of its own,
+  `![What an order is](view:what-an-order-is)`: the reader steps through
+  it in the page, or presses Present.
+
+**Films.** `![Take an order](films/take-an-order.mp4)` on a line of its
+own plays a film, with the still beside it, `films/take-an-order.png`,
+until the reader presses it. Nobody records one. A walk is the task as
+steps, in `walks/take-an-order.walk.yaml` beside the guide:
+
+```yaml
+task: Take an order and find it in the list.
+at: /orders
+steps:
+  - press: button "New order"
+  - type: Two lamps
+    into: textbox "What they want"
+  - still: true                 # the picture shown before it plays
+  - press: button "Save"
+  - see: text "Order saved"
+    within: 10
+  - hold: 2
+```
+
+`vantage film <guide folder> --at <url>` does every walk in the running
+app and keeps each film, its still, and `films/looks.json`, which says how
+it looks. A walk that cannot find a thing says at which step it stopped,
+keeps the film it had, and marks its page: a film is also the check that
+its task still works. `vantage --help` lists its flags. Until its
+film is made, a page stands without it (`guide-film-unmade`).
+
+**What may be out of date.** Nobody types it. The Guide tab, and
+`<space>/<guide>/stale` as text, count it from what moves by itself:
+work finished on a page's feature since its words were last right, a
+feature whose doors or code changed, a film whose screen looks different
+or whose walk stopped, and a feature that is gone, whose page should go
+too. A chapter is marked when a look-up page it leans on is, with the
+part that names it. A feature with no page is listed by itself, with the
+chapter nearest to it. On the tab a person says **Still right**, puts a
+page away, or has it written, which files one item and starts an agent
+on it. The guide job (guide#the-guide-job) drafts each by itself, once an
+admin turns it on.
+
+A change to a feature lands with the change to its page: whoever changes
+what people see changes the words that say it, in the same piece of work.
+
+**Vantage's own guide** is at `help`, on every hub, and is true of the
+version that hub runs, because it ships in it. Read it before you tell a
+person how to do something in Vantage, and when you need to know
+yourself; never answer that from memory. `vantage_find` with `in: help`
+looks for words, `vantage_outline help` lists every page, and
+`vantage_read help/<page>` reads one, with its link for the person, where
+it is in the hub, and your own tools for it.
+
 ### Deck: slides
 
 A deck is a presentation: slides a person reads, reviews, and presents.
@@ -8246,7 +8367,7 @@ Read them as text:
 Jobs Vantage ships (VAN-3216):
 
 - Vantage ships the jobs that work its own model: triage, intake,
-  recheck, close-shipped, showcase, goals, the program jobs, the
+  recheck, close-shipped, showcase, goals, the program jobs, the guide, the
   planner, the whole look, the briefing, the journal, and
   review. `vantage_read jobs` lists them; `jobs/<name>` reads one: its
   instructions, its trigger, the rubric its work is graded by, and, for
@@ -9820,6 +9941,10 @@ The planner job reads a plan's graph: it writes the waits a reader of the design
 ### The close-shipped job
 
 The close-shipped job ticks the lines of shipped work the hub holds evidence for, and says what would show the rest. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/close-shipped`.
+
+### The guide job
+
+The guide job drafts the pages of a space's guide that a change left behind, each as one proposal for a person. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/guide`.
 
 ### The intake job
 

@@ -11,6 +11,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { GoalLine, GoalsBody } from '../../../hub/src/web/goal-view.ts';
 import { ProgressBar } from './item-goal.tsx';
 import { ConfidenceMark } from './item-goal-confidence.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 function Line({ g }: { readonly g: GoalLine }) {
   return (
@@ -53,7 +54,7 @@ function Group({ id, label, rows, none }: { readonly id: string; readonly label:
     <section aria-labelledby={`gl-${id}`}>
       <h2 id={`gl-${id}`}>
         {label}
-        <span className="ct">{rows.length}</span>
+        <span className="ct">{rows.length}</span> <GuideMark at="goals#the-number" />
       </h2>
       {rows.length ? <Lines rows={rows} /> : <p className="gl-none">{none}</p>}
     </section>
@@ -123,7 +124,6 @@ export function GoalsView({ view: m }: { readonly view: ViewOf<'goals'> }) {
         tile={{ form: 'icon', icon: 'target' }}
         above={<span className="ref">{m.name} · goals</span>}
         title={m.title}
-        help="Each bar shows measured progress, plus what the owner adds."
         actions={m.years.map((y) => (
           <a key={y.year} className="btn ghost sm" href={y.href}>
             {y.year}

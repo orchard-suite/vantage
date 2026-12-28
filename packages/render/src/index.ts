@@ -4,7 +4,7 @@ export { PLAIN, THEMES, familyOf, partsOf, themeColor, type PartColors, type The
 export { FileIconSource, MapIconSource, LayeredIconSource, type IconSource } from './icons/source.ts';
 export { symbolBody } from './icons/symbol.ts';
 export { FileAssetSource, pictureIcon, documentIcons, modelResources, resourceDiagnostics } from './assets.ts';
-export { MapAssetSource, assetHref, dataUrl, fileTypeOf, mimeOf, type AssetSource, type DeckResources, type DeckDataSource, type Linking, type SlideSource, type Resources } from './hrefs.ts';
+export { MapAssetSource, assetHref, dataUrl, fileTypeOf, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources, type DeckDataSource, type Linking, type SlideSource, type Resources } from './hrefs.ts';
 export { linkSvgText } from './keys-svg.ts';
 export { declaredSize, jpegSize, pngSize, renderPng, PictureTooLargeError, PNG_MIN_SCALE, PNG_PIXEL_BUDGET, type Png, type PngOptions } from './png.ts';
 export { fontCss, fontFiles, fontAsset, chromeFontCss } from './fonts.ts';
@@ -13,7 +13,7 @@ export { buildBundle, bundleDraw, bundleOf, kitForView, layoutKit, viewBundle, t
 export { Engine, type LayoutKit, type PictureRequest } from './engine.ts';
 export { standaloneHtml, liveHtml, viewerScript, engineScript, editorScript, roadmapScript, telemetryScript, siteScript, FAVICON, VIEWPORT, type RefreshOptions } from './html.ts';
 export { contactSheet, type SheetItem } from './sheet.ts';
-export { tokenCss, themeSkins, plusTile, READ_WIDTH, LIGHT, DARK, PATH_COLORS, BRAND, FONT, MONO, DISPLAY, type Surfaces, type Tone, type WorkGroup } from './tokens.ts';
+export { tokenCss, themeSkins, plusTile, READ_WIDTH, LIGHT, DARK, PATH_COLORS, BRAND, FONT, MONO, DISPLAY, HAND, type Surfaces, type Tone, type WorkGroup } from './tokens.ts';
 export { t3Theme, T3_THEME_ID, type T3Theme, type T3Roles } from './t3-theme.ts';
 export { familyFor, kitCss, markSvg } from './kit.ts';
 export { brandAsset } from './brand.ts';

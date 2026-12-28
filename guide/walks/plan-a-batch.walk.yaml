@@ -1,0 +1,26 @@
+task: Pick three medium items in Payments, make them a plan, have an agent check it, and start it.
+at: /orchestrate?tab=work
+steps:
+  - press: button "Hide Spaces"
+    maybe: true
+  - start: true
+  - hold: 0.6
+  - press: button "Filter"
+  - press: button "Size..."
+  - press: button "Medium..."
+  - key: Escape
+  - press: checkbox "Pick PAY-8"
+  - press: checkbox "Pick PAY-7"
+  - press: checkbox "Pick PAY-6"
+  - still: true
+  - hold: 0.8
+  - press: css .tray button.btn.p
+  - hold: 1.5
+  - press: button "Refresh"
+  - see: button "Apply 1 change"
+    within: 40
+  - hold: 1.2
+  - press: button "Apply 1 change"
+  - hold: 1
+  - press: button "Start..."
+  - hold: 2

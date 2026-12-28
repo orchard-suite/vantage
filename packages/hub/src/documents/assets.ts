@@ -35,7 +35,7 @@ export const ASSET_LIMITS = { fileBytes: 2_000_000, versionBytes: 20_000_000 } a
 /** A relative path inside the document's folder to a picture, a Markdown page, or any file under artifacts/, or the reason it is not. */
 export function assetPathProblem(path: string): string | undefined {
   if (!isDocumentPath(path)) return `${path} is not a relative path of letters, digits, dots, dashes, and slashes`;
-  if (!attachmentType(path)) return `${path} is not a picture, a page, or a style's face; use svg, png, jpg, gif, webp, md, or ttf, or keep it under ${ARTIFACT_DIR} as an artifact`;
+  if (!attachmentType(path)) return `${path} is not a picture, a page, or a style's face; use svg, png, jpg, gif, webp, mp4, md, or ttf, or keep it under ${ARTIFACT_DIR} as an artifact`;
   return undefined;
 }
 
@@ -98,6 +98,7 @@ const STARTS: Readonly<Record<string, (d: Uint8Array) => boolean>> = {
   jpeg: (d) => d[0] === 0xff && d[1] === 0xd8,
   gif: (d) => d[0] === 0x47 && d[1] === 0x49 && d[2] === 0x46,
   webp: (d) => d[0] === 0x52 && d[1] === 0x49 && d[2] === 0x46 && d[3] === 0x46,
+  mp4: (d) => String.fromCharCode(...d.subarray(4, 8)) === 'ftyp',
   svg: (d) => new TextDecoder().decode(d.subarray(0, 4096)).includes('<svg'),
   ttf: (d) => ['\u0000\u0001\u0000\u0000', 'OTTO', 'true', 'ttcf'].includes(String.fromCharCode(...d.subarray(0, 4))),
 };

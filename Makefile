@@ -13,6 +13,15 @@ check-now:
 	bun run build
 	bun run check $(if $(PART),--all --part $(PART))
 
+# Makes the guide's films by doing every task in guide/walks on a preview
+# hub, so it is also the check that those tasks still work: it names the
+# step a task stopped at. make films ONLY="plan-a-batch" does the ones
+# named. It needs Chrome, ffmpeg, and node. GitHub makes the films readers
+# see (.github/workflows/films.yml).
+.PHONY: films
+films:
+	@mkdir -p out && bun scripts/make-films.ts $(ONLY)
+
 # The evals judge the plugin agents load, and never a landing (VAN-5047,
 # VAN-5061): they call a model with the runner's own Claude credential,
 # which CI does not hold, and a landing calls no model. Once a day the

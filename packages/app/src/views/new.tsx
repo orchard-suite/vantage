@@ -81,7 +81,6 @@ export function NewView({ view: m }: { readonly view: New }) {
           tile={{ form: 'icon', icon: 'diagram' }}
           title="New diagram"
           titleId="new-title"
-          help="Write what exists in YAML: boxes, what they talk to, and the views that answer a question. Vantage lays it out as you type."
         />
         <div className="new-from" role="group" aria-label="Start from">
           {m.starts.map((s) => (

@@ -148,10 +148,17 @@ async function recordFiles(db: Db, documentId: string, rows: readonly FileRow[])
   );
 }
 
-/** A file a render of this document named, or undefined. */
+/** A file a render of this document named, or undefined. Documents with one content share one render, which recorded its files under whichever of them it ran for, so a copy reads them there. */
 export async function documentFile(db: Db, documentId: string, hash: string): Promise<FileRow | undefined> {
   if (!HASH.test(hash)) return undefined;
-  return (await db.query<FileRow>('select hash, blob_key, content_type from document_files where document_id = $1 and hash = $2', [documentId, hash]))[0];
+  return (
+    await db.query<FileRow>(
+      `select f.hash, f.blob_key, f.content_type from document_files f
+        where f.hash = $2 and f.document_id = any(array(select $1 union select o.document_id from versions v join versions o on o.hash = v.hash and o.org_id = v.org_id where v.document_id = $1))
+        limit 1`,
+      [documentId, hash],
+    )
+  )[0];
 }
 
 /** A bundle's text with every address it names turned back into the file's bytes, for a copy that stands alone. */

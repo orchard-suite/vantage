@@ -140,7 +140,7 @@ function useTopbarHeight() {
   return bar;
 }
 
-export function TopBar({ notices, list, close, actions, comments, creates, settings, onPalette, onCreate, onAct }: { readonly notices?: ReactNode; readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ notices, list, close, actions, comments, guide, creates, settings, onPalette, onCreate, onAct }: { readonly notices?: ReactNode; readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly guide?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   // A page's own primary act takes New's place: what this page makes.
   const own = actions.find((a) => a.primary);
   const rest = actions.filter((a) => a !== own);
@@ -176,6 +176,7 @@ export function TopBar({ notices, list, close, actions, comments, creates, setti
             ))}
           </div>
         ) : null}
+        {guide}
         <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
           <Icon name="search" size={14} />
           <span className="sp">Search, filter, or ask</span>

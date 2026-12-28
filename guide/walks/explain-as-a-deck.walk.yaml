@@ -1,0 +1,23 @@
+task: Ask Sprout to explain something as a short deck, open the deck, and present it.
+at: /
+steps:
+  - press: button "Hide Spaces"
+    maybe: true
+  - press: css [data-rail=sprout]
+  - press: button "New conversation"
+  - start: true
+  - hold: 0.6
+  - type: Explain our release process as a short deck for the store managers.
+    into: textbox "Message Sprout"
+  - press: button "Submit message"
+  - see: link "How a release reaches every store"
+    within: 30
+  - hold: 1.5
+  - press: link "How a release reaches every store"
+    at: [0.85, 0.2]
+  - hold: 1.5
+  - press: button "Next slide"
+  - still: true
+  - hold: 1
+  - press: button "Present full screen (P)"
+  - hold: 2

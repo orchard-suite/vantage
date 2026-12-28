@@ -23,5 +23,5 @@ export const LANE = 6;
 /** How a scope card names its axis: its label for a screen reader, and the verb before its name. */
 export const SCOPE_AXIS = { owner: ['Area', 'Part of'], program: ['Program', 'Serves'] } as const;
 
-export const FORM_ICON = { diagram: 'diagram', pages: 'book', deck: 'play', roadmap: 'road', kind: 'road', style: 'gear' } as const satisfies Record<DocumentForm, string>;
-export const FORM_WORD: Record<DocumentForm, string> = { diagram: 'Diagram', pages: 'Pages', deck: 'Deck', roadmap: 'Roadmap', kind: 'Work type', style: 'Style' };
+export const FORM_ICON = { diagram: 'diagram', pages: 'book', guide: 'book', deck: 'play', roadmap: 'road', kind: 'road', style: 'gear' } as const satisfies Record<DocumentForm, string>;
+export const FORM_WORD: Record<DocumentForm, string> = { diagram: 'Diagram', pages: 'Pages', guide: 'Guide', deck: 'Deck', roadmap: 'Roadmap', kind: 'Work type', style: 'Style' };

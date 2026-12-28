@@ -137,10 +137,11 @@ export async function programFeatures(ctx: AppContext, p: Principal, program: st
   }
 }
 
-/** The catalog key of the program a space serves, from its program scope (`program:<key>`), else its own scope when that is a program. */
+/** The catalog key of the program a space serves: its program, else its own scope when that is one. A scope id may carry its kind (`program:beacon`); the key never does. */
 export function programKey(ws: { readonly program?: string | null; readonly scope?: string | null }): string | undefined {
-  for (const s of [ws.program, ws.scope]) if (s?.startsWith('program:')) return s.slice('program:'.length);
-  return undefined;
+  const kind = 'program:';
+  if (ws.program) return ws.program.startsWith(kind) ? ws.program.slice(kind.length) : ws.program;
+  return ws.scope?.startsWith(kind) ? ws.scope.slice(kind.length) : undefined;
 }
 
 /** A key's last part, where the catalog did not answer its name. */

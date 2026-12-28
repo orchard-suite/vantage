@@ -99,7 +99,6 @@ export interface StackLayer {
 export interface AdminSproutModel {
   readonly tab: SproutTab;
   readonly tabs: readonly { readonly id: SproutTab; readonly label: string; readonly href: string; readonly current: boolean }[];
-  readonly intro: string;
   readonly form: SproutForm;
   /** The form people shape their own Sprout with (VAN-5096), and what the organization is called; read on its tab only. */
   readonly cards?: { readonly form: Form; readonly org: string };
@@ -277,7 +276,6 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
     form: sproutForm(settings, { refused: d.web.refused, personas: d.personas.rows.map((p) => p.name), teams: d.personas.teams, chiefs: d.skills.chiefs, shipped: CHIEF_OF_STAFF }),
     stack: stackOf(d, history),
     ...pages,
-    intro: 'Sprout is the agent inside the hub. Everything here is counts and settings: no number reads a conversation. Each change below is saved as text, the same text an agent reads and writes at its address, and goes in the audit log with what it was before.',
     runs: runsOn(d),
     powers: powers(d),
     settings,

@@ -1,0 +1,97 @@
+name: Films
+
+# The guide's films (guide/walks): each task is done in a real browser on a
+# preview hub of this commit, and the films go into a small image of their
+# own in the hub's package, films-latest, which the hub image copies them
+# from. No release waits for them. A task that stops at a step keeps the
+# film it had and says so in films/looks.json, which the guide reads.
+on:
+  push:
+    branches: [main]
+    # What a film shows, and what makes it.
+    paths:
+      - 'guide/walks/**'
+      - 'packages/app/**'
+      - 'packages/viewer/**'
+      - 'packages/render/**'
+      - 'packages/layout/**'
+      - 'packages/film/**'
+      - 'packages/hub/src/web/**'
+      - 'scripts/preview-*.ts'
+      - 'scripts/make-films.ts'
+      - 'Dockerfile.films'
+      - '.github/workflows/films.yml'
+      - '!**/*.test.ts'
+      - '!**/*.test.tsx'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  # Keyless signing, as every image in the package is signed.
+  id-token: write
+
+# One at a time: of the pushes that land meanwhile, only the newest is filmed.
+concurrency:
+  group: films
+
+env:
+  IMAGE: ghcr.io/orchard-suite/vantage
+
+jobs:
+  films:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Install what films are made with
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-inter
+          bun install --frozen-lockfile
+          bun run build
+      - name: Start from the films there are
+        run: |
+          mkdir -p guide/films
+          if docker pull -q "$IMAGE:films-latest"; then
+            id=$(docker create "$IMAGE:films-latest" none)
+            docker cp "$id:/films/." guide/films/
+            docker rm "$id" > /dev/null
+          fi
+      - name: Make the films
+        id: films
+        # A task that stopped is the guide's to say, not this run's to fail on: its last film goes out with the rest.
+        run: |
+          make films | tee films.txt || true
+          { echo '```'; cat films.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          rm -f guide/films/*.stopped.png
+          ls guide/films/looks.json
+          echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: guide
+          file: Dockerfile.films
+          platforms: linux/amd64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - uses: orchard-suite/pipelines/actions/sign@v2
+        with:
+          refs: ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}
+          tags: 'films-latest'
+          sbom: 'false'
+          version: ${{ steps.films.outputs.version }}
+          tag: v${{ steps.films.outputs.version }}

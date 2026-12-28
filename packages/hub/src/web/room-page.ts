@@ -21,6 +21,8 @@ import { dashboardsIn } from '../dashboards/repo.ts';
 import { dashboardHref, hubOverviewRow, mayChangeDashboards, spaceHolds } from '../dashboards/write.ts';
 import { seedSpace } from '../widgets/space.ts';
 import { readBoard, widgetEnv } from './dashboard.ts';
+import { programKey } from '../catalog/features.ts';
+import { guideCover, type GuideCover } from './guide-routes.ts';
 
 export interface SpaceTab {
   readonly slug: string;
@@ -28,14 +30,20 @@ export interface SpaceTab {
   readonly href: string;
 }
 
-export interface RoomView {
-  readonly head: SpaceHead;
+/** The space's tab row. */
+export interface SpaceTabsModel {
   /** Its Overview, then each other dashboard it owns; a person's own space has only its Overview, as their dashboards sit beside Today. */
   readonly tabs: readonly SpaceTab[];
   /** Its boards, when it holds a kind of work. */
   readonly boards?: string;
+  /** How its program's guide covers its features, when it serves a program. */
+  readonly guide?: string;
   /** The reader makes its dashboards: its owner. */
   readonly canMake: boolean;
+}
+
+export interface RoomView extends SpaceTabsModel {
+  readonly head: SpaceHead;
   readonly board: DashboardBoard;
   /** The dashboards the reader keeps off their home, by `<space>/<slug>`. */
   readonly hidden: readonly string[];
@@ -64,8 +72,22 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
   const env = widgetEnv(ctx, p, workspaces, ws.slug);
   seedSpace(env, ws, b, workspaces);
   const board = await readBoard(ctx, p, { ws, row, hub: !row.id }, env, query);
+  return { empty: false, view: { head, ...spaceTabs(p, ws, b.kinds, rows, visiting), board, hidden } };
+}
+
+/** The tabs over a space's own pages, the same on each of them. */
+function spaceTabs(p: Principal, ws: AccessibleWorkspace, kinds: Parameters<typeof spaceHolds>[1], rows: Awaited<ReturnType<typeof dashboardsIn>>, visiting: boolean): SpaceTabsModel {
   const others = ws.kind === 'personal' ? [] : rows.filter((r) => r.slug !== OVERVIEW);
   const tabs = [{ slug: OVERVIEW, name: OVERVIEW_NAME, href: dashboardHref(ws, OVERVIEW) }, ...others.map((r) => ({ slug: r.slug, name: r.name, href: dashboardHref(ws, r.slug) }))];
-  const boards = spaceHolds(ws, b.kinds).work ? `/w/${encodeURIComponent(ws.slug)}?tab=work` : undefined;
-  return { empty: false, view: { head, tabs, ...(boards ? { boards } : {}), canMake: ws.kind !== 'personal' && !visiting && mayChangeDashboards(p, ws), board, hidden } };
+  const home = `/w/${encodeURIComponent(ws.slug)}`;
+  return { tabs, ...(spaceHolds(ws, kinds).work ? { boards: `${home}?tab=work` } : {}), ...(programKey(ws) ? { guide: `${home}?tab=guide` } : {}), canMake: ws.kind !== 'personal' && !visiting && mayChangeDashboards(p, ws) };
+}
+
+/** How the guide of a space's program covers its features, under the space's own head and tabs (VAN-5098). */
+export async function guideTab(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, workspaces: readonly AccessibleWorkspace[]): Promise<{ readonly head: SpaceHead; readonly tabs: SpaceTabsModel; readonly cover: GuideCover } | undefined> {
+  if (!programKey(ws)) return undefined;
+  const visiting = !workspaces.some((w) => w.id === ws.id);
+  const [b, rows, cover] = await Promise.all([spaceBasics(ctx, p, ws), dashboardsIn(ctx.db, [ws.id]), guideCover(ctx, p, ws)]);
+  const head = spaceHead({ ws, userId: p.userId, visiting, source: b.source, ...(b.scope ? { scope: b.scope } : {}), ...(b.program ? { program: b.program } : {}), workspaces });
+  return { head, tabs: spaceTabs(p, ws, b.kinds, rows, visiting), cover };
 }

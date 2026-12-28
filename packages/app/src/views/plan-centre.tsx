@@ -30,6 +30,7 @@ import { PlanReview, ReviewActs, ReviewFacts } from './plan-review.tsx';
 import { ReviewProvider, useEndReview, useReview } from './plan-review-comments.tsx';
 import { About, AddWork, Rename } from './plan-edit.tsx';
 import { Waits } from './plan-waits.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 const TEXT = 'text/x-item';
 
@@ -240,6 +241,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
             {m.checked?.shipped ? `. ${m.checked.shipped} ${m.checked.shipped === 1 ? 'has' : 'have'} shipped since` : ''}
             {m.checked?.joined ? `. ${m.checked.joined} joined since` : ''}
             {drafted && !fresh && m.refresh?.state !== 'ready' ? '. Refresh it before you start.' : ''}
+            {m.refreshes && m.refresh?.state !== 'ready' ? <> <GuideMark at="plans#refresh" /></> : null}
           </span>
         </div>
       ) : null}

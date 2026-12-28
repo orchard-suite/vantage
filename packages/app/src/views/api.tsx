@@ -100,7 +100,6 @@ export function ApiView({ view: m }: { readonly view: Api }) {
           tile={{ form: 'icon', icon: 'code' }}
           title="The Vantage API"
           sub={[<span key="v" className="mono">{`API version ${m.version} · ${m.count} endpoints`}</span>]}
-          help="Everything you can do in the hub, a script or an agent can do over HTTP. This page lists every endpoint in plain words. It only describes them; nothing here sends a request."
         />
         <div className="api-links">
           <CopyRow label="Base URL" value={m.base} />

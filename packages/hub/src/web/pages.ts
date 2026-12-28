@@ -45,6 +45,7 @@ import { allowance } from '../revise/limits.ts';
 import { starter } from './starters.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
+import { guideRoutes } from './guide-routes.ts';
 import { kindAmong, kindsIn } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { declinesByLine } from '../tracking/align.ts';
@@ -59,7 +60,7 @@ import { governanceRoutes } from './governance-routes.ts';
 import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
-import { spacePage } from './room-page.ts';
+import { guideTab, spacePage } from './room-page.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskCard, deskModel, inboxAsk, leftInbox } from './desk-routes.ts';
@@ -110,6 +111,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
   app.route('/', libraryRoutes(ctx));
+  app.route('/', guideRoutes(ctx));
 
   app.get('/', async (c) => {
     const p = c.get('principal');
@@ -202,6 +204,12 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(buildersHref(workspace.slug), 301);
     const tab: 'journal' | 'work' | 'analytics' | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' ? asked : undefined;
+    // How the program's guide covers its features (VAN-5098); a space with no program has none.
+    const cover = asked === 'guide' ? await guideTab(ctx, p, workspace, workspaces) : undefined;
+    if (cover) {
+      const crumbs = [...(visiting ? [ADMIN_CRUMB] : []), { label: cover.head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: 'Guide' }];
+      return sendPage(ctx, c, { title: `Guide, ${cover.head.name}`, place: visiting ? { kind: 'admin' } : { kind: 'workspace', slug: workspace.slug }, node: 'room', crumbs, view: { kind: 'guide-cover', ...cover } });
+    }
     // The records moved to a page of their own; an old link keeps its filters.
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
     // A space opens on its Overview (VAN-5017, VAN-5044); an unknown part does too.

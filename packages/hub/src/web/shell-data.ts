@@ -36,6 +36,8 @@ import type { Facts } from '../widgets/needs.ts';
 import { emptyFor } from '../widgets/empty-settings.ts';
 import type { EmptySpot, EmptyWords } from '../widgets/empty.ts';
 import type { DocumentForm } from '../documents/form.ts';
+import { SHIPPED_HREF } from '../guide/book.ts';
+import { SHIPPED_KEY, shippedGuide } from '../guide/shipped.ts';
 import { bindingKey } from '../standards/model.ts';
 
 /**
@@ -121,7 +123,7 @@ export interface ShellStar {
   readonly name: string;
   readonly href: string;
   readonly form: DocumentForm;
-  /** The name of the space that holds it. */
+  /** The name of the space that holds it; Vantage's own guide is in the Library. */
   readonly space: string;
 }
 
@@ -193,7 +195,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     read,
     kindsIn(ctx.dbRead, p.orgId, listed.map((w) => w.id)),
     listRegistries(ctx, p),
-    starredDocuments(ctx, p.userId, workspaces),
+    starredThings(ctx, p, workspaces),
     read.then((pr) => railBadges(ctx, p, pr['badge.counts'], desk)),
     factsOf(ctx, p),
     emptyFor(ctx.dbRead, p.orgId),
@@ -263,14 +265,20 @@ async function heldIn(ctx: AppContext, p: Principal, ids: readonly string[]): Pr
 /** At most this many starred documents ride in the panel; the Library's Starred holds every one. */
 export const STARRED_IN_PANEL = 12;
 
-/** The documents the reader starred in spaces they may open, newest star first. */
-async function starredDocuments(ctx: AppContext, userId: string, workspaces: readonly AccessibleWorkspace[]): Promise<ShellStar[]> {
-  if (!workspaces.length) return [];
-  const names = new Map(workspaces.map((w) => [w.id, spaceName(w, userId)]));
-  const rows = await ctx.dbRead.query<{ name: string; slug: string; wslug: string; wid: string; form: DocumentForm | null }>(
-    `select d.name, d.slug, w.slug as wslug, w.id as wid, d.form from stars s join documents d on d.id = s.document_id join workspaces w on w.id = d.workspace_id
-      where s.user_id = $1 and d.workspace_id = any($2::text[]) order by s.created_at desc, d.name limit $3`,
-    [userId, workspaces.map((w) => w.id), STARRED_IN_PANEL],
+/** What the reader starred, newest star first: documents in spaces they may open, and Vantage's own guide, whose star is kept with their place in it. */
+async function starredThings(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[]): Promise<ShellStar[]> {
+  const names = new Map(workspaces.map((w) => [w.id, spaceName(w, p.userId)]));
+  const rows = await ctx.dbRead.query<{ name: string | null; slug: string; wslug: string; wid: string; form: DocumentForm | null }>(
+    `select d.name, d.slug, w.slug as wslug, w.id as wid, d.form, s.created_at as at from stars s join documents d on d.id = s.document_id join workspaces w on w.id = d.workspace_id
+      where s.user_id = $1 and d.workspace_id = any($2::text[])
+     union all
+     select null, null, null, null, 'guide', starred_at from guide_readers where org_id = $4 and user_id = $1 and guide = $5 and starred_at is not null
+     order by at desc, name limit $3`,
+    [p.userId, workspaces.map((w) => w.id), STARRED_IN_PANEL, p.orgId, SHIPPED_KEY],
   );
-  return rows.map((r) => ({ name: r.name, href: `/w/${encodeURIComponent(r.wslug)}/${encodeURIComponent(r.slug)}`, form: r.form ?? 'diagram', space: names.get(r.wid) ?? r.wslug }));
+  return rows.map((r) =>
+    r.name === null
+      ? { name: shippedGuide().name, href: SHIPPED_HREF, form: 'guide', space: 'Library' }
+      : { name: r.name, href: `/w/${encodeURIComponent(r.wslug)}/${encodeURIComponent(r.slug)}`, form: r.form ?? 'diagram', space: names.get(r.wid) ?? r.wslug },
+  );
 }

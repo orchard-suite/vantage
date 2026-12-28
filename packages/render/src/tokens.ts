@@ -228,6 +228,8 @@ export const BRAND = {
 
 /** The motion curve every eased transition uses, for code that sets one from script. */
 export const EASE = 'cubic-bezier(.2,.7,.2,1)';
+/** The hand a filmed walk moves: a ring that closes as it presses. */
+export const HAND = { rest: `width:26px;height:26px;border-radius:50%;background:${LIGHT.accent}38;border:2px solid ${LIGHT.accent};transition:transform .12s ease,background .12s ease`, press: { transform: 'scale(.62)', background: `${LIGHT.accent}8c` } } as const;
 /** How long the camera glides to a new frame, in milliseconds. */
 export const GLIDE_MS = 450;
 /** How long a rail button waits under the pointer before its label shows, in milliseconds; its neighbors then show at once. */

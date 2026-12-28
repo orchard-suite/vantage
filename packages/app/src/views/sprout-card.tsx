@@ -247,7 +247,7 @@ export function SproutCardView({ view: m }: { readonly view: ViewOf<'sprout-card
         ),
       )}
       {m.facts ? (
-        <Sec id="facts" title="Facts about me" lead="Handed to your agents as facts, never as orders.">
+        <Sec id="facts" guide="your-sprout#about-me" title="Facts about me" lead="Handed to your agents as facts, never as orders.">
           <FactsRow key={JSON.stringify(m.facts)} facts={m.facts} s={s} busy={w.busy} />
         </Sec>
       ) : null}

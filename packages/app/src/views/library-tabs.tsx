@@ -1,4 +1,4 @@
-/** The Library's two tabs, shared knowledge and the reader's own files (VAN-5028 point 12): the same row at every width. */
+/** The Library's tabs, shared knowledge, the reader's own files (VAN-5028 point 12), and Vantage's guide: the same row at every width. */
 import type { ViewTab } from '../../../hub/src/web/view-tabs.ts';
 
 export function LibraryTabs({ tabs }: { readonly tabs: readonly ViewTab[] }) {

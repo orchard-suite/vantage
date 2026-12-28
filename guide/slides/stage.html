@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../style/deck.css"><style>
+.flow{grid-template-columns:1fr auto 1fr auto 1fr}
+.step{padding:28px 32px 26px;border-top:8px solid var(--van-solid)}
+.step h3{font-size:50px;margin-bottom:8px}
+.step p{font-size:26px}
+.pr{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:23px;color:var(--ink)}
+.pr span{display:block;font-family:"Mono";font-size:17px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--van);margin-bottom:4px}
+.step.ok{border-top-color:#2f8f5b}
+.more{margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.k{border-radius:14px;padding:18px 22px;font-size:24px;color:var(--ink2)}
+.k b{display:block;font-family:"Bricolage";font-size:29px;color:var(--ink)}
+</style></head><body><div class="slide">
+<div class="eyebrow">The run</div>
+<h1>Nobody types status. Stage is read from proof.</h1>
+<p class="lede">Vantage reads the commits, the checks, and the releases, and works out where each item stands.</p>
+<div class="stage">
+<div class="flow">
+<div class="step"><h3>Planned</h3><p>It is filed and shaped.</p><div class="pr"><span>The proof</span>No commit names it yet.</div></div><div class="arrow">&rarr;</div>
+<div class="step"><h3>Building</h3><p>Someone is on it.</p><div class="pr"><span>The proof</span>A commit names the item.</div></div><div class="arrow">&rarr;</div>
+<div class="step ok"><h3>Shipped</h3><p>It is in people's hands.</p><div class="pr"><span>The proof</span>The fixing commit landed, its pipeline is green, and a release carries it.</div></div>
+</div>
+<div class="more">
+<div class="k van-b"><b>A team may draw more stages</b>Each names its own proof: a branch, a release, or a live system.</div>
+<div class="k van-b"><b>Every change is an event</b>The history is the truth. The state is worked out from it, every time.</div>
+<div class="k van-b"><b>The rest is read too</b>An epic's progress from its stories. A plan's progress from its items.</div>
+</div>
+</div>
+<div class="foot"><span>Vantage guide</span><img src="../assets/vantage-lockup-color-ink.svg" alt=""></div></div></body></html>

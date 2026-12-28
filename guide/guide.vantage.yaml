@@ -1,0 +1,296 @@
+# Vantage's own guide. It ships in each release and describes the version it ships with.
+# A person owns the order of the chapters. `vantage lint` says where the book breaks its own promise.
+title: Vantage guide
+description: How to use Vantage. A short book to learn it from, and one page for every feature.
+guide:
+  program: vantage
+  line: Vantage keeps your plans, your pages, your decisions, and your work in one place. Start at the top. Each chapter builds on the one before it.
+  parts:
+    - {name: 'See the whole thing', line: 'What it is and why. Nothing to press.', chapters: [what-vantage-is, the-pieces, one-day]}
+    - {name: 'Find your way', line: 'Read, write, and comment.', chapters: [today-and-inbox, spaces-library-search, write-things, comment-on-anything]}
+    - {name: 'Track work', line: 'From an ask to proof it is done.', chapters: [an-item, epics-and-domains, plans-and-sprints, will-it-finish]}
+    - {name: 'Run a program', line: 'Steer many pieces of work.', chapters: [the-roadmap, take-in-requests, write-down-decisions, what-the-year-is-for, what-needs-a-look]}
+    - {name: 'Work with agents', line: 'Hand work over, and stay in charge.', chapters: [meet-sprout, give-an-agent-an-item, hand-over-a-plan, your-chief-of-staff, what-agents-do-alone]}
+  paths:
+    - {id: new, name: I am new here}
+    - id: jira
+      name: I come from Jira
+      parts:
+        - {name: 'See what is different', line: 'What stays, and what changes.', chapters: [what-vantage-is, from-jira]}
+        - {name: 'Track work', line: 'From an ask to proof it is done.', chapters: [an-item, epics-and-domains, plans-and-sprints, will-it-finish]}
+        - {name: 'Run a program', line: 'Steer many pieces of work.', chapters: [the-roadmap, take-in-requests, write-down-decisions, what-needs-a-look]}
+        - {name: 'Find your way', line: 'Read, and find things.', chapters: [today-and-inbox, spaces-library-search]}
+        - {name: 'Work with agents', line: 'Hand work over, and stay in charge.', chapters: [meet-sprout, give-an-agent-an-item, hand-over-a-plan, your-chief-of-staff]}
+    - id: run
+      name: I run a program
+      parts:
+        - {name: 'See the whole thing', line: 'What it is and why.', chapters: [what-vantage-is, the-pieces]}
+        - {name: 'Track work', line: 'From an ask to proof it is done.', chapters: [an-item, epics-and-domains, plans-and-sprints, will-it-finish]}
+        - {name: 'Run a program', line: 'Steer many pieces of work.', chapters: [the-roadmap, take-in-requests, write-down-decisions, what-the-year-is-for, what-needs-a-look]}
+        - {name: 'Work with agents', line: 'Hand work over, and stay in charge.', chapters: [meet-sprout, give-an-agent-an-item, hand-over-a-plan, your-chief-of-staff, what-agents-do-alone]}
+    - id: follow
+      name: I only follow along
+      parts:
+        - {name: 'See the whole thing', line: 'What it is and why.', chapters: [what-vantage-is, the-pieces]}
+        - {name: 'Find your way', line: 'Read and comment.', chapters: [today-and-inbox, spaces-library-search, comment-on-anything]}
+        - {name: 'Follow the work', line: 'Know how it is going without asking.', chapters: [an-item, will-it-finish, the-roadmap]}
+        - {name: 'Ask', line: 'Let an agent look for you.', chapters: [meet-sprout]}
+  shelf:
+    - {name: 'Today and Inbox', pages: [today, inbox, delivered, time, dashboards, journal, journal-pages, mentions]}
+    - {name: 'Pages, decks, and diagrams', pages: [documents, pages, decks, styles, new-diagram, editor, viewer, checks, versions, export, import, icons, bundles, library, search, favorites, files, comments, reactions, walkthroughs, page-comments, nightly-review, publications, guest-links, guide]}
+    - {name: 'Work and plans', pages: [items, proof, questions, board-views, kinds, queries, approvals, showcases, work-list, plans, map, builders, starting, runs, hosts, work-imports, tracker-mirror, writing-rules]}
+    - {name: 'Programs and goals', pages: [roadmaps, goals, goal-checkpoints, scopes, program-pages, insights, analytics]}
+    - {name: 'Decisions and standards', pages: [records, registries, ruling, standards, exceptions]}
+    - {name: 'Sprout and agents', pages: [sprout, your-sprout, voice, sprout-office, sprout-tools, sprout-pages, chief-of-staff, agents, agent-sign-in, delegations, routines, jobs, instructions, addresses, friction, kept-conversations]}
+    - {name: 'Requests', pages: [requests, module-apps]}
+    - {name: 'Account and admin', pages: [sign-in, profile, notifications, tokens, workspaces, members, areas, people, view-as, organization, control-room, hub-settings, sprout-admin, ai-limits, health, audit, retention, connectors, mappings, drift, push, connector-pool, secrets, catalog-feed, event-feed, search-index, proving]}
+views:
+  - {id: slides-what-vantage-is, kind: deck, title: 'The short story', file: pages/decks/what-vantage-is.md}
+  - id: what-vantage-is
+    kind: doc
+    title: 'What Vantage is'
+    line: 'Most teams keep their work in one tool, their pages in another, and the reasons in somebody''s head. Vantage keeps them together and links them.'
+    file: pages/learn/what-vantage-is.md
+    chapter: {before: 'Nothing. Start here.', after: 'Say what Vantage is for, in your own words.', uses: [workspaces, library, search]}
+  - {id: slides-the-pieces, kind: deck, title: 'Every piece on one page', file: pages/decks/the-pieces.md}
+  - id: the-pieces
+    kind: doc
+    title: 'The pieces, and how they join'
+    line: 'A few plain words cover almost everything in Vantage. Learn them once and every page makes sense.'
+    file: pages/learn/the-pieces.md
+    chapter: {before: 'What Vantage is for.', after: 'Name each piece, and say how it joins the others.', teaches: [space, item, epic, program, domain, feature, request, plan, Sprout, Inbox], uses: [workspaces, items, plans, records, sprout]}
+  - {id: slides-one-day, kind: deck, title: 'A day in the loop', file: pages/decks/one-day.md}
+  - id: one-day
+    kind: doc
+    title: 'One day in Vantage'
+    line: 'You go round two loops all day. In one you decide what matters. In the other it gets done.'
+    file: pages/learn/one-day.md
+    chapter: {before: 'The pieces, and how they join.', after: 'Say where you would look first in the morning, and why.', uses: [today, inbox, plans, search]}
+  - id: today-and-inbox
+    kind: doc
+    title: 'Today and your Inbox'
+    line: 'Two pages start your day. Today shows what is happening. Your Inbox holds what cannot go on without you.'
+    file: pages/learn/today-and-inbox.md
+    chapter: {before: 'What an item is, and that agents can work for you.', after: 'Empty your Inbox, and put off what can wait.', teaches: [snooze], uses: [today, inbox, delivered, notifications]}
+  - id: spaces-library-search
+    kind: doc
+    title: 'Spaces, the Library, and search'
+    line: 'Three ways to find a thing. Go to its home, look through the shelf, or type what you remember.'
+    file: pages/learn/spaces-library-search.md
+    chapter: {before: 'What a space is.', after: 'Find any page or piece of work in a few seconds.', teaches: [Library], uses: [workspaces, library, search, favorites]}
+  - id: write-things
+    kind: doc
+    title: 'Write a page, a deck, or a diagram'
+    line: 'Three kinds of document. A page explains, a deck presents, and a diagram shows how things fit together.'
+    file: pages/learn/write-things.md
+    chapter: {before: 'How to find a space and the Library.', after: 'Make one of each, by hand or by asking.', uses: [documents, pages, decks, new-diagram, versions, export]}
+  - id: comment-on-anything
+    kind: doc
+    title: 'Comment on anything'
+    line: 'Point at the exact part you mean and say what is wrong. No more "the third box on the second page".'
+    file: pages/learn/comment-on-anything.md
+    chapter: {before: 'How to open a page or a slide.', after: 'Get a slide or a page changed by pointing at it.', uses: [page-comments, comments, mentions, decks]}
+  - {id: slides-an-item, kind: deck, title: 'From ask to proof', file: pages/decks/an-item.md}
+  - id: an-item
+    kind: doc
+    title: 'An item, from ask to done'
+    line: 'One piece of work, from the day somebody asks for it to the day there is proof it is done.'
+    file: pages/learn/an-item.md
+    chapter: {before: 'What an item is, and what a space is.', after: 'Write a good item, and read how far any item is.', teaches: [stage, done when, proof, size], uses: [items, proof, questions]}
+  - {id: slides-epics-and-domains, kind: deck, title: 'The product and the work', file: pages/decks/epics-and-domains.md}
+  - id: epics-and-domains
+    kind: doc
+    title: 'Epics, domains, and features'
+    line: 'Two ways to look at the same work. An epic is something you finish. A domain is something you look after.'
+    file: pages/learn/epics-and-domains.md
+    chapter: {before: 'What an item is, and how it gets done.', after: 'Know whether a new thing is an epic or a domain.', teaches: [milestone], uses: [items, workspaces, roadmaps]}
+  - {id: slides-plans-and-sprints, kind: deck, title: 'What a plan is', file: pages/decks/plans-and-sprints.md}
+  - id: plans-and-sprints
+    kind: doc
+    title: 'Plans and sprints'
+    line: 'A plan is a set of work you chose, in an order. Give it dates and it is a sprint.'
+    file: pages/learn/plans-and-sprints.md
+    chapter: {before: 'What an item is, and what an epic is.', after: 'Make a plan, check it, and start it.', teaches: [sprint, backlog, refresh, cadence], uses: [plans, work-list, starting]}
+  - {id: slides-will-it-finish, kind: deck, title: 'How the day is worked out', file: pages/decks/will-it-finish.md}
+  - id: will-it-finish
+    kind: doc
+    title: 'Will it finish on time?'
+    line: 'Vantage works out when things will be done, from how long such work has taken before. You do not guess, and neither does your team.'
+    file: pages/learn/will-it-finish.md
+    chapter: {before: 'What an item is, what a plan is, and what the sizes mean.', after: 'Read a forecast, and make it earlier.', teaches: [forecast], uses: [roadmaps, items, plans, goal-checkpoints]}
+  - {id: slides-the-roadmap, kind: deck, title: 'Where now, next, and later come from', file: pages/decks/the-roadmap.md}
+  - id: the-roadmap
+    kind: doc
+    title: 'The roadmap: now, next, later'
+    line: 'One picture of what a program is doing, what comes after, and what has to wait.'
+    file: pages/learn/the-roadmap.md
+    chapter: {before: 'What an epic is, and what a plan is.', after: 'Bring something forward, and say what it pushes back.', teaches: [roadmap], uses: [roadmaps, map, plans, program-pages]}
+  - {id: slides-take-in-requests, kind: deck, title: 'One ask, one answer', file: pages/decks/take-in-requests.md}
+  - id: take-in-requests
+    kind: doc
+    title: 'Take in requests'
+    line: 'People ask for things all day. Give each ask one answer, and let the asker follow it without calling you.'
+    file: pages/learn/take-in-requests.md
+    chapter: {before: 'What an item is.', after: 'Say yes or no to a request, with a reason that holds.', teaches: [triage], uses: [requests, insights, records]}
+  - id: write-down-decisions
+    kind: doc
+    title: 'Write down what you decide'
+    line: 'In a year, nobody remembers why. Write the reason once, where the work can point at it.'
+    file: pages/learn/write-down-decisions.md
+    chapter: {before: 'What a space is, and what an item is.', after: 'Get a decision written, and change one that no longer fits.', teaches: [decision record, registry, standard], uses: [records, ruling, registries, standards, exceptions]}
+  - id: what-the-year-is-for
+    kind: doc
+    title: 'Goals'
+    line: 'A goal says what the year is for, with a number on it. Work counts toward it, so you can see whether effort goes where it should.'
+    file: pages/learn/what-the-year-is-for.md
+    chapter: {before: 'What a program is, and what an epic is.', after: 'Update a goal honestly, and see what moves it.', teaches: [pace], uses: [goals, goal-checkpoints]}
+  - id: what-needs-a-look
+    kind: doc
+    title: 'Insights: what needs a look'
+    line: 'You cannot read everything. Vantage reads it for you and says which few things are going wrong.'
+    file: pages/learn/what-needs-a-look.md
+    chapter: {before: 'What an item is, and what a plan is.', after: 'Act on a finding, or dismiss it for good.', teaches: [insight], uses: [insights, analytics, program-pages, nightly-review]}
+  - id: meet-sprout
+    kind: doc
+    title: 'Meet Sprout, and make it yours'
+    line: 'Sprout is the agent inside Vantage. It can read, write, and do almost anything you can. Teach it how you like to be answered.'
+    file: pages/learn/meet-sprout.md
+    chapter: {before: 'What an item is, and how to find your way around.', after: 'Ask for real work, and get answers the way you like them.', uses: [sprout, your-sprout, voice, instructions]}
+  - id: give-an-agent-an-item
+    kind: doc
+    title: 'Give an agent one item'
+    line: 'Your first hand-over. Pick something small, press Start, and watch it until there is proof.'
+    file: pages/learn/give-an-agent-an-item.md
+    chapter: {before: 'What an item is, and what Done when is for.', after: 'Hand one item to an agent, steer it, and check the result.', teaches: [builder], uses: [starting, builders, runs, hosts, questions]}
+  - id: hand-over-a-plan
+    kind: doc
+    title: 'Hand over a whole plan'
+    line: 'You know items, plans, and how to give an agent one item. Now give agents a whole plan.'
+    file: pages/learn/hand-over-a-plan.md
+    chapter: {before: 'Plans and sprints. Give an agent one item.', after: 'Pick a batch of work, have it checked, and start it.', uses: [work-list, plans, starting, builders]}
+  - id: your-chief-of-staff
+    kind: doc
+    title: 'Your chief of staff'
+    line: 'When there is too much to follow, talk to one conversation that knows all of it.'
+    file: pages/learn/your-chief-of-staff.md
+    chapter: {before: 'How to hand over an item and a plan.', after: 'Steer a whole program by talking.', teaches: [chief of staff], uses: [chief-of-staff, agents, roadmaps]}
+  - id: what-agents-do-alone
+    kind: doc
+    title: 'What agents may do alone'
+    line: 'Start with every step on your word. Then let go of the small ones, one at a time, with an end date.'
+    file: pages/learn/what-agents-do-alone.md
+    chapter: {before: 'How agents work for you, and how you steer them.', after: 'Give an agent leave to do one thing by itself, and take it back.', teaches: [delegation], uses: [delegations, jobs, routines, delivered, agent-sign-in]}
+  - id: from-jira
+    kind: doc
+    title: 'What you knew in Jira'
+    line: 'Most of what you know still works. One habit changes: here, nobody types a status.'
+    file: pages/learn/from-jira.md
+    chapter: {before: 'What Vantage is.', after: 'Find anything you used in Jira, and know the three things that differ.', teaches: [space, item, epic, program, domain, feature, request, plan, sprint, stage, Sprout, Inbox, proof], uses: [items, plans, work-imports, tracker-mirror]}
+  - {id: today, kind: doc, title: 'Today', line: 'Your start page. It shows your day, what waits on you, and how your programs stand.', file: pages/look/today.md, features: [today]}
+  - {id: inbox, kind: doc, title: 'Inbox', line: 'Everything that waits for your answer, your yes, or your hands. Clear it and nobody waits on you.', file: pages/look/inbox.md, features: [inbox]}
+  - {id: delivered, kind: doc, title: 'What was done for you', line: 'What your jobs and agents made while you were away, and how to undo it.', file: pages/look/delivered.md, features: [delivered]}
+  - {id: time, kind: doc, title: 'Time sheets', line: 'Log your hours for the week. Vantage suggests them from the work you held.', file: pages/look/time.md, features: [time]}
+  - {id: dashboards, kind: doc, title: 'Dashboards', line: 'A page of panels you build yourself, for you or for everyone in a space.', file: pages/look/dashboards.md, features: [dashboards]}
+  - {id: journal, kind: doc, title: 'Journal', line: 'One page for each day: what happened, what was learned, and what was decided.', file: pages/look/journal.md, features: [journal]}
+  - {id: journal-pages, kind: doc, title: 'Journal pages', line: 'The pages beside your journal: follow-ups, people, projects, and notes that outlive one day.', file: pages/look/journal-pages.md, features: [journal-pages]}
+  - {id: mentions, kind: doc, title: 'Mentions', line: 'Put a person''s name in a comment and Vantage tells them.', file: pages/look/mentions.md, features: [mentions]}
+  - {id: documents, kind: doc, title: 'Documents', line: 'A document holds one thing: a page, a deck, or a diagram. Each has one address that never breaks.', file: pages/look/documents.md, features: [documents]}
+  - {id: pages, kind: doc, title: 'Pages', line: 'Writing: a guide, a runbook, a plan, a set of notes. Pictures, tables, and live lists fit inside it.', file: pages/look/pages.md, features: [pages]}
+  - {id: decks, kind: doc, title: 'Decks', line: 'Slides you can present, comment on, and download as PowerPoint or PDF.', file: pages/look/decks.md, features: [decks]}
+  - {id: styles, kind: doc, title: 'Style builder', line: 'Sets the fonts, colors, and layouts your team''s decks are drawn in.', file: pages/look/styles.md, features: [styles]}
+  - {id: new-diagram, kind: doc, title: 'New diagrams', line: 'Start a diagram from an empty page, from an example, or from a sentence.', file: pages/look/new-diagram.md, features: [new-diagram]}
+  - {id: editor, kind: doc, title: 'Diagram editor', line: 'Change a diagram''s boxes and arrows and see the picture move as you type.', file: pages/look/editor.md, features: [editor]}
+  - {id: viewer, kind: doc, title: 'Viewer', line: 'Reads a diagram, a page, or a deck. Move around, look inside a box, and follow a path.', file: pages/look/viewer.md, features: [viewer]}
+  - {id: checks, kind: doc, title: 'Checks and layout', line: 'Vantage checks each diagram and page before it saves, and scores how clear each picture is.', file: pages/look/checks.md, features: [checks]}
+  - {id: versions, kind: doc, title: 'Version history', line: 'Every save is kept. Compare two versions, or bring an old one back.', file: pages/look/versions.md, features: [versions]}
+  - {id: export, kind: doc, title: 'Rendering and export', line: 'Take a picture, a PDF, a PowerPoint file, or a drawing out of Vantage.', file: pages/look/export.md, features: [export]}
+  - {id: import, kind: doc, title: 'Import', line: 'Bring in a drawing or a set of documents from another tool.', file: pages/look/import.md, features: [import]}
+  - {id: icons, kind: doc, title: 'Icons', line: 'The pictures on a diagram''s boxes. Many come with Vantage, and a space can add its own.', file: pages/look/icons.md, features: [icons]}
+  - {id: bundles, kind: doc, title: 'Bundles', line: 'A set of documents from many spaces, put together for one group of readers.', file: pages/look/bundles.md, features: [bundles]}
+  - {id: library, kind: doc, title: 'Library', line: 'Every document you can open, in one place.', file: pages/look/library.md, features: [library]}
+  - {id: search, kind: doc, title: 'Search', line: 'Find anything by a word from its name, or by its key.', file: pages/look/search.md, features: [search]}
+  - {id: favorites, kind: doc, title: 'Starred spaces', line: 'Star the spaces you use most. They stay at the top of your spaces list.', file: pages/look/favorites.md, features: [favorites]}
+  - {id: files, kind: doc, title: 'Office files', line: 'Your Word, Excel, and PowerPoint files, open beside your work in Vantage.', file: pages/look/files.md, features: [files]}
+  - {id: comments, kind: doc, title: 'Comments', line: 'Talk about a page, a slide, a box, or a decision right where it is.', file: pages/look/comments.md, features: [comments]}
+  - {id: reactions, kind: doc, title: 'Reactions', line: 'One press on a box says it is good, looks wrong, or raises a question.', file: pages/look/reactions.md, features: [reactions]}
+  - {id: walkthroughs, kind: doc, title: 'Voice walkthroughs', line: 'Record yourself talking through a diagram. Others watch it move as you speak.', file: pages/look/walkthroughs.md, features: [walkthroughs]}
+  - {id: page-comments, kind: doc, title: 'Comments to Sprout', line: 'Point at a part of any page and say what you want changed. Collect several, then send them all to Sprout at once.', file: pages/look/page-comments.md, features: [page-comments]}
+  - {id: nightly-review, kind: doc, title: 'Nightly review', line: 'Each night Vantage reads every diagram again and tells the space what changed or went out of date.', file: pages/look/nightly-review.md, features: [nightly-review]}
+  - {id: publications, kind: doc, title: 'Publications', line: 'Keeps a fresh copy of a document somewhere else, such as SharePoint, Confluence, or a git repository.', file: pages/look/publications.md, features: [publications]}
+  - {id: guest-links, kind: doc, title: 'Guest links and embeds', line: 'Show one document to someone who has no account, or put it inside another web page.', file: pages/look/guest-links.md, features: [guest-links]}
+  - {id: guide, kind: doc, title: 'The guide', line: 'What you are reading. It teaches Vantage in order, and has one page for every feature.', file: pages/look/guide.md, features: [guide]}
+  - {id: items, kind: doc, title: 'Items', line: 'An item is one piece of work. It has a key, an owner, and a list of what must be true when it is done.', file: pages/look/items.md, features: [items]}
+  - {id: proof, kind: doc, title: 'Done when and proof', line: 'A checklist of what must be true, and the evidence for each line. The hub ticks most lines itself.', file: pages/look/proof.md, features: [proof]}
+  - {id: questions, kind: doc, title: 'Questions and steps', line: 'How work asks for you. A question wants an answer. A step wants your hands.', file: pages/look/questions.md, features: [questions]}
+  - {id: board-views, kind: doc, title: 'Boards and views', line: 'The work of one space as a list, as a board, or in the order it will be done.', file: pages/look/board-views.md, features: [board-views]}
+  - {id: kinds, kind: doc, title: 'Kinds and flows', line: 'A kind says what stages a piece of work goes through, and what proof moves it on.', file: pages/look/kinds.md, features: [kinds]}
+  - {id: queries, kind: doc, title: 'Saved queries', line: 'A search of work, kept under a name, that is always up to date.', file: pages/look/queries.md, features: [queries]}
+  - {id: approvals, kind: doc, title: 'Approvals', line: 'A yes from the right person, asked for and given in one place.', file: pages/look/approvals.md, features: [approvals]}
+  - {id: showcases, kind: doc, title: 'Showcases', line: 'One page that shows finished work to people who were not there.', file: pages/look/showcases.md, features: [showcases]}
+  - {id: work-list, kind: doc, title: 'The work list', line: 'Every open item in one table. Filter it, pick what you want done, and turn your picks into a plan.', file: pages/look/work-list.md, features: [work-list]}
+  - {id: plans, kind: doc, title: 'Plans', line: 'A set of work you chose, in an order. Run it, and agents work through it. Give it dates, and it is a sprint.', file: pages/look/plans.md, features: [plans]}
+  - {id: map, kind: doc, title: 'The map', line: 'Your work as tiles. The bigger the tile, the more open work is in it.', file: pages/look/map.md, features: [map]}
+  - {id: builders, kind: doc, title: 'Builders at work', line: 'Watch the agents that are working now, one row for each, with what they are on and for how long.', file: pages/look/builders.md, features: [builders]}
+  - {id: starting, kind: doc, title: 'Starting work', line: 'One press gives an item or a plan to an agent. Vantage carries it from there.', file: pages/look/starting.md, features: [starting]}
+  - {id: runs, kind: doc, title: 'Agent runs', line: 'One run is one sitting of one agent. See what it did, what it cost, and take it back.', file: pages/look/runs.md, features: [runs]}
+  - {id: hosts, kind: doc, title: 'Your machines', line: 'Let agents work on your own computer, with your own sign-ins.', file: pages/look/hosts.md, features: [hosts]}
+  - {id: work-imports, kind: doc, title: 'Import from Jira', line: 'Move work in from Jira, another tracker, or a roadmap you wrote as a list.', file: pages/look/work-imports.md, features: [work-imports]}
+  - {id: tracker-mirror, kind: doc, title: 'Tracker mirror', line: 'A live copy of a Jira project or a Confluence space, kept fresh and read only.', file: pages/look/tracker-mirror.md, features: [tracker-mirror]}
+  - {id: writing-rules, kind: doc, title: 'How work is written', line: 'The rules your organization sets for titles and descriptions, and the check that reads them.', file: pages/look/writing-rules.md, features: [writing-rules]}
+  - {id: roadmaps, kind: doc, title: 'Roadmaps', line: 'A program''s epics in the order they come: now, next, and later.', file: pages/look/roadmaps.md, features: [roadmaps]}
+  - {id: goals, kind: doc, title: 'Goals', line: 'What the year is for, with a number on each. Goals sit under bigger goals, and work counts toward them.', file: pages/look/goals.md, features: [goals]}
+  - {id: goal-checkpoints, kind: doc, title: 'Checkpoints and goal decks', line: 'Writes up your goals for a review, from what the record already shows.', file: pages/look/goal-checkpoints.md, features: [goal-checkpoints]}
+  - {id: scopes, kind: doc, title: 'Scopes and steering', line: 'The tree of your organization, and the rules a department sets over its programs.', file: pages/look/scopes.md, features: [scopes]}
+  - {id: program-pages, kind: doc, title: 'Program status', line: 'One page that says how a program is doing and what needs a person.', file: pages/look/program-pages.md, features: [program-pages]}
+  - {id: insights, kind: doc, title: 'Insights', line: 'Findings Vantage made from your own work, each with its proof and one thing to do.', file: pages/look/insights.md, features: [insights]}
+  - {id: analytics, kind: doc, title: 'Analytics', line: 'What a week looked like: work shipped, time it took, what agents cost, and how long people waited.', file: pages/look/analytics.md, features: [analytics]}
+  - {id: records, kind: doc, title: 'Decision records', line: 'What was decided, why, and what it costs. The number never changes, and the reasons stay.', file: pages/look/records.md, features: [records]}
+  - {id: registries, kind: doc, title: 'Registries and imports', line: 'The book a space keeps its decisions in, with its own letters and numbers.', file: pages/look/registries.md, features: [registries]}
+  - {id: ruling, kind: doc, title: 'Ruling and policies', line: 'Who may say yes to a decision, and how they do it.', file: pages/look/ruling.md, features: [ruling]}
+  - {id: standards, kind: doc, title: 'Standards', line: 'Every rule your team follows, on one page, built from the decisions that set them.', file: pages/look/standards.md, features: [standards]}
+  - {id: exceptions, kind: doc, title: 'Exceptions', line: 'Leave to break one rule, for a reason, until a day.', file: pages/look/exceptions.md, features: [exceptions]}
+  - {id: sprout, kind: doc, title: 'Sprout', line: 'Your agent inside Vantage. It answers, writes, finds, and does work for you, as you.', file: pages/look/sprout.md, features: [sprout]}
+  - {id: your-sprout, kind: doc, title: 'Your Sprout', line: 'Customize Sprout. Teach it who you are, how to talk to you, and how to write as you.', file: pages/look/your-sprout.md, features: [your-sprout]}
+  - {id: voice, kind: doc, title: 'Writing voices', line: 'How writing sounds when it goes out as you, or as your team.', file: pages/look/voice.md, features: [voice]}
+  - {id: sprout-office, kind: doc, title: 'Sprout in Office and Teams', line: 'The same Sprout inside Outlook, Word, Excel, PowerPoint, and Teams.', file: pages/look/sprout-office.md, features: [sprout-office]}
+  - {id: sprout-tools, kind: doc, title: 'Sprout''s outside tools', line: 'Lets Sprout use your other systems, such as mail, a calendar, or a ticket system, as you.', file: pages/look/sprout-tools.md, features: [sprout-tools]}
+  - {id: sprout-pages, kind: doc, title: 'Sprout on a page', line: 'Small helps where you write: reword this, give it a title, sum it up.', file: pages/look/sprout-pages.md, features: [sprout-pages]}
+  - {id: chief-of-staff, kind: doc, title: 'Your chief of staff', line: 'One conversation that knows your programs. It says what is next, and hands out the work you name.', file: pages/look/chief-of-staff.md, features: [chief-of-staff]}
+  - {id: agents, kind: doc, title: 'Agents page', line: 'Every agent that acts for you: where it runs, what it holds, and what it cost.', file: pages/look/agents.md, features: [agents]}
+  - {id: agent-sign-in, kind: doc, title: 'Agent sign-in', line: 'How an agent on your computer gets into Vantage as you.', file: pages/look/agent-sign-in.md, features: [agent-sign-in]}
+  - {id: delegations, kind: doc, title: 'Standing delegations', line: 'Lets an agent do some things by itself, in one place, until a day.', file: pages/look/delegations.md, features: [delegations]}
+  - {id: routines, kind: doc, title: 'Routines', line: 'Sets an agent of yours to work by itself, on a schedule or when something happens.', file: pages/look/routines.md, features: [routines]}
+  - {id: jobs, kind: doc, title: 'Jobs', line: 'Agents that work on their own for you or for a space, such as sorting mail or writing the week''s status.', file: pages/look/jobs.md, features: [jobs]}
+  - {id: instructions, kind: doc, title: 'Standing instructions', line: 'Words every agent of yours follows, in Vantage and on your computer.', file: pages/look/instructions.md, features: [instructions]}
+  - {id: addresses, kind: doc, title: 'Read and edit by address', line: 'How an agent works with Vantage: everything is text at an address.', file: pages/look/addresses.md, features: [addresses]}
+  - {id: friction, kind: doc, title: 'Friction', line: 'What gets in your way: questions that were hard to answer, steps you had to do by hand, tools that failed.', file: pages/look/friction.md, features: [friction]}
+  - {id: kept-conversations, kind: doc, title: 'Kept conversations', line: 'When your organization keeps Sprout conversations as records, this is where they are read.', file: pages/look/kept-conversations.md, features: [kept-conversations]}
+  - {id: requests, kind: doc, title: 'Requests', line: 'Ask a team for something, and follow what happens to it.', file: pages/look/requests.md, features: [requests]}
+  - {id: module-apps, kind: doc, title: 'Module apps', line: 'Lets another system file requests and work into Vantage by itself.', file: pages/look/module-apps.md, features: [module-apps]}
+  - {id: sign-in, kind: doc, title: 'Sign-in', line: 'Use your organization''s own sign-in. Vantage has no password of its own.', file: pages/look/sign-in.md, features: [sign-in]}
+  - {id: profile, kind: doc, title: 'Preferences', line: 'How Vantage looks and starts for you.', file: pages/look/profile.md, features: [profile]}
+  - {id: notifications, kind: doc, title: 'Notifications', line: 'What reaches you by email, and what only waits in your Inbox.', file: pages/look/notifications.md, features: [notifications]}
+  - {id: tokens, kind: doc, title: 'Tokens and the API', line: 'Keys that let a script or an agent call Vantage as you.', file: pages/look/tokens.md, features: [tokens]}
+  - {id: workspaces, kind: doc, title: 'Spaces', line: 'Where a team, a program, or a person keeps pages, decisions, and work.', file: pages/look/workspaces.md, features: [workspaces]}
+  - {id: members, kind: doc, title: 'Members and invites', line: 'Who can open a space, and what they may do there.', file: pages/look/members.md, features: [members]}
+  - {id: areas, kind: doc, title: 'Areas', line: 'A locked room inside a space, for things only some of its people may read.', file: pages/look/areas.md, features: [areas]}
+  - {id: people, kind: doc, title: 'People and teams', line: 'Every person here, their teams, and their role in Vantage.', file: pages/look/people.md, features: [people]}
+  - {id: view-as, kind: doc, title: 'View as', line: 'Shows an admin Vantage as another person sees it, to help them.', file: pages/look/view-as.md, features: [view-as]}
+  - {id: organization, kind: doc, title: 'Organization', line: 'The tree of departments, teams, and programs, and who can open what because of it.', file: pages/look/organization.md, features: [organization]}
+  - {id: control-room, kind: doc, title: 'Control room', line: 'The whole hub on one page: what comes in, what it does, what goes out, and what needs an admin.', file: pages/look/control-room.md, features: [control-room]}
+  - {id: hub-settings, kind: doc, title: 'Hub settings', line: 'The rules that hold for everyone here.', file: pages/look/hub-settings.md, features: [hub-settings]}
+  - {id: sprout-admin, kind: doc, title: 'Sprout for everyone', line: 'Sets which agents, models, and personas people get, and how Sprout behaves here.', file: pages/look/sprout-admin.md, features: [sprout-admin]}
+  - {id: ai-limits, kind: doc, title: 'Money and limits', line: 'What agents and Sprout may spend, for each person and for everyone.', file: pages/look/ai-limits.md, features: [ai-limits]}
+  - {id: health, kind: doc, title: 'Health', line: 'How the hub itself is doing: slow pages, heavy jobs, full tables.', file: pages/look/health.md, features: [health]}
+  - {id: audit, kind: doc, title: 'Changes and audit', line: 'Everything people and agents did here, and who did it.', file: pages/look/audit.md, features: [audit]}
+  - {id: retention, kind: doc, title: 'Retention and restore', line: 'How long things are kept, and how to bring back what was deleted.', file: pages/look/retention.md, features: [retention]}
+  - {id: connectors, kind: doc, title: 'Connectors', line: 'Reads real systems, such as a cloud, a cluster, or a catalog, so pictures and facts stay true.', file: pages/look/connectors.md, features: [connectors]}
+  - {id: mappings, kind: doc, title: 'Mappings', line: 'Says which real thing each box in a diagram stands for.', file: pages/look/mappings.md, features: [mappings]}
+  - {id: drift, kind: doc, title: 'Drift', line: 'Where a diagram and the real world disagree.', file: pages/look/drift.md, features: [drift]}
+  - {id: push, kind: doc, title: 'Push API', line: 'For a system Vantage cannot reach: it sends its facts here instead.', file: pages/look/push.md, features: [push]}
+  - {id: connector-pool, kind: doc, title: 'Connector pool', line: 'The workers that run connectors.', file: pages/look/connector-pool.md, features: [connector-pool]}
+  - {id: secrets, kind: doc, title: 'Secrets', line: 'Passwords and keys that connectors and publications use, stored under a name.', file: pages/look/secrets.md, features: [secrets]}
+  - {id: catalog-feed, kind: doc, title: 'Catalog feed', line: 'Sends what Vantage holds to your organization''s catalog, so other tools can see it.', file: pages/look/catalog-feed.md, features: [catalog-feed]}
+  - {id: event-feed, kind: doc, title: 'Events and change feed', line: 'Lets another system hear about changes here as they happen.', file: pages/look/event-feed.md, features: [event-feed]}
+  - {id: search-index, kind: doc, title: 'Search index feed', line: 'Sends words from Vantage to your organization''s search engine, for better search.', file: pages/look/search-index.md, features: [search-index]}
+  - {id: proving, kind: doc, title: 'Proving spaces', line: 'A throwaway space for testing a change on real screens, with made-up people.', file: pages/look/proving.md, features: [proving]}

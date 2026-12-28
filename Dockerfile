@@ -8,6 +8,8 @@ COPY packages ./packages
 COPY docs/agent-guide.md ./docs/agent-guide.md
 COPY skills/orchestrate/SKILL.md ./skills/orchestrate/SKILL.md
 COPY examples ./examples
+COPY guide ./guide
+COPY orrery.yaml ./orrery.yaml
 RUN bun install --frozen-lockfile
 RUN bun run build
 
@@ -20,6 +22,8 @@ COPY --from=build /app/packages ./packages
 COPY --from=build /app/docs ./docs
 COPY --from=build /app/examples ./examples
 COPY --from=build /app/skills ./skills
+COPY --from=build /app/guide ./guide
+COPY --from=build /app/orrery.yaml ./orrery.yaml
 COPY deploy/entrypoint.sh /entrypoint.sh
 # How a dev cluster environment starts a command, its pods and its template task alike (dev.yaml).
 COPY deploy/dev/hub/start.sh /dev-start.sh

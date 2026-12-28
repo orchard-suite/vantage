@@ -30,15 +30,18 @@ import type { DocumentForm } from '../documents/form.ts';
 import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
 import { can } from '../roles.ts';
+import { guideHits } from '../guide/hits.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
 export const PALETTE_EACH = 5;
+/** How many pages of Vantage's own guide stand under the documents. */
+const GUIDE_EACH = 3;
 
 export type PaletteMark =
   | { readonly ring: StateClass }
   | { readonly seal: string }
-  | { readonly icon: 'diagram' | 'page' | 'deck' | 'road' | 'gear' | 'layers' }
+  | { readonly icon: 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear' | 'layers' }
   | { readonly space: string; readonly letter: string; readonly fam: string }
   | { readonly person: Who };
 
@@ -81,7 +84,7 @@ export interface PaletteAnswer {
 }
 
 /** The mark each form of document wears in the palette and on the search page. */
-export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
 /** An item as a hit: its key, title, space, and state in its kind's words. */
 async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids: readonly string[], names: ReadonlyMap<string, string>): Promise<PaletteHit[]> {
@@ -157,7 +160,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     spaces,
     items: await itemHits(ctx, p, items, ids, names),
     records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, filter: `rests-on: ${refOf(r)}`, mark: { seal: r.status } })),
-    docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })),
+    docs: [...docs.map((d): PaletteHit => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })), ...guideHits(q, GUIDE_EACH).map((h): PaletteHit => ({ title: h.title, href: h.href, where: h.no ? `Vantage guide, chapter ${h.no}` : 'Vantage guide', mark: { icon: 'book' } }))],
     ...themes,
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {

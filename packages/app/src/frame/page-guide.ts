@@ -1,0 +1,108 @@
+/**
+ * The guide's page for each page of the app, in one typed place: a new
+ * kind of page names its guide page or the build fails, and a test holds
+ * each name to a page the guide has.
+ */
+import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
+import type { Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
+
+type Names = { readonly [K in ViewKind]: string | ((view: ViewOf<K>) => string) };
+
+const ORCHESTRATE: Readonly<Record<Tab, string>> = { plans: 'plans', work: 'work-list', map: 'map' };
+
+export const GUIDE_PAGES: Names = {
+  today: 'today',
+  desk: 'inbox',
+  dashboard: 'dashboards',
+  time: 'time',
+  library: 'library',
+  search: 'search',
+  bundle: 'bundles',
+  files: 'files',
+  file: 'files',
+  room: 'workspaces',
+  'space-empty': 'workspaces',
+  guide: 'guide',
+  'guide-cover': 'guide',
+  journal: 'journal',
+  analytics: 'analytics',
+  item: 'items',
+  parts: 'items',
+  work: 'board-views',
+  text: 'program-pages',
+  query: 'queries',
+  request: 'requests',
+  approval: 'approvals',
+  plan: 'plans',
+  map: (v) => ORCHESTRATE[v.page.tab],
+  goals: 'goals',
+  'goals-place': 'goals',
+  'goal-pack': 'goal-checkpoints',
+  showcases: 'showcases',
+  showcase: 'showcases',
+  run: 'runs',
+  doc: 'viewer',
+  new: 'new-diagram',
+  style: 'styles',
+  import: 'import',
+  records: 'records',
+  record: 'records',
+  conflict: 'ruling',
+  standard: 'standards',
+  standards: 'standards',
+  'scope-front': 'scopes',
+  exception: 'exceptions',
+  flow: 'kinds',
+  'new-kind': 'kinds',
+  api: 'tokens',
+  tokens: 'tokens',
+  agents: 'agents',
+  agent: 'agents',
+  delegation: 'delegations',
+  friction: 'friction',
+  jobs: 'jobs',
+  'space-jobs': 'jobs',
+  'admin-jobs': 'jobs',
+  'settings-home': 'profile',
+  prefs: 'profile',
+  notify: 'notifications',
+  'space-settings': 'workspaces',
+  sprout: 'sprout',
+  go: 'sprout-pages',
+  'your-sprout': 'your-sprout',
+  'sprout-card': 'your-sprout',
+  'sprout-talk': 'your-sprout',
+  'sprout-words': 'your-sprout',
+  'sprout-engine': 'your-sprout',
+  'sprout-reads': 'your-sprout',
+  'sprout-voice': 'voice',
+  'team-voice': 'voice',
+  'sprout-records': 'kept-conversations',
+  hub: 'control-room',
+  kit: 'styles',
+  'admin-workspaces': 'retention',
+  'admin-workspace': 'retention',
+  'admin-data': 'retention',
+  'admin-area': 'areas',
+  'admin-people': 'people',
+  'admin-person': 'people',
+  'admin-keys': 'tokens',
+  'admin-connectors': 'connectors',
+  'admin-hub': 'hub-settings',
+  'admin-money': 'ai-limits',
+  'admin-money-jobs': 'ai-limits',
+  'admin-money-job': 'ai-limits',
+  'admin-health': 'health',
+  'admin-organization': 'organization',
+  'admin-records': 'records',
+  'admin-changes': 'audit',
+  'admin-friction': 'friction',
+  'admin-friction-person': 'friction',
+  'admin-sprout': 'sprout-admin',
+};
+
+/** The guide's page for what the reader is on. */
+export function guidePageOf(view: View): string {
+  const name = GUIDE_PAGES[view.kind] as string | ((v: View) => string);
+  return typeof name === 'string' ? name : name(view);
+}

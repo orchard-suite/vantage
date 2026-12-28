@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, left, listen, host, bundle, theme, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, film, serve, schema, icons, mcp, login, logout, left, listen, host, bundle, theme, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
@@ -13,6 +13,7 @@ import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { listen } from './listen.ts';
 import { HOST_HELP, hostCommand } from './host.ts';
+import { FILM_HELP, filmCommand } from './film.ts';
 import { THEME_HELP, themeCommand } from './theme.ts';
 
 interface Args {
@@ -48,6 +49,7 @@ const HELP = `vantage <command> [options]
   lint <file>     Validate and report layout quality per view. --json
   explore <file>  Lay a relation view out several ways; writes a contact sheet PNG. --view <id> --limit 4 --out <dir>
   publish <file>  Render and push to a target. --target fs|azure-blob|cloudflare|git|webhook|sharepoint|confluence|teams --formats html,png --config '{...json}' --to <dir> (fs) --views a,b --version <v> --live <url>
+${FILM_HELP}
   serve <file>    Live viewer with reload. --port 4747
   schema          Print the JSON schema of the document format
   icons <query>   Search icon ids. --pack azure
@@ -209,6 +211,8 @@ async function main(argv: string[]): Promise<number> {
       console.log(v.ok ? `ok: ${v.nodes} nodes, ${v.relations} relations, ${v.views.length} views` : 'errors found');
       return v.ok ? 0 : 1;
     }
+    case 'film':
+      return filmCommand(positional[0], str);
     case 'serve': {
       const file = positional[0];
       const port = Number(str('port') ?? 4747);

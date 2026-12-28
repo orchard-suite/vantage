@@ -21,6 +21,8 @@ import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
 import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
+import { GuideButton, GuideDock } from './frame/guide-dock.tsx';
+import { useGuideOpen } from './frame/guide-store.ts';
 import { useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
@@ -198,13 +200,16 @@ export function App() {
     return () => removeEventListener('resize', size);
   }, []);
 
+  /** A guide has contents of its own on the left, so the Spaces panel opens over it, never beside it. */
+  const reads = model?.view.kind === 'guide';
+  const beside = panelOpen && !reads;
   const togglePanel = useCallback((): void => {
-    if (innerWidth > WIDE) {
+    if (innerWidth > WIDE && !reads) {
       const on = !panelOpen;
       setPanelOpen(on);
       send('PUT', '/api/v1/me/prefs', { 'spaces.open': on }).catch(() => undefined);
     } else setPanelOver((o) => !o);
-  }, [panelOpen]);
+  }, [panelOpen, reads]);
 
   const act = useCallback(
     (a: string): void => {
@@ -213,7 +218,8 @@ export function App() {
       else if (verb === 'pin' && (what === 'item' || what === 'program') && where) setPin({ kind: what, ref: decodeURIComponent(where) });
       else if (verb === 'star' && what) {
         const on = !model?.actions?.find((x) => x.act === a)?.pressed;
-        send(on ? 'PUT' : 'DELETE', `/api/v1/documents/${encodeURIComponent(what)}/star`)
+        // Vantage's own guide is no document: its star is kept with the reader's place in it.
+        (what === 'help' ? send('PUT', '/api/v1/help/place', { star: on }) : send(on ? 'PUT' : 'DELETE', `/api/v1/documents/${encodeURIComponent(what)}/star`))
           .then(() => reloadPage(client))
           .then(() => refreshFrame(client))
           .catch(() => undefined);
@@ -301,6 +307,7 @@ export function App() {
   // Sprout's own page is the full-screen chat; the dock stands aside there.
   const docks = !atSprout(path);
   const docked = useDock();
+  const guided = useGuideOpen();
   const own = model ? crumbsOf(frame, model, open) : [];
   const top = overOf(own, model?.over, beneath);
   const shownLast = own[own.length - 1];
@@ -308,12 +315,12 @@ export function App() {
     if (!model || model.over || loading || drawn !== href || !shownLast) return;
     setBeneath((b) => (b?.href === href && b.label === shownLast.label ? b : { label: shownLast.label, href }));
   }, [model, loading, drawn, href, shownLast]);
-  const shown = wide ? panelOpen : panelOver;
+  const shown = wide && !reads ? panelOpen : panelOver;
   const recent = useRecent(frame.shell.recent, model?.recent);
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
     <>
-      <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${docks && docked.open ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
+      <div className={`shell${beside ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${(docks && docked.open) || guided ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
         <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} spaces={{ open: shown, within: open !== undefined, toggle: togglePanel }} recent={recent} path={path} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
@@ -324,7 +331,7 @@ export function App() {
                 <ReleaseNotice />
               </>
             }
-            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} guide={reads ? null : <GuideButton />} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
@@ -344,6 +351,7 @@ export function App() {
           </main>
         </div>
         {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
+        <GuideDock view={model?.view} />
         {docks ? <PageCite page={pageAt} /> : null}
         {docks && commentPage ? <CommentMarks placed={placed} /> : null}
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}

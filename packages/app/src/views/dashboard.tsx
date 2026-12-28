@@ -74,7 +74,7 @@ export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) 
  */
 export interface SpaceHead {
   readonly actions: ReactNode;
-  readonly help: string | undefined;
+  readonly from: string | undefined;
   readonly mode: ReactNode;
   readonly line: ReactNode | undefined;
 }
@@ -235,13 +235,13 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
                 {actions}
               </>
             ),
-            help: from,
+            from,
             mode: customize,
             line: healthData ? <HealthLine h={healthData} /> : undefined,
           })
         : null}
       {head && healthRead?.sprints && !editing ? <SprintLinesView s={healthRead.sprints} /> : null}
-      {head ? null : <PageHeader lead={bar} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
+      {head ? null : <PageHeader lead={bar} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { about: from } : {})} actions={actions} />}
       {(head && name) || b.filters ? (
         <div className="db-head">
           {head ? name : null}

@@ -25,6 +25,8 @@ import { headVersion, listDocuments } from '../documents/repo.ts';
 import { listDecisions, listRegistries, searchDecisions } from '../decisions/read.ts';
 import { searchDocuments } from '../search.ts';
 import { badRequest } from '../http.ts';
+import { helpThing } from '../guide/text.ts';
+import { shippedGuide } from '../guide/shipped.ts';
 import { BUDGET, guideText } from '@vantage/mcp';
 import { listAddress, parseAddress, partOf, type Address } from './address.ts';
 import { partOfThing } from './parts.ts';
@@ -130,6 +132,16 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     }
     case 'guide':
       return { hays: [hay('guide', guideWith(guideText(guideDoor(p)), await writingSetting(ctx.dbRead, p.orgId)))] };
+    // The guide whole is every page of it, each under its own address.
+    case 'help': {
+      if (a.page !== undefined || a.part !== undefined) return { hays: [await thingHay(ctx, p, a)] };
+      return {
+        hays: [...shippedGuide().pages.keys()].map((id) => {
+          const t = helpThing(id, ctx.config.PUBLIC_URL);
+          return hay(t.address, blankUrl(t.text, t.link), { link: t.link });
+        }),
+      };
+    }
     case 'document':
       return { hays: partOf(a) === undefined ? await documentHays(ctx, p, a) : [await thingHay(ctx, p, a)] };
     case 'item':

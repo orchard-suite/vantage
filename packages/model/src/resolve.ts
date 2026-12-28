@@ -4,6 +4,7 @@
  */
 import { splitAway } from './away.ts';
 import { ARTIFACT_DIR } from './schema-docs.ts';
+import { checkGuide } from './guide.ts';
 import { BUILTIN_TYPES, DEFAULT_TYPE, type NodeType } from './types.ts';
 import { PROFILES, profileTypes } from './profiles.ts';
 import type { Document, NodeOutput, RelationKind, TypeDef } from './schema.ts';
@@ -260,6 +261,7 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
   if (doc.style) checkStyle(doc.style, bag);
   const views = resolveViews(doc, out.nodes, out.relations, resolve, bag).map((v) => (isProseView(v) ? { ...v, ...(v.file !== undefined ? { file: locateImage(v.file, dir) } : {}), ...(dir !== undefined ? { dir } : {}) } : v));
   checkDocs(doc, out.nodes, views, bag);
+  if (doc.guide) checkGuide(doc.guide, new Map(views.flatMap((v) => (v.kind === 'doc' ? [[v.id, v] as const] : []))), bag);
 
   return {
     title: doc.title ?? 'Untitled',
@@ -273,6 +275,7 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
     views,
     icons: out.icons,
     ...(doc.docs !== undefined ? { docs: doc.docs } : {}),
+    ...(doc.guide !== undefined ? { guide: doc.guide } : {}),
     ...(doc.style !== undefined ? { style: doc.style } : {}),
     artifacts: (doc.artifacts ?? []).filter((a) => artifactPath(a.file)).map((a) => ({ ...a, file: locateImage(a.file, dir) })),
     evidence: doc.evidence ?? [],

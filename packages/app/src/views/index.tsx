@@ -13,6 +13,8 @@ import { DashboardPage } from './dashboard.tsx';
 import { GoalsPlaceView } from './goals-place.tsx';
 import { DeskView } from './desk.tsx';
 import { RoomView } from './room.tsx';
+import { GuideView } from './guide.tsx';
+import { GuideCoverView } from './guide-cover.tsx';
 import { SpaceEmptyView } from './space-empty.tsx';
 import { JournalView } from './journal.tsx';
 import { AnalyticsView } from './analytics.tsx';
@@ -93,6 +95,8 @@ const VIEWS: Views = {
   library: LibraryView,
   search: SearchView,
   room: RoomView,
+  guide: GuideView,
+  'guide-cover': GuideCoverView,
   'space-empty': SpaceEmptyView,
   journal: JournalView,
   analytics: AnalyticsView,

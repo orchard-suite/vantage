@@ -12,6 +12,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { Bad } from './admin-money.tsx';
 import { Bits } from './money-jobs.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 type Field = 'guidance' | 'budget' | 'cron';
 
@@ -112,7 +113,9 @@ function HowItRuns({ s, focus }: { readonly s: JobSettingsModel; readonly focus:
   };
   return (
     <form ref={form} className="mn-open mj-how" onSubmit={submit}>
-      <h2>How it runs</h2>
+      <h2>
+        How it runs <GuideMark at="jobs#settings" />
+      </h2>
       <p className="mn-sub">Each button opens this. A change applies the next time it runs{s.ids.length > 1 ? `, in all ${s.ids.length} spaces it runs in` : ''}.</p>
       <div className="mj-fields">
         <label>
@@ -207,7 +210,9 @@ export function AdminMoneyJob({ view: v }: { readonly view: ViewOf<'admin-money-
         <p className="mn-lede mj-sum">
           <Bits bits={j.summary} />
         </p>
-        <h2>What it cost each time</h2>
+        <h2>
+          What it cost each time <GuideMark at="jobs#cost" />
+        </h2>
         <p className="mn-sub">A red dashed line is a version that cost more than usual. Gray dashes are other versions. Hollow dots had no price.</p>
         <Chart c={j.chart} />
         <Hours hours={j.hours} />

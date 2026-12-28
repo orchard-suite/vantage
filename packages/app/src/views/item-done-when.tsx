@@ -11,6 +11,7 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { CritPicture } from './crit-picture.tsx';
 import { Fold, useFolds } from './item-fold.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 type Lines = NonNullable<ItemModel['criteria']>;
 
@@ -132,6 +133,7 @@ export function DoneWhen({ m }: { readonly m: ItemModel }) {
     <section className="oi-sec" id="done-when" data-sprout-panel="Done when" aria-labelledby="done-when-h">
       <div className="oi-head">
         <h2 id="done-when-h">Done when</h2>
+        <GuideMark at="items#done-when" />
         <Meter done={met} total={c.rows.length} what="met" />
         <span className="oi-n">{`${met} of ${c.rows.length} met`}</span>
         {m.author && !m.locked && open.length && !few ? (

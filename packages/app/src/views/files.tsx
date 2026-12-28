@@ -276,7 +276,7 @@ export function FilesView({ view: m }: { readonly view: ViewOf<'files'> }) {
     <div className="libpage ff-tab">
       <div className="lib-head">
         <PageHeader tile={{ form: 'library' }} title="Library" />
-        <LibraryTabs tabs={libraryTabs('files')} />
+        <LibraryTabs tabs={libraryTabs('files', true)} />
       </div>
       <form role="search" className="ff-find" onSubmit={(e) => e.preventDefault()}>
         <input type="search" aria-label="Find a file by its name or its words" placeholder={phone ? 'Find a file' : 'Find a file by its name or its words'} value={q} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => type(e.target.value)} />

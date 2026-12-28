@@ -14,6 +14,7 @@ import { FloorCard } from './floor-card.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 /** A key as a chip, carrying its title for the hover card when the reader may open it. */
 const Key = ({ k }: { readonly k: RunKey }) => <KeyChip k={k.k} {...(k.href ? { href: k.href } : {})} {...(k.title ? { card: { title: k.title } } : {})} />;
@@ -182,7 +183,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
             <>
               <section aria-labelledby="rn-steps">
                 <h2 className="fl-h" id="rn-steps">
-                  Steps <span>{m.steps.length && m.steps.length < m.total ? `${m.steps[0]!.n} to ${m.steps[m.steps.length - 1]!.n} of ${m.total}` : `${m.total}, one line each`}</span>
+                  Steps <span>{m.steps.length && m.steps.length < m.total ? `${m.steps[0]!.n} to ${m.steps[m.steps.length - 1]!.n} of ${m.total}` : `${m.total}, one line each`}</span> <GuideMark at="runs#what-it-did" />
                 </h2>
                 {m.steps.length ? (
                   <>

@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../style/deck.css"><style>
+.plan{padding:0;overflow:hidden}
+.ph{padding:24px 30px 18px;border-bottom:1px solid var(--line)}
+.ph .l1{display:flex;align-items:center;gap:14px}
+.ph .l1 b{font-family:"Bricolage";font-size:42px;font-weight:700}
+.ph .goal{font-size:23px;color:var(--ink2);margin-top:6px}
+.lvl{font-family:"Mono";font-size:17px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--van)}
+.r{display:grid;grid-template-columns:34px 78px 1fr auto;gap:14px;align-items:center;padding:11px 30px;border-bottom:1px solid var(--line);font-size:23px}
+.r .rk{font-family:"Mono";font-size:20px;color:var(--muted)}
+.r .pill{text-align:center;font-size:16px;padding:3px 0}
+.r .ti{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .fe{font-size:19px;color:var(--orr);white-space:nowrap}
+.pf{display:flex;align-items:center;gap:14px;padding:16px 30px;font-size:23px}
+.fit{color:var(--ok);font-weight:600}
+
+.two{display:grid;grid-template-columns:900px 1fr;gap:56px;align-items:center}
+.facts{list-style:none;margin:0;padding:0}
+.facts li{padding:17px 0;border-top:1px solid var(--line);font-size:25px;color:var(--ink2)}
+.facts li:first-child{border-top:0}
+.facts b{display:block;font-family:"Bricolage";font-size:32px;font-weight:650;color:var(--ink)}
+</style></head><body><div class="slide">
+<div class="eyebrow">The plan</div>
+<h1>A plan is a set of work a person chose</h1>
+<p class="lede">It answers one question: what work do we want done in this time?</p>
+<div class="stage">
+<div class="two">
+<div class="card plan">
+<div class="ph"><div class="l1"><span class="lvl">Plan</span><b>Week 52</b><span class="pill plain" style="margin-left:auto">Dec 21 to Dec 27</span><span class="pill plain">Team Web</span></div>
+<div class="goal">Goal: postal rates live, and the label bugs gone.</div></div>
+<div class="r"><span class="rk">1</span><span class="pill ">Story</span><span class="ti">Look up postal rates</span><span class="fe">Shipping &rsaquo; Rate lookup</span></div><div class="r"><span class="rk">2</span><span class="pill ">Story</span><span class="ti">Check the address at checkout</span><span class="fe">Ordering &rsaquo; Address check</span></div><div class="r"><span class="rk">3</span><span class="pill bug">Bug</span><span class="ti">Labels print the old address</span><span class="fe">Shipping &rsaquo; Shipping labels</span></div><div class="r"><span class="rk">4</span><span class="pill ">Story</span><span class="ti">Hold stock until the label prints</span><span class="fe">Inventory &rsaquo; Stock hold</span></div><div class="r"><span class="rk">5</span><span class="pill bug">Bug</span><span class="ti">Tracking shows the wrong day</span><span class="fe">Shipping &rsaquo; Tracking</span></div><div class="r"><span class="rk">6</span><span class="pill task">Task</span><span class="ti">Renew the carrier account</span><span class="fe"><span class='muted'>no feature</span></span></div>
+<div class="pf"><span class="fit">&#9679; Fits</span><span class="muted">31 of 40 hours</span><span class="btn pri" style="margin-left:auto">Start</span></div>
+</div>
+<ul class="facts">
+<li><b>A name, an owner, a goal</b>The owner is a team or a person. The goal is one line.</li>
+<li><b>Dates, if you want them</b>A start and an end make it a sprint.</li>
+<li><b>Any work joins</b>A story, a bug, a task. An item is in one plan at a time.</li>
+<li><b>Vantage works out the order</b>From what waits on what. A person may drag to change it.</li>
+</ul>
+</div>
+</div>
+<div class="foot"><span>Vantage guide</span><img src="../assets/vantage-lockup-color-ink.svg" alt=""></div></div></body></html>

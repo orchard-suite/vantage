@@ -12,7 +12,7 @@ import type { DeskModel } from './desk-model.ts';
 import type { TodayModel } from './today-model.ts';
 import type { DashboardModel } from './dashboard-model.ts';
 import type { GoalsPlaceModel } from './goals-place-model.ts';
-import type { EmptySpaceView, RoomView } from './room-page.ts';
+import type { EmptySpaceView, RoomView, SpaceTabsModel } from './room-page.ts';
 import type { SpaceHead } from './space-head.ts';
 import type { JournalModel } from './journal-page.ts';
 import type { AnalyticsModel } from './analytics-page.ts';
@@ -75,6 +75,8 @@ import type { DelegationView } from './delegation-editor.ts';
 import type { RunView } from './run-page.ts';
 import type { SproutView } from '../sprout/contract.ts';
 import type { PackModel } from './goal-pack-view.ts';
+import type { GuideView } from './guide-model.ts';
+import type { GuideCover } from './guide-routes.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -84,6 +86,8 @@ export type View =
   | ({ readonly kind: 'dashboard' } & DashboardModel)
   | ({ readonly kind: 'goals-place' } & GoalsPlaceModel)
   | ({ readonly kind: 'room' } & RoomView)
+  | ({ readonly kind: 'guide' } & GuideView)
+  | { readonly kind: 'guide-cover'; readonly head: SpaceHead; readonly tabs: SpaceTabsModel; readonly cover: GuideCover }
   | ({ readonly kind: 'space-empty' } & EmptySpaceView)
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)
   | { readonly kind: 'friction'; readonly friction: FrictionModel }

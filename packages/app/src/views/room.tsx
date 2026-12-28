@@ -7,6 +7,8 @@
  * space's dashboards here, and every member gets them beside Today.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { SpaceHead } from '../../../hub/src/web/space-head.ts';
+import type { SpaceTabsModel } from '../../../hub/src/web/room-page.ts';
 import type { ViewTab } from '../../../hub/src/web/view-tabs.ts';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { Scopes, SpaceAbout, SpaceAbove, SpaceBadges, SpaceHeader } from './space-head.tsx';
@@ -15,16 +17,17 @@ import { NewDashboard } from './home-tabs.tsx';
 
 type Room = ViewOf<'room'>;
 
-/** The space's tab row: its dashboards, then its boards. */
-function SpaceTabs({ m }: { readonly m: Room }) {
+/** The space's tab row: its dashboards, then its boards and its program's guide. `at` is the dashboard open, none on the guide's tab. */
+export function SpaceTabs({ m, head, at }: { readonly m: SpaceTabsModel; readonly head: SpaceHead; readonly at?: string }) {
   const row: ViewTab[] = [
-    ...m.tabs.map((t, i): ViewTab => ({ label: t.name, href: t.href, icon: i === 0 ? 'layers' : 'grid', ...(t.slug === m.board.slug ? { current: true } : {}) })),
+    ...m.tabs.map((t, i): ViewTab => ({ label: t.name, href: t.href, icon: i === 0 ? 'layers' : 'grid', ...(t.slug === at ? { current: true } : {}) })),
     ...(m.boards ? [{ label: 'Boards', href: m.boards, icon: 'board', sep: true } satisfies ViewTab] : []),
+    ...(m.guide ? [{ label: 'Guide', href: m.guide, icon: 'book', ...(m.boards ? {} : { sep: true }), ...(at === undefined ? { current: true } : {}) } satisfies ViewTab] : []),
   ];
   return (
     <div className="hb-tabs">
-      <ViewTabs label={`${m.head.name}'s dashboards`} tabs={row} />
-      {m.canMake ? <NewDashboard workspace={m.head.slug} /> : null}
+      <ViewTabs label={`${head.name}'s dashboards`} tabs={row} />
+      {m.canMake && at !== undefined ? <NewDashboard workspace={head.slug} /> : null}
     </div>
   );
 }
@@ -36,11 +39,11 @@ export function RoomView({ view: m }: { readonly view: Room }) {
       <SpaceAbove h={h} />
       <DashboardView
         board={m.board}
-        bar={<SpaceTabs m={m} />}
+        bar={<SpaceTabs m={m} head={h} at={m.board.slug} />}
         gone={`/w/${encodeURIComponent(h.slug)}`}
         hidden={m.hidden}
         // The Overview's first screen is its data (VAN-5067): where the space sits and who can see it read under About this page, and only a pill that warns stays on the title.
-        head={({ actions, help, mode, line }) => <SpaceHeader h={h} sub={h.pills.some((p) => p.warn) || h.mirror || h.under || h.copies.length ? [<SpaceBadges key="b" h={h} quiet />] : []} actions={actions} mode={mode} {...(line ? { line } : {})} help={<SpaceAbout h={h} help={help} />} />}
+        head={({ actions, from, mode, line }) => <SpaceHeader h={h} sub={h.pills.some((p) => p.warn) || h.mirror || h.under || h.copies.length ? [<SpaceBadges key="b" h={h} quiet />] : []} actions={actions} mode={mode} {...(line ? { line } : {})} about={<SpaceAbout h={h} from={from} />} />}
       />
       {h.scopes.length ? (
         <section className="room-about" aria-label="About this space">

@@ -14,7 +14,6 @@ export function PartsView({ view: m }: { readonly view: ViewOf<'parts'> }) {
         tile={{ form: 'icon', icon: 'tree' }}
         above={<span className="ref">{m.key} · parts</span>}
         title={m.title}
-        help={`${m.key} and every part below it, at any depth. A card opens its page.`}
         actions={
           <>
             <a className="btn ghost sm" href={m.self}>

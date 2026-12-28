@@ -197,7 +197,6 @@ export function ImportView({ view: m }: { readonly view: ViewOf<'import'> }) {
         tile={{ form: 'icon', icon: 'import' }}
         title="Import a drawing"
         titleId="imp-title"
-        help={`Bring a drawing in from another tool. Its boxes and arrows come with it, and each page becomes a view in ${m.name}.`}
       />
       <ol className="imp-steps" aria-label="Steps">
         {['Choose a file', 'Review', 'Done'].map((label, j) => (

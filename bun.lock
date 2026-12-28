@@ -81,6 +81,7 @@
       },
       "dependencies": {
         "@vantage/connectors": "workspace:*",
+        "@vantage/film": "workspace:*",
         "@vantage/host": "workspace:*",
         "@vantage/layout": "workspace:*",
         "@vantage/mcp": "workspace:*",
@@ -115,6 +116,17 @@
         "@types/pdfkit": "^0.17.3",
         "@types/svg-to-pdfkit": "^0.1.3",
         "fast-xml-parser": "^5.3.3",
+      },
+    },
+    "packages/film": {
+      "name": "@vantage/film",
+      "version": "0.0.0",
+      "dependencies": {
+        "@vantage/render": "workspace:*",
+        "@vantage/renderer": "workspace:*",
+        "playwright-core": "1.65.2",
+        "yaml": "^2.9.1",
+        "zod": "^4.6.7",
       },
     },
     "packages/host": {
@@ -737,6 +749,8 @@
     "@vantage/connectors": ["@vantage/connectors@workspace:packages/connectors"],
 
     "@vantage/export": ["@vantage/export@workspace:packages/export"],
+
+    "@vantage/film": ["@vantage/film@workspace:packages/film"],
 
     "@vantage/host": ["@vantage/host@workspace:packages/host"],
 

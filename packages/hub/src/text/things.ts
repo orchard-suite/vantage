@@ -26,6 +26,11 @@ import { readPage } from '../documents/pages.ts';
 import { keptRecord, readDecision, requireDecision, veiled } from '../decisions/read.ts';
 import { revisionsOf, type RevisionRow } from '../decisions/repo.ts';
 import type { Decision } from '../decisions/types.ts';
+import { helpThing } from '../guide/text.ts';
+import { coveredFeatures, shippedCovered } from '../guide/coverage.ts';
+import { documentGuide } from '../guide/of.ts';
+import { guideCoverage } from '../guide/owed.ts';
+import { shippedGuide } from '../guide/shipped.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
 import { guideText, schemaText } from '@vantage/mcp';
@@ -154,6 +159,9 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       const version = `${HUB_VERSION}${door === 'bridge' ? '+bridge' : ''}`;
       return { address: 'guide', version: isDefault(w) ? version : `${version}+${(await sha256(text)).slice(0, 12)}`, text, kind: 'markdown' };
     }
+    case 'help':
+      if (a.page === STALE) return { address: `help/${STALE}`, version: String(Date.now()), text: await guideCoverage(ctx, p, undefined, shippedGuide(), shippedCovered()), kind: 'markdown' };
+      return { ...helpThing(a.page, ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'schema':
       return { address: 'schema', version: HUB_VERSION, text: schemaText(), kind: 'json' };
     case 'scopes': {
@@ -245,6 +253,9 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'page': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
       if (a.page === STALE) {
+        // A guide's coverage counts what its ties say too (guide#a-guide).
+        const book = await documentGuide(ctx, ws.slug, doc, head);
+        if (book) return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${Date.now()}`, text: await guideCoverage(ctx, p, ws, book, await coveredFeatures(ctx, p, ws)), kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
         const s = await staleOf(ctx, doc.org_id, `${ws.slug}/${doc.slug}`, head.yaml);
         return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${s.head?.slice(0, 12) ?? 'none'}`, text: s.text, kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
       }

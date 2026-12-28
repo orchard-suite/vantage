@@ -29,6 +29,7 @@ import { scopeRoutes } from './scopes.ts';
 import { standardRoutes } from './standards.ts';
 import { governanceDomainRoutes } from './governance-domains.ts';
 import { homeRoutes } from './homes.ts';
+import { helpRoutes } from './help.ts';
 import { favoriteRoutes } from './favorites.ts';
 import { pageCommentRoutes } from '../page-comments/routes.ts';
 import { dashboardRoutes } from './dashboards.ts';
@@ -134,6 +135,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', governanceDomainRoutes(ctx, reg));
   app.route('/', homeRoutes(ctx, reg));
   app.route('/', favoriteRoutes(ctx, reg));
+  app.route('/', helpRoutes(ctx, reg));
   app.route('/', pageCommentRoutes(ctx, reg));
   app.route('/', dashboardRoutes(ctx, reg));
   app.route('/', orreryActionRoutes(ctx, reg));
