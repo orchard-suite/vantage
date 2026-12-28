@@ -32,6 +32,8 @@ export interface PickInput {
   readonly source: string;
   /** The slide on screen. */
   readonly rect: DOMRect;
+  /** The ground the slide sits on: a drag may start and end beside the slide. */
+  readonly ground: DOMRect;
   readonly parts: Promise<Part[]>;
   /** What is picked changed. */
   picked(anchor: SlideAnchor, rect: DOMRect, crops: readonly SVGSVGElement[]): void;
@@ -51,7 +53,7 @@ export function cropOf(source: string, view: BundleView, slide: number, r: Regio
 }
 
 export function pickOnSlide(o: PickInput): Picking {
-  const { view, slide, rect } = o;
+  const { view, slide, rect, ground } = o;
   let parts: readonly Part[] = [];
   let picked: readonly Part[] = [];
   let free: Region | undefined;
@@ -60,7 +62,10 @@ export function pickOnSlide(o: PickInput): Picking {
   const el = h('div', 'v-cite-layer');
   el.setAttribute('role', 'application');
   el.setAttribute('aria-label', 'Pick a part of the slide to comment on, or drag across several. Shift adds one more. Escape leaves.');
-  Object.assign(el.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  Object.assign(el.style, { left: `${ground.left}px`, top: `${ground.top}px`, width: `${ground.width}px`, height: `${ground.height}px` });
+  const drawn = h('div');
+  Object.assign(drawn.style, { position: 'absolute', left: `${rect.left - ground.left}px`, top: `${rect.top - ground.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  el.append(drawn);
 
   const box = (r: Region, cls: string): HTMLElement => {
     const b = h('div', cls);
@@ -77,7 +82,7 @@ export function pickOnSlide(o: PickInput): Picking {
     }
     const area = band ?? (picked.length ? undefined : free);
     if (area) all.push(box(area, 'v-cite-band'));
-    el.replaceChildren(...all);
+    drawn.replaceChildren(...all);
   };
   const say = (): void => {
     const anchor = anchorOf(view, slide, picked, free, parts);
@@ -89,6 +94,7 @@ export function pickOnSlide(o: PickInput): Picking {
 
   const clamp = (v: number): number => Math.min(1, Math.max(0, v));
   const at = (e: PointerEvent): readonly [number, number] => [clamp((e.clientX - rect.left) / rect.width), clamp((e.clientY - rect.top) / rect.height)];
+  const beside = (e: PointerEvent): boolean => e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
   const far = (e: PointerEvent): boolean => start !== undefined && Math.hypot(e.clientX - start.x, e.clientY - start.y) >= DRAG_MIN;
   const between = (a: readonly [number, number], b: readonly [number, number]): Region => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) });
   const drag = (e: PointerEvent): Region => {
@@ -106,13 +112,17 @@ export function pickOnSlide(o: PickInput): Picking {
     e.preventDefault();
   });
   el.addEventListener('pointermove', (e) => {
-    if (!start) draw(partAt(parts, ...at(e)));
+    if (!start) draw(beside(e) ? undefined : partAt(parts, ...at(e)));
     else if (far(e)) draw(undefined, drag(e));
   });
   el.addEventListener('pointerup', (e) => {
     if (!start) return;
     if (far(e)) drag(e);
-    else {
+    else if (beside(e)) {
+      // A click beside the slide points at nothing on it.
+      start = undefined;
+      return;
+    } else {
       const [x, y] = at(e);
       const p = partAt(parts, x, y);
       const { keep } = start;

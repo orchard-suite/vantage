@@ -263,7 +263,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     if (!deck || !src) return false;
     pickingOn = deck.slide;
     const parts = partsOfSlide(src, deck.view, deck.slide);
-    picking = pickOnSlide({ view: deck.view, slide: deck.slide, source: src.id, rect: slideRect(deck.frame, deck.view), parts, picked: (anchor, rect, crops) => host.picked({ anchor, rect, crops, end: leave }) });
+    picking = pickOnSlide({ view: deck.view, slide: deck.slide, source: src.id, rect: slideRect(deck.frame, deck.view), ground: deck.frame.getBoundingClientRect(), parts, picked: (anchor, rect, crops) => host.picked({ anchor, rect, crops, end: leave }) });
     app.root.classList.add('v-citing');
     return true;
   };
