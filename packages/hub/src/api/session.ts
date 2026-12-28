@@ -28,7 +28,8 @@ import { minuteOf } from '../day/pulse-model.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person', 'paused']) }).strict();
 const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
-const CommitsBody = z.object({ shas: z.array(z.string().regex(/^[0-9a-fA-F]{7,40}$/)).min(1).max(COMMITS_MAX) }).strict();
+const Sha = z.string().regex(/^[0-9a-fA-F]{7,40}$/);
+const CommitsBody = z.object({ shas: z.array(Sha).min(1).max(COMMITS_MAX), made: z.array(z.object({ sha: Sha, message: z.string().max(20_000), files: z.array(z.string().max(1000)).max(300) }).strict()).max(COMMITS_MAX).optional() }).strict();
 const OpenedBody = z.object({ at: z.string().datetime() }).strict();
 /** What the stop hook read in the reply the turn ends on: that it keeps the conversation open, and whether a hook sent this turn back already. */
 /** The most seconds one batch of the pulse carries, and how far back and ahead of the hub's clock a second may be. */
@@ -76,10 +77,11 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await nameRun(ctx, p, p.run, (await body(c, NameBody)).title));
   });
-  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as git printed them for it (VANW-1426). A commit that names an item nobody holds claims it for this run, and for no other run in the same checkout. ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}` }, responses: { '200': '{ kept }' } });
+  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as its checkout's own log tells them (VANW-1426). A commit that names an item nobody holds claims it for this run, and for no other run in the same checkout. made tells each whole: of it the hub keeps the items it names and the files that draw a screen, so the session's stop can ask for a picture the item is owed (VAN-3135). ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}`, made: '[{ sha, message, files }]' }, responses: { '200': '{ kept }' } });
   app.post('/session/commits', async (c) => {
     const p = await session(c);
-    return c.json(await reportCommits(ctx, p, (await body(c, CommitsBody)).shas));
+    const b = await body(c, CommitsBody);
+    return c.json(await reportCommits(ctx, p, b.shas, b.made));
   });
   reg.add({ method: 'post', path: '/session/opened', summary: `When the session opened, as its transcript tells it (VAN-3169): a session resumed in a new process, or one the hub could not hear at first, was open before the hub's first word of it. The run's start moves back to it, never forward. ${who}`, tag: 'floor', auth: 'none', body: { at: 'the instant the session opened' }, responses: { '200': '{ started }', '400': 'an instant after now' } });
   app.post('/session/opened', async (c) => {
@@ -105,7 +107,7 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     if (counts.size) pulseTeller(ctx).touch(p.userId, counts.keys());
     return c.json({ kept: [...counts.values()].reduce((a, b) => a + b, 0) });
   });
-  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open item it started is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand. A reply that keeps the conversation open (keepOpen) while the run's person has no open card from it goes back once, to give each step a card; again says a hook sent the turn back already. Otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', body: { keepOpen: 'the reply says to keep the conversation open', again: 'a hook sent this turn back already' }, responses: { '200': '{ decision: block, reason } | {}' } });
+  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open item it started is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand. So does an item whose screen its commits changed with no picture of it, or that it reported done with a line only a picture or a live check meets still open (VAN-3135). A reply that keeps the conversation open (keepOpen) while the run's person has no open card from it goes back once, to give each step a card; again says a hook sent the turn back already. Otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', body: { keepOpen: 'the reply says to keep the conversation open', again: 'a hook sent this turn back already' }, responses: { '200': '{ decision: block, reason } | {}' } });
   app.post('/session/stop', async (c) => {
     const p = await session(c);
     const b = await body(c, StopBody);

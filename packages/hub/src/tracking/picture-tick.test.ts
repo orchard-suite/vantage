@@ -33,6 +33,9 @@ async function building() {
 describe('a picture line', () => {
   test('reads as one, and a tick of it by anything but a picture is refused, as is a picture never attached or a file that is no picture', async () => {
     expect(lineHow('(picture) The board shows it.')).toEqual({ how: 'picture' });
+    // A mark at the end of a line counts as one at its start: a line that reads as code would be met by any closing commit.
+    expect(lineHow('The board shows it. (picture)')).toEqual({ how: 'picture' });
+    expect(lineHow('The (live) board shows it.')).toEqual({ how: 'code' });
     const { t, p } = await building();
     expect(await refused(tick(t.ctx, p, 'AUTH-1', { criterion: 2, check: 'I looked' }, 'k1'))).toContain('AUTH-1 criterion 2 is a picture line: tick it with a picture of it attached to the item (picture), never check I looked');
     expect(await refused(tick(t.ctx, p, 'AUTH-1', { criterion: 2, picture: 'board.png' }, 'k2'))).toContain('AUTH-1 has no file board.png; attach the picture first, in the same call as the tick');

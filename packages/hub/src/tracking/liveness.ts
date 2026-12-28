@@ -32,6 +32,8 @@ import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
 import { servedBy } from '../proving/org.ts';
 import { keyed } from '../models/event-keys.ts';
+import { namedKeys } from '@vantage/connectors';
+import { drawsScreen } from './screens.ts';
 
 import { LOST_SECONDS, RUN_GONE_SQL, type Seat } from './wake-shape.ts';
 // Kept beside the time they use, which imports nothing, so a read that names a lost run loads without this module.
@@ -61,11 +63,29 @@ export async function claimHolds(db: Db, orgId: string, c: Claim): Promise<boole
 /** The most commits one report names. */
 export const COMMITS_MAX = 20;
 
-/** Keeps the commits a session says it made (VANW-1426), as git printed them for it. */
-export async function reportCommits(ctx: AppContext, p: Principal & { readonly run: string }, shas: readonly string[]): Promise<{ readonly kept: number }> {
+/** A commit as the session that made it tells it: its message, and the files it changed. */
+export interface MadeCommit {
+  readonly sha: string;
+  readonly message: string;
+  readonly files: readonly string[];
+}
+
+/** Keeps the commits a session says it made (VANW-1426), and of each it tells whole, the items it names and the screens it changed (VAN-3135). */
+export async function reportCommits(ctx: AppContext, p: Principal & { readonly run: string }, shas: readonly string[], made: readonly MadeCommit[] = []): Promise<{ readonly kept: number }> {
   const kept = [...new Set(shas.map((s) => s.toLowerCase()))];
   if (!kept.length) return { kept: 0 };
-  await ctx.db.query('insert into run_commits (org_id, run_id, sha) select $1, $2, unnest($3::text[]) on conflict do nothing', [p.orgId, p.run, kept]);
+  const told = new Map(made.map((m) => [m.sha.toLowerCase(), m]));
+  const rows = kept.map((sha) => {
+    const m = told.get(sha);
+    const names = namedKeys({ message: m?.message ?? '' });
+    return { sha, work: names.work, closes: names.closes, screens: (m?.files ?? []).filter(drawsScreen) };
+  });
+  await ctx.db.query(
+    `insert into run_commits (org_id, run_id, sha, work, closes, screens)
+     select $1, $2, r.sha, r.work, r.closes, r.screens from jsonb_to_recordset($3::jsonb) as r(sha text, work text[], closes text[], screens text[])
+     on conflict do nothing`,
+    [p.orgId, p.run, JSON.stringify(rows)],
+  );
   return { kept: kept.length };
 }
 

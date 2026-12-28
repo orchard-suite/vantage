@@ -5,7 +5,7 @@
  * packages/hub/src/api/session.ts.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -265,19 +265,52 @@ describe("a session's hooks", () => {
     expect((await called('turn', 3, from))[2]!.body).toEqual({ turn: 'agent' });
   });
 
-  test('a shell call that commits reports the commits git printed, once each; one that only prints them reports none', async () => {
+  /** A checkout with one commit from before the session, and a shell call in it, run between its two hooks. */
+  function checkout() {
+    const repo = mkdtempSync(join(scratch, 'repo-'));
+    const git = (...args: string[]): string => {
+      const r = Bun.spawnSync(['git', '-C', repo, '-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args]);
+      if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+      return r.stdout.toString().trim();
+    };
+    git('init', '-q');
+    git('commit', '-q', '--allow-empty', '-m', 'before', '--date=2026-01-01T00:00:00Z');
+    // The log's own time is the committer's; a commit made before the call is minutes old.
+    writeFileSync(join(repo, '.git', 'logs', 'HEAD'), readFileSync(join(repo, '.git', 'logs', 'HEAD'), 'utf8').replace(/> \d+ /, '> 1700000000 '));
+    return { repo, git };
+  }
+  const shell = (id: string, command: string, cwd: string) => ({ tool_name: 'Bash', tool_use_id: id, cwd, tool_input: { command }, tool_response: { stdout: '', stderr: '' } });
+
+  test('a shell call that commits quietly reports each commit it made, whole, from the folder it names, and never one from before it; one that commits nothing reports none', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
     await helper(m);
     const from = calls.length;
-    const shell = (command: string, stdout: string) => ({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: { stdout, stderr: '' } });
-    await m.hook('heard', shell('cat notes.txt', '[main 1a2b3c4d] feat: someone else\n'));
-    await m.hook('heard', shell('git add -A && git commit -m "feat: cache prices"', '[main 3deddf15d] feat: cache prices\n 2 files changed\n[main (root-commit) abcdef1] first\n[main 3deddf15d] feat: cache prices\n'));
+    const { repo, git } = checkout();
+    const looks = shell('toolu_1', `cd ${repo} && git log --grep commit`, scratch);
+    await m.hook('turn', looks);
+    await m.hook('heard', looks);
+    // It is looked at behind the hook: its file is gone once it was.
+    for (let i = 0; i < 100 && readdirSync(m.dir).some((f) => f.startsWith('call-')); i++) await Bun.sleep(50);
+    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/commits')).toEqual([]);
+    const call = shell('toolu_2', `W=${repo}; cd "$W"; git add -A && git commit -q -m "feat: board"`, scratch);
+    await m.hook('turn', call);
+    writeFileSync(join(repo, 'Board "é".tsx'), 'x');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'feat(shop): show a "cached" price\n\nPath C:\\shop\tso.\n\nFixes SW-12');
+    await m.hook('heard', call);
+    const sha = git('rev-parse', 'HEAD');
     const [made] = await called('commits', 1, from);
-    expect(made!.body).toEqual({ shas: ['3deddf15d', 'abcdef1'] });
+    expect(made!.body).toEqual({ shas: [sha], made: [{ sha, message: 'feat(shop): show a "cached" price\n\nPath C:\\shop so.\n\nFixes SW-12\n', files: ['Board "é".tsx'] }] });
     expect(made!.headers).toMatchObject({ 'x-vantage-run': 'session-1' });
-    await Bun.sleep(200);
-    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/commits')).toHaveLength(1);
+    // A call that failed after it committed has no second hook: the end of the turn reports it.
+    const failed = shell('toolu_3', `cd ${repo} && git commit -qm fix && false`, scratch);
+    await m.hook('turn', failed);
+    git('commit', '-q', '--allow-empty', '-m', 'fix');
+    await m.hook('stop', { stop_hook_active: false });
+    const later = calls.slice(from).filter((c) => c.path === '/api/v1/session/commits');
+    expect(later).toHaveLength(2);
+    expect((later[1]!.body as { shas: string[] }).shas).toContain(git('rev-parse', 'HEAD'));
   });
 
   test('a session resumed in a new process says when it opened, from the first line of its transcript that is its own, once', async () => {

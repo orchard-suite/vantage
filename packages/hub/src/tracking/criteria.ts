@@ -36,18 +36,19 @@ export interface Criterion {
 export const criterionText = (line: string): string => line.replace(/^\[[ xX]\]\s*/, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
 /**
- * How a line is met (VAN-3128): a line with no mark by a commit; one that
- * starts `(live)` by a check against a running system; one that starts
+ * How a line is met (VAN-3128): a line with no mark by a commit; one marked
+ * `(live)` by a check against a running system; one marked
  * `(picture)` only by a picture of it attached to the item (VAN-3135); one
- * that starts `(parts)` by the item's parts, which the hub meets once every
- * part is done and opens again when one opens (`parts-lines.ts`).
+ * marked `(parts)` by the item's parts, which the hub meets once every
+ * part is done and opens again when one opens (`parts-lines.ts`). The mark
+ * stands at the line's start or its end: writers put it at both.
  * Every line is met by proof: a person decides by answering a question,
  * never by a tick (VAN-3138).
  */
 export type LineHow = { readonly how: 'code' } | { readonly how: 'live' } | { readonly how: 'picture' } | { readonly how: 'parts' };
 
 export function lineHow(text: string): LineHow {
-  const m = /^\((live|picture|parts)\)/i.exec(text);
+  const m = /^\((live|picture|parts)\)/i.exec(text) ?? /\((live|picture|parts)\)[.:]?$/i.exec(text);
   return m ? { how: m[1]!.toLowerCase() as 'live' | 'picture' | 'parts' } : { how: 'code' };
 }
 

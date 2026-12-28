@@ -4627,7 +4627,8 @@ the least friction to the most (VAN-3134, VAN-3135):
 #### Pictures as proof
 
 A line about something a person sees is proved by a picture of it
-(VAN-3135). Mark it `(picture)` in the Done when:
+(VAN-3135). Mark it `(picture)` in the Done when, at the line's start or
+its end:
 
 ```markdown
 - (picture) The price board shows the cached price.
@@ -4643,6 +4644,18 @@ A line about something a person sees is proved by a picture of it
   A picture that met a line is of the finished work: the item's `#files`
   lists it as `picture: after, proves line 2`, and that line's words say
   what it shows.
+- **A changed screen owes a picture, marked line or not.** Take it before
+  your closing commit, while the change runs in front of you. The hub reads
+  the files each of your commits changed. A component, a style sheet, a page
+  template, or a native view draws a screen; its tests and stories do not.
+  At the end of your turn, an item such a commit names goes back to you when
+  no picture was attached to it since your session began, or the only one
+  is from `before` the change. `runs/this#left` lists it too, under Built
+  and not shown. One picture on any item the commit names shows it.
+- When nothing on the screen looks different, say why in place of a
+  picture, in a note that starts `No picture:`
+  (`{"item": "SW-12", "note": "No picture: the board draws the same, from a new file."}`).
+  It answers the changed screen, never a line marked `(picture)`.
 - A picture shows only test or demo data: never a real person's name,
   address, account, or secret.
 - Say what the picture shows, with `shot` in the attach: the screen it
@@ -4992,14 +5005,15 @@ the item that replaced it.
   beside its line, and the Inbox's shipped work shows each line with its
   evidence; a person who writes the space ticks or opens one on the
   page.
-- A line says how it is met (VAN-3128). A line with no mark is met by a
-  commit: the change itself shows it. A line that starts `(live)` is met
+- A line says how it is met (VAN-3128), by a mark at its start or its end.
+  A line with no mark is met by a
+  commit: the change itself shows it. A line marked `(live)` is met
   by a check against a running system: run the check yourself and tick
-  it with `check`. A line that starts `(picture)` is met only by a
+  it with `check`. A line marked `(picture)` is met only by a
   picture of it (VAN-3135): take the picture, attach it, and tick the
   line with `picture` in the same call; any other evidence is refused,
   and the check waits until it has one (guide#pictures-as-proof). A line
-  that starts `(parts)` is met by the item's parts: the hub meets it once
+  marked `(parts)` is met by the item's parts: the hub meets it once
   every part is done, and opens it again when a part opens. Nobody ticks
   it, and no commit meets it. A parent that says "every part is done" in
   its Done when marks that line `(parts)`. Every
@@ -5993,14 +6007,12 @@ note you may change has Edit or retract under it.
 - While you ask your person a question (a question tool, a plan to
   approve, a secret), the Agents page shows your session waiting on
   them, and working again once they answer.
-- When your turn ends, the plugin's Stop hook reads the commits this
-  session landed on the default branch and the items they name. An item
-  still under way with a Done when line open, past what the commits'
-  `Meets:` lines say, stops the turn with those lines: tick what is
-  met with its evidence (run a `(live)` line's check yourself), finish the
-  item, or say in a note what is left and whose turn it is. It names each
-  item once per session, and again only after a new commit for it lands
-  (VAN-3136).
+- When your turn ends, the plugin's Stop hook asks for what no commit can
+  prove (VAN-3135). An item goes back to you when your commits changed a
+  screen and no picture shows it, or when you said it is done with a line
+  marked `(picture)` or `(live)` still open. It goes back once for each
+  new commit, and guide#pictures-as-proof says how to answer. Every other
+  line the hub meets from your commits, and asks you for nothing.
 - At every stop the plugin's Stop hook also sends what your session spent
   so far to its run: tokens by type for each model, and the most context
   a turn read. Totals only, never your words. An item's activity shows

@@ -55,6 +55,12 @@ release.
   line marked `(picture)` takes a picture of test or demo data
   (`"attach"`, then `"tick"` with `"picture"`, in one call). A line
   marked `(parts)` the hub meets from the item's parts; nobody ticks it.
+- **You changed a screen? Show it**, marked line or not. Before your
+  closing commit, while it runs in front of you, take a picture of the
+  finished screen on test or demo data and attach it with its `shot`
+  (`guide#pictures-as-proof`). Nothing on the screen looks different: note
+  why, starting `No picture: `. The end of your turn sends you back for
+  one you skipped.
 - A line the hub should have met and did not (a line still open on an
   item that is done) is a bug you found: tick it with the proof you
   checked, and fix what kept the hub from meeting it. Never leave it
