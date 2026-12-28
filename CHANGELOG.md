@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.33.0](https://github.com/orchard-suite/vantage/compare/v11.32.0...v11.33.0) (2026-12-28)
+
+### Features
+
+* **vantage:** send asks about the day to the chief ([a0a2f41](https://github.com/orchard-suite/vantage/commit/a0a2f417553adde123f0cbaea4b1b0c746df4c3f))
+
 ## [11.32.0](https://github.com/orchard-suite/vantage/compare/v11.31.1...v11.32.0) (2026-12-28)
 
 ### Features
