@@ -47,6 +47,9 @@ import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
 import { seedEpics } from './preview-seed-epic.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
+import { holdStage, seedStage, type Stage } from './preview-agent.ts';
+import { findChrome } from '../packages/renderer/src/index.ts';
+import { serve as serveRenderer } from '../packages/renderer/src/server.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -114,7 +117,7 @@ const TITLES = [
   'The preview hub seeds a believable world',
 ];
 
-async function seed(t: TestApp): Promise<void> {
+async function seed(t: TestApp): Promise<Stage> {
   const ada = await person(t, READER.subject, READER.name, true);
   const sam = await person(t, 'sam', 'Sam Sample');
   const bob = await person(t, 'bob', 'Bob');
@@ -399,22 +402,28 @@ async function seed(t: TestApp): Promise<void> {
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const gateway = { ada, bob, cy, dee, sam, ...Object.fromEntries(await Promise.all(['eve', 'fay', 'gus', 'hal'].map(async (s) => [s, await person(t, s, `${s[0]!.toUpperCase()}${s.slice(1)}`)] as const))) };
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });
+  // What the guide's films need that no page above holds.
+  const sprout = await agentFor(t, ada.id, 'sprout', 'the runtime');
+  const stage: Stage = { t, admin: ada.principal, call: (m, path, b) => call(t, sprout('run-stage'), m, path, b), decks: beacon.slug };
+  await seedStage(stage);
+  return stage;
 }
 
-/** A slide renderer running beside the preview, for the pictures and parts of HTML slides; none unless its address is given. */
-const RENDERER = process.env['SLIDE_RENDERER_URL'];
+/** The slide renderer, for the pictures and parts of HTML slides: the one whose address is given, else one of the preview's own, where the machine has a browser to draw with. */
+const chrome = findChrome();
+const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
 const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
-await seed(t);
+const stage = await seed(t);
 Bun.serve({
   port,
   idleTimeout: 0,
   fetch(req) {
     // The preview's own sign-in: every request is Ada's, as a proxy in front of the hub would say.
     const headers = new Headers(req.headers);
-    if (!headers.has('x-forwarded-user')) {
+    if (!headers.has('x-forwarded-user') && !headers.has('authorization')) {
       headers.set('x-forwarded-user', READER.subject);
       headers.set('x-forwarded-email', READER.email);
     }
@@ -423,4 +432,5 @@ Bun.serve({
 });
 // The worker keeps drawing what a page or an agent saves while the preview runs, as the hub's own worker would.
 void createWorker(t.ctx).start();
+await holdStage(stage, `http://localhost:${port}`);
 console.log(`preview hub on http://localhost:${port}, signed in as ${READER.name}, seeded in ${Math.round(performance.now() - started)} ms`);

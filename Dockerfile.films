@@ -1,0 +1,3 @@
+# The guide's films, alone, for the hub image to copy (.github/workflows/films.yml).
+FROM scratch
+COPY films /films

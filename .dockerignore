@@ -9,9 +9,12 @@ examples
 !examples/shop/shop.vantage.yaml
 !examples/harbor/harbor.vantage.yaml
 skills
+guide/films
 *.md
 !docs/agent-guide.md
 # The hub reads the cold reader's instructions for Explain.
 !packages/hub/src/desk/cold-reader.md
 # The hub reads the chief of staff brief from the plugin's skill.
 !skills/orchestrate/SKILL.md
+# The hub serves its own guide.
+!guide/**/*.md

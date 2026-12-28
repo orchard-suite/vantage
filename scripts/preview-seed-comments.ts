@@ -2,8 +2,8 @@
  * The preview hub's comments (VAN-5068): a deck in Beacon whose slides are
  * HTML, and Ada's four comments on two of its slides, sent to Sprout in one
  * conversation, so the message, its pictures, and the marks on the slides
- * have something to draw. Point SLIDE_RENDERER_URL at a running renderer for
- * the slides' parts and pictures.
+ * have something to draw. The slides' parts and pictures come from the
+ * renderer the preview runs.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import type { PartAnchor } from '../packages/hub/src/page-comments/contract.ts';
@@ -18,22 +18,22 @@ import { append, createConversation, type Owner } from '../packages/hub/src/spro
 
 type Call = (method: string, path: string, body?: unknown) => Promise<unknown>;
 
-const CSS = `html,body{width:1920px;height:1080px;margin:0}body{box-sizing:border-box;padding:96px 104px;background:#f4f1ea;color:#1d1b17;font:400 30px/1.45 Inter,Helvetica,Arial,sans-serif;display:flex;flex-direction:column}
+export const SLIDE_CSS = `html,body{width:1920px;height:1080px;margin:0}body{box-sizing:border-box;padding:96px 104px;background:#f4f1ea;color:#1d1b17;font:400 30px/1.45 Inter,Helvetica,Arial,sans-serif;display:flex;flex-direction:column}
 .kick{font-size:24px;font-weight:600;letter-spacing:.04em;color:#2f7a4c;margin:0 0 14px}h1{font-size:68px;line-height:1.1;margin:0 0 56px;font-weight:600}
 .cols{display:grid;gap:36px;flex:1;min-height:0}.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:1fr 1fr 1fr}
 .card{background:#fffdf8;border:2px solid #d3ccbc;border-radius:22px;padding:40px 42px}.card h2{font-size:38px;margin:0 0 20px;font-weight:600}.card p{margin:0 0 18px;color:#5c574d}
 ul{margin:0;padding:0;list-style:none}li{padding:15px 0;border-top:2px solid #e3ddd0}li:first-child{border-top:0}
 .note{margin-top:36px;background:#e2efe3;border-radius:16px;padding:24px 32px;color:#1b5636;font-weight:500}`;
 
-const page = (body: string): string => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="deck.css"><body>${body}</body>`;
+export const slidePage = (body: string): string => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="deck.css"><body>${body}</body>`;
 
-const SLIDES: Readonly<Record<string, string>> = {
-  'slides/open.html': page('<p class="kick">Beacon</p><h1>How a release reaches every store</h1><div class="cols two"><section class="card"><h2>One path</h2><p>Every change takes the same road, from the shop floor to the shelf label.</p></section><section class="card"><h2>One record</h2><p>Every step is written down where anyone can read it.</p></section></div>'),
-  'slides/release.html': page('<p class="kick">Today</p><h1>What a release really does</h1><div class="cols two"><section class="card"><h2>Waits for a yes</h2><ul><li>New store equipment</li><li>Anything that costs money</li></ul></section><section class="card"><h2>Live within minutes</h2><ul><li>Prices and labels</li><li>The settings of the Orders API</li><li>Which stores see a new page</li></ul></section></div><p class="note">A release is one press. What it changes depends on where it lands.</p>'),
-  'slides/next.html': page('<p class="kick">Next</p><h1>What it takes to get there</h1><div class="cols three"><section class="card"><h2>Works today</h2><ul><li>Prices from one place</li><li>Labels print by themselves</li></ul></section><section class="card"><h2>Switch on this week</h2><ul><li>The new shelf page</li><li>Refund notices</li></ul></section><section class="card"><h2>Still to build</h2><ul><li>A read level for store staff</li><li>Refund rules in one place</li><li>A trial run before a release</li></ul></section></div><p class="note">Two stores check a release by hand before it goes out.</p>'),
+export const RELEASE_SLIDES: Readonly<Record<string, string>> = {
+  'slides/open.html': slidePage('<p class="kick">Beacon</p><h1>How a release reaches every store</h1><div class="cols two"><section class="card"><h2>One path</h2><p>Every change takes the same road, from the shop floor to the shelf label.</p></section><section class="card"><h2>One record</h2><p>Every step is written down where anyone can read it.</p></section></div>'),
+  'slides/release.html': slidePage('<p class="kick">Today</p><h1>What a release really does</h1><div class="cols two"><section class="card"><h2>Waits for a yes</h2><ul><li>New store equipment</li><li>Anything that costs money</li></ul></section><section class="card"><h2>Live within minutes</h2><ul><li>Prices and labels</li><li>The settings of the Orders API</li><li>Which stores see a new page</li></ul></section></div><p class="note">A release is one press. What it changes depends on where it lands.</p>'),
+  'slides/next.html': slidePage('<p class="kick">Next</p><h1>What it takes to get there</h1><div class="cols three"><section class="card"><h2>Works today</h2><ul><li>Prices from one place</li><li>Labels print by themselves</li></ul></section><section class="card"><h2>Switch on this week</h2><ul><li>The new shelf page</li><li>Refund notices</li></ul></section><section class="card"><h2>Still to build</h2><ul><li>A read level for store staff</li><li>Refund rules in one place</li><li>A trial run before a release</li></ul></section></div><p class="note">Two stores check a release by hand before it goes out.</p>'),
 };
 
-const PAGE = `${['open', 'release', 'next'].map((id, i) => `## ${['How a release reaches every store', 'What a release really does', 'What it takes to get there'][i]} {#${id}}\n\nlayout: drawn\n\n![${id}](slides/${id}.html)\n`).join('\n')}`;
+export const RELEASE_PAGE = `${['open', 'release', 'next'].map((id, i) => `## ${['How a release reaches every store', 'What a release really does', 'What it takes to get there'][i]} {#${id}}\n\nlayout: drawn\n\n![${id}](slides/${id}.html)\n`).join('\n')}`;
 
 /** A part of a slide by its name and where it sits. */
 const part = (slide: number, title: string, name: string, x: number, y: number, w: number, h: number): PartAnchor => {
@@ -76,9 +76,9 @@ type Results = Parameters<typeof setResults>[3];
 
 export async function seedComments(t: TestApp, call: Call, owner: Owner, space: string): Promise<void> {
   const b64 = (s: string): string => Buffer.from(s).toString('base64');
-  const assets = Object.fromEntries([['slides/deck.css', CSS] as const, ...Object.entries(SLIDES)].map(([p, s]) => [p, b64(s)]));
+  const assets = Object.fromEntries([['slides/deck.css', SLIDE_CSS] as const, ...Object.entries(RELEASE_SLIDES)].map(([p, s]) => [p, b64(s)]));
   /** One deck of the three slides, and where it is kept. */
-  const slides = async (name: string): Promise<string> => ((await call('POST', `/workspaces/${space}/documents`, { name, yaml: `title: ${name}\nviews:\n  - { id: tour, kind: deck, title: ${name}, file: pages/tour.md }\n`, pages: { 'pages/tour.md': PAGE }, assets })) as { document: { slug: string } }).document.slug;
+  const slides = async (name: string): Promise<string> => ((await call('POST', `/workspaces/${space}/documents`, { name, yaml: `title: ${name}\nviews:\n  - { id: tour, kind: deck, title: ${name}, file: pages/tour.md }\n`, pages: { 'pages/tour.md': RELEASE_PAGE }, assets })) as { document: { slug: string } }).document.slug;
   const drawn = (await call('POST', `/workspaces/${space}/documents`, { name: 'How an order is paid', yaml: DIAGRAM })) as { document: { slug: string } };
   const p: Principal = { ...owner, subject: 'ada', teamIds: [], surface: 'browser', via: 'session' };
 

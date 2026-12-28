@@ -4,6 +4,8 @@ dist/
 *.tsbuildinfo
 .DS_Store
 out/
+# The guide's films are made from its walks (make films).
+guide/films/
 # What a run of the evals writes: its report and results, and the port its eval hub answers on.
 evals/results/
 evals/.port
