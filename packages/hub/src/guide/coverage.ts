@@ -17,7 +17,7 @@ import type { GuideBook, GuidePage } from './book.ts';
 import { chapterNumber } from './book.ts';
 import { isShipped } from './of.ts';
 import { draftItems, featuresOf, marksOf, seePages, type CoveredFeature, type Mark, type SeenPage } from './seen.ts';
-import { shippedFeatures } from './shipped.ts';
+import { shippedFeatureKey, shippedFeatures } from './shipped.ts';
 
 /** Statuses of a feature people have now; a planned one owes no page. */
 const LIVE = new Set(['released', 'preview']);
@@ -182,7 +182,7 @@ export function shippedCovered(): CoveredFeature[] {
   const domains = new Map(d.domains.map((x) => [x.id, x.title]));
   return d.features.map((f) => ({
     id: f.id,
-    key: `${d.program}/${f.id}`,
+    key: shippedFeatureKey(f.id),
     title: f.title,
     domain: domains.get(f.domain) ?? '',
     status: f.status,

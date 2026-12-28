@@ -13,6 +13,7 @@ import { moversOf, type ItemMover } from '../tracking/movers.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { approvalsOf } from './approvals.ts';
 import { goalIds } from './goals.ts';
+import { guidePagesOf } from './guides.ts';
 import { aroundOf, runsOf } from './hub-rows.ts';
 import { delegationsOf, documentsOf, goalRowsOf, kindsOf, recordsOf, standardsOf, termsOf, workspacesOf, type Entity, type Row, type Where } from './inventory.ts';
 import { itemsOf } from './items.ts';
@@ -61,7 +62,7 @@ export class Builder {
         // The counts of what nobody moves are laid on after, from the items and goals as they stand.
         return workspacesOf(w, members, undefined);
       case 'documents':
-        return documentsOf(w);
+        return [...(await documentsOf(w)), ...(await guidePagesOf(ctx, w, setting.features))];
       case 'terms':
         return termsOf(w);
       case 'records':
