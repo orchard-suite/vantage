@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.24.1](https://github.com/orchard-suite/vantage/compare/v11.24.0...v11.24.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** name the amber swatch as the rule asks ([8fe03b5](https://github.com/orchard-suite/vantage/commit/8fe03b5d802fe5cec7a83fab0107c6a6c9f26cc1))
+
 ## [11.24.0](https://github.com/orchard-suite/vantage/compare/v11.23.0...v11.24.0) (2026-12-28)
 
 ### Features

@@ -237,7 +237,7 @@ const Key = ({ split }: { readonly split: boolean }) => (
       Over
     </span>
     <span>
-      <i className="ld-k-warn" />
+      <i className="ld-k-off" />
       Outside its normal
     </span>
     <span>

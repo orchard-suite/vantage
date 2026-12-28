@@ -239,7 +239,10 @@ time, first come, first served (`scripts/turn.ts`): `make land` waits in
 the line, says how many are ahead, and starts by itself. Its turn runs
 from its merge with main to its push, so no other landing moves main under
 its check. Leave a landing that waits running; stopping it and starting
-again goes to the back of the line. CI verifies that proof and builds at once,
+again goes to the back of the line. A landing whose branch no longer merges
+with main leaves the line at once and names the files: merge main, settle
+them, and start it again within 30 minutes, and it keeps its place.
+CI verifies that proof and builds at once,
 through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). The
 landing's check runs the tests the change reaches; GitHub runs every test
 (`.github/workflows/test.yml`, `make check PART=n/6`), in six parts at
