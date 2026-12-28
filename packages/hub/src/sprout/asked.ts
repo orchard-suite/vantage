@@ -14,9 +14,11 @@ import { requireDecision } from '../decisions/read.ts';
 import { asks, type AskCard } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
 import { findItem, itemIdOf } from '../tracking/access.ts';
-import { newsOfWords } from '../tracking/wake-words.ts';
+import { moversOf } from '../tracking/movers.ts';
+import { newsOfWords, YOURS } from '../tracking/wake-words.ts';
 import { linksFor } from '../text/links.ts';
 import { cardOn, recordCard } from '../web/waiting-card.ts';
+import { moveId } from './asked-shape.ts';
 import type { AskedQuestion, EventBody } from './contract.ts';
 
 /** One place a conversation asked something: a wake's message or an answer's turn, the thing, and when. */
@@ -26,6 +28,8 @@ interface Place {
   readonly kind: 'item' | 'record';
   /** The question, when the wake said which; else the one open on the thing at the time. */
   readonly question?: string;
+  /** The wake said the item's next move is its person's, with no question on it. */
+  readonly move?: true;
   readonly when: string;
 }
 
@@ -41,7 +45,7 @@ export async function placesAsked(db: Db, conversationId: string): Promise<Place
   );
   return rows.flatMap(({ body, at }): Place[] => {
     const when = new Date(at).toISOString();
-    if (body.kind === 'sent') return (body.news ?? newsOfWords(body.text) ?? []).flatMap((l) => (l.question || l.what === 'asks' ? [{ at: body.id, key: l.key, kind: 'item' as const, when, ...(l.question ? { question: l.question } : {}) }] : []));
+    if (body.kind === 'sent') return (body.news ?? newsOfWords(body.text) ?? []).flatMap((l) => (l.question || l.what === 'asks' || l.what === 'needs' ? [{ at: body.id, key: l.key, kind: 'item' as const, when, ...(l.question ? { question: l.question } : l.what === 'needs' ? { move: true as const } : {}) }] : []));
     if (body.kind !== 'turn.things') return [];
     return body.asks.flatMap((key) => {
       const kind = body.links[key]?.kind;
@@ -126,6 +130,8 @@ export async function askedIn(ctx: AppContext, p: Principal, conversationId: str
   // Each question by the first place that asked it. The open steps of one item are one card, so they are one here too.
   const out = new Map<string, { key: string; kind: Place['kind']; places: string[]; told?: Told }>();
   const steps = new Map<string, string>();
+  // The newest place that said an item's next move is its person's: one said before it is over.
+  const moves = new Map<string, string>();
   for (const x of places) {
     if (!links.has(x.key)) continue;
     if (x.kind === 'record') {
@@ -133,6 +139,10 @@ export async function askedIn(ctx: AppContext, p: Principal, conversationId: str
       const had = out.get(id);
       if (had) had.places.push(x.at);
       else out.set(id, { key: x.key, kind: 'record', places: [x.at] });
+      continue;
+    }
+    if (x.move) {
+      moves.set(x.key, x.at);
       continue;
     }
     const item = ids.get(x.key);
@@ -162,6 +172,9 @@ export async function askedIn(ctx: AppContext, p: Principal, conversationId: str
       asked.push({ ...said, state: card === 'gone' ? 'gone' : 'open', ...(card && card !== 'gone' ? { card } : {}) });
     }
   }
+  const moving = [...moves.keys()].flatMap((key) => ids.get(key) ?? []);
+  const theirs = new Set((await moversOf(ctx, p.orgId, moving, false)).flatMap((m) => (m.mover.kind === 'person' && m.mover.who === p.userId ? [m.item.key] : [])));
+  for (const x of places) if (x.move && links.has(x.key)) asked.push({ id: moveId(x.at, x.key), key: x.key, title: links.get(x.key)?.title ?? x.key, text: YOURS, step: true, places: [x.at], state: theirs.has(x.key) && moves.get(x.key) === x.at ? 'open' : 'gone' });
   return asked;
 }
 

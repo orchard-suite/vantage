@@ -179,13 +179,16 @@ describe("the wake of started work says where each open item stands", () => {
     const question = (await findItem(ctx, w.p, key)).item.questions[0]!.id;
     const c = await createConversation(ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-test', SHARED_HOST);
     // Told of twice, it is one question at the place that asked first.
-    for (const id of ['m1', 'm2']) await append(ctx.db, c.id, [{ kind: 'sent', id, text: 'It moved.', hub: true, news: [{ what: 'asks', key, title: 'Show the prices', question }] }]);
+    for (const id of ['m1', 'm2']) await append(ctx.db, c.id, [{ kind: 'sent', id, text: 'It moved.', hub: true, news: [{ what: 'asks', key, title: 'Show the prices', question }, { what: 'needs', key, title: 'Show the prices' }] }]);
     const open = await askedIn(ctx, w.p, c.id);
-    expect(open).toMatchObject([{ id: question, key, places: ['m1', 'm2'], state: 'open', card: { header: 'Units' } }]);
+    // Whose move it is reads at the newest place that said it, while it holds.
+    expect(open).toMatchObject([{ id: question, key, places: ['m1', 'm2'], state: 'open', card: { header: 'Units' } }, { id: `move:m1:${key}`, state: 'gone' }, { id: `move:m2:${key}`, state: 'open' }]);
     await answerQuestion(ctx, w.p, key, { option: 'Cents' }, 'a1');
     const [after] = await askedIn(ctx, w.p, c.id);
     expect(after).toMatchObject({ id: question, state: 'answered', answer: 'Cents', mine: true });
     expect(after?.card).toBeUndefined();
+    await move(ctx, w.p, key, { to: 'done' }, 'd1');
+    expect((await askedIn(ctx, w.p, c.id)).map((q) => q.state)).toEqual(['answered', 'gone', 'gone']);
   });
 
   test('two items that wait on nothing both start, whatever their place', async () => {

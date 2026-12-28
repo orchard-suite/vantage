@@ -5070,7 +5070,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   next message; then a strip over the message box holds it until they
   answer, its place keeps `Asked you` (a step's keeps `Needs you`),
   and the minimap marks it. An
-  answered one reads `You answered`. A session on a machine gets a
+  answered one reads `You answered`. A move or a step that is no
+  longer the person's reads `Needed you`, with no color. A session on a machine gets a
   `woke` event its listener resumes, with the news. A session that
   builds the work itself (a walk-in, or a run a `handout` gave it, a
   `handed` go) is never woken with it: the news is its own work, so the
