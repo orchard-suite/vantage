@@ -215,12 +215,17 @@ export function EpicParts({ m, s }: { readonly m: ItemModel; readonly s: Split }
 
 /** What an epic is for: its first words, and the rest of what was written with what done means in one fold. */
 export function EpicAbout({ lead, holds, children }: { readonly lead?: string | undefined; /** The places inside the fold a link may name. */ readonly holds: readonly string[]; readonly children: ReactNode }) {
+  // Its first paragraph says what it is for; what follows is the rest.
+  const end = lead?.startsWith('<p') ? lead.indexOf('</p>') + 4 : (lead?.length ?? 0);
+  const first = lead?.slice(0, end);
+  const more = lead?.slice(end).trim();
   return (
     <section className="ep-g ep-about" aria-labelledby="about-h">
       <h3 id="about-h">What this epic is for</h3>
-      {lead ? <div className="rec-body" dangerouslySetInnerHTML={{ __html: lead }} /> : null}
-      {holds.length ? (
+      {first ? <div className="rec-body" dangerouslySetInnerHTML={{ __html: first }} /> : null}
+      {more || holds.length ? (
         <Fold id="epic-about" title="Read the rest, and what done means" holds={holds}>
+          {more ? <div className="rec-body" dangerouslySetInnerHTML={{ __html: more }} /> : null}
           {children}
         </Fold>
       ) : null}

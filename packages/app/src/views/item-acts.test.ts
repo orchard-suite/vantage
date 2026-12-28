@@ -119,6 +119,8 @@ describe('what a person can do with an item', () => {
     expect([paused.at, paused.pill.word, paused.bar.filter(tone('primary'))]).toEqual(['epic', 'Epic paused', [{ kind: 'start', label: 'Start 2 parts', tone: 'primary', waits: false }]]);
     const moving = item({ builds: true, ...planned, ...theirs, ...split({ working: 3, next: 5, yours: 1 }) }).card;
     expect([moving.at, moving.pill.word, moving.say, moving.bar.some((b) => b.kind === 'start')]).toEqual(['epic', 'Epic moving', 'Agents are on 3 parts. 5 more are next.', false]);
+    // Held by the spend limit, it never says a free builder would start it.
+    expect(item({ builds: true, ...planned, ...split({ next: 5 }, { spend: true }) }).card.note).toBe('Nothing to press. The next part starts when spend allows.');
   });
 
   test('only a request from outside the team is asked whether to do it; work the team filed is offered its Start (VAN-3214)', () => {

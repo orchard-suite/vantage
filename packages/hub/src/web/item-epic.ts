@@ -95,6 +95,8 @@ export interface Split {
   readonly follow: number;
   /** Those of them, and any other waiting part a builder takes, that nobody started yet. */
   readonly unstarted: number;
+  /** The spend limit, not a free builder, is what its next parts wait for. */
+  readonly spend?: true;
   /** How many agents are at work on its parts. */
   readonly agents: number;
   /** A part at work that a person holds, with no agent on it. */
@@ -267,8 +269,9 @@ export function splitOf(f: SplitFrom): Split | undefined {
   const yours = new Set(rows.yours.map((r) => r.key));
   const held = f.parts.filter((p) => !yours.has(p.key) && p.waits.some((w) => yours.has(home.get(w)?.key ?? w))).length;
   const named = rows.later.every((r) => r.after?.length && !r.says);
+  const spend = f.parts.some((p) => at.get(p.key) === 'next' && p.starting?.step === 'line' && p.starting.why === 'spend');
   const SUBS: Readonly<Partial<Record<SplitAt, string>>> = {
-    next: f.whole ? 'Started. One builder takes them, in this order.' : 'Started. Each waits only for a free builder.',
+    next: f.whole ? 'Started. One builder takes them, in this order.' : `Started. Each waits only for ${spend ? 'spend to allow it' : 'a free builder'}.`,
     ready: rows.ready.length === 1 ? 'Nothing is in its way.' : 'Nothing holds these. They can all run at once.',
     later: named ? `Each one waits for the ${rows.later.every((r) => r.after!.every((a) => f.parts.some((p) => p.title === a.title))) ? 'part' : 'work'} named on it.` : 'Each one waits for what its line says.',
     yours: `Only you can do ${rows.yours.length === 1 ? 'this' : 'these'}. ${held ? `${held === 1 ? '1 other part waits' : `${held} other parts wait`}` : 'No other part waits'} for ${rows.yours.length === 1 ? 'it' : 'them'}.`,
@@ -299,6 +302,7 @@ export function splitOf(f: SplitFrom): Split | undefined {
     ],
     follow: waiting.length,
     unstarted: waiting.filter((r) => !open.get(r.key)?.stands).length,
+    ...(spend ? { spend: true as const } : {}),
     agents: f.parts.filter((p) => p.run).length,
     people: f.parts.some((p) => at.get(p.key) === 'working' && !p.run && p.starting?.step !== 'opening'),
     last: lastOf(f, rows.yours, home),
@@ -366,7 +370,7 @@ export function splitSays(s: Split, o: { readonly begun: boolean; readonly queue
     : ready
     ? [o.queue, follow && !o.asks ? `${follow} more ${follow === 1 ? 'starts by itself' : 'start by themselves'} after ${ready === 1 ? 'it' : 'these'}.` : ''].filter(Boolean).join(' ')
     : moving
-      ? `Nothing to press. ${next ? 'The next part starts when a builder is free.' : follow ? 'The next part starts by itself when what it waits on ships.' : ''}`.trim()
+      ? `Nothing to press. ${next ? `The next part starts when ${s.spend ? 'spend allows' : 'a builder is free'}.` : follow ? 'The next part starts by itself when what it waits on ships.' : ''}`.trim()
       : '';
   return {
     pill: moving ? ['Epic moving', 'work'] : ready ? (o.begun ? ['Epic paused', 'plain'] : ['Epic ready', 'ready']) : yours ? ['Epic needs you', 'ask'] : ['Epic blocked', 'blocked'],
