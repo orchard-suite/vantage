@@ -90,7 +90,7 @@ export function ItemQuestion(props: QuestionProps) {
 }
 
 function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
-  const w = useWrite();
+  const w = useWrite({ once: true });
   const bare = !!short;
   // What picking a choice starts is on the choice only when the choices differ in it.
   const differ = new Set(card.choices.map((c) => c.then ?? '')).size > 1;

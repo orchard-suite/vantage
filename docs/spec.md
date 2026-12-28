@@ -3068,7 +3068,7 @@ export interface IndexTarget {
   person's limit by at most one turn's cost limit.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
-  VAN-5033 point 6). The chat pins an amber card over the message box: the
+  VAN-5094). The chat pins an amber card over the message box: the
   limit it reached, Resume, and Snooze for the conversation. The card stays
   through every message and turn that comes after it, and names the
   message the work began on once that is out of sight. Resume names the
@@ -7180,9 +7180,13 @@ same anchors the page draws).
   keeps loading its own code while a release rolls out and after it. A
   release retired 30 days is cleared, with the files no kept release names.
   Every answer carries `x-vantage-release`. An open page never reloads on
-  its own: it keeps the page drawn, says in one line that a newer release
-  is out with a Reload, and loads it on the reader's next move to another
-  page.
+  its own: it says in one line that a newer release is out with a Reload,
+  and loads it on the reader's next move to another page. Until then it
+  goes on updating with the code it has: each page and the frame answer the
+  shape of their data, which the app's build prints from their types, and
+  the app draws a newer release's answer when that shape is the one it was
+  built for. Where a release changed the shape, the page keeps what it
+  shows, says it stopped updating, and shuts an answer already sent.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 
@@ -7260,8 +7264,9 @@ Required additions, in order:
 - Eval cases per skill under `evals/`, each against a real hub of its
   own, in memory, seeded by the case. They judge the plugin agents load and never hold a landing (VAN-5047). After
   a landing, an eval run judges only the cases the change touches. Agents
-  load the branch `evaluated`: a pass moves it to the newest release whose
-  plugin inputs passed, and a case of the plugin that stays low holds it
+  load the branch `evaluated`: it moves to the newest release whose
+  plugin inputs passed and whose every test passed, after a run and each
+  hour, so a release that changes no plugin input waits for no run, and a case of the plugin that stays low holds it
   and files one work item. A case of the hub's own (the cold reader's,
   Sprout's) holds nothing agents load, and files an item of its own. Each run keeps its cases, scores, time, and cost. The
   program evals (VAN-0003) each carry a call budget.

@@ -15,9 +15,8 @@
 # the same key. The key also lets those hooks report with no token. With no
 # process it can find, it sends neither, and the hub names the connection.
 #
-# The token `vantage login` saved in the hub link file
-# (~/.config/vantage/hub.json, or under XDG_CONFIG_HOME), when that file
-# names this server's hub, else the person's token from Tender (below).
+# The person's own token for this hub, when the machine holds one:
+# vantage_own_token (hub-lib.sh) says where it looks and in what order.
 # Otherwise it prints no Authorization, so Claude
 # Code signs the person in through the hub (OAuth); a static Authorization
 # header, even an empty one, would turn that sign-in off. VANTAGE_HUB_TOKEN
@@ -28,23 +27,9 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/session-lib.sh"
 . "$here/hub-lib.sh"
-file="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json"
 server="${CLAUDE_CODE_MCP_SERVER_URL:-}"
-token=""
-if [ -f "$file" ]; then
-  hub=$(sed -n 's/.*"url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -1)
-  if [ -z "$server" ] || [ "${hub%/}/mcp" = "${server%/}" ]; then
-    token=$(sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -1)
-  fi
-fi
-# The person's own token from their machine's sign-in broker (ORC-0018),
-# through Tender, when the estate's Tender names this hub's origin as a
-# service. A hub the estate does not name gets nothing, so a token never
-# goes to a hub it was not made for.
-if [ -z "$token" ] && [ -n "$server" ]; then
-  origin="${server%/}"
-  token="$(vantage_tender "${origin%/mcp}")"
-fi
+origin="${server%/}"
+token="$(vantage_own_token "${origin%/mcp}")"
 run=""
 key=""
 if pid="$(vantage_pid)" && dir="$(vantage_claim "$pid")" && vantage_key "$dir"; then
