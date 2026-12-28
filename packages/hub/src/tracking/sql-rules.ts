@@ -51,6 +51,9 @@ export const CHANGED = 'floor(extract(epoch from i.updated_at) * 1000)::float8';
 /** SQL for what a wait row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, a clash's address, or the ticket or run as linked. */
 export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), case when l.target like 'conflict:%' then 'conflicts/' || substr(l.target, 10) end, case when ${SHIP} then 'the ' || split_part(l.target, ':', 1) || ' of ' || regexp_replace(l.target, '^.*/([^/@]+)@(.{1,8}).*$', '\\1@\\2') end, l.target)`;
 
+/** SQL for a wait link's target (aliased `l`) as a person reads it: a name as it stands, and for what is no item plain words, never an id. */
+export const WAIT_WORDS = `case when l.target like 'run:%' then 'a run in ' || initcap(split_part(substr(l.target, 5), '#', 1)) when l.target like 'conflict:%' then 'a clash of records' when l.target like 'ticket:%' then coalesce(nullif(regexp_replace(l.target, '^ticket:[^:]*:?', ''), ''), 'a ticket') else ${WAIT_NAME} end`;
+
 /** SQL for whether an item event (aliased `e`) is a wait anyone but the hub took away (VAN-3006): the hub, and a run working by itself, never write that wait again. */
 export const TAKEN = "e.type = 'unlinked' and e.data ->> 'rel' = 'waits-on' and e.actor_kind <> 'system'";
 

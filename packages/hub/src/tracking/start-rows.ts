@@ -13,7 +13,7 @@ import { ASKED, DATE_WAIT, UNAPPROVED, waitsSql, type Readiness } from './facts.
 import { READINESS_SQL } from './item-facts.ts';
 import { OFF_THE_LIST } from '../web/off-the-list.ts';
 import { goesHolding, handsOut } from './go.ts';
-import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { OPEN_WAIT, WAIT_LINKS, WAIT_WORDS } from './sql-rules.ts';
 
 /** One thing a blocked row comes after: an item by its key where the reader may see it, else its words. */
 export interface After {
@@ -38,14 +38,6 @@ export interface StartRow {
   readonly line?: { readonly key: string; readonly title: string; readonly workspace: string };
 }
 
-/** What a wait on something that is no item reads as. */
-function wordsOf(target: string, name: string): string {
-  if (target.startsWith('ticket:')) return target.split(':').slice(2).join(':') || 'a ticket';
-  if (target.startsWith('run:')) return 'a run';
-  if (target.startsWith('conflict:')) return 'a clash of records';
-  return name;
-}
-
 /** Each row's start facts, by key. */
 export async function startRows(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, StartRow>> {
   if (!keys.length) return new Map();
@@ -66,7 +58,7 @@ export async function startRows(ctx: AppContext, p: Principal, keys: readonly st
            select l.item_id, l.target from ${WAIT_LINKS} l where l.item_id = any($1::text[]) and ${OPEN_WAIT}
            union
            select way.item_id, l.target from way join ${WAIT_LINKS} l on l.item_id = way.target where ${OPEN_WAIT}
-         ), named as (select l.item_id, l.target, ${WAIT_NAME} as name from way l)
+         ), named as (select l.item_id, l.target, ${WAIT_WORDS} as name from way l)
          select n.item_id, n.target, n.name, i.key, i.title, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, (${vis.sql}) as visible
            from named n left join items i on i.id = n.target
           where not exists (select 1 from ${WAIT_LINKS} l where l.item_id = n.target and ${OPEN_WAIT})
@@ -100,7 +92,7 @@ export async function startRows(ctx: AppContext, p: Principal, keys: readonly st
     rows.map((r) => {
       const after = ends
         .filter((e) => e.item_id === r.id)
-        .map((e): After => (e.key === null ? { text: wordsOf(e.target, e.name) } : e.visible && e.workspace ? { text: e.key, key: e.key, workspace: e.workspace, ...(e.title ? { title: e.title } : {}) } : { text: 'other work' }));
+        .map((e): After => (e.key === null ? { text: e.name } : e.visible && e.workspace ? { text: e.key, key: e.key, workspace: e.workspace, ...(e.title ? { title: e.title } : {}) } : { text: 'other work' }));
       // Work the reader may not see is said once, however much of it there is.
       const waits = after.filter((a, i) => after.findIndex((b) => b.text === a.text) === i);
       // A question open on it, or the approval it has not had, is in its way too, and is given on its own page.

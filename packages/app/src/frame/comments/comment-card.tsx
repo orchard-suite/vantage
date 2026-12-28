@@ -17,7 +17,7 @@ export interface CommentWords {
   readonly pictures: readonly CommentPicture[];
 }
 
-export function CommentCard({ quote, start, saveLabel = 'Comment', onSave, onCancel, onRemove }: { readonly quote: string; readonly start?: CommentWords | undefined; readonly saveLabel?: string; readonly onSave: (w: CommentWords) => void; readonly onCancel: () => void; readonly onRemove?: (() => void) | undefined }) {
+export function CommentCard({ quote, start, saveLabel = 'Comment', pictureLabel = 'Picture', onSave, onCancel, onRemove }: { readonly quote: string; readonly start?: CommentWords | undefined; readonly saveLabel?: string; /** What adding a picture is called: a phone's camera, or a file. */ readonly pictureLabel?: string; readonly onSave: (w: CommentWords) => void; readonly onCancel: () => void; readonly onRemove?: (() => void) | undefined }) {
   const [body, setBody] = useState(start?.body ?? '');
   const [pictures, setPictures] = useState<readonly CommentPicture[]>(start?.pictures ?? []);
   const [adding, setAdding] = useState(0);
@@ -132,7 +132,7 @@ export function CommentCard({ quote, start, saveLabel = 'Comment', onSave, onCan
         <input ref={picker} type="file" accept={ATTACHMENT_IMAGE_TYPES.join(',')} multiple hidden onChange={(e) => void add([...(e.currentTarget.files ?? [])]).finally(() => picker.current && (picker.current.value = ''))} />
         <Button type="button" size="xs" variant="ghost-muted" aria-label="Add a picture" title="Add a picture, or paste or drop one" disabled={pictures.length + adding >= PICTURES_PER_COMMENT} onClick={() => picker.current?.click()}>
           <Icon name="camera" size={14} />
-          Picture
+          {pictureLabel}
         </Button>
         {onRemove ? (
           <Button type="button" size="xs" variant="ghost-destructive" onClick={onRemove}>

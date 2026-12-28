@@ -52,8 +52,15 @@ export interface ReadAnswer {
   readonly model: string;
   readonly usage: Counted;
 }
-/** One answer of a model; `maxTokens` caps its answer, else the read's own cap holds, and `signal` stops the call. */
-export type ReadAsk = (req: { readonly model: string; readonly system: string; readonly prompt: string; readonly maxTokens?: number; readonly signal?: AbortSignal }) => Promise<ReadAnswer>;
+/** A picture a call shows the model, with the words that name it. */
+export interface AskImage {
+  readonly label: string;
+  readonly type: string;
+  readonly bytes: Uint8Array;
+}
+
+/** One answer of a model; `images` go before the prompt, each under its label, `maxTokens` caps its answer, else the read's own cap holds, and `signal` stops the call. */
+export type ReadAsk = (req: { readonly model: string; readonly system: string; readonly prompt: string; readonly images?: readonly AskImage[]; readonly maxTokens?: number; readonly signal?: AbortSignal }) => Promise<ReadAnswer>;
 
 const said = (a: Asker): string => (a.kind === 'hub' ? 'the hub' : a.kind === 'agent' ? `the agent ${a.name}` : a.name);
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();

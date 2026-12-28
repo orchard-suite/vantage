@@ -4847,7 +4847,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   leaves and something in it shipped (`finishPlans` in
   `tracking/plan-run.ts`, in the go pass). An
   end day that passes finishes nothing, and a close with open work is
-  refused (409), so a plan never loses its work. Only a plan with a
+  refused (409), so a plan never loses its work. A plan that ran and
+  shipped something opens its review as it finishes (`review` on the plan,
+  `review` events, `packages/hub/src/review/`): a fact on a finished plan,
+  never a state, so its work, its release, and the next plan go on. Its
+  owner has one card until they finish the review or skip it
+  (`POST /api/v1/plans/:key/review`). The plan's page is the review: what
+  does not match what was approved, what the owner said last time beside
+  what was done, each epic's screens before and after, and each changed
+  screen with no picture. A comment there is a page comment (VAN-5068)
+  whose anchor is a picture, a part of one, or an epic; one send ends the
+  review and files each as an item with its words and its picture, in the
+  owner's next draft plan or in none, with no go. The hub holds each
+  finished screen against its drawing, or its program's standard, in one
+  pass of its own (`review/check.ts`), one call for a screen, never twice. Only a plan with a
   cadence (`weekly`, `every two weeks`, `monthly`) ends the day after
   its end day, and hands what is left, first and in its order, to the
   plan the cadence makes. A plan put away stands in the shelf's state
@@ -7142,7 +7155,10 @@ same anchors the page draws).
   in it takes. Everything counted is a check with one
   judge: a number at or past its budget is over budget, a number past
   the range most of its last four weeks of days fell in, by a clear
-  margin, is outside its normal, and the rest are normal. An
+  margin, is outside its normal, one with too few calls behind it is
+  not judged, and the rest are normal. Each number shows on a bar of its
+  own with its budget at one place on every bar, in the color of its own
+  state. An
   admin reads all of it in the Health room (`/admin/health`; `/admin/load`
   redirects there) and at `load`: how many checks are normal, a box for
   each, the ones that are not with their number and trend, and where

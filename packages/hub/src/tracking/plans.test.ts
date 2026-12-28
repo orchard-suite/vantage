@@ -453,7 +453,7 @@ describe('a plan', () => {
     // The closed plan's page says where its work went, read from the history of items now in another plan (VAN-3122).
     const page = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' }, '2026-03-16');
     expect([page.state, page.sprint.rows.map((r) => r.key)]).toEqual(['closed', [w.one]]);
-    expect((await planLines(ctx, w.p, [], true, '2026-03-16')).find((l) => l.key === w.plan)?.says).toContain('1 moved to Sprint 2');
+    expect((await planLines(ctx, w.p, [], true, '2026-03-16')).find((l) => l.key === w.plan)?.says).toBe('In review: waits on you');
   });
 
   test('a start past a wait is refused once with its fix, then starts on the person\'s word, never an agent\'s alone; a person\'s pause holds work down until they start it again', async () => {
