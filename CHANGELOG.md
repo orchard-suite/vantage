@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.6.0](https://github.com/orchard-suite/vantage/compare/v11.5.0...v11.6.0) (2026-12-28)
+
+### Features
+
+* **vantage:** explain every card in three plain lines ([b7c199c](https://github.com/orchard-suite/vantage/commit/b7c199cf75386cff125ce325bd2795be090d592e))
+
 ## [11.5.0](https://github.com/orchard-suite/vantage/compare/v11.4.1...v11.5.0) (2026-12-28)
 
 ### Features
