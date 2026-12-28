@@ -1,68 +1,139 @@
 /**
- * What an approval's run plans to change: a sentence that counts it, a bar
- * of how it splits, and a group a kind of change, riskiest first. Each group
- * counts its things by type and lists its first ones, so a plan of hundreds
- * of removals still shows what it changes and adds. Each act is a sign and a
- * word, never its colour alone.
+ * What an approval's run plans to change, drawn: the sentence that says it,
+ * a bar of how it splits with its key, and its changes in groups, riskiest
+ * first. A plan said in plain words reads as sentences, each naming who,
+ * what they may do, and on what, with each thing's picture; any other reads
+ * by its names. A line opens to its full name and the backend's own text of
+ * it. Each group shows its first few and folds the rest. Each act is a sign
+ * and a word, never its colour alone. What proves the plan folds under it
+ * into one record.
  */
-import { PLANNED_ACTS, type Planned, type PlannedAct, type PlannedItem } from '../catalog/reason-parts.ts';
+import { FileIconSource, stripAnsi } from '@vantage/render';
+import type { Planned, PlannedAct, PlannedItem, PlannedThing } from '../catalog/reason-parts.ts';
+import { plainWords, plannedCounts, plannedGroups, plannedText, plannedWho, underTitle, type PlannedGroup } from '../catalog/planned-words.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 
-/** How many things a group lists before the rest fold. */
-const FIRST = 10;
+/** How many lines a group shows before the rest fold. */
+const FIRST = 5;
 
-const ACT: Record<PlannedAct, { readonly sign: string; readonly word: string; readonly verb: string; readonly tone: string }> = {
-  remove: { sign: '−', word: 'remove', verb: 'removes', tone: 'gone' },
-  replace: { sign: '±', word: 'replace', verb: 'replaces', tone: 'move' },
-  change: { sign: '~', word: 'change', verb: 'changes', tone: 'edit' },
-  add: { sign: '+', word: 'add', verb: 'adds', tone: 'add' },
-  import: { sign: '⇣', word: 'take in', verb: 'takes in', tone: 'in' },
+const ACT: Record<PlannedAct, { readonly sign: string; readonly word: string; readonly tone: string }> = {
+  remove: { sign: '−', word: 'remove', tone: 'gone' },
+  replace: { sign: '±', word: 'replace', tone: 'move' },
+  change: { sign: '~', word: 'change', tone: 'edit' },
+  add: { sign: '+', word: 'add', tone: 'add' },
+  import: { sign: '⇣', word: 'take in', tone: 'in' },
 };
 
+const GROUP: Record<PlannedGroup, string> = { removed: 'Removed', replaced: 'Destroyed and made again', lost: 'Access taken away', given: 'Access given', changed: 'Changed in place', made: 'New things', taken: 'Taken in' };
+/** A plan without plain words is read a group an act. */
+const ACT_GROUP: Record<PlannedAct, string> = { remove: 'Removed', replace: 'Destroyed and made again', change: 'Changed in place', add: 'Added', import: 'Taken in' };
 const HOW = { added: 'added', removed: 'removed', changed: 'changed', later: 'known after it runs', replaces: 'forces replacement' } as const;
-
-/** How many things each act touches, riskiest first, leaving out what touches none. */
-export function plannedCounts(p: Planned): [PlannedAct, number][] {
-  return PLANNED_ACTS.map((act): [PlannedAct, number] => [act, p.items.filter((i) => i.act === act).length]).filter(([, n]) => n > 0);
-}
 
 const num = (n: number): string => n.toLocaleString('en-US');
 
-function sentence(counts: readonly [PlannedAct, number][]): string {
-  const said = counts.map(([act, n], i) => `${i === 0 ? ACT[act].verb[0]!.toUpperCase() + ACT[act].verb.slice(1) : ACT[act].verb} <b class="ap-t-${ACT[act].tone}">${num(n)}</b>`);
-  const joined = said.length === 1 ? said[0]! : `${said.slice(0, -1).join(', ')}${said.length > 2 ? ',' : ''} and ${said.at(-1)!}`;
-  return `<p class="ap-say">${joined}.</p>`;
+/** The catalog's icon names as this hub's packs hold them: `azure_key_vaults` is `azure/key-vaults`; a concept is a generic icon. */
+const CONCEPT: Record<string, string> = { person: 'user', team: 'users', fingerprint: 'identity', role: 'identity', secret: 'key', vault: 'key', repository: 'repo', environment: 'layers', storage: 'storage', database: 'database', cluster: 'cluster' };
+const icons = new FileIconSource();
+const drawn = new Map<string, string>();
+
+/** A thing's picture as inline SVG; a name the packs lack is a box. */
+function iconSvg(name: string | undefined): string {
+  const key = name ?? '';
+  const got = drawn.get(key);
+  if (got) return got;
+  const id = !name ? 'generic/box' : name.startsWith('azure_') ? `azure/${name.slice(6).replace(/_/g, '-')}` : `generic/${CONCEPT[name] ?? name.replace(/_/g, '-')}`;
+  const svg = (icons.get(id) ?? icons.get('generic/box') ?? '').replace('<svg ', '<svg class="ap-ico" aria-hidden="true" ');
+  drawn.set(key, svg);
+  return svg;
 }
 
-function row(item: PlannedItem): string {
-  const parts = item.parts?.length
-    ? `<ul class="ap-parts" aria-label="Parts that move">${item.parts.map((p) => `<li${p.how === 'replaces' ? ' class="gone"' : ''}>${escapeHtml(p.name)}${p.how ? ` <small>${HOW[p.how]}</small>` : ''}</li>`).join('')}</ul>`
-    : '';
-  return `<li class="ap-thing"><b>${escapeHtml(item.name)}</b>${item.kind ? `<small>${escapeHtml(item.kind)}</small>` : ''}${parts}</li>`;
+/** A thing as a chip: its picture and title, and its id, or why it has no name, under the title. */
+function thing(t: PlannedThing): string {
+  const under = underTitle(t);
+  const line = under ? `<span class="ap-id${t.unnamed ? ' un' : ''}">${escapeHtml(under)}</span>` : '';
+  return `<span class="ap-thing${under ? ' two' : ''}"${t.about ? ` title="${escapeHtml(t.about)}"` : ''}>${iconSvg(t.icon)}<span class="ap-tt">${escapeHtml(t.title)}</span>${line}</span>`;
 }
 
-/** The types a group touches, most first, when it touches more than one thing. */
-function kinds(items: readonly PlannedItem[]): string {
-  if (items.length < 2) return '';
-  const by = new Map<string, number>();
-  for (const i of items) if (i.kind) by.set(i.kind, (by.get(i.kind) ?? 0) + 1);
-  const most = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  return most.length ? `<p class="ap-kinds">${most.map(([k, n]) => `<span>${escapeHtml(k)} <b>${num(n)}</b></span>`).join('')}</p>` : '';
+const thingOf = (i: PlannedItem): PlannedThing => ({ title: i.title ?? i.name, ...(i.icon ? { icon: i.icon } : {}), ...((i.about ?? i.kind) ? { about: (i.about ?? i.kind)! } : {}) });
+const partName = (p: { readonly name: string; readonly title?: string | undefined }): string => p.title ?? p.name;
+const quiet = (s: string): string => ` <span class="ap-q">${escapeHtml(s)}</span>`;
+
+/** One change in words, with the things it touches as chips. */
+function sentence(i: PlannedItem, plain: boolean): string {
+  if (!plain) return `<span class="ap-tf">${escapeHtml(i.name)}</span>`;
+  const a = i.access;
+  if (a) {
+    const gone = i.act === 'remove';
+    return `${thing(a.who)} <span class="${gone ? 'ap-t-gone' : 'ap-v'}">${gone ? 'can no longer' : 'can'} ${escapeHtml(a.can)}</span> ${thing(a.on)}${a.wide ? ` <span class="ap-wide">⚠ ${escapeHtml(a.wide)}</span>` : ''}`;
+  }
+  const t = thing(thingOf(i));
+  if (i.act === 'replace') {
+    const why = (i.parts ?? []).filter((p) => p.how === 'replaces');
+    return `${t} <span class="ap-t-move">is destroyed and made again</span>${why.length ? quiet(`because ${why.map(partName).join(', ')} change${why.length === 1 ? 's' : ''}`) : ''}`;
+  }
+  if (i.act === 'change') {
+    const valued = (i.parts ?? []).filter((p) => p.was !== undefined || p.now !== undefined);
+    if (valued.length) return `${t} ${valued.map((p) => `<span class="ap-v">${escapeHtml(partName(p))}</span> <s class="ap-was">${escapeHtml(p.was ?? 'nothing')}</s> → ${escapeHtml(p.now ?? 'nothing')}`).join(', ')}`;
+    return `${t} <span class="ap-v">is changed</span>${i.parts?.length ? quiet(i.parts.map(partName).join(', ')) : ''}`;
+  }
+  const verb = { add: 'is made', remove: 'is removed', import: 'is taken in' }[i.act];
+  return `${t} <span class="ap-v">${verb}</span>${(i.about ?? i.kind) ? quiet((i.about ?? i.kind)!) : ''}`;
 }
 
-function group(act: PlannedAct, items: readonly PlannedItem[]): string {
-  const a = ACT[act];
-  const list = (some: readonly PlannedItem[]): string => `<ul class="ap-things">${some.map(row).join('')}</ul>`;
-  const rest = items.length > FIRST ? `<details class="ap-fold"><summary>${ico('right', 12)}<span>${escapeHtml(`Show the other ${num(items.length - FIRST)}`)}</span></summary>${list(items.slice(FIRST))}</details>` : '';
-  return `<section class="ap-group" aria-label="${a.verb[0]!.toUpperCase()}${a.verb.slice(1)} ${num(items.length)}"><h3><span class="ap-sign ${a.tone}">${a.sign} ${a.word}</span><b>${num(items.length)}</b></h3>${kinds(items)}${list(items.slice(0, FIRST))}${rest}</section>`;
+/** The backend's name shown at a line's end: the grant's role, or what happens to the thing, or its type. */
+function tagOf(i: PlannedItem, plain: boolean): string | undefined {
+  if (!plain) return i.kind;
+  if (i.access) return i.access.role ?? i.kind;
+  return i.act === 'replace' ? 'replaced' : i.act === 'remove' ? 'removed' : i.act === 'change' ? 'in place' : i.kind;
 }
 
-/** The plan whole: the sentence, the bar, and a group a kind of change, riskiest first. */
-export function plannedHtml(p: Planned): string {
+/** The backend's own text of a change, each line coloured by the sign it starts with. */
+function codeHtml(text: string): string {
+  return stripAnsi(text)
+    .split('\n')
+    .map((l) => {
+      const t = l.trimStart();
+      const tone = t.startsWith('+') ? 'add' : t.startsWith('-') ? 'gone' : t.startsWith('~') ? 'edit' : t.startsWith('#') ? 'q' : '';
+      return tone ? `<span class="${tone}">${escapeHtml(l)}</span>` : escapeHtml(l);
+    })
+    .join('\n');
+}
+
+/** One change: its sign, its sentence, and its tag; it opens to its full name and its text, or its parts. */
+function line(i: PlannedItem, plain: boolean): string {
+  const a = ACT[i.act];
+  const tag = tagOf(i, plain);
+  const head = `<span class="ap-sign ${a.tone}" aria-label="${a.word}"><span aria-hidden="true">${a.sign}</span></span><span class="ap-say">${sentence(i, plain)}</span>${tag ? `<span class="ap-tag">${escapeHtml(tag)}</span>` : ''}`;
+  const parts = i.parts?.length ? `<ul class="ap-parts" aria-label="Parts that move">${i.parts.map((p) => `<li${p.how === 'replaces' ? ' class="gone"' : ''}>${escapeHtml(p.name)}${p.how ? ` <small>${HOW[p.how]}</small>` : ''}</li>`).join('')}</ul>` : '';
+  const body = i.code ? `<pre class="ap-code">${codeHtml(i.code)}</pre>` : parts;
+  return `<li><details><summary class="ap-row">${head}</summary><div class="ap-open"><p class="ap-addr">${escapeHtml(i.kind ? `${i.kind}.${i.name}` : i.name)}</p>${body}</div></details></li>`;
+}
+
+function group(title: string, items: readonly PlannedItem[], plain: boolean): string {
+  const list = (some: readonly PlannedItem[]): string => `<ul class="ap-lines">${some.map((i) => line(i, plain)).join('')}</ul>`;
+  const rest = items.length > FIRST ? `<details class="ap-more"><summary>${escapeHtml(`Show the other ${num(items.length - FIRST)}`)}</summary>${list(items.slice(FIRST))}</details>` : '';
+  return `<section class="ap-group" aria-label="${escapeHtml(`${title} ${num(items.length)}`)}"><h4>${escapeHtml(title)} <span>${num(items.length)}</span></h4>${list(items.slice(0, FIRST))}${rest}</section>`;
+}
+
+function bar(counts: readonly [PlannedAct, number][]): string {
+  const spans = counts.map(([act, n]) => `<span class="${ACT[act].tone}" style="flex-grow:${n}"></span>`).join('');
+  const key = counts.map(([act, n]) => `<span><b aria-hidden="true">${ACT[act].sign}</b> ${num(n)} ${ACT[act].word}</span>`).join('');
+  return `<div class="ap-bar-w"><div class="ap-bar" aria-hidden="true">${spans}</div><p class="ap-key">${key}</p></div>`;
+}
+
+/** The record a plan folds: what proves it, one click away. */
+export function recordHtml(inner: string): string {
+  return `<details class="ap-record"><summary>${ico('right', 14)}<b>The record</b><span>Whole plan, statement, inputs, digests</span></summary><div class="ap-record-b">${inner}</div></details>`;
+}
+
+/** The plan whole: the sentence, the bar, a group a kind of change, riskiest first, and its record folded under them. */
+export function plannedHtml(p: Planned, record = ''): string {
+  const plain = plainWords(p);
+  const who = plain ? plannedWho(p) : undefined;
+  const under = who && underTitle(who);
+  const head = `<div><p class="ap-say-all">${escapeHtml(plannedText(p))}</p>${under ? `<p class="ap-under">${escapeHtml(under)}</p>` : ''}</div>`;
   const counts = plannedCounts(p);
-  if (!counts.length) return '<p class="ap-say">It changes nothing.</p>';
-  const bar = `<div class="ap-bar" aria-hidden="true">${counts.map(([act, n]) => `<span class="${ACT[act].tone}" style="flex-grow:${n}"></span>`).join('')}</div>`;
-  const groups = counts.map(([act]) => group(act, p.items.filter((i) => i.act === act))).join('');
-  return `<section class="ap-planned" aria-label="What it plans to change">${sentence(counts)}${bar}${groups}</section>`;
+  const groups = plain ? plannedGroups(p).map(([g, items]) => group(GROUP[g], items, true)) : counts.map(([act]) => group(ACT_GROUP[act], p.items.filter((i) => i.act === act), false));
+  return `<section class="ap-planned" aria-label="What it plans to change">${head}${counts.length ? bar(counts) : ''}${groups.join('')}${record}</section>`;
 }

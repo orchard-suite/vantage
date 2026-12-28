@@ -5270,7 +5270,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Snooze.** A person takes an open item off their own Desk and lists
   until a time (VAN-3141): one of its workspace's choices (by default
   Later today, three hours on; Tomorrow; Next week, the next Monday) or a
-  day they pick. A workspace's owner and org admins replace the choices
+  day and time they pick. A workspace's owner and org admins replace the choices
   (`settings.snooze`, each `{label, hours | days | weekday}`). A snooze is
   the person's own row (`item_snoozes`), never an event: the item, its
   history, and every other reader's view stay as they were. It is read
@@ -5285,7 +5285,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   work it frees: while every open item it is part of or that waits on it
   is in no running plan and not started, the task snoozes itself until
   one of them joins a running plan or starts, the same day;
-  unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage and the item page
+  unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage, Today's lead ask, and the item page
   offer Snooze; the Desk lists what is snoozed, with when each comes back
   and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
 - **The item page.** An item's page opens on one card (VAN-5017, VAN-5084): whose

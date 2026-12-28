@@ -51,7 +51,12 @@ describe('snooze', () => {
     expect(untilOf('Next week', SNOOZE_CHOICES, now).toISOString()).toBe('2026-12-14T00:00:00.000Z');
     expect(untilOf('2026-12-20', SNOOZE_CHOICES, now).toISOString()).toBe('2026-12-20T00:00:00.000Z');
     expect(() => untilOf('2026-12-09', SNOOZE_CHOICES, now)).toThrow('not after today');
-    expect(() => untilOf('Someday', SNOOZE_CHOICES, now)).toThrow('pick Later today, Tomorrow, Next week, or a day');
+    expect(() => untilOf('Someday', SNOOZE_CHOICES, now)).toThrow('pick Later today, Tomorrow, Next week, a day');
+    // A picked time is an instant, or a minute on the hub's clock; one that passed is refused.
+    expect(untilOf('2027-01-04T15:00:00.000Z', SNOOZE_CHOICES, now).toISOString()).toBe('2027-01-04T15:00:00.000Z');
+    expect(untilOf('2027-01-04T09:00-06:00', SNOOZE_CHOICES, now).toISOString()).toBe('2027-01-04T15:00:00.000Z');
+    expect(untilOf('2026-12-09T18:30', SNOOZE_CHOICES, now).toISOString()).toBe('2026-12-09T18:30:00.000Z');
+    expect(() => untilOf('2026-12-09T14:59', SNOOZE_CHOICES, now)).toThrow('has passed');
     // A workspace's own list replaces the hub's.
     expect(choicesOf({ snooze: [{ label: 'After the release', days: 14 }] }).map((c) => c.label)).toEqual(['After the release']);
     expect(choicesOf({}).map((c) => c.label)).toEqual(['Later today', 'Tomorrow', 'Next week']);
