@@ -5466,12 +5466,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each of its open parts a go and never the epic, so each part that
   waits on nothing starts with a builder of its own (VAN-3211); a
   part's own Start starts that part. One planner answers both for the look, the drag, Timeline's
-  sheet, and the item page. An open item with parts opens its page with
-  its run sheet (VAN-3181): its standing, parts done, the part at work
-  and its builder, the agent time left, what shipped and when, the
-  parts to run in order with Start here on each after the first (its
-  Parts list offers the same Start on each ready part), what
-  it crosses, and Start, or the started work that carries it. `GET
+  sheet, and the item page. An open item with parts groups them on its page
+  by what can start now (VAN-3181): working, next, ready, starting by
+  itself later, and the reader's own to do, then folds for the set aside,
+  shipped, and dropped. Each ready part has its own Start, and a part that
+  waits on others starts them with it, in order (VAN-5063). With no parent
+  it is an epic: its page says so above the title, and its card counts the
+  same groups, starts every open part that is not set aside, and names
+  what the whole of it still needs. `GET
   /schedule?item=<key>` reads it, with that item as an epic of
   its own: it holds the item, its open parts, and what they wait on or
   what waits on them, never the program's other work. Ranked, a roadmap view's look, is each program's open work as

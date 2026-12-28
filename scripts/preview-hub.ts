@@ -43,6 +43,7 @@ import { seedSessions } from './preview-seed-sessions.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
+import { seedEpics } from './preview-seed-epic.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 
 const port = Number(process.argv[2] ?? 4400);
@@ -367,6 +368,8 @@ async function seed(t: TestApp): Promise<void> {
   for (const [i, level, note] of sure) await call(t, ada.headers, 'POST', `/items/${goalKeys[i]}/confidence`, { level, ...(note ? { note } : {}) });
   // One more with a number nobody measured yet, so her pack marks it to look at first (VAN-3161).
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
+  // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
+  await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
   // Filed over the last two weeks, each on or before the day it entered its state, so the Work tab's days read as a real space's do.

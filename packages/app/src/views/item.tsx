@@ -23,6 +23,7 @@ import { LockNote } from './item-lock.tsx';
 import { Fold } from './item-fold.tsx';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
+import { EpicAbout, EpicMark } from './item-epic.tsx';
 import { Runs } from './item-runs.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
 import { Files } from './item-files.tsx';
@@ -77,6 +78,9 @@ function Lead({ m }: { readonly m: ItemModel }) {
   return null;
 }
 
+/** A section's place on the page, for a link to it. */
+const anchorOf = (id: string): string => id.replace(':', '-');
+
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const title = useTitle(m);
@@ -85,34 +89,49 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
   const work = m.body?.kind === 'work' ? m.body : undefined;
   // Nobody wrote what the work is: one line asks for it, after the parts of a parent, which say more than it does.
   const unwritten = work && !work.lead && !work.sections.length && !work.agent ? <NoBody item={m.days.edit ? m.key : undefined} /> : null;
+  // What was written past its first words, each a fold.
+  const written = (
+    <>
+      {work?.sections.map((s) => (
+        <Fold key={s.id} id={s.id} anchor={anchorOf(s.id)} title={s.title} n={s.n} right={s.first}>
+          <div className="rec-body" dangerouslySetInnerHTML={{ __html: s.html }} />
+        </Fold>
+      ))}
+      {work?.agent ? (
+        <Fold id="agent" title="For the agent">
+          <div className="rec-body" dangerouslySetInnerHTML={{ __html: work.agent.html }} />
+        </Fold>
+      ) : null}
+    </>
+  );
+  // An open epic leads with its parts: what it is for comes after them, with the rest of its words in one fold.
+  const epic = !!m.epic && !!m.split;
+  const holds = [...(work?.sections.map((s) => anchorOf(s.id)) ?? []), ...(work?.agent ? ['agent'] : []), ...(m.criteria ? ['done-when'] : [])];
   const under = m.frontier?.groups.reduce((n, g) => n + g.rows.length, 0);
   return (
     <>
       <div className="case item-case" onClick={onClick}>
-        <ItemTitle m={m} title={title} {...(m.partOf ? { above: <ParentLine p={m.partOf} /> } : {})} sub={sub(m)} />
+        <ItemTitle m={m} title={title} {...(m.partOf ? { above: <ParentLine p={m.partOf} /> } : m.epic && m.parts ? { above: <EpicMark n={m.parts.total} /> } : {})} sub={sub(m)} />
         <div className="oi-cols">
           <div className="oi-main">
             <LockNote m={m} />
             <ItemCard m={m} title={title} />
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}
-            {m.got ? null : <Lead m={m} />}
+            {m.got || epic ? null : <Lead m={m} />}
             {m.parts || m.got ? null : unwritten}
             {m.goal ? <GoalSection g={m.goal} /> : null}
             <Parts m={m} />
+            {epic && (work?.lead || holds.length) ? (
+              <EpicAbout lead={work?.lead?.html} holds={holds}>
+                {written}
+                <DoneWhen m={m} />
+              </EpicAbout>
+            ) : null}
             {m.parts ? unwritten : null}
-            <DoneWhen m={m} />
+            {epic ? null : <DoneWhen m={m} />}
             <div className="oi-folds">
-              {work?.sections.map((s) => (
-                <Fold key={s.id} id={s.id} anchor={s.id.replace(':', '-')} title={s.title} n={s.n} right={s.first}>
-                  <div className="rec-body" dangerouslySetInnerHTML={{ __html: s.html }} />
-                </Fold>
-              ))}
-              {work?.agent ? (
-                <Fold id="agent" title="For the agent">
-                  <div className="rec-body" dangerouslySetInnerHTML={{ __html: work.agent.html }} />
-                </Fold>
-              ) : null}
+              {epic ? null : written}
               {m.files.length ? (
                 <Fold id="files" title="Files" n={m.files.length} right={m.folds.files}>
                   <Files files={m.files} />

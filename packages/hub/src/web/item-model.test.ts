@@ -8,6 +8,8 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { Related } from '../tracking/related.ts';
 import type { TimelineEntry } from './item-timeline.ts';
 import type { MoveOption } from '../tracking/gate.ts';
+import type { OpenPart } from '../tracking/schedule.ts';
+import { splitOf } from './item-epic.ts';
 
 afterEach(() => {
   setSystemTime();
@@ -21,8 +23,8 @@ const TREE: Related = {
   workspace: 'shop',
   chain: [{ key: 'SHOP-1', title: 'Ship the shop', url: 'https://hub.example.com/w/shop/work/SHOP-1', workspace: 'shop', state: { text: 'triage', cls: 'not-started' } }],
   parts: [
-    { key: 'SHOP-51', title: 'Write the kit', url: 'https://hub.example.com/w/shop/work/SHOP-51', workspace: 'shop', stateText: 'Done', class: 'done', look: 'certified', owner: 'user@example.com' },
-    { key: 'OPS-7', title: 'Run the kit in the cluster', url: 'https://hub.example.com/w/ops/work/OPS-7', workspace: 'ops', stateText: 'Planned', class: 'not-started', look: 'planned', owner: null, forecast: { p50: '2026-12-08', p85: '2026-12-10' }, setsDate: true },
+    { key: 'SHOP-51', title: 'Write the kit', url: 'https://hub.example.com/w/shop/work/SHOP-51', workspace: 'shop', since: '2026-12-20', stateText: 'Done', class: 'done', look: 'certified', owner: 'user@example.com' },
+    { key: 'OPS-7', title: 'Run the kit in the cluster', url: 'https://hub.example.com/w/ops/work/OPS-7', workspace: 'ops', since: '2026-12-20', stateText: 'Planned', class: 'not-started', look: 'planned', owner: null, forecast: { p50: '2026-12-08', p85: '2026-12-10' }, setsDate: true },
   ],
   partsTotal: 2,
   partsDone: 1,
@@ -251,6 +253,27 @@ describe("an item's place among the others (VAN-5011)", () => {
     expect(page(card({ related: TREE }), WS).plan).toBe('/w/shop/work/SHOP-50/parts');
     const bare = page(card(), WS);
     expect([bare.plan, bare.links]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('the parts of an epic, by what can start now (VAN-3181)', () => {
+  const part = (n: number, o: Partial<OpenPart> = {}): OpenPart => ({ key: `SHOP-${n}`, title: `Part ${n}`, url: `/w/shop/work/SHOP-${n}`, size: 'm', priority: null, ready: 'ready', starts: null, builds: true, stands: false, asked: false, under: [], waits: [], held: false, ...o });
+  const split = (parts: readonly OpenPart[], links: Related['links'] = []) =>
+    splitOf({ card: card({ related: { ...NONE, parts: parts.map((p) => ({ key: p.key, title: p.title, url: p.url, workspace: 'shop', since: '2026-12-20', stateText: 'Ready', class: 'not-started', look: 'planned', owner: null })), partsTotal: parts.length, links } }), parts, schedule: { now: '2026-12-28T12:00:00Z', programs: [], moves: [], times: '' }, steps: [], starts: true, asks: false, whole: false })!;
+  const at = (s: ReturnType<typeof split>) => Object.fromEntries(s.groups.map((g) => [g.at, g.rows.map((r) => [r.key, r.act?.kind === 'start' ? r.act.goals : undefined])]));
+
+  test('a part that waits on parts starts them first, in order, and one that waits on work outside the epic offers no start', () => {
+    expect(at(split([part(1), part(2, { waits: ['SHOP-1'] }), part(3, { waits: ['SHOP-2'] }), part(4, { waits: ['OPS-9'] }), part(5, { run: 'r1' }), part(6, { stands: true })]))).toEqual({
+      working: [['SHOP-5', undefined]],
+      next: [['SHOP-6', undefined]],
+      ready: [['SHOP-1', ['SHOP-1']]],
+      later: [['SHOP-2', ['SHOP-1', 'SHOP-2']], ['SHOP-3', ['SHOP-1', 'SHOP-2', 'SHOP-3']], ['SHOP-4', undefined]],
+    });
+  });
+
+  test('open work the epic itself waits on is said on its card, though it holds no part', () => {
+    const target = (text: string, cls: 'not-started' | 'done') => ({ text, title: `Title of ${text}`, url: `/w/shop/work/${text}`, state: { text: cls, cls } });
+    expect(split([part(1)], [{ label: 'Waits on', targets: [target('SHOP-90', 'not-started'), target('SHOP-91', 'done')] }]).last.map((x) => x.key)).toEqual(['SHOP-90']);
   });
 });
 

@@ -31,6 +31,7 @@ import { StampForm } from './item-sections.tsx';
 import { CardMenu } from './item-menu.tsx';
 import type { Title } from './item-title.tsx';
 import { FeedbackForm } from './feedback-form.tsx';
+import { EpicBar, EpicLast } from './item-epic.tsx';
 
 /** How each tone of a button is drawn: the one main button, a plain act, a quiet one. */
 const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn sm', ghost: 'btn ghost sm' };
@@ -291,8 +292,10 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
   ) : null;
   // Every act of the card is inside it (a question, an approval): it has no footer, and its menu sits in its top corner.
   const bare = !bar.length && !c.note && !c.ends.length && !slotted;
-  return (
-    <section className={bare ? 'nw bare' : 'nw'} data-at={c.at} aria-label="Where it stands">
+  // An epic's card is a stack, with a block for each part under its sentence.
+  const epic = m.split?.epic && m.split.open ? m.split : undefined;
+  const card = (
+    <section className={`nw${bare ? ' bare' : ''}${epic ? ' epic' : ''}`} data-at={c.at} aria-label="Where it stands">
       <div className="nw-in">
         <div className="nw-top">
           <span className={`nw-pill ${c.pill.look}`}>
@@ -302,6 +305,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
           {m.track && !m.got ? <Road steps={m.track} /> : null}
         </div>
         <h2 className="nw-say">{c.say}</h2>
+        {epic ? <EpicBar s={epic} /> : null}
         {c.html2 ? (
           <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
         ) : c.say2 || moreBtn ? (
@@ -359,6 +363,8 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
           <CardMenu m={m} press={press} starts={starts} open={open} title={title} />
         </span>
       </div>
+      {c.last ? <EpicLast rows={c.last} /> : null}
     </section>
   );
+  return m.epic ? <div className="ep-stack">{card}</div> : card;
 }

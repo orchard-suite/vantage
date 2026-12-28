@@ -44,7 +44,7 @@ import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
 import { epicWork, type EpicPart } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
-import { builderTakes, fromLabel, MACHINE, type GoGiven } from './go.ts';
+import { builderTakes, fromLabel, goStands, MACHINE, type GoGiven } from './go.ts';
 import { unheard } from './go-wake.ts';
 import { giveGo, keepGo } from './go-give.ts';
 import { noStart, startReach, whoStarts, type StartReach, type Yes } from '../starters.ts';
@@ -168,15 +168,15 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
   const s = f.item;
   const db = ctx.dbRead;
   const atWork = buildersAtWork(db, p.orgId);
-  const [plan, facts, waits, work, spent, reach] = await Promise.all([
+  const [plan, facts, open, work, spent, reach] = await Promise.all([
     runningPlan(db, s),
-    maybe<{ scope: string | null; parent: string | null; key: string | null; title: string | null; top: boolean }>(
+    maybe<{ scope: string | null; parent: string | null; key: string | null; title: string | null; top: boolean; epic: boolean }>(
       db,
-      'select coalesce(i.scope, w.scope) as scope, p.id as parent, p.key, p.title, p.parent_id is null as top from items i join workspaces w on w.id = i.workspace_id left join items p on p.id = i.parent_id where i.id = $1',
+      "select coalesce(i.scope, w.scope) as scope, p.id as parent, p.key, p.title, p.parent_id is null as top, i.parent_id is null and exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked')) as epic from items i join workspaces w on w.id = i.workspace_id left join items p on p.id = i.parent_id where i.id = $1",
       [s.id],
     ),
-    db.query<{ name: string; title: string | null; plan: string | null; space: string | null }>(
-      `select ${WAIT_NAME} as name, t.title, t.plan_id as plan, tw.slug as space from ${WAIT_LINKS} l left join items t on t.id = l.target left join workspaces tw on tw.id = t.workspace_id where l.item_id = $1 and ${OPEN_WAIT} order by name`,
+    db.query<{ name: string; title: string | null; plan: string | null; space: string | null; stands: boolean }>(
+      `select ${WAIT_NAME} as name, t.title, t.plan_id as plan, coalesce(t.class in ('not-started', 'in-progress') and ${goStands('t')}, false) as stands, tw.slug as space from ${WAIT_LINKS} l left join items t on t.id = l.target left join workspaces tw on tw.id = t.workspace_id where l.item_id = $1 and ${OPEN_WAIT} order by name`,
       [s.id],
     ),
     atWork,
@@ -189,7 +189,10 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
   const working = new Set(work.map((w) => w.key));
 
   const warnings: StartWarning[] = [];
-  const outside = waits.filter((w) => !(plan && w.plan === plan.id) && !working.has(w.name));
+  // An epic's start starts its parts, and what the epic itself waits on holds none of them (epic-work.ts).
+  const waits = facts?.epic ? [] : open;
+  // Work a start already stands on is on its way, so what waits on it starts after it.
+  const outside = waits.filter((w) => !(plan && w.plan === plan.id) && !working.has(w.name) && !w.stands);
   for (const w of outside) {
     const what = w.title ? named({ key: w.name, title: w.title }) : w.name;
     const add: StartFix[] = plan && w.title ? [{ label: `Add ${w.name} to the plan`, call: { method: 'PUT', url: ITEMS, body: { item: w.name, plan: plan.key, place: { before: s.key } } } }] : [];

@@ -1520,16 +1520,18 @@ none they draw the timeline, and an export of Epics draws the
 timeline too. `?item=<key>` reads the program of the item's type with
 that item as an epic of its own, even a part of a larger one.
 
-An open item with parts opens its page with its run sheet (VAN-3181),
-read that way: how it stands in a word, its parts done of the total, the
-part at work and its builder, the agent time left, what shipped and
-when, the parts still to run in order, and the work it crosses. Start on
-its card starts it whole, each part with a go of its own, or the card
-names the started work that carries it, and each part after the
-first offers Start here, which starts the epic from the top up to
-that part. Its Parts list offers the same start on each part that is
-ready: Start on the first starts the epic whole, and on a later
-one starts it from the top up to that part. The page is one layout for
+An open item with parts groups them by what can start now (VAN-3181):
+Working now, Next (started, waiting for a free builder), Ready to start,
+Starts by itself later (each names the part it waits for), and Yours to
+do; the ones set aside, shipped, and dropped fold under them. A ready
+part has its own Start. A part that waits on other parts offers Start
+both, or Start all 3: each of them gets a go of its own, in order. An
+item with parts and no parent is an epic: its page says Epic above the
+title, its card draws one block for each part and says how many can start
+now, and Start on it gives each open part a go of its own, but for one
+that is set aside. Under that the card says what the whole epic still
+needs: the reader's own steps, and the work outside it that it waits on.
+The page is one layout for
 every kind: everything in one column beside the rail of its facts, from
 the top. On a started item the rail holds Started: by whom and when, the
 item above whose go holds it or the plan it runs in, their words, and

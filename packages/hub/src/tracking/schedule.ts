@@ -6,7 +6,7 @@
  * leaves the plan to schedule-plan.ts. It reads only what the reader may
  * see.
  */
-import type { LaneRun, ScheduleData, ScheduleMove, ScheduleProgram, ScheduleTime } from '@vantage/layout';
+import type { LaneRun, Starting, ScheduleData, ScheduleMove, ScheduleProgram, ScheduleTime } from '@vantage/layout';
 import { minutesText, STUCK_QUIET } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -14,7 +14,7 @@ import { reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { pressIn } from './start-asks.ts';
 import { kindHome } from './scope-map.ts';
 import { kindsIn, type KindDef, type KindRow } from './kinds.ts';
-import { partRows, workRows, WORK_ROOT, type WorkRow } from './open-rows.ts';
+import { partRows, workRows, WORK_ROOT, type PartRow, type WorkRow } from './open-rows.ts';
 import { placesIn, placesOf, streamKinds, type Place } from './next.ts';
 import { sizeTimesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
@@ -207,7 +207,29 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
  * work (VAN-3123): no limit, no gates, and nothing the program finished
  * today. Its parts run in the order the whole schedule gives them.
  */
-export async function itemSchedule(ctx: AppContext, p: Principal, f: Found): Promise<ScheduleData> {
+export const itemSchedule = async (ctx: AppContext, p: Principal, f: Found): Promise<ScheduleData> => (await itemPlan(ctx, p, f)).schedule;
+
+/** One open part directly under an item, with what its own page's groups read of it (web/item-epic.ts). */
+export interface OpenPart extends Pick<PartRow, 'key' | 'title' | 'size' | 'priority' | 'ready' | 'starts' | 'builds' | 'stands' | 'asked'> {
+  readonly url: string;
+  /** The open work under it, by key: a part with parts of its own is one builder's, whole. */
+  readonly under: readonly string[];
+  /** What it waits on that is still open, by name. */
+  readonly waits: readonly string[];
+  /** A person or a run holds it, or work under it. */
+  readonly held: boolean;
+  /** The run at work on it that the reader may see. */
+  readonly run?: string;
+  readonly starting?: Starting;
+}
+
+/** An item's own schedule, and its open parts one by one. */
+export interface ItemPlan {
+  readonly schedule: ScheduleData;
+  readonly parts: readonly OpenPart[];
+}
+
+export async function itemPlan(ctx: AppContext, p: Principal, f: Found): Promise<ItemPlan> {
   const reach = await reachOf(ctx, p);
   const [home, lineup] = await Promise.all([kindHome(ctx, p, f.kind), streamKinds(ctx.dbRead, p.orgId)]);
   const [items, kindRows] = await Promise.all([partRows(ctx, p, home.workspaces, f.item.id), kindsIn(ctx.dbRead, p.orgId, home.workspaces)]);
@@ -218,9 +240,31 @@ export async function itemSchedule(ctx: AppContext, p: Principal, f: Found): Pro
     shippedUnder(ctx, p.orgId, items, visibleWhere(reach, 2), f.item.key),
     startedOn(ctx, p, reach, items, pressed),
   ]);
-  const place = { ...home, open: items.filter((i) => !i.outside).length };
+  const place = { ...home, open: items.filter((i) => !i.outside && home.workspaces.includes(i.workspace_id)).length };
   const { programs, times } = await drawn(ctx, p, reach, [place], { items, started, kindRows, order, starts, parts, live, done: [], runs: [], limit: () => ({}) }, f.item.key);
-  return { now: new Date().toISOString(), programs, moves: [], times };
+  return { schedule: { now: new Date().toISOString(), programs, moves: [], times }, parts: openParts(f.item.id, items, starts, live) };
+}
+
+/** The open parts directly under an item, each with the work under it. */
+function openParts(id: string, items: readonly PartRow[], starts: ReadonlyMap<string, ItemStart>, live: readonly LiveRun[]): OpenPart[] {
+  const below = new Map<string, PartRow[]>();
+  for (const i of items) if (i.parent_id) (below.get(i.parent_id) ?? below.set(i.parent_id, []).get(i.parent_id)!).push(i);
+  const all = (x: PartRow): PartRow[] => (below.get(x.id) ?? []).flatMap((y) => [y, ...all(y)]);
+  return (below.get(id) ?? []).map((x): OpenPart => {
+    const under = all(x);
+    const its = [x, ...under];
+    const run = live.find((r) => its.some((y) => r.claimed === y.key || y.claim_run === r.id)) ?? live.find((r) => !r.claimed && r.handout?.items?.some((k) => k.toUpperCase() === x.key));
+    const starting = its.map((y) => starts.get(y.id)?.starting).find((s) => s?.step === 'opening') ?? starts.get(x.id)?.starting;
+    return {
+      key: x.key, title: x.title, size: x.size, priority: x.priority, ready: x.ready, starts: x.starts, builds: x.builds, stands: x.stands, asked: x.asked,
+      url: itemUrl(x.workspace, x.key),
+      under: under.map((y) => y.key),
+      waits: x.waits ?? [],
+      held: its.some((y) => y.held || !!y.claim_run),
+      ...(run ? { run: run.id } : {}),
+      ...(starting ? { starting } : {}),
+    };
+  });
 }
 
 /** The started work these items are in, and the runs at work on them: the ones that claim one, were handed one, or started that work. */

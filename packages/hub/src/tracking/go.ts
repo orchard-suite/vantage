@@ -143,6 +143,10 @@ export const GO_OPEN = `(g.go is not null and g.class in ('not-started', 'in-pro
 /** SQL: the item aliased `g` has a go its own session works, never the check (VAN-3172). */
 export const WALKED_IN = `coalesce((g.go ->> 'walkIn')::boolean, false)`;
 
+/** SQL: the start of the item aliased `a` stands: someone gave it a go nobody paused, no yes holds it, and nothing about it asks its person. */
+export const goStands = (a: string): string =>
+  `coalesce(${a}.go is not null and not coalesce((${a}.go ->> 'walkIn')::boolean, false) and not coalesce((${a}.go ->> 'paused')::boolean, false) and coalesce(${a}.go ->> 'held', '') <> 'right' and coalesce(${a}.go ->> 'move', '') <> 'person', false)`;
+
 /** An item whose run stops this many times with nothing gained between goes to its person (VAN-5041 point 11). */
 export const TRIES = 2;
 

@@ -84,9 +84,10 @@ function About({ x }: { readonly x: StartWarning }) {
  * A start from a row. A press reads the start answer: with nothing to know
  * first it starts, and with anything it opens the ask; a press while the
  * ask is open closes it, so the row's button reads Cancel then. Work no
- * builder takes has no answer, and starts as `plain` says.
+ * builder takes has no answer, and starts as `plain` says. `asks` is what
+ * the row says is worth asking about, where its page already says the rest.
  */
-export function useStart(item: string, plain?: () => void, cancel?: boolean): { readonly press: () => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly open: boolean; readonly ask: ReactNode } {
+export function useStart(item: string, plain?: () => void, cancel?: boolean, asks: (a: StartAhead) => boolean = asksFirst): { readonly press: () => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly open: boolean; readonly ask: ReactNode } {
   const w = useWrite();
   const started = useStarted();
   const [asked, setAsked] = useState<StartAnswer | null>(null);
@@ -98,7 +99,7 @@ export function useStart(item: string, plain?: () => void, cancel?: boolean): { 
       const a = await readStart(item);
       if (!a) return plain?.();
       if (!a.can) return setError(cannot(a));
-      if (asksFirst(a)) return setAsked(a);
+      if (asks(a)) return setAsked(a);
       await runFix(w, a.go, () => started(item));
     } catch (e) {
       setError(why(e));
