@@ -15,6 +15,9 @@ import { MODELS } from '../../../packages/hub/src/models/models.ts';
 const CAUGHT_UP_TRIES = 240;
 /** Seconds a run waits for its people's Desks. */
 const DESK_TRIES = 1_800;
+/** Minutes the kept hub may stand where it is before it is stuck, not slow; the first builds of its read models show no progress, so they have longer. */
+const STUCK_MINUTES = 5;
+const BUILD_MINUTES = 30;
 
 /** People whose Desk waits to be built: marked wanted, kept past its time, or not kept yet. */
 export const desksWaiting = async (db: Db): Promise<number> =>
@@ -29,6 +32,41 @@ export const desksWaiting = async (db: Db): Promise<number> =>
 export async function wantMissingDesks(db: Db): Promise<void> {
   const rows = await db.query<{ org_id: string; ids: string[] }>('select u.org_id, array_agg(u.id) as ids from users u where u.disabled_at is null and not exists (select 1 from desk_rows d where d.user_id = u.id) group by u.org_id');
   for (const r of rows) await wantDesks(db, r.org_id, r.ids);
+}
+
+/** What a kept hub has left before a run can copy it. */
+export interface Left {
+  readonly built: boolean;
+  readonly behind: number;
+  readonly asks: number;
+  readonly waiting: number;
+  readonly desks: number;
+}
+
+/**
+ * Watches a kept hub get closer to ready. The bench holds this machine's
+ * landing line while it waits, so a hub that stands still ends the run,
+ * with what is left and what its database was doing.
+ */
+export function movesBy(db: Db): (left: Left) => Promise<void> {
+  let was = '';
+  let since = performance.now();
+  return async ({ built, behind, asks, waiting, desks }) => {
+    const now = JSON.stringify([built, behind, asks, waiting, desks]);
+    if (now !== was) {
+      was = now;
+      since = performance.now();
+      return;
+    }
+    const minutes = built ? STUCK_MINUTES : BUILD_MINUTES;
+    if (performance.now() - since < minutes * 60_000) return;
+    const busy = await db.query<{ line: string }>(
+      `select concat_ws(' ', state, coalesce(wait_event, 'running'), round(extract(epoch from now() - state_change)) || ' s', left(regexp_replace(query, '\\s+', ' ', 'g'), 160)) as line
+         from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and state <> 'idle' order by state_change`,
+    );
+    const what = built ? `${behind} positions, ${asks} of the question pass, ${waiting} facts marks and ${desks} Desks` : 'the read models this code keeps';
+    throw new Error(`the kept hub stood still for ${minutes} minutes with ${what} still to do; its database was running ${busy.length ? `\n${busy.map((b) => b.line).join('\n')}` : 'nothing, so its worker is stuck'}`);
+  };
 }
 
 /**

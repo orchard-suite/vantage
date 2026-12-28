@@ -107,7 +107,7 @@ import { MODEL_FILE, type Model } from './perf/model.ts';
 import { countFacts, dayNow, openDays, subjects, type Ready } from './perf/ready.ts';
 import { runBench, STORE_MS } from './perf/run.ts';
 import { copyStamp, setCopyStamp, stampOf } from './perf/stamp.ts';
-import { caughtUp, daysInTurn, desksToToday, desksWaiting, inMemory, lagging, readied, wantMissingDesks } from './perf/settle.ts';
+import { caughtUp, daysInTurn, desksToToday, desksWaiting, inMemory, lagging, movesBy, readied, wantMissingDesks } from './perf/settle.ts';
 import { printTraces, traceSurfaces } from './perf/trace.ts';
 import { quiet, type Quiet } from './quiet.ts';
 import { delayFor, startRelayProcess, tripMs, type Relay } from './relay.ts';
@@ -329,7 +329,8 @@ async function ripeness(db: Db): Promise<Ripeness> {
  * and waits for what that moves. Else it starts the hub and waits; the
  * question pass's bookmark moves once what it read is settled, and its own
  * tells move the feed past it, so the hub is caught up when two looks a
- * second apart find it ripe at the same end of the feed.
+ * second apart find it ripe at the same end of the feed. A hub that stops
+ * getting closer ends the run and says what is stuck (`movesBy`).
  */
 async function ripen(server: string): Promise<void> {
   const kept = Object.assign(new URL(server), { pathname: `/${KEPT}` }).toString();
@@ -343,8 +344,10 @@ async function ripen(server: string): Promise<void> {
   try {
     let still: number | undefined;
     let asked = false;
+    const moves = movesBy(db);
     for (let n = 0; ; n++) {
       const r = await ripeness(db);
+      await moves(r);
       if (r.built && r.behind === 0 && !asked) {
         await wantMissingDesks(db);
         asked = true;
@@ -354,6 +357,10 @@ async function ripen(server: string): Promise<void> {
       if (!ripe(r) && n % 30 === 0) log(r.built ? `kept: read models ${r.behind} positions behind, the question pass ${r.asks}, ${r.waiting} facts marks and ${r.desks} Desks waiting` : 'kept: building the read models this code keeps');
       await Bun.sleep(1_000);
     }
+  } catch (err) {
+    // A worker that is stuck never finishes a stop that waits for its passes.
+    hub.kill();
+    throw err;
   } finally {
     await db.close();
     await hub.stop();
