@@ -29,11 +29,11 @@ same pass.
   `bun run test --all` runs every file. `bun run check` runs the typecheck
   beside the tests, and takes the same arguments. The files are split
   across four processes (`scripts/test.ts`), balanced by what each cost on
-  the last run. Every run on the machine, from any checkout, shares four
-  places, one for each process (`scripts/test-slots.ts`), and a free one
-  goes to the waiting run that holds the fewest, so a run of one file
-  never waits behind a run of every file. A landing takes none of these
-  places: it has a line of its own (Delivery). Files run at the same time,
+  the last run. A run that names no file is as big as a landing's, so it
+  waits its turn in the landing line (Delivery). A run of named files is
+  one process, and takes one of four places kept for those
+  (`scripts/test-slots.ts`), so it never waits for a big run. While you
+  build, name the files; `make land` runs the rest. Files run at the same time,
   so a test file never shares a fixed port, path, or database with
   another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
   stay in one process. Run tests only through `bun run test <files>`: a
@@ -231,10 +231,11 @@ Agents push to main and land with `make land` (`make land BRANCH=<branch>`
 from a worktree): it runs `release-damnit land`, which runs the config's
 check (`make check`) on exactly what lands and signs a landing proof
 that the release verifies. Landings on one machine take turns, one at a
-time, first come, first served (`scripts/turn.ts`): `make check` waits in
-the line, says how many are ahead, and starts by itself. Leave a landing
-that waits running; stopping it and starting again goes to the back of
-the line. CI verifies that proof and builds at once,
+time, first come, first served (`scripts/turn.ts`): `make land` waits in
+the line, says how many are ahead, and starts by itself. Its turn runs
+from its merge with main to its push, so no other landing moves main under
+its check. Leave a landing that waits running; stopping it and starting
+again goes to the back of the line. CI verifies that proof and builds at once,
 through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). The
 landing's check runs the tests the change reaches; GitHub runs every test
 (`.github/workflows/test.yml`, `make check PART=n/6`), in six parts at

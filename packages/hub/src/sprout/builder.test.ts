@@ -56,7 +56,7 @@ test("a builder whose item closed while its turn still ran is put away when the 
   const p = (await personPrincipal(db, h.key(ANA).userId))!;
   await startItem(h.t.ctx, p, ITEM.key, false, 'press-1');
   // Nothing crosses while the line is down, so the turn is under way for as long as the test needs.
-  line.drop();
+  await line.drop();
   await goPass(h.t.ctx, h.orgId);
   const settles = () => line.down.filter((d) => d.do === 'settle').length;
   const inView = async () => (await db.query<{ in_view: boolean }>("select h.in_view from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.works = 'start'")).map((r) => r.in_view);
