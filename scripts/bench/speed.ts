@@ -6,7 +6,7 @@
  * witness (witness.ts).
  *
  *   bun scripts/bench/speed.ts [--only today,inbox] [--seconds 40] [--people 200 | 1,10,200]
- *     [--tier 1x | 10m | 10x] [--shape <file>] [--json out.json] [--delay <ms>]
+ *     [--tier 1x | 10m | 10x] [--shape <file>] [--json out.json] [--delay <ms>] [--cores <n>] [--webs <n>]
  *   bun scripts/bench/speed.ts --trace --only board [--loads 5] [--item <key>]
  *   bun scripts/bench/speed.ts --browser [--only today,inbox] [--loads 5] [--wire <ms>]
  *
@@ -36,7 +36,10 @@
  * default, 10m enough times it for ten million events, and 10x ten times
  * it. Each tier keeps a hub of its own, so moving between tiers fills
  * none again, and every run starts from a fresh copy of its tier's kept
- * hub, so two runs read the same rows. A tier takes its hub's size twice
+ * hub, so two runs read the same rows. The kept hub's people are ready to
+ * work, so a run only measures: what each works on is found once, when
+ * the hub is built, on all of Docker's cores, and their Todays are opened
+ * once a day. A tier takes its hub's size twice
  * on Docker's disk, the kept hub and the run's copy (about 1.8 KB an
  * event, so some 40 GB for 10m), and a run stops before a fill or a copy
  * the disk has no room for. The hub runs from this
@@ -49,6 +52,18 @@
  * people and their agents (or each level `--people` names), prints each
  * against the bar, and prints last the one line a climb scores: the worst
  * p99, in ms.
+ *
+ * Past 200 people a run measures room, never the bar (VAN-0012, "Room
+ * above 200"): `--people 500`, `--people 1000`, or both at once. The shape
+ * counts far fewer people than that, and several sessions of one person
+ * wait on each other's saves as two people never do. So such a run has a
+ * kept hub of its own, the same shape held by a thousand people: the same
+ * items and documents, each person holding fewer. After each level of people
+ * at once the run says what it used and what ran out first (perf/room.ts),
+ * and whether the bench met a limit of its own. `--cores` gives the
+ * database more cores than the busiest hub's, and `--webs` the hub more
+ * web processes, to find the size a level needs; the bar is judged only
+ * at the deployed shape, which is what a run has with neither.
  *
  * The hub reaches its Postgres through a relay (relay.ts) that holds each
  * trip as long as a trip to the busiest hub's database takes past one
@@ -72,8 +87,9 @@ import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 import { minuteKey } from '../../packages/hub/src/worker/cron.ts';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
+import { hubTotal } from '../../packages/hub/src/db/shares.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
-import { CATCH_UP_MS, lags, type Lag } from '../../packages/hub/src/models/model.ts';
+import { CATCH_UP_MS, lags } from '../../packages/hub/src/models/model.ts';
 import { MODELS } from '../../packages/hub/src/models/models.ts';
 import { readMigrations } from '../../packages/hub/src/db/migrate.ts';
 import { ASKS_MARK, RULES_VERSION } from '../../packages/hub/src/tracking/ask-settle.ts';
@@ -84,11 +100,16 @@ import { DEPLOYED } from '../../packages/hub/src/web/surface-budgets.ts';
 import { FILL_POOL, fillScenario, settled } from '../../packages/hub/src/scenario/fill.ts';
 import { totals, type Shape } from '../../packages/hub/src/scenario/shape.ts';
 import { timePages } from './browser.ts';
-import { startHub, type BenchHub } from './hub-process.ts';
+import { inForeground, whenLeft } from './foreground.ts';
+import { CLIENT_LIMIT, startHub, type BenchHub } from './hub-process.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
 import { MODEL_FILE, type Model } from './perf/model.ts';
-import { runBench, STORE_MS, subjects } from './perf/run.ts';
+import { countFacts, dayNow, openDays, subjects, type Ready } from './perf/ready.ts';
+import { runBench, STORE_MS } from './perf/run.ts';
+import { copyStamp, setCopyStamp, stampOf } from './perf/stamp.ts';
+import { caughtUp, daysInTurn, desksToToday, desksWaiting, inMemory, lagging, readied, wantMissingDesks } from './perf/settle.ts';
 import { printTraces, traceSurfaces } from './perf/trace.ts';
+import { quiet, type Quiet } from './quiet.ts';
 import { delayFor, startRelayProcess, tripMs, type Relay } from './relay.ts';
 
 const args = process.argv.slice(2);
@@ -104,33 +125,42 @@ if (!TIERS.includes(TIER)) {
   console.error(`--tier is one of ${TIERS.join(', ')}, not ${TIER} (VAN-0016)`);
   process.exit(2);
 }
+/** The most people the bar is held at (VAN-0021), and the people a run past them has: past the bar a run measures room. */
+const BAR_PEOPLE = 200;
+const ROOM_PEOPLE = 1000;
+const LEVELS = opt('people', String(BAR_PEOPLE)).split(',').map(Number);
+const MOST = Math.max(...LEVELS);
+/** The people a run past the bar has a hub for; none at the bar, where the shape's own people work. */
+const ROOM = MOST > BAR_PEOPLE ? Math.max(ROOM_PEOPLE, MOST) : undefined;
+/** The database's cores and the hub's web processes: the busiest hub's, unless the run asks for others. */
+const CORES = Number(opt('cores', String(DEPLOYED.dbCores)));
+const WEBS = Number(opt('webs', String(DEPLOYED.webs)));
 /** The Postgres the hub is tested on (.github/workflows/test.yml), as a container and a volume of this name. */
 const IMAGE = 'postgres:17';
 const CONTAINER = 'vantage-speed-pg';
 /** The hub a run loads, and the tier's kept copy it is made from again each run: rows, files, and what it was built from. */
 const RUN = 'vantage_speed';
 const FILES = join(DIR, 'files');
-const KEPT = `vantage_speed_kept_${TIER}`;
-const FILES_KEPT = join(DIR, `files-kept-${TIER}`);
-const BUILT = join(DIR, `built-${TIER}.json`);
-/** The stamp of the kept hub the run's copy was made from, while that copy is untouched. */
-const FRESH = join(DIR, `fresh-${TIER}.json`);
+const NAME = ROOM ? `${TIER}_${ROOM}` : TIER;
+const KEPT = `vantage_speed_kept_${NAME}`;
+const FILES_KEPT = join(DIR, `files-kept-${NAME}`);
+const BUILT = join(DIR, `built-${NAME}.json`);
 /** The deployed shape (deploy/helm/vantage/values.yaml): two web processes and a worker, each with its share of the database's connections (db/shares.ts), on a database of the busiest hub's cores. */
-const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_CORES: String(DEPLOYED.dbCores), DB_PROCESSES: `web=${DEPLOYED.webs},worker=1` };
+const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_CORES: String(CORES), DB_PROCESSES: `web=${WEBS},worker=1` };
 /** Building and ripening the kept hub is not measured: the hub sizes its pools for this machine's cores, so setup runs as fast as it can. */
-const SETUP = { ...ENV, DB_CORES: String(Math.max(DEPLOYED.dbCores, cpus().length)) };
+const SETUP = { ...ENV, DB_CORES: String(Math.max(CORES, cpus().length)), DB_PROCESSES: `web=${DEPLOYED.webs},worker=1` };
 /** The estate's own shape, when the counts reader wrote one; else the made-up one beside the bench. */
 const ESTATE_SHAPE = join(homedir(), '.config', 'vantage', 'speed-shape.json');
 /** The lead the fill makes, who switches the stand-in on. */
 const LEAD = 'person-1@example.com';
 const OUTSIDE_TOKEN = 'bench-outside-stand-in';
-/** Half seconds a run waits for its hub's read models before it stops and says which is behind. */
-const CAUGHT_UP_TRIES = 240;
 
 interface Kept {
   /** What the kept hub was built from: the shape's own text. */
   readonly key: string;
   readonly manifest: Manifest;
+  /** Its people ready to work, the code that readied them, and the day their Todays were opened. */
+  readonly ready?: { readonly by: string; readonly day: string; readonly people: readonly Ready[] };
 }
 
 const freePort = async (): Promise<number> => {
@@ -145,10 +175,12 @@ const freePort = async (): Promise<number> => {
 let container: string | undefined;
 let standIn: Subprocess | undefined;
 let relay: Relay | undefined;
+let still: Quiet | undefined;
 let hubs: BenchHub[] = [];
 const stopAll = async (): Promise<void> => {
   for (const h of hubs) h.kill();
   relay?.stop();
+  still?.end();
   standIn?.kill('SIGTERM');
   await standIn?.exited;
   if (container) spawnSync('docker', ['stop', container]);
@@ -156,16 +188,18 @@ const stopAll = async (): Promise<void> => {
 
 /**
  * Starts this bench's own Postgres on a free port; its rows live in a volume of their own, kept between runs.
- * It is held to the busiest hub's database cores. JIT is off, as on that server, so a plan takes the time here
- * that it takes there, and it keeps pg_stat_statements as that server does.
+ * It has all of Docker's cores while the kept hub is made ready, and is held
+ * to the run's (`holdTo`) before anything is timed. JIT is off, as on that
+ * server, so a plan takes the time here that it takes there, and it keeps
+ * pg_stat_statements as that server does.
  */
 async function postgres(): Promise<string> {
   mkdirSync(DIR, { recursive: true });
   const port = await freePort();
-  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '--cpus', String(DEPLOYED.dbCores), '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB', '-c', 'jit=off', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=top'], { encoding: 'utf8' });
+  const all = Number(spawnSync('docker', ['info', '--format', '{{.NCPU}}'], { encoding: 'utf8' }).stdout);
+  if (all && all < CORES) throw new Error(`Docker has ${all} cores and this run's database ${CORES}; give Docker at least ${CORES}`);
+  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '--cpus', String(all || CORES), '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB', '-c', 'jit=off', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=top'], { encoding: 'utf8' });
   if (run.status !== 0) {
-    const cores = /only ([\d.]+) CPUs available/.exec(run.stderr)?.[1];
-    if (cores) throw new Error(`Docker has ${Number(cores)} cores and the busiest hub's database ${DEPLOYED.dbCores}; give Docker at least ${DEPLOYED.dbCores}`);
     throw new Error(/already in use/.test(run.stderr) ? 'another speed run is working on this machine; wait for it to end' : `Postgres did not start; is Docker running?\n${run.stderr || run.error}`);
   }
   container = run.stdout.trim();
@@ -178,6 +212,12 @@ async function postgres(): Promise<string> {
     if (i === 150) throw new Error(`Postgres did not answer; see docker logs ${CONTAINER}`);
     await Bun.sleep(200);
   }
+}
+
+/** Holds the database to this many cores from here on. */
+function holdTo(cores: number): void {
+  const held = spawnSync('docker', ['update', '--cpus', String(cores), container!], { encoding: 'utf8' });
+  if (held.status !== 0) throw new Error(`the database could not be held to ${cores} cores: ${held.stderr}`);
 }
 
 /** About what one event of a filled hub takes on disk, with its share of the items, indexes, and read models: twelve million events filled about 20 GB. Each copy checks its exact size again. */
@@ -250,11 +290,13 @@ interface Ripeness {
   readonly asks: number;
   /** Facts marks left to work out. */
   readonly waiting: number;
+  /** People whose Desk is still to build: a kept Desk is built again each day, and a run on a new day would time that. */
+  readonly desks: number;
   /** The end of the feed. */
   readonly bound: number;
 }
 
-const ripe = (r: Ripeness): boolean => r.migrations === 0 && r.built && r.behind === 0 && r.asks === 0 && r.waiting === 0;
+const ripe = (r: Ripeness): boolean => r.migrations === 0 && r.built && r.behind === 0 && r.asks === 0 && r.waiting === 0 && r.desks === 0;
 
 async function ripeness(db: Db): Promise<Ripeness> {
   const ran = new Set((await db.query<{ name: string }>('select name from schema_migrations')).map((r) => r.name));
@@ -268,6 +310,7 @@ async function ripeness(db: Db): Promise<Ripeness> {
     behind: built ? (await lags(db, MODELS)).reduce((sum, l) => sum + l.behind, 0) : 0,
     asks: asks?.version === RULES_VERSION ? Math.max(0, bound - asks.position) : bound,
     waiting: built ? (await factsWaiting(db)).marks : 0,
+    desks: await desksWaiting(db),
     bound,
   };
 }
@@ -280,7 +323,8 @@ async function ripeness(db: Db): Promise<Ripeness> {
  * tells a few hundred people, and leaves the read models that much to fold
  * again, and the run's copy would settle the rest while it measures. A run
  * copies the kept hub, so no run measures a model's first build or a
- * follower's catch-up. A kept hub already there costs one look and no
+ * follower's catch-up. Everyone's Desk is kept too, as on a hub people
+ * work from each day. A kept hub already there costs one look and no
  * start: the run's own hub runs what a release adds after its migrations,
  * and waits for what that moves. Else it starts the hub and waits; the
  * question pass's bookmark moves once what it read is settled, and its own
@@ -290,7 +334,7 @@ async function ripeness(db: Db): Promise<Ripeness> {
 async function ripen(server: string): Promise<void> {
   const kept = Object.assign(new URL(server), { pathname: `/${KEPT}` }).toString();
   const first = connectPostgres(kept, silentLogger, { max: 1 });
-  const now = await ripeness(first).finally(() => first.close());
+  const now = await desksToToday(first).then(() => ripeness(first)).finally(() => first.close());
   if (ripe(now)) return;
   await clockNow(server, KEPT);
   const hub = await startHub(server, SETUP, undefined, { webs: 2, database: KEPT, files: FILES_KEPT });
@@ -298,11 +342,16 @@ async function ripen(server: string): Promise<void> {
   const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
   try {
     let still: number | undefined;
+    let asked = false;
     for (let n = 0; ; n++) {
       const r = await ripeness(db);
+      if (r.built && r.behind === 0 && !asked) {
+        await wantMissingDesks(db);
+        asked = true;
+      }
       if (ripe(r) && still === r.bound) return;
       still = ripe(r) ? r.bound : undefined;
-      if (!ripe(r) && n % 30 === 0) log(r.built ? `kept: read models ${r.behind} positions behind, the question pass ${r.asks}, ${r.waiting} facts marks waiting` : 'kept: building the read models this code keeps');
+      if (!ripe(r) && n % 30 === 0) log(r.built ? `kept: read models ${r.behind} positions behind, the question pass ${r.asks}, ${r.waiting} facts marks and ${r.desks} Desks waiting` : 'kept: building the read models this code keeps');
       await Bun.sleep(1_000);
     }
   } finally {
@@ -312,20 +361,46 @@ async function ripen(server: string): Promise<void> {
 }
 
 /**
- * What the kept hub is, as one line: what it was built from, the
- * migrations it ran, and where each follower of the feed stands at its
- * version. A start of the hub on it, a model built again, or a new fill
- * moves it.
+ * Readies the kept hub's people, once, so each run's copy holds them ready
+ * and a run only measures. On a later day it opens their Todays again and
+ * nothing more. A hub with fewer made-up people than its largest level has
+ * each of them work in several sessions at once.
  */
-async function stampOf(server: string, key: string): Promise<string> {
-  const db = connectPostgres(Object.assign(new URL(server), { pathname: `/${KEPT}` }).toString(), silentLogger, { max: 1 });
+async function readyKept(server: string, kept: Kept, outside: string): Promise<Kept> {
+  const day = dayNow();
+  const by = createHash('sha256').update(readFileSync(join(import.meta.dir, 'perf', 'ready.ts'))).digest('hex');
+  const was = kept.ready?.by === by ? kept.ready : undefined;
+  if (was?.day === day) return kept;
+  const started = performance.now();
+  await clockNow(server, KEPT);
+  const hub = await startHub(server, { ...SETUP, ...outsideEnv(outside) }, undefined, { webs: 2, database: KEPT, files: FILES_KEPT });
+  hubs.push(hub);
+  const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
+  const { people: all } = kept.manifest;
+  const count = ROOM ?? BAR_PEOPLE;
+  let people = was?.people;
   try {
-    const [row] = await db.query<{ s: string }>("select (select count(*) from schema_migrations) || ':' || coalesce((select string_agg(name || '@' || version || '@' || position, ',' order by name) from feed_bookmarks), '') as s");
-    return `${key}:${row!.s}`;
+    await reachOutside(db, outside);
+    log(`kept: ${was ? "opening each person's Today for the day" : `readying ${count} people, once`}`);
+    if (people) await openDays(hub, all, day);
+    else people = await subjects(hub, kept.manifest, Array.from({ length: count }, (_, i) => all[i % all.length]!));
+    await countFacts(db);
+    await readied(hub.databaseUrl, log);
   } finally {
     await db.close();
+    await hub.stop();
   }
+  // A server's own housekeeping keeps what it knows of its tables fresh; a copy made before that ran plans its statements on old counts.
+  const own = connectPostgres(Object.assign(new URL(server), { pathname: `/${KEPT}` }).toString(), silentLogger, { max: 1 });
+  await own.exec('vacuum (analyze)').finally(() => own.close());
+  const now: Kept = { ...kept, ready: { by, day, people } };
+  writeFileSync(BUILT, JSON.stringify(now, null, 1));
+  log(`kept: ready in ${Math.round((performance.now() - started) / 1000)} s`);
+  return now;
 }
+
+/** Where a hub finds the stand-in: its runtime's events and gate. */
+const outsideEnv = (outside: string): Record<string, string> => ({ OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) });
 
 /**
  * Makes the next run's copy once this run's hub stopped, after its results
@@ -337,7 +412,7 @@ async function stampOf(server: string, key: string): Promise<string> {
 async function ahead(server: string, stamp: string): Promise<void> {
   const started = performance.now();
   await fresh(server);
-  writeFileSync(FRESH, stamp);
+  await setCopyStamp(server, RUN, stamp);
   log(`fresh: the next run's copy of the kept hub made in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 }
 
@@ -348,6 +423,8 @@ async function ahead(server: string, stamp: string): Promise<void> {
  * rows.
  */
 async function fresh(server: string): Promise<void> {
+  // An older checkout keeps its stamp in a file, and would take this copy for its own.
+  for (const tier of TIERS) rmSync(join(DIR, `fresh-${tier}.json`), { force: true });
   const files = Bun.spawn(['rsync', '-a', '--delete', `${FILES_KEPT}/`, `${FILES}/`], { stdout: 'ignore', stderr: 'pipe' });
   const admin = connectPostgres(server, silentLogger, { max: 1 });
   await admin.exec(`drop database if exists ${RUN} with (force)`);
@@ -393,56 +470,41 @@ async function reachOutside(db: Db, outside: string): Promise<void> {
   }
 }
 
-/** The read models that have not folded the whole feed, how far each is behind, and for how many seconds. */
-async function lagging(url: string): Promise<Lag[]> {
-  const db = connectPostgres(url, silentLogger, { max: 1 });
-  try {
-    return (await lags(db, MODELS)).filter((l) => l.behind > 0);
-  } finally {
-    await db.close();
-  }
-}
-
-/** A person who just saved waits for the read models to reach their save, up to CATCH_UP_MS a page, so a run that starts with one behind times that wait and not the page. */
-async function caughtUp(url: string): Promise<void> {
-  for (let i = 0; ; i++) {
-    const behind = await lagging(url);
-    if (!behind.length) return;
-    if (i === CAUGHT_UP_TRIES) throw new Error(`the run's hub never caught up: ${behind.map((l) => `${l.model} ${l.behind} positions behind`).join(', ')}`);
-    await Bun.sleep(500);
-  }
-}
-
 async function main(): Promise<number> {
   const model = JSON.parse(readFileSync(MODEL_FILE, 'utf8')) as Model;
-  const levels = opt('people', '200').split(',').map(Number);
+  const levels = LEVELS;
   const shapeFile = args.includes('--shape') ? opt('shape', '') : existsSync(ESTATE_SHAPE) ? ESTATE_SHAPE : join(import.meta.dir, 'perf', 'shape.json');
-  const shapeText = readFileSync(shapeFile, 'utf8');
-  const shape = JSON.parse(shapeText) as Shape;
+  const counted = JSON.parse(readFileSync(shapeFile, 'utf8')) as Shape;
+  const shape: Shape = ROOM ? { ...counted, people: Math.max(counted.people, ROOM) } : counted;
+  const shapeText = ROOM ? JSON.stringify(shape) : readFileSync(shapeFile, 'utf8');
   const scale = scaleOf(shape, TIER);
-  log(`shape: ${shapeFile}, counted ${shape.counted}, tier ${TIER}, at ${scale} times`);
+  log(`shape: ${shapeFile}, counted ${shape.counted}, tier ${TIER}, at ${scale} times${ROOM ? `, held by ${shape.people} people` : ''}; the database has ${CORES} cores and the hub ${WEBS} web processes`);
   const key = createHash('sha256').update(`${scale}\n${shapeText}`).digest('hex');
+  still = await quiet(log);
   const server = await postgres();
   const was = existsSync(BUILT) ? (JSON.parse(readFileSync(BUILT, 'utf8')) as Kept) : undefined;
-  const kept = was?.key === key && existsSync(FILES_KEPT) && (await holds(server, KEPT)) ? was : await build(server, shape, key, scale);
-  await ripen(server);
-  const stamp = await stampOf(server, kept.key);
-  const ready = existsSync(FRESH) && readFileSync(FRESH, 'utf8') === stamp && (await holds(server, RUN));
-  rmSync(FRESH, { force: true });
-  if (!ready) await fresh(server);
-  await clockNow(server, RUN);
-
+  const found = was?.key === key && existsSync(FILES_KEPT) && (await holds(server, KEPT)) ? was : await build(server, shape, key, scale);
   const outsidePort = await freePort();
   const outside = `http://127.0.0.1:${outsidePort}`;
   standIn = Bun.spawn([process.execPath, join(import.meta.dir, 'outside.ts'), '--port', String(outsidePort)], { env: { ...process.env, OUTSIDE_TOKEN }, stdout: 'ignore', stderr: 'ignore' });
+  await ripen(server);
+  const kept = await readyKept(server, found, outside);
+  const stamp = await stampOf(server, KEPT, kept.key);
+  if ((await copyStamp(server, RUN)) === stamp) await setCopyStamp(server, RUN, null);
+  else await fresh(server);
+  await clockNow(server, RUN);
+  const straight = Object.assign(new URL(server), { pathname: `/${RUN}` }).toString();
+  const copy = connectPostgres(straight, silentLogger, { max: 1 });
+  await daysInTurn(copy).then(() => inMemory(copy)).finally(() => copy.close());
+  log("fresh: the run's copy is in memory");
+  holdTo(CORES);
   const asked = args.includes('--delay') ? Number(opt('delay', '0')) : undefined;
   const d = asked === undefined ? await delayFor(server) : { delayMs: asked, directMs: await tripMs(server), busiestMs: NaN };
   relay = await startRelayProcess(server, d.delayMs);
   log(`relay: ${d.delayMs} ms added to each trip; a trivial statement takes ${(await tripMs(relay.url)).toFixed(2)} ms through it, ${d.directMs.toFixed(2)} ms straight${Number.isNaN(d.busiestMs) ? '' : `, ${d.busiestMs} ms on the busiest hub`}`);
   const tracing = args.includes('--trace');
-  const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), OUTSIDE_TOKEN, LOAD_STORE_MS: String(STORE_MS), JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }), CATALOG_PUSH: JSON.stringify({ url: `${outside}/catalog`, token: 'env:OUTSIDE_TOKEN' }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
+  const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), ...outsideEnv(outside), LOAD_STORE_MS: String(STORE_MS), CATALOG_PUSH: JSON.stringify({ url: `${outside}/catalog`, token: 'env:OUTSIDE_TOKEN' }) }, undefined, { webs: WEBS, database: RUN, files: FILES, straight: server });
   hubs.push(hub);
-  const straight = Object.assign(new URL(server), { pathname: `/${RUN}` }).toString();
   try {
     const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
     await reachOutside(db, outside).finally(() => db.close());
@@ -463,15 +525,27 @@ async function main(): Promise<number> {
       console.log(JSON.stringify({ value: Math.max(...pages.map((p) => p.p95)), over: pages.filter((p) => p.p95 > p.budget.p99 || p.error).length }));
       return 0;
     }
-    const result = await runBench(hub, server, kept.manifest, {
+    const result = await Promise.race([hub.fell, runBench(hub, server, kept.manifest, {
       levels,
       seconds: Number(opt('seconds', '40')),
       only: args.includes('--only') ? opt('only', '').split(',') : undefined,
       statements: false,
       redrawsPerMinute: 1,
       background: levels.length > 1,
+      people: kept.ready!.people,
+      readied: () => readied(straight, log),
+      watched: {
+        container: container!,
+        dbCores: CORES,
+        straight,
+        relayed: hub.databaseUrl,
+        delayMs: d.delayMs,
+        connections: hubTotal(CORES, { web: WEBS, worker: 1 }),
+        hub: hub.pids,
+        bench: { 'the bench': process.pid, ...(relay.pid === undefined ? {} : { 'its relay': relay.pid }), 'its stand-in': standIn.pid },
+      },
       log,
-    });
+    })]);
     // What the stand-in served: each Timeline's calls to mail and calendar, the waits it drew, and the catalog push's calls.
     const seen = (await (await fetch(`${outside}/stats`)).json()) as { sessions: number; callsPerSession: { p50: number; p95: number; max: number }; waits: { n: number; p50: number; p95: number; p99: number; max: number }; catalog: number };
     log(`the stand-in: ${seen.sessions} Timeline reads at ${seen.callsPerSession.p50} calls each (p95 ${seen.callsPerSession.p95}), waits p50/p95/p99 ${seen.waits.p50}/${seen.waits.p95}/${seen.waits.p99} ms, ${seen.catalog} catalog push calls`);
@@ -488,19 +562,27 @@ async function main(): Promise<number> {
     // A worker folds the feed a few times a second, so one a moment behind is keeping up; past the longest a page waits, it is not.
     const behind = (await lagging(straight).catch(() => [])).filter((l) => l.seconds * 1000 > CATCH_UP_MS);
     log(behind.length ? `read models behind at the end: ${behind.map((l) => `${l.model} ${Math.round(l.seconds)} s`).join(', ')}; a page read after a save waited up to ${CATCH_UP_MS / 1000} s for them, so these times are not the pages' own` : 'read models: every one kept up to the end');
-    await hub.stop();
+    // The run's rows are thrown away, so nothing waits for its hub to put its work down.
+    hub.kill();
     await ahead(server, stamp).catch((err: Error) => log(`fresh: the next run's copy was not made, so it makes its own: ${err.message}`));
   }
 }
 
+/** Requests the bench holds open at once at most: each person's own, their agent's, and their chat's stream, with room to spare. */
+const OPEN_AT_ONCE = 20_000;
+// Bun reads its client's limit once, as a process starts, so a run started without one starts itself again with it: at the default of 256 the open chats of 500 people take every place, and no load is ever sent.
+if (process.env[CLIENT_LIMIT] === undefined) process.exit(await inForeground([process.execPath, import.meta.path, ...args], { [CLIENT_LIMIT]: String(OPEN_AT_ONCE) }));
+
 // A run stopped from outside stops what it started too, so the next run finds the machine free.
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void stopAll().finally(() => process.exit(130)));
+const stopped = (): void => void stopAll().finally(() => process.exit(130));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, stopped);
+whenLeft(stopped);
 
 let code = 1;
 try {
   code = await main();
 } catch (err) {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err instanceof Error ? err.stack : err);
 } finally {
   await stopAll();
 }

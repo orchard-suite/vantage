@@ -138,6 +138,7 @@ export const TODAY_CSS = `
 .td-gp{font:400 var(--fs-l)/1 var(--display);color:var(--ink2);text-align:right;font-variant-numeric:lining-nums}
 .td-goals li.behind .td-gp{color:var(--warn-ink)}
 .td-behind{grid-column:1;font:var(--w-medium) var(--fs-xs)/1 var(--font);color:var(--warn-ink)}
+.dl-approve{--k:var(--lane-approve)}.dl-answer{--k:var(--lane-answer)}.dl-decide{--k:var(--lane-decide)}.dl-do{--k:var(--lane-do)}
 .ak-dia{flex:none;width:9px;height:9px;transform:rotate(45deg);border-radius:var(--r-2xs);background:var(--k)}
 .wg-asks{display:flex;flex-direction:column;gap:10px}
 .ak-next{padding:18px 20px;border-radius:var(--r-xl);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2),var(--shadow2)}
