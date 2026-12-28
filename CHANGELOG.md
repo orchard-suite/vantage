@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.9.2](https://github.com/orchard-suite/vantage/compare/v11.9.1...v11.9.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** read an item's plan with its row ([c4f3aa3](https://github.com/orchard-suite/vantage/commit/c4f3aa35768c219da4aec954d5b0dc6468d7b051))
+
 ## [11.9.1](https://github.com/orchard-suite/vantage/compare/v11.9.0...v11.9.1) (2026-12-28)
 
 ### Bug Fixes
