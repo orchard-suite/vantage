@@ -10,7 +10,7 @@
  * In any other conversation an answer keeps the cards of what it names
  * that waits on the person, under the newest answer that names it.
  */
-import { moveId } from '../../../../hub/src/sprout/asked-shape.ts';
+import { isMove, moveId } from '../../../../hub/src/sprout/asked-shape.ts';
 import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
 import type { NewsLine } from '../../../../hub/src/tracking/wake-words.ts';
 import type { Conversation, Turn } from '../state/conversation.ts';
@@ -90,9 +90,6 @@ const took = (ms: number): string => formatDuration(ms).replace(/^([\d.]+)(m?s)$
 
 /** What the agent answers when its line and its card already say it all. */
 const NOTHING = /^nothing to add\.?$/i;
-
-/** Whether it is a move of the person's with no question on it: it has no card, so nothing of it waits over the box. */
-const isMove = (q: AskedQuestion): boolean => q.id.startsWith('move:');
 
 /** Where each question stands in the talk. */
 export interface Standing {

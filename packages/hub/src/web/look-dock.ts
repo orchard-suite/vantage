@@ -22,6 +22,9 @@ export const DOCK_CSS = `
 .sdock-title b{color:var(--ink);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sdock-title:hover{background:var(--hover)}
 .sdock-acts{margin-left:auto;display:flex;gap:2px;flex:none}
+.sdock-acts .chief{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:28px;padding:0 6px;color:var(--leaf)}
+.chief-n{min-width:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--warn-fill);color:light-dark(var(--ink),var(--bg));font-size:var(--fs-s);font-weight:var(--w-strong);line-height:16px;text-align:center}
+.chief-new{position:absolute;top:calc(50% - 10px);left:calc(50% + 4px);width:8px;height:8px;border:1.5px solid var(--panel);border-radius:var(--r-pill);background:var(--leaf)}
 .sdock-chat{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .sdock .chat-lane{padding-inline:.75rem}
 ::highlight(sprout-mark){background:var(--accent-soft);color:var(--ink)}
@@ -57,7 +60,8 @@ body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:var(--rai
 @media (max-width:640px){
 .shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:minmax(0,1fr)}
 .sdock{left:0;right:0;width:auto;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));height:min(78dvh,calc(100dvh - 120px));border-left:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0;--dock-inset:0px}
-.sdock-head .ib{width:44px;height:44px}
+.sdock-head .ib{width:40px;height:44px}
+.sdock-head .chief{width:auto;min-width:40px}
 }
 .spane{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--panel)}
 .spane .sdock{position:static;inset:auto;flex:1;width:auto;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}

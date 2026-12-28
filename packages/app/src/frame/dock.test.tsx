@@ -2,8 +2,10 @@ import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { drawIn } from '../testing/frame.tsx';
-import { wire, withWire } from '../testing/wire.ts';
+import { settle, wire, withWire } from '../testing/wire.ts';
+import { dayOf } from '../../../hub/src/day.ts';
 import { DockStore, NEW_CHAT, dock as shared } from './dock-store.ts';
+import { composerDrafts } from '../chat/composer/draft-store.ts';
 import { SproutButton, SproutDock } from './dock.tsx';
 import { atSprout } from './rail.tsx';
 import { here, navigate, useHere } from '../lib/router.ts';
@@ -43,6 +45,20 @@ describe("Sprout's dock", () => {
     wire(hubAnswers);
     const c = drawIn(<SproutDock configured page={undefined} from={store} />).container;
     expect(c.querySelector('.sdock')).toBeNull();
+  });
+  test("words for the chief of staff land in its draft, never in the open chat's", async () => {
+    const { store } = kept();
+    const chat = { model: 'harbor-large', host: 'sandbox', state: 'done', seq: 1, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z' };
+    const conversations = [{ ...chat, id: 'chief', title: 'Chief of staff', day: dayOf() }, { ...chat, id: 'c1', title: 'Cache the prices' }];
+    wire((url) => (url.endsWith('/news') ? { lines: [] } : url.includes('/models') ? hubAnswers(url) : { configured: true, conversations }));
+    drawIn(<SproutDock configured page={undefined} from={store} />);
+    act(() => store.open('c1'));
+    await settle();
+    act(() => store.handOver('What waits on me?', null));
+    await settle();
+    expect(store.get().conversation).toBeNull();
+    expect(composerDrafts.read('chief').prompt).toBe('What waits on me? ');
+    expect(composerDrafts.read('c1').prompt).toBe('');
   });
   test('a double-click on its button always ends full screen, or hidden from full screen, on the same conversation', () => {
     const { store } = kept();

@@ -79,13 +79,14 @@ export class DockStore {
   /**
    * Hands words to Sprout from the page (VAN-5042 point 7): a mention, a
    * sentence, a notice. They go into the draft of the conversation the dock
-   * shows, and the dock opens on it; nothing makes a conversation of its own.
+   * shows, or of the one `to` names, and the dock opens on it; nothing
+   * makes a conversation of its own.
    */
-  handOver(words: string): void {
+  handOver(words: string, to: string | null = this.state.conversation): void {
     if (!words.trim()) return;
     this.handed = [...this.handed, words.trim()];
-    if (this.state.open) for (const fn of this.heard) fn();
-    else this.open();
+    if (this.state.open && to === this.state.conversation) for (const fn of this.heard) fn();
+    else this.open(to);
   }
   /**
    * Opens the dock on the conversation a door outside the hub names, which

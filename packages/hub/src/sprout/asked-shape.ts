@@ -24,5 +24,8 @@ export interface AskedQuestion {
   readonly mine?: true;
 }
 
+/** Whether it is a move of the person's with no question on it. */
+export const isMove = (q: Pick<AskedQuestion, 'id'>): boolean => q.id.startsWith('move:');
+
 /** What a move of the person's is known by: the wake that named it, and its item. */
 export const moveId = (place: string, key: string): string => `move:${place}:${key}`;
