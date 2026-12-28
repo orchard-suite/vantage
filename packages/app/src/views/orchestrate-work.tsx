@@ -5,7 +5,7 @@
  * beside the work that answers them. Sorted by the lineup, a row is
  * dragged to its place in it.
  */
-import { Fragment, useState, type DragEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { FIRST_ROWS } from '../../../hub/src/web/orchestrate-rest.ts';
 import { send } from '../lib/api.ts';
@@ -14,7 +14,7 @@ import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_B
 import { Drop, Line, Tick, useOz } from './orchestrate-kit.tsx';
 import { Filters, Views } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
-import { picks, usePicks } from './orchestrate-visit.ts';
+import { picks, usePicks, useViewChange, viewChange } from './orchestrate-visit.ts';
 
 /** Rows drawn before the reader asks for the rest. */
 const FIRST = FIRST_ROWS;
@@ -79,6 +79,13 @@ export function WorkTab() {
   const on = usePicks();
   const [all, setAll] = useState(false);
   const [last, setLast] = useState<string | undefined>(undefined);
+  // A narrow page keeps the views in a menu, so the form of the view to change opens there.
+  const [viewing, setViewing] = useState(false);
+  const menu = useRef<HTMLSpanElement>(null);
+  const change = useViewChange();
+  useEffect(() => {
+    if (change && menu.current?.offsetParent) setViewing(true);
+  }, [change]);
   const [spot, setSpot] = useState<{ readonly key: string; readonly side: 'before' | 'after' } | null>(null);
   const asked = asksOnly(v.rows);
   const cols = columnsOf(p.cols, asked);
@@ -147,8 +154,8 @@ export function WorkTab() {
       </aside>
       <div className="oz-work wkb">
         <div className="fbar">
-          <span className="mb">
-            <Drop label="Views" className="btn s">
+          <span className="mb" ref={menu}>
+            <Drop label="Views" className="btn s" open={viewing} onOpen={(o) => (setViewing(o), o || viewChange.open(undefined))}>
               {(close) => (
                 <div className="oz-views">
                   <Views close={close} />

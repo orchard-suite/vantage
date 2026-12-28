@@ -37,6 +37,34 @@ export const APART: readonly ShippedView[] = [
 ];
 export const viewNamed = (id: string | undefined): ShippedView | undefined => [...VIEWS, ...APART].find((v) => v.id === id);
 
+/** The orders a person picks for a view, as a query's sort, and what each reads as. */
+export const VIEW_ORDERS: readonly { readonly sort: string; readonly word: string }[] = [
+  { sort: '-created', word: 'oldest first' },
+  { sort: 'created', word: 'newest first' },
+  { sort: 'updated', word: 'last changed first' },
+  { sort: 'age', word: 'longest where it stands first' },
+];
+
+/** The most a view puts in a plan at one press. */
+export const MOST_PLANNED = 60;
+
+/** The order and the size of a view's batch, read from its query. */
+export function orderIn(query: string): { readonly sort?: string; readonly word?: string; readonly limit?: number } {
+  const q = readQuery(query);
+  if (!q) return {};
+  const sort = q.sort ? `${q.sort.desc ? '-' : ''}${q.sort.by}` : undefined;
+  const word = VIEW_ORDERS.find((o) => o.sort === sort)?.word ?? (sort ? `by ${sort.replace('-', '')}${q.sort!.desc ? ', turned round' : ''}` : undefined);
+  return { ...(sort ? { sort } : {}), ...(word ? { word } : {}), ...(q.limit === undefined ? {} : { limit: q.limit }) };
+}
+
+/** A query with its order and its limit set, or taken off. */
+export function withOrder(query: string, sort: string | undefined, limit: number | undefined): string {
+  const q = readQuery(query);
+  if (!q) return query;
+  const { sort: _sort, limit: _limit, ...rest } = q;
+  return [queryText(rest), ...(sort ? [`sort: ${sort}`] : []), ...(limit ? [`limit: ${limit}`] : [])].filter(Boolean).join(' ');
+}
+
 /** What the page is narrowed by: the view in force, if a rule of its own is on, and the query. */
 export interface Narrowed {
   readonly view?: string;

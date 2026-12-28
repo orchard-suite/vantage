@@ -8,11 +8,13 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { maybe } from '../db/db.ts';
 import { userWho, type Who } from '../auth/address.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { findItem, reachOf, visibleWhere, type Found } from '../tracking/access.ts';
 import { frontierOf, type WaitOn } from '../tracking/frontier.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
+import { lockedWhile, lockOf } from '../tracking/lock.ts';
 import { people } from '../tracking/item-turn.ts';
 import { starterNames } from '../tracking/started.ts';
 import { fitOf, hoursText, needsOf, type FitItem } from '../tracking/plan-fit.ts';
@@ -22,6 +24,7 @@ import { ownSaved } from '../tracking/saved-query.ts';
 import { calendarDay, dayOf, nearDay, whenText } from '../day.ts';
 import { viewNamed } from './orchestrate-filter.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
+import { HIGH_QUERY, highName, viewOf } from './orchestrate-page-model.ts';
 import { checkedWords } from './orchestrate-plans.ts';
 import { planRefresh, type PlanRefresh } from './plan-refresh.ts';
 import { itemUrl } from './work-views.ts';
@@ -76,8 +79,10 @@ export interface PlanPageModel {
   readonly cadence?: string;
   readonly goal?: string;
   readonly from?: PlanSource;
-  /** When its work was last read against what is true, in words, and how much of it shipped since. */
-  readonly checked?: { readonly says: string; readonly shipped: number };
+  /** When its work was last read against what is true, in words, and how much of it shipped or joined since. */
+  readonly checked?: { readonly says: string; readonly shipped: number; readonly joined: number };
+  /** An agent of the hub's holds it (tracking/lock.ts): why, in one sentence. Nothing in it changes or starts until that ends. */
+  readonly locked?: string;
   /** The open work: how much can start, how much waits on other work in it, and how much on work outside it. */
   readonly open: { readonly now: number; readonly waits: number; readonly outside: number };
   /** Minutes of agent time the open work takes, and how many items of it nobody measured. */
@@ -189,6 +194,11 @@ async function sourceOf(ctx: AppContext, p: Principal, from: string | undefined)
   const [, kind, what] = /^(view|epic|query):([\s\S]+)$/.exec(from ?? '') ?? [];
   if (!what) return undefined;
   if (kind === 'view') {
+    const { high } = viewOf(what) ?? {};
+    if (high !== undefined) {
+      const lane = await maybe<{ name: string }>(ctx.dbRead, 'select name from scopes where org_id = $1 and id = $2', [p.orgId, high]);
+      return { kind, ...(lane ? { name: highName(lane.name) } : {}), href: `${WORK_LIST}&program=${encodeURIComponent(high)}&query=${encodeURIComponent(HIGH_QUERY)}` };
+    }
     const name = viewNamed(what)?.name ?? (await ownSaved(ctx, p)).find((q) => q.slug === what)?.name;
     return { kind, ...(name ? { name } : {}), href: `${WORK_LIST}&view=${encodeURIComponent(what)}` };
   }
@@ -200,15 +210,19 @@ async function sourceOf(ctx: AppContext, p: Principal, from: string | undefined)
   return { kind: 'query', href: `${WORK_LIST}&query=${encodeURIComponent(what)}` };
 }
 
-/** When a plan's work was last read against what is true, and how much of it shipped since that day. */
+/** When a plan's work was last read against what is true, and how much of it shipped, or joined it, since. */
 async function checkedOn(ctx: AppContext, planId: string, day: string | undefined, today: string): Promise<PlanPageModel['checked']> {
   if (!day) return undefined;
-  const [r] = await ctx.dbRead.query<{ at: Date | null; shipped: number }>(
-    `select (select max(e.at) from item_events e where e.item_id = $1 and e.type = 'changed' and e.data -> 'labels' ? 'checked') as at,
-            (select count(*)::int from items x where x.plan_id = $1 and x.class = 'done' and x.state_since > coalesce((select max(e.at) from item_events e where e.item_id = $1 and e.type = 'changed' and e.data -> 'labels' ? 'checked'), $2::date)) as shipped`,
+  const [r] = await ctx.dbRead.query<{ at: Date | null; shipped: number; joined: number }>(
+    `with read as (select max(e.at) as at from item_events e where e.item_id = $1 and e.type = 'changed' and e.data -> 'labels' ? 'checked')
+     select read.at,
+            (select count(*)::int from items x where x.plan_id = $1 and x.class = 'done' and x.state_since > coalesce(read.at, $2::date)) as shipped,
+            (select count(*)::int from items x where x.plan_id = $1 and x.class not in ('done', 'parked')
+               and exists (select 1 from item_events j where j.item_id = x.id and j.type = 'planned' and j.data -> 'plan' ->> 'id' = $1 and not (j.data ? 'moved') and j.at > coalesce(read.at, $2::date))) as joined
+       from read`,
     [planId, day],
   );
-  return { says: checkedWords(day, r?.at, today), shipped: r?.shipped ?? 0 };
+  return { says: checkedWords(day, r?.at, today), shipped: r?.shipped ?? 0, joined: r?.joined ?? 0 };
 }
 
 /** Who started a running plan, read from the go it gave its work (VAN-3211). */
@@ -228,11 +242,12 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   const ownerId = item.owner?.kind === 'user' ? item.owner.id : null;
   const author = f.caller.role === 'author' && !f.locked && !p.module;
   const own = ownerId === p.userId;
-  const [names, moves, from, checked, [adds], running, limit] = await Promise.all([
+  const [names, moves, from, checked, lock, [adds], running, limit] = await Promise.all([
     people(ctx, [ownerId]),
     movesOn(ctx, p, f),
     sourceOf(ctx, p, label(item.labels['from'])),
     checkedOn(ctx, item.id, label(item.labels['checked']), today),
+    lockOf(ctx.dbRead, p.orgId, item.id),
     ctx.dbRead.query<{ address: string }>(
       `select k.address from item_kinds k where k.org_id = $1 and k.workspace_id = $2 and coalesce(k.root, '') <> all($3::text[]) order by k.root = 'agentic-work' desc nulls last, k.address limit 1`,
       [p.orgId, item.workspaceId, ['plan', 'order', 'goal', 'milestone', 'insight', 'proposal', 'risk', 'task', 'people-work', 'follow-up', 'request', 'unknown']],
@@ -280,6 +295,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(from ? { from } : {}),
     ...(starter ? { starter } : {}),
     ...(checked ? { checked } : {}),
+    ...(lock ? { locked: lockedWhile(lock, true) } : {}),
     open: { now: open.length - waiting.length, waits: waiting.length - outside, outside },
     agent: { minutes: Math.round(hours.reduce<number>((t, h) => t + (h ?? 0), 0) * 60), unmeasured: hours.filter((h) => typeof h !== 'number').length },
     ...(likely ? { likely } : {}),

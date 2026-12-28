@@ -10,16 +10,11 @@ import type { PlanRefresh, RefreshRow } from '../../../hub/src/web/plan-refresh.
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { count } from './orchestrate-model.ts';
+import { WATCH_MS } from './item-lock.tsx';
+import { readAgain, stopCheck } from './plan-check.ts';
 import { item, type Oz } from './orchestrate-kit.tsx';
 
-/** How often a page reads again while an agent works on the plan. */
-const WATCH_MS = 5_000;
 const NOTE = "Left as it is, on the plan's page.";
-
-const api = (key: string): string => `/api/v1/plans/${encodeURIComponent(key)}/refresh`;
-
-/** Has a plan read again, or tells the read that stands what to change. */
-export const readAgain = (key: string, says?: string): Promise<unknown> => send('POST', api(key), says ? { says } : {});
 
 interface Part {
   readonly m: PlanPageModel;
@@ -53,6 +48,11 @@ export function Refresh({ m, run, busy }: Part) {
 }
 
 function Reading({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, { state: 'reading' }> }) {
+  return <Checking m={m} run={run} busy={busy} head={`Checking ${count(r.of, 'item')}`} says={`${r.read} checked so far. Nothing here can start or change until it ends. You can leave this page.`} {...(r.yours ? { watch: r.open } : {})} />;
+}
+
+/** An agent of the hub's holds the plan: how far it is, a way to watch it, and its Stop. The page reads again until it ends. */
+export function Checking({ m, run, busy, head, says, watch }: Part & { readonly head: string; readonly says: string; readonly watch?: string }) {
   const { refresh } = useActs();
   useEffect(() => {
     const t = setInterval(() => void refresh(), WATCH_MS);
@@ -61,17 +61,17 @@ function Reading({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
   return (
     <section className="note">
       <div className="h" role="status">
-        <b>Reading {count(r.of, 'item')} and their code</b>
-        <span>{r.read} read so far. You can leave this page; the plan says when it is done.</span>
-        {r.yours ? (
-          <>
-            <a className="btn s g" href={r.open}>
-              Watch it
-            </a>
-            <button type="button" className="btn s g" disabled={busy !== undefined} onClick={() => void run('Stopping', async () => { await send('DELETE', api(m.key)); return 'It stopped. The plan is as it was.'; })}>
-              Stop
-            </button>
-          </>
+        <b>{head}</b>
+        <span>{says}</span>
+        {watch ? (
+          <a className="btn s g" href={watch}>
+            Watch it
+          </a>
+        ) : null}
+        {m.refreshes ? (
+          <button type="button" className="btn s g" disabled={busy !== undefined} onClick={() => void run('Stopping', async () => { await stopCheck(m.key); return 'It stopped. The plan is as it was.'; })}>
+            Stop
+          </button>
         ) : null}
       </div>
     </section>

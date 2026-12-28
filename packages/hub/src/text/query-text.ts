@@ -49,7 +49,7 @@ export async function queriesText(ctx: AppContext, p: Principal): Promise<string
 export async function savedThing(ctx: AppContext, p: Principal, slug: string): Promise<TextThing> {
   const q = await savedQuery(ctx, p, slug);
   const link = savedLink(ctx, slug);
-  return { address: `${QUERIES}/${slug}`, version: `${q.updated}:${q.text.length}:${q.name.length}`, text: savedQueryText(q, link), kind: 'markdown', link };
+  return { address: `${QUERIES}/${slug}`, version: `${q.updated}:${q.text.length}:${q.name.length}${q.plans ? ':plans' : ''}`, text: savedQueryText(q, link), kind: 'markdown', link };
 }
 
 /** A saved query's outline: what it is, then its items as its reader sees them. */

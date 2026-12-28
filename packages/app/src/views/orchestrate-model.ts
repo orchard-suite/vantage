@@ -44,13 +44,13 @@ const oneOf = <T extends string>(of: readonly T[], v: string | null): T | undefi
 export function pageAt(p: OrchestratePage, here: string): OrchestratePage {
   const u = new URL(here, 'http://hub');
   if (u.pathname !== p.base) return p;
-  const { at: _at, in: _in, program: _program, view: _view, query: _query, sort: _sort, group: _group, cols: _cols, plan, now, ...held } = p;
+  const { at: _at, in: _in, program: _program, view: _view, query: _query, sort: _sort, group: _group, cols: _cols, plan, now, batch, ...held } = p;
   const q = (k: string): string | undefined => u.searchParams.get(k)?.trim() || undefined;
   const tab: Tab = oneOf(TABS, u.searchParams.get('tab')) ?? (p.yours ? 'work' : 'plans');
   const at = q('at') ?? (tab === 'plans' ? firstPlan(p.plans) : undefined);
   const lens = oneOf(LENSES, u.searchParams.get('lens')) ?? 'state';
   const named = Object.fromEntries((['in', 'program', 'view', 'query', 'sort', 'group', 'cols'] as const).flatMap((k) => (q(k) ? [[k, q(k)!]] : [])));
-  return { ...held, ...named, tab, lens, ...(at ? { at } : {}), ...(tab === 'plans' && plan && plan.key === at ? { plan } : {}), ...(tab === 'plans' && now && at === NOW ? { now } : {}) };
+  return { ...held, ...named, tab, lens, ...(at ? { at } : {}), ...(tab === 'plans' && plan && plan.key === at ? { plan } : {}), ...(tab === 'plans' && now && at === NOW ? { now } : {}), ...(tab === 'plans' && batch && batch.at === at ? { batch } : {}) };
 }
 
 /* The rows in view. */

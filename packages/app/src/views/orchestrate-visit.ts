@@ -50,4 +50,23 @@ function subscribe(l: () => void): () => void {
   return () => void listeners.delete(l);
 }
 
+/** The saved view whose form is open on Work, by its slug: Change the view opens it from Plans. */
+let changing: string | undefined;
+const waiting = new Set<() => void>();
+export const viewChange = {
+  open(slug: string | undefined): void {
+    changing = slug;
+    for (const l of waiting) l();
+  },
+};
+export const useViewChange = (): string | undefined =>
+  useSyncExternalStore(
+    (l) => {
+      waiting.add(l);
+      return () => void waiting.delete(l);
+    },
+    () => changing,
+    () => changing,
+  );
+
 export const usePicks = (): ReadonlySet<string> => useSyncExternalStore(subscribe, current, current);
