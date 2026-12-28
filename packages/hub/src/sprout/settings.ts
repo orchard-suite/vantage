@@ -108,8 +108,8 @@ export const SproutSettingsSchema = z
     hosts: z
       .object({
         own_machines: z.boolean().default(false).describe("People name their own machine as a host: a conversation they start on it runs there, with their own sign-ins and no gate; off by default"),
-        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation on an agent template its person holds, in a sandbox of its own, behind the gate. Vantage runs no chat of its own: with shared off and no machines of people's own, Sprout is off; off by default"),
-        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080), equipped as the person's laptop is. Each person must hold it: one who does not is told Sprout is off for them, and whom to ask"),
+        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation on an agent template its person may use, in a sandbox of its own, behind the gate. Vantage runs no chat of its own: with shared off and no machines of people's own, Sprout is off; off by default"),
+        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080), equipped as the person's laptop is. Picking it opens it to everyone (ORC-2008)"),
       })
       .strict()
       .default({ own_machines: false, shared: false })

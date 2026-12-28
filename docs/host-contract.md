@@ -373,12 +373,14 @@ The shared host holds the same line for every person's conversations, as
 the hub's own runtime: `GET` and `POST /api/v1/shared-host/frames`. A
 conversation on it names its host `sandbox`. Where an admin turns the shared
 host on (`hosts.shared` in Sprout's settings), a conversation that names an
-agent template its person holds runs there (ORC-0077 point 13), and one
+agent template its person may use runs there (ORC-0077 point 13), and one
 that names none runs on the admin's default template (`hosts.template`,
 ORC-0080). The hub runs no conversation of its own: a person with no place
 for one is told Sprout is off for them. Graft reads each one back before it opens a sandbox
 for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
-still runs there, and what its person may still spend. Each turn there
+still runs there, which copy of its template runs (`template`: its
+`version` and `mark`, or `why` none does), and what its person may still
+spend. Each turn there
 counts against its person's model allowance.
 
 A job the hub fires runs there too, as a conversation (ORC-0077 point 1),

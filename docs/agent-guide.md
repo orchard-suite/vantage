@@ -8079,22 +8079,34 @@ it do alone and never.
 ### Agent templates
 
 An estate's agent templates are types of agent a runtime such as Graft
-runs. Each is an entry of the catalog's `agent_template` blueprint, which
-the runtime writes, and a named agent here that signs in with an
-automation token of its own. With the hub's catalog setting
-(`CATALOG_ASK`), any item may run on any template the catalog lets its
-reader see (ORC-0077 point 10). A template held for vetting is seen by
-its vetting audience alone, so only they may use it. When a new version
-of a template waits to be vetted, everyone else keeps the version
-released to them before it, and the runtime runs that one.
+runs. The runtime tells the hub which it has, and the hub says who may
+use each (ORC-2008). What a person sees in the catalog never decides it.
+
+- **Who may use one.** An agent is closed until an admin gives it to
+  everyone, a team, or a person, at Admin, Sprout, Agents
+  (`/admin/sprout?tab=agents`), or with `PUT
+  /api/v1/templates/<name>/access` and `{"add": ["everyone"]}`, an email
+  address, or `team:<slug>` (`remove` takes one back). The agent Sprout
+  runs on is open to everyone. An admin may use every one. A job or a
+  live template is not given: its install or its switch says whom it
+  serves.
+- **Which version runs.** An admin approves one. A new version that can
+  reach no more than the approved one serves once its tests pass. One
+  that reaches something else waits for an admin, and the approved
+  version serves on until then. An admin's own conversations run the
+  newest tested version, so they can try it first. An agent never
+  approves one.
+- `GET /api/v1/templates` lists them for an admin: the version that
+  runs, the one approved, whether one waits, and who holds each.
+
+Any item may run on any agent its person may use (ORC-0077 point 10).
 
 Start runs an item as a conversation on a template (ORC-0077). Its owner
 presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
 `{"template": "<name>"}` or `{"host": "<machine>"}`. Every template the
-catalog lets the owner see may run any item, on the shared host; Start
+owner may use may run any item, on the shared host; Start
 also offers each machine the owner named as a host. The shared host runs
-only a template its person holds: a Sprout chat that names none stays in
-the hub as the assistant, which writes no code (ORC-0077 point 13). A
+only a template its person may use (ORC-0077 point 13). A
 person holds five conversations open there at once, unless the hub sets
 another number; a quiet one counts for nothing. Past that the next waits
 until one goes quiet, and says so: a person's own machine runs more. With no pick, the run
@@ -8124,8 +8136,7 @@ Paused, with when its last turn ended, and Resume is that press.
 
 A job is an agent template a runtime such as Graft runs on its own, for a
 space or for its people (VAN-3106). A System admin installs a template
-whose `agent_template` entry says it runs as a space job or a
-personal job into one space, on request, or into every space of
+that runs as a space job or a personal job into one space, on request, or into every space of
 a type; nothing is installed by default. The install is the consent.
 Read them as text:
 
