@@ -147,6 +147,8 @@ export interface ViewerMount {
   readonly marks: (list: readonly CiteMark[]) => void;
   /** Starts or ends a deck's comment mode; false when no deck is shown. */
   readonly slideMode: (on: boolean) => boolean;
+  /** Lights one comment's part and dims the others'; none lights nothing. */
+  readonly light: (key: string | undefined) => void;
 }
 
 /** The bundle's entry for the app, on `window.vantageViewer`. */
@@ -232,17 +234,23 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
   let editor: EditPanel | undefined;
   let cite: CiteControl | undefined;
   let marks: readonly CiteMark[] = [];
+  let lit: string | undefined;
   const wired = (app: App): void => {
     if (o.under) app.reader.under(o.under.el);
     if (!o.cite) return;
     cite = wireCite(app, o.cite);
     cite.marks(marks);
+    if (lit !== undefined) cite.light(lit);
   };
   open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved).catch((err: unknown) => life.aborted || broke(el, err));
   return {
     marks: (list) => {
       marks = list;
       cite?.marks(list);
+    },
+    light: (key) => {
+      lit = key;
+      cite?.light(key);
     },
     slideMode: (on) => cite?.slideMode(on) ?? false,
     stop: () => {

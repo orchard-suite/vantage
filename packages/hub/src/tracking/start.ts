@@ -299,8 +299,8 @@ export const AGENT_STARTS_NO_WAIT = 'an agent working by itself never starts an 
 /** What an agent working by itself is told when it starts an item that stopped and asks its person what to do. */
 export const AGENT_NEVER_RETRIES = 'this item stopped more than once with nothing gained, and asks its person whether to try again or let it go. Only they answer, on its card or by pressing Start';
 
-/** Starts an item for the caller: past its warnings when `anyway`, past all it waits on too when that is `now`, first in line in its running plan, with a fresh go that keeps what they said. */
-export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean | 'now', key: string | undefined, words?: string): Promise<WriteAnswer> {
+/** Starts an item for the caller: past its warnings when `anyway`, past all it waits on too when that is `now`, or past every warning but what it waits on when that is `after`, so it starts once that ends; on the agent template `seat` when one is named; first in line in its running plan, with a fresh go that keeps what they said. */
+export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean | 'now' | 'after', key: string | undefined, words?: string, seat?: string): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
@@ -328,7 +328,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const skips = anyway === 'now' && !!(await maybe(ctx.db, `select 1 from ${WAIT_LINKS} l where l.item_id = $1 and ${OPEN_WAIT} limit 1`, [s.id]));
   if ((a.warnings.length || skips) && !person) throw new HttpError(403, AGENT_STARTS_NO_WAIT);
   if (!person && retryAsked(s)) throw new HttpError(403, AGENT_NEVER_RETRIES);
-  const past = skips || a.warnings.some((w) => w.id === 'waits');
+  const past = skips || (anyway !== 'after' && a.warnings.some((w) => w.id === 'waits'));
   const plan = await runningPlan(ctx.db, s);
   if (plan && person) {
     const first = await maybe<{ key: string }>(
@@ -342,7 +342,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   }
   const from = fromLabel(p);
   const said = words?.trim() || undefined;
-  const given = (planId: string | undefined, beyond: boolean): GoGiven => ({ by: p.userId, ...(from ? { from } : {}), ...(said ? { words: said } : {}), ...(planId ? { plan: planId } : {}), ...(beyond ? { past: true as const } : {}) });
+  const given = (planId: string | undefined, beyond: boolean): GoGiven => ({ by: p.userId, ...(from ? { from } : {}), ...(said ? { words: said } : {}), ...(planId ? { plan: planId } : {}), ...(seat ? { seat } : {}), ...(beyond ? { past: true as const } : {}) });
   // An epic is never handed to a builder: each open part no go holds yet gets one in its place (epic-work.ts).
   const parts = await epicWork(ctx.db, s.id);
   if (parts.length) {
@@ -381,8 +381,9 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   });
   const where = plan ? ` in ${plan.title}` : '';
   if (a.ask) return { status: 'done', line: `${s.key} waits for a yes: only ${a.ask.who} may start builders in ${a.ask.space}, and is asked now. It starts in the name of whoever says yes`, key: s.key };
-  const line = a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
-  const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: MACHINE, scope: s.scope, builder: false });
+  const held = anyway === 'after' && a.warnings.some((w) => w.id === 'waits');
+  const line = held ? `${s.key} starts once what it waits on is done${where}` : a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
+  const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: seat ?? MACHINE, scope: s.scope, builder: false });
   return { status: 'done', line: deaf ? `${line}; ${deaf}` : line, key: s.key };
 }
 

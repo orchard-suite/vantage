@@ -57,6 +57,7 @@ import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
 import { oneCard, type OneCard } from './item-acts.ts';
 import type { Sited } from '../catalog/features.ts';
+import type { CommentShown } from '../page-comments/contract.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -138,6 +139,8 @@ export interface ItemModel {
   readonly flow?: { readonly href: string; readonly text: string };
   readonly plan?: string;
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
+  /** The reader's own comment it was filed for (VAN-5068). */
+  readonly from?: CommentShown;
   readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef };
   /** Who asked for it, when someone did. */
   readonly asker?: string;
@@ -475,6 +478,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
+    ...(m.from ? { from: m.from } : {}),
     ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
     filed: dayText(c.filed),
     since: dayText(c.since),

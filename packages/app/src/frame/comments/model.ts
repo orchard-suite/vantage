@@ -5,8 +5,9 @@
  * The pages touched on this visit are remembered, so leaving asks only
  * after the person added or changed a comment.
  */
+import { useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { COMMENTS_API, type CommentDraft, type CommentLayer, type CommentPicture, type DraftPage, type PageComment } from '../../../../hub/src/page-comments/contract.ts';
+import { COMMENTS_API, type CommentDraft, type CommentLayer, type CommentPicture, type DraftPage, type PageComment, type SentBatch } from '../../../../hub/src/page-comments/contract.ts';
 import { SPROUT_API } from '../../../../hub/src/sprout/contract.ts';
 import { startConversation, startToday } from '../../chat/state/api.ts';
 import { get, send, sendForm } from '../../lib/api.ts';
@@ -17,6 +18,8 @@ export const PAGES_KEY = ['comments', '#pages'] as const;
 const EMPTY: CommentLayer = { drafts: [], sent: [] };
 /** How often a page reads its layer again while Sprout has comments open. */
 const WATCH_MS = 4_000;
+/** How often it reads it again while the work those comments became goes on. */
+const WORK_MS = 20_000;
 /** How long after a send a batch is watched for its results. */
 const WATCH_FOR_MS = 30 * 60_000;
 
@@ -26,8 +29,12 @@ export const bare = (href: string): string => href.split('#', 1)[0] ?? href;
 /** A new comment's id, made here so saving it again is the same save. */
 export const newCommentId = (): string => `c_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
 
-/** Whether a batch still waits on Sprout for an result, lately sent. */
-const watching = (l: CommentLayer): boolean => l.sent.some((b) => Date.now() - Date.parse(b.sentAt) < WATCH_FOR_MS && b.comments.some((c) => c.result === 'open'));
+/** How often sent comments are read again: often while Sprout answers them, now and then while their work goes on, and never once each is answered or done. */
+function pollFor(batches: readonly SentBatch[]): number | false {
+  const all = batches.flatMap((b) => b.comments.map((c) => ({ c, fresh: Date.now() - Date.parse(b.sentAt) < WATCH_FOR_MS })));
+  if (all.some(({ c, fresh }) => fresh && c.result === 'open' && !c.work)) return WATCH_MS;
+  return all.some(({ c }) => c.work && (c.result === 'open' || c.result === 'needs-you')) ? WORK_MS : false;
+}
 
 /** The reader's layer on a page: their drafts and the batches lately sent from it. */
 export function useCommentLayer(page: string | undefined): CommentLayer {
@@ -36,9 +43,43 @@ export function useCommentLayer(page: string | undefined): CommentLayer {
     queryFn: ({ signal }) => get<CommentLayer>(`${COMMENTS_API}?page=${encodeURIComponent(page!)}`, signal),
     enabled: page !== undefined,
     staleTime: 30_000,
-    refetchInterval: (query) => (query.state.data && watching(query.state.data) ? WATCH_MS : false),
+    refetchInterval: (query) => (query.state.data ? pollFor(query.state.data.sent) : false),
   });
   return q.data ?? EMPTY;
+}
+
+const batchKey = (id: string): readonly ['comments-sent', string] => ['comments-sent', id];
+
+/** One batch the reader sent, with what came of each comment, kept fresh while any still moves; nothing when it is not theirs. */
+export function useSentBatch(id: string): SentBatch | undefined {
+  return useQuery({
+    queryKey: batchKey(id),
+    queryFn: ({ signal }) => get<SentBatch>(`${COMMENTS_API}/sent/${encodeURIComponent(id)}`, signal),
+    staleTime: WATCH_MS,
+    refetchInterval: (query) => (query.state.data ? pollFor([query.state.data]) : false),
+    retry: false,
+  }).data;
+}
+
+/** The person's answer to work a comment offers: start it, or not now. */
+export function useOffer(commentId: string): { readonly press: (act: 'start' | 'later') => Promise<void>; readonly busy: boolean; readonly problem: string | null } {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const press = async (act: 'start' | 'later'): Promise<void> => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const b = await send<SentBatch>('POST', `${COMMENTS_API}/${encodeURIComponent(commentId)}/${act}`, {});
+      client.setQueryData(batchKey(b.id), b);
+      client.setQueryData<CommentLayer>(layerKey(b.page), (l) => l && { ...l, sent: l.sent.map((x) => (x.id === b.id ? b : x)) });
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'That did not go through.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { press, busy, problem };
 }
 
 /** Every page where the reader holds comments not sent. */

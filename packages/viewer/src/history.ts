@@ -96,6 +96,16 @@ export class HistoryPanel {
     void this.showDiff();
   }
 
+  /** Compares the head with the version that stood at a time; false when nothing was saved since, or nothing before. */
+  since(at: string): boolean {
+    const was = this.versions.filter((v) => Date.parse(v.createdAt) <= Date.parse(at)).sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0];
+    if (!was || !this.head || was.id === this.head) return false;
+    this.picked = [this.head, was.id];
+    if (this.ctx) this.render(this.ctx);
+    void this.showDiff();
+    return true;
+  }
+
   private async showDiff(): Promise<void> {
     const view = this.ctx?.view;
     if (this.picked.length !== 2 || !view) {

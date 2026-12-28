@@ -7,7 +7,7 @@
 import { randomId } from '../crypto.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
-import { COMMENTS_PER_BATCH, type CommentDraft, type CommentPicture, type DraftPage, type Result, type PageComment, type PartAnchor, type SentBatch, type SentComment } from './contract.ts';
+import { COMMENTS_PER_BATCH, type CommentDraft, type CommentPicture, type DraftPage, type OfferedWork, type Result, type PageComment, type PartAnchor, type SentBatch, type SentComment } from './contract.ts';
 
 /** Where a person's comment pictures are kept: every key under it is theirs. */
 export const pictureKey = (userId: string, id: string): string => `comments/${userId}/${id}`;
@@ -29,6 +29,7 @@ interface CommentRow {
   readonly n: number | null;
   readonly result: Result | null;
   readonly answer: string | null;
+  readonly offers: readonly OfferedWork[] | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -42,17 +43,20 @@ interface BatchRow {
   readonly sent_at: Date;
 }
 
-const COLUMNS = 'id, page, title, address, anchor, body, pictures, batch_id, n, result, answer, created_at, updated_at';
+const COLUMNS = 'id, page, title, address, anchor, body, pictures, batch_id, n, result, answer, offers, created_at, updated_at';
 /** How long a sent batch's results stay drawn on its page. */
 const SENT_SHOWN_DAYS = 14;
 const SENT_SHOWN = 3;
+/** The most batches a page draws, those with work still under way among them. */
+const SENT_MOST = 20;
+const BATCH_COLUMNS = 'id, page, title, note, conversation_id, sent_at';
 
 function comment(r: CommentRow): PageComment {
   return { id: r.id, page: r.page, title: r.title, ...(r.address ? { address: r.address } : {}), anchor: r.anchor, body: r.body, pictures: r.pictures, createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString() };
 }
 
 function sent(r: CommentRow): SentComment {
-  return { ...comment(r), n: r.n ?? 0, result: r.result ?? 'open', ...(r.answer ? { answer: r.answer } : {}) };
+  return { ...comment(r), n: r.n ?? 0, result: r.result ?? 'open', ...(r.answer ? { answer: r.answer } : {}), ...(r.offers?.length ? { offers: r.offers } : {}) };
 }
 
 function batch(b: BatchRow, rows: readonly CommentRow[]): SentBatch {
@@ -65,9 +69,16 @@ export async function draftsOn(db: Db, userId: string, page: string): Promise<Pa
   return rows.map(comment);
 }
 
-/** The batches a person sent from a page lately, newest first, with what came of each comment. */
+/** The batches a person sent from a page lately, and any older one whose work is not over, newest first, with what came of each comment. */
 export async function sentOn(db: Db, userId: string, page: string): Promise<SentBatch[]> {
-  const batches = await db.query<BatchRow>(`select id, page, title, note, conversation_id, sent_at from comment_batches where user_id = $1 and page = $2 and sent_at > now() - make_interval(days => $3) order by sent_at desc limit $4`, [userId, page, SENT_SHOWN_DAYS, SENT_SHOWN]);
+  const batches = await db.query<BatchRow>(
+    `select ${BATCH_COLUMNS} from (select b.*, row_number() over (order by b.sent_at desc) as nth from comment_batches b where b.user_id = $1 and b.page = $2) b
+      where (nth <= $4 and sent_at > now() - make_interval(days => $3))
+         or exists (select 1 from page_comments c left join comment_items ci on ci.comment_id = c.id left join items i on i.id = ci.item_id
+                     where c.batch_id = b.id and (c.offers is not null or i.class not in ('done', 'parked')))
+      order by sent_at desc limit $5`,
+    [userId, page, SENT_SHOWN_DAYS, SENT_SHOWN, SENT_MOST],
+  );
   if (!batches.length) return [];
   const rows = await db.query<CommentRow>(`select ${COLUMNS} from page_comments where batch_id = any($1::text[]) order by n`, [batches.map((b) => b.id)]);
   return batches.map((b) => batch(b, rows));
@@ -75,7 +86,7 @@ export async function sentOn(db: Db, userId: string, page: string): Promise<Sent
 
 /** One batch a person sent, or nothing when it is not theirs. */
 export async function batchOf(db: Db, userId: string, id: string): Promise<SentBatch | undefined> {
-  const b = await maybe<BatchRow>(db, 'select id, page, title, note, conversation_id, sent_at from comment_batches where user_id = $1 and id = $2', [userId, id]);
+  const b = await maybe<BatchRow>(db, `select ${BATCH_COLUMNS} from comment_batches where user_id = $1 and id = $2`, [userId, id]);
   if (!b) return undefined;
   return batch(b, await db.query<CommentRow>(`select ${COLUMNS} from page_comments where batch_id = $1 order by n`, [b.id]));
 }
@@ -119,6 +130,12 @@ export async function saveDraft(db: Db, who: Who, id: string, d: CommentDraft): 
     );
     return comment(r!);
   });
+}
+
+/** One of the person's comments, sent or not. */
+export async function commentById(db: Db, userId: string, id: string): Promise<PageComment | undefined> {
+  const r = await maybe<CommentRow>(db, `select ${COLUMNS} from page_comments where user_id = $1 and id = $2`, [userId, id]);
+  return r ? comment(r) : undefined;
 }
 
 /** Removes a draft; answers the pictures it held, or nothing when there was no such draft. */
@@ -175,4 +192,58 @@ export async function setResults(db: Db, userId: string, batchId: string, result
       where c.batch_id = $2 and c.user_id = $1 and c.n = o.n`,
     [userId, batchId, results.map((o) => o.n), results.map((o) => o.result), results.map((o) => o.answer ?? '')],
   );
+}
+
+/** The batch that holds a comment its person sent, or nothing when it is not theirs. */
+export async function commentOf(db: Db, userId: string, commentId: string): Promise<SentBatch | undefined> {
+  const r = await maybe<{ batch_id: string | null }>(db, 'select batch_id from page_comments where user_id = $1 and id = $2', [userId, commentId]);
+  return r?.batch_id ? batchOf(db, userId, r.batch_id) : undefined;
+}
+
+/** Keeps the work a comment's answer needs, until its person says Start or Not now. */
+export async function offerWork(db: Db, userId: string, commentId: string, offers: readonly OfferedWork[]): Promise<void> {
+  await db.query('update page_comments set offers = $3, updated_at = now() where user_id = $1 and id = $2', [userId, commentId, JSON.stringify(offers)]);
+}
+
+/** Lets a comment's offer go: started, it says so; not now, its answer stands. */
+export async function settleOffer(db: Db, userId: string, commentId: string, started: string | undefined): Promise<void> {
+  await db.query(`update page_comments set offers = null, result = case when $3::text is null then 'answered' else 'open' end, answer = coalesce($3, answer), updated_at = now() where user_id = $1 and id = $2`, [userId, commentId, started ?? null]);
+}
+
+/** Ties an item to the comment it was filed for, after those tied already; one tied twice is one. */
+export async function tieItem(db: Db, who: Who, commentId: string, key: string): Promise<void> {
+  await db.query(
+    `insert into comment_items (comment_id, item_id, n)
+       select c.id, i.id, (select coalesce(max(n), 0) + 1 from comment_items where comment_id = c.id) from page_comments c join items i on i.org_id = $1 and i.key = $4
+        where c.user_id = $2 and c.id = $3
+     on conflict (comment_id, item_id) do nothing`,
+    [who.orgId, who.userId, commentId, key],
+  );
+}
+
+/** One item tied to a comment; its key is null once the item is discarded. */
+export interface TiedRow {
+  readonly comment: string;
+  readonly id: string;
+  readonly key: string | null;
+  readonly title: string | null;
+  readonly class: string | null;
+  readonly space: string | null;
+}
+
+/** The items tied to some comments, each comment's in the order they were filed. */
+export async function tiedTo(db: Db, commentIds: readonly string[]): Promise<TiedRow[]> {
+  if (!commentIds.length) return [];
+  return db.query<TiedRow>(
+    `select ci.comment_id as comment, ci.item_id as id, i.key, i.title, i.class, w.slug as space
+       from comment_items ci left join items i on i.id = ci.item_id left join workspaces w on w.id = i.workspace_id where ci.comment_id = any($1::text[]) order by ci.n`,
+    [[...commentIds]],
+  );
+}
+
+/** The comment an item was filed for, by its batch and its number; only its own person finds it. */
+export async function cameFrom(db: Db, userId: string, itemId: string): Promise<{ readonly batch: SentBatch; readonly n: number } | undefined> {
+  const r = await maybe<{ batch_id: string; n: number }>(db, 'select c.batch_id, c.n from comment_items ci join page_comments c on c.id = ci.comment_id where ci.item_id = $2 and c.user_id = $1 order by ci.created_at limit 1', [userId, itemId]);
+  const batch = r ? await batchOf(db, userId, r.batch_id) : undefined;
+  return batch && { batch, n: r!.n };
 }

@@ -31,7 +31,10 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   moved.current = read;
   const marks = useRef(cite.marks);
   marks.current = cite.marks;
+  const lit = useRef(cite.lit);
+  lit.current = cite.lit;
   useEffect(() => mounted.current?.marks(cite.marks), [cite.marks]);
+  useEffect(() => mounted.current?.light(cite.lit), [cite.lit]);
   useEffect(() => {
     let stop: (() => void) | undefined;
     let unguard: (() => void) | undefined;
@@ -43,6 +46,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
         const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() } });
         mounted.current = on;
         on.marks(marks.current);
+        on.light(lit.current);
         stop = on.stop;
         unguard = addLeaveGuard(() => (on.unsaved() ? UNSAVED : null));
       })

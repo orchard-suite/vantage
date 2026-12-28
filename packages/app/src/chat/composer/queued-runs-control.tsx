@@ -16,6 +16,7 @@ import { ChevronDownIcon, ClockIcon, CloseIcon, SendNowIcon, SquarePenIcon } fro
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { Kbd, KbdGroup } from '../ui/small.tsx';
 import { isMac } from './dispatch.ts';
+import { commentsIn, personWords } from '../../../../hub/src/page-comments/contract.ts';
 import { collectQuotes } from '../../../../hub/src/sprout/quotes.ts';
 import { QuoteChip } from '../quote/quote-chip.tsx';
 
@@ -58,6 +59,8 @@ interface Item {
   /** The hub's id; none while the message is still on its way. */
   readonly id: string | null;
   readonly text: string;
+  /** Comments sent as one: they are changed on their page, never in the message box. */
+  readonly fixed: boolean;
 }
 
 const STEER_KEYS = (mac: boolean): readonly string[] => (mac ? ['⌘', '⇧', '↵'] : ['Ctrl', 'Shift', '↵']);
@@ -69,11 +72,12 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 /** Drawn again only when the queue or what acts on it changes, not on every word of an answer. */
 /** A waiting message's words, with how many files go with it and what it points at. */
 function withFiles(q: Queued): string {
-  const files = q.attachments ?? [];
+  // Comments bring the pictures on them, which are part of each comment.
+  const files = commentsIn(q.text) ? [] : (q.attachments ?? []);
   const first = files[0];
   const p = q.points;
   const labels = [first ? (files.length === 1 ? `1 file: ${first.name}` : `${files.length} files`) : '', p?.mail ? `Email: ${p.subject ?? 'from your mailbox'}` : '', p?.url ? `Page: ${p.url}` : '', p?.item ? `Item: ${p.item}` : ''];
-  return [q.text, ...labels].filter((x) => x).join('\n');
+  return [personWords(q.text), ...labels].filter((x) => x).join('\n');
 }
 
 export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, saving, editingId, onSendNow, onRemove, onEdit, onCancelEdit }: QueuedRunsControlProps) {
@@ -83,7 +87,7 @@ export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, s
   const listId = useId();
   const mac = isMac();
 
-  const items: readonly Item[] = [...queue.map((q) => ({ key: q.id, id: q.id, text: withFiles(q) })), ...saving.map((s) => ({ key: s.key, id: null, text: s.text }))];
+  const items: readonly Item[] = [...queue.map((q) => ({ key: q.id, id: q.id, text: withFiles(q), fixed: commentsIn(q.text) !== undefined })), ...saving.map((s) => ({ key: s.key, id: null, text: s.text, fixed: false }))];
 
   const sendNow = async (id: string): Promise<void> => {
     if (sendInFlight.current) return;
@@ -117,7 +121,7 @@ export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, s
     },
     editLatest(repeat) {
       const latest = queue.at(-1);
-      if (!latest || editingId !== null || busyId !== null) return false;
+      if (!latest || commentsIn(latest.text) || editingId !== null || busyId !== null) return false;
       if (!repeat) {
         setShowAll(true);
         onEdit({ id: latest.id, text: latest.text });
@@ -176,11 +180,11 @@ export const QueuedRunsControl = memo(function QueuedRunsControl({ ref, queue, s
                   </>
                 ) : (
                   <>
-                    <SharedTooltipTrigger render={<span className="flex shrink-0" />} label={last ? `Edit in the message box (${editLabel(mac)})` : 'Edit in the message box'}>
+                    {item.fixed ? null : <SharedTooltipTrigger render={<span className="flex shrink-0" />} label={last ? `Edit in the message box (${editLabel(mac)})` : 'Edit in the message box'}>
                       <Button size="icon-xs" variant="ghost-muted" aria-label="Edit queued message" disabled={item.id === null || busyId !== null} onClick={() => (item.id === null ? undefined : onEdit({ id: item.id, text: item.text }))}>
                         <SquarePenIcon />
                       </Button>
-                    </SharedTooltipTrigger>
+                    </SharedTooltipTrigger>}
                     <SharedTooltipTrigger render={<Button size="icon-xs" variant="ghost-muted" aria-label="Remove queued message" disabled={item.id === null || busyId !== null} onClick={() => (item.id === null ? undefined : void remove(item.id))} />} label="Remove from queue">
                       <CloseIcon />
                     </SharedTooltipTrigger>

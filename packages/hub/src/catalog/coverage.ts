@@ -196,7 +196,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   agent_pulse: none('history'),
   workspace_favorites: none('personal'),
   page_comments: none('personal'),
-  comment_batches: none('personal'),
+  comment_batches: none('personal'), comment_items: none('personal'),
   notifications: none('personal'),
   status_watchers: none('personal'),
   delivery_looks: none('personal'),

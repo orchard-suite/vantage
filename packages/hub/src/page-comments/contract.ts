@@ -35,13 +35,33 @@ export interface LineAnchor {
   readonly label: string;
 }
 
-/** A region of a deck's slide, as fractions of the slide, with the words drawn inside it. */
+/** A rectangle, as fractions of what it sits on. */
+export interface Region {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** One part of a slide a person picked: its name, as its heading or its words say it, and where it sits. */
+export interface SlidePart {
+  readonly name: string;
+  readonly region: Region;
+}
+
+/** The most parts of a slide one comment points at. */
+export const PARTS_PER_COMMENT = 24;
+
+/** A place on a deck's slide: the parts picked, or an area with none; the region that holds them all, as fractions of the slide; and the words drawn inside it. */
 export interface SlideAnchor {
   readonly kind: 'slide';
   readonly view: string;
   readonly slide: number;
-  readonly region: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  readonly region: Region;
   readonly words: string;
+  /** The slide's own title. */
+  readonly title?: string | undefined;
+  readonly parts?: readonly SlidePart[] | undefined;
 }
 
 /** A picture on a finished sprint's review (VAN-3211), or a part of it, as fractions: the item and file that hold it, and the screen it is of. */
@@ -50,7 +70,7 @@ export interface PictureAnchor {
   readonly item: string;
   readonly file: string;
   readonly screen: string;
-  readonly region?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | undefined;
+  readonly region?: Region | undefined;
   /** The mismatch it asks to have fixed, by the check's id for it. */
   readonly finding?: string | undefined;
 }
@@ -94,10 +114,43 @@ export interface PageComment extends CommentDraft {
 export const RESULTS = ['open', 'changed', 'answered', 'needs-you'] as const;
 export type Result = (typeof RESULTS)[number];
 
+/** One piece of work a comment became, or would: its item once filed, and where it stands, in words. */
+export interface CommentItem {
+  readonly key?: string;
+  readonly title: string;
+  readonly url?: string;
+  readonly state: string;
+}
+
+/** The work a comment became, read from its items (VAN-5068): its result is theirs, and nobody writes it. */
+export interface CommentWork {
+  readonly items: readonly CommentItem[];
+  /** Nothing is filed yet: Start files and starts it. */
+  readonly offered?: true;
+  /** What the comment says of it all: `Queued`, `Building, 2 of 5 shipped`. */
+  readonly says: string;
+  /** A line under that: what its person is asked, or why it began. */
+  readonly note?: string;
+  /** Where the person makes the move it waits on. */
+  readonly act?: { readonly label: string; readonly href: string };
+}
+
+/** One piece of work a comment's answer needs built, kept until its person says Start: its title, what done looks like, the list and agent template it goes to, and what in the same offer it waits on, by place from 1. */
+export interface OfferedWork {
+  readonly title: string;
+  readonly done: readonly string[];
+  readonly kind?: string;
+  readonly template?: string;
+  readonly about?: string;
+  readonly after?: readonly number[];
+}
+
 export interface SentComment extends PageComment {
   readonly n: number;
   readonly result: Result;
   readonly answer?: string;
+  readonly offers?: readonly OfferedWork[];
+  readonly work?: CommentWork;
 }
 
 /** A page's drafts as they were sent, with what came of each. */
@@ -110,6 +163,14 @@ export interface SentBatch {
   readonly conversationId?: string;
   readonly sentAt: string;
   readonly comments: readonly SentComment[];
+}
+
+/** One comment with the page it is on, as another page shows it: the work item it became. */
+export interface CommentShown {
+  readonly batch: string;
+  readonly page: string;
+  readonly title: string;
+  readonly comment: SentComment;
 }
 
 /** One page that holds drafts not sent. */
@@ -137,12 +198,58 @@ export const COMMENT_ID = /^[A-Za-z0-9_-]{8,64}$/;
 /** Where a sent batch is read and its results written: `comments/<batch>`. */
 export const COMMENTS_ROOT = 'comments';
 
+/** Several names as one: up to three, then how many more. */
+const joined = (names: readonly string[]): string => `${names.slice(0, 3).join(' and ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
+
+/** A place on a slide by name: its parts, or an area of it. */
+export const slidePartName = (a: SlideAnchor): string => (a.parts?.length ? joined(a.parts.map((x) => x.name)) : 'An area of the slide');
+
 /** What a part reads as in a list: the words, or the boxes, or the slide. */
 export function anchorLabel(a: PartAnchor): string {
   if (a.kind === 'passage') return a.text;
-  if (a.kind === 'box') return a.names.join(', ') || a.ids.join(', ');
-  if (a.kind === 'line') return `The line from ${a.from} to ${a.to}${a.label ? `: ${a.label}` : ''}`;
+  if (a.kind === 'box') return joined(a.names.length ? a.names : a.ids);
+  if (a.kind === 'line') return `${a.from} to ${a.to}`;
   if (a.kind === 'picture') return a.region ? `${a.screen}, a part of the picture` : a.screen;
   if (a.kind === 'epic') return a.alone ? a.title : `Epic: ${a.title}`;
-  return `Slide ${a.slide + 1}${a.words ? `: ${a.words}` : ''}`;
+  return `Slide ${a.slide + 1}: ${slidePartName(a)}`;
+}
+
+/** What came of a comment, in a word or two. */
+export const RESULT_SAYS: Readonly<Record<Result, string>> = { open: 'With Sprout', changed: 'Done', answered: 'Answered', 'needs-you': 'Needs you' };
+export const resultSays = (c: Pick<SentComment, 'result' | 'work'>): string => c.work?.says ?? RESULT_SAYS[c.result];
+
+/** How many of a batch's comments stand where, in the words its header says: `2 done, 1 answered, 1 needs you`. */
+export function batchTally(comments: readonly SentComment[]): string {
+  const at = (c: SentComment): string => (c.result === 'open' && c.work ? (c.work.says === 'Queued' ? 'queued' : 'building') : { open: 'with Sprout', changed: 'done', answered: 'answered', 'needs-you': 'needs you' }[c.result]);
+  const n = new Map<string, number>();
+  for (const c of comments) n.set(at(c), (n.get(at(c)) ?? 0) + 1);
+  return ['done', 'answered', 'queued', 'building', 'with Sprout', 'needs you'].flatMap((w) => (n.has(w) ? [`${n.get(w)} ${w === 'needs you' && n.get(w)! > 1 ? 'need you' : w}`] : [])).join(', ');
+}
+
+/** A comment by its number, as Sprout cites it in a reply: `[2](comments/cb_x#2)`. */
+export const COMMENT_LINK = /^comments\/(cb_[A-Za-z0-9_-]+)#(\d+)$/;
+
+/** A message that carries comments, as its first line and its last say it: the thing they are on, how many, and the batch that keeps them. */
+export interface CommentsRef {
+  readonly batch: string;
+  readonly title: string;
+  readonly page: string;
+  readonly count: number;
+}
+
+export const commentsTitle = (n: number, title: string): string => `${n === 1 ? 'A comment' : `${n} comments`} on ${title}`;
+const HEAD = /^(A comment|\d+ comments) on \[([^\]]*)\]\((\/[^)\s]*)\)/;
+const TAIL = /^Each comment's result is kept at `comments\/(cb_[A-Za-z0-9_-]+)`/gm;
+
+/** The comments a message carries, read from its words; none for a message a person typed. The text is written for Sprout, so the chat draws the comments themselves from their batch. */
+export function commentsIn(text: string): CommentsRef | undefined {
+  const head = HEAD.exec(text);
+  const batch = head ? [...text.matchAll(TAIL)].at(-1)?.[1] : undefined;
+  return head && batch ? { batch, title: head[2]!, page: head[3]!, count: Number.parseInt(head[1]!, 10) || 1 } : undefined;
+}
+
+/** A message's words as a person reads them: comments by their title, never the text Sprout reads. */
+export function personWords(text: string): string {
+  const c = commentsIn(text);
+  return c ? commentsTitle(c.count, c.title) : text;
 }

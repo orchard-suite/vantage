@@ -4,6 +4,7 @@
  * for the app, which draws it as a case file.
  */
 import type { ItemLock } from './item-lock.ts';
+import type { CommentShown } from '../page-comments/contract.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
@@ -136,6 +137,8 @@ export interface ItemPageModel {
   /** Its kind is a task: one act, started and done, with no decision whether to take it on. */
   readonly task?: true | undefined;
   /** For a started item whose move is its person's: each item it waits on that the reader moves next (go-stands.ts). */
+  /** The reader's own comment it was filed for (VAN-5068). */
+  readonly from?: CommentShown | undefined;
   readonly yourSteps?: readonly { readonly key: string; readonly title: string; readonly url: string }[] | undefined;
 }
 

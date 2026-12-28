@@ -6,6 +6,7 @@
  * short, which turn the reader is on, and the words its preview shows.
  */
 import { quotesToPlainText } from '../../../../hub/src/sprout/quotes.ts';
+import { personWords } from '../../../../hub/src/page-comments/contract.ts';
 import { markdownPlainText } from '../announce/markdown-plain-text.ts';
 import type { TimelineRow } from './rows.ts';
 
@@ -38,7 +39,7 @@ export function deriveTimelineMinimapItems(rows: readonly TimelineRow[]): Timeli
   rows.forEach((row, index) => {
     if (row.kind === 'update' && row.waits !== undefined) items.push({ id: row.id, rowIndex: index, userText: `Asked you: ${row.waits}`, assistantText: 'Still waits on your answer.', waits: true });
     if (row.kind !== 'message' || row.role !== 'user') return;
-    items.push({ id: row.id, rowIndex: index, userText: row.text, assistantText: finalAssistantText(rows, index) });
+    items.push({ id: row.id, rowIndex: index, userText: personWords(row.text), assistantText: finalAssistantText(rows, index) });
   });
   return items;
 }

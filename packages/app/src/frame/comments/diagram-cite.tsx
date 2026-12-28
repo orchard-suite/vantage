@@ -9,18 +9,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { anchorLabel, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../../../hub/src/page-comments/contract.ts';
-import type { CiteHost, CiteMark } from '../../../../viewer/src/cite.ts';
+import type { CiteHost, CiteMark, SlidePick } from '../../../../viewer/src/cite.ts';
 import { Button } from '../../chat/ui/button.tsx';
 import { cn } from '../../chat/ui/cn.ts';
 import { LAYER, SURFACE } from '../../chat/ui/layers.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { pageKey, type Fetched } from '../../lib/api.ts';
 import { here } from '../../lib/router.ts';
-import { CommentCard } from './comment-card.tsx';
+import { CommentCard, Crops, SlidePartHead } from './comment-card.tsx';
+import { lightRow, lit, useLit } from './lit.ts';
 import { SentView, type Placed } from './marks.tsx';
+import { Crop } from './rows.tsx';
 import { bare, newCommentId, useCommentLayer, useComments } from './model.ts';
 
-type Held = { readonly kind: 'bar' | 'card'; readonly anchor: BoxAnchor | LineAnchor | SlideAnchor; readonly rect: DOMRect } | { readonly kind: 'mark'; readonly key: string; readonly rect: DOMRect };
+type Held = { readonly kind: 'bar' | 'card'; readonly anchor: BoxAnchor | LineAnchor | SlideAnchor; readonly rect: DOMRect; /** The parts of a slide being picked, which picks on while the card is open. */ readonly pick?: SlidePick } | { readonly kind: 'mark'; readonly key: string; readonly rect: DOMRect };
 
 /** Where a floating card sits: under the part, kept on the screen. */
 function spot(r: DOMRect, width: number): { left: number; top: number } {
@@ -30,7 +32,7 @@ function spot(r: DOMRect, width: number): { left: number; top: number } {
 }
 
 /** The host the viewer is mounted with, and what to draw over the picture. */
-export function useDiagramCite(file: string): { readonly host: CiteHost; readonly marks: readonly CiteMark[]; readonly overlay: React.ReactNode } {
+export function useDiagramCite(file: string): { readonly host: CiteHost; readonly marks: readonly CiteMark[]; readonly lit: string | undefined; readonly overlay: React.ReactNode } {
   const page = bare(here());
   const layer = useCommentLayer(page);
   const comments = useComments();
@@ -42,8 +44,16 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
   const host = useMemo<CiteHost>(
     () => ({
       selected: (s) => setter.current((h) => (h?.kind === 'card' || h?.kind === 'mark' ? h : s ? { kind: 'bar', anchor: s.anchor, rect: s.rect } : null)),
-      picked: (anchor, rect) => setter.current({ kind: 'card', anchor, rect }),
-      open: (key, rect) => setter.current({ kind: 'mark', key, rect }),
+      // The card stays where it opened while more parts are picked, with the words already in it.
+      picked: (pick) => setter.current((h) => ({ kind: 'card', anchor: pick.anchor, rect: h?.kind === 'card' && h.pick ? h.rect : pick.rect, pick })),
+      ended: () => setter.current((h) => (h?.kind === 'card' && h.pick ? null : h)),
+      open: (key, rect) => {
+        const on = bare(here());
+        // Its row is in sight in the conversation: the press lights it there. Else the comment opens here.
+        if (lightRow(key, on)) return;
+        lit.set({ key, page: on });
+        setter.current({ kind: 'mark', key, rect });
+      },
     }),
     [],
   );
@@ -56,6 +66,9 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     [layer],
   );
   const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
+
+  const on = useLit();
+  const litHere = on?.page === page ? on.key : undefined;
 
   // C comments on the selected box or line, ahead of the app's own C.
   useEffect(() => {
@@ -75,7 +88,11 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     const f = client.getQueryData<Fetched>(pageKey(here()));
     return f?.kind === 'page' ? f.model.title : file;
   };
-  const close = (): void => setHeld(null);
+  const close = (): void => {
+    if (held?.kind === 'card') held.pick?.end();
+    if (held?.kind === 'mark') lit.set(null);
+    setHeld(null);
+  };
   let body: React.ReactNode = null;
   let width = 384;
   if (held?.kind === 'bar') {
@@ -88,7 +105,8 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     );
   } else if (held?.kind === 'card') {
     const anchor = held.anchor;
-    body = <CommentCard quote={anchorLabel(anchor)} onCancel={close} onSave={(w) => (void comments.save(newCommentId(), { page, title: title(), address: file, anchor, body: w.body, pictures: w.pictures }), close())} />;
+    const head = anchor.kind === 'slide' ? <SlidePartHead a={anchor}>{held.pick ? <Crops of={held.pick.crops} /> : null}</SlidePartHead> : undefined;
+    body = <CommentCard quote={anchorLabel(anchor)} head={head} onCancel={close} onSave={(w) => (void comments.save(newCommentId(), { page, title: title(), address: file, anchor, body: w.body, pictures: w.pictures }), close())} />;
   } else if (held?.kind === 'mark') {
     const p = placed.find((x) => x.key === held.key);
     if (p?.batch) body = <SentView p={p} />;
@@ -97,6 +115,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
       body = (
         <CommentCard
           quote={anchorLabel(c.anchor)}
+          head={c.anchor.kind === 'slide' ? <SlidePartHead a={c.anchor}><Crop c={c} /></SlidePartHead> : undefined}
           start={{ body: c.body, pictures: c.pictures }}
           saveLabel="Save"
           onCancel={close}
@@ -127,5 +146,5 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
           document.body,
         )
       : null;
-  return { host, marks, overlay };
+  return { host, marks, lit: litHere, overlay };
 }
