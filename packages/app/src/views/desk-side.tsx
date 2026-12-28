@@ -16,7 +16,8 @@ import { RAIL } from '../frame/rail.tsx';
 import { Ago } from './desk-marks.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { FloorCard } from './floor-card.tsx';
-import { CritPicture } from './crit-picture.tsx';
+import { useFileViewer } from '../kit/file-viewer.tsx';
+import { CritPicture, picturesOf } from './crit-picture.tsx';
 import { FeedbackOpener } from './feedback-form.tsx';
 import { Delivered } from './desk-delivered.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
@@ -61,45 +62,49 @@ export function PostButton({ api, label, className }: { readonly api: string; re
 }
 
 function ShippedRow({ s }: { readonly s: ShippedView }) {
+  const { onClick, viewer } = useFileViewer(picturesOf([...s.pictures, ...s.lines.flatMap((l) => l.picture ?? [])]));
   return (
-    <li className="dj-run">
-      <span className="dj-top">
-        <a className="link" href={s.href}>
-          {s.title}
-        </a>
-        <Ago at={s.at} />
-      </span>
-      <span className="dj-by">{`${s.key} · ${s.state} · ${s.space.name}`}</span>
-      {s.pictures.length ? (
-        <span className="dj-pics">
-          {s.pictures.map((p) => (
-            <a key={p.src} href={p.src} target="_blank" rel="noreferrer">
-              <img src={p.src} alt={p.name} loading="lazy" />
-            </a>
-          ))}
+    <>
+      <li className="dj-run" onClick={onClick}>
+        <span className="dj-top">
+          <a className="link" href={s.href}>
+            {s.title}
+          </a>
+          <Ago at={s.at} />
         </span>
-      ) : null}
-      {s.lines.length ? (
-        <details className="dj-lines">
-          <summary>{`Done when · ${s.lines.filter((l) => l.evidence).length} of ${s.lines.length} met`}</summary>
-          <ol className="crit-list">
-            {s.lines.map((l) => (
-              <li key={l.n} className={`crit${l.evidence ? ' met' : ''}`}>
-                <span className="crit-t">{l.text}</span>
-                <span className="crit-ev">{l.evidence ?? 'open'}</span>
-                {l.picture ? <CritPicture src={l.picture.src} name={l.picture.name} /> : null}
-              </li>
+        <span className="dj-by">{`${s.key} · ${s.state} · ${s.space.name}`}</span>
+        {s.pictures.length ? (
+          <span className="dj-pics">
+            {s.pictures.map((p) => (
+              <a key={p.src} href={p.src} target="_blank" rel="noreferrer">
+                <img src={p.src} alt={p.name} loading="lazy" />
+              </a>
             ))}
-          </ol>
-        </details>
-      ) : null}
-      {s.live ? (
-        <a className="link" href={s.live} target="_blank" rel="noreferrer">
-          Open the live thing
-        </a>
-      ) : null}
-      <FeedbackOpener itemKey={s.key} />
-    </li>
+          </span>
+        ) : null}
+        {s.lines.length ? (
+          <details className="dj-lines">
+            <summary>{`Done when · ${s.lines.filter((l) => l.evidence).length} of ${s.lines.length} met`}</summary>
+            <ol className="crit-list">
+              {s.lines.map((l) => (
+                <li key={l.n} className={`crit${l.evidence ? ' met' : ''}`}>
+                  <span className="crit-t">{l.text}</span>
+                  <span className="crit-ev">{l.evidence ?? 'open'}</span>
+                  {l.picture ? <CritPicture src={l.picture.src} name={l.picture.name} /> : null}
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
+        {s.live ? (
+          <a className="link" href={s.live} target="_blank" rel="noreferrer">
+            Open the live thing
+          </a>
+        ) : null}
+        <FeedbackOpener itemKey={s.key} />
+      </li>
+      {viewer}
+    </>
   );
 }
 
