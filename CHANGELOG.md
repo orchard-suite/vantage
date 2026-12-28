@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.2.1](https://github.com/orchard-suite/vantage/compare/v11.2.0...v11.2.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** take a move named in an agent's word ([c953e79](https://github.com/orchard-suite/vantage/commit/c953e79ad1b0d052a882793299fa320b1b885a28))
+
 ## [11.2.0](https://github.com/orchard-suite/vantage/compare/v11.1.13...v11.2.0) (2026-12-28)
 
 ### Features
