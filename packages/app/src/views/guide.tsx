@@ -219,9 +219,9 @@ function useReadAt<T extends HTMLElement>(guide: string, page: string, on: boole
 
 /** Where the basics end: a reader goes on to the next page, or reads every detail of this one. */
 function BasicsEnd({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
-  const at = useReadAt<HTMLDivElement>(m.address, p.id, true);
+  const at = useReadAt<HTMLElement>(m.address, p.id, true);
   return (
-    <div className="g-half" ref={at} role="note">
+    <section className="g-half" ref={at} aria-label="The end of the basics">
       <Icon name="check" size={18} />
       <p>
         <b>You know the basics.</b>{' '}
@@ -237,7 +237,7 @@ function BasicsEnd({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
           'Keep reading for every detail.'
         )}
       </p>
-    </div>
+    </section>
   );
 }
 
