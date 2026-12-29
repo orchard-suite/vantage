@@ -169,7 +169,8 @@ export function useNear<T extends HTMLElement>(key: string | undefined, near: ()
   useEffect(() => {
     const el = at.current;
     if (key === undefined || !el || typeof IntersectionObserver === 'undefined') return;
-    const seen = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && call.current(), { rootMargin: '400px' });
+    // The margin reaches past the box the page scrolls in only when that box is the root.
+    const seen = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && call.current(), { root: el.closest('.main'), rootMargin: '400px' });
     seen.observe(el);
     return () => seen.disconnect();
   }, [key]);

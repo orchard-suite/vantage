@@ -88,7 +88,6 @@ p.sempty{display:block}
 
 .nv .t .sub{color:var(--muted);font-size:var(--fs-s)}
 
-.main:has(>.wrap>.vt-doc){height:100vh;height:100dvh}
 .wrap:has(>.vt-doc){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .vt-doc{flex:1 1 0;min-height:0;position:relative;background:var(--bg)}
 .topbar .ib[data-star][aria-pressed=true]{color:var(--star)}

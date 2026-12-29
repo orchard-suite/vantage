@@ -12,6 +12,7 @@ import { MenuButton } from '../kit/controls.tsx';
 import { Blocks } from '../kit/guide-media.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { BarTitle } from '../kit/marks.tsx';
+import { anchored } from '../lib/anchor.ts';
 import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
 
@@ -192,11 +193,12 @@ function useAt(ids: readonly string[]): string | undefined {
     setAt(ids[0]);
     const see = (): void => {
       const line = window.innerHeight / 4;
-      const past = ids.filter((id) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < line);
+      const past = ids.filter((id) => (anchored(id)?.getBoundingClientRect().top ?? Infinity) < line);
       setAt(past[past.length - 1] ?? ids[0]);
     };
-    window.addEventListener('scroll', see, { passive: true });
-    return () => window.removeEventListener('scroll', see);
+    // The page scrolls inside the frame, and a box's scroll reaches the document only on the way down.
+    document.addEventListener('scroll', see, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', see, { capture: true });
   }, [ids]);
   return at;
 }
@@ -315,5 +317,5 @@ function Page({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
 }
 
 export function GuideView({ view: m }: { readonly view: ViewOf<'guide'> }) {
-  return <div className="g-guide fills">{m.page ? <Page key={m.page.id} m={m} p={m.page} /> : <Home m={m} />}</div>;
+  return <div className="g-guide">{m.page ? <Page key={m.page.id} m={m} p={m.page} /> : <Home m={m} />}</div>;
 }

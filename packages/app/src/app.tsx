@@ -183,7 +183,9 @@ export function App() {
 
   const model: PageModel | undefined = fetched?.kind === 'page' ? fetched.model : undefined;
   const drawn = fetched?.kind === 'page' ? fetched.href : fetched?.href;
-  useScroll(href, loading ? undefined : drawn);
+  /** The box the page scrolls in: the window itself never does. */
+  const scrolls = useRef<HTMLDivElement>(null);
+  useScroll(scrolls, href, loading ? undefined : drawn);
 
   useEffect(() => {
     if (!model || !drawn) return;
@@ -323,7 +325,7 @@ export function App() {
       <div className={`shell${beside ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${(docks && docked.open) || guided ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
         <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} spaces={{ open: shown, within: open !== undefined, toggle: togglePanel }} recent={recent} path={path} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
-        <div className="main">
+        <div className="main" ref={scrolls}>
           <TopBar
             notices={
               <>

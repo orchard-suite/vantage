@@ -5,13 +5,19 @@
  * page; on a phone the rail gives way to the bottom bar and the panel opens
  * as a sheet above it. The page itself is a container named main, so a
  * page lays itself out by the room it has, not by the window.
+ *
+ * The window never scrolls. The shell is exactly the window's size and clips
+ * what passes it; .main is the one box a page scrolls in, so the rail, the
+ * panel, and the dock stay whole beside it at any depth of the page.
  */
 export const FRAME_CSS = `
-:root{--topbar:0px}html{scroll-padding-top:var(--topbar)}
-.shell{--rail:68px;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100vh;min-height:100dvh;background:var(--bg)}
+:root{--topbar:0px}
+.shell{--rail:68px;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh;overflow:clip;background:var(--bg)}
 .shell.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr)}
-.main{min-width:0;background:var(--panel);container:main/inline-size;display:flex;flex-direction:column}
-.rail{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;border-right:1px solid var(--line);background:var(--bg);z-index:35}
+.main{position:relative;min-width:0;min-height:0;overflow:auto;scroll-padding-top:var(--topbar);background:var(--panel);container:main/inline-size;display:flex;flex-direction:column}
+.main:focus{outline:0;box-shadow:none}
+@media print{.shell{display:block;height:auto;overflow:visible}.main{overflow:visible}}
+.rail{min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;border-right:1px solid var(--line);background:var(--bg);z-index:35}
 .rail>*{flex:none}
 .rail .logo{width:32px;height:32px;border-radius:var(--r-m);display:grid;place-items:center;margin-bottom:10px}
 .rb{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0;border:0;background:none;color:var(--muted);text-decoration:none;cursor:pointer;font:inherit;list-style:none;user-select:none;touch-action:manipulation}
@@ -58,7 +64,7 @@ export const FRAME_CSS = `
 .me-fly .caps{font-size:var(--fs-xs);color:var(--muted)}
 .me-who{display:flex;flex-direction:column;padding:6px 10px 8px}
 .me-who b{font-weight:var(--w-medium)}.me-who span{font-size:var(--fs-s);color:var(--muted);overflow-wrap:anywhere}
-.spaces{display:none;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:var(--bg);padding:10px 8px 16px;flex-direction:column;gap:1px;z-index:30}
+.spaces{display:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:var(--bg);padding:10px 8px 16px;flex-direction:column;gap:1px;z-index:30}
 .shell.panel-open .spaces{display:flex}
 .shell.panel-over .spaces{display:flex;position:fixed;left:var(--rail);top:0;bottom:0;width:272px;height:auto;box-shadow:var(--shadow3);z-index:45}
 .spaces>*{flex:none}

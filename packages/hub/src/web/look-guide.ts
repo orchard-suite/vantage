@@ -6,6 +6,7 @@
  * the dock is.
  */
 export const GUIDE_CSS = `
+.wrap:has(>.g-guide){max-width:none;padding:0;gap:0;flex:1 0 auto}
 .g-guide{background:var(--panel);min-height:calc(100dvh - var(--topbar,56px))}
 .g-guide a{text-decoration:none}
 .g-film{position:relative;display:block;border:1px solid var(--line2);border-radius:var(--r-l);overflow:hidden;background:var(--sunken);margin:0 0 4px}
