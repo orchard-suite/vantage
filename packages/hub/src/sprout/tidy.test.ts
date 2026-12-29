@@ -110,7 +110,7 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
     for (const c of [asks, failed]) await db.query(`update item_rows set questions = '[{"id":"q1","text":"Which till?","to":[]}]' where id = $1`, [c.item]);
     await db.query("insert into item_links (item_id, rel, target) values ($1, 'waits-on', $2)", [waits.item, goesOn.item]);
     expect((await tidyConversations(t.ctx)).settled.sort()).toEqual([asks.id, waits.id].sort());
-    expect((await row(asks.id))?.settled_why).toBe('resting');
+    expect((await row(asks.id))?.settled_why).toBe('paused');
     for (const c of [failed, goesOn]) expect((await row(c.id))?.settled_at).toBeNull();
     // Off the list, it still is the item's run: a second press wakes it and starts no other.
     expect((await runOf(db, owner, asks.item))?.id).toBe(asks.id);

@@ -289,7 +289,7 @@ export type Send =
 export const SETTLE_AFTER_DAYS = 3;
 
 /** Why the hub settled a conversation by itself: nobody touched it for days, its item's work finished, it was its person's for a day that ended, or it builds an item that cannot go on now. */
-export type SettledWhy = 'quiet' | 'finished' | 'day' | 'resting';
+export type SettledWhy = 'quiet' | 'finished' | 'day' | 'paused';
 
 export interface ConversationSummary {
   readonly id: string;

@@ -105,7 +105,7 @@ const BUILDER_RESTS = `c.works = 'start' and c.settled_at is null and c.state = 
 async function shelveBuilders(tx: Db, only: string, args: readonly unknown[]): Promise<Settled[]> {
   return tx.query<Settled>(
     `with resting as materialized (select c.id, c.item_id, c.sent_at from sprout_conversations c where ${BUILDER_RESTS} ${only} and ${AT_REST})
-     update sprout_conversations c set settled_at = now(), settled_why = 'resting', brought_back_at = null
+     update sprout_conversations c set settled_at = now(), settled_why = 'paused', brought_back_at = null
        from resting r join items i on i.id = r.item_id
       where c.id = r.id and ${BUILDER_RESTS} and c.sent_at is not distinct from r.sent_at and i.class in ('not-started', 'in-progress') and ${CANNOT_GO_ON}
       returning c.id, c.user_id, c.works`,

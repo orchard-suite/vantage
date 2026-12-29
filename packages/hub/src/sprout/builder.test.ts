@@ -51,7 +51,7 @@ test("a builder's turn is its hold on the item: one that ends early starts again
   // The hub's own list puts it away with its machine, and the answer brings the same chat back to work.
   const shelf = async () => (await db.query<{ why: string | null }>('select settled_why as why from sprout_conversations where id = $1', [first!.id]))[0]!.why;
   await tidyConversations(h.t.ctx);
-  expect(await shelf()).toBe('resting');
+  expect(await shelf()).toBe('paused');
   await answerQuestion(h.t.ctx, p, ITEM.key, { text: 'The prices of one day. Go on.' }, 'a1');
   await pass();
   await h.when(first!.id, (e) => h.ended(e).length === 3);
