@@ -7,7 +7,8 @@
  *
  * In a slide: paragraphs, bullet lists (two levels), `###` sections as
  * columns, one embedded view (`![](view:context)`) or picture, a block
- * quote and its source (or, beside other content, a callout), a pipe table, and `stats`, `chart`, and `table`
+ * quote and its source (or, beside other content, a callout), a prompt for
+ * Sprout (its words, set apart as a quote is), a pipe table, and `stats`, `chart`, and `table`
  * blocks in the grammar of an Orrery report layout (`blocks.ts`). Box names (`[[orders-api]]`)
  * read as the box's name. A slide never carries a look of its own.
  */
@@ -15,6 +16,7 @@ import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { SLIDE_LAYOUTS, type SlideBullet, type SlideChart, type SlideColumn, type SlideContent, type SlideFigure, type SlideLayoutName, type SlideStat, type SlideTable } from '@vantage/layout';
 import { anchorSlug } from '../doc.ts';
+import { promptOf } from '../doc-prompt.ts';
 import { BLOCKS, fillBlock, type BlockKind, type DeckSets, type FilledBlocks } from './blocks.ts';
 
 /** A problem with the deck's text itself, before any slide is placed. */
@@ -161,7 +163,10 @@ function readBody(tokens: readonly Token[], nameOf: (id: string) => string | und
     } else if (t.type === 'fence') {
       const info = t.info.trim();
       const kind = BLOCKS.find((b) => b === info);
-      if (!kind) problems.push({ line: at, code: 'deck-block', message: `a slide draws no ${info || 'plain'} code block; blocks a slide draws: ${BLOCKS.join(', ')}` });
+      const prompt = promptOf(info, t.content);
+      // A room cannot press a button, so a prompt for Sprout is words set apart, as a quote is.
+      if (prompt) quote.push(`${prompt.title ? `${prompt.title}: ` : ''}${prompt.words.replace(/\s*\n\s*/g, ' ')}`);
+      else if (!kind) problems.push({ line: at, code: 'deck-block', message: `a slide draws no ${info || 'plain'} code block; blocks a slide draws: ${BLOCKS.join(', ')}` });
       else if (drawn.has(kind) && kind !== 'stats') problems.push({ line: at, code: 'deck-block', message: `a slide shows one ${kind}; move the next one to a slide of its own` });
       else {
         drawn.add(kind);

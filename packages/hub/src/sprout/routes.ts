@@ -32,7 +32,7 @@ import { chatsOn, sproutSettings } from './settings.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
-import { defaultPlace, keptPicks, placeIfAny, startConversation } from './start.ts';
+import { defaultPlace, keptPicks, mayRun, placeIfAny, startConversation } from './start.ts';
 import { cannot, PICKED_AT_START, type Ability } from './abilities.ts';
 import { pickModel } from './model-pick.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
@@ -51,10 +51,9 @@ import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
 import { endHosted } from './hosted.ts';
-import { canAt, heldHost, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedCan, sharedHost } from './hosts.ts';
+import { canAt, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedCan, sharedHost } from './hosts.ts';
 import { fromAdmin, joinedConversation } from './join.ts';
 import type { Principal } from '../auth/principal.ts';
-import { allowance, refusal } from '../revise/limits.ts';
 import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
@@ -120,10 +119,11 @@ export const SendSchema = z.discriminatedUnion('type', [
 
 const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) }), z.object({ thing: z.string().min(1).max(600) })]);
 const NewSchema = z
-  .object({ model: z.string().max(100).optional(), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).optional(), persona: z.string().regex(PERSONA_NAME).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional(), space: z.string().trim().min(1).max(200).optional() })
+  .object({ model: z.string().max(100).optional(), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).optional(), persona: z.string().regex(PERSONA_NAME).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional(), space: z.string().trim().min(1).max(200).optional(), say: z.object({ text: Text, page: Page.optional() }).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] })
-  .refine((n) => !(n.space && (n.today || n.about)), { message: "today's conversation goes in no space, and one on a thing is in that thing's", path: ['space'] });
+  .refine((n) => !(n.space && (n.today || n.about)), { message: "today's conversation goes in no space, and one on a thing is in that thing's", path: ['space'] })
+  .refine((n) => !(n.say && (n.today || n.about)), { message: 'a chat that starts with words is a new one of its own', path: ['say'] });
 /** The picks a conversation takes before its first message and keeps from then on (abilities.ts). */
 const PICKS: ReadonlySet<Send['type']> = new Set(['model', 'effort', 'persona']);
 /** The ability a send asks of its conversation's place, if any (abilities.ts). */
@@ -239,10 +239,12 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       return c.json(summaryOf(made && picked.length ? await ownConversation(ctx.db, o, row.id) : row), made ? 201 : 200);
     }
     const p = c.get('principal')!;
+    if (input.say && !sends.allow(p.userId)) throw new HttpError(429, 'too many messages; wait a moment');
     // A template runs only for a person who holds it, as the hub says now (ORC-0077 point 13, ORC-2008).
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
     const space = input.space !== undefined ? await keptIn(ctx, p, input.space) : undefined;
-    const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(space ? { space } : {}), ...(input.zone ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona });
+    const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(space ? { space } : {}), ...(input.zone && knownZone(input.zone) ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona, say: input.say });
+    if (input.say) wake(row.id);
     return c.json(await markedSummary(ctx, p, row), again ? 200 : 201);
   });
 
@@ -421,14 +423,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       if (waits !== 'question' && waits !== 'plan') throw new HttpError(409, 'nothing in this conversation waits on that answer');
     }
     const runs = s.type === 'send' || s.type === 'comments' || s.type === 'resume' || s.type === 'voice';
-    if (runs && row.host === SHARED_HOST) {
-      // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
-      const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
-      if (no) throw no;
-    } else if (runs) {
-      // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
-      await heldHost(ctx.db, { ...o, machine: row.host });
-    }
+    if (runs) await mayRun(ctx, o, row.host);
     switch (s.type) {
       case 'send': {
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');

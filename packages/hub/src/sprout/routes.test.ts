@@ -11,6 +11,7 @@ import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { PICKED_AT_START } from './abilities.ts';
+import { untoldSpace } from './space.ts';
 import { PAGE_POLICY } from './page.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -261,6 +262,35 @@ describe("Sprout's routes", () => {
     expect((await h.call(GRACE, SPROUT_HOSTS_API)).body['off']).toBe(res.body['error']);
     expect(await h.t.ctx.db.query('select id from sprout_conversations')).toEqual([]);
     expect(h.chats.woken).toEqual([]);
+  });
+
+  test("a prompt opened in a space starts one chat, sent whole, that the space's owner cannot read; a space its person cannot open, or a limit they are past, leaves nothing behind", async () => {
+    const h = await hub();
+    const made = await h.call(ADA, '/api/v1/workspaces', 'POST', { name: 'Shop', slug: 'shop' });
+    expect(made.status).toBe(201);
+    const say = { text: 'What filled the disk on shop-1?', page: { href: '/w/shop/d/machines', title: 'Shop machines' } };
+    const chats = async (): Promise<number> => (await h.t.ctx.db.query('select id from sprout_conversation_rows')).length;
+    // Grace is no member: the space is refused before a chat is made.
+    expect((await h.call(GRACE, SPROUT_API, 'POST', { space: 'shop', say })).status).toBe(403);
+    expect(await chats()).toBe(0);
+    expect((await h.call(ADA, '/api/v1/workspaces/shop/members', 'PUT', { members: [{ who: 'grace@example.com', role: 'viewer' }] })).status).toBeLessThan(300);
+    const opened = await h.call(GRACE, SPROUT_API, 'POST', { space: 'shop', say });
+    expect(opened.status).toBe(201);
+    const chat = opened.body as unknown as ConversationSummary;
+    expect(chat.space).toEqual({ slug: 'shop', name: 'Shop', kept: true });
+    expect(await h.t.ctx.db.query('select text from sprout_queue where conversation_id = $1', [chat.id])).toEqual([{ text: say.text }]);
+    expect(h.chats.woken).toEqual([chat.id]);
+    // The space names the chat, and lets nobody into it.
+    expect((await h.call(ADA, `${SPROUT_API}/${chat.id}/history`)).status).toBe(404);
+    expect((await h.call(ADA, SPROUT_API)).body['conversations']).toEqual([]);
+    // Its agent hears the space's own instructions and is told which space it is in, once.
+    expect(await untoldSpace(h.t.ctx.db, chat.id)).toBe('[The person keeps this conversation in the space Shop, /w/shop]');
+    await append(h.t.ctx.db, chat.id, [{ kind: 'turn.started', turn: 't1', message: 'm1' } as never]);
+    expect(await untoldSpace(h.t.ctx.db, chat.id)).toBeUndefined();
+    // Past a limit, the words are not sent and no empty chat is left.
+    await h.t.ctx.db.query("insert into ai_user_limits (org_id, user_id, blocked) select org_id, id, true from users where subject = 'grace@example.com'");
+    expect((await h.call(GRACE, SPROUT_API, 'POST', { space: 'shop', say })).status).toBe(403);
+    expect(await chats()).toBe(1);
   });
 
   test('the history reads in pages, each naming the next', async () => {
