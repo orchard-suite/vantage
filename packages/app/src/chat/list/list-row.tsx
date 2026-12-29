@@ -56,6 +56,9 @@ export interface RowProps {
 
 const ACTION = 'inline-flex size-6 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent text-ink2 hover:bg-press hover:text-ink';
 
+/** A button's name shows past the end of its row, so it never covers the row above, whose buttons come next. Each offset is how far that button stands from there. */
+const TIP = { last: { side: 'right', sideOffset: 8 }, first: { side: 'right', sideOffset: 33 } } as const;
+
 function RowAction({ label, onClick, children }: { readonly label: string; readonly onClick: () => void; readonly children: React.ReactNode }) {
   return (
     <SharedTooltipTrigger
@@ -72,6 +75,7 @@ function RowAction({ label, onClick, children }: { readonly label: string; reado
         />
       }
       label={label}
+      {...TIP.last}
     >
       {children}
     </SharedTooltipTrigger>
@@ -82,7 +86,7 @@ function SnoozeButton({ id, onAct }: { readonly id: string; readonly onAct: RowP
   const [presets, setPresets] = useState(() => resolveSnoozePresets(new Date()));
   return (
     <Menu onOpenChange={(open) => open && setPresets(resolveSnoozePresets(new Date()))}>
-      <SharedTooltipTrigger render={<MenuTrigger aria-label="Snooze conversation" className={ACTION} onClick={(e) => e.stopPropagation()} />} label="Snooze">
+      <SharedTooltipTrigger render={<MenuTrigger aria-label="Snooze conversation" className={ACTION} onClick={(e) => e.stopPropagation()} />} label="Snooze" {...TIP.first}>
         <ClockIcon className="size-3.5" />
       </SharedTooltipTrigger>
       <MenuPopup align="start">
