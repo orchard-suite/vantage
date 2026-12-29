@@ -4,8 +4,9 @@ import { dirname } from 'node:path';
 import { film, type Filmed } from '@vantage/film';
 
 export const FILM_HELP = `  film <guide>    Make a guide's films and pictures: do each task its walks folder holds (<film>.walk.yaml) in the
-                  running app, take each picture its lists name (<any>.pictures.yaml), and keep films/<film>.mp4, its
-                  still, pictures/<name>.webp, and films/looks.json beside it. A walk that stops says at which step, and
+                  running app, take each picture its lists name (<any>.pictures.yaml), do each practice they name
+                  (<any>.practices.yaml), and keep films/<film>.mp4, its still, pictures/<name>.webp,
+                  pictures/practices/<name>.json with its screens, and films/looks.json beside it. A walk that stops says at which step, and
                   keeps the film it had. --at <url> the app; --only a,b; --headers <json file> sent with every request, or
                   --state <file> a Playwright sign-in state, for an app its reader signs in to. Needs Chrome, ffmpeg, and node.`;
 

@@ -14,6 +14,8 @@ Your space's **Records** page shows the same records under **Needs your approval
 
 To **rule** is to say yes or no to a decision that waits for you.
 
+![Say yes to a decision](pictures/practices/say-yes-to-a-record.json)
+
 ![A record that waits for a ruling](pictures/rule-record.webp)
 
 1. The people who must say yes, and how many have.

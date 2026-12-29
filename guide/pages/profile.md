@@ -22,6 +22,8 @@ Press **Preferences**, then **General**. What you change is saved to your accoun
 
 You can do this right in the menu. **Auto** follows your computer.
 
+![Turn the lights down](pictures/practices/turn-the-lights-down.json)
+
 ## Choose the page you start on
 
 Under **Where you start**, press a page. It is saved at once.

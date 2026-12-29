@@ -8,6 +8,10 @@ To check who that is, press the **Share** button at the top right, then **People
 
 ## Show it to someone with no account
 
+Do it here first. Then do it in your own space.
+
+![Show it to someone with no account](pictures/practices/share-by-a-link.json)
+
 1. Open the document and press **Share**.
 2. Stay on **Guest link**. Leave the switch on to share only the picture you have open. Turn it off to share all of them.
 3. Type a passcode if you want one, and send it to the person separately.

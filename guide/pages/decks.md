@@ -35,6 +35,8 @@ Sprout changes those parts and leaves the rest alone.
 
 Press the triangle at the top right, or the **P** key. The slide fills the screen.
 
+![Present a deck](pictures/practices/present-a-deck.json)
+
 ![A deck on the whole screen](pictures/deck-present.webp)
 
 Go forward with the arrow keys, Page Down, or a clicker. Press Esc to stop.
@@ -77,5 +79,7 @@ A style is a set of colors, fonts, and layouts. Every deck that follows it chang
 6. Press **Publish edition**. Every deck that follows the style changes now.
 
 ![A style: its colors on the left, and each kind of slide on the right](pictures/style-colors.webp)
+
+A style can also hold your logo: one for light pages, one for dark pages, and a square one for small places. Under **Logo**, press **Upload svg or png** beside each.
 
 People can pick a style only after its first edition is published. The owner of an area can make one the default for new decks. Only people who can edit the space that keeps a style can change it.

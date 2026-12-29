@@ -22,6 +22,8 @@ Vantage ticks many lines by itself. It sees when code goes in, when a test passe
 
 Some things only a person can see, such as "the sign is up in every store".
 
+![Tick a line of Done when](pictures/practices/tick-a-line.json)
+
 1. Press **Mark a line met**.
 2. Pick the line.
 

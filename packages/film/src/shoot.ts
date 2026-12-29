@@ -1,20 +1,23 @@
 /**
  * Takes a guide's pictures in a headless Chromium: opens each one's page,
- * does its steps, and keeps the part it names. Like act.ts it runs under
- * Node. The pictures share one browser, a few pages at a time.
+ * does its steps, and keeps the part it names; then its practices, each a
+ * picture before every press a reader is asked for. Like act.ts it runs
+ * under Node. They share one browser, a few pages at a time.
  *
  *   node shoot.ts '<ShootAsk as JSON>'    prints one line of JSON, a Shot for each picture
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium, type Browser, type Locator, type Page } from 'playwright-core';
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright-core';
 import { atClock, doStep, find, Hand, SEE_MS, settled, whyOf } from './do.ts';
-import { said, stepWords, type Picture, type Target } from './walk.ts';
+import type { Place, PracticeCopy } from '@vantage/render';
+import { said, stepWords, type Picture, type Practice, type Target } from './walk.ts';
 
 export interface ShootAsk {
   readonly chrome: string;
   readonly base: string;
   readonly pictures: readonly Picture[];
+  readonly practices: readonly Practice[];
   /** Where the pictures go, each as `<name>.webp`. */
   readonly out: string;
   /** How a line round a thing looks, and a number beside one. */
@@ -23,11 +26,25 @@ export interface ShootAsk {
   readonly state?: string;
   readonly clock?: number;
 }
-export type Shot = { readonly name: string; readonly width: number; readonly height: number } | { readonly name: string; readonly why: string };
+/** What a number of a picture counts, in shares of the picture: where its dot is, and the thing itself. */
+export interface MarkPlace {
+  readonly dot: readonly [number, number];
+  readonly of: Place;
+}
+export type Shot = { readonly name: string; readonly width: number; readonly height: number; readonly marks?: readonly MarkPlace[] } | { readonly name: string; readonly why: string };
+export type Practiced = { readonly name: string; readonly copy: PracticeCopy } | { readonly name: string; readonly why: string };
+export interface ShootAnswer {
+  readonly shots: readonly Shot[];
+  readonly practices: readonly Practiced[];
+}
 
 /** A picture is read at about half this many dots on a sharp screen. */
 const SCALE = 2;
 const QUALITY = 84;
+/** The window a practice is done in. Its pictures fill a page's width and a reader waits for each, so they are drawn a little less sharp. */
+const STAGE = { width: 1280, height: 760 } as const;
+const STAGE_SCALE = 1.5;
+const STAGE_QUALITY = 78;
 const AT_ONCE = 4;
 /** What a step is given to draw, when nobody watches it. */
 const DRAWN_MS = 250;
@@ -64,7 +81,9 @@ async function kept(page: Page, p: Picture): Promise<{ readonly x: number; reado
 }
 
 /** Draws the lines and the numbers a picture asks for, over the page as it stands. One outside what the picture keeps stops it: a list would explain a number nobody sees. */
-async function drawn(page: Page, p: Picture, pen: ShootAsk['pen'], part: Awaited<ReturnType<typeof kept>>): Promise<void> {
+async function drawn(page: Page, p: Picture, pen: ShootAsk['pen'], part: Awaited<ReturnType<typeof kept>>): Promise<MarkPlace[]> {
+  const places: MarkPlace[] = [];
+  const share = (n: number, of: number): number => Math.round(Math.min(1, Math.max(0, n / of)) * 10_000) / 10_000;
   const seen = (b: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, t: Target): void => {
     if (b.x >= part.x + part.width - 4 || b.y >= part.y + part.height - 4 || b.x + b.width <= part.x + 4 || b.y + b.height <= part.y + 4) throw new Error(`${said(t)} is outside the picture`);
   };
@@ -80,7 +99,9 @@ async function drawn(page: Page, p: Picture, pen: ShootAsk['pen'], part: Awaited
     lines.push({ left: b.x - pen.room, top: b.y - pen.room, width: b.width + pen.room * 2, height: b.height + pen.room * 2 });
   }
   for (const [i, m] of p.marks.entries()) {
-    const b = await (await at(m.of)).evaluate((e, side) => {
+    const thing = await at(m.of);
+    const all = (await thing.boundingBox())!;
+    const b = await thing.evaluate((e, side) => {
       const box = e.getBoundingClientRect();
       const whole = { x: box.x, y: box.y, width: box.width, height: box.height };
       // A button is one thing to its edge. Anything else is as wide as the words on its first line.
@@ -104,6 +125,8 @@ async function drawn(page: Page, p: Picture, pen: ShootAsk['pen'], part: Awaited
     const inside = { left: Math.max(part.x + 3, Math.min(spot.left, part.x + part.width - d - 3)), top: Math.max(part.y + 3, Math.min(spot.top, part.y + part.height - d - 3)) };
     seen({ x: spot.left, y: spot.top, width: d, height: d }, m.of);
     lines.push({ ...inside, words: String(i + 1) });
+    const from = { x: share(all.x - part.x, part.width), y: share(all.y - part.y, part.height) };
+    places.push({ dot: [share(inside.left + d / 2 - part.x, part.width), share(inside.top + d / 2 - part.y, part.height)], of: { ...from, w: share(all.x + all.width - part.x, part.width) - from.x, h: share(all.y + all.height - part.y, part.height) - from.y } });
   }
   await page.evaluate(([all, look]) => {
     // A thing over the page, such as a menu, is over anything the page itself holds.
@@ -115,13 +138,81 @@ async function drawn(page: Page, p: Picture, pen: ShootAsk['pen'], part: Awaited
       home.append(el);
     }
   }, [lines, pen] as const);
+  return places;
+}
+
+async function opened(browser: Browser, ask: ShootAsk, viewport: { readonly width: number; readonly height: number }, scale: number): Promise<BrowserContext> {
+  const context = await browser.newContext({ viewport: { ...viewport }, deviceScaleFactor: scale, colorScheme: 'light', reducedMotion: 'reduce', ...(ask.headers ? { extraHTTPHeaders: { ...ask.headers } } : {}), ...(ask.state ? { storageState: ask.state } : {}) });
+  context.setDefaultTimeout(SEE_MS);
+  if (ask.clock) await atClock(context, ask.clock);
+  return context;
+}
+
+const stillCss = (hide: readonly string[]): string => `${STILL}${hide.length ? `\n${hide.join(',')}{display:none!important}` : ''}`;
+
+/** Does a practice once, and keeps the screen before each press its reader is asked for. */
+async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<Practiced> {
+  const context = await opened(browser, ask, STAGE, STAGE_SCALE);
+  try {
+    const page = await context.newPage();
+    const stopped = async (why: string): Promise<Practiced> => {
+      await page.screenshot({ path: join(ask.out, `${p.name}.stopped.png`), scale: 'css' }).catch(() => undefined);
+      return { name: p.name, why };
+    };
+    const answer = await page.goto(new URL(p.at, ask.base).toString(), { waitUntil: 'load' });
+    if ((answer?.status() ?? 0) >= 400) return await stopped(`${p.at} answered ${answer!.status()}`);
+    await page.addStyleTag({ content: stillCss(p.hide) });
+    await settled(page);
+    await page.waitForTimeout(700);
+    const cdp = await context.newCDPSession(page);
+    let n = 0;
+    const keep = async (): Promise<string> => {
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: STAGE_QUALITY });
+      const file = `${p.name}-${++n}.webp`;
+      writeFileSync(join(ask.out, file), Buffer.from(data, 'base64'));
+      return file;
+    };
+    const mouse = new Hand(page, STAGE, false);
+    const steps: { img: string; say: string; box: Place }[] = [];
+    for (const [i, { step, say }] of p.steps.entries()) {
+      try {
+        const thing = 'press' in step ? step.press : 'type' in step ? step.into : 'pick' in step ? step.from : undefined;
+        if (say && thing) {
+          const on = find(page, thing);
+          await on.waitFor({ state: 'visible', timeout: SEE_MS });
+          await on.scrollIntoViewIfNeeded({ timeout: SEE_MS });
+          await page.waitForTimeout(DRAWN_MS);
+          const b = (await on.boundingBox())!;
+          const share = (v: number, of: number): number => Math.round((v / of) * 10_000) / 10_000;
+          steps.push({ img: await keep(), say, box: { x: share(b.x, STAGE.width), y: share(b.y, STAGE.height), w: share(b.width, STAGE.width), h: share(b.height, STAGE.height) } });
+        }
+        await doStep(page, mouse, ask.base, step, DRAWN_MS);
+        if ('open' in step) await page.addStyleTag({ content: stillCss(p.hide) });
+      } catch (e) {
+        return await stopped(`it stopped at step ${i + 1}, ${stepWords(step)}: ${whyOf(e)}`);
+      }
+    }
+    await page.mouse.move(0, 0);
+    // A practice that ends by naming what it waits for has its last screen: one that waited longer could show what came after.
+    if (!('see' in p.steps.at(-1)!.step)) await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+    await page.waitForTimeout(DRAWN_MS);
+    const end = await keep();
+    for (const step of p.after) {
+      try {
+        await doStep(page, mouse, ask.base, step, DRAWN_MS);
+      } catch (e) {
+        return await stopped(`it could not put back what it changed, ${stepWords(step)}: ${whyOf(e)}`);
+      }
+    }
+    return { name: p.name, copy: { title: p.title, done: p.done, ...(p.yours ? { yours: p.yours } : {}), ...STAGE, steps, end } };
+  } finally {
+    await context.close();
+  }
 }
 
 async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot> {
-  const context = await browser.newContext({ viewport: p.size, deviceScaleFactor: SCALE, colorScheme: 'light', reducedMotion: 'reduce', ...(ask.headers ? { extraHTTPHeaders: { ...ask.headers } } : {}), ...(ask.state ? { storageState: ask.state } : {}) });
+  const context = await opened(browser, ask, p.size, SCALE);
   try {
-    context.setDefaultTimeout(SEE_MS);
-    if (ask.clock) await atClock(context, ask.clock);
     const page = await context.newPage();
     const stopped = async (why: string): Promise<Shot> => {
       await page.screenshot({ path: join(ask.out, `${p.name}.stopped.png`), scale: 'css' }).catch(() => undefined);
@@ -129,7 +220,7 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
     };
     const answer = await page.goto(new URL(p.at, ask.base).toString(), { waitUntil: 'load' });
     if ((answer?.status() ?? 0) >= 400) return await stopped(`${p.at} answered ${answer!.status()}`);
-    const still = `${STILL}${p.hide.length ? `\n${p.hide.join(',')}{display:none!important}` : ''}`;
+    const still = stillCss(p.hide);
     await page.addStyleTag({ content: still });
     await settled(page);
     await page.waitForTimeout(700);
@@ -147,12 +238,12 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
       await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
       await page.waitForTimeout(DRAWN_MS);
       const part = await kept(page, p);
-      if (p.box.length || p.marks.length) await drawn(page, p, ask.pen, part);
+      const marks = p.box.length || p.marks.length ? await drawn(page, p, ask.pen, part) : [];
       const at = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
       const cdp = await context.newCDPSession(page);
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: QUALITY, clip: { ...part, x: part.x + at.x, y: part.y + at.y, scale: 1 } });
       writeFileSync(join(ask.out, `${p.name}.webp`), Buffer.from(data, 'base64'));
-      return { name: p.name, width: part.width, height: part.height };
+      return { name: p.name, width: part.width, height: part.height, ...(marks.length ? { marks } : {}) };
     } catch (e) {
       return await stopped(`it could not be taken: ${whyOf(e)}`);
     }
@@ -164,10 +255,17 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
 const ask = JSON.parse(process.argv[2] ?? '{}') as ShootAsk;
 mkdirSync(ask.out, { recursive: true });
 const browser = await chromium.launch({ executablePath: ask.chrome, args: ['--no-sandbox', '--hide-scrollbars'] });
-const shots: Shot[] = [];
-const queue = [...ask.pictures];
-await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
-  for (let p = queue.shift(); p; p = queue.shift()) shots.push(await shoot(browser, ask, p).catch((e: unknown): Shot => ({ name: p!.name, why: whyOf(e) })));
-}));
+/** Does each of these, a few at a time. */
+async function each<T extends { readonly name: string }, R>(all: readonly T[], one: (x: T) => Promise<R>): Promise<(R | { readonly name: string; readonly why: string })[]> {
+  const out: (R | { readonly name: string; readonly why: string })[] = [];
+  const queue = [...all];
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
+    for (let x = queue.shift(); x; x = queue.shift()) out.push(await one(x).catch((e: unknown) => ({ name: x!.name, why: whyOf(e) })));
+  }));
+  return out;
+}
+// The practices come last: they change the app the pictures are taken of.
+const shots = await each(ask.pictures, (p) => shoot(browser, ask, p));
+const practices = await each(ask.practices, (p) => practice(browser, ask, p));
 await browser.close();
-process.stdout.write(`${JSON.stringify(shots)}\n`);
+process.stdout.write(`${JSON.stringify({ shots, practices } satisfies ShootAnswer)}\n`);

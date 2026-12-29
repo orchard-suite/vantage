@@ -41,6 +41,10 @@ The arrow beside **Views** folds the views away. In a space, you also get **Mine
 
 ## Narrow the list {#filters}
 
+Do it here first. Then do it in your own space.
+
+![Find the work of one size](pictures/practices/find-one-size.json)
+
 1. Press **Filter**, or the **/** key.
 2. Pick what to filter by on the left, such as **Type**.
 

@@ -40,6 +40,7 @@ function doors(p: GuidePage): string[] {
 
 export interface HelpThing {
   readonly address: string;
+  readonly title: string;
   readonly version: string;
   readonly text: string;
   readonly link: string;
@@ -48,10 +49,10 @@ export interface HelpThing {
 /** One page of the guide as text, or its contents. */
 export function helpThing(name: string | undefined, origin: string, b: GuideBook = shippedGuide()): HelpThing {
   const base = origin.replace(/\/$/, '');
-  if (name === undefined) return { address: HELP, version: b.version, text: helpOutline(b, true).join('\n'), link: `${base}${guideHref(b)}` };
+  if (name === undefined) return { address: HELP, title: b.name, version: b.version, text: helpOutline(b, true).join('\n'), link: `${base}${guideHref(b)}` };
   const p = pageNamed(b, name);
   if (!p) throw new HttpError(404, `the guide has no page ${name}; vantage_outline ${HELP} lists them, and vantage_find in: ${HELP} looks for words`);
   const link = `${base}${guideHref(b, p.id)}`;
   const front = ['---', `page: ${p.title}`, `link: ${link}`, `number: ${pageNumber(b, p.id)} of ${guidePages(b.guide).length}`, ...doors(p), '---'];
-  return { address: helpAddress(p.id), version: b.version, text: [...front, `# ${p.title}`, '', p.line, '', withLinks(b, p.id, p.text, base).trim(), ''].join('\n'), link };
+  return { address: helpAddress(p.id), title: p.title, version: b.version, text: [...front, `# ${p.title}`, '', p.line, '', withLinks(b, p.id, p.text, base).trim(), ''].join('\n'), link };
 }

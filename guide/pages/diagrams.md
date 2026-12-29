@@ -10,6 +10,8 @@ The question at the top left is what this picture answers.
 
 Press a box. A panel opens with what it is and everything it is joined to.
 
+![See what a box is](pictures/practices/open-a-box.json)
+
 ![One box, pressed, with its details beside it](pictures/diagram-box.webp)
 
 Press a line under **Connections** to go to that box. Press Esc to close the panel.

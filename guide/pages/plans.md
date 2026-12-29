@@ -25,6 +25,10 @@ You can also fill it yourself. Under **Or start from**, pick one:
 
 ## Add work to it
 
+Do it here first. Then do it in your own space.
+
+![Add work to a plan](pictures/practices/add-to-a-plan.json)
+
 1. Open the plan and press **Add work**.
 
    ![A plan with the Add work box open](pictures/plan-add.webp)

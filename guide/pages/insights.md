@@ -22,6 +22,10 @@ Check the facts before you act. Press **Read it all** to open the thing it is ab
 
 ## Do one of two things
 
+Do it here first. Then do it for real.
+
+![Deal with what Vantage noticed](pictures/practices/settle-an-insight.json)
+
 - **Follow up.** The insight is put on the item it is about, so whoever works on that item sees it. Then fix it there.
 - **Nothing to do.** It is closed, and the same facts never raise it again.
 

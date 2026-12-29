@@ -65,6 +65,7 @@ import { orgFacts } from './organization-data.ts';
 import { recordsFacts } from './records-room-data.ts';
 import { recordsRoomModel } from './records-room.ts';
 import { RECORDS_ROOM, RECORDS_TABS } from './records-paths.ts';
+import { adminGuide } from './admin-guide.ts';
 import { orgCore, orgMove } from './organization.ts';
 import { orgHref, ORG_SHOWS, ORG_TABS } from './organization-paths.ts';
 import { governanceModel } from './governance-page.ts';
@@ -363,6 +364,9 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     if (room) return sendAdmin(ctx, c, p, 'organization', 'Organization', view);
     return sendPage(ctx, c, { title: 'Organization', place: { kind: 'home' }, view });
   });
+
+  // The organization's own pages in the guide (VAN-5098).
+  app.get('/organization/guide', async (c) => sendAdmin(ctx, c, reads(c, 'organization'), 'organization', 'Your own pages in the guide', { kind: 'admin-guide', ...(await adminGuide(ctx, reads(c, 'organization'))) }, [{ label: 'Guide' }]));
 
   // The Records and standards room (VAN-5048 point 7): every system role, and stewards narrowed to the scopes they lead (VAN-2034).
   app.get('/records', async (c) => {
