@@ -67,7 +67,7 @@ const TEMPLATE_AT = `${SHARED_PLACE}/`;
 
 /** The app a machine's conversations run in, as a person reads it; one not listed reads as the machine named it. */
 const APPS: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', 't3-code': 'T3 Code' };
-const appOf = (agent: string | undefined): string | undefined => (agent === undefined ? undefined : (APPS[agent] ?? agent));
+export const appOf = (agent: string | undefined): string | undefined => (agent === undefined ? undefined : (APPS[agent] ?? agent));
 
 const capital = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
 const LINE = 'size-3.5 shrink-0';

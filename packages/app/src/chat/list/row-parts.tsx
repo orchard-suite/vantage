@@ -8,17 +8,23 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { ChatMark, ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { atText, dayOf, minuteText } from '../../../../hub/src/day.ts';
+import { SHARED_PLACE } from '../../../../hub/src/sprout/abilities.ts';
+import { claudeName } from '../../../../hub/src/sprout/model-name.ts';
+import { ClaudeMark } from '../ui/claude-mark.tsx';
 import { cn } from '../ui/cn.ts';
+import { BrainIcon, ComputerIcon } from '../ui/icons.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { findSearchTokenRanges, splitSearchText, type SearchRange } from './search.ts';
 import { effectiveSnoozed, isIndefiniteSnooze } from './snooze.ts';
 import { SETTLED_WHY_LABEL } from './put-away.tsx';
 import { rowTitle } from './mark.ts';
 import { resolveActivityTimestamp } from './sort.ts';
-import { kindEmoji, kindWords, turnInk } from './turn-mark.tsx';
+import { kindEmoji, kindWords, SpaceMark, turnInk } from './turn-mark.tsx';
 import { ageText, chatTurn, type Turn } from './turns.ts';
 import { agentName } from '../state/agent-name.ts';
 import { useSproutPersonas } from '../composer/persona-picker.tsx';
+import { appOf } from '../composer/runs-on.tsx';
+import { modelOf, useSproutModels } from '../model/use-models.ts';
 
 const HOVER_CARD_CLASS_NAME = 'max-w-80 text-left whitespace-normal';
 
@@ -71,7 +77,43 @@ function shelved(c: ConversationSummary, now: string): readonly string[] {
   return [isIndefiniteSnooze(c.snoozedUntil) ? 'Snoozed until you wake it' : `Snoozed until ${today(c.snoozedUntil, now)}`];
 }
 
-/** All a conversation's one line leaves out: its whole title, what it is for, its item and space, how it stands and why, and when it began and last moved. */
+/** A line of the card with its mark before it: the marks stand in one column, so the words start at one edge. */
+function MarkedLine({ mark, children }: { readonly mark: ReactNode; readonly children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="grid w-4 shrink-0 place-items-center">{mark}</span>
+      <span className="min-w-0 truncate">{children}</span>
+    </span>
+  );
+}
+
+/** The person's own machine it runs on, and the app it runs in there; nothing on the shared host, where a conversation runs unless its person picked a machine. */
+function RunsHere({ conversation: c }: { readonly conversation: ConversationSummary }) {
+  if (!c.host || c.host === SHARED_PLACE) return null;
+  const app = appOf(c.template);
+  return (
+    <MarkedLine mark={<ComputerIcon className="size-3.5" />}>
+      {c.host}
+      {app ? ` · ${app}` : ''}
+    </MarkedLine>
+  );
+}
+
+/** The model with its version: the one its last turn ran on, or before its first the one its person picked. */
+function ModelLine({ conversation: c }: { readonly conversation: ConversationSummary }) {
+  if (c.ran) return <ModelNamed claude={claudeName(c.ran)} other={c.ran} />;
+  return c.model ? <PickedModel picked={c.model} /> : null;
+}
+
+function PickedModel({ picked }: { readonly picked: string }) {
+  return <ModelNamed claude={modelOf(useSproutModels().models, picked)?.name} other={picked} />;
+}
+
+function ModelNamed({ claude, other }: { readonly claude: string | undefined; readonly other: string }) {
+  return <MarkedLine mark={claude ? <ClaudeMark className="size-3.5" /> : <BrainIcon className="size-3.5" />}>{claude ?? other}</MarkedLine>;
+}
+
+/** All a conversation's one line leaves out: its whole title, what it is for, its item and space, the machine and the model it runs on, how it stands and why, and when it began and last moved. */
 export function ConversationHoverCard({ conversation: c, from, now }: { readonly conversation: ConversationSummary; readonly from?: string | undefined; readonly now: string }) {
   const lines = shelved(c, now);
   const turn = lines.length ? null : chatTurn(c, now);
@@ -79,25 +121,24 @@ export function ConversationHoverCard({ conversation: c, from, now }: { readonly
   return (
     <div className="grid w-64 max-w-full gap-1.25 px-1 py-1.75 text-muted text-s leading-4.5">
       <b className="wrap-anywhere font-[550] text-ink text-m">{rowTitle(c, false)}</b>
-      <span>
-        {kindEmoji(c)} {kindWords(c)}
+      <MarkedLine mark={kindEmoji(c)}>
+        {kindWords(c)}
         {c.mark ? (
           <>
             {' · '}
             <code className="font-mono text-xs">{c.mark.key}</code>
           </>
         ) : null}
-      </span>
-      {c.space ? <span>{c.space.name}</span> : null}
+      </MarkedLine>
+      {c.space ? <MarkedLine mark={<SpaceMark slug={c.space.slug} name={c.space.name} />}>{c.space.name}</MarkedLine> : null}
+      <RunsHere conversation={c} />
+      <ModelLine conversation={c} />
       {turn ? <span className={cn('font-medium', turnInk(turn))}>{stands(c, turn)}</span> : null}
       {lines.map((line) => (
         <span key={line}>{line}</span>
       ))}
       {moved ? <span>Last moved {ageText(moved, now) === 'now' ? 'just now' : `${ageText(moved, now)} ago`}</span> : null}
-      <span>
-        Started {today(c.createdAt, now)}
-        {c.model ? ` · ${c.model}` : ''}
-      </span>
+      <span>Started {today(c.createdAt, now)}</span>
       {from ? <span>Forked from {from}</span> : null}
     </div>
   );

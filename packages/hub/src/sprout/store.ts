@@ -33,6 +33,8 @@ export interface ConversationRow {
   readonly title: string;
   readonly state: ConversationState;
   readonly model: string;
+  /** The model its last turn ran on, by its exact id; none before its first. */
+  readonly ran: string | null;
   readonly effort: Effort | null;
   /** The persona it follows; none before its first turn names one. */
   readonly persona: string | null;
@@ -97,7 +99,7 @@ export function summaryOf(r: ConversationRow, mark?: ChatMark, space?: Conversat
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.ran ? { ran: r.ran } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}) };
 }
 
 export interface Owner {
@@ -174,6 +176,8 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
     else if (b.kind === 'model') last.set('model', b.model);
     else if (b.kind === 'persona') last.set('persona', b.persona);
     else if (b.kind === 'effort') last.set('effort', b.effort);
+    // A turn whose model its host did not say, as one the hub ended itself, leaves the last one known.
+    else if ((b.kind === 'turn.started' || b.kind === 'turn.ended') && b.model) last.set('ran', b.model);
   }
   // The times the list reads. A message brings a settled conversation back, from the time it came back.
   const times = new Set<string>();

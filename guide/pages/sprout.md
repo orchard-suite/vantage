@@ -231,7 +231,7 @@ In each space, what needs you is at the top. The word at the end of the line say
 | **Working** or **Waiting** | Nothing. It goes on without you |
 | A time, such as **3h** | Nothing. That is how long ago it last moved |
 
-Point at a conversation to read its whole name, and to get two buttons. On a phone, hold your finger on it to read the name.
+Point at a conversation to get two buttons, and a card with its whole name and the model that answers, such as **Opus 5.6**. If it runs on your own computer, the card names that computer. On a phone, hold your finger on it to read the name.
 
 ![The two buttons on a conversation](pictures/sprout-row.webp)
 
