@@ -10,6 +10,7 @@ practices:
     steps:
       - {press: 'css [data-rail=sprout]', say: 'Press Sprout.'}
       - {press: 'button "New conversation"', say: 'Press the plus sign for a new conversation.'}
+      - {press: 'css dialog.pal [role=option]:has-text("Beacon")', say: 'Pick what it is about. Press Beacon.'}
       - {type: 'What is late in Beacon?', into: 'textbox "Message Sprout"', say: 'Press the box. We type a question for you.'}
       - {press: 'button "Submit message"', say: 'Press the arrow.'}
   - name: say-it-in-your-words

@@ -95,6 +95,11 @@ async function* build(): AsyncGenerator<Act> {
   yield { say: `\n${NO_MODEL}` };
 }
 
+/** Answers the question the guide's practice asks. */
+async function* late(): AsyncGenerator<Act> {
+  yield { say: 'One milestone is at risk: Desk beta. The forecast lands after its date. Three items on its way wait for your answer, so start with those.' };
+}
+
 /** Writes a prompt others can run, as Sprout does when a person asks for one. */
 async function* prompt(): AsyncGenerator<Act> {
   yield { wait: 400 };
@@ -107,6 +112,7 @@ function play(s: Stage, words: string, conversation: string): AsyncIterable<Act>
   if (/Read this plan again\.\s*$/.test(words)) return refresh(s, conversation);
   if (/Each comment's result is kept at/.test(words)) return comments(s, words);
   if (/as a short deck/i.test(words)) return explain(s);
+  if (/what is late/i.test(words)) return late();
   if (/prompt (for|in) (the|a) (page|runbook)/i.test(words)) return prompt();
   return (async function* (): AsyncGenerator<Act> {
     yield { wait: 400 };

@@ -20,11 +20,11 @@ practices:
       - {press: 'button "Approve..." in css #desk-stage', say: 'Read what it asks. Then press Approve.'}
   - name: snooze-a-card
     title: Put something off until tomorrow
-    at: /inbox
+    at: '/inbox?open=item:BCN-26'
     done: It is off your list. It comes back tomorrow by itself.
     yours: {label: Open your Inbox, href: /inbox}
     steps:
-      - {press: 'css #desk-stage summary', say: 'This one can wait. Press Snooze.'}
+      - {press: 'css #desk-stage .snooze > summary', say: 'This one can wait. Press Snooze.'}
       - {press: 'menuitem "Tomorrow..."', say: 'Press Tomorrow.'}
   - name: turn-off-an-email
     title: Turn off an email you do not read
