@@ -66,7 +66,7 @@ export async function journalRun(ctx: AppContext, orgId: string, r: EndedRun, su
     }
     const startedAt = new Date(r.at).toISOString();
     const endedAt = ended && Date.parse(ended) >= Date.parse(startedAt) ? new Date(ended).toISOString() : new Date().toISOString();
-    const id = await receiveTurn(ctx.db, orgId, r.person!, home.id, { source: 'job', conversation: r.run, startedAt, endedAt, prompt: `(no person wrote this: the ${r.template} job ran)`, messages, run: r.run });
+    const id = await receiveTurn(ctx.db, orgId, r.person!, home.id, { source: 'job', conversation: r.run, startedAt, endedAt, prompt: `the ${r.template} job ran`, byHub: true, messages, run: r.run });
     if (!id) return;
     ctx.metrics.journalTurns.add(1, { source: 'job', outcome: 'received' });
     const jobs = await turnsSaved(ctx, orgId, r.person!);

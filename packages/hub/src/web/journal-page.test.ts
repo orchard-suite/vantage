@@ -37,6 +37,25 @@ describe('the Journal tab', () => {
     expect((await t.json(`/api/v1/workspaces/${ws}/journal?from=2026-11-01&to=2026-11-30`, { headers: me })).body['days']).toMatchObject([{ day: DAY }]);
   });
 
+  test("a day's notes stay off the page until their reader turns them on; a turn sent again replaces its own, and a strike and a hand edit both reach the writer", async () => {
+    const t = await journals();
+    const { me, ws } = t.made;
+    const api = `/api/v1/workspaces/${ws}/journal/${DAY}`;
+    const notes = async (body: unknown) => (await t.json('/api/v1/journal/notes', { method: 'POST', headers: me, body: JSON.stringify(body) })).body;
+    const page = async () => (await pageModel(t, `/w/${ws}?tab=journal&day=${DAY}`, me, 'journal')).view.notes;
+    const one = await t.json(api, { method: 'PUT', headers: me, body: JSON.stringify({ text: '# Monday\n\n## The till\n\nIt was short.\n\nKeep this line.\n' }) });
+    expect(await notes({ day: DAY, notes: [{ subject: 'Till', who: 'me', text: 'asked why the till was 40 short', turn: 't1' }, { subject: 'Till', who: 'agent', text: 'blamed the drawer', turn: 't1' }] })).toMatchObject({ kept: 2, notes: 2 });
+    expect(await notes({ day: DAY, notes: [{ subject: 'Till', who: 'agent', text: 'found it rounded twice, code 1234', turn: 't1' }], rename: { Till: 'The till' } })).toMatchObject({ replaced: 2, notes: 1 });
+    expect(await page()).toEqual({ count: 1, shown: [] });
+    expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me, body: JSON.stringify({ 'journal.notes': 'show' }) })).status).toBe(200);
+    expect(await page()).toMatchObject({ count: 1, shown: [{ subject: 'The till', at: expect.any(String), facts: [{ who: 'agent' }] }] });
+    await t.json(api, { method: 'PUT', headers: me, body: JSON.stringify({ text: '# Monday\n\n## The till\n\nIt was short.\n', revision: one.body['revision'] }) });
+    await t.json(`${api}/strike`, { method: 'POST', headers: me, body: JSON.stringify({ text: ['code 1234'] }) });
+    const read = (await t.json(`/api/v1/journal/notes?day=${DAY}`, { headers: me })).body;
+    expect(read['notes']).toMatchObject([{ text: 'found it rounded twice, [struck]' }]);
+    expect((read['byHand'] as unknown[]).at(-1)).toMatchObject({ removed: ['Keep this line.'] });
+  });
+
   test('a team space shows its journal only once its owner turns it on, and takes no hand edit', async () => {
     const t = await journals();
     const { me } = t.made;

@@ -17,6 +17,8 @@ import { MONTH, type JournalWrite } from './journal-days.ts';
 import { areaOf, ownSpace } from '../areas/area.ts';
 import { placedPassages, type PlacedPassage } from '../journal/passage.ts';
 import { realUserId, type Principal } from '../auth/principal.ts';
+import { countNotes, dayNotes, type NoteWho } from '../journal/notes.ts';
+import { readPrefs } from '../prefs/repo.ts';
 import { journalDelivered, type JournalDelivery } from './journal-delivered.ts';
 
 export interface JournalView {
@@ -141,10 +143,19 @@ export interface JournalModel {
   readonly versions: readonly JournalLine[];
   /** What the reader's jobs delivered on the day, oldest first, each placed among its subjects (VAN-5071); shown, never written into the day. */
   readonly delivered: readonly JournalDelivery[];
+  /** The notes under the day (JNL-5004): how many it has, and, for a reader who shows them, each subject's, placed by its heading. */
+  readonly notes: { readonly count: number; readonly shown: readonly JournalNotes[] };
   readonly body:
     | { readonly kind: 'compare'; readonly at: JournalLine; readonly diff: string }
     | { readonly kind: 'read'; readonly at: JournalLine; readonly html: string }
     | { readonly kind: 'day'; readonly parts: readonly { readonly restricted: boolean; readonly html: string }[]; readonly rest?: string; readonly area?: string };
+}
+
+/** One subject's notes: the anchor of its heading on the day, when the day still has it, and each fact with who did it. */
+export interface JournalNotes {
+  readonly subject: string;
+  readonly at?: string;
+  readonly facts: readonly { readonly id: string; readonly who: NoteWho; readonly html: string }[];
 }
 
 const line = (x: DayVersion): JournalLine => {
@@ -199,15 +210,38 @@ export function journalModel(v: JournalView): JournalModel {
     ...(v.state.head ? { last: line(v.state.head) } : {}),
     versions: v.versions.map(line),
     delivered: [],
+    notes: { count: 0, shown: [] },
     body,
   };
 }
 
-/** The Journal tab as its reader sees it: the day, and on the day as it stands what their jobs delivered on it. */
+/** A heading's words as they read, a link by its text. */
+const plain = (text: string): string => text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').trim().toLowerCase();
+
+/** The notes under the day: how many, and each subject's where the reader shows them. */
+async function notesUnder(ctx: AppContext, ws: AccessibleWorkspace, day: string, subjects: readonly Subject[], show: boolean): Promise<JournalModel['notes']> {
+  if (!show) return { count: await countNotes(ctx.db, ws.id, day), shown: [] };
+  const notes = await dayNotes(ctx.db, ws.id, day);
+  const by = new Map<string, JournalNotes & { facts: JournalNotes['facts'][number][] }>();
+  for (const x of notes) {
+    const key = plain(x.subject);
+    const at = subjects.find((s) => plain(s.text) === key)?.id;
+    const held = by.get(key) ?? { subject: x.subject, ...(at ? { at } : {}), facts: [] };
+    held.facts.push({ id: x.id, who: x.who, html: renderDoc(`note-${x.id}`, x.text).html });
+    by.set(key, held);
+  }
+  return { count: notes.length, shown: [...by.values()] };
+}
+
+/** The Journal tab as its reader sees it: the day, and on the day as it stands what their jobs delivered on it and the notes under it. */
 export async function journalPage(ctx: AppContext, ws: AccessibleWorkspace, q: Readonly<Record<string, string | undefined>>, p: Principal): Promise<JournalModel> {
-  const v = await journalView(ctx, ws, q, realUserId(p));
+  const reader = realUserId(p);
+  const v = await journalView(ctx, ws, q, reader);
   const m = journalModel(v);
-  return m.body.kind === 'day' ? { ...m, delivered: await journalDelivered(ctx, p, ws, v.day, v.state, v.versions, m.subjects) } : m;
+  if (m.body.kind !== 'day') return m;
+  const show = (await readPrefs(ctx.dbRead, reader))['journal.notes'] === 'show';
+  const [delivered, notes] = await Promise.all([journalDelivered(ctx, p, ws, v.day, v.state, v.versions, m.subjects), notesUnder(ctx, ws, v.day, m.subjects, show)]);
+  return { ...m, delivered, notes };
 }
 
 /** The Journal tab's own look; every color names a token. */
@@ -295,6 +329,13 @@ export const JOURNAL_CSS = `
 .jr-dl-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 0;padding-top:8px;border-top:1px dashed var(--line);color:var(--muted);font-size:var(--fs-xs)}
 .jr-dl-foot a{display:inline-flex;align-items:center;gap:4px;color:var(--dl);font-weight:600;text-decoration:none;white-space:nowrap}
 .jr-dl-foot a:hover{text-decoration:underline}
+.jr-notes-switch{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
+.jr-notes{max-width:68ch;margin:14px 0 4px;padding:10px 14px;border-radius:var(--r-m);background:var(--sunken);color:var(--ink2);font-size:var(--fs-s);line-height:1.5}
+.jr-notes>b{display:block;margin-bottom:6px;color:var(--muted);font-size:var(--fs-xs);font-weight:600}
+.jr-notes ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.jr-notes li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:baseline}
+.jr-notes li>span{color:var(--muted);font-size:var(--fs-xs)}
+.jr-notes li p{margin:0;overflow-wrap:anywhere}
 .jr-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .jr-hday{padding:12px 10px 4px;color:var(--faint);font:600 var(--fs-xs) var(--font);letter-spacing:.06em;text-transform:uppercase}
 .jr-sit{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:2px 9px;align-items:baseline;padding:8px 8px 8px 10px;border-radius:var(--r-m)}

@@ -105,12 +105,30 @@ describe('journal turns', () => {
     expect((await send(turn('2026-12-09T16:20:00.000Z', 'Run the evals', started, ['Started the evals; waiting on them.', 'All 12 pass.']))).body).toMatchObject({ id: first.id, kept: true, jobs: 1 });
     const read = (await t.json('/api/v1/journal/turns', { headers: bob.headers })).body as { turns: { id: string; words: string; endedAt: string }[] };
     expect(read.turns).toEqual([expect.objectContaining({ id: first.id, endedAt: '2026-12-09T16:20:00.000Z', words: expect.stringContaining('All 12 pass.') })]);
+    // Sent again on purpose, a settled turn whose words were cleared is read again from them.
+    await t.json('/api/v1/journal/turns/settle', { method: 'POST', headers: bob.headers, body: JSON.stringify({ turns: [first.id], state: 'written' }) });
+    await t.ctx.db.query('update journal_turns set words = null');
+    const whole = turn('2026-12-09T16:20:00.000Z', 'Run the evals', started, ['All 12 pass.']);
+    expect((await send(whole)).body).toMatchObject({ kept: false });
+    expect((await send({ ...whole, again: true })).body).toMatchObject({ id: first.id, kept: true });
   });
 
-  test("a turn keeps the person's prompt and the agent's messages, cut to its limit", () => {
-    expect(wordsOf({ prompt: ' hi ', messages: ['one', ' ', 'two'] })).toBe('Person: hi\n\nAgent: one\n\nAgent: two');
-    const long = wordsOf({ prompt: 'x'.repeat(TURN_CHARS + 10), messages: [] });
-    expect(long).toEndWith('[cut: 18 more characters]');
+  test('a turn whose agent still works in the background never fires the job on its own quiet, only at the most', async () => {
+    const { send, checks } = await withTurns();
+    const before = Date.now();
+    await send({ ...turn('2026-12-09T15:01:00.000Z'), open: true });
+    expect(new Date((await checks())[0]!.run_at).getTime()).toBeGreaterThanOrEqual(before + TURNS_MOST_MINUTES * 60_000);
+    // A turn that ended beside it brings the check forward again.
+    await send(turn('2026-12-09T15:02:00.000Z'));
+    expect(new Date((await checks())[0]!.run_at).getTime()).toBeLessThan(before + TURNS_MOST_MINUTES * 60_000);
+  });
+
+  test("a turn keeps what the person wrote and answered apart from the agent's words and the hub's own, and a long one keeps how it came out", () => {
+    expect(wordsOf({ prompt: ' hi ', messages: ['one', ' ', { person: 'Keep: yes' }, 'two'] })).toBe('Person: hi\n\nAgent: one\n\nPerson, answering a question: Keep: yes\n\nAgent: two');
+    expect(wordsOf({ prompt: 'Vantage: SHOP-1 was answered.', messages: ['Done.'] })).toStartWith('Vantage, not the person: ');
+    const long = wordsOf({ prompt: 'x'.repeat(TURN_CHARS + 10), messages: ['It held.'] });
+    expect(long).toContain('characters from the middle]');
+    expect(long).toEndWith('Agent: It held.');
   });
 
   test('a turns trigger starts only a personal job', async () => {

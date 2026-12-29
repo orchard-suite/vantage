@@ -3105,6 +3105,12 @@ Settings, and nobody writes a team journal yet; it only reads.
   digits of the SHA-256 of its trimmed text, the same revision the journal
   plugin uses. A large day reads a page at a time, and the answer names
   the lines to read next (`#L240-1700`).
+- A day has notes under it: the small facts its story was written from,
+  one to a line, by subject, each with who did it (`I`, `agent`, or
+  `other`). Read them at `vantage_read ~/journal/2026-12-01#notes` when
+  you need a number, a link, or a step the story leaves out. A find in
+  the journal reads them too. A day written before 2026-12-29 may have
+  none; then the page is all there is. Only the journal job keeps notes.
 - `vantage_write` writes a day's whole text, against the revision you read.
   When the day moved since, nothing is saved, and the answer hands you the
   day as it stands: write again from that text. A day you never read is
@@ -3123,7 +3129,7 @@ Settings, and nobody writes a team journal yet; it only reads.
 - A day is its person's own diary, in their voice: first person. "I
   accepted Ana's invite", never "the person accepted" or "the user
   accepted". Everyone else is named, and an agent by what it is ("my
-  journal job", "Sprout"). A line the person wrote themselves stays as
+  journal job", "Sprout"). What an agent did is never "I". A line the person wrote themselves stays as
   they wrote it.
 - Who may write is not who does. The person's journal job
   (guide#the-journal-job) is the one writer of a personal journal's days
@@ -3140,8 +3146,8 @@ Settings, and nobody writes a team journal yet; it only reads.
   circumstances, a secret) leave its saved versions too: take them off
   the page, then `vantage_strike` with the day as `address` and each
   passage in `text`, exactly as an old version reads. Every saved
-  version reads `[struck]` in its place, and the old text leaves the
-  page store. The day's authors strike; the audit log keeps that a
+  version, and every note under the day, reads `[struck]` in its place,
+  and the old text leaves the page store. The day's authors strike; the audit log keeps that a
   strike happened, never the words.
 - A person's follow-ups are items and their own decisions are records,
   never pages (VAN-3116): file a follow-up to their space's Agent
@@ -9993,7 +9999,7 @@ The goals job keeps one person's goals current from their journal each night, an
 
 ### The journal job
 
-The journal job writes the turns a person started into their journal once their conversations go quiet. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/journal`.
+The journal job tells a person's day as a story, from the turns they had with their agents, once their conversations go quiet, and keeps the small facts as notes under it. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/journal`.
 
 ### The recheck job
 

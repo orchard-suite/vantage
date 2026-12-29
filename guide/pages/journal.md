@@ -8,7 +8,9 @@ The page tells what happened that day, one subject after another. The list on th
 
 ## You do not have to write it
 
-An agent of yours writes the day for you. Each time you finish talking with an agent, it adds what was done and what was decided. The page is rewritten as the day goes on, so it reads as one story.
+An agent of yours writes the day for you. When you talk with an agent, it reads what was said and tells it as part of your day: what you wanted, what turned up, what you decided, and how it stands. The page is written again as the day goes on, so it reads as one story at every hour, not only at night.
+
+"I" in the page is always you. What an agent did is told as the agent's.
 
 Before you go home, read it once. If something is wrong, change it.
 
@@ -25,6 +27,18 @@ Before you go home, read it once. If something is wrong, change it.
 Each bar is a day. A tall bar is a day with a lot in it. Press one to open it. The arrows beside the month go back and forward.
 
 ---
+
+## See the small facts under the story
+
+The page leaves out small facts, such as counts and version numbers. They are kept as notes, so your agents can look them up.
+
+To read them, turn on **Agent notes** at the top of the page.
+
+![A day with its agent notes turned on](pictures/journal-notes.webp)
+
+Each subject then shows its notes under it, and each note says who did the thing: you, an agent, or someone else. Turn it off, and the story is all you see. The page remembers your choice on every day.
+
+Everything you decided, or must act on, is in the story itself. A day written before notes were kept has no switch.
 
 ## Go back to an earlier copy of a day
 
@@ -47,7 +61,7 @@ Only you can read it, even when an agent of yours works on the same page. An age
 
 ## Take out something that should not be there
 
-Changing the page is not enough, since the old copy still has the words. Ask your agent to strike them from the journal. That removes them from every copy of the day.
+Changing the page is not enough, since the old copy still has the words. Ask your agent to strike them from the journal. That removes them from every copy of the day, and from its notes.
 
 ## See what else happened that day
 

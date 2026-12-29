@@ -55,7 +55,16 @@ export function jobsEndpoint(next: typeof fetch): typeof fetch {
   );
 }
 
-const DAY_TEXT = (pay: string) => `## Morning\n\nWalked the Beacon roadmap with Sam. The Desk work moves up.\n\n${pay}\n\n## Afternoon\n\nPaired with Cy on the hover card. It ships tomorrow.\n`;
+const DAY_TEXT = (pay: string) => `## The Desk work moves up\n\nI walked the Beacon roadmap with Sam this morning. The Desk was planned for March, but two teams wait on it, so we moved it ahead of the reports. Sam tells the reports team today.\n\n${pay}\n\n## The hover card was slow because it asked twice\n\nCy and I looked at why the hover card took so long to open. My agent found that it asked for the same person twice, once for the name and once for the picture. I chose to ask once and keep the answer. It opens at once now, and it ships tomorrow.\n`;
+/** The small facts under today's page, as her journal job keeps them. */
+const DAY_NOTES = [
+  { subject: 'The Desk work moves up', who: 'me', text: 'walked the Beacon roadmap with Sam' },
+  { subject: 'The Desk work moves up', who: 'me', text: 'moved the Desk from March to January, ahead of the reports' },
+  { subject: 'The Desk work moves up', who: 'other', text: 'Sam tells the reports team today' },
+  { subject: 'The hover card was slow because it asked twice', who: 'agent', text: 'timed 40 opens: 1.8 seconds each, 0.9 of it the second call' },
+  { subject: 'The hover card was slow because it asked twice', who: 'me', text: 'chose to ask once and keep the answer for 5 minutes' },
+  { subject: 'The hover card was slow because it asked twice', who: 'agent', text: 'timed it again after the change: 0.2 seconds' },
+];
 const PAY = '## Pay review\n\nMy raise comes through in January. Nobody on the team knows yet.';
 const NOTES = `# Offsite plan\n\nTwo days in March, the whole Platform team.\n\n::: restricted\nThe budget is tight this year. Two people may move to Payments after it.\n:::\n\nThe agenda goes out next week.\n`;
 
@@ -71,6 +80,7 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
   // The morning is written first; the rest of the day after lunch.
   await call(ada.headers, 'POST', '/text/write', { writes: [{ address: `~/journal/${day}`, text: DAY_TEXT(PAY).slice(0, DAY_TEXT(PAY).indexOf('\n## Pay')) }] });
   await call(ada.headers, 'POST', '/text/write', { writes: [{ address: `~/journal/${day}`, text: DAY_TEXT(PAY) }] });
+  await call(ada.headers, 'POST', '/journal/notes', { day, notes: DAY_NOTES });
   const page = async (name: string, text: string) =>
     ((await call(ada.headers, 'POST', `/workspaces/${home}/documents`, { name, yaml: `title: ${name}\nviews:\n  - { id: page, kind: doc, title: ${name}, file: pages/page.md }\n`, pages: { 'pages/page.md': text } })) as { document: { id: string } }).document.id;
   const salary = await page('Salary bands', '# Salary bands\n\nThe bands for next year, by level.\n');

@@ -13,8 +13,8 @@ levels:
     description: Writes pages too.
     paths: [/api/v1/text/write]
   - name: journal
-    description: Reads and settles the turns that wait for the person's journal too.
-    paths: [/api/v1/journal/turns]
+    description: Reads and settles the turns that wait for the person's journal, and keeps the notes under a day, too.
+    paths: [/api/v1/journal/turns, /api/v1/journal/notes]
   - name: all
     description: The whole hub, as the person. The vantage plugin's server reads and writes items, records, documents, and the journal through it.
     paths: [/mcp, /api/v1]

@@ -18,7 +18,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { badRequest } from '../http.ts';
-import { WAKE_OPENING } from '../tracking/wake-words.ts';
+import { bare, openedByHub } from './opening.ts';
 import { marked } from '../areas/mark.ts';
 
 /** Where a turn a person's agent sends comes from. */
@@ -29,6 +29,8 @@ export type TurnSource = (typeof TURN_SOURCES)[number];
 
 /** The most characters one turn keeps: a diary needs the gist, never a transcript. */
 export const TURN_CHARS = 40_000;
+/** How much of a turn past the most is kept from its start; the rest is its end, which says how it came out. */
+const TURN_HEAD = 10_000;
 /** How long a settled turn keeps its words, for a rerun to read again. */
 export const TURN_HOLD_DAYS = 3;
 /** The most turns one read hands the job. */
@@ -42,12 +44,17 @@ export const TurnInSchema = z
     startedAt: z.iso.datetime(),
     endedAt: z.iso.datetime(),
     prompt: z.string().min(1).describe('What the person wrote'),
-    messages: z.array(z.string()).max(200).describe("The agent's own messages, in order"),
+    messages: z
+      .array(z.union([z.string(), z.object({ person: z.string().min(1) }).strict()]))
+      .max(400)
+      .describe("What was said after the prompt, in order: the agent's own messages as text, and what the person answered on a question card as { person }"),
+    open: z.boolean().optional().describe('The agent still had work of its own running when the turn was sent, so the turn goes on and is sent again'),
+    again: z.boolean().optional().describe('Sent again on purpose, so its day is written again from its words, even when it was settled before'),
     asked: z.number().int().min(0).max(200).optional().describe('How many questions the agent asked the person in the turn through its question tool (VAN-3196)'),
     run: z.string().min(1).max(200).optional().describe("The run the turn's agent called the hub under; the conversation when left out"),
   })
   .strict();
-export type TurnIn = Omit<z.output<typeof TurnInSchema>, 'source'> & { readonly source: TurnSource };
+export type TurnIn = Omit<z.output<typeof TurnInSchema>, 'source'> & { readonly source: TurnSource; /** The hub opened the turn itself; told by the prompt's words when left out. */ readonly byHub?: boolean };
 
 /** One turn as the job reads it. */
 export interface Turn {
@@ -57,6 +64,8 @@ export interface Turn {
   readonly machine: string | null;
   readonly startedAt: Date;
   readonly endedAt: Date;
+  /** Its agent still had work running when it was sent: it comes again as it goes on. */
+  readonly open: boolean;
   readonly words: string;
 }
 
@@ -66,30 +75,36 @@ export interface MarkedWaiting {
   readonly waiting: number;
 }
 
-/** A turn's words: the prompt, then each message, cut to `TURN_CHARS` with the cut named. */
-export function wordsOf(t: Pick<TurnIn, 'prompt' | 'messages'>): string {
-  const whole = [`Person: ${t.prompt.trim()}`, ...t.messages.map((m) => m.trim()).filter(Boolean).map((m) => `Agent: ${m}`)].join('\n\n');
-  return whole.length <= TURN_CHARS ? whole : `${whole.slice(0, TURN_CHARS)}\n\n[cut: ${whole.length - TURN_CHARS} more characters]`;
-}
+/** Whether the hub opened the turn, not its person. */
+const byHub = (t: Pick<TurnIn, 'prompt' | 'byHub'>): boolean => t.byHub ?? openedByHub(t.prompt);
 
-/** Whether a hub wake started the turn: its prompt opens with the wake's own first line, which its person never typed (VAN-3196). */
-export const wokenBy = (prompt: string): boolean => prompt.trimStart().startsWith(WAKE_OPENING);
+/** What was said, with who said it: the prompt, then each message and each answer. A turn past `TURN_CHARS` loses its middle, named, and keeps how it came out. */
+export function wordsOf(t: Pick<TurnIn, 'prompt' | 'messages' | 'byHub'>): string {
+  const opener = `${byHub(t) ? 'Vantage, not the person' : 'Person'}: ${bare(t.prompt)}`;
+  const said = t.messages.flatMap((m) => {
+    const [who, text] = typeof m === 'string' ? ['Agent', m.trim()] : ['Person, answering a question', m.person.trim()];
+    return text ? [`${who}: ${text}`] : [];
+  });
+  const whole = [opener, ...said].join('\n\n');
+  if (whole.length <= TURN_CHARS) return whole;
+  return `${whole.slice(0, TURN_HEAD)}\n\n[cut: ${whole.length - TURN_CHARS} characters from the middle]\n\n${whole.slice(TURN_HEAD - TURN_CHARS)}`;
+}
 
 /** Keeps a finished turn as waiting for its person, with the areas its run touched; the same turn sent twice is one. Answers its id, or none when it was kept before. */
 export async function receiveTurn(db: Db, orgId: string, userId: string, workspaceId: string, t: TurnIn): Promise<string | undefined> {
   if (Date.parse(t.endedAt) < Date.parse(t.startedAt)) throw badRequest('a turn ends after it starts');
   const words = wordsOf(t);
   const areas = (await marked(db, orgId, t.run ?? t.conversation)).map((a) => a.id);
-  // A turn is known by where it started: sent again as it goes on (a turn that paused for its own background work stops more than once), it takes the newer words and waits again, keeping every area either send carried.
+  // A turn is known by where it started: sent again as it goes on (a turn that paused for its own background work stops more than once), it takes the newer words and waits again, keeping every area either send carried. One still waiting keeps its place in the wait, so a turn sent every few minutes still reaches the day. One sent again on purpose is taken whatever its end.
   const rows = await db.query<{ id: string }>(
-    `insert into journal_turns (id, org_id, user_id, workspace_id, source, conversation, machine, started_at, ended_at, words, chars, asked, woken, areas)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+    `insert into journal_turns (id, org_id, user_id, workspace_id, source, conversation, machine, started_at, ended_at, words, chars, asked, woken, areas, open)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      on conflict (org_id, user_id, source, conversation, started_at) do update
-       set ended_at = excluded.ended_at, words = excluded.words, chars = excluded.chars, asked = excluded.asked, received_at = now(), state = 'waiting', reason = null, run = null, settled_at = null,
+       set ended_at = excluded.ended_at, words = excluded.words, chars = excluded.chars, asked = excluded.asked, open = excluded.open, received_at = case when journal_turns.state = 'waiting' then journal_turns.received_at else now() end, state = 'waiting', reason = null, run = null, settled_at = null,
            areas = array(select distinct unnest(journal_turns.areas || excluded.areas))
-       where journal_turns.ended_at < excluded.ended_at
+       where journal_turns.ended_at < excluded.ended_at or $16
      returning id`,
-    [ulid(), orgId, userId, workspaceId, t.source, t.conversation, t.machine ?? null, t.startedAt, t.endedAt, words, words.length, t.asked ?? null, wokenBy(t.prompt), areas],
+    [ulid(), orgId, userId, workspaceId, t.source, t.conversation, t.machine ?? null, t.startedAt, t.endedAt, words, words.length, t.asked ?? null, byHub(t), areas, t.open ?? false, t.again ?? false],
   );
   return rows[0]?.id;
 }
@@ -101,12 +116,12 @@ export async function receiveTurn(db: Db, orgId: string, userId: string, workspa
  */
 export async function waitingTurns(db: Db, orgId: string, userId: string, limit = TURN_READ, area?: string): Promise<{ turns: Turn[]; more: number; marked: MarkedWaiting[] }> {
   const which = `org_id = $1 and user_id = $2 and state = 'waiting' and (case when $3::text is null then cardinality(areas) = 0 else $3 = any(areas) end)`;
-  const rows = await db.query<{ id: string; source: TurnSource; conversation: string; machine: string | null; started_at: Date; ended_at: Date; words: string }>(
-    `select id, source, conversation, machine, started_at, ended_at, words from journal_turns where ${which} order by ended_at, id limit $4`,
+  const rows = await db.query<{ id: string; source: TurnSource; conversation: string; machine: string | null; started_at: Date; ended_at: Date; open: boolean; words: string }>(
+    `select id, source, conversation, machine, started_at, ended_at, open, words from journal_turns where ${which} order by ended_at, id limit $4`,
     [orgId, userId, area ?? null, limit + 1],
   );
   const total = Number((await maybe<{ n: number }>(db, `select count(*)::int as n from journal_turns where ${which}`, [orgId, userId, area ?? null]))?.n ?? 0);
-  const turns = rows.slice(0, limit).map((r) => ({ id: r.id, source: r.source, conversation: r.conversation, machine: r.machine, startedAt: new Date(r.started_at), endedAt: new Date(r.ended_at), words: r.words }));
+  const turns = rows.slice(0, limit).map((r) => ({ id: r.id, source: r.source, conversation: r.conversation, machine: r.machine, startedAt: new Date(r.started_at), endedAt: new Date(r.ended_at), open: r.open, words: r.words }));
   const inAreas = area
     ? []
     : await db.query<MarkedWaiting>(

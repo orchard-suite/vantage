@@ -976,8 +976,11 @@ features:
   status: released
   surfaces:
     api:
+    - GET /api/v1/journal/notes
+    - POST /api/v1/journal/notes
     - GET /api/v1/journal/turns
     - POST /api/v1/journal/turns
+    - POST /api/v1/journal/turns/again
     - POST /api/v1/journal/turns/carry
     - GET /api/v1/journal/turns/counts
     - POST /api/v1/journal/turns/settle

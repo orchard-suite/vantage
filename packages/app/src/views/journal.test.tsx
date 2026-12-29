@@ -18,7 +18,7 @@ const one = { id: 'v1', when: '2026-11-30 09:00 UTC', who: 'A User by hand', wri
 const two = { id: 'v2', when: '2026-11-30 10:00 UTC', who: 'A User via vantage', writer: 'vantage', on: '2026-11-30', minute: 600, size: 20, rollback: false };
 
 function journal(o: Partial<ViewOf<'journal'>> = {}): ViewOf<'journal'> {
-  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', days: [{ day: '2026-11-30', size: 20 }], subjects: [], words: 2, text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], delivered: [], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
+  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', days: [{ day: '2026-11-30', size: 20 }], subjects: [], words: 2, text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], delivered: [], notes: { count: 0, shown: [] }, body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
 }
 
 describe('the Journal', () => {

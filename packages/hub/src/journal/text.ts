@@ -14,6 +14,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { ownSpace } from '../areas/area.ts';
+import { countNotes, dayNotes, notesText } from './notes.ts';
 import { JOURNAL, countDays, dayText, dayVersion, dayVersions, isDay, journalDays, writeDay, type DayRange, type DayVersion, type DayWritten } from './store.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -86,8 +87,9 @@ export async function dayOutline(ctx: AppContext, p: Principal, slug: string, da
   const address = `${ws.slug}/${JOURNAL}/${day}`;
   if (!s.head) return `${address}  revision ${s.revision}  no page yet; a vantage_write makes it`;
   const versions = (await dayVersions(ctx, ws.id, day, 1000)).length;
+  const notes = await countNotes(ctx.db, ws.id, day);
   const hs = headingOutline(s.text);
-  return [`${address}  revision ${s.revision}  ${n(Buffer.byteLength(s.text))} bytes, ${n(countLines(s.text))} lines, ${n(versions)} version${versions === 1 ? '' : 's'} (vantage_read ${address}#versions)`, `link: ${dayLink(ctx, ws.slug, day)}`, ...(hs.length ? hs : ['no headings; read it by lines: #L1-80'])].join('\n');
+  return [`${address}  revision ${s.revision}  ${n(Buffer.byteLength(s.text))} bytes, ${n(countLines(s.text))} lines, ${n(versions)} version${versions === 1 ? '' : 's'} (vantage_read ${address}#versions)`, ...(notes ? [`${n(notes)} note${notes === 1 ? '' : 's'} under it, the small facts behind the story (vantage_read ${address}#notes)`] : []), `link: ${dayLink(ctx, ws.slug, day)}`, ...(hs.length ? hs : ['no headings; read it by lines: #L1-80'])].join('\n');
 }
 
 /** One version as a line: when, who, through which agent, and what it did. */
@@ -96,13 +98,14 @@ export function versionLine(v: DayVersion): string {
   return `${v.id}  ${clockOf(v.createdAt)}  ${v.author ?? 'someone'} ${how} (${v.surface})  ${n(v.size)} bytes  revision ${v.revision}${v.message ? `  ${v.message}` : ''}`;
 }
 
-/** A day's part that is not a run of its lines: its versions a page at a time (#versions, #versions@30), or one old version's text (#version:<id>). */
+/** A day's part that is not a run of its lines: the notes under it (#notes), its versions a page at a time (#versions, #versions@30), or one old version's text (#version:<id>). */
 export async function dayPart(ctx: AppContext, p: Principal, slug: string, day: string, part: string): Promise<string | undefined> {
   const list = /^versions(?:@(\d+))?$/.exec(part);
   const one = /^version:(\S+)$/.exec(part);
-  if (!list && !one) return undefined;
+  if (!list && !one && part !== 'notes') return undefined;
   const ws = await journalWorkspace(ctx, p, slug, 'viewer');
   const address = `${ws.slug}/${JOURNAL}/${day}`;
+  if (part === 'notes') return notesText(address, await dayNotes(ctx.db, ws.id, day));
   if (one) {
     const { version, text } = await dayVersion(ctx, ws, day, one[1]!);
     return [`${address} as of ${versionLine(version)}`, '', text].join('\n');
