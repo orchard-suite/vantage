@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.2](https://github.com/orchard-suite/vantage/compare/v11.61.1...v11.61.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** update a stale runner and end lost turns ([25a2593](https://github.com/orchard-suite/vantage/commit/25a2593b9562407f1ffa9465b215605f35980b9c))
+
 ## [11.61.1](https://github.com/orchard-suite/vantage/compare/v11.61.0...v11.61.1) (2026-12-29)
 
 ### Bug Fixes
