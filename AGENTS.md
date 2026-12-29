@@ -66,7 +66,9 @@ same pass.
   `scripts/doors.test.ts` and `scripts/guide.test.ts` name what is
   missing. A task a film shows is a walk in `guide/walks/`; `make films`
   does every walk and names the step that stopped. GitHub makes the films
-  readers see, beside a release and never in it.
+  and pictures readers see in a run beside the release. A release waits for
+  that run only when a page shows one never made
+  (`scripts/await-pictures.sh`).
 - Every size lives in `packages/layout/src/style.ts`. Every color, radius,
   shadow, and motion value lives in `packages/render/src/tokens.ts` (the
   chrome and the hub pages) and `packages/render/src/theme.ts` (the
