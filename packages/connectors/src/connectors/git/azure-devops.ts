@@ -239,11 +239,6 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
           for (const c of range.value) if (!out.includes(c.commitId) && !(await holds(c.commitId, parents[0]!, 'commit'))) out.push(c.commitId);
           return out.slice(0, max);
         },
-        async tree(ref) {
-          const items = await get<{ value: { path: string; gitObjectType?: string; isFolder?: boolean; objectId: string }[] }>(`${repo}/items?scopePath=/&recursionLevel=Full&versionDescriptor.version=${encodeURIComponent(ref)}`);
-          return items.value.filter((x) => !x.isFolder && x.gitObjectType !== 'tree').map((x) => ({ path: x.path.replace(/^\//, ''), sha: x.objectId }));
-        },
-        file: async (ref, path) => (await get<{ content: string }>(`${repo}/items?path=${encodeURIComponent(`/${path}`)}&versionDescriptor.version=${encodeURIComponent(ref)}&includeContent=true`)).content,
         async tests(since) {
           const byBuild = buildTests(await runsOf(project, since));
           if (!byBuild.size) return [];

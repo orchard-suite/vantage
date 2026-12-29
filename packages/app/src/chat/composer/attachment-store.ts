@@ -45,8 +45,8 @@ export function releaseDraftFiles(files: readonly DraftFile[]): void {
 /** Why a file cannot go, or nothing when it can. */
 export function refusal(file: File): string | undefined {
   const kind = classifyComposerAttachmentFile(file);
-  if (kind === 'unsupported-image') return `${file.name}: Sprout sees PNG, JPEG, GIF, and WebP pictures.`;
-  if (kind === 'unsupported') return `${file.name}: Sprout reads pictures, PDFs, and text files.`;
+  if (kind === 'unsupported-image') return `${file.name}: send PNG, JPEG, GIF, or WebP pictures.`;
+  if (kind === 'unsupported') return `${file.name}: send pictures, PDFs, or text files.`;
   const limit = ATTACHMENT_MAX_BYTES[attachmentKind(file.name, file.type) ?? 'text'];
   if (file.size === 0) return `${file.name} is empty.`;
   if (file.size > limit) return `${file.name} is larger than ${limit / MB} MB.`;

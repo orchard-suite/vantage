@@ -7324,7 +7324,12 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   Anyone reads it; only an admin writes it, and writing a new name makes
   one. Its text is live as saved, like the estate's. Its header's `on`
   and `teams` (team spaces by slug; none is everyone) change no
-  text. A hub starts with one empty
+  text. Its header's `called` is what Sprout goes by in a conversation
+  that follows it: up to 40 letters, digits, spaces, and `.'-`. It is
+  saved with the text as one version, and a write that leaves it out
+  keeps it; empty is Sprout. A `restore` brings back the old text and the
+  old name. The name is words only: the mark, the face, and `@Sprout` in
+  a comment stay the same. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
   person's own default (their `sprout.persona` preference) when it is on
@@ -7490,21 +7495,22 @@ machine's runner is too old to take it.
 
 #### Its skills
 
-A skill is a text that guides how Sprout does one type of job; a command
-is one Sprout runs when a person names it (VAN-5042 point 16). Sprout
-calls each `<plugin>:<name>`, and the plugin says its one source:
+A skill is a text that guides how Sprout does one type of job (VAN-5042
+point 16). Sprout calls each `<plugin>:<name>`, and the plugin says its
+one source:
 
-- A marketplace plugin's name: read from the estate's plugin
-  marketplace, a repository that holds `.claude-plugin/marketplace.json`.
-  Of each plugin it lists, Sprout takes `skills/<name>/SKILL.md` with the
-  text files beside it, and `commands/<name>.md`; never a tool server, a
-  hook, or an agent. A plugin kept in another repository on the same
-  forge is read there. The marketplace is read when its settings change
-  and every few minutes after; a skill whose files did not change is not
-  read again.
-- `estate`: the estate's own skills, which an admin writes.
-- A team space's slug: that space's own skills, for its members,
-  once an admin turns them on. Its owner or an admin writes them.
+- A plugin's own name: from one of its person's tool packs. The shared
+  host reads which plugins those packs hold and loads them, so a chat
+  holds what its person's own machine holds. The hub keeps no copy of
+  them and does not list them; a skill for everyone goes in a pack.
+- `space-<slug>`: a skill a team space wrote, for its members, once an
+  admin turns the space on. Its owner or an admin writes it at
+  `skills/<space>/<name>`. A conversation on the shared host loads it; one
+  on a person's own machine holds that machine's plugins only.
+
+The estate's own skills, at `skills/estate/<name>`, are not loaded as
+skills. An admin writes them, and one of them may fill the chief of staff
+slot (below).
 
 The addresses:
 
@@ -7516,30 +7522,22 @@ The addresses:
   its cap and still gets somewhere moves to a big job's by itself, and
   one that does not, or spends that too, stops, says what it did and what
   is left, and waits on a card over the message box until its person
-  resumes it. `skills.marketplace` names the forge, the repository, and its
-  ref, and signs in as the git connector does (`token` or `app`, a secret
-  reference). `skills.workspaces` lists the team spaces that write
-  skills; one may not take the name of a marketplace plugin, `estate`,
-  or `vantage`. `skills.chief` names the skill that makes Sprout a
-  person's chief of staff in their conversation for the day, the
-  estate's or a marketplace plugin's; with none, Vantage's own does. A
-  comment above them says how the last read went.
-- `skills`: the catalog. Every skill and command Sprout may load, where
-  it came from, its version, how often it was used in the last 30 days,
-  its scripts, and why one is not loaded.
-- `skills/<plugin>/<name>`: one skill's `SKILL.md`. A marketplace's are
-  read only; to change one for the estate, write it at
-  `skills/estate/<name>`. An admin promotes a space's skill the same
-  way.
+  resumes it. `skills.workspaces` lists the team spaces that write
+  skills. `skills.chief` names the estate's skill that makes Sprout a
+  person's chief of staff in their conversation for the day, as
+  `estate:<name>`; with none, Vantage's own does.
+- `skills`: the catalog of the skills written here, with whose each is,
+  its version, and how often a space's was used in the last 30 days.
+- `skills/<space>/<name>` or `skills/estate/<name>`: one skill's
+  `SKILL.md`.
 
 A skill's header names it and says when to use it (`description`, which
 it needs). A skill adds no tool and no power: one whose header asks for
-tools, hooks, a tool server, or a permission mode is refused, with the
-reason in the catalog. A skill's scripts run only on a scratch computer,
-and a session here has none, so Sprout follows the text and says a
-script cannot run. A written skill is live as it is saved; an empty text
-retires it. A conversation keeps the versions it began with until it
-ends, and a skill call shows in the work log as `Skill` with its name.
+tools, hooks, a tool server, or a permission mode, or whose text runs a
+command as it loads (`` !`command` ``), is refused, with the reason. A
+written skill is live as it is saved; an empty text retires it. A
+conversation keeps the versions it began with until it ends, and a skill
+call shows in the work log as `Skill` with its name.
 
 ```markdown
 ---
@@ -7652,7 +7650,7 @@ seat:
 
 An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
 on, what it may and may not do, this text and the organization's
-instructions with their history, the skills and their sources, the tools,
+instructions with their history, the skills written here, the tools,
 use and spend by day, month, person, space, model, and skill, with a
 CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
 its health. Every
@@ -8495,10 +8493,14 @@ hub sends the run its first message, so it starts work at once. An item has one 
 turn runs, or while it waits on its person's reply, answers that run, with
 `started: false`. A press while it rests between turns wakes it with the
 hub's own message, with `started: false` and `resumed: true`, and never
-opens a second run. A start that names another template or machine moves a
+opens a second run. A run that never ran a turn has nothing to go on with:
+a press ends it and opens a fresh one where it was, with `started: true`.
+A start that names another template or machine moves a
 run that rests: the hub ends that conversation and opens the item's run on
 the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
-Paused, with when its last turn ended, and Resume is that press.
+Paused, with when its last turn ended, and Resume is that press. A run its
+person stops in the app it runs in stays paused too: the hub starts it
+again only when they speak there or start the item.
 
 - On the item's page its owner picks one under Start.
 - `vantage_read SW-12#templates` lists, for its owner, every template and
@@ -8547,6 +8549,11 @@ Read them as text:
   opens the admin's own session as a conversation would, and answers
   the tools the runtime holds for them and whether they signed in, or
   why not. It ends the session at once and calls no product.
+- A template holds tools from the runtime's shelf (ORC-1023), each at a
+  level that holds every level before it. `GET /api/v1/templates` answers
+  an admin the shelf, each tool with its product and its levels in words,
+  and under each template the tools it `holds`. The hub keeps no tool's
+  address, scope, or credential: add or change a tool in the runtime.
 - `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
   may spend, in US dollars, over a rolling window of whole days or hours
   (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).
@@ -11068,7 +11075,9 @@ and the broker carries it as `vantage.item.woke`.
   Your machines on Tokens and connections, which lists each machine their
   listener runs on; `vantage host on` and `off` do the same from a
   checkout. The machine runs the host contract's runner, `graft-runner`,
-  where its installer puts it.
+  where its installer puts it. The listener updates a runner older than
+  the hub needs before it takes a conversation. One it could not update
+  takes none, and Your machines says why.
 
 #### Whether a wake landed
 

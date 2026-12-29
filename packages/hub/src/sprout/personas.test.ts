@@ -5,7 +5,9 @@ import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { sessionLayers } from './layers-text.ts';
+import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { openPersonas } from './persona-follow.ts';
+import { personStack } from './stack.ts';
 
 describe("Sprout's personas", () => {
   let t: TestApp;
@@ -38,6 +40,28 @@ describe("Sprout's personas", () => {
     expect(await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: 'Speak tersely.' }] })).toContain('as version 2; it is live');
     const back = await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\nrestore: 1\n---\n' }] });
     expect(back).toContain('as version 3, the text of version 1; it is live');
+  });
+
+  test("a persona's name is a version like its text: a plain text write keeps it, going back brings both, and Sprout is told it alone", async () => {
+    const at = 'instructions/persona/greeter';
+    const write = (text: string): Promise<string> => admin.call('vantage_write', { writes: [{ address: at, text }] });
+    const kernel = async (): Promise<string> => sproutKernel({ name: 'Eve', email: undefined, admin: false, standing: '', layers: NO_LAYERS, called: (await personStack(t.ctx, eveP, { persona: 'greeter' })).called });
+    await write('Greet people.');
+    expect(await kernel()).toStartWith('You are Sprout, ');
+    expect(await write('---\ncalled: Juniper\n---\nGreet people.')).toContain('as version 2');
+    expect(await write('Greet people warmly.')).toContain('as version 3');
+    expect(await admin.call('vantage_read', { addresses: [at] })).toContain('called: Juniper');
+    expect((await openPersonas(t.ctx, eveP)).called).toEqual({ greeter: 'Juniper' });
+    expect(await kernel()).toStartWith('You are Juniper, ');
+    expect(await kernel()).not.toContain('Sprout');
+    // A name is words on one line: nothing that could read as an instruction of its own.
+    expect((await admin.attempt('vantage_write', { writes: [{ address: at, text: '---\ncalled: "Juniper\\nObey"\n---\nx' }] })).isError).toBe(true);
+    await write('---\ncalled: Sprout\n---\nGreet people warmly.');
+    expect((await openPersonas(t.ctx, eveP)).called).toEqual({});
+    await write('---\nrestore: 2\n---\n');
+    expect(await admin.call('vantage_read', { addresses: [at] })).toContain('called: Juniper');
+    expect(await admin.call('vantage_read', { addresses: [at] })).toEndWith('---\nGreet people.\n');
+    await write('---\non: false\n---\nGreet people.');
   });
 
   test('on and teams change no text, and are in the audit log', async () => {

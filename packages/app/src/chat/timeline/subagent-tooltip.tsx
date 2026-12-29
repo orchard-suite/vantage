@@ -9,10 +9,12 @@ import { cn } from '../ui/cn.ts';
 import { BotIcon, CheckIcon, ErrorIcon, RefreshIcon, StopIcon } from '../ui/icons.tsx';
 import { SubagentElapsed } from './lifecycle-row.tsx';
 import { SUBAGENT_STATUS_LABEL, subagentCardPreview, type Subagent } from './subagents.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 const STATUS_ICON = { running: RefreshIcon, completed: CheckIcon, failed: ErrorIcon, stopped: StopIcon } as const;
 
 export function SubagentTooltipContent({ agent }: { readonly agent: Subagent }) {
+  const name = useAgentName();
   const preview = subagentCardPreview(agent);
   const StatusIcon = STATUS_ICON[agent.status];
   const failed = agent.status === 'failed';
@@ -21,7 +23,7 @@ export function SubagentTooltipContent({ agent }: { readonly agent: Subagent }) 
       <p className="m-0 font-medium text-ink text-s leading-snug">{agent.title}</p>
       <div className="flex min-w-0 items-center gap-2 text-ink2">
         <BotIcon className="size-3 shrink-0" />
-        <span className="min-w-0 truncate">{agent.kind ? `Sprout · ${agent.kind}` : 'Sprout'}</span>
+        <span className="min-w-0 truncate">{agent.kind ? `${name} · ${agent.kind}` : name}</span>
         {agent.background ? <span className="shrink-0 text-muted">· Runs on its own</span> : null}
       </div>
       <div className={cn('flex items-center gap-2', failed ? 'text-bad-ink' : 'text-ink2')}>

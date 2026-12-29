@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.2](https://github.com/orchard-suite/vantage/compare/v11.61.1...v11.61.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** update a stale runner and end lost turns ([25a2593](https://github.com/orchard-suite/vantage/commit/25a2593b9562407f1ffa9465b215605f35980b9c))
+
+## [11.61.1](https://github.com/orchard-suite/vantage/compare/v11.61.0...v11.61.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** quote a page the catalog refused ([dd527d4](https://github.com/orchard-suite/vantage/commit/dd527d40fa9eaca76eae9751057bebbabc7d346e))
+
+## [11.61.0](https://github.com/orchard-suite/vantage/compare/v11.60.0...v11.61.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a persona name sprout ([68764b9](https://github.com/orchard-suite/vantage/commit/68764b94ac7583ded520488fe1e94c452b9492a2))
+
+## [11.60.0](https://github.com/orchard-suite/vantage/compare/v11.59.2...v11.60.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show the runtime's shelf of tools ([7b1288b](https://github.com/orchard-suite/vantage/commit/7b1288b8185470bff5af3c259900f03d2c89bb40))
+
+## [11.59.2](https://github.com/orchard-suite/vantage/compare/v11.59.1...v11.59.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep a builder stopped in its app ([0ed8662](https://github.com/orchard-suite/vantage/commit/0ed86620b9d26257d1fd2f2e97ea659b5edb5ae8))
+
+## [11.59.1](https://github.com/orchard-suite/vantage/compare/v11.59.0...v11.59.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** settle and snooze from the dock's menu ([a71c5ae](https://github.com/orchard-suite/vantage/commit/a71c5ae50dfe0b9369402b95ce4dca293c9e30a0))
+
+## [11.59.0](https://github.com/orchard-suite/vantage/compare/v11.58.0...v11.59.0) (2026-12-29)
+
+### Features
+
+* **vantage:** give chats their spaces' skills ([185b8b5](https://github.com/orchard-suite/vantage/commit/185b8b5452df84e9d053584c1da0237d69ed6943))
+
 ## [11.58.0](https://github.com/orchard-suite/vantage/compare/v11.57.0...v11.58.0) (2026-12-29)
 
 ### Features

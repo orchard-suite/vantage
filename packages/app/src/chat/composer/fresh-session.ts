@@ -52,13 +52,13 @@ export function isClearComposerCommand(text: string): boolean {
 }
 
 /** Shown while `/clear` is armed; dismissing it keeps the current session. */
-export function freshSessionBannerItem(onUndo: () => void): ComposerBannerStackItem {
+export function freshSessionBannerItem(onUndo: () => void, agent: string): ComposerBannerStackItem {
   return {
     id: 'fresh-session',
     variant: 'info',
     icon: createElement(EraserIcon),
     title: 'Your next message starts a fresh session',
-    description: "Sprout won't see earlier messages in this conversation.",
+    description: `${agent} won't see earlier messages in this conversation.`,
     dismissLabel: 'Keep the current session',
     onDismiss: onUndo,
   };

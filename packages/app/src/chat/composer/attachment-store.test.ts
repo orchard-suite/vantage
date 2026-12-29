@@ -15,7 +15,7 @@ describe("a draft's files", () => {
     const store = createAttachmentStore();
     const result = store.add('c1', [png(), new File(['# Orders'], 'notes.md'), new File(['x'], 'layers.psd', { type: 'image/vnd.adobe.photoshop' }), new File(['x'], 'archive.zip', { type: 'application/zip' }), sized('huge.png', 'image/png', 6 * 1024 * 1024)]);
     expect(result.added).toBe(2);
-    expect(result.refused).toEqual(['layers.psd: Sprout sees PNG, JPEG, GIF, and WebP pictures.', 'archive.zip: Sprout reads pictures, PDFs, and text files.', 'huge.png is larger than 5 MB.']);
+    expect(result.refused).toEqual(['layers.psd: send PNG, JPEG, GIF, or WebP pictures.', 'archive.zip: send pictures, PDFs, or text files.', 'huge.png is larger than 5 MB.']);
     expect(store.files('c1').map((f) => [f.file.name, f.kind, f.file.type.split(';')[0]])).toEqual([
       ['shop.png', 'image', 'image/png'],
       ['notes.md', 'file', 'text/plain'],

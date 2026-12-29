@@ -201,6 +201,8 @@ Point at a conversation to read its whole name, and to get two buttons. On a pho
 1. Hide it until a day you choose.
 2. Put it away, because you are done with it.
 
+The list that opens from the name at the top of the Sprout panel has the same two buttons. It stays open, so you can put away one after another.
+
 To keep a conversation at the top of the list, right-click it and press **Pin**. The same menu can rename it, mark it unread, or delete it.
 
 To move a conversation to another space, right-click it and press **Move to space**. A conversation about an item, a page, or a file stays in the space of that thing.

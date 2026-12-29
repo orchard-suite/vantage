@@ -6,6 +6,7 @@
  */
 import { clock, leftWords, num, raceOf, type CallView } from './tool-card.ts';
 import { CallGlyph, HowFold } from './tool-card-parts.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 const share = (n: number, of: number): string => `${Math.min(100, Math.max(0, (n / of) * 100))}%`;
 
@@ -55,7 +56,7 @@ function Bar({ v }: { readonly v: CallView }) {
 
 /** How long is left, in words. */
 function Left({ v }: { readonly v: CallView }) {
-  const w = leftWords(v);
+  const w = leftWords(v, useAgentName());
   if (!w.lead && !w.strong && !w.tail && !w.warn) return null;
   return (
     <div className="tc-left">

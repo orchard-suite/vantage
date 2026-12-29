@@ -1,7 +1,7 @@
 /**
  * A host's line, as the hub keeps it: which rows are a machine's or the
- * shared host's, the channel its commands are told on, and a command's id
- * on the wire.
+ * shared host's, the channel its commands are told on, a command's id on
+ * the wire, and the commands the line has yet to carry.
  */
 import type { Command } from '@vantage/host/contract';
 import { channelName, type Db } from '../db/db.ts';

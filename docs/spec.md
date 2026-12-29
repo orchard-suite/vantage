@@ -3363,7 +3363,14 @@ export interface IndexTarget {
   `instructions/persona/<name>`, versioned, restored, and live as saved
   like the estate's. Whether it is on, and the team workspaces it is open
   to (none is everyone), are kept beside it (`sprout_personas`) and change
-  no text; each change is in the audit log. A hub has one
+  no text; each change is in the audit log. A persona may give Sprout a
+  name of its own (`called`, on `sprout_layers`, so each version keeps the
+  name it had and a restore brings both back). In a conversation that
+  follows it Sprout is told that name as the only one it goes by, the chat
+  says it wherever it speaks of the agent, and a transcript heads its
+  answers with it. With none it is Sprout. The product's name, the mark,
+  the face, and `@Sprout` in a comment never change, and a person's own
+  machine runs its own agent, which no persona names. A hub has one
   empty persona, `default`, before any is written, and `persona` at
   `sprout` names the organization's default. A turn follows the
   conversation's persona, else the person's `sprout.persona` preference
@@ -3377,24 +3384,23 @@ export interface IndexTarget {
   next turn opens a new session told of it, which reads no cache once. A
   persona sets words only: no tool, skill, model, limit, or web list.
 - Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
-  the skills and commands a session may load, each called
-  `<plugin>:<name>` by its one source. A marketplace plugin's are read
-  from the repository an admin names at `sprout`
-  (`.claude-plugin/marketplace.json`, through the git connector's
-  forges, GitHub, GitLab, or Azure DevOps, signed in with the hub's
-  secrets), when the settings change and every five minutes. Only
-  `skills/<name>/` text files and `commands/<name>.md` are taken, never
-  a tool server, a hook, or an agent, and a skill whose header asks for a
-  tool or a power is kept but refused. `estate` is the estate's own,
-  which an admin writes at `skills/estate/<name>`; a team workspace an
-  admin turns on writes its own at `skills/<workspace>/<name>`, for its
-  members. Every version is kept (`sprout_skills`); a conversation
-  snapshots the versions it began with and loads only those. A session
-  gets them as local plugins with no tool server and Claude Code's
-  bundled skills and skill shell commands off, and is told which
-  skills carry scripts it cannot run. Each call of the `Skill` tool is
-  counted against its version (`sprout_skill_uses`), and the catalog at
-  `skills` shows thirty days of use.
+  a conversation on the shared host holds the plugins of its person's
+  tool packs, which the runtime reads and loads, and the skills its
+  person's spaces wrote. The hub keeps no copy of the plugin store
+  (ORC-0080 point 3). A team space an admin turns on at `sprout` writes
+  its own at `skills/<space>/<name>`, for its members; the runtime reads
+  them back with the conversation (`skills` of
+  `/api/v1/sprout/shared/{id}`) and loads each as
+  `space-<slug>:<name>`, a name no pack's plugin shares. `estate` is the
+  estate's own, which an admin writes at `skills/estate/<name>`, and
+  `skills.chief` names the one that fills the chief of staff slot; with
+  none, the skill that ships with Vantage does. A skill whose header asks
+  for a tool or a power, or whose text runs a command as it loads, is
+  refused. Every version is kept
+  (`sprout_skills`), and a conversation keeps the versions it began with.
+  Each call of the `Skill` tool is counted (`sprout_skill_uses`), against
+  its version for a space's, and the catalog at `skills` shows thirty
+  days of use.
 - Sprout on the web (VAN-5042 point 18, `packages/hub/src/sprout/web.ts`):
   off until an admin sets `web.on` at `sprout`, and refused where the
   hub's model route is not Anthropic's own API, which Claude's web search
@@ -3410,7 +3416,7 @@ export interface IndexTarget {
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
   Settings, Instructions, Personas, Agents, Tools, Use; `?tab=`): the credential and model, the
-  powers it has and lacks, the `sprout` settings (skills' sources, the
+  powers it has and lacks, the `sprout` settings (the spaces that write skills, the
   chief of staff, the web lists, the model's limits, and how long
   conversations are kept) and the organization's instruction layer with
   its history, edited as the same text an agent writes, the skills with
@@ -6328,6 +6334,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   run (`<KEY>#templates`) and names a template in `delegate`. Either
   starts a conversation on it, on the shared host; with no pick it runs
   on the template its kind names.
+- **The shelf** (ORC-1023). With its templates the runtime tells the hub
+  every tool an agent can hold: what it is, its product's host, whose
+  access its calls use, and its levels, lowest first, each with whether
+  it changes something or sends something out. Each template names the
+  tools and levels it holds. The hub keeps the list whole
+  (`agent_shelf`), in words alone: it drops any address, scope, or
+  credential it is sent, and the first sentence of a description is all
+  it keeps. The Tools tab of the Sprout room lists every tool once, and
+  each template there and on the Agents tab shows the tools it holds and
+  what each can never do. A level's own word is no fence where the gate
+  cannot tell a read from a change (`product_decides`), so the page says
+  the product decides, and never that the tool cannot change a thing.
+  `GET /api/v1/templates` answers the same to an agent.
 - **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
   runtime says runs as a workspace job or a personal
   job. Only an org admin installs one into a workspace, on request, and

@@ -46,7 +46,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
   });
   const asked = form.questions.filter((q) => !q.off).length;
   const pages = sproutPages(form).length;
-  const kernel = sproutKernel({ name: p.displayName, email: p.email, admin: overrides(p), standing: '', layers: NO_LAYERS }).length;
+  const kernel = sproutKernel({ name: 'A person', admin: false, standing: '', layers: NO_LAYERS }).length;
   const room = kernel + BUDGET.standing.stack;
   const size = (...layers: readonly string[]): number => (stack.parts.filter((x) => layers.includes(x.layer)).reduce((n, x) => n + x.text.length, 0) / room) * 100;
   const live = versions.find((v) => v.state === 'live');

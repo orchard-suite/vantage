@@ -15,6 +15,7 @@ import { addMonths, monthKey, parseMonth } from '../day.ts';
 import { plural } from './library.ts';
 import { sproutForm, type SproutForm } from './sprout-form.ts';
 import { CHIEF_OF_STAFF } from '../sprout/instructions.ts';
+import { SPROUT_NAME } from '../sprout/contract.ts';
 import { SPROUT_TABS, sproutHref, type SproutTab } from './sprout-paths.ts';
 import type { AgentsPage } from './admin-agents.ts';
 import type { ToolsPage } from './tools.ts';
@@ -65,6 +66,8 @@ export interface LayerHistoryRow {
   readonly at: string;
   readonly by: string;
   readonly live: boolean;
+  /** What Sprout goes by under this version of a persona. */
+  readonly called: string;
 }
 
 /** A persona on the admin page (VAN-5046 point 4). */
@@ -76,6 +79,8 @@ export interface PersonaRowModel {
   readonly open: string;
   readonly live: string;
   readonly isDefault: boolean;
+  /** The name it gives Sprout; empty is Sprout. */
+  readonly called: string;
   /** Its live text at its address. */
   readonly text: SproutText;
   readonly history: readonly LayerHistoryRow[];
@@ -109,7 +114,7 @@ export interface AdminSproutModel {
   readonly agentsPage?: AgentsPage;
   readonly runs: readonly SproutFact[];
   readonly powers: { readonly has: readonly string[]; readonly lacks: readonly string[] };
-  /** The estate's settings: skills' sources, the web and its lists, limits, and how long conversations are kept. */
+  /** The estate's settings: the spaces that write skills, the web and its lists, limits, and how long conversations are kept. */
   readonly settings: SproutText;
   readonly layer: SproutText & {
     readonly history: readonly LayerHistoryRow[];
@@ -119,7 +124,7 @@ export interface AdminSproutModel {
   readonly skills: {
     readonly source: string;
     readonly chief: string;
-    readonly rows: readonly { readonly name: string; readonly line: string; readonly uses: string; readonly refused?: string }[];
+    readonly rows: readonly { readonly name: string; readonly line: string; readonly uses: string }[];
     readonly none: string;
   };
   readonly tools: string;
@@ -194,12 +199,11 @@ function powers(d: SproutAdminData): AdminSproutModel['powers'] {
 
 function skills(d: SproutAdminData): AdminSproutModel['skills'] {
   const s = d.skills;
-  const sync = s.sync ? (s.sync.failed ? `; the last read failed: ${s.sync.failed}` : `; last read ${s.sync.at.slice(0, 10)}, ${plural(s.sync.skills ?? 0, 'skill')} loaded`) : '';
   return {
-    source: `${s.marketplace ? `The marketplace ${s.marketplace}${sync}.` : 'No marketplace.'} ${s.workspaces.length ? `${s.workspaces.join(', ')} write their own.` : 'No space writes its own.'}`,
+    source: `Each person's come from their tool packs. ${s.workspaces.length ? `${s.workspaces.join(', ')} ${s.workspaces.length === 1 ? 'writes its own' : 'write their own'}.` : 'No space writes its own.'}`,
     chief: s.chief ? `${s.chief} fills the chief of staff slot.` : 'The chief of staff that ships with Vantage fills its slot.',
-    rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin}, version ${r.version}${r.scripts ? `, ${plural(r.scripts, 'script')} it cannot run` : ''}`, uses: plural(r.uses, 'use'), ...(r.refused ? { refused: r.refused } : {}) })),
-    none: 'No skills yet. The estate writes one at skills/<plugin>/<name>, or names a marketplace in the settings.',
+    rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin === 'estate' ? 'The organization, for the chief of staff' : 'A space'}, version ${r.version}`, uses: r.origin === 'estate' ? '' : plural(r.uses, 'use') })),
+    none: 'None written here yet. Turn a space on under Settings, and its owner writes one at skills/<space>/<name>.',
   };
 }
 
@@ -268,7 +272,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
   const monthMax = Math.max(0.01, ...d.months.map((x) => x.usd));
   const skillMax = Math.max(1, ...d.bySkill.map((s) => s.uses));
   const live = d.layers.estate.find((l) => l.state === 'live')?.version;
-  const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live' }));
+  const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live', called: l.called || SPROUT_NAME }));
   const teamName = new Map(d.personas.teams.map((t) => [t.slug, t.name]));
   return {
     tab,
@@ -294,6 +298,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
           open: p.teams.length ? p.teams.map((t) => teamName.get(t) ?? t).join(', ') : 'everyone',
           live: on ? `Version ${on.version}` : 'No text yet',
           isDefault: p.name === d.personas.default,
+          called: on?.called ?? '',
           text: { address: `instructions/persona/${p.name}`, version: String(on?.version ?? 0), text: on?.text ?? '' },
           history: history(p.versions),
         };

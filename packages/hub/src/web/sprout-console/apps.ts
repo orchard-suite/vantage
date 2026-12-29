@@ -6,7 +6,7 @@ import type { AppRule } from '../../sprout/rollout-settings.ts';
 import { HUB_APP, WEB_APP } from '../../sprout/watch/act-name.ts';
 import { openProblems } from '../../sprout/watch/problems.ts';
 import { trialsOn } from '../../sprout/watch/trials.ts';
-import { mostOf, shelfOf } from '../../templates/shelf.ts';
+import { agentShelf, mostOf } from '../../templates/shelf.ts';
 import { agentTemplates, bySwitch, runsAgents, untested, type AgentTemplate } from '../../templates/store.ts';
 import { sessionPacks } from '../../toolshed/packs.ts';
 import { reachOf } from '../admin-agents.ts';
@@ -50,7 +50,7 @@ export async function ruleNames(a: At, r: AppRule | undefined): Promise<readonly
 export async function appRows(a: At): Promise<readonly AppRow[]> {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
-  const [shelf, packs, all, sw, title, week, problems] = await Promise.all([shelfOf(db, p.orgId), sessionPacks(ctx.config), agentTemplates(db, p.orgId), switches(db, p.orgId), appTitles(db, p.orgId), countsIn(db, p.orgId, lastDays(7)), openProblems(db, p.orgId)]);
+  const [shelf, packs, all, sw, title, week, problems] = await Promise.all([agentShelf(db, p.orgId), sessionPacks(ctx.config), agentTemplates(db, p.orgId), switches(db, p.orgId), appTitles(db, p.orgId), countsIn(db, p.orgId, lastDays(7)), openProblems(db, p.orgId)]);
   const own = new Map(all.filter((t) => t.offered && bySwitch(t)).map((t) => [t.name, t]));
   const used = new Map<string, { n: number; fails: number }>();
   for (const t of week.acts()) {
@@ -66,7 +66,7 @@ export async function appRows(a: At): Promise<readonly AppRow[]> {
     [...ids].map(async (id): Promise<AppRow> => {
       const rule = s.apps[id];
       const by = held(id);
-      const levels = shelf.find((t) => t.id === id)?.levels ?? [];
+      const levels = shelf?.find((t) => t.id === id)?.levels ?? [];
       const may = by.length ? most(by.map((h) => { const l = levels.find((x) => x.name === h.level); return l ? mostOf(l) : 'reach'; })) : 'reach';
       const flip = own.has(id) ? sw.find((x) => x.template === id) : undefined;
       const on = (rule?.on ?? true) && (by.length > 0 || !own.has(id) || flip?.on === true);

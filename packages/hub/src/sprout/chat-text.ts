@@ -18,6 +18,7 @@ import { sha256 } from '../crypto.ts';
 import { forbidden, notFound } from '../http.ts';
 import { runOfChat } from './chat-step.ts';
 import { chiefToday } from './chief.ts';
+import { calledIn } from './persona-follow.ts';
 import type { ConversationState, ConversationSummary } from './contract.ts';
 import { markedSummaries } from './marks.ts';
 import { eventsAfter, ownConversation, type ConversationRow, type Owner } from './store.ts';
@@ -120,6 +121,7 @@ async function chatText(ctx: AppContext, p: Principal, row: ConversationRow): Pr
       '',
     ].join('\n'),
     true,
+    await calledIn(ctx, row),
   );
   let after = 0;
   for (;;) {

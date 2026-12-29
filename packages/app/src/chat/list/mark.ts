@@ -35,7 +35,7 @@ export type ChatEnd =
   | { readonly kind: 'open'; readonly head: string; readonly line: string; readonly act: { readonly does: 'answer' } | { readonly does: 'continue'; readonly says: string } | { readonly does: 'open' } }
   | { readonly kind: 'settled'; readonly head: string; readonly line: string | null };
 
-export function chatEnd(c: ConversationSummary, now: string): ChatEnd | null {
+export function chatEnd(c: ConversationSummary, now: string, agent: string): ChatEnd | null {
   const m = c.mark;
   if (c.settledAt) {
     const goes = m?.goesAt ? ` This chat goes away ${nearDay(dayOf(m.goesAt), dayOf(now))}.` : '';
@@ -46,7 +46,7 @@ export function chatEnd(c: ConversationSummary, now: string): ChatEnd | null {
   const unfinished = `${m.tag ?? 'This step'} is not finished`;
   switch (m.stand.kind) {
     case 'answer':
-      return { kind: 'open', head: unfinished, line: 'Sprout needs your answer to go on.', act: { does: 'answer' } };
+      return { kind: 'open', head: unfinished, line: `${agent} needs your answer to go on.`, act: { does: 'answer' } };
     case 'approval':
       return m.approves
         ? { kind: 'open', head: `The ${m.approves} is ready for you`, line: `Approve it on the item to finish ${act(m)}.`, act: { does: 'open' } }

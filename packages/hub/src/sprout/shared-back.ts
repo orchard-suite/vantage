@@ -28,6 +28,7 @@ import { personStack } from './stack.ts';
 import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
+import { conversationSkills, spaceSkills, type SpaceSkill } from './skills/session.ts';
 import { pickModel } from './model-pick.ts';
 import { servedBy } from '../proving/org.ts';
 import { mayUse } from '../templates/access.ts';
@@ -80,6 +81,8 @@ export interface SharedBack {
   readonly web?: WebSettings;
   /** Each app an admin holds Sprout back in for its person, by its tool's name on the runtime's shelf, and the most it may do there: nothing, read, or change what stays the person's own (app-rules.ts). Graft narrows the session's tools to it. None for a job, whose install says. */
   readonly apps?: Readonly<Record<string, AppMay>>;
+  /** The skills its person's spaces write, at the versions it began with (VAN-5042 point 16); the runtime loads them beside what the person's packs hold. Absent with none, and for a job. */
+  readonly skills?: readonly SpaceSkill[];
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
   readonly stack?: { readonly text: string; readonly version: string; readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[] };
 }
@@ -113,11 +116,13 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}), ...(check ? { trials: check.trials } : {}) }) : undefined;
+  const held = person ? await conversationSkills(ctx, person, id) : [];
+  const skills = spaceSkills(held);
   const apps = person ? await appLimits(ctx.db, r.org_id, r.user_id) : {};
   const set = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
   const web = set && apps[WEB_APP] === 'none' ? { ...set, on: false } : set;
   const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
-  const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
+  const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, called: stack?.called, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, r.org_id, id, held) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
   const model = person && !check ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
   const template = r.template ? await templateBack(ctx, r.org_id, r.template, person, check?.trials) : undefined;
@@ -135,6 +140,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
     ...(Object.keys(apps).length ? { apps } : {}),
     ...(chat ? { chat: `${chat}${heldWords(apps)}` } : {}),
+    ...(skills.length ? { skills } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
   };
 }

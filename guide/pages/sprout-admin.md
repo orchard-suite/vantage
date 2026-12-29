@@ -39,6 +39,25 @@ Press **Change** beside a line. You can give one person a lower limit than the o
 
 Everyone has the tool from their next conversation. It always uses the person's own account, so nobody can read somebody else's mail.
 
+Under each switch you see the tools it gives, and what each one can never do. Read that before you turn it on.
+
+### Where tools come from {#shelf}
+
+**Every tool** lists each tool that any agent here can hold.
+
+![Every tool, with its product and its levels](pictures/sa-shelf.webp)
+
+- **Product** is the system the tool works in, such as your mail.
+- **Levels** say how much it may do. A level includes the levels before it. An agent with **draft** can also **read**, but it cannot **send**.
+
+Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime. Vantage never has them.
+
+To add a tool or change one, ask the people who run the runtime. The list here follows by itself.
+
+Sometimes a line says that the product decides what a tool may change. Then the runtime cannot tell reading from changing for this tool. What stops a change is the person's own rights in that system.
+
+A conversation keeps the tools it started with. A change counts from the next conversation.
+
 ---
 
 ## Decide who uses which agent
@@ -56,10 +75,22 @@ A persona is a set of instructions with a name. A person picks one for a convers
 ![A persona, with its words and its versions](pictures/sa-persona.webp)
 
 - **Open to** limits it to some spaces.
+- **Goes by** gives Sprout another name for this persona. In a conversation that uses it, Sprout calls itself by that name, and so does the page. Leave it empty and the name stays Sprout.
 - A saved text is used from the next conversation on.
-- **Go back to it** brings back an older version.
+- **Go back to it** brings back an older version, with the name it had.
+
+The name is all that changes. The face and the mark stay, and in a comment you still write `@Sprout`.
 
 Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
+
+## Let a space teach Sprout a skill
+
+A skill is a short text that says how to do one job, such as how your team writes release notes. Most skills come with a person's tool packs. A space can also write its own.
+
+1. Open **Settings**. Under **Personas and skills**, turn on the space and press **Save**.
+2. The owner of the space asks Sprout: "Write a skill for this space that says how we write release notes."
+
+Everyone in that space has the skill from their next conversation. Nobody outside the space sees it. A skill is only words: it gives Sprout no new tool.
 
 ## Choose what people are asked
 

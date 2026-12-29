@@ -12,7 +12,8 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { putSecret } from '../packages/hub/src/secrets.ts';
 import { dayOf, instantOf } from '../packages/hub/src/day.ts';
-import { tell } from '../packages/hub/src/templates/fixture.ts';
+import { tell, tellShelf } from '../packages/hub/src/templates/fixture.ts';
+import { SHELF } from './preview-seed-shelf.ts';
 import { GATE, MAIL_TEMPLATE } from './preview-seed-day.ts';
 import { RUN_INSTALLS, agentRunAnswer } from './preview-seed-job-runs.ts';
 
@@ -26,11 +27,12 @@ const RUNNER = { events: 'https://runtime.example.com/v1/events', token: 'job-ru
 export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON.stringify(RUNNER) } as const;
 
 const TEMPLATES = [
-  { name: 'classifier', title: 'Classifier', version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' },
-  { name: 'day-brief', title: 'Day brief', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' },
-  { name: 'weekly-status', title: 'Weekly status', version: 13, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' },
-  { name: 'nightly-review', title: 'Nightly review', version: 42, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' },
+  { name: 'classifier', title: 'Classifier', version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage at pages: person', holds: [{ tool: 'vantage', level: 'pages' }], model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' },
+  { name: 'day-brief', title: 'Day brief', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage at journal: person', holds: [{ tool: 'vantage', level: 'journal' }], model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' },
+  { name: 'weekly-status', title: 'Weekly status', version: 13, owner: 'lead@example.com', runs: 'workspace', tools: 'hub at write: hub', holds: [{ tool: 'hub', level: 'write' }], model: 'claude-model', tested: 'passed' },
+  { name: 'nightly-review', title: 'Nightly review', version: 42, owner: 'lead@example.com', runs: 'workspace', tools: 'hub at work: hub', holds: [{ tool: 'hub', level: 'work' }], model: 'claude-model', tested: 'passed' },
   MAIL_TEMPLATE,
+  { name: 'stock', title: 'Stock counts', version: 2, owner: 'lead@example.com', runs: 'live', covers: 'workspace', tested: 'passed', tools: 'stock at read: person', holds: [{ tool: 'stock', level: 'read' }] },
 ];
 
 /** The people the runtime holds no grant for: their jobs wait for their next visit. */
@@ -72,6 +74,7 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, DEFAULT_ORG, CATALOG.token, 'preview-catalog');
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, DEFAULT_ORG, RUNNER.token, 'preview-runner');
   await tell(t.ctx, DEFAULT_ORG, ...TEMPLATES);
+  await tellShelf(t.ctx, DEFAULT_ORG, ...SHELF);
   const area = String((await call(ada.headers, 'PATCH', `/admin/users/${ada.id}`, { area: true }))['area']);
   const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [ada.id]))[0]!.slug;
 

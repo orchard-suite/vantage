@@ -19,6 +19,7 @@ import { BotIcon, ChevronDownIcon, ComputerIcon } from '../ui/icons.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuRadioItemIndicator, MenuTrigger } from '../ui/menu.tsx';
 import { useComposerMenuProps } from './event-scope.ts';
 import { ComposerSurface } from './surface.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 export type ReadHosts = () => Promise<SproutHosts>;
 
@@ -115,6 +116,7 @@ export function RunsOn({ hosts, templates = [], host, agent, standard, onHost }:
   const layer = useComposerMenuProps();
   const own = templates.filter((t) => t.sprout);
   const custom = templates.filter((t) => !t.sprout);
+  const sprout = useAgentName();
   const machine = host !== '' && host !== SHARED_PLACE ? host : undefined;
   const template = host === SHARED_PLACE ? custom.find((t) => t.name === agent) : undefined;
   const app = machine === undefined ? undefined : appOf(onHost ? hosts.find((h) => h.machine === machine)?.agent : agent);
@@ -127,7 +129,7 @@ export function RunsOn({ hosts, templates = [], host, agent, standard, onHost }:
     ) : template ? (
       <PlaceName mark={<BotIcon className={LINE} />} name={capital(template.title)} where="in its own sandbox" />
     ) : (
-      <PlaceName mark={<SproutFace state="resting" size={14} />} name="Sprout" where="in the Vantage Hub" />
+      <PlaceName mark={<SproutFace state="resting" size={14} />} name={sprout} where="in the Vantage Hub" />
     );
   if (!choice)
     return (
@@ -143,7 +145,7 @@ export function RunsOn({ hosts, templates = [], host, agent, standard, onHost }:
   return (
     <ComposerSurface.ContextStrip>
       <Menu>
-        <MenuTrigger render={<Button size="xs" variant="ghost-muted" className="min-w-0 max-w-full font-normal" aria-label={`Runs on: ${machine ?? (template ? `${capital(template.title)}, in its own sandbox` : 'Sprout, in the Vantage Hub')}`} data-chat-runs-on={host} />}>
+        <MenuTrigger render={<Button size="xs" variant="ghost-muted" className="min-w-0 max-w-full font-normal" aria-label={`Runs on: ${machine ?? (template ? `${capital(template.title)}, in its own sandbox` : `${sprout}, in the Vantage Hub`)}`} data-chat-runs-on={host} />}>
           {shown}
           <ChevronDownIcon className="size-3 shrink-0" />
         </MenuTrigger>
@@ -152,7 +154,7 @@ export function RunsOn({ hosts, templates = [], host, agent, standard, onHost }:
             {own.length ? (
               <MenuGroup>
                 <MenuGroupLabel>In the Vantage Hub</MenuGroupLabel>
-                {own.map((t) => templateRow(t, <SproutFace state="resting" size={16} />, 'Sprout'))}
+                {own.map((t) => templateRow(t, <SproutFace state="resting" size={16} />, sprout))}
               </MenuGroup>
             ) : null}
             {custom.length ? (

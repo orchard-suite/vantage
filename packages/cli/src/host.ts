@@ -9,9 +9,10 @@
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { carry, CHECK_HELP, checkCommand, commandWire, hubLine } from '@vantage/host';
+import { carry, CHECK_HELP, checkCommand, commandWire, hubLine, type Runner } from '@vantage/host';
 import { machineName, readHubLink, restOf, type HubLink } from '@vantage/mcp';
 import { findProgram } from './programs.ts';
+import { renewRunner, type Renewed } from './runner.ts';
 
 export const HOST_HELP = `  host on         Name this machine as a host: a conversation you start on it in Sprout runs here, in the agent
                   this machine has, with your own sign-ins. Refused where the hub's admins have not let people.
@@ -23,10 +24,16 @@ export const HOST_HELP = `  host on         Name this machine as a host: a conve
 
 /** How long the loop waits before it looks again: for the machine to be named, or to start a runner that ended. */
 const LOOK_MS = 15_000;
+/** How long it waits to try an update again that did not go. */
+const AGAIN_MS = 300_000;
+/** How long a runner with no turn under way takes to end itself once its program on disk is another. */
+const ENDS_MS = 35_000;
 
 interface Named {
   readonly person: string;
   readonly hosts: readonly { readonly machine: string; readonly agent?: string; readonly here: boolean }[];
+  /** The runner the hub needs here; none from an older hub. */
+  readonly runner?: Runner;
 }
 
 /**
@@ -65,8 +72,9 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
 /**
  * Holds this machine's line to the hub while its person names it as a
  * host: starts the runner, carries the contract's frames both ways, and
- * starts the runner again when it ends. A machine nobody named costs one
- * small read each time it looks.
+ * starts the runner again when it ends. A runner older than the hub needs is
+ * updated first, before the line is held and before one that dropped opens
+ * again. A machine nobody named costs one small read each time it looks.
  */
 export async function hostLoop(o: HostLoop): Promise<void> {
   const env = o.env ?? process.env;
@@ -77,23 +85,47 @@ export async function hostLoop(o: HostLoop): Promise<void> {
     if (line !== said) o.log(line);
     said = line;
   };
+  /** Updates the runner where the hub needs a newer one; answers why it stays behind. A command of the person's own is theirs to keep. */
+  const renew = async (at: string, needs: Runner | undefined): Promise<Renewed> => {
+    if (env['VANTAGE_HOST_COMMAND']?.trim()) return { updated: false };
+    const r = await renewRunner(at, needs);
+    if (r.updated) o.log(`vantage host: the runner is updated to ${needs?.version}, which the hub needs`);
+    if (r.behind) say(`vantage host: ${o.machine} takes no conversation: ${r.behind}`);
+    return r;
+  };
+  /** A runner with no turn under way ends itself once its program is another, and is started again as the new one. */
+  const reopening = async (at: string, signal: AbortSignal): Promise<void> => {
+    try {
+      const { runner } = (await (await rest('GET', '/hosts')).json()) as Named;
+      if ((await renew(at, runner)).updated) await pause(ENDS_MS, signal);
+    } catch {
+      // The hub is not there yet: the line says so when it opens.
+    }
+  };
   while (!o.signal.aborted) {
+    let look = o.lookMs ?? LOOK_MS;
     try {
       const named = (await (await rest('GET', '/hosts')).json()) as Named;
       if (named.hosts.some((h) => h.machine === o.machine)) {
         const argv = hostArgv(named.person, env);
         if (!argv) say('vantage host: this machine is named as a host, and has no runner: install graft-runner, or set VANTAGE_HOST_COMMAND');
         else {
-          say(`vantage host: ${o.machine} runs ${named.person}'s conversations with ${argv[0]}`);
-          const how = await carry({ start: () => commandWire(argv, env), line: hubLine({ url: o.link.url, token: o.link.token, machine: o.machine }), signal: o.signal, log: o.log });
-          if (!o.signal.aborted) o.log(how === 'refused' ? 'vantage host: the hub no longer holds this machine as a host' : 'vantage host: the runner ended; starting it again');
-          said = '';
+          const { behind } = await renew(argv[0]!, named.runner);
+          if (behind) {
+            await rest('POST', `/hosts/${encodeURIComponent(o.machine)}/frames`, { lines: [], behind });
+            look = o.lookMs ?? AGAIN_MS;
+          } else {
+            say(`vantage host: ${o.machine} runs ${named.person}'s conversations with ${argv[0]}`);
+            const how = await carry({ start: () => commandWire(argv, env), line: hubLine({ url: o.link.url, token: o.link.token, machine: o.machine }), signal: o.signal, log: o.log, reopening: (signal) => reopening(argv[0]!, signal) });
+            if (!o.signal.aborted) o.log(how === 'refused' ? 'vantage host: the hub no longer holds this machine as a host' : 'vantage host: the runner ended; starting it again');
+            said = '';
+          }
         }
       } else say(`vantage host: ${o.machine} is not named as a host; vantage host on names it, or Your machines on the hub's Tokens and connections`);
     } catch (err) {
       say(`vantage host: could not reach the hub: ${(err as Error).message}`);
     }
-    await pause(o.lookMs ?? LOOK_MS, o.signal);
+    await pause(look, o.signal);
   }
 }
 

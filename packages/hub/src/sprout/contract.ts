@@ -27,6 +27,11 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+/** What the hub's agent is named (VAN-5025), and goes by in a conversation whose persona gives it no other name. */
+export const SPROUT_NAME = 'Sprout';
+/** A name a persona may give Sprout (VAN-5046): up to 40 letters, digits, spaces, and marks a name holds, from a letter or a digit on. */
+export const PERSONA_CALLED = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N} .'\u2019-]{0,38}[\p{L}\p{M}\p{N}.])?$/u;
+
 /** A persona a conversation named and could not follow: it was turned off, closed to the person, or is gone. */
 export interface PersonaFell {
   readonly from: string;
@@ -200,8 +205,8 @@ export type EventBody =
   /** This conversation was forked from `from` after one of its turns: what came before is a copy, and its first turn goes on from `point` in a session of its own. */
   | { readonly kind: 'forked'; readonly from: string; readonly title: string; readonly point: string }
   | { readonly kind: 'state'; readonly state: ConversationState }
-  /** The conversation runs on its person's machine (ORC-0077): `waits` while the hub cannot reach the machine, as when it sleeps, and not once it is back. */
-  | { readonly kind: 'host'; readonly machine: string; readonly waits: boolean }
+  /** The conversation runs on its person's machine (ORC-0077): `waits` while the hub cannot reach the machine, as when it sleeps, and not once it is back; `why` where the machine is there and says why it takes none. */
+  | { readonly kind: 'host'; readonly machine: string; readonly waits: boolean; readonly why?: string }
   /** The conversation opens on its host, `on` (ORC-0077): the shared host's sandbox, or a machine of its person's; null once it is open, or will not open. Its agent has not begun while it opens. */
   | { readonly kind: 'opening'; readonly on: string | null }
   | { readonly kind: 'model'; readonly model: string }
@@ -388,6 +393,8 @@ export const SPROUT_PERSONAS_API = '/api/sprout/personas';
 export interface SproutPersonas {
   readonly personas: readonly string[];
   readonly follows: string | null;
+  /** What Sprout goes by under each of them that gives it a name of its own. */
+  readonly called?: Readonly<Record<string, string>>;
 }
 
 /** Sprout's page: the new chat at this address, and a conversation at its id under it. */

@@ -31,6 +31,7 @@ import { dropClipboardText, insertClipboardText, readPastedComposerClipboard } f
 import { QUOTE_NODE, QuoteCommentContext, type OpenQuoteComment, type QuoteCommentActions } from './editor/quote-node.tsx';
 import { serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 export interface PromptEditorSnapshot {
   readonly value: string;
@@ -181,12 +182,13 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
     readCallbacks().onChange({ value: nextValue, cursor: nextCursor, expandedCursor: nextExpandedCursor, suppressTrigger, textChanged: previousSnapshot.value !== nextValue, fromHistory: isHistoryTransaction(transaction) });
   };
 
+  const agent = useAgentName();
   const editorAttributes = {
     class: cn('composer-tiptap block max-h-60 overflow-y-auto px-2 py-1.5 whitespace-pre-wrap wrap-break-word font-sans text-m leading-relaxed text-ink outline-none focus-visible:shadow-none! max-sm:text-xl data-idle-caret:[caret-animation:manual]', roomy ? 'min-h-20' : 'min-h-9'),
     'data-testid': 'composer-editor',
     role: 'textbox',
     'aria-multiline': 'true',
-    'aria-label': 'Message Sprout',
+    'aria-label': `Message ${agent}`,
     'aria-placeholder': placeholder,
     ...(disabled ? { 'aria-readonly': 'true' } : {}),
     'aria-autocomplete': 'list',

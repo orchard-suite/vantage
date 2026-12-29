@@ -78,6 +78,7 @@ import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { useFrame } from '../../lib/frame.ts';
 import { useNewChatSpace } from '../start/use-new-chat-space.ts';
 import { chatAbout } from '../../frame/thing-chat.ts';
+import { AgentNameCtx, agentName } from '../state/agent-name.ts';
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -232,6 +233,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   // A new chat that names no place runs where the hub puts it, so it shows that place and offers only what runs there.
   const newAt = newHost ? newPlace : (hostList.default ?? newPlace);
   const host = shown === null ? newAt.host : (known?.host ?? '');
+  const agent = agentName(personaList, { host, persona });
   // A new chat with no place, where the hub said why, cannot start: Sprout is off for its person.
   const off = shown === null && host === '' ? hostList.off : undefined;
   const talks = configured && off === undefined;
@@ -284,7 +286,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   // What Sprout waits on: questions the box answers, or a plan that waits for a yes.
   const waitingOn = openAsk(conversation);
   // Sprout's own question comes first; a hand-in waits behind any ask.
-  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : !waitingOn && handIn && !handIn.agreed ? handInQuestion(handIn) : undefined), [waitingOn, handIn]);
+  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : !waitingOn && handIn && !handIn.agreed ? handInQuestion(handIn, agent) : undefined), [waitingOn, handIn, agent]);
   const planAsk = waitingOn?.body.kind === 'plan' ? waitingOn.id : undefined;
   const [approving, setApproving] = useState<string | null>(null);
   const answer = useStableCallback((ask: string, given: Answer): Promise<unknown> => {
@@ -294,7 +296,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
       if (said.send) send(said.say, false, 'foreground', handIn.points);
       return Promise.resolve();
     }
-    return shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: given }).catch((error: unknown) => toastManager.add({ type: 'error', title: 'Sprout did not get the answer', description: words(error) }));
+    return shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: given }).catch((error: unknown) => toastManager.add({ type: 'error', title: `${agent} did not get the answer`, description: words(error) }));
   });
   const approvePlan = useStableCallback((): void => {
     if (planAsk === undefined) return;
@@ -431,18 +433,18 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     return true;
   };
 
-  const acts = useConversationActs({ shown, conversation, api, newChat: { setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona } });
+  const acts = useConversationActs({ shown, conversation, api, newChat: { setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona }, agent });
   const { stop, resumable, resume } = acts;
-  const limitCard = useLimitCard(conversation, acts);
-  const grownCard = useGrownCard(conversation, stop);
+  const limitCard = useLimitCard(conversation, acts, agent);
+  const grownCard = useGrownCard(conversation, stop, agent);
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
     if (queued.editingId !== null) return undefined;
     const provider = providerStatusItem({ models: modelList, dismissed: providerDismissed, refreshing: refreshingModels, onRefresh: refreshModels });
-    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : []), ...(limitCard ? [limitCard] : []), ...(grownCard ? [grownCard] : [])];
+    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk, agent)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession, agent)] : []), ...(limitCard ? [limitCard] : []), ...(grownCard ? [grownCard] : [])];
     return all.length > 0 ? all : undefined;
-  }, [limitCard, grownCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
+  }, [limitCard, grownCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels, agent]);
 
   const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
   const onSecret = useMemo(() => ({ waiting: secretAsk, save: acts.saveAsked, decline: acts.declineAsked }), [secretAsk, acts.saveAsked, acts.declineAsked]);
@@ -483,6 +485,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   });
 
   return (
+    <AgentNameCtx value={agent}>
     <div ref={setRoot} className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
       {embedded ? null : (
         <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={() => kept.newChat.ask(kept.space ?? known?.space?.slug)} onDelete={(from) => {
@@ -579,5 +582,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
       </div>
       <DeleteConversationDialog open={deleting !== null && deleting === shown} title={title} askedFrom={deleteAskedFrom} onCancel={() => setDeleting(null)} onDelete={() => (deleting === null ? undefined : remove(deleting))} />
     </div>
+    </AgentNameCtx>
   );
 }

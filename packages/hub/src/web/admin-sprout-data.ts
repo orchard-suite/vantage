@@ -14,8 +14,9 @@ import { sproutConfigured } from '../sprout/credential.ts';
 import { LACKS } from '../sprout/instructions.ts';
 import { ESTATE, layerVersions, personaLayer, type LayerRow, type LayerState } from '../sprout/layers.ts';
 import { personas as personaRows } from '../sprout/personas.ts';
-import { marketplaceSync, sproutSettings, type MarketplaceSync, type WebSettings } from '../sprout/settings.ts';
-import { liveSkills, skillUses } from '../sprout/skills/store.ts';
+import { sproutSettings, type WebSettings } from '../sprout/settings.ts';
+import { calledName } from '../sprout/skills/names.ts';
+import { liveSkills, skillUses, type SkillOrigin } from '../sprout/skills/store.ts';
 import { webRoute } from '../sprout/web.ts';
 import { personalTools } from '../live/switches.ts';
 import { liveInstalls } from '../jobs/install.ts';
@@ -31,6 +32,8 @@ export interface LayerVersion {
   readonly at: Date;
   readonly by: string | null;
   readonly text: string;
+  /** What a persona's version calls Sprout; empty is Sprout. */
+  readonly called: string;
 }
 
 /** A persona as the admin page keeps it (VAN-5046 point 4). */
@@ -42,7 +45,7 @@ export interface PersonaAdmin {
   readonly versions: readonly LayerVersion[];
 }
 
-const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, text: l.text });
+const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, text: l.text, called: l.called });
 
 /** One line of a split: who or what, its turns, tokens, and money. */
 export interface UseLine {
@@ -62,13 +65,11 @@ export interface SproutAdminData {
     readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly version: number; readonly at: Date }[];
   };
   readonly skills: {
-    readonly marketplace?: string;
-    readonly sync?: MarketplaceSync;
     readonly workspaces: readonly string[];
     readonly chief?: string;
-    /** The skills that may fill the chief of staff slot: every conversation loads them. */
+    /** The estate's own skills, any of which may fill the chief of staff slot. */
     readonly chiefs: readonly string[];
-    readonly rows: readonly { readonly name: string; readonly origin: string; readonly version: number; readonly uses: number; readonly refused: string | null; readonly scripts: number }[];
+    readonly rows: readonly { readonly name: string; readonly origin: SkillOrigin; readonly version: number; readonly uses: number }[];
   };
   readonly tools: { readonly personalOn: number; readonly personal: number; readonly installs: number };
   /** Every persona, the organization's default, and the team workspaces a persona may be open to. */
@@ -126,9 +127,8 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const db = ctx.dbRead;
   const tz = ctx.config.TIME_ZONE;
   const since = new Date(Date.now() - 30 * DAY_MS);
-  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records, readers] = await Promise.all([
+  const [settings, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records, readers] = await Promise.all([
     sproutSettings(db, p.orgId),
-    marketplaceSync(db, p.orgId),
     layerVersions(db, p.orgId, ESTATE, 20),
     db.query<{ slug: string; name: string; version: number; at: Date }>("select w.slug, w.name, l.version, l.created_at as at from sprout_layers l join workspaces w on w.id = l.workspace_id where l.org_id = $1 and l.state = 'live' order by w.name", [p.orgId]),
     liveSkills(db, p.orgId),
@@ -187,12 +187,10 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     layers: { estate: estate.map(versionOf), workspaces: wsLayers },
     personas: { rows: personas, default: settings.persona, teams: orgTeams.map(({ slug, name }) => ({ slug, name })) },
     skills: {
-      ...(settings.marketplace ? { marketplace: settings.marketplace.repository } : {}),
-      ...(sync ? { sync } : {}),
       workspaces: teams.map((t) => t.slug),
       ...(settings.chief ? { chief: settings.chief } : {}),
-      chiefs: skills.filter((r) => r.kind === 'skill' && !r.refused && r.workspace_id === null).map((r) => `${r.namespace}:${r.name}`),
-      rows: skills.map((r) => ({ name: `${r.namespace}:${r.name}`, origin: r.origin, version: r.version, uses: uses.get(`${r.namespace}:${r.name}`) ?? 0, refused: r.refused, scripts: r.scripts.length })),
+      chiefs: skills.filter((r) => r.origin === 'estate').map(calledName),
+      rows: skills.map((r) => ({ name: calledName(r), origin: r.origin, version: r.version, uses: uses.get(calledName(r)) ?? 0 })),
     },
     tools: { personalOn: tools.tools.filter((t) => t.on).length, personal: tools.tools.length, installs: installs.filter((i) => i.mode === 'live').length },
     limits,
