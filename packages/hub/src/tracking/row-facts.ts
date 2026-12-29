@@ -17,7 +17,7 @@ import type { BaseKind } from '@vantage/model';
 import { startedOn } from './started.ts';
 import type { Started } from '../web/go-words.ts';
 
-/** The tone a type chip takes: an epic, a story, a feature, a bug, or anything else. */
+/** The tone a type chip takes: an epic, a user story, a feature, a bug, or anything else. */
 export type TypeTone = 'epic' | 'story' | 'feature' | 'bug' | 'plain';
 
 /** The plan an item sits in, as the reader may see it, and its place there. */
@@ -50,13 +50,17 @@ export interface RowFact {
   readonly never?: string;
 }
 
-const TONES: Readonly<Record<string, TypeTone>> = { story: 'story', feature: 'feature', 'user story': 'story', bug: 'bug', defect: 'bug' };
+/** The tone of each word a chip reads, so two types a person reads as one word are one color. */
+const TONES: Readonly<Record<string, TypeTone>> = { feature: 'feature', 'user story': 'story', bug: 'bug', defect: 'bug' };
 
 /** The chip a type label reads as: the label in a capital word; else the job's word for a kind that is not work (a request, a goal), and Work for work. */
 export function typeOf(label: unknown, kindName: string, root: string | null, epic: boolean): RowFact['type'] {
   if (epic) return { text: 'Epic', tone: 'epic' };
   const t = typeof label === 'string' ? label.trim() : '';
-  if (t) return { text: typeWord(t), tone: TONES[t.toLowerCase()] ?? 'plain' };
+  if (t) {
+    const text = typeWord(t);
+    return { text, tone: TONES[text.toLowerCase()] ?? 'plain' };
+  }
   const job = root ? jobOf({ root: root as BaseKind }) : undefined;
   if (job) return { text: kindWords(kindName, job).one, tone: 'plain' };
   const other = root && (NOT_WORK as readonly string[]).includes(root);
