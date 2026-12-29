@@ -7324,7 +7324,12 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   Anyone reads it; only an admin writes it, and writing a new name makes
   one. Its text is live as saved, like the estate's. Its header's `on`
   and `teams` (team spaces by slug; none is everyone) change no
-  text. A hub starts with one empty
+  text. Its header's `called` is what Sprout goes by in a conversation
+  that follows it: up to 40 letters, digits, spaces, and `.'-`. It is
+  saved with the text as one version, and a write that leaves it out
+  keeps it; empty is Sprout. A `restore` brings back the old text and the
+  old name. The name is words only: the mark, the face, and `@Sprout` in
+  a comment stay the same. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
   person's own default (their `sprout.persona` preference) when it is on

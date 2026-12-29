@@ -59,6 +59,8 @@ export interface SproutCase {
   readonly estate?: string;
   /** The persona's text the case runs under, as the organization's default (VAN-5046); a check of a layer runs only the cases that name neither. */
   readonly persona?: string;
+  /** The name that persona gives Sprout; none is Sprout. */
+  readonly called?: string;
   /** The agent templates the catalog lists beside the chat's own, each held by everyone. */
   readonly templates?: readonly ListedTemplate[];
   /** The person Sprout works for: ada@example.com, a member unless `admin`. */

@@ -10,12 +10,12 @@ import { Button } from '../ui/button.tsx';
 import { PlanIcon } from '../ui/icons.tsx';
 import type { ComposerBannerStackItem } from './banner.tsx';
 
-export function planApprovalBannerItem(onApprove: () => void, approving: boolean): ComposerBannerStackItem {
+export function planApprovalBannerItem(onApprove: () => void, approving: boolean, agent: string): ComposerBannerStackItem {
   return {
     id: 'plan-approval',
     variant: 'info',
     icon: createElement(PlanIcon),
-    title: 'Sprout waits for a yes to its plan',
+    title: `${agent} waits for a yes to its plan`,
     description: 'Approve it, or say what to change and send.',
     actions: createElement(Button, { size: 'xs', onClick: onApprove, disabled: approving }, approving ? 'Approving...' : 'Approve plan'),
   };

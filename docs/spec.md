@@ -3363,7 +3363,14 @@ export interface IndexTarget {
   `instructions/persona/<name>`, versioned, restored, and live as saved
   like the estate's. Whether it is on, and the team workspaces it is open
   to (none is everyone), are kept beside it (`sprout_personas`) and change
-  no text; each change is in the audit log. A hub has one
+  no text; each change is in the audit log. A persona may give Sprout a
+  name of its own (`called`, on `sprout_layers`, so each version keeps the
+  name it had and a restore brings both back). In a conversation that
+  follows it Sprout is told that name as the only one it goes by, the chat
+  says it wherever it speaks of the agent, and a transcript heads its
+  answers with it. With none it is Sprout. The product's name, the mark,
+  the face, and `@Sprout` in a comment never change, and a person's own
+  machine runs its own agent, which no persona names. A hub has one
   empty persona, `default`, before any is written, and `persona` at
   `sprout` names the organization's default. A turn follows the
   conversation's persona, else the person's `sprout.persona` preference

@@ -24,6 +24,7 @@ import { Button } from '../ui/button.tsx';
 import { DiagramIcon, FileIcon, OpenIcon, RecordIcon, UndoIcon } from '../ui/icons.tsx';
 import type { TimelineRowOf } from './rows.ts';
 import { ToldRow } from './update-rows.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 /** How a card opens its thing: the page moves to it and the chat stays beside it. The full-screen chat moves into the dock first. */
 export const OpenThingCtx = createContext<(href: string) => void>((href) => navigate(href));
@@ -70,6 +71,7 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
 }
 
 function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
+  const agent = useAgentName();
   const open = use(OpenThingCtx);
   const { thing } = row;
   const at = documentAt(thing.address);
@@ -143,13 +145,13 @@ function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
           {title}
         </a>
         <p className="m-0 truncate text-muted text-xs">
-          {changed ? 'Sprout changed' : 'Sprout made'} <span className="font-mono">{thing.address}</span>
+          {agent} {changed ? 'changed' : 'made'} <span className="font-mono">{thing.address}</span>
           {stood ? `. ${stood.replace(/\.$/, '')}` : undo?.state === 'undone' ? '. Undone: its version before is back.' : undo?.state === 'moved' ? '. Changed again since.' : ''}
           {undo?.state === 'refused' ? `. ${undo.why}` : ''}
         </p>
       </div>
       {ready ? (
-        <Button size="sm" variant="ghost" disabled={undo?.state === 'busy'} onClick={noted.change ? noted.undo : undoIt} aria-label={`Undo Sprout's change to ${title}`}>
+        <Button size="sm" variant="ghost" disabled={undo?.state === 'busy'} onClick={noted.change ? noted.undo : undoIt} aria-label={`Undo ${agent}'s change to ${title}`}>
           <UndoIcon />
           Undo
         </Button>

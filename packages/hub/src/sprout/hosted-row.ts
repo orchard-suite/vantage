@@ -22,6 +22,8 @@ export interface Hosted {
   readonly job_run: string | null;
   /** How it works its item: `start` is an item's builder. */
   readonly works: string | null;
+  /** The persona its person picked in it (VAN-5046). */
+  readonly persona: string | null;
   /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
   waited: number | null;
   state: 'closed' | 'opening' | 'open';
@@ -39,7 +41,7 @@ export interface Hosted {
 export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.model, c.effort, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, h.in_view, $2::int as cap
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.model, c.effort, c.job_run, c.works, c.persona, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, h.in_view, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id, cap],

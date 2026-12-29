@@ -8,8 +8,10 @@ import type { VoiceLine as Line } from '../../../../hub/src/sprout/contract.ts';
 import { SproutFace } from '../../frame/sprout-face.tsx';
 import { Button } from '../ui/button.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 export function VoiceLine({ line, onChange }: { readonly line: Line; readonly onChange?: ((to: string) => Promise<unknown>) | undefined }) {
+  const agent = useAgentName();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const pick = (to: string): void => {
@@ -43,7 +45,7 @@ export function VoiceLine({ line, onChange }: { readonly line: Line; readonly on
           </Menu>
         ) : null}
       </div>
-      {line.kind === 'person' && line.who && onChange ? <p className="m-0 px-0.5 text-muted text-xs">A change teaches Sprout where {line.who} belongs.</p> : null}
+      {line.kind === 'person' && line.who && onChange ? <p className="m-0 px-0.5 text-muted text-xs">A change teaches {agent} where {line.who} belongs.</p> : null}
       {refused !== null ? (
         <p className="m-0 text-bad-ink text-s" role="alert">
           {refused}

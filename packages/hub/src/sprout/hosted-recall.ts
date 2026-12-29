@@ -26,10 +26,11 @@ const HEADER = [
 /**
  * What was said in the conversation before one of the person's messages,
  * for a session that knows nothing of it; none when nothing was, or when
- * that message begins again on purpose.
+ * that message begins again on purpose. `called` is what the agent goes by
+ * in it (persona-follow.ts).
  */
-export async function recallBefore(db: Db, conversationId: string, message: string, most = RECALL_BYTES): Promise<string | undefined> {
-  const past = new Transcript(HEADER);
+export async function recallBefore(db: Db, conversationId: string, message: string, called?: string, most = RECALL_BYTES): Promise<string | undefined> {
+  const past = new Transcript(HEADER, false, called);
   // What the conversation was opened from, as an earlier session read it; one no turn read yet goes with the message itself (hosted-words.ts).
   const told = new Set(
     (
