@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.49.2](https://github.com/orchard-suite/vantage/compare/v11.49.1...v11.49.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** let a text over the room be trimmed ([a13c606](https://github.com/orchard-suite/vantage/commit/a13c60637007a3ff5ac930ae9ac18f4d57ef6f64))
+
 ## [11.49.1](https://github.com/orchard-suite/vantage/compare/v11.49.0...v11.49.1) (2026-12-29)
 
 ### Bug Fixes
