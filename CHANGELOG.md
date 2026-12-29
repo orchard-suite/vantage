@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.0](https://github.com/orchard-suite/vantage/compare/v11.63.0...v11.64.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show started work live in its chat ([1f98fb3](https://github.com/orchard-suite/vantage/commit/1f98fb3aa2e0367fdddc884bdeccda842122625d))
+
 ## [11.63.0](https://github.com/orchard-suite/vantage/compare/v11.62.2...v11.63.0) (2026-12-29)
 
 ### Features
