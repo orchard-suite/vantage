@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.38.1](https://github.com/orchard-suite/vantage/compare/v11.38.0...v11.38.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** scroll a page inside the frame ([716bc7a](https://github.com/orchard-suite/vantage/commit/716bc7aeb8f6ff20bb1b408b13b10d9e11dc3273))
+
 ## [11.38.0](https://github.com/orchard-suite/vantage/compare/v11.37.1...v11.38.0) (2026-12-29)
 
 ### Features
