@@ -7098,7 +7098,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 ### Guides (VAN-5098)
 
 - **One format.** A guide is a document whose `guide:` block puts its
-  `doc` views in one order, in parts, with shorter paths through them
+  `doc` views in one order, in parts, with shorter paths through them,
+  and may name reference pages for the foot of its home
   (`packages/model/src/schema-guide.ts`). Each feature has one page. A
   page opens with the basics, a line of `---` ends them, and every detail
   follows. One renderer draws it wherever

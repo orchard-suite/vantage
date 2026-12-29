@@ -770,6 +770,8 @@ guide:
       name: I only work the till
       parts:
         - { name: At the till, pages: [take-an-order] }
+  reference:                   # optional: pages to look things up on, at the foot of the guide's home
+    - { name: Shop API, line: Every call a script can make., href: https://api.example.com/docs }
 views:
   - id: take-an-order
     kind: doc

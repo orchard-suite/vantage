@@ -121,7 +121,7 @@ export const GUIDE_CSS = `
 .g-part{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;border-top:1px solid var(--line);padding:14px 0 12px}
 .g-part h2{margin:0;color:var(--ink);font-size:15px;line-height:1.5;font-weight:var(--w-strong);letter-spacing:0}
 .g-part h2 small{display:block;color:var(--muted);font-size:13px;font-weight:var(--w-text,400);margin-top:2px;line-height:1.4}
-.g-part ol{list-style:none;margin:0;padding:0}
+.g-part ol,.g-part ul{list-style:none;margin:0;padding:0}
 .g-part a{display:flex;gap:10px;padding:4px 6px;margin:0 -6px;border-radius:var(--r-s);font-size:14.5px;line-height:1.5;color:var(--ink2)}
 .g-part a:hover{background:var(--hover)}
 .g-part a i{font-style:normal;width:20px;text-align:right;color:var(--faint);flex:none}
@@ -129,6 +129,8 @@ export const GUIDE_CSS = `
 .g-part a.dn i{color:var(--ok-ink)}
 .g-part a.at,.g-part a.at i{color:var(--accent-ink);font-weight:var(--w-medium)}
 .g-part .g-on{margin-left:auto;white-space:nowrap}
+.g-ref a{flex-wrap:wrap;column-gap:14px;align-items:baseline;padding-left:36px}
+.g-ref a small{color:var(--muted);font-size:13px}
 .g-hb{display:inline-grid;flex:none;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--r-m);border:0;background:none;color:var(--muted);cursor:pointer}
 .g-hb:hover{background:var(--hover);color:var(--ink)}
 .g-hb.on{background:var(--accent-soft);color:var(--accent-ink)}

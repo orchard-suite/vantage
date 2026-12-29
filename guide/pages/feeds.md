@@ -16,7 +16,7 @@ Authorization: Bearer <your token>
 
 You get the changes in order, and none twice. The program sees only what the token's owner can open.
 
-The API page has all the details. Press your face, then **API**.
+The [API page](/api) has all the details.
 
 ![The API page](pictures/api-page.webp)
 

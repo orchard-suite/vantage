@@ -78,6 +78,24 @@ function Home({ m }: { readonly m: Guide }) {
       {m.parts.map((p) => (
         <HomePart key={p.name} part={p} at={m.at} />
       ))}
+      {m.reference.length ? (
+        <section className="g-part g-ref">
+          <h2>
+            Reference
+            <small>Pages to look things up on.</small>
+          </h2>
+          <ul>
+            {m.reference.map((x) => (
+              <li key={x.href}>
+                <a href={x.href}>
+                  {x.name}
+                  {x.line ? <small>{x.line}</small> : null}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
