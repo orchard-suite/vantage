@@ -1,7 +1,8 @@
 /**
  * A conversation on the shared host as the runtime reads it back before it
  * opens a sandbox for it, and before each turn (ORC-0077 points 4 and 1):
- * its person, whether it still runs there, and what it may still spend.
+ * its person, whether it still runs there, and what it may still spend: a
+ * chat its person's allowance, an item's builder what agents may (purse.ts).
  * A fired job's conversation names its job, and spends its install's
  * budget, which the runtime holds its agent to in place of its person's
  * allowance. A person's own conversation also names the model it runs on,
@@ -16,7 +17,6 @@ import { installRoom } from '../jobs/room.ts';
 import { installById, type Acts, type Mode } from '../jobs/install.ts';
 import type { FiredJob } from '../jobs/conversation.ts';
 import { isRunner } from '../jobs/runner.ts';
-import { allowance, left } from '../revise/limits.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
@@ -26,6 +26,7 @@ import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { conversationSkills, spaceSkills, type SpaceSkill } from './skills/session.ts';
 import { pickModel } from './model-pick.ts';
+import { purseOf } from './purse.ts';
 import { servedBy } from '../proving/org.ts';
 import { mayUse } from '../templates/access.ts';
 import { agentTemplates, served, type Served } from '../templates/store.ts';
@@ -59,7 +60,7 @@ export interface SharedBack {
   readonly person_name?: string;
   /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
   readonly open: boolean;
-  /** What its person may still spend on the model, in US dollars; Graft holds the sandbox's agent to it at the gate. */
+  /** What it may still spend on the model (purse.ts), in US dollars; Graft holds the sandbox's agent to it at the gate. */
   readonly budget_usd: number;
   /** The fired job's run it is, with the install it runs for (ORC-0077 point 1); then budget_usd is what the install may still spend. */
   readonly job?: SharedJob;
@@ -95,10 +96,10 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; in_space: string | null }>(ctx.db, `select org_id, user_id, host, job_run, model, effort, template, persona, day, (select w.slug from workspaces w where w.id = in_space) as in_space from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
+  const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; works: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; in_space: string | null }>(ctx.db, `select org_id, user_id, host, job_run, works, model, effort, template, persona, day, (select w.slug from workspaces w where w.id = in_space) as in_space from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, r.org_id, r.user_id));
+  const budget = job ? job.budget_usd : (await purseOf(ctx, ctx.db, r)).usd;
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}) }) : undefined;
