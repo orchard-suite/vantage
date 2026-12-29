@@ -56,6 +56,7 @@ import type { MoneyJobsModel } from './money-jobs.ts';
 import type { JobPageModel } from './money-job.ts';
 import type { HealthRoomModel } from './admin-load.ts';
 import type { OrgModel } from './organization.ts';
+import type { AdminGuideModel } from './admin-guide.ts';
 import type { ChangesModel } from './changes-shape.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
@@ -140,6 +141,7 @@ export type View =
   | ({ readonly kind: 'admin-area' } & AdminAreaModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
   | ({ readonly kind: 'admin-organization' } & OrgModel)
+  | ({ readonly kind: 'admin-guide' } & AdminGuideModel)
   | ({ readonly kind: 'admin-records' } & RecordsRoomModel)
   | ({ readonly kind: 'admin-changes' } & ChangesModel)
   | ({ readonly kind: 'admin-friction' } & FrictionRoomModel)

@@ -14,11 +14,11 @@ import { PAGE_TYPE } from '../documents/files.ts';
 import { parseRange } from '../recordings.ts';
 import { fileTypeOf, isFilm, isHtmlSlide } from '@vantage/render';
 import type { GuideBook } from '../guide/book.ts';
-import { guideHref, pageNamed, SHIPPED_HREF } from '../guide/book.ts';
+import { guideHref, ORG_HREF, pageNamed, SHIPPED_HREF } from '../guide/book.ts';
 import { coveredFeatures, healthOf, type GuideHealth } from '../guide/coverage.ts';
 import { noGuide } from '../guide/draft.ts';
 import { spaceGuide } from '../guide/of.ts';
-import { guideView } from '../guide/read.ts';
+import { guideView, orgPageView } from '../guide/read.ts';
 import { marksOf, readerPlace, type CoveredFeature } from '../guide/seen.ts';
 import { shippedFile, shippedGuide } from '../guide/shipped.ts';
 import { sendPage, type Crumb, type FramePlace, type PageAction, type FrameNode } from './app-page.ts';
@@ -64,6 +64,20 @@ export function guideRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendGuide(ctx, c, p, book, page, { place: { kind: 'library' }, crumbs: [{ label: 'Library', href: '/library' }], actions: guideActs(ctx, book, page, { on: starred, act: `star:${book.key}` }) });
   };
   app.get(SHIPPED_HREF, (c) => own(c));
+  // The organization's own pages, inside Vantage's guide.
+  app.get(ORG_HREF, (c) => c.redirect(SHIPPED_HREF));
+  app.get(`${ORG_HREF}/:page`, async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const name = c.req.param('page');
+    const book = shippedGuide();
+    const [view, place] = await Promise.all([orgPageView(ctx, p, name), readerPlace(ctx.dbRead, p, book.key)]);
+    if (!view?.page) throw notFound(`page ${name} of your organization's guide`);
+    const href = `${ORG_HREF}/${encodeURIComponent(view.page.id)}`;
+    if (view.page.id !== name) return c.redirect(href);
+    const [star] = guideActs(ctx, book, undefined, { on: Boolean(place.starred), act: `star:${book.key}` });
+    return sendPage(ctx, c, { title: `${view.page.title}, ${book.name}`, place: { kind: 'library' }, crumbs: [{ label: 'Library', href: '/library' }, { label: book.name, href: SHIPPED_HREF }, { label: view.page.title }], actions: [star!, { label: 'Copy the link', icon: 'link', copy: new URL(href, ctx.config.PUBLIC_URL).toString() }], view: { kind: 'guide', ...view } });
+  });
   app.get(`${SHIPPED_HREF}/:page`, (c) => own(c, c.req.param('page')));
 
   // Public, as the fonts are: a picture of made-up work, from the release itself.
@@ -136,7 +150,8 @@ async function noneYet(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, l
 
 /** How a program's guide covers its features. Where no catalog answers what they are, it says only which guide the program has. */
 export async function guideCover(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<GuideCover> {
-  const [features, book] = await Promise.all([coveredFeatures(ctx, p, ws), spaceGuide(ctx, p, ws)]);
+  const book = await spaceGuide(ctx, p, ws);
+  const features = await coveredFeatures(ctx, p, ws, book);
   if (!features) return { ...coverOf(ws, book, { features: 0, right: [], maybe: [], none: [] }), unread: true };
   const live = features.filter((f) => f.status === 'released' || f.status === 'preview');
   const h: GuideHealth = book ? await healthOf(ctx, p, book, features, timeZone()) : { features: live.length, right: [], maybe: [], none: await noneYet(ctx, p, ws, live) };

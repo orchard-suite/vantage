@@ -10,6 +10,10 @@ Type "timesheet" in the search box and press Enter.
 
 ## Fill it in
 
+Do it here first. Then do it for real.
+
+![Fill in a day on the time sheet](pictures/practices/fill-in-a-day.json)
+
 1. Press a box, type the hours, and press Tab. You can type `7.5` or `7:30`.
 2. Go on until **Logged** and **Expected** match.
 

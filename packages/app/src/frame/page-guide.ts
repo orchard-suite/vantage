@@ -95,6 +95,7 @@ export const GUIDE_PAGES: Names = {
   'admin-money-job': 'sprout-admin',
   'admin-health': 'health',
   'admin-organization': 'organization',
+  'admin-guide': 'organization#guide',
   'admin-records': 'decisions',
   'admin-changes': 'health',
   'admin-friction': 'friction',

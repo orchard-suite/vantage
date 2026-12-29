@@ -2,7 +2,9 @@
  * Makes a guide's films and pictures from the walks beside it. Each walk is
  * acted out (act.ts) and its frames become `films/<name>.mp4`, and its
  * still `films/<name>.png`. Each picture a `.pictures.yaml` lists is taken
- * (shoot.ts) as `pictures/<name>.webp`. Each has a line of
+ * (shoot.ts) as `pictures/<name>.webp`. Each practice a `.practices.yaml`
+ * lists is done once, and becomes `pictures/practices/<name>.json` with the
+ * screen before each press beside it. Each has a line of
  * `films/looks.json`: how it looks, in 64 bits two pictures of one screen
  * nearly share, and how long the film plays or how big the picture is. One
  * that stops keeps what it had, if anything, and its line says where it
@@ -15,8 +17,8 @@ import { extname, join } from 'node:path';
 import { HAND, PEN } from '@vantage/render';
 import { findChrome } from '@vantage/renderer';
 import type { ActAnswer, ActAsk } from './act.ts';
-import type { ShootAsk, Shot } from './shoot.ts';
-import { PICTURES_SUFFIX, readPictures, readWalk, WALK_SUFFIX, type Picture } from './walk.ts';
+import type { MarkPlace, ShootAnswer, ShootAsk } from './shoot.ts';
+import { PICTURES_SUFFIX, PRACTICES_SUFFIX, readPictures, readPractices, readWalk, WALK_SUFFIX, type Picture, type Practice } from './walk.ts';
 
 export interface FilmOptions {
   /** The folder that holds the guide: its `walks`, and where its `films` and `pictures` go. */
@@ -46,8 +48,12 @@ interface Look {
   readonly seconds?: number;
   readonly width?: number;
   readonly height?: number;
+  /** Where each number of a picture is, and what it counts. */
+  readonly marks?: readonly MarkPlace[];
   readonly broke?: string;
 }
+/** Where a guide keeps its practices. */
+export const PRACTICES = 'pictures/practices';
 
 const AT_ONCE = 3;
 
@@ -80,6 +86,9 @@ async function lookOf(picture: string): Promise<string> {
 /** Every picture the lists of a `walks` folder ask for. */
 export const picturesIn = (walks: string): Picture[] => readdirSync(walks).filter((f) => f.endsWith(PICTURES_SUFFIX)).sort().flatMap((f) => readPictures(readFileSync(join(walks, f), 'utf8'), f));
 
+/** Every practice the lists of a `walks` folder ask for. */
+export const practicesIn = (walks: string): Practice[] => readdirSync(walks).filter((f) => f.endsWith(PRACTICES_SUFFIX)).sort().flatMap((f) => readPractices(readFileSync(join(walks, f), 'utf8'), f));
+
 export async function film(o: FilmOptions): Promise<Filmed[]> {
   const chrome = findChrome();
   if (!chrome) throw new Error('no Chrome on this machine: name one in CHROME_PATH');
@@ -91,7 +100,11 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
   const twice = listed.find((p, i) => listed.findIndex((x) => x.name === p.name) !== i);
   if (twice) throw new Error(`${walks} lists the picture ${twice.name} twice`);
   const pictures = listed.filter((p) => wanted(p.name));
-  for (const n of o.only ?? []) if (!names.includes(n) && !pictures.some((p) => p.name === n)) throw new Error(`${walks} has no walk and no picture ${n}`);
+  const tasks = practicesIn(walks);
+  const again = tasks.find((p, i) => tasks.findIndex((x) => x.name === p.name) !== i);
+  if (again) throw new Error(`${walks} lists the practice ${again.name} twice`);
+  const practices = tasks.filter((p) => wanted(p.name));
+  for (const n of o.only ?? []) if (!names.includes(n) && ![...pictures, ...practices].some((p) => p.name === n)) throw new Error(`${walks} has no walk, no picture, and no practice ${n}`);
   mkdirSync(out, { recursive: true });
   const book = join(out, 'looks.json');
   const looks: Record<string, Look> = existsSync(book) ? (JSON.parse(readFileSync(book, 'utf8')) as Record<string, Look>) : {};
@@ -125,28 +138,52 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
   };
 
   const reach = { ...(o.headers ? { headers: o.headers } : {}), ...(o.state ? { state: o.state } : {}), ...(o.clock ? { clock: o.clock } : {}) };
+  /** Takes away what a practice kept before: it may have asked for more presses then. */
+  const drop = (dir: string, name: string): void => {
+    const own = new RegExp(`^${name}(-\\d+\\.webp|\\.json|\\.stopped\\.png)$`);
+    for (const f of existsSync(dir) ? readdirSync(dir) : []) if (own.test(f)) rmSync(join(dir, f), { force: true });
+  };
   const shoot = async (): Promise<void> => {
     const to = join(o.guide, 'pictures');
+    const kept = join(o.guide, PRACTICES);
     const work = mkdtempSync(join(tmpdir(), 'vantage-pictures-'));
-    mkdirSync(to, { recursive: true });
+    mkdirSync(kept, { recursive: true });
     try {
-      const ask: ShootAsk = { chrome, base: o.base, pictures, out: work, pen: PEN, ...reach };
+      const ask: ShootAsk = { chrome, base: o.base, pictures, practices, out: work, pen: PEN, ...reach };
       const r = await run('node', [join(import.meta.dirname, 'shoot.ts'), JSON.stringify(ask)]);
       const line = r.out.toString().trim().split('\n').pop();
       if (!line) throw new Error(`the pictures were not taken: ${r.err.split('\n').find((l) => /Error/.test(l)) ?? 'nothing was said'}`);
-      for (const shot of JSON.parse(line) as Shot[]) {
-        const key = `pictures/${shot.name}.webp`;
-        const stopped = join(to, `${shot.name}.stopped.png`);
-        if ('why' in shot) {
-          if (existsSync(join(work, `${shot.name}.stopped.png`))) copyFileSync(join(work, `${shot.name}.stopped.png`), stopped);
-          looks[key] = { ...(looks[key] ?? { look: '' }), broke: shot.why };
-          made.push({ name: shot.name, broke: shot.why });
+      const answer = JSON.parse(line) as ShootAnswer;
+      const stop = (name: string, key: string, dir: string, why: string): void => {
+        if (existsSync(join(work, `${name}.stopped.png`))) copyFileSync(join(work, `${name}.stopped.png`), join(dir, `${name}.stopped.png`));
+        looks[key] = { ...(looks[key] ?? { look: '' }), broke: why };
+        made.push({ name, broke: why });
+      };
+      for (const p of answer.practices) {
+        const key = `${PRACTICES}/${p.name}.json`;
+        if ('why' in p) {
+          stop(p.name, key, kept, p.why);
           continue;
         }
-        const { name, width, height } = shot;
+        const { copy, name } = p;
+        const imgs = [...copy.steps.map((s) => s.img), copy.end];
+        drop(kept, name);
+        for (const f of imgs) copyFileSync(join(work, f), join(kept, f));
+        writeFileSync(join(kept, `${name}.json`), JSON.stringify(copy));
+        // Its first screen stands for it: the ones after hold what the practice itself made.
+        looks[key] = { look: await lookOf(join(kept, imgs[0]!)) };
+        made.push({ name, width: copy.width, height: copy.height, bytes: imgs.reduce((n, f) => n + statSync(join(kept, f)).size, 0) });
+      }
+      for (const shot of answer.shots) {
+        const key = `pictures/${shot.name}.webp`;
+        if ('why' in shot) {
+          stop(shot.name, key, to, shot.why);
+          continue;
+        }
+        const { name, width, height, marks } = shot;
         copyFileSync(join(work, `${name}.webp`), join(to, `${name}.webp`));
-        rmSync(stopped, { force: true });
-        looks[key] = { look: await lookOf(join(to, `${name}.webp`)), width, height };
+        rmSync(join(to, `${name}.stopped.png`), { force: true });
+        looks[key] = { look: await lookOf(join(to, `${name}.webp`)), width, height, ...(marks ? { marks } : {}) };
         made.push({ name, width, height, bytes: statSync(join(to, `${name}.webp`)).size });
       }
     } finally {
@@ -157,6 +194,13 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
   // A film or a picture whose walk or line is gone goes too.
   if (!o.only?.length) {
     for (const key of Object.keys(looks)) {
+      if (key.startsWith(`${PRACTICES}/`)) {
+        const task = key.slice(PRACTICES.length + 1, -'.json'.length);
+        if (tasks.some((p) => p.name === task)) continue;
+        delete looks[key];
+        drop(join(o.guide, PRACTICES), task);
+        continue;
+      }
       const [dir, file] = key.split('/') as [string, string];
       const name = file.slice(0, -extname(file).length);
       if (dir === 'films' ? names.includes(name) : listed.some((p) => p.name === name)) continue;
@@ -166,7 +210,7 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
   }
 
   // The pictures come first: a film changes the app it is made in.
-  if (pictures.length) await shoot();
+  if (pictures.length || practices.length) await shoot();
   const queue = [...jobs];
   await Promise.all(Array.from({ length: Math.min(o.atOnce ?? AT_ONCE, queue.length) }, async () => {
     for (let j = queue.shift(); j; j = queue.shift()) made.push(await one(j));

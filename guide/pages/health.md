@@ -14,6 +14,10 @@ If something is red:
 
 ## Find out who changed something {#changes}
 
+Do it here first. Then do it for real.
+
+![Find out who changed something](pictures/practices/find-who-changed-it.json)
+
 1. Press **Admin**, then **Changes**.
 2. Pick a person, a space, a kind of change, or a day.
 

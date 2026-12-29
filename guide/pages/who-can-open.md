@@ -1,5 +1,9 @@
 ## Let someone in
 
+Do it here first. Then do it in your own space.
+
+![Let someone into a space](pictures/practices/let-someone-in.json)
+
 1. Open the space. In its menu press **More**, then **Settings**, then **Members**.
 2. Type the person's email address.
 3. Pick what they may do, and press **Invite**.

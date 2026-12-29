@@ -117,6 +117,10 @@ export async function doStep(page: Page, mouse: Hand, base: string, s: DoStep, a
     await mouse.to(into);
     await mouse.press();
     await page.keyboard.type(s.type, { delay: 38 });
+  } else if ('pick' in s) {
+    const from = find(page, s.from);
+    await mouse.to(from);
+    await from.selectOption({ label: s.pick });
   } else if ('key' in s) await page.keyboard.press(s.key);
   else if ('see' in s) await find(page, s.see).waitFor({ state: 'visible', timeout: (s.within ?? SEE_MS / 1000) * 1000 });
   else if ('show' in s) await mouse.to(find(page, s.show));

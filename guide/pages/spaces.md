@@ -29,6 +29,10 @@ Below that are things that are stuck, things to decide, and things to tidy up. T
 
 ## Make a space
 
+Do it here first. Then do it in your own space.
+
+![Make a space for a team](pictures/practices/make-a-space.json)
+
 1. At the foot of the list of spaces, press **New team space**.
 2. Type a name and press **Make it**.
 

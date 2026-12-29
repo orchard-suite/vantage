@@ -88,6 +88,18 @@ async function* refresh(s: Stage, conversation: string): AsyncGenerator<Act> {
   yield { say: '\nEvery item stands. I put them in a better order: one goes first, since the others build on it. Look at the changes on the plan and press Apply.' };
 }
 
+/** Builds an item it was handed. It stays at work, since a screen of an item someone just started shows an agent on it. */
+async function* build(): AsyncGenerator<Act> {
+  yield { say: 'I read the item. I start with the one line of Done when that says how you will know, and I ask you here if I get stuck.\n' };
+  yield { wait: 60_000 };
+  yield { say: `\n${NO_MODEL}` };
+}
+
+/** Answers the question the guide's practice asks. */
+async function* late(): AsyncGenerator<Act> {
+  yield { say: 'One milestone is at risk: Desk beta. The forecast lands after its date. Three items on its way wait for your answer, so start with those.' };
+}
+
 /** Writes a prompt others can run, as Sprout does when a person asks for one. */
 async function* prompt(): AsyncGenerator<Act> {
   yield { wait: 400 };
@@ -100,9 +112,11 @@ function play(s: Stage, words: string, conversation: string): AsyncIterable<Act>
   if (/Read this plan again\.\s*$/.test(words)) return refresh(s, conversation);
   if (/Each comment's result is kept at/.test(words)) return comments(s, words);
   if (/as a short deck/i.test(words)) return explain(s);
+  if (/what is late/i.test(words)) return late();
   if (/prompt (for|in) (the|a) (page|runbook)/i.test(words)) return prompt();
   return (async function* (): AsyncGenerator<Act> {
     yield { wait: 400 };
+    if ((await s.t.ctx.db.query("select 1 from sprout_conversations where id = $1 and works = 'start'", [conversation])).length) return yield* build();
     yield { say: /what should I do first/i.test(words) ? 'Answer the two questions in your Inbox first. Three builders have stopped until you do.' : NO_MODEL };
   })();
 }

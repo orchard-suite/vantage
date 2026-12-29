@@ -20,7 +20,7 @@ import { resolveFile } from './resolve.ts';
 import { viewerHtml } from './html.ts';
 import { sendPage } from './app-page.ts';
 import { guideActs, sendGuide } from './guide-routes.ts';
-import { documentGuide } from '../guide/of.ts';
+import { guideFor } from '../guide/of.ts';
 import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
 
 /** What the app mounts the viewer on: the document's file, and a theme the address asked for. */
@@ -57,7 +57,7 @@ export function docRoutes(ctx: AppContext, viewing: (p: Principal, by: string) =
     const link = new URL(`/w/${file.split('/').map(encodeURIComponent).join('/')}`, ctx.config.PUBLIC_URL).toString();
     const theme = c.req.query('theme');
     // A guide opens as a guide (VAN-5098); ?as=document opens the document it is kept in.
-    const guide = head && c.req.query('as') !== 'document' ? await documentGuide(ctx, here.slug, document, head) : undefined;
+    const guide = head && c.req.query('as') !== 'document' ? await guideFor(ctx, p, here.slug, document, head) : undefined;
     if (guide) return sendGuide(ctx, c, p, guide, view, { place: { kind: 'workspace', slug: here.slug }, node: 'docs', crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }], actions: guideActs(ctx, guide, view, { on: starredHere, act: `star:${document.id}` }) });
     ctx.log.debug('doc.render', { userId: p.userId, document: document.id, framed: true });
     return sendPage(ctx, c, {

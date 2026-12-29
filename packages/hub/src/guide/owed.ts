@@ -76,7 +76,8 @@ export async function owedTo(ctx: AppContext, i: { readonly id: string; readonly
   const slug = (await workspaceById(ctx.db, i.workspaceId))?.slug;
   if (!p || !slug) return 'the person who turned it on is gone';
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
-  const [book, features] = [await spaceGuide(ctx, p, ws), await coveredFeatures(ctx, p, ws)];
+  const book = await spaceGuide(ctx, p, ws);
+  const features = await coveredFeatures(ctx, p, ws, book);
   if (!book) return 'its space keeps no guide';
   if (!features) return 'the catalog did not say which features the program has';
   const handed = new Set((await ctx.db.query<{ mark: string }>("select x ->> 'mark' as mark from job_fires f, jsonb_array_elements(coalesce(f.cause -> 'guide' -> 'pages', '[]'::jsonb)) x where f.install_id = $1 and f.held is null", [i.id])).map((r) => r.mark));

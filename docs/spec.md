@@ -2930,7 +2930,9 @@ export interface IndexTarget {
   Code's words, with Refresh. A message keeps its first line's indent
   when it has several lines. A
   screen reader hears how a turn stands ("Working", "Needs your input",
-  "Done", "Failed", "Stopped"); the conversation itself is a named region
+  "Done", "Failed", "Stopped"), and a person may choose to hear each message
+  Sprout finishes on the way too, or those and every step (`sprout.aloud`,
+  on their Engine and tools page; a change replays nothing already said); the conversation itself is a named region
   and not a live one, so an answer is not read out word by word as it
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
@@ -7181,15 +7183,30 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Films and pictures** (`packages/film`) are made in a running app: a
   film by doing a task from its walk, a picture from a line of a list in
   `guide/walks/`, with a line round what a step presses and a number on
-  each part a list explains. A page about a screen shows one, and
+  each part a list explains. A practice is a task from a list too
+  (`*.practices.yaml`): a picture of the screen before each press, and the
+  place to press. The reader does it on the page, nothing real changes, and
+  `guide_readers.practices` keeps the ones each finished. The home opens
+  with up to three, and each part wears a drawing
+  (`packages/app/src/kit/guide-art.tsx`). A page about a screen shows one, and
   `scripts/guide.test.ts` names the page that does not. GitHub makes this
   guide's beside releases, never in one, and the image takes the last set
   made.
 - **The guide job** (`packages/hub/src/jobs/shipped/guide`) is off until
   an admin turns it on. A plain count comes first: it starts a run only
   for pages no run was handed, at most three, and each is one proposal.
-- **Text.** `help`, `help/<page>`, `help/stale`, and
-  `<space>/<guide>/stale`.
+- **The organization's own pages** are a guide of its own, which an admin
+  names (`packages/hub/src/guide/org.ts`). They are drawn inside Vantage's
+  guide at `/guide/at/<page>`, with its logo, and it may add a note to a page of
+  Vantage's. A page's features say what it is about: `agent:<name>`,
+  `tool:<name>`, or a group of people. The hub reads who has each from its
+  own grants, installs, and switches (`guide/subjects.ts`), and a reader is
+  told of nothing they do not have, on a page, in a search, or by an agent.
+  What an agent says of itself is drawn from its template, and a change to
+  it marks its page. Naming a guide opens its pages to everyone signed in,
+  so a restricted space cannot hold it.
+- **Text.** `help`, `help/<page>`, `help/stale`, `help/at`,
+  `help/at/<page>`, and `<space>/<guide>/stale`.
 
 ### Time and timesheets
 
