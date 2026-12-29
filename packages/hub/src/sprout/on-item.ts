@@ -45,6 +45,8 @@ export interface OnItem {
   /** When its last turn ended, once one has. */
   readonly ended?: string;
   readonly answered?: Heard;
+  /** It has not begun its next turn: its person has as many conversations open on the shared host as they may. */
+  readonly line?: true;
 }
 
 /**
@@ -58,9 +60,10 @@ export interface OnItem {
 export async function onItems(db: Db, orgId: string, itemIds: readonly string[]): Promise<Map<string, OnItem[]>> {
   const out = new Map<string, OnItem[]>();
   if (!itemIds.length) return out;
-  const rows = await db.query<{ id: string; item_id: string; user_id: string; works: OnWorks; state: ConversationState; created_at: Date; ended_at: Date | null; answered: Heard | null }>(
+  const rows = await db.query<{ id: string; item_id: string; user_id: string; works: OnWorks; state: ConversationState; created_at: Date; ended_at: Date | null; answered: Heard | null; line: boolean }>(
     // A message the hub queued and no turn took yet is Sprout's to answer: it stands as at work.
-    `select c.id, o.item_id, c.user_id, o.works, case when exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') then 'working' else c.state end as state, c.created_at, c.ended_at, a.answered
+    `select c.id, o.item_id, c.user_id, o.works, case when exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') then 'working' else c.state end as state, c.created_at, c.ended_at, a.answered,
+            exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued' and q.told_at is not null) as line
        from (
          select c.id, c.item_id, c.works from sprout_conversations c join item_rows i on i.id = c.item_id
           where c.org_id = $1 and c.item_id = any($2::text[])
@@ -90,7 +93,7 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
     if (r.works === 'step' && claimed.has(`${r.item_id}:${r.id}`)) continue;
     const list = out.get(r.item_id) ?? [];
     if (list.some((x) => x.id === r.id)) continue;
-    list.push({ id: r.id, itemId: r.item_id, userId: r.user_id, works: r.works, state: r.state, since: new Date(r.created_at).toISOString(), ...(r.ended_at ? { ended: new Date(r.ended_at).toISOString() } : {}), ...(r.answered ? { answered: r.answered } : {}) });
+    list.push({ id: r.id, itemId: r.item_id, userId: r.user_id, works: r.works, state: r.state, since: new Date(r.created_at).toISOString(), ...(r.ended_at ? { ended: new Date(r.ended_at).toISOString() } : {}), ...(r.answered ? { answered: r.answered } : {}), ...(r.line ? { line: true as const } : {}) });
     out.set(r.item_id, list);
   }
   return out;

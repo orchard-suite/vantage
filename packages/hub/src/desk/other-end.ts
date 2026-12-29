@@ -26,6 +26,7 @@ import { chatThatAsked } from '../sprout/answer-back.ts';
 import { answerStarts } from '../tracking/answer-starts.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { freesOnClose } from '../tracking/facts.ts';
+import { START_LIVE } from '../tracking/go.ts';
 import { workerOf } from '../tracking/mover.ts';
 import { buildersHref } from '../floor/words.ts';
 
@@ -192,6 +193,12 @@ async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outc
 /** An answer that starts a new session on the item, as that session's first words. */
 const begins = (key: string, word: string, why = ''): Outcome => ({ reach: 'run', before: `${why}${word} starts ${why ? 'a new one' : 'an agent'} on ${key}, and it reads your answer first.`, after: `Sent. An agent starts on ${key} with your answer.` });
 
+/** Whether an agent that does not hold the item now goes on with it by itself: it asked and waits for the answer, or a Start opened its conversation, which has not begun or waits on its person. It reads the item's notes when it goes on. */
+async function agentComesBack(db: Db, s: ItemState): Promise<boolean> {
+  if (s.waiter) return true;
+  return !!s.go && !!(await maybe(db, `select 1 as x from item_rows i where i.id = $1 and ${START_LIVE}`, [s.id]));
+}
+
 /** Where the act's words go and who works next; `done` when the move ends the item. */
 async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' | 'note' | 'move', now: number): Promise<Outcome & { readonly done?: true }> {
   const s = f.item;
@@ -219,6 +226,7 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
     const goes = held.length ? `; the agent on ${list(held)} hears it and goes on` : ', and no agent starts';
     return { reach: held.length ? 'run' : 'nobody', before: `This moves ${s.key} to ${to}${freed}${goes}.`, after: `${s.key} is ${to}${freed}.`, done: true };
   }
+  if (e.type === 'noted' && (await agentComesBack(ctx.dbRead, s))) return { reach: 'run', before: `${word} is kept on ${s.key}. Its agent reads it when it goes on.`, after: `Kept on ${s.key}. Its agent reads it when it goes on.` };
   if (queued(f, e)) return { reach: 'queue', before: `${word} is kept on ${s.key}. Your agents read it when one picks it up. None starts now.`, after: `Kept on ${s.key}. Your agents read it when one picks it up.` };
   return { reach: 'nobody', before: `${word} is kept on ${s.key}. No agent will read it: none is set to pick this up.`, after: `Kept on ${s.key}. No agent reads it until one picks it up.` };
 }

@@ -6,6 +6,7 @@
 import type { ItemLock } from './item-lock.ts';
 import type { CommentShown } from '../page-comments/contract.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
+import type { RunWaits } from '../sprout/run-waits.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
 import type { AskedGot } from '../review/contract.ts';
@@ -111,6 +112,8 @@ export interface ItemPageModel {
   readonly alignment?: Alignment | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
   readonly agents?: ItemAgents | undefined;
+  /** What the reader's own run of it holds for them in its conversation (sprout/run-waits.ts). */
+  readonly waits?: RunWaits | undefined;
   /** Start, for the owner, who may run it on an agent template or a machine of theirs (ORC-0077). */
   readonly start?: StartOffer | undefined;
   /** A builder takes this work, and the reader may start one on it (VAN-3211): anyone who may change an open item, never a module's own app. */
