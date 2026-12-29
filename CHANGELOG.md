@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.73.1](https://github.com/orchard-suite/vantage/compare/v11.73.0...v11.73.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** open badges once, by one worker ([06964ea](https://github.com/orchard-suite/vantage/commit/06964eabc0d9343c2eb6c8a0c05c69032ad450dc))
+
 ## [11.73.0](https://github.com/orchard-suite/vantage/compare/v11.72.0...v11.73.0) (2026-12-29)
 
 ### Features
