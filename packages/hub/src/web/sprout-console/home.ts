@@ -5,15 +5,16 @@ import { orgCard, orgCardLines } from '../../cards/org.ts';
 import { orgLimits } from '../../revise/limits.ts';
 import { GOALS } from '../../sprout/watch/incidents.ts';
 import { checksOf } from '../../sprout/watch/checks.ts';
-import { closedProblems, openProblems } from '../../sprout/watch/problems.ts';
+import { closedProblems } from '../../sprout/watch/problems.ts';
 import { nowOf } from '../../sprout/watch/peaks.ts';
 import { switches } from '../../live/switches.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { row, section, when, type Act, type Block, type Stat } from './blocks.ts';
 import { count, countsIn, dollars, lastDays, peopleUse, seconds, share, usedIn, versus } from './facts.ts';
+import { draftsIn, settled } from './drafts.ts';
 import type { At, Page } from './page-kit.ts';
 import { sproutNeeds } from './needs.ts';
-import { failsIn } from './trouble.ts';
+import { failsIn, grave, troubleIn } from './trouble.ts';
 
 export const PRIVATE_NOTE = 'Nobody here can open a conversation. These pages count what happened. They never show what was said.';
 
@@ -42,24 +43,25 @@ export const homePage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
   const [week, before] = [lastDays(7), lastDays(7, 1)];
-  const [now, folk, used, needs, open, closed, fails, steps, busy] = await Promise.all([
+  const [now, folk, used, needs, closed, fails, steps, busy, drafts] = await Promise.all([
     countsIn(db, p.orgId, week),
     peopleUse(db, p.orgId, s),
     usedIn(db, p.orgId, [before, week]),
     sproutNeeds(ctx, p.orgId, s),
-    openProblems(db, p.orgId),
     closedProblems(db, p.orgId, new Date(Date.now() - 7 * 86_400_000)),
     failsIn(db, p.orgId, week),
     setup(a),
     nowOf(db, p.orgId).then((m) => m.get(p.orgId)),
+    draftsIn(db, p.orgId, week),
   ]);
+  const trouble = await troubleIn(db, p.orgId, now, fails);
   const has = folk.filter((u) => u.has);
   const [was, is] = [used[0]!.size, used[1]!.size];
   const month = folk.filter((u) => u.usd > 0);
   const usd = month.length ? month.reduce((t, u) => t + u.usd, 0) / month.length : undefined;
   const calls = now.calls();
   const past = fails.reduce((t, f) => t + f.past, 0);
-  const troubled = new Set(open.map((x) => x.app)).size;
+  const troubled = new Set(trouble.filter(grave).map((x) => x.app)).size;
   const up = now.n('rated', 'up');
   const down = now.n('rated') - up;
   const sent = now.n('did', 'drafted');
@@ -81,8 +83,8 @@ export const homePage: Page = async (a) => {
       kind: 'cards',
       cards: [
         { title: 'Adoption', href: sproutHref('adoption'), says: `${count(has.filter((u) => u.first).length)} of ${count(has.length)} have tried it. ${count(has.filter((u) => u.days >= 3).length)} use it three days a week or more.` },
-        { title: 'Answers', href: sproutHref('answers'), says: `${up || down ? `${count(up)} thumbs up, ${count(down)} down.` : 'Nobody gave a thumb this week.'} ${sent ? `${count(sent)} drafts written.` : 'No drafts written.'}` },
-        { title: 'Failures', href: sproutHref('failures'), says: `${open.length ? `${open.length} ${open.length === 1 ? 'problem' : 'problems'}.` : closed.length ? `No problems open; ${closed.length} closed this week.` : 'No problems.'} ${calls.fails ? `Sprout found its own way past ${count(past)} of ${count(calls.fails)} failed calls.` : 'No call failed this week.'}` },
+        { title: 'Answers', href: sproutHref('answers'), says: `${up || down ? `${count(up)} thumbs up, ${count(down)} down.` : 'Nobody gave a thumb this week.'} ${settled(drafts) ? `${share(drafts.kept, settled(drafts))} of drafts are kept as written.` : sent ? `${count(sent)} drafts written.` : 'No drafts written.'}` },
+        { title: 'Failures', href: sproutHref('failures'), says: `${trouble.length ? `${trouble.length} ${trouble.length === 1 ? 'problem' : 'problems'}.` : closed.length ? `No problems open; ${closed.length} closed this week.` : 'No problems.'} ${calls.fails ? `Sprout found its own way past ${count(past)} of ${count(calls.fails)} failed calls.` : 'No call failed this week.'}` },
         { title: 'Service', href: sproutHref('service'), says: `${count(busy?.open ?? 0)} chats open now. ${busy?.waiting ? `${count(busy.waiting)} ${busy.waiting === 1 ? 'person is' : 'people are'} waiting.` : 'Nobody is waiting.'}` },
       ],
     },

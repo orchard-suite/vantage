@@ -26,7 +26,7 @@ function numbersOf(counts: Counts, model: Pickable): { readonly first?: number; 
   const all = thumbs.reduce((s, t) => s + t.n, 0);
   const most = [...ran].sort((a, b) => b.n - a.n)[0];
   const first = most ? counts.time('ms-model', 0.5, `${most.key}|`) : undefined;
-  return { ...(first === undefined ? {} : { first }), ...(n ? { usd: ran.reduce((s, t) => s + t.total, 0) / n } : {}), ...(all >= THUMBS ? { up: share(up, all) } : {}) };
+  return { ...(first === undefined ? {} : { first }), ...(n ? { usd: ran.reduce((s, t) => s + t.total, 0) / n } : {}), ...(all >= THUMBS ? { up: `${Math.round((up / all) * 100)}%` } : {}) };
 }
 
 /** The people and teams set to one model in one way, as one row; a team has a row of its own. */
@@ -56,6 +56,7 @@ export const modelsPage: Page = async (a) => {
   const offered: Pickable[] = kept.models.filter((m) => m.value !== 'default').map((m) => ({ value: m.value, name: m.name }));
   // A list that cannot be read still shows the one chats start on.
   if (!offered.some((m) => m.value === s.model)) offered.unshift({ value: s.model, name: modelWord(s.model) });
+  offered.sort((x, y) => Number(y.value === s.model) - Number(x.value === s.model));
   const nameOf = (value: string): string => offered.find((m) => m.value === value)?.name ?? modelWord(value);
   const table: Part = {
     kind: 'table',
@@ -98,7 +99,7 @@ export const modelsPage: Page = async (a) => {
     section('models', 'Models people may pick', [table], { says: 'Your own numbers from the last 30 days, so you can choose with your eyes open.' }),
     section('for', 'Set for some people', setFor.length ? setFor : [{ kind: 'words', text: `Nobody. Every chat starts on ${nameOf(s.model)}, and each person may pick another.`, quiet: true }], { acts: [...when<Act>(a.acts, { kind: 'form', label: 'Add', form: form() })] }),
     section('where', 'Where a chat runs', [
-      row("In its own machine, away from everyone else's", s.hostTemplate ? `${starts === undefined ? '' : `Starts in ${seconds(starts).replace(/ s$/, ' seconds')}. `}Gone when the chat ends.` : 'Off, so nobody chats here yet. It is gone when the chat ends.', machine),
+      row("In its own machine, away from everyone else's", s.hostTemplate ? `${starts === undefined ? '' : `Starts in ${seconds(starts).replace(/^1 s$/, '1 second').replace(/ s$/, ' seconds')}. `}Gone when the chat ends.` : 'Off, so nobody chats here yet. It is gone when the chat ends.', machine),
       row("On a person's own computer", "Uses that person's own sign-in. Their chats still count here.", toggle("On a person's own computer", 'hosts.own_machines', s.ownMachines, { fixed: !a.acts })),
     ]),
     section('extras', 'Extras', [row("Read each person's Inbox in the morning", `At most ${dollars(s.deskRead.usd_max)} a person. Each person turns it on for themselves.`, toggle("Read each person's Inbox in the morning", 'desk_read.on', s.deskRead.on, { fixed: !a.acts }))]),

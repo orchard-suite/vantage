@@ -151,7 +151,7 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
     {
       kind: 'pair',
       parts: [
-        section('sent', 'What Sprout sent', sent.length ? sent.map((f) => row(f.name, f.bad ? `${f.kind.charAt(0).toUpperCase()}${f.kind.slice(1)} ${app} does not read.` : `${f.kind.charAt(0).toUpperCase()}${f.kind.slice(1)}. Fine.`, f.bad ? pill('refused', 'bad') : pill('ok', 'ok'))) : none('It sent no fields.'), { says: 'The names and kinds of the fields. Never the values.' }),
+        section('sent', 'What Sprout sent', sent.length ? [...sent].sort((x, y) => x.name.localeCompare(y.name)).map((f) => row(f.name, f.bad ? `${f.kind.charAt(0).toUpperCase()}${f.kind.slice(1)} ${app} does not read.` : `${f.kind.charAt(0).toUpperCase()}${f.kind.slice(1)}. Fine.`, f.bad ? pill('refused', 'bad') : pill('ok', 'ok'))) : none('It sent no fields.'), { says: 'The names and kinds of the fields. Never the values.' }),
         section('answered', `What ${app} answered`, [
           ...codes.map((c) => row(code(c), `${count(c.n)} ${c.n === 1 ? 'time' : 'times'}. ${c.code ? `${app}'s own code for it.` : 'It gave no code.'}`)),
           ...(it.version !== null && it.before !== null ? [row(`Version ${it.before}`, rate(before) ? `Failed ${rate(before)} of the time.` : 'Nobody called it.'), row(`Version ${it.version}`, rate(after) ? `Fails ${rate(after)} of the time.` : 'Not counted yet.')] : [row(`Before ${dayWords(began)}`, rate(before) ? `Failed ${rate(before)} of the time.` : 'Nobody called it.'), row('Since then', rate(after) ? `Fails ${rate(after)} of the time.` : 'Not counted yet.')]),
@@ -159,11 +159,12 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
       ],
     },
     ...when(fixes.length, section('fix', open ? 'Fix it' : 'What is left', fixes)),
+    { kind: 'back', label: 'Back to failures', href: sproutHref('failures') },
   ];
   return {
     title: open ? `${name} fails ${howOften(fails, calls)}` : `${name} works again`,
-    says: open ? `${count(fails)} of ${count(calls)} calls this week. ${hit.people ? `${people(hit.people)} ${hit.people === 1 ? 'person' : 'people'}${hit.teams > 1 && hit.people >= 5 ? ` in ${hit.teams} teams` : ''}.` : ''}`.trim() : `It broke on ${dayWords(began)} and closed ${it.closedAt ? `on ${dayWords(dayOf(it.closedAt))}` : ''}.`,
-    acts: [it.state === 'closed' ? pill('Fixed', 'ok') : it.state === 'fixing' ? pill('Being fixed', 'warn') : pill(Date.now() - it.beganAt.getTime() < 14 * 86_400_000 ? 'New' : 'Open', 'bad'), link('Back to failures', sproutHref('failures'))],
+    says: open ? `${count(fails)} of ${count(calls)} calls this week. ${hit.people ? `${people(hit.people)} people${hit.teams > 1 && hit.people >= 5 ? ` in ${hit.teams} teams` : ''}.` : ''}`.trim() : `It broke on ${dayWords(began)} and closed ${it.closedAt ? `on ${dayWords(dayOf(it.closedAt))}` : ''}.`,
+    acts: [it.state === 'closed' ? pill('Fixed', 'ok') : it.state === 'fixing' ? pill('Being fixed', 'warn') : pill(Date.now() - it.beganAt.getTime() < 14 * 86_400_000 ? 'New' : 'Open', 'bad')],
     blocks,
   };
 }

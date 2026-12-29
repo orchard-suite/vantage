@@ -59,7 +59,7 @@ export const safetyPage: Page = async (a) => {
       }),
       ...when(kept, row('Who may read them', records.readers.length ? `${count(records.readers.length)} ${records.readers.length === 1 ? 'person' : 'people'}, each named by a Platform admin.` : 'Nobody is named yet, so nobody can.', ...when<Act>(a.platform, { kind: 'form', label: 'Change', form: { says: 'Being an admin is not enough to read one.', method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'who', id: 'records.readers', label: 'Readers', value: readers.map((m) => ({ ref: m.ref, name: m.name })), from: ['person'], none: 'Nobody' }], save: 'Save' } }))),
       row('Kept for', 'Then deleted, with their history', { kind: 'value', label: 'Days a conversation is kept', text: days(keep), ...(a.platform ? { form: { says: 'Counted from the last time its person touched it.', method: 'PATCH' as const, url: SETTINGS, into: 'set', fields: [{ kind: 'number' as const, id: 'keep_days', label: 'Days', value: keep, min: 1, max: 3650, step: 1, unit: 'days' }], save: 'Save' } } : {}) }),
-      ...when(!kept, row('Kept as records means', 'A named reader may look, says why, and every look is logged. Only a Platform admin turns this on.', pill('Platform admin', 'info'))),
+      ...when(!kept, row('Kept as records means', 'A named reader may look, says why, and every look is logged. Only a Platform admin turns this on.', pill('Platform admin', 'quiet'))),
     ]),
     section(
       'changes',

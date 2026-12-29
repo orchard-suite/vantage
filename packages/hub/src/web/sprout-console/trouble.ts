@@ -53,6 +53,11 @@ export async function troubleIn(db: Db, orgId: string, counts: Counts, fails: re
     .sort((a, b) => b.fails - a.fails || b.beganAt.getTime() - a.beganAt.getTime());
 }
 
+/** The share of an act's calls, failed, that puts its app in trouble. */
+export const GRAVE = 0.1;
+/** A problem that needs an admin now: nobody is on it yet, and it breaks a real share of the calls, not only makes them slow. The rest stay on Failures. */
+export const grave = (t: Trouble): boolean => t.state === 'open' && t.kind !== 'slow' && t.calls > 0 && t.fails / t.calls >= GRAVE;
+
 /** How often, as people say it: 1 time in 6. */
 export function howOften(fails: number, calls: number): string {
   if (!calls || !fails) return 'now and then';

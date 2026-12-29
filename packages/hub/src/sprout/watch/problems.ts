@@ -54,7 +54,7 @@ export interface ActDay {
 }
 
 const DAY_MS = 86_400_000;
-/** Fewest fails, and the least share of an act's calls, that make a problem in a week; or this many people it failed for. */
+/** Fewest fails, and the least share of an act's calls, that make a problem in a week; or this many people it failed for, where it does not work well. */
 const FAILS = 5;
 const SHARE = 0.05;
 const PEOPLE = 3;
@@ -86,7 +86,7 @@ export async function noteProblems(ctx: Pick<AppContext, 'db' | 'log'>, orgId: s
     const days = await actDays(ctx.db, orgId, b.app, b.act, dayOf(new Date(now.getTime() - 60 * DAY_MS)));
     const last7 = days.filter((d) => d.day >= dayOf(week));
     const calls = last7.reduce((n, d) => n + d.calls, 0);
-    if (b.people < PEOPLE && (!calls || b.n / calls < SHARE)) continue;
+    if (!calls ? b.people < PEOPLE : b.n / calls < (b.people < PEOPLE ? SHARE : WELL)) continue;
     const began = runBegan(days) ?? dayOf(new Date(b.last));
     const versions = await ctx.db.query<{ version: number; at: Date }>('select version, at from tool_switch_events where org_id = $1 and template = $2 and is_on order by position desc limit 20', [orgId, b.app]);
     const first = await ctx.db.query<{ at: Date; version: number | null }>("select at, version from sprout_tool_fails where org_id = $1 and app = $2 and act = $3 and at >= ($4::date - 1) order by at", [orgId, b.app, b.act, began]);

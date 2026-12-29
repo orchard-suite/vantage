@@ -101,6 +101,14 @@ function BlockView({ b, roster }: { readonly b: Block; readonly roster: Roster }
       );
     case 'find': return <Find key={b.value} b={b} />;
     case 'orgcard': return <OrgCardView key={b.version} b={b} />;
+    case 'back':
+      return (
+        <p className="scn-back">
+          <a className="btn sm ghost" href={b.href}>
+            {b.label}
+          </a>
+        </p>
+      );
     case 'note': return <p className={`scn-note ${b.tone ?? ''}`}>{b.text}</p>;
   }
 }

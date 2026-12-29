@@ -1,6 +1,6 @@
 /** The parts a section of the Sprout pages holds: rows, tables, waves, and the pictures. What an act opens is drawn under the part it sits in. */
 import type { Cell, Part, Roster, Section } from '../../../../hub/src/web/sprout-console/blocks.ts';
-import { useOpening } from './acts.tsx';
+import { Pill, useOpening } from './acts.tsx';
 import { Bar, Days, Meter, Stack, Strip, StripLegend } from './charts.tsx';
 
 type P<K extends Part['kind']> = Extract<Part, { kind: K }>;
@@ -49,8 +49,8 @@ function WavePart({ p, roster }: { readonly p: P<'wave'>; readonly roster: Roste
 
 function TableRow({ cells, head, roster }: { readonly cells: readonly Cell[]; readonly head: P<'table'>['head']; readonly roster: Roster }) {
   // One row opens one thing at a time, whichever of its cells holds the button.
-  const o = useOpening(cells.find((c) => c.acts?.length)?.acts, roster);
-  const first = cells.findIndex((c) => c.acts?.length);
+  const at = cells.findIndex((c) => c.acts?.some((x) => x.kind !== 'pill'));
+  const o = useOpening(cells[at]?.acts, roster);
   return (
     <>
       <tr>
@@ -63,7 +63,7 @@ function TableRow({ cells, head, roster }: { readonly cells: readonly Cell[]; re
             ) : (
               c.text
             )}
-            {i === first ? <span className="scn-acts">{o.acts}</span> : null}
+            {i === at ? <span className="scn-acts">{o.acts}</span> : c.acts?.map((x) => (x.kind === 'pill' ? <Pill key={x.text} text={x.text} tone={x.tone} /> : null))}
             {c.small ? <small>{c.small}</small> : null}
           </td>
         ))}

@@ -33,8 +33,8 @@ const words = (name: string): string => name.replace(/^[^:]*:/, '').replace(/[-_
 function agentPart(r: AgentRow, u: Used | undefined): Part {
   const who = r.everyones || r.given.some((g) => g.kind === 'org') ? 'Everyone' : r.given.length > 3 ? `${r.given.slice(0, 2).map((g) => g.name).join(', ')}, and ${r.given.length - 2} more` : r.given.map((g) => g.name).join(', ') || 'Nobody yet';
   const bad = u !== undefined && u.failed >= FAILS && u.failed / u.n >= SHARE;
-  const used = u ? ` ${people(u.people)} ${u.people === 1 ? 'person' : 'people'} this week.${bad ? ` Fails 1 run in ${Math.max(1, Math.round(u.n / u.failed))}.` : ''}` : ' Nobody used it this week.';
-  return { ...(row(r.title, `${who}.${used} ${r.line.split(' · ').find((x) => /^(Version|No version)/.test(x)) ?? ''}`.trim(), u ? pill(bad ? 'In trouble' : 'Fine', bad ? 'bad' : 'ok') : pill('Not used', 'quiet')) as Extract<Part, { kind: 'row' }>), href: sproutHref('agents/all') };
+  const used = u ? ` ${people(u.people)} people this week.${bad ? ` Fails 1 run in ${Math.max(1, Math.round(u.n / u.failed))}.` : ''}` : ' Nobody used it this week.';
+  return { ...(row(r.title, `${who}.${used} ${r.line.split(' · ').find((x) => /^(Version|No version)/.test(x)) ?? ''}`.trim().replace(/([^.])$/, '$1.'), u ? pill(bad ? 'In trouble' : 'Fine', bad ? 'bad' : 'ok') : pill('Not used', 'quiet')) as Extract<Part, { kind: 'row' }>), href: sproutHref('agents/all') };
 }
 
 export const agentsPage: Page = async (a) => {
@@ -52,6 +52,7 @@ export const agentsPage: Page = async (a) => {
     trialsOn(db, p.orgId),
   ]);
   const model = agentsModel(data);
+  const usedBy = (name: string): number => used.find((u) => u.agent === name)?.n ?? 0;
   const pilot = s.waves.some((w) => w.pilot && w.who.length > 0);
   const waiting = model.waiting.map((w): Part => {
     const t = data.templates.find((x) => x.name === w.name)!;
@@ -88,7 +89,7 @@ export const agentsPage: Page = async (a) => {
   const runs = [...(await lastRuns(ctx, p.orgId, jobs, null)).values()].filter((r) => new Date(r.at).getTime() >= ago(1).getTime());
   const stopped = runs.filter((r) => runStand(r.state) === 'failed').length;
   const blocks: Block[] = [
-    section('agents', 'Agents', model.agents.length ? model.agents.map((r) => agentPart(r, used.find((u) => u.agent === r.name))) : [{ kind: 'words', text: model.note ?? 'No agent yet.', quiet: true }], { says: 'Who may use each one, its version, and how it is doing.' }),
+    section('agents', 'Agents', model.agents.length ? [...model.agents].sort((x, y) => usedBy(y.name) - usedBy(x.name)).map((r) => agentPart(r, used.find((u) => u.agent === r.name))) : [{ kind: 'words', text: model.note ?? 'No agent yet.', quiet: true }], { says: 'Who may use each one, its version, and how it is doing.' }),
     ...when(waiting.length, section('waiting', 'Waits for your yes', waiting)),
     section('skills', 'Skills', shown.length ? shown.map(skillPart) : [{ kind: 'words', text: 'None yet. A skill is a short how-to that Sprout reads when a job calls for it.', quiet: true }], { acts: [link('Where they come from', sproutHref('agents/skills'))] }),
     section('jobs', 'Jobs that run by themselves', [row(`${count(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'}${stopped ? `, ${count(stopped)} stopped in the last day` : ''}`, 'They live in the Jobs room.', link('Open Jobs', jobsHref('installs')))]),

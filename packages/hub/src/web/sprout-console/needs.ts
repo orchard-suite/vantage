@@ -17,7 +17,7 @@ import { trialsOn, type Trial } from '../../sprout/watch/trials.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { appTitles, count, countsIn, dayFrom, lastDays, people, peopleUse } from './facts.ts';
 import { readiness, wantSignIn } from './ready.ts';
-import { failsIn, problemTitle, since, troubleIn, withVersion } from './trouble.ts';
+import { failsIn, grave, problemName, problemTitle, since, troubleIn, withVersion } from './trouble.ts';
 
 export interface SproutNeed {
   readonly id: string;
@@ -57,7 +57,7 @@ export function incidentWords(i: Pick<Incident, 'kind' | 'what' | 'says'>, title
   if (i.kind === 'waiting') return { title: 'People waited for a place', says: `${count(n)} at once, each more than 30 seconds.` };
   if (i.kind === 'budget') return { title: `The month's spending reached ${n}% of its limit`, says: '' };
   const [app = '', ...act] = i.what.split('/');
-  return { title: `${title(app)}: ${act.join('/').replace(/[_-]/g, ' ')}`, says: '' };
+  return { title: problemName({ app, act: act.join('/') }, title), says: '' };
 }
 
 export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfig): Promise<SproutNeed[]> {
@@ -76,7 +76,7 @@ export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfi
   ]);
   const trouble = await troubleIn(db, orgId, counts, fails);
   const out: SproutNeed[] = trouble
-    .filter((t) => t.state === 'open')
+    .filter(grave)
     .map((t) => {
       const version = withVersion(t, title);
       return {
@@ -84,7 +84,7 @@ export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfi
         told: 'apps' as const,
         tone: 'bad' as const,
         title: problemTitle(t, title),
-        says: `${people(t.people)} ${t.people === 1 ? 'person' : 'people'} hit it this week. It started ${version ? `with ${version} ` : ''}on ${since(t)}.`,
+        says: `${people(t.people)} people hit it this week. It started ${version ? `with ${version} ` : ''}on ${since(t)}.`,
         label: 'See it',
         href: sproutHref(`failures/${t.id}`),
         result: 'The problem opens with what was sent, what the app answered, and the ways to fix it',
@@ -101,7 +101,7 @@ export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfi
     }
     out.push({ id: `sprout:${i.kind}:${i.what}`, told: i.kind === 'waiting' ? 'waiting' : 'goals', tone: 'bad', title: `Now: ${w.title.charAt(0).toLowerCase()}${w.title.slice(1)}`, says: w.says, label: 'See it', href: sproutHref('service'), result: 'The Service page shows which part is slow or down' });
   }
-  if (asks) out.push({ id: 'sprout:asks', tone: 'warn', title: `${count(asks)} ${asks === 1 ? 'person asks' : 'people ask'} for a higher limit`, says: 'Each reached a limit of theirs and pressed Ask for more.', label: 'Answer', href: sproutHref('limits'), result: 'Each ask waits under Limits, to raise or refuse' });
+  if (asks) out.push({ id: 'sprout:asks', tone: 'warn', title: `${count(asks)} ${asks === 1 ? 'person asks' : 'people ask'} for a higher limit`, says: `${asks === 1 ? 'They' : 'Each'} reached a limit of theirs and pressed Ask for more.`, label: 'Answer', href: sproutHref('limits'), result: 'Each ask waits under Limits, to raise or refuse' });
   const failed = checks.filter((c) => c.last?.state === 'failed');
   if (failed.length) out.push({ id: 'sprout:checks', tone: 'warn', title: failed.length === 1 ? 'One of your own checks failed' : `${failed.length} of your own checks failed`, says: failed[0]!.ask, label: 'See why', href: sproutHref('answers'), result: 'Each check shows what the answer missed' });
   const next = s.waves.filter((w) => w.starts && w.starts > today && w.starts <= dayFrom(today, SOON_DAYS)).sort((a, b) => (a.starts! < b.starts! ? -1 : 1))[0];

@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import type { AppContext } from '../../context.ts';
 import { randomId } from '../../crypto.ts';
-import { clockIn, dayOf, timeZone } from '../../day.ts';
+import { clockIn, dayOf, nearDay, timeZone } from '../../day.ts';
 import { maybe, type Db } from '../../db/db.ts';
 import { notFound } from '../../http.ts';
 import { sproutConfigured } from '../credential.ts';
@@ -32,6 +32,8 @@ export interface CheckRun {
   readonly day: string;
   readonly state: CheckState;
   readonly says: string | null;
+  /** When it was asked. */
+  readonly at: Date;
 }
 export interface Check extends CheckWords {
   readonly id: string;
@@ -39,8 +41,9 @@ export interface Check extends CheckWords {
   readonly last?: CheckRun;
 }
 
-/** The hour of the hub's night from which checks are asked. */
+/** The hour of the hub's night from which checks are asked, and the one that ends it. */
 const NIGHT = '02:00';
+const MORNING = '07:00';
 /** Checks asked at once in one organization: each holds a place on the shared host. */
 const AT_ONCE = 2;
 /** How long an answer may take before the run is let go. */
@@ -48,14 +51,17 @@ const WAIT_MINUTES = 20;
 /** The most of an answer the judge reads. */
 const ANSWER_MAX = 8000;
 
+/** The night or the day a check ran, as an admin says it. */
+export const ranWhen = (r: Pick<CheckRun, 'day' | 'at'>): string => (r.day === dayOf() && clockIn(timeZone(), r.at).clock < MORNING ? 'last night' : nearDay(r.day));
+
 export async function checksOf(db: Db, orgId: string, trial = ''): Promise<Check[]> {
-  const rows = await db.query<{ id: string; ask: string; must: string; day: string | null; state: CheckState | null; says: string | null }>(
-    `select c.id, c.ask, c.must, to_char(r.day, 'YYYY-MM-DD') as day, r.state, r.says from sprout_checks c
-       left join lateral (select day, state, says from sprout_check_runs where check_id = c.id and trial = $2 order by (state = 'asked'), day desc limit 1) r on true
+  const rows = await db.query<{ id: string; ask: string; must: string; day: string | null; state: CheckState | null; says: string | null; at: Date | null }>(
+    `select c.id, c.ask, c.must, to_char(r.day, 'YYYY-MM-DD') as day, r.state, r.says, r.started_at as at from sprout_checks c
+       left join lateral (select day, state, says, started_at from sprout_check_runs where check_id = c.id and trial = $2 order by (state = 'asked'), day desc limit 1) r on true
       where c.org_id = $1 and c.gone_at is null order by c.created_at`,
     [orgId, trial],
   );
-  return rows.map((r) => ({ id: r.id, ask: r.ask, must: r.must, ...(r.day && r.state ? { last: { day: r.day, state: r.state, says: r.says } } : {}) }));
+  return rows.map((r) => ({ id: r.id, ask: r.ask, must: r.must, ...(r.day && r.state && r.at ? { last: { day: r.day, state: r.state, says: r.says, at: new Date(r.at) } } : {}) }));
 }
 
 export async function addCheck(db: Db, orgId: string, by: string, w: CheckWords): Promise<string> {

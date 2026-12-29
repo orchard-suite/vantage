@@ -87,7 +87,7 @@ export const adoptionPage: Page = async (a) => {
     section('did', `What it did for them this ${word}`, most ? did.map((d) => bar(d.label, d.n, most, count(d.n))) : none(`It did nothing yet this ${word}.`), { says: 'Counted from the tools it used and the things it made. Nobody read the words.' }),
     ...when(
       quiet.length,
-      section('quiet', `${people(quiet.length)} ${quiet.length === 1 ? 'person' : 'people'} went quiet`, [
+      section('quiet', `${people(quiet.length)} people went quiet`, [
         row(
           'They used it, then not for two weeks',
           `A team under ${FEW} people is never shown alone.`,

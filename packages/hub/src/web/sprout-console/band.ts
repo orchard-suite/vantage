@@ -7,7 +7,7 @@ import { sproutHref } from '../sprout-paths.ts';
 import { appTitles, count, countsIn, dollars, lastDays, peopleUse, share, usedIn } from './facts.ts';
 import { asShare } from './home.ts';
 import { sproutNeeds, type SproutNeed } from './needs.ts';
-import { failsIn, problemName, troubleIn } from './trouble.ts';
+import { failsIn, grave, problemName, troubleIn } from './trouble.ts';
 
 export interface SproutFacts {
   readonly band: SproutBand;
@@ -27,7 +27,7 @@ export async function sproutFacts(ctx: AppContext, orgId: string, map: boolean):
   const week = lastDays(7);
   const today = dayOf();
   const [now, month, folk, used, fails, title] = await Promise.all([countsIn(db, orgId, week), countsIn(db, orgId, { from: dayOf(monthStart()), to: today }), peopleUse(db, orgId, s, today), usedIn(db, orgId, [week]), failsIn(db, orgId, week), appTitles(db, orgId)]);
-  const trouble = await troubleIn(db, orgId, now, fails);
+  const trouble = (await troubleIn(db, orgId, now, fails)).filter(grave);
   const calls = now.calls();
   const finished = now.finished();
   return {

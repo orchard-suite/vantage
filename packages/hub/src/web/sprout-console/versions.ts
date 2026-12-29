@@ -75,14 +75,16 @@ export const versionsPage: Page = async (a) => {
   };
   const value = (text: string): Act => ({ kind: 'words', text, strong: true });
   const chat = templates.find((t) => t.name === s.hostTemplate);
-  const tools = sw.filter((x) => x.on).map((x): Part => {
+  const broke = (x: { readonly template: string; readonly version: number }): boolean => problems.some((y) => y.app === x.template && y.version === x.version && y.before !== null);
+  const tools = sw.filter((x) => x.on).sort((x, y) => Number(broke(y)) - Number(broke(x))).map((x): Part => {
     const bad = problems.find((y) => y.app === x.template && y.version === x.version);
     const newer = templates.find((t) => t.name === x.template)?.now?.version;
-    return row(`${title(x.template)} tools`, `Everyone.${bad ? (bad.before === null ? ' In trouble.' : ' Fails since this version.') : ''}${newer !== undefined && newer !== x.version ? ` Version ${newer} waits at Apps and tools.` : ''}`, bad ? pill(String(x.version), 'bad') : value(String(x.version)), ...back('tools', x.template, x.version));
+    return row(`${title(x.template)} tools`, `Everyone${bad?.before !== undefined && bad.before !== null ? '. Fails since this version' : ''}${newer !== undefined && newer !== x.version ? `. Version ${newer} waits at Apps and tools.` : ''}`, bad && bad.before !== null ? pill(String(x.version), 'bad') : value(String(x.version)), ...back('tools', x.template, x.version));
   });
   const arrive: Form = { method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'number', id: 'rollout.pilot_days', label: 'Days at least', value: s.rollout.pilot_days, min: 1, max: 30, step: 1, unit: 'days' }, { kind: 'number', id: 'rollout.pilot_answers', label: 'Answers at least', value: s.rollout.pilot_answers, min: 10, max: 10_000, step: 10, unit: 'answers' }], save: 'Save' };
   const pilot = s.waves.find((w) => w.pilot && w.who.length > 0);
-  const ended = past.filter((t) => t.endedAt).slice(0, 5);
+  // What went straight to everyone was never tried, so it is no part of what the pilot did.
+  const ended = past.filter((t) => t.endedAt && t.endedAt.getTime() - t.startedAt.getTime() > 60_000).slice(0, 5);
   const blocks: Block[] = [
     section('waiting', 'Waits for you', waiting.length ? waiting : [{ kind: 'words', text: pilot ? 'Nothing new is on the pilot.' : 'Nothing new. With a pilot, a new version is tried there before everyone has it.', quiet: true }], pilot ? {} : { acts: [link('Pick a pilot', sproutHref('people'))] }),
     section('now', 'Running now', [

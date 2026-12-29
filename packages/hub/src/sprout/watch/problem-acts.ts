@@ -67,11 +67,11 @@ export interface Door {
 export async function doorsFor(db: Db, p: Principal, app: string): Promise<Door[]> {
   const spaces = await memberWorkspaces(db, p);
   const [kinds, template] = await Promise.all([
-    db.query<{ prefix: string; name: string }>("select k.prefix, w.name from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and k.root = 'request' and w.disabled_at is null and not w.read_only and w.id = any($2::text[]) order by w.name", [p.orgId, spaces.map((w) => w.id)]),
+    db.query<{ address: string; name: string }>("select k.address, w.name from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and k.root = 'request' and w.disabled_at is null and not w.read_only and w.id = any($2::text[]) order by w.name", [p.orgId, spaces.map((w) => w.id)]),
     agentTemplates(db, p.orgId).then((all) => all.find((t) => t.name === app)),
   ]);
   const owner = template?.now?.facts.owner.toLowerCase() ?? '';
-  return kinds.map((k) => ({ kind: k.prefix, name: k.name })).sort((a, b) => Number(b.name.toLowerCase() === owner) - Number(a.name.toLowerCase() === owner));
+  return kinds.map((k) => ({ kind: k.address, name: k.name })).sort((a, b) => Number(b.name.toLowerCase() === owner) - Number(a.name.toLowerCase() === owner));
 }
 
 /** Files the problem as one request, with its numbers and what it answered, and nobody's name. */

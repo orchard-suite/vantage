@@ -107,7 +107,7 @@ function waitingRow(a: At, t: AgentTemplate, serves: { readonly version: number;
   const now = t.now!;
   const rows = reachOf(now, serves.copy);
   const more = rows.filter((r) => r.was !== undefined).map((r) => r.label.toLowerCase());
-  const says = `${serves.copy ? (more.length ? `New: its ${more.join(' and ')} changed from version ${serves.version}.` : `It can touch what version ${serves.version} can.`) : `Version ${serves.version} is in use now.`}${untested(now) ? ' Its tests have not passed yet.' : ''}`;
+  const says = `${serves.copy ? (more.length ? `New: its ${more.join(' and ')} changed from version ${serves.version}.` : rows.some((r) => r.label === 'Changed') ? `It is built from something version ${serves.version} is not.` : `It can touch what version ${serves.version} can.`) : `Version ${serves.version} is in use now.`}${untested(now) ? ' Its tests have not passed yet.' : ''}`;
   const read = { version: now.version, mark: now.mark };
   const give: Act = { kind: 'call', label: pilot ? 'Try on the pilot' : 'Give it to everyone', main: true, method: 'POST', url: pilot ? `${API}/trials` : `/api/v1/switches/${encodeURIComponent(t.name)}`, body: pilot ? { kind: 'tools', name: t.name, ...read } : { on: true, version: now.version }, ...(pilot ? {} : { confirm: `Give everyone version ${now.version} of ${name}?` }) };
   return row(`${name} tools ${now.version}`, onTrial ? 'The pilot has it now.' : says, ...when<Act>(rows.length, { kind: 'details', label: 'See what changed', rows }), ...(onTrial ? [link('See how it does', sproutHref('versions'))] : when<Act>(a.acts && runsAgents(a.p), pilot ? give : { ...give, method: 'PUT' } as Act)));

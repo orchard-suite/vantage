@@ -96,7 +96,8 @@ button.scn-value:hover{background:var(--hover)}
 .scn-scroll :is(th,td).n{padding-right:14px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .scn-scroll td.bad{color:var(--bad-ink)}
 .scn-scroll td b{font-weight:var(--w-medium)}
-.scn-scroll td a{color:var(--ink);font-weight:var(--w-medium);text-underline-offset:3px}
+.scn-scroll td a{color:var(--acci);font-weight:var(--w-medium);text-decoration:none}
+.scn-scroll td a:hover{text-decoration:underline;text-underline-offset:3px}
 .scn-scroll td small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .scn-scroll tr.under>td{padding:0;border-top:0;white-space:normal}
 .scn-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
@@ -108,10 +109,12 @@ button.scn-value:hover{background:var(--hover)}
 .scn-stats dd.says.ok{color:var(--ok-ink)}
 .scn-stats dd.says.bad{color:var(--bad-ink)}
 .scn-find>.field{width:100%;height:36px}
-.scn-note{margin:0;padding:10px 13px;border-radius:var(--r-ml);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
+.scn-note{margin:0;padding:10px 13px;border-radius:var(--r-ml);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
 .scn-note.warn{background:var(--warn-bg);box-shadow:none;color:var(--warn-ink)}
 .scn-note.bad{background:var(--bad-bg);box-shadow:none;color:var(--bad-ink)}
 .scn-note.ok{background:var(--ok-bg);box-shadow:none;color:var(--ok-ink)}
+.scn-scroll td>b+.ys-pill{margin-left:7px}
+.scn-back{margin:0}
 .scn-foot{display:flex;flex-wrap:wrap;gap:8px}
 .scn-tip{position:absolute;z-index:5;max-width:260px;padding:5px 9px;border-radius:var(--r-s);background:var(--ink);color:var(--panel);font-size:var(--fs-s);pointer-events:none;transform:translate(-50%,-130%)}
 @container main (max-width:1000px){.scn-pair .scn-bar{grid-template-columns:100px minmax(24px,1fr) auto}}

@@ -53,6 +53,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
   const live = versions.find((v) => v.state === 'live');
   const before = versions.find((v) => live && v.version < live.version);
   const trial = trials.find((t) => t.kind === 'rules');
+  const by = live?.author ? await db.query<{ name: string }>('select coalesce(display_name, email, subject) as name from users where org_id = $1 and lower(email) = lower($2) limit 1', [p.orgId, live.author]) : [];
   const story: Part[] = [
     ...when(
       trial,
@@ -61,7 +62,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
     live
       ? row(
           `Version ${live.version}, live since ${dayWords(dayOf(new Date(live.created_at)))}`,
-          `${changed(live, before)}${live.author ? ` by ${live.author}` : ''}.`,
+          `${changed(live, before)}${by[0] ? ` by ${by[0].name}` : ''}.`,
           ...when<Act>(acts && before, { kind: 'call', label: `Go back to ${before?.version ?? ''}`, method: 'POST', url: `${API}/rules/back`, body: { version: before?.version }, confirm: `Go back to version ${before?.version ?? ''}? Everyone's next chat follows it, and version ${live.version} stays here.` }),
         )
       : { kind: 'words', text: 'Nothing written yet. The first card you save is version 1.', quiet: true },

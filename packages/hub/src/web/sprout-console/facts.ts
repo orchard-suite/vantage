@@ -175,7 +175,7 @@ export function share(part: number, whole: number): string {
   return `${pct >= 10 && pct < 90 ? Math.round(pct) : Math.round(pct * 10) / 10}%`;
 }
 /** A time in seconds: 4.1 s, 42 s, 3 min. */
-export const seconds = (ms: number): string => (ms < 9950 ? `${(ms / 1000).toFixed(1)} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
+export const seconds = (ms: number): string => (ms < 9950 ? `${(ms / 1000).toFixed(1).replace('.0', '')} s` : ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
 export const count = (n: number): string => n.toLocaleString('en-US');
 /** How many people, never a number so small that it points at somebody. */
 export const people = (n: number): string => (n > 0 && n < FEW ? `Under ${FEW}` : count(n));

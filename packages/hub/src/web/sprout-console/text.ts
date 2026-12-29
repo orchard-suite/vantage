@@ -61,6 +61,7 @@ function blockText(b: Block): string[] {
     case 'person': return ['', `${b.name}: ${b.says}${b.pill ? ` (${b.pill.text})` : ''}`];
     case 'find': return ['', `One person is at ${CONSOLE_ADDRESS}/help/<their id>.`];
     case 'orgcard': return ['', `Version ${b.version}. ${b.card.title}, as answered:`, '', '```json', JSON.stringify(b.answers, null, 2), '```'];
+    case 'back': return [];
     case 'note': return ['', b.text];
   }
 }
