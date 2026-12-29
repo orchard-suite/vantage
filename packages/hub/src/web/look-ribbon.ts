@@ -116,7 +116,7 @@ export const RIBBON_CSS = `
 .rb-dot.m-gone{opacity:.4}
 .rb-dot.m-gone::after{inset:auto -2px;top:50%;height:1.5px;background:var(--ink2);transform:rotate(-35deg)}
 .rb-dot:hover,.rb-dot[aria-expanded=true]{outline:2px solid var(--ink);outline-offset:2px}
-.rb-many{position:absolute;z-index:2;height:16px;min-width:22px;margin-left:-11px;padding:0 4px;border:0;border-radius:var(--r-pill);background:color-mix(in srgb,var(--k) 22%,var(--panel));box-shadow:inset 0 0 0 1px var(--k);color:var(--ink);font:var(--w-medium) var(--fs-xs)/16px var(--mono);cursor:pointer}
+.rb-many{position:absolute;z-index:2;height:16px;min-width:22px;margin-left:-11px;padding:0 2px;border:0;border-radius:var(--r-pill);background:color-mix(in srgb,var(--k) 22%,var(--panel));box-shadow:inset 0 0 0 1px var(--k);color:var(--ink);font:var(--w-medium) var(--fs-xs)/16px var(--mono);cursor:pointer}
 .rb-ask{position:absolute;z-index:2;height:20px;display:flex;align-items:center;gap:6px;padding:0 3px 0 9px;border:0;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-xs)/16px var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
 .rb-ask.open{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,var(--panel)),color-mix(in srgb,var(--accent) 34%,var(--panel)));box-shadow:inset 0 0 0 1px var(--accent)}
 .rb-ask.done{background:color-mix(in srgb,var(--path-slate) 16%,var(--panel));box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2)}

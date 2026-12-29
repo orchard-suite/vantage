@@ -64,10 +64,10 @@ const FACES = 3;
 const MORE_W = 24;
 /** The most room faces take beside a title. */
 const FACES_ROOM = FACE + FACE_STEP * (FACES - 1) + MORE_W;
-/** The Comms lane: its height, the line between what came and what was sent, a column's width, and a dot's step up its column. */
+/** The Comms lane: its height, the line between what came and what was sent, a column's width (a face or a count, and a gap), and a dot's step up its column. */
 export const MAIL_H = 72;
 const MID = 46;
-const COL = 18;
+const COL = 24;
 const STEP = 13;
 /** The most dots a column of mail draws before the rest are a count. */
 const IN_STACK = 3;
