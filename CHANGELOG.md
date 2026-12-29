@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.6](https://github.com/orchard-suite/vantage/compare/v11.40.5...v11.40.6) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** count each item once in a tile's bar ([b91c243](https://github.com/orchard-suite/vantage/commit/b91c24358bfb521b39a7272dac791863686fac4e))
+
 ## [11.40.5](https://github.com/orchard-suite/vantage/compare/v11.40.4...v11.40.5) (2026-12-29)
 
 ### Bug Fixes

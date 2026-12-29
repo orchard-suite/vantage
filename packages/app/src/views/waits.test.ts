@@ -17,7 +17,7 @@ test('a line shows all it waits on and all it frees, not what else those wait on
 
 test('the map follows items through epics: no line from work that only shares a tile, and a wait on an epic is one on all in it', () => {
   const row = (key: string, waits?: readonly string[]): WorkRow => ({ key, title: key, href: '', state: 'ready', ...(waits ? { waits } : {}) });
-  const tile = (key: string, ...rows: readonly WorkRow[]): Tile => ({ key, title: key, sub: '', tone: 'none', value: 1, rows, sum: { open: rows.length, you: 0, building: 0, rest: 0, waiting: 0, snags: 0, plans: {} } });
+  const tile = (key: string, ...rows: readonly WorkRow[]): Tile => ({ key, title: key, sub: '', tone: 'none', value: 1, rows, sum: { open: rows.length, you: 0, building: 0, rest: 0, waiting: 0, snags: 0, planned: 0, plans: {} } });
   const m = mapWaits(undefined, [tile('A', row('a1'), row('a2', ['c1'])), tile('B', row('b1', ['a1', 'gone'])), tile('C', row('c1')), tile('loose:x', row('d1', ['B']))]);
   const lines = (at: string): string[] => linesOf(m, [at]).map((l) => `${l.kind} ${l.from} ${l.to}`).sort();
   expect(lines('B')).toEqual(['by B loose:x', 'on A B']);
