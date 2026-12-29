@@ -18,9 +18,11 @@
  * spend; one nobody started waits to be handed out. Asked for a
  * program, the answer is the free items of each running initiative (one
  * with an item started or held), in the initiatives' order; with none
- * running, the first initiative that has a free item. The next goal to
- * hand out is the first initiative not running that has a free item: its
- * initiative, or that item where it is under no initiative.
+ * running, the first initiative that may start whole. The next goal to
+ * hand out is that one too, among those not running: the initiative, with
+ * the item it begins at, or that item where it is under no initiative. One
+ * may start whole when nothing it needs is unstarted work outside it
+ * (start-order.ts): a free item alone is not enough.
  */
 import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
@@ -37,6 +39,10 @@ import { itemLink, titledLink } from '../text/links.ts';
 import { GO_OPEN, WALKED_IN } from './go.ts';
 import type { StreamTop } from './streams.ts';
 import { horizonSql } from './item-facts.ts';
+import { builderTakes } from './go.ts';
+import { rootOf } from './kinds.ts';
+import { startOrder, type EpicStart, type OrderPart } from './start-order.ts';
+import { beyond, going, goingAt, startedOf, unknownWaits } from './start-beyond.ts';
 
 /** The most skipped items an answer names for one initiative; it counts the rest. */
 export const SKIPPED_MAX = 5;
@@ -64,6 +70,14 @@ export interface Skipped extends NextItem {
   readonly why: string;
 }
 
+/** Where an initiative stands in the order epics start in (start-order.ts). */
+export interface StreamStart extends Pick<EpicStart, 'parts' | 'behind' | 'holds'> {
+  /** The free item it begins at. */
+  readonly first: NextItem;
+  /** The unstarted work it needs from outside it, by key; it may start whole with none. */
+  readonly needs: readonly string[];
+}
+
 /** What one initiative answers. */
 export interface StreamNext {
   /** Its initiative, or null for work under no initiative. */
@@ -82,6 +96,8 @@ export interface StreamNext {
   readonly skipped: readonly Skipped[];
   /** Skipped items past `SKIPPED_MAX`. */
   readonly more: number;
+  /** An initiative with work a builder could take now that nobody started. */
+  readonly start?: StreamStart;
 }
 
 /** Every item of the organization a person started (VAN-3211), and whether its go is a run's own (a walk-in), which that run works and the hub starts nothing of. A part under one is carried with it. */
@@ -280,7 +296,9 @@ export async function streamsNext(db: Db, orgId: string, kindIds: readonly strin
 
 /** Each initiative of these kinds, in the lineup, with its place among every kind's initiatives; none for work under no initiative, which comes last. */
 export async function streamsPlaced(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly stream: StreamNext; readonly place: StreamPlace | null }[]> {
-  const { streams, nodes, horizon } = await laidOut(db, orgId, kindIds);
+  const line = await laidOut(db, orgId, kindIds);
+  const { streams, nodes, horizon } = line;
+  const starts = await startsOf(db, orgId, line);
   const people = await personLabels(db, nodes.flatMap((n) => n.holders));
   const agents = await agentLabels(db, nodes.map((n) => n.claim_agent));
   const holder = (n: Node): string | undefined => (n.holders.length ? n.holders.map((id) => people.get(id) ?? id).join(', ') : n.claim_agent ? (agents.get(n.claim_agent) ?? 'an agent') : undefined);
@@ -309,12 +327,44 @@ export async function streamsPlaced(db: Db, orgId: string, kindIds: readonly str
     }
     const first = s.leaves.find((n) => n.id === free[0]?.id);
     const top = s.top ? { id: s.top.id, key: s.top.key, title: s.top.title, workspace: s.top.workspace } : null;
-    const stream = { top, kindId: s.kindId, running, free: free.slice(0, FREE_MAX), freeMore: Math.max(0, free.length - FREE_MAX), ...(first ? { next: item(first) } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX) };
+    const stream = { top, kindId: s.kindId, running, free: free.slice(0, FREE_MAX), freeMore: Math.max(0, free.length - FREE_MAX), ...(first ? { next: item(first) } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX), ...(s.top && starts.has(s.top.key) ? { start: starts.get(s.top.key)! } : {}) };
     return { stream, place: s.top ? ([horizon(s.top), s.top.rank, s.top.changed, s.top.key] as const) : null };
   });
 }
 
-/** A program's answer: the free items of each running initiative, in the initiatives' order; with none running, the first initiative that has a free item. */
+/** Where each initiative laid out stands in the order they start in, by its key: only those with work a builder could take now. */
+async function startsOf(db: Db, orgId: string, { streams, nodes, defs }: Lineup): Promise<Map<string, StreamStart>> {
+  const tops = streams.filter((s) => s.top);
+  if (!tops.length) return new Map();
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const carried = goingAt(await going(db, orgId), byId);
+  const builds = (n: Node): boolean => builderTakes(rootOf(defs.get(n.kind_id) ?? {}));
+  const parts = streams.flatMap((s) =>
+    s.leaves.filter(builds).map((n): OrderPart => {
+      const moving = n.holders.length > 0 || n.claim_agent !== null || carried(n.id);
+      return { key: n.key, ...(s.top ? { epic: s.top.key } : {}), waits: n.waits, moving, free: !n.blocked && !n.asked };
+    }),
+  );
+  const under = new Map<string, string[]>();
+  for (const s of streams) for (const n of s.leaves) for (let at = n.parent_id ? byId.get(n.parent_id) : undefined; at; at = at.parent_id ? byId.get(at.parent_id) : undefined) put(under, at.key, n.key);
+  const epics = tops.map((s) => ({ key: s.top!.key, waits: s.top!.waits }));
+  const far = await beyond(db, orgId, unknownWaits(parts, under, epics.flatMap((e) => e.waits)));
+  const known = new Set(parts.map((x) => x.key));
+  const order = startOrder([...parts, ...far.filter((x) => !known.has(x.key))], epics, under);
+  const byKey = new Map(nodes.map((n) => [n.key, n]));
+  return new Map(order.flatMap((e) => (e.first ? [[e.epic, { parts: e.parts, behind: e.behind, holds: e.holds, first: item(byKey.get(e.first)!), needs: e.needs.flatMap((n) => n.parts) }] as const] : [])));
+}
+
+/** Kept lineups, with what each initiative still needs: work outside one may have started since its lineup was kept. */
+export async function stillNeeding(db: Db, orgId: string, lined: readonly (readonly StreamNext[])[]): Promise<StreamNext[][]> {
+  const started = await startedOf(db, orgId, lined.flat().flatMap((s) => s.start?.needs ?? []));
+  return lined.map((streams) => streams.map((s) => (started.size && s.start?.needs.length ? { ...s, start: { ...s.start, needs: s.start.needs.filter((k) => !started.has(k)) } } : s)));
+}
+
+/** Whether an initiative may start whole: something in it is free, and nothing it needs is unstarted work outside it. Work under no initiative may start as soon as an item of it is free. */
+const startsWhole = (s: StreamNext): boolean => (s.top ? s.start?.needs.length === 0 : s.next !== undefined);
+
+/** A program's answer: the free items of each running initiative, in the initiatives' order; with none running, the first initiative that may start whole. */
 export async function programNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
   return programOf(await streamsNext(db, orgId, kindIds));
 }
@@ -323,14 +373,24 @@ export async function programNext(db: Db, orgId: string, kindIds: readonly strin
 export function programOf(all: readonly StreamNext[]): StreamNext[] {
   const running = all.filter((s) => s.running);
   if (running.length) return running;
-  const first = all.find((s) => s.next);
+  // Where none may start whole, the first with a free item is named with what it needs.
+  const first = all.find(startsWhole) ?? all.find((s) => s.next);
   return first ? [first] : [];
 }
 
-/** The next item to hand out, from a program's initiatives: the first initiative, in the lineup, that runs nothing yet, and its first free item; that initiative is the item, or the item itself where it is under no initiative. */
-export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextItem, 'key' | 'title' | 'workspace'>; readonly first: NextItem } | undefined {
-  const s = all.find((x) => !x.running && x.next);
-  return s?.next ? { goal: s.top ?? s.next, first: s.next } : undefined;
+/** What to hand out next: an initiative with the item it begins at and how much waits behind it, or an item under no initiative. */
+export interface Goal {
+  readonly goal: Pick<NextItem, 'key' | 'title' | 'workspace'>;
+  readonly first: NextItem;
+  readonly start?: Pick<StreamStart, 'parts' | 'behind' | 'holds'>;
+}
+
+/** The next work to hand out, from a program's initiatives: the first, in the lineup, that runs nothing yet and may start whole. */
+export function goalOf(all: readonly StreamNext[]): Goal | undefined {
+  const s = all.find((x) => !x.running && startsWhole(x));
+  if (!s) return undefined;
+  if (s.top && s.start) return { goal: s.top, first: s.start.first, start: { parts: s.start.parts, behind: s.start.behind, holds: s.start.holds } };
+  return s.next ? { goal: s.next, first: s.next } : undefined;
 }
 
 /**
@@ -431,12 +491,20 @@ export const freeWords = (n: number): string => (n ? `${n} free to start, each w
 /** What a free item's line says of what carries it: the hub starts one a person started, a run takes one it was started with, and one with neither waits to be handed out. */
 export const CARRIED_BY = { go: 'started, so the hub starts it', run: 'a run took it, so that run works it' } as const;
 
+/** What an initiative nobody started still needs from outside it, in words; nothing where it may start whole. */
+export function needsWords(s: { readonly running: boolean; readonly start?: Pick<StreamStart, 'needs'> }): string {
+  const needs = s.running ? [] : (s.start?.needs ?? []);
+  if (!needs.length) return '';
+  const more = needs.length - SKIPPED_MAX;
+  return `; it does not start whole: it also needs ${needs.slice(0, SKIPPED_MAX).join(', ')}${more > 0 ? `, and ${more} more` : ''}, which nobody started`;
+}
+
 /** The answer as lines, each item a titled link: an initiative, each item free to start, and what may not start. */
 export function nextLines(ctx: Pick<AppContext, 'config'>, streams: readonly StreamNext[], none: string): string[] {
   if (!streams.length) return [none];
   const link = (x: Pick<NextItem, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));
   return streams.flatMap((s) => [
-    `  ${s.top ? link(s.top) : 'work under no epic'}${s.running ? '' : ' (no epic is running; the first that may start)'}: ${freeWords(s.free.length + s.freeMore)}`,
+    `  ${s.top ? link(s.top) : 'work under no epic'}${s.running ? '' : ' (no epic is running; the first that may start)'}: ${freeWords(s.free.length + s.freeMore)}${needsWords(s)}`,
     ...s.free.map((x) => `    free ${link(x)}  ${x.state}${x.carried ? `, ${CARRIED_BY[x.carried]}` : ''}`),
     ...(s.freeMore ? [`    and ${s.freeMore} more free${s.top ? `: ${s.top.key}#frontier names each` : ''}`] : []),
     ...s.skipped.map((x) => `    skipped ${link(x)}: ${x.why}`),

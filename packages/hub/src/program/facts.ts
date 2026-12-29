@@ -25,7 +25,7 @@ import { scopeName } from '../standards/model.ts';
 import { acts } from '../models/agent-acts.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
-import { CARRIED_BY, goalOf, programOf, streamsNext, type StreamNext } from '../tracking/next.ts';
+import { CARRIED_BY, goalOf, programOf, stillNeeding, streamsNext, type Goal, type StreamNext, type StreamStart } from '../tracking/next.ts';
 import { keptLineups } from './lineups.ts';
 import { AGING, ASKS, BASIC, line, OPEN, WORK, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS } from './parts.ts';
 import { CLOSING_LAGS, keptParts, type KeptParts } from './cells.ts';
@@ -102,14 +102,16 @@ export interface NextLine {
   /** The first free item, for a reader that shows one. */
   readonly next?: ItemLine;
   readonly skipped: readonly ItemLine[];
+  /** An initiative with work a builder could take now that nobody started: where it begins, what waits behind it, and the unstarted work it needs from outside it. */
+  readonly start?: Pick<StreamStart, 'parts' | 'behind' | 'holds' | 'needs'> & { readonly first: ItemLine };
 }
 
 export interface ProgramFacts {
   readonly today: string;
   /** The free items of each running initiative, from the lineup every reader asks. */
   readonly next: readonly NextLine[];
-  /** The next item to hand out: the first initiative that runs nothing yet, or its item where it is under none, and the item it starts at. */
-  readonly goal?: { readonly key: string; readonly title: string; readonly first: ItemLine };
+  /** The next work to hand out: the first initiative that runs nothing yet and may start whole, or an item under none, with the item it begins at. */
+  readonly goal?: { readonly key: string; readonly title: string; readonly workspace?: string; readonly first: ItemLine; readonly start?: Goal['start'] };
   /** Open work no initiative reaches: under no open roadmap item and in no kind the lineup reads, so no next answer names it (VAN-5041). */
   readonly stray: Page<ItemLine>;
   readonly roadmap: readonly RoadmapHorizon[];
@@ -334,7 +336,7 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts
       return [s, { streams: programOf(streams), goal: goalOf(streams) }];
     }),
   );
-  const keys = [...new Set([...answers.values()].flatMap(({ streams, goal }) => [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])]))];
+  const keys = [...new Set([...answers.values()].flatMap(({ streams, goal }) => [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key), ...(s.start ? [s.start.first.key, ...s.start.needs] : [])]), ...(goal ? [goal.goal.key, goal.first.key] : [])]))];
   const found = keys.length ? await eachOf<{ top: string; key: string }>(ctx, w, `select tops.top, i.key from ${w.items()} and i.key = any($${w.next}::text[])`, [keys]) : undefined;
   return shownNext(new Map([...answers].map(([s, a]) => [s, { ...a, seen: new Set((found?.get(s) ?? []).map((r) => r.key)) }])));
 }
@@ -342,14 +344,15 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts
 /** Each scope's lineup from the kept lineups of the kinds its kept parts name (lineups.ts). */
 async function keptNext(ctx: AppContext, w: Where, kept: Map<string, KeptParts>): Promise<Each<Pick<ProgramFacts, 'next' | 'goal'>>> {
   const lined = await keptLineups(ctx.dbRead, w.set, new Map([...kept].map(([s, k]) => [s, k.lines])), new Set(w.reach.roles.keys()));
-  return shownNext(new Map([...lined].map(([s, { streams, seen }]) => [s, { streams: programOf(streams), goal: goalOf(streams), seen }])));
+  const now = await stillNeeding(ctx.dbRead, w.orgId, [...lined.values()].map((x) => x.streams));
+  return shownNext(new Map([...lined].map(([s, { seen }], i) => [s, { streams: programOf(now[i]!), goal: goalOf(now[i]!), seen }])));
 }
 
 /** Each scope's lineup as the program read says it, naming only the keys the reader may see there. */
 function shownNext(answers: Map<string, { readonly streams: readonly StreamNext[]; readonly goal: ReturnType<typeof goalOf>; readonly seen: ReadonlySet<string> }>): Each<Pick<ProgramFacts, 'next' | 'goal'>> {
   return new Map(
     [...answers].map(([s, { streams, goal, seen }]) => {
-      const shown = goal && seen.has(goal.goal.key) && seen.has(goal.first.key) ? { goal: { key: goal.goal.key, title: goal.goal.title, first: { key: goal.first.key, title: goal.first.title, state: goal.first.state, workspace: goal.first.workspace } } } : {};
+      const shown = goal && seen.has(goal.goal.key) && seen.has(goal.first.key) ? { goal: { key: goal.goal.key, title: goal.goal.title, workspace: goal.goal.workspace, ...(goal.start ? { start: goal.start } : {}), first: { key: goal.first.key, title: goal.first.title, state: goal.first.state, workspace: goal.first.workspace } } } : {};
       const next = streams
         .filter((x) => !x.top || seen.has(x.top.key))
         .map((x) => ({
@@ -360,6 +363,7 @@ function shownNext(answers: Map<string, { readonly streams: readonly StreamNext[
           freeMore: x.freeMore,
           ...(x.next && seen.has(x.next.key) ? { next: { key: x.next.key, title: x.next.title, state: x.next.state, workspace: x.next.workspace } } : {}),
           skipped: x.skipped.filter((k) => seen.has(k.key)).map((k) => ({ key: k.key, title: k.title, state: k.state, note: k.why, workspace: k.workspace })),
+          ...(x.start && seen.has(x.start.first.key) ? { start: { parts: x.start.parts, behind: x.start.behind, holds: x.start.holds, needs: [...new Set(x.start.needs.map((k) => (seen.has(k) ? k : 'work elsewhere')))], first: { key: x.start.first.key, title: x.start.first.title, state: x.start.first.state, workspace: x.start.first.workspace } } } : {}),
         }));
       return [s, { next, ...shown }];
     }),

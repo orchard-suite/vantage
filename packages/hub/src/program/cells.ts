@@ -41,7 +41,7 @@ import { horizonSql } from '../tracking/item-facts.ts';
 
 export const CELLS_MODEL = 'program-cells';
 /** The shape of the kept rows; a change works every space out again. */
-const CELLS_VERSION = 2;
+const CELLS_VERSION = 3;
 /** The most rows a part keeps for one space, the most a page shows. */
 export const CELL_ROWS = 20;
 /** Marks the cells pass reads at once. */
