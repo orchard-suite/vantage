@@ -318,27 +318,27 @@ describe('queries in the text space', () => {
 });
 
 describe('queries on the pages', () => {
-  test('the Work tab narrows by the query in its bar, an old filter link reads as one, and a saved query opens by its link', async () => {
+  test('the board narrows by the query in its bar, an old filter link reads as one, and a saved query opens by its link', async () => {
     const { t, me } = await seeded();
     const work = (path: string) => workPage(t, path, me.headers);
     const titles = (w: WorkView): string[] => (w.list?.source.rows ?? []).map((r) => r.title);
-    const tab = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`);
+    const tab = await work(`/w/author?tab=work&kind=SW&view=board&query=${encodeURIComponent('label: area=web')}`);
     expect(titles(tab)).toContain('Draw the basket');
     expect(titles(tab)).not.toContain('Price the basket');
     // A kind is a clause of the query like any other (VAN-5073): an old kind link adds its clause.
     expect(tab.filter.query).toBe('label: area=web kind: author/shop-work');
-    const old = await work('/w/author?tab=work&kind=SW&look=list&label=area:web');
+    const old = await work('/w/author?tab=work&kind=SW&view=board&label=area:web');
     expect(old.filter.query).toBe('label: area=web kind: author/shop-work');
     expect(titles(old)).not.toContain('Price the basket');
-    const refused = await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('colour: red')}`);
+    const refused = await work(`/w/author?tab=work&kind=SW&view=board&query=${encodeURIComponent('colour: red')}`);
     expect(refused.filter.error).toContain('colour is not a field a query names');
     expect(titles(refused)).toContain('Price the basket');
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web' }) });
-    expect((await work('/w/author?tab=work&kind=SW&look=list')).views.saved.map((q) => q.text)).toEqual(['Web work']);
+    expect((await work('/w/author?tab=work&kind=SW&view=board')).views.saved.map((q) => q.text)).toEqual(['Web work']);
     // Shared with the space, it lists for everyone who opens the space's Work tab.
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web', space: 'author' }) });
-    expect((await work('/w/author?tab=work&kind=SW&look=list')).views.saved.map((q) => [q.text, q.shared])).toEqual([['Web work', true]]);
-    expect((await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`)).filter.tokens.map((x) => [x.field, x.value])).toEqual([['label', 'area=web'], ['kind', 'author/shop-work']]);
+    expect((await work('/w/author?tab=work&kind=SW&view=board')).views.saved.map((q) => [q.text, q.shared])).toEqual([['Web work', true]]);
+    expect((await work(`/w/author?tab=work&kind=SW&view=board&query=${encodeURIComponent('label: area=web')}`)).filter.tokens.map((x) => [x.field, x.value])).toEqual([['label', 'area=web'], ['kind', 'author/shop-work']]);
     // Its page is the Work list of what it holds: its text in the bar, as its reader may see it.
     const saved = (await pageModel(t, '/queries/web-work', me.headers, 'query')).view;
     expect([saved.list?.display.view, saved.filter.query, saved.save]).toEqual(['list', 'kind: SW label: area=web', undefined]);

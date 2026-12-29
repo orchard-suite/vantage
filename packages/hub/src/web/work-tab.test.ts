@@ -23,6 +23,7 @@ describe('the Work tab', () => {
     expect(to({ look: 'lineup' })).toMatchObject({ sort: 'lineup' });
     expect(to({ look: 'board', query: 'owner: me' })).toMatchObject({ view: 'board', query: 'owner: me' });
     expect(to({ query: 'saved: late' })).toMatchObject({ view: 'late' });
+    expect(to({ label: 'area:web', owner: 'me' })).toEqual({ view: 'list', query: 'owner: me label: area=web' });
     expect(to({ query: '' })).toMatchObject({ view: 'all' });
     for (const own of [{ view: 'mine' }, { query: 'owner: me' }, { sort: 'lineup' }, { view: 'board' }]) expect(to(own)).toBeUndefined();
   });
