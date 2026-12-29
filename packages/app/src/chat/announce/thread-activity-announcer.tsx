@@ -5,10 +5,12 @@
  * landing a moment after a message doesn't replace it unheard.
  */
 import { memo, useEffect, useRef } from 'react';
+import type { ChatAloud } from '../../../../hub/src/sprout/chat-view.ts';
 import type { Conversation } from '../state/conversation.ts';
 import { nextThreadAnnouncement, type ThreadActivitySnapshot, type ThreadAnnouncementMemory } from './thread-activity-announcement.ts';
-import { nextTurnDetailAnnouncement, NO_TURN_DETAIL, turnDetail, type ScreenReaderAnnouncements, type TurnDetailMemory } from './turn-detail-announcement.ts';
+import { nextTurnDetailAnnouncement, NO_TURN_DETAIL, turnDetail, type TurnDetailMemory } from './turn-detail-announcement.ts';
 import { useLiveRegion } from './use-live-region.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 // Long enough for a screen reader to finish a short label before the next one.
 const ACTIVITY_GAP_MS = 2_000;
@@ -33,17 +35,18 @@ export interface ThreadActivityAnnouncerProps extends ThreadActivitySnapshot {
   readonly threadKey: string | null;
   /** The conversation's events are still on their way, so what shows is not yet how it stands. */
   readonly detailBehind: boolean;
-  readonly level: ScreenReaderAnnouncements;
+  readonly level: ChatAloud;
   /** The conversation's entries; unread at the "status" level. */
   readonly conversation: Pick<Conversation, 'entries' | 'turns'> | undefined;
 }
 
 export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({ threadKey, status, requestId, runId, runStatus, detailBehind, level, conversation }: ThreadActivityAnnouncerProps) {
+  const author = useAgentName();
   const { regionRef, announce, clear } = useLiveRegion();
   const { regionRef: detailRegionRef, announce: announceDetail, clear: clearDetail } = useLiveRegion();
   const memoryRef = useRef<{
     threadKey: string;
-    level: ScreenReaderAnnouncements;
+    level: ChatAloud;
     memory: ThreadAnnouncementMemory;
     detail: TurnDetailMemory;
   } | null>(null);
@@ -90,7 +93,7 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({ t
       ...(level === 'status' ? NO_TURN_DETAIL : turnDetail(conversation ?? NO_ENTRIES, previousDetail?.tailId ?? null)),
       level,
       status,
-    });
+    }, author);
     memoryRef.current = { threadKey, level, memory: turn.memory, detail: detail.memory };
     if (previous === null) {
       step.quietUntil = 0;

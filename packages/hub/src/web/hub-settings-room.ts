@@ -17,7 +17,7 @@ import type { ViewTab } from './view-tabs.ts';
 import type { TeamVoiceModel } from './your-sprout.ts';
 import type { Footprint } from './admin-data.ts';
 import { settingsOf, type HubPolicy, type HubSettings, type PolicyKey } from '../hub-settings.ts';
-import { CHAT_FOLDS, CHAT_FOLDS_WORDS, CHAT_TOOLS, CHAT_TOOLS_WORDS } from '../sprout/chat-view.ts';
+import { CHAT_ALOUD, CHAT_ALOUD_WORDS, CHAT_FOLDS, CHAT_FOLDS_WORDS, CHAT_TOOLS, CHAT_TOOLS_WORDS } from '../sprout/chat-view.ts';
 import { APPROVAL_RULE } from './admin-work.ts';
 import { clockOf } from '../day.ts';
 import { nextFire } from '../worker/cron.ts';
@@ -104,6 +104,7 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
 const CHAT_DEFAULTS: typeof DEFAULTS = [
   ['sprout.tools', "Sprout's steps in the chat", CHAT_TOOLS.map((value) => ({ value, label: CHAT_TOOLS_WORDS[value] }))],
   ['sprout.fold', 'What a finished turn folds', CHAT_FOLDS.map((value) => ({ value, label: CHAT_FOLDS_WORDS[value] }))],
+  ['sprout.aloud', 'What a screen reader hears of a turn', CHAT_ALOUD.map((value) => ({ value, label: CHAT_ALOUD_WORDS[value] }))],
 ];
 
 function defaultRows(org: Partial<Prefs>, hub: Prefs, sprout: boolean): DefaultRow[] {

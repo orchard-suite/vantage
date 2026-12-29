@@ -21,6 +21,8 @@ Nobody types how far an epic is. It is counted from its parts.
 
 An item that needs more than six hours is too large. Give it parts, and it becomes an epic.
 
+![Add a part to an epic](pictures/practices/add-a-part.json)
+
 1. [Make an item](view:items) for each part.
 2. Open the large one and press **+ Add a part**.
 

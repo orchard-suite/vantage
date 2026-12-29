@@ -116,7 +116,7 @@ export type Address =
   | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
   /** The glossary (VAN-3099): every term the reader sees at `glossary`, the terms that reach a workspace nearest first at `glossary/<workspace>`; `#<word>` reads one word. */
   | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
-  /** What shapes Sprout (VAN-5042): `sprout` its settings, `instructions[/<workspace>|/@me]` its instruction layers, `skills[/<plugin>/<name>]` its skills. `path` is the whole address. */
+  /** What shapes Sprout (VAN-5042): `sprout` its settings, `instructions[/<workspace>|/@me]` its instruction layers, `skills[/<space>/<name>]` the skills written here. `path` is the whole address. */
   | { readonly kind: 'sprout'; readonly path: string; readonly part?: string }
   /** The reader's own day (VAN-3157): `day` today, `day/<YYYY-MM-DD>` another; `#<HH:MM>` reads a chapter in full, `#transcript:<ref>` a meeting's transcript. */
   | { readonly kind: 'day'; readonly day?: string; readonly part?: string }

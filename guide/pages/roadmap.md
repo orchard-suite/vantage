@@ -27,6 +27,10 @@ You do not pick the group on the item. Vantage reads it from [the plan](view:pla
 
 ## Move work from Later to Next
 
+Do it here first. Then do it in your own space.
+
+![Move work from Later to Next](pictures/practices/move-later-to-next.json)
+
 1. In the space, press **Orchestrate**, then the **Work** tab.
 2. Tick the box beside each item you want to move. A bar opens at the bottom of the page.
 3. Press **Add to a plan**.

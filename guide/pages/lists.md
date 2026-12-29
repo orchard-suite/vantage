@@ -23,6 +23,10 @@ The names at the left are ready-made lists. On a phone, press the name at the to
 
 ## Narrow the list
 
+Do it here first. Then do it in your own space.
+
+![See the work of one person](pictures/practices/see-one-persons-work.json)
+
 1. Press **Filter**, then pick what to filter by, such as **Owner**.
 2. Tick one or more. The number beside each says how many items it leaves.
 

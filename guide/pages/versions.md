@@ -1,5 +1,9 @@
 ## See who changed what
 
+Do it here first. Then do it in your own space.
+
+![See who changed what](pictures/practices/see-the-history.json)
+
 1. Open the document and press the first button at the top right.
 2. Press **History**.
 

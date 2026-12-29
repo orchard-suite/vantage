@@ -277,7 +277,9 @@ features:
     - POST /api/v1/help/drafts
     - POST /api/v1/help/marks
     - PUT /api/v1/help/place
-    pages: [/guide, /guide/:page]
+    - PUT /api/v1/help/organization
+    - GET /api/v1/help/mark
+    pages: [/guide, /guide/:page, /guide/at, /guide/at/:page, /admin/organization/guide]
     commands: [vantage film]
 # Decks
 - id: decks
@@ -733,7 +735,7 @@ features:
   domain: orchestrate
   status: released
   surfaces:
-    pages: [/chats/:name?]
+    pages: ["/chats/:name?"]
     api:
     - POST /api/v1/runs/stand
 - id: hosts

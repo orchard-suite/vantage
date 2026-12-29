@@ -3,14 +3,13 @@
  * What a screen reader can be told about the latest turn beyond its status:
  * the messages Sprout wrote on the way, and the step it is on.
  */
+import { SPROUT_NAME } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatAloud } from '../../../../hub/src/sprout/chat-view.ts';
 import type { Conversation } from '../state/conversation.ts';
 import type { WorkLogEntry } from '../work-log/entry.ts';
 import { workEntryOf } from '../work-log/entry.ts';
 import { liveWorkEntryLabel } from '../work-log/presentation.ts';
 import { markdownPlainText } from './markdown-plain-text.ts';
-
-/** How much of a turn is read aloud: its status, the messages on the way too, or every step. */
-export type ScreenReaderAnnouncements = 'status' | 'messages' | 'everything';
 
 export interface TurnMessage {
   readonly id: string;
@@ -111,7 +110,7 @@ export function turnDetail(conversation: Pick<Conversation, 'entries' | 'turns'>
 }
 
 export interface TurnDetailSnapshot extends TurnDetail {
-  readonly level: ScreenReaderAnnouncements;
+  readonly level: ChatAloud;
   readonly status: 'working' | 'approval' | 'input' | 'idle';
 }
 
@@ -123,7 +122,7 @@ export interface TurnDetailMemory {
 }
 
 /** The heading every one of Sprout's messages has in the conversation. */
-export const MESSAGE_AUTHOR = 'Sprout';
+export const MESSAGE_AUTHOR = SPROUT_NAME;
 
 /**
  * Decides which of the turn's messages and steps a screen reader hears next.
@@ -132,6 +131,7 @@ export const MESSAGE_AUTHOR = 'Sprout';
 export function nextTurnDetailAnnouncement(
   previous: TurnDetailMemory | null,
   next: TurnDetailSnapshot,
+  author: string = MESSAGE_AUTHOR,
 ): {
   readonly memory: TurnDetailMemory;
   readonly messages: ReadonlyArray<string>;
@@ -156,7 +156,7 @@ export function nextTurnDetailAnnouncement(
         return cut === null ? markdownPlainText(message.text) : `${markdownPlainText(cut)} More in the conversation.`;
       })
       .filter((text) => text !== '')
-      .map((text) => `${MESSAGE_AUTHOR}: ${text}`),
+      .map((text) => `${author}: ${text}`),
     activity: next.level === 'everything' && memory.activity !== previous.activity ? memory.activity : null,
   };
 }

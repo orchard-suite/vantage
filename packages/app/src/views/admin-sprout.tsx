@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { SproutBar, SproutFact, SproutText, SproutUseRow } from '../../../hub/src/web/admin-sprout.ts';
+import { SPROUT_NAME } from '../../../hub/src/sprout/contract.ts';
 import { PageHeader } from '../kit/marks.tsx';
 import { useCall } from '../kit/settings.tsx';
 import { AdmSec, GovTable } from '../kit/admin.tsx';
@@ -37,23 +38,36 @@ function Facts({ list }: { readonly list: readonly (SproutFact & { readonly sour
   );
 }
 
-/** A text at its address, edited whole and saved through the text API. */
-export function TextEditor({ t, label, rows, hint }: { readonly t: SproutText; readonly label: string; readonly rows: number; readonly hint: string }) {
+/**
+ * A text at its address, edited whole and saved through the text API. A
+ * persona's text also holds what Sprout goes by in it: `called`, empty for
+ * Sprout, saved with the text as one version.
+ */
+export function TextEditor({ t, label, rows, hint, called }: { readonly t: SproutText; readonly label: string; readonly rows: number; readonly hint: string; readonly called?: string }) {
   const [text, setText] = useState(t.text);
+  const [name, setName] = useState(called ?? '');
+  const same = text === t.text && name.trim() === (called ?? '');
   const { busy, call } = useCall();
-  const save = (): void => void call('POST', '/api/v1/text/write', { writes: [{ address: t.address, text }], message: `${label}, from the admin page` });
+  const save = (): void => void call('POST', '/api/v1/text/write', { writes: [{ address: t.address, text: called === undefined ? text : `---\ncalled: ${JSON.stringify(name.trim())}\n---\n${text}` }], message: `${label}, from the admin page` });
   return (
     <div className="spr-text">
+      {called === undefined ? null : (
+        <label className="spr-called">
+          <span>Goes by</span>
+          <input className="field" maxLength={40} placeholder={SPROUT_NAME} value={name} onChange={(e) => setName(e.target.value)} />
+          <small>The name it hears and says in a conversation. Empty is Sprout.</small>
+        </label>
+      )}
       <textarea className="field" aria-label={label} rows={rows} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="spr-acts">
         <small>
           {hint} At <code>{t.address}</code>.
         </small>
         <span className="sp" />
-        <button className="btn sm ghost" type="button" disabled={busy || text === t.text} onClick={() => setText(t.text)}>
+        <button className="btn sm ghost" type="button" disabled={busy || same} onClick={() => (setText(t.text), setName(called ?? ''))}>
           Undo
         </button>
-        <button className="btn primary sm" type="button" disabled={busy || text === t.text} onClick={save}>
+        <button className="btn primary sm" type="button" disabled={busy || same} onClick={save}>
           Save
         </button>
       </div>
@@ -275,7 +289,7 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
             <GovTable
               head={['Skill', 'Where from', 'Last 30 days']}
               none={m.skills.none}
-              rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.refused ? <span key="w" className="st-over">Refused: {r.refused}</span> : r.line, r.uses])}
+              rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.line, r.uses])}
             />
           </AdmSec>
         </>

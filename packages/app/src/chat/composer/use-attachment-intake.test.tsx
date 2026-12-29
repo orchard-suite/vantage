@@ -67,7 +67,7 @@ describe('files coming into the box', () => {
     await act(async () => void fireEvent.drop(surface(), { dataTransfer }));
     expect(surface().hasAttribute('data-file-drop')).toBe(false);
     expect(b.names()).toEqual(['shop.png']);
-    expect(page().getByText('archive.zip: Sprout reads pictures, PDFs, and text files.')).not.toBeNull();
+    expect(page().getByText('archive.zip: send pictures, PDFs, or text files.')).not.toBeNull();
   });
 
 });

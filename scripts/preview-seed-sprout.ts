@@ -106,7 +106,7 @@ export async function seedSprout(t: TestApp, owner: Owner, record: string): Prom
 export async function seedSproutUse(t: TestApp, people: readonly { readonly id: string }[], workspaces: readonly string[]): Promise<void> {
   const { db } = t.ctx;
   const orgId = DEFAULT_ORG;
-  const skills = [['estate', 'house-style'], ['estate', 'release-notes'], ['beacon', 'triage']] as const;
+  const skills = [['ops', 'house-style'], ['ops', 'release-notes'], ['space-beacon', 'triage']] as const;
   for (const [p, person] of people.entries()) {
     const owner = { orgId, userId: person.id };
     const c = await createConversation(db, owner, '', SHARED_HOST);
@@ -143,5 +143,5 @@ export async function seedPersonas(t: TestApp, orgId: string, author: string, te
   await keepPersona(db, orgId, { name: 'support', active: true, teams: [] });
   await saveLayer(db, orgId, personaLayer('engineer'), 'Speak as to an engineer. Name the file and the line.', author);
   await saveLayer(db, orgId, personaLayer('engineer'), 'Speak as to an engineer. Name the file, the line, and the test.', author);
-  await saveLayer(db, orgId, personaLayer('support'), 'Answer as to a customer: plain words, one step at a time.', author);
+  await saveLayer(db, orgId, personaLayer('support'), 'Answer as to a customer: plain words, one step at a time.', author, 'Juniper');
 }

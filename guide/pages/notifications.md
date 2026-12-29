@@ -2,6 +2,8 @@
 
 Vantage tells you things in two places: your [Inbox](view:inbox), and your email. You choose for each kind of news.
 
+![Turn off an email you do not read](pictures/practices/turn-off-an-email.json)
+
 1. Press your initials at the foot of the bar on the left, then **Preferences**.
 2. Press **Notifications**.
 3. Beside each kind, press one of the three words.

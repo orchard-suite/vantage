@@ -2,6 +2,10 @@ You need a token only for a script or a program that you write. To let a coding 
 
 ## Make a token {#personal-token}
 
+Do it here first. Then do it for real.
+
+![Make a token for a script](pictures/practices/make-a-token.json)
+
 1. Press your face at the bottom left, then **Tokens and connections**.
 2. Go to **Tokens**.
 3. Type what it is for, such as "release pipeline".

@@ -32,7 +32,8 @@ import { listLine } from '../decisions/text.ts';
 import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { HttpError, badRequest } from '../http.ts';
-import { HELP, helpOutline, helpThing } from '../guide/text.ts';
+import { HELP, helpOutline } from '../guide/text.ts';
+import { helpFor, OWN, ownOutline } from '../guide/own-text.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
 import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, UNUSED_PART, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
@@ -385,7 +386,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'delegation':
       return fit((await readStanding(ctx, p, a.number)).text.split('\n'), `vantage_read delegations/${a.number}#acts`);
     case 'help':
-      return a.page === undefined ? fit(helpOutline(), `vantage_find in: ${HELP}`) : fit([`${HELP}/${a.page}`, ...headingOutline(helpThing(a.page, ctx.config.PUBLIC_URL).text, 3)], `vantage_read ${HELP}/${a.page}`);
+      if (a.page === OWN) return fit((await helpFor(ctx, p, a.page)).text.split('\n'), `vantage_find in: ${HELP}`);
+      return a.page === undefined ? fit([...helpOutline(), ...(await ownOutline(ctx, p))], `vantage_find in: ${HELP}`) : fit([`${HELP}/${a.page}`, ...headingOutline((await helpFor(ctx, p, a.page)).text, 3)], `vantage_read ${HELP}/${a.page}`);
     case 'jobs': {
       if (!a.name) return fit(shippedJobsOutline().split('\n'), 'vantage_read jobs/<name>');
       const job = shippedJob(a.name);

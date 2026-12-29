@@ -4,7 +4,7 @@
  * waits for the person, and what still runs behind the conversation. The
  * rows above say what happened; these say what is true this minute.
  */
-import type { QueueWait } from '../../../../hub/src/sprout/contract.ts';
+import { SPROUT_NAME, type QueueWait } from '../../../../hub/src/sprout/contract.ts';
 import { SHARED_PLACE } from '../../../../hub/src/sprout/abilities.ts';
 import type { Conversation } from '../state/conversation.ts';
 import type { StreamStatus } from '../state/store.ts';
@@ -30,20 +30,20 @@ export interface ThreadNowLines {
 
 const NOTHING: ThreadNowLines = { attention: null, work: null, line: null, background: [] };
 
-const WAITS: Readonly<Record<QueueWait, NowLine>> = {
-  slots: { id: 'line:slots', title: 'Sprout is busy', description: 'Your message is in line and starts when a place opens.' },
+const waitsFor = (agent: string): Readonly<Record<QueueWait, NowLine>> => ({
+  slots: { id: 'line:slots', title: `${agent} is busy`, description: 'Your message is in line and starts when a place opens.' },
   person: { id: 'line:person', title: 'Your other conversations are running', description: 'This one starts when one of them ends.' },
   hosted: { id: 'line:hosted', title: 'You have as many conversations open as one person may', description: 'This one starts when one of them goes quiet. To run more at once, run them on your own machine.' },
-};
+});
 
 /** The conversation runs on a machine of its person's own, and the hub cannot reach the machine now. */
 const waitsOnMachine = (machine: string, why?: string): NowLine => ({ id: 'line:host', title: `Waiting on ${machine}`, description: why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.` : 'This conversation runs there. It goes on when the machine is awake and online.' });
 
 /** The conversation opens on its host, and its agent has not begun: a sandbox can take minutes to set up the first time. */
-const opensOn = (on: string): NowLine =>
-  on === SHARED_PLACE ? { id: 'line:opening', title: 'Setting up the sandbox', description: 'Sprout starts once it is ready. The first time can take a few minutes.' } : { id: 'line:opening', title: `Starting on ${on}`, description: 'This conversation runs there. It goes on once its agent is up.' };
+const opensOn = (on: string, agent: string): NowLine =>
+  on === SHARED_PLACE ? { id: 'line:opening', title: 'Setting up the sandbox', description: `${agent} starts once it is ready. The first time can take a few minutes.` } : { id: 'line:opening', title: `Starting on ${on}`, description: 'This conversation runs there. It goes on once its agent is up.' };
 
-export function deriveThreadNow(conversation: Conversation | undefined): ThreadNowLines {
+export function deriveThreadNow(conversation: Conversation | undefined, agent: string = SPROUT_NAME): ThreadNowLines {
   if (!conversation) return NOTHING;
   const asked = conversation.state === 'waiting' && conversation.entries.some((entry) => entry.kind === 'ask' && entry.answer === undefined);
   const held = conversation.entries.filter((entry) => entry.kind === 'act' && entry.settled === undefined).length;
@@ -56,8 +56,8 @@ export function deriveThreadNow(conversation: Conversation | undefined): ThreadN
   });
   return {
     background,
-    line: conversation.waitsOn !== undefined ? waitsOnMachine(conversation.waitsOn, conversation.waitsWhy) : conversation.opening !== undefined ? opensOn(conversation.opening) : waits === undefined ? null : WAITS[waits],
-    attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
+    line: conversation.waitsOn !== undefined ? waitsOnMachine(conversation.waitsOn, conversation.waitsWhy) : conversation.opening !== undefined ? opensOn(conversation.opening, agent) : waits === undefined ? null : waitsFor(agent)[waits],
+    attention: asked ? { id: 'attention:ask', title: `${agent} is waiting for your answer` } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
     work: newest === undefined ? null : running.length === 1 ? { id: 'background-work', title: `Running · ${newest.description}` } : { id: 'background-work', title: `${running.length} tasks running in the background`, description: newest.description },
   };
 }

@@ -1,13 +1,15 @@
 /**
  * Sprout's tools, a tab of the Sprout room (ORC-0067, VAN-5048): each personal template's
  * switch for the whole organization, at one version, and the workspace
- * templates installed into workspaces.
+ * templates installed into workspaces, each with the tools it holds, then
+ * every tool on the runtime's shelf (ORC-1023).
  */
 import { Alert } from '../kit/alert.tsx';
 import { useState } from 'react';
 import type { ToolCheck } from '../../../hub/src/live/check.ts';
 import type { SwitchRow, ToolsPage } from '../../../hub/src/web/tools.ts';
 import { send } from '../lib/api.ts';
+import { HeldTools } from '../kit/held-tools.tsx';
 import { ToolTable } from '../kit/jobs.tsx';
 import { AdminAct, cols } from '../kit/admin.tsx';
 import { Switch } from '../kit/controls.tsx';
@@ -84,6 +86,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
                     {r.lines.map((l, i) => (
                       <small key={i}>{l}</small>
                     ))}
+                    <HeldTools rows={r.holds} />
                   </span>
                 </div>
                 <div className="st-td end">
@@ -102,6 +105,21 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
         ) : (
           <Note>No space template is installed.</Note>
         )}
+        {m.spaces.length ? (
+          <div className="st-tbl" style={cols('minmax(0,1fr)')}>
+            {m.spaces.map((s) => (
+              <div key={s.name} className="st-tr">
+                <div className="st-td">
+                  <span className="st-who">
+                    <b>{s.title}</b>
+                    <small>An install of it gives a space these tools.</small>
+                    <HeldTools rows={s.holds} />
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {m.offer ? (
           <CallForm className="st-jf" method="POST" url="/api/v1/installs" button="Install, off" body={(f) => ({ template: String(f.get('template') ?? ''), workspace: String(f.get('workspace') ?? '') })}>
             <label>
@@ -127,6 +145,45 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
           </CallForm>
         ) : (
           <Note>The runtime runs no space template to install.</Note>
+        )}
+      </Sec>
+      <Sec id="shelf" title="Every tool" lead="Each tool any agent here can hold, and its levels. A level holds every level before it. The runtime keeps this list: a tool is added or changed there, never here." {...(m.shelf ? { count: m.shelf.length } : {})}>
+        {m.shelf?.length ? (
+          <div className="st-tbl" style={cols('minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)')}>
+            <div className="st-tr h">
+              <span>Tool</span>
+              <span>Product</span>
+              <span>Levels</span>
+            </div>
+            {m.shelf.map((t) => (
+              <div key={t.tool} className="st-tr">
+                <div className="st-td">
+                  <span className="st-who">
+                    <b>{t.tool}</b>
+                    {t.lines.map((l) => (
+                      <small key={l}>{l}</small>
+                    ))}
+                  </span>
+                </div>
+                <div className="st-td" data-l="Product">
+                  {t.product}
+                </div>
+                <div className="st-td" data-l="Levels">
+                  <ul className="st-holds">
+                    {t.levels.map((l) => (
+                      <li key={l.name}>
+                        <span>
+                          <b>{l.name}</b>: {l.does}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Note>{m.shelf ? 'The runtime has no tool.' : 'The runtime has not told this hub its tools yet.'}</Note>
         )}
       </Sec>
     </>

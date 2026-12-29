@@ -23,6 +23,10 @@ Sprout answers each comment and says what it changed.
 
 ## Talk with other people
 
+Do it here first. Then do it in your own space.
+
+![Leave a comment](pictures/practices/comment-on-a-diagram.json)
+
 1. Open the document and press the first button at the top right.
 
    ![Two comments on a diagram, and the box to add one](pictures/comments-dock.webp)

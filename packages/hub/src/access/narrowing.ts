@@ -155,7 +155,7 @@ export async function markSensitive(ctx: AppContext, p: Principal, t: Target, on
 export const accessView = (spaces: string, who: string, teams: string, bundle = 'null'): string => `cross join access_view(${spaces}::text[], ${who}, ${teams}::text[], ${bundle}::text) av`;
 
 /** Who a read is for: a person and their teams; or, with `bundle`, the public reading a bundle's site (VAN-3089), whom nothing grants and who holds that bundle alone. */
-export type Reader = Pick<Principal, 'userId' | 'teamIds'> & { readonly bundle?: string | undefined };
+export type Reader = Pick<Principal, 'userId' | 'teamIds'> & { readonly bundle?: string | undefined; /** The organization opened the document to everyone, so a reader with no grant of its space came in by no bundle. */ readonly open?: true };
 
 /** The public, reading one bundle as a site. */
 export const bundleReader = (bundleId: string): Reader => ({ userId: '', teamIds: [], bundle: bundleId });
@@ -185,14 +185,14 @@ export const ACCESS_TABLES = ['documents', 'folders', 'restrictions', 'bundle_me
 
 /** What one reader may not see in a workspace, read once a call: what restrictions keep from them, and, for a reader who comes in by a bundle, what no bundle of theirs holds or what is sensitive. A workspace with neither hides nothing. */
 export function hiddenIn(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {
-  return once(`hidden-in\n${workspaceId}\n${p.userId}\n${[...p.teamIds].sort().join(',')}\n${p.bundle ?? ''}`, [...ACCESS_TABLES, 'grants', 'workspaces'], () => readHidden(db, p, workspaceId));
+  return once(`hidden-in\n${workspaceId}\n${p.userId}\n${[...p.teamIds].sort().join(',')}\n${p.bundle ?? ''}\n${p.open ?? ''}`, [...ACCESS_TABLES, 'grants', 'workspaces'], () => readHidden(db, p, workspaceId));
 }
 
 async function readHidden(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {
   const who = [p.userId, [...p.teamIds], p.bundle ?? null] as const;
   const rows = await db.query<{ kind: RestrictKind; id: string; readers: NamedReader[] }>('select target_kind as kind, target_id as id, readers from restrictions where workspace_id = $1', [workspaceId]);
   const kept = rows.filter((r) => !r.readers.some((x) => (x.kind === 'user' && x.id === p.userId) || (x.kind === 'team' && p.teamIds.includes(x.id))));
-  const through = p.bundle !== undefined || (await db.query<{ b: boolean }>('select exists (select 1 from bundle_members where workspace_id = $1) and not workspace_granted($1, $2, $3::text[]) as b', [workspaceId, p.userId, [...p.teamIds]]))[0]?.b === true;
+  const through = p.bundle !== undefined || (!p.open && (await db.query<{ b: boolean }>('select exists (select 1 from bundle_members where workspace_id = $1) and not workspace_granted($1, $2, $3::text[]) as b', [workspaceId, p.userId, [...p.teamIds]]))[0]?.b === true);
   if (!kept.length && !through) return NOTHING_HIDDEN;
   const documents = new Set((await db.query<{ id: string }>(`select d.id from documents d ${accessView('array[$1]', '$2', '$3', '$4')} where d.workspace_id = $1 and not ${documentShown('d')}`, [workspaceId, ...who])).map((r) => r.id));
   const pages = new Map<string, Set<string>>();

@@ -65,6 +65,7 @@ import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { SIDE_CHAT_REASONS } from '../panel/side-chat.ts';
 import { Button } from '../ui/button.tsx';
 import { WaitsStrip } from './waits-strip.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
@@ -168,6 +169,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
 
   const running = conversation?.state === 'working';
   const turn = (conversation && openTurn(conversation)?.id) ?? null;
+  const agent = useAgentName();
   const stopRequest = useStopRequest(turn, running);
   const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes && !e.hub && !commentsIn(e.text) ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
   const attached = useDraftFiles(draftKey, fileStore);
@@ -381,10 +383,10 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
   const notices: ComposerBannerStackItem[] = [...given];
   const limits = usageLimitsItem(conversation, Date.now(), (id) => setDismissed((d) => new Set(d).add(id)));
   if (limits && !dismissed.has(limits.id)) notices.push(limits);
-  if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive }));
+  if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive, agent }));
 
   const lengthMessage = invalidKey === draftKey ? getComposerPromptLengthValidationMessage(prompt) : null;
-  const placeholder = answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? 'Ask Sprout anything');
+  const placeholder = answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? `Ask ${agent} anything`);
   const primaryActions = (
     <ComposerPrimaryActions
       canOperateThread

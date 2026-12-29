@@ -5,7 +5,7 @@
  * serves every tool whose shelf entry names one; none is drawn for one
  * tool alone. The drawing is tool-card-row.tsx and the files beside it.
  */
-import type { ToolCard, ToolCell, ToolResult, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import { SPROUT_NAME, type ToolCard, type ToolCell, type ToolResult, type TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { Entry, EntryOf, ToolLive } from '../state/conversation.ts';
 
 export type ToolCardState = 'running' | 'stopping' | 'stopped' | 'done' | 'failed';
@@ -154,14 +154,14 @@ export function countsOf(calls: readonly CallView[]): readonly { readonly n: num
 }
 
 /** The line under the running call's bar: how long before the product gives up, or before Sprout stops it. */
-export function leftWords(v: CallView): { readonly lead?: string; readonly strong?: string; readonly tail?: string; readonly warn?: string } {
-  const cap = v.card.cap ? ` Sprout stops at ${clock(v.card.cap)}.` : '';
+export function leftWords(v: CallView, agent: string = SPROUT_NAME): { readonly lead?: string; readonly strong?: string; readonly tail?: string; readonly warn?: string } {
+  const cap = v.card.cap ? ` ${agent} stops at ${clock(v.card.cap)}.` : '';
   if (v.state === 'stopping') return { tail: 'Stopping. The answer so far will be kept.' };
   if (v.progress) return { strong: `${Math.round((v.progress.progress / v.progress.total) * 100)}%`, tail: ` done, ${clock(v.ms)} in.${cap}` };
   const limit = v.card.limit;
   if (limit && v.ms < limit) return { strong: clock(limit - v.ms), tail: ` before ${productOf(v.card)} gives up.${cap}` };
-  if (limit && v.card.cap) return { warn: `Past ${productsOwn(v.card)} ${clock(limit)} limit.`, lead: ' Sprout stops in ', strong: clock(v.card.cap - v.ms), tail: '.' };
-  return v.card.cap ? { tail: `Sprout stops at ${clock(v.card.cap)}.` } : {};
+  if (limit && v.card.cap) return { warn: `Past ${productsOwn(v.card)} ${clock(limit)} limit.`, lead: ` ${agent} stops in `, strong: clock(v.card.cap - v.ms), tail: '.' };
+  return v.card.cap ? { tail: `${agent} stops at ${clock(v.card.cap)}.` } : {};
 }
 
 /** The fold that opens a call's query and steps, by what it holds. */

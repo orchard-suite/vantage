@@ -44,7 +44,7 @@ export function servedAs(id: string): { readonly type: string; readonly kind: At
 /** A file a person gives, checked: refused with a reason when the model cannot read it, it is too large, or it is not what its type says; else its id (its bytes' hash and extension) and how it is served. */
 export function checkedFile(name: string, type: string, bytes: Uint8Array): { readonly id: string; readonly mimeType: string; readonly served: string; readonly kind: AttachmentKind } {
   const kind = attachmentKind(name, type);
-  if (!kind) throw new HttpError(415, `Sprout reads pictures (PNG, JPEG, GIF, WebP), PDFs, and text files; ${name} is none of these`);
+  if (!kind) throw new HttpError(415, `send pictures (PNG, JPEG, GIF, WebP), PDFs, or text files; ${name} is none of these`);
   if (bytes.length === 0) throw new HttpError(400, `${name} is empty`);
   if (bytes.length > ATTACHMENT_MAX_BYTES[kind]) throw new HttpError(413, `${name} is larger than ${ATTACHMENT_MAX_BYTES[kind] / 1024 / 1024} MB`);
   const mimeType = kind === 'text' ? 'text/plain' : attachmentType(name, type);

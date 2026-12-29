@@ -36,6 +36,8 @@ export interface GuideBook {
   /** The document's own text, which holds the evidence its pages cite. */
   readonly yaml: string;
   readonly assets: AssetSource;
+  /** The guide as its authors keep it, when this one leaves out what its reader may not read. What the hub notes of a page is noted of this one. */
+  readonly whole?: GuideBook;
 }
 
 export type GuideSource = Pick<GuideBook, 'key' | 'address' | 'href' | 'version'> & {
@@ -70,10 +72,12 @@ export function guideFile(b: Pick<GuideBook, 'assets'>, path: string): Uint8Arra
 
 /** The address of a guide's page, and of a part of it. */
 export function guideHref(b: Pick<GuideBook, 'href' | 'key'>, page?: string, part?: string): string {
-  const at = page === undefined ? b.href : b.href === SHIPPED_HREF ? `${b.href}/${encodeURIComponent(page)}` : `${b.href}?view=${encodeURIComponent(page)}`;
+  const at = page === undefined ? b.href : b.href === SHIPPED_HREF || b.href === ORG_HREF ? `${b.href}/${encodeURIComponent(page)}` : `${b.href}?view=${encodeURIComponent(page)}`;
   return part ? `${at}#${encodeURIComponent(part)}` : at;
 }
 export const SHIPPED_HREF = '/guide';
+/** Where the organization's own pages are, inside Vantage's guide. */
+export const ORG_HREF = `${SHIPPED_HREF}/at`;
 
 /** A page by the name an address gives it, which may be one it had before. */
 export const pageNamed = (b: Pick<GuideBook, 'pages' | 'was'>, name: string): GuidePage | undefined => b.pages.get(name) ?? b.pages.get(b.was.get(name) ?? '');

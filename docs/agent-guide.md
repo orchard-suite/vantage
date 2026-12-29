@@ -800,8 +800,9 @@ goes deeper the further a person reads.
 title: Shop guide
 guide:
   line: The shop's till, its orders, and its prices. Start at the top.
+  try: [take-an-order, give-money-back]   # optional: up to three practices the home opens with
   parts:                       # every page, in the order to learn them
-    - { name: Your first day, line: What it is., pages: [what-the-shop-is, take-an-order] }
+    - { name: Your first day, line: What it is., art: start, pages: [what-the-shop-is, take-an-order] }
     - { name: Behind the till, pages: [refunds] }
   paths:                       # optional: shorter ways through, each some of the pages
     - id: till
@@ -861,6 +862,10 @@ press away, and may read on. A page is counted as read there. The rail
 beside it lists the basics and the details apart. A page with nothing
 deeper has no line.
 
+The home shows each part as a card with a drawing. `art` picks it, by what
+the part is about: `start`, `day`, `write`, `track`, `plan`, `decide`,
+`agents`, `account`, or `admin`. Without it the parts take them in turn.
+
 How to write one:
 
 - **Teach, never sell.** The reader already has the product. Say what a
@@ -884,7 +889,9 @@ How to write one:
   to keep it inside its step. A film, a deck, and a diagram stand
   between sections, never in a step.
 - **A picture with numbers on it** has its key right under it: a numbered
-  list with one line for each number, drawn in the same color. So steps
+  list with one line for each number, its name in bold first:
+  `1. **The stages** They run from the first to Done.` Pointing at a line
+  lights its place on the picture, and the other way round. So steps
   never come right after a picture. Put the steps first, or put the
   picture inside the step it shows.
 - Write to a person with the screen in front of them: everyday words and
@@ -946,12 +953,39 @@ keeps a thing in the hand. A page is about 700 pixels wide, so keep a part
 no wider than that: a whole window reads small.
 
 `vantage film <guide folder> --at <url>` takes every picture and does every
-walk in the running app. It keeps each picture, each film and its still,
-and `films/looks.json`, which says how each looks. A walk or a picture
-that cannot find a thing says at which step it stopped, keeps the one it
+walk and practice in the running app. It keeps each picture, each film and
+its still, and `films/looks.json`, which says how each looks. A walk, a
+practice, or a picture that cannot find a thing says at which step it stopped, keeps the one it
 had, and marks its page: a film is also the check that its task still
 works. `vantage --help` lists its flags. Until one is made, a page stands
 without it (`guide-film-unmade`).
+
+**Practices.** `![Take an order](pictures/practices/take-an-order.json)` on
+a line of its own is a task the reader does, press by press, on a copy of
+the screen. Nothing they press changes their work. Put one above the steps
+of the task a page is most about: `Do it here first. Then do it for real.`
+Nobody draws one: a list beside the guide,
+`walks/orders.practices.yaml`, says what is pressed, and in what words the
+reader is asked.
+
+```yaml
+practices:
+  - name: take-an-order
+    title: Take an order          # the task, as its reader would ask for it
+    at: /orders
+    done: You took an order.      # what they did, once it is done
+    yours: {label: Take one for real, href: /orders}   # where they do it next
+    steps:
+      - {press: 'button "New order"', say: 'Press New order.'}
+      - {type: Two lamps, into: textbox "What they want", say: 'Press the box. We type it for you.'}
+      - {press: 'button "Save"', say: 'Press Save.'}
+      - {see: text "Order saved"}   # no `say`: it only sets the screen
+```
+
+`first` sets the screen before each practice of a list, and a practice's
+`after` puts back what it changed. A step that says something is a press, a
+`type`, or a `pick`. Keep one to six presses, on made-up work, and to one
+task. The guide keeps which ones each reader finished.
 
 **What may be out of date.** Nobody types it. The Guide tab, and
 `<space>/<guide>/stale` as text, count it from what moves by itself:
@@ -974,6 +1008,50 @@ yourself; never answer that from memory. `vantage_find` with `in: help`
 looks for words, `vantage_outline help` lists every page, and
 `vantage_read help/<page>` reads one, with its link for the person, where
 it is in the hub, and your own tools for it.
+
+**The organization's own pages** stand inside Vantage's guide, each shown
+only to the people it is for. They are a guide of the organization's, in a
+space of its own, that an admin names under Admin, Organization, Guide
+(`PUT /help/organization {guide: "space/document"}`). Naming one lets
+everyone signed in read its pages there, whoever may open the space; a
+restricted space cannot hold it.
+
+```yaml
+title: How we work at Acme
+guide:
+  style: acme-handbook/acme-look   # whose logo the pages wear (guide#styles)
+  parts:
+    - { name: Agents and tools, pages: [weekly-status, mail] }
+    - { name: How we work, pages: [first-week, who-to-ask] }
+  notes:                           # what it adds to pages of Vantage's guide
+    - { on: items#make-an-item, says: 'Ours start with **SHOP**.' }
+views:
+  - id: weekly-status
+    kind: doc
+    title: Weekly status
+    line: Writes the status of your team for the week.
+    file: pages/weekly-status.md
+    features: ['agent:weekly-status']   # who has the agent sees the page
+    yours: You press Send               # what it leaves to the reader
+  - { id: mail, kind: doc, title: Mail, file: pages/mail.md, features: ['tool:mail'] }
+  - { id: first-week, kind: doc, title: Your first week, file: pages/first-week.md }
+```
+
+- **Who sees a page** is what it is about, never a list of people. A page
+  about `agent:<name>` or `tool:<name>` is for those who have it or may
+  turn it on; `persona:<name>` and `pack:<name>` name a group of people; a
+  page with none of them is for everyone. An agent a reader was not given
+  is on no page, list, or search of theirs.
+- **Never write what the agent says of itself**: when it works, what it
+  uses, what it can touch, and its version stand on its page from the agent.
+  Write what it is for, what comes back, and what it is not for.
+- **What needs a page** is counted: Admin, Organization, Guide lists each
+  agent and tool with no page, and each page whose agent changed since its
+  words were last right.
+- The page id `agents` is taken, by the list of everything a reader has.
+- `help/at` lists the pages for the person you answer for, and
+  `help/at/<page>` reads one. When someone asks what they can use here,
+  read it. `vantage_find` with `in: help` looks in them too.
 
 ### Deck: slides
 
@@ -1256,7 +1334,9 @@ style:
 - The faces are TrueType files beside the style. The hub measures every
   slide with them, so a slide that fits in the style fits when drawn.
 - A logo is an svg or a png made of shapes; text inside a logo picture is
-  not drawn in every export.
+  not drawn in every export. `logo` may also name `dark`, the logo for a
+  dark page, `mark`, a square sign for a small place, and `markDark`. The
+  organization's pages in the guide wear the mark, or the logo without one.
 - Ink and muted must read at 4.5:1 on the canvas and the accent at 3:1;
   a save refuses colors that do not (`style-contrast`).
 - `components` are the parts a brand's own slides carry. Each one is
@@ -7244,7 +7324,12 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   Anyone reads it; only an admin writes it, and writing a new name makes
   one. Its text is live as saved, like the estate's. Its header's `on`
   and `teams` (team spaces by slug; none is everyone) change no
-  text. A hub starts with one empty
+  text. Its header's `called` is what Sprout goes by in a conversation
+  that follows it: up to 40 letters, digits, spaces, and `.'-`. It is
+  saved with the text as one version, and a write that leaves it out
+  keeps it; empty is Sprout. A `restore` brings back the old text and the
+  old name. The name is words only: the mark, the face, and `@Sprout` in
+  a comment stay the same. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
   person's own default (their `sprout.persona` preference) when it is on
@@ -7410,21 +7495,22 @@ machine's runner is too old to take it.
 
 #### Its skills
 
-A skill is a text that guides how Sprout does one type of job; a command
-is one Sprout runs when a person names it (VAN-5042 point 16). Sprout
-calls each `<plugin>:<name>`, and the plugin says its one source:
+A skill is a text that guides how Sprout does one type of job (VAN-5042
+point 16). Sprout calls each `<plugin>:<name>`, and the plugin says its
+one source:
 
-- A marketplace plugin's name: read from the estate's plugin
-  marketplace, a repository that holds `.claude-plugin/marketplace.json`.
-  Of each plugin it lists, Sprout takes `skills/<name>/SKILL.md` with the
-  text files beside it, and `commands/<name>.md`; never a tool server, a
-  hook, or an agent. A plugin kept in another repository on the same
-  forge is read there. The marketplace is read when its settings change
-  and every few minutes after; a skill whose files did not change is not
-  read again.
-- `estate`: the estate's own skills, which an admin writes.
-- A team space's slug: that space's own skills, for its members,
-  once an admin turns them on. Its owner or an admin writes them.
+- A plugin's own name: from one of its person's tool packs. The shared
+  host reads which plugins those packs hold and loads them, so a chat
+  holds what its person's own machine holds. The hub keeps no copy of
+  them and does not list them; a skill for everyone goes in a pack.
+- `space-<slug>`: a skill a team space wrote, for its members, once an
+  admin turns the space on. Its owner or an admin writes it at
+  `skills/<space>/<name>`. A conversation on the shared host loads it; one
+  on a person's own machine holds that machine's plugins only.
+
+The estate's own skills, at `skills/estate/<name>`, are not loaded as
+skills. An admin writes them, and one of them may fill the chief of staff
+slot (below).
 
 The addresses:
 
@@ -7436,30 +7522,22 @@ The addresses:
   its cap and still gets somewhere moves to a big job's by itself, and
   one that does not, or spends that too, stops, says what it did and what
   is left, and waits on a card over the message box until its person
-  resumes it. `skills.marketplace` names the forge, the repository, and its
-  ref, and signs in as the git connector does (`token` or `app`, a secret
-  reference). `skills.workspaces` lists the team spaces that write
-  skills; one may not take the name of a marketplace plugin, `estate`,
-  or `vantage`. `skills.chief` names the skill that makes Sprout a
-  person's chief of staff in their conversation for the day, the
-  estate's or a marketplace plugin's; with none, Vantage's own does. A
-  comment above them says how the last read went.
-- `skills`: the catalog. Every skill and command Sprout may load, where
-  it came from, its version, how often it was used in the last 30 days,
-  its scripts, and why one is not loaded.
-- `skills/<plugin>/<name>`: one skill's `SKILL.md`. A marketplace's are
-  read only; to change one for the estate, write it at
-  `skills/estate/<name>`. An admin promotes a space's skill the same
-  way.
+  resumes it. `skills.workspaces` lists the team spaces that write
+  skills. `skills.chief` names the estate's skill that makes Sprout a
+  person's chief of staff in their conversation for the day, as
+  `estate:<name>`; with none, Vantage's own does.
+- `skills`: the catalog of the skills written here, with whose each is,
+  its version, and how often a space's was used in the last 30 days.
+- `skills/<space>/<name>` or `skills/estate/<name>`: one skill's
+  `SKILL.md`.
 
 A skill's header names it and says when to use it (`description`, which
 it needs). A skill adds no tool and no power: one whose header asks for
-tools, hooks, a tool server, or a permission mode is refused, with the
-reason in the catalog. A skill's scripts run only on a scratch computer,
-and a session here has none, so Sprout follows the text and says a
-script cannot run. A written skill is live as it is saved; an empty text
-retires it. A conversation keeps the versions it began with until it
-ends, and a skill call shows in the work log as `Skill` with its name.
+tools, hooks, a tool server, or a permission mode, or whose text runs a
+command as it loads (`` !`command` ``), is refused, with the reason. A
+written skill is live as it is saved; an empty text retires it. A
+conversation keeps the versions it began with until it ends, and a skill
+call shows in the work log as `Skill` with its name.
 
 ```markdown
 ---
@@ -7572,7 +7650,7 @@ seat:
 
 An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
 on, what it may and may not do, this text and the organization's
-instructions with their history, the skills and their sources, the tools,
+instructions with their history, the skills written here, the tools,
 use and spend by day, month, person, space, model, and skill, with a
 CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
 its health. Every
@@ -8420,7 +8498,9 @@ a press ends it and opens a fresh one where it was, with `started: true`.
 A start that names another template or machine moves a
 run that rests: the hub ends that conversation and opens the item's run on
 the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
-Paused, with when its last turn ended, and Resume is that press.
+Paused, with when its last turn ended, and Resume is that press. A run its
+person stops in the app it runs in stays paused too: the hub starts it
+again only when they speak there or start the item.
 
 - On the item's page its owner picks one under Start.
 - `vantage_read SW-12#templates` lists, for its owner, every template and
@@ -8469,6 +8549,11 @@ Read them as text:
   opens the admin's own session as a conversation would, and answers
   the tools the runtime holds for them and whether they signed in, or
   why not. It ends the session at once and calls no product.
+- A template holds tools from the runtime's shelf (ORC-1023), each at a
+  level that holds every level before it. `GET /api/v1/templates` answers
+  an admin the shelf, each tool with its product and its levels in words,
+  and under each template the tools it `holds`. The hub keeps no tool's
+  address, scope, or credential: add or change a tool in the runtime.
 - `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
   may spend, in US dollars, over a rolling window of whole days or hours
   (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).

@@ -1,5 +1,9 @@
 ## Save something as a file
 
+Do it here first. Then do it in your own space.
+
+![Save a diagram for PowerPoint](pictures/practices/save-as-a-file.json)
+
 1. Open the document and press the second button at the top right.
 2. Pick the kind of file on the left.
 

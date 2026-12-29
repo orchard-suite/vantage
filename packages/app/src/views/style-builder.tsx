@@ -37,6 +37,13 @@ const COLORS: readonly (readonly [string, string])[] = [
   ['fill', "Fill: a table's head row (default canvas)"],
 ];
 
+/** The rest of a logo set, each optional beside the logo itself. */
+const LOGOS: readonly (readonly [string, string, string])[] = [
+  ['logo.dark', 'Dark', 'The logo on a dark page. Without it, dark uses the logo above.'],
+  ['logo.mark', 'Square', "The logo as a square sign. Your own part of the guide wears it beside your organization's name."],
+  ['logo.markDark', 'Square, dark', 'The square sign on a dark page.'],
+];
+
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** The value at a dotted path of the style. */
@@ -293,6 +300,17 @@ export function StyleBuilder({ view: m }: { readonly view: ViewOf<'style'> }) {
               </label>
               <span className="f-hint">Shapes only: words inside a logo picture are not drawn in every export.</span>
             </div>
+            {LOGOS.map(([path, name, hint]) => (
+              <div className="sb-file" key={path}>
+                <span className="caps">{name}</span>
+                <code>{str(path) || 'none'}</code>
+                <label className="btn sm">
+                  Upload svg or png
+                  <input type="file" accept=".svg,.png,image/svg+xml,image/png" hidden disabled={!edit || !str('logo.file')} onChange={upload(path, 'assets')} />
+                </label>
+                <span className="f-hint">{hint}</span>
+              </div>
+            ))}
             <div className="sb-row">
               <label htmlFor="sb-place">Place</label>
               <select className="field" id="sb-place" value={str('logo.place') || 'top-right'} disabled={!edit} onChange={text('logo.place')}>

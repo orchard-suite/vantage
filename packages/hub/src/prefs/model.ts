@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { CardsSchema } from '../cards/schema.ts';
 import { PERSONA_NAME } from '../sprout/personas.ts';
-import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
+import { CHAT_ALOUD, CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { DAY_LANES } from '../day/lanes.ts';
 import { DayLanesSchema } from '../day/lanes-schema.ts';
@@ -116,6 +116,8 @@ export const PREFS = {
   'sprout.tools': { schema: z.enum(CHAT_TOOLS), fallback: 'showAll' },
   /** What a finished turn of Sprout's folds (sprout/chat-view.ts). */
   'sprout.fold': { schema: z.enum(CHAT_FOLDS), fallback: 'notes' },
+  /** How much of a turn a screen reader hears as Sprout works (sprout/chat-view.ts). */
+  'sprout.aloud': { schema: z.enum(CHAT_ALOUD), fallback: 'status' },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown; readonly personal?: true }>;
 
 export type PrefName = keyof typeof PREFS;

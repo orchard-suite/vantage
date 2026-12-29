@@ -36,6 +36,7 @@ import { sessionStart } from './rewind.ts';
 import { goesOn } from './resume.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
+import { calledIn } from './persona-follow.ts';
 import { keep, lock, put, type Hosted } from './hosted-row.ts';
 import { pickModel } from './model-pick.ts';
 import { runRepository } from './run-repository.ts';
@@ -96,7 +97,7 @@ interface Sending {
 
 /** A message as the conversation's host is handed it (hosted-words.ts): the first of a session new to the conversation carries what was said before. */
 async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> {
-  const past = at.recall ? await recallBefore(o.tx, at.id, m.id) : undefined;
+  const past = at.recall ? await recallBefore(o.tx, at.id, m.id, await calledIn({ ...o.ctx, db: o.tx }, at)) : undefined;
   if (at.recall) await keep(o.tx, at, { recall: false });
   return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past);
 }

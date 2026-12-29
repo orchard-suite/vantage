@@ -1,7 +1,7 @@
 name: Films
 
-# The guide's films and pictures (guide/walks): each task is done, and each
-# screen a page shows is taken, in a real browser on a preview hub of this
+# The guide's films, pictures, and practices (guide/walks): each task is done,
+# and each screen a page shows is taken, in a real browser on a preview hub of this
 # commit, and they go into a small image of their
 # own in the hub's package, films-latest, which the hub image copies them
 # from. A release waits
@@ -43,7 +43,7 @@ env:
 jobs:
   films:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
@@ -80,7 +80,7 @@ jobs:
         run: |
           make films | tee films.txt || true
           { echo '```'; cat films.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          rm -f guide/films/*.stopped.png guide/pictures/*.stopped.png
+          rm -f guide/films/*.stopped.png guide/pictures/*.stopped.png guide/pictures/practices/*.stopped.png
           ls guide/films/looks.json
           echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
       - id: push

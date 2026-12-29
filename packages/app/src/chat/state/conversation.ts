@@ -5,7 +5,7 @@
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
-import { personaLine, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
+import { personaLine, SPROUT_NAME, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
 import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
 import { newsOfWords } from '../../../../hub/src/tracking/wake-words.ts';
 
@@ -357,9 +357,9 @@ export function openAsk(c: Conversation | undefined): EntryOf<'ask'> | undefined
 }
 
 /** Why the last turn failed, in the hub's words, while nothing came after it. */
-export function lastFailure(c: Conversation): string | undefined {
+export function lastFailure(c: Conversation, agent: string = SPROUT_NAME): string | undefined {
   const last = c.turns[c.turns.length - 1];
-  return last?.ended?.outcome === 'failed' ? (last.ended.error === undefined ? 'Sprout could not finish its answer.' : readableError(last.ended.error)) : undefined;
+  return last?.ended?.outcome === 'failed' ? (last.ended.error === undefined ? `${agent} could not finish its answer.` : readableError(last.ended.error)) : undefined;
 }
 
 /** A model's error, as T3's error banner reads it: the message inside a JSON error body, else the words as they came. */

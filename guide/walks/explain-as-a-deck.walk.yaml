@@ -5,6 +5,7 @@ steps:
     maybe: true
   - press: css [data-rail=sprout]
   - press: button "New conversation"
+  - press: css dialog.pal [role=option]:has-text("Beacon")
   - start: true
   - hold: 0.6
   - type: Explain our release process as a short deck for the store managers.

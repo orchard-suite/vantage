@@ -15,6 +15,8 @@ If you want more room, press the button with two arrows at the top. The conversa
 
 Ask for the finished thing. "Make me two slides about this" works better than "how do I make slides?"
 
+![Ask Sprout something](pictures/practices/ask-sprout.json)
+
 | You want to | Ask it like this |
 |---|---|
 | Know what to do | What waits for me, and what should I do first? |
@@ -198,6 +200,8 @@ Point at a conversation to read its whole name, and to get two buttons. On a pho
 
 1. Hide it until a day you choose.
 2. Put it away, because you are done with it.
+
+The list that opens from the name at the top of the Sprout panel has the same two buttons. It stays open, so you can put away one after another.
 
 To keep a conversation at the top of the list, right-click it and press **Pin**. The same menu can rename it, mark it unread, or delete it.
 

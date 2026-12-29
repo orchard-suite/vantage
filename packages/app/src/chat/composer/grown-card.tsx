@@ -13,7 +13,7 @@ import type { ComposerBannerStackItem } from './banner.tsx';
 const dollars = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** The line for the big job under way; none while no turn works, or the one that does is no big job. */
-export function useGrownCard(conversation: Conversation | undefined, stop: () => void): ComposerBannerStackItem | undefined {
+export function useGrownCard(conversation: Conversation | undefined, stop: () => void, agent: string): ComposerBannerStackItem | undefined {
   const last = conversation && !rests(conversation) ? conversation.turns.at(-1) : undefined;
   const grew = last?.ended ? undefined : last?.grew;
   return useMemo(
@@ -22,7 +22,7 @@ export function useGrownCard(conversation: Conversation | undefined, stop: () =>
         id: 'grown',
         variant: 'info',
         icon: <BackgroundIcon />,
-        title: 'This is a bigger job. Sprout is still working.',
+        title: `This is a bigger job. ${agent} is still working.`,
         description: `${grew.costUsd === undefined ? 'It' : `It has passed ${dollars(grew.costUsd)}, and it`} may spend up to ${dollars(grew.usd)}.`,
         wraps: true,
         actions: (
@@ -31,6 +31,6 @@ export function useGrownCard(conversation: Conversation | undefined, stop: () =>
           </Button>
         ),
       },
-    [grew, stop],
+    [grew, stop, agent],
   );
 }

@@ -35,6 +35,8 @@ export interface LayerRow {
   readonly domain: string | null;
   readonly version: number;
   readonly text: string;
+  /** What Sprout goes by under this version of a persona; empty is Sprout, as every other layer's is. */
+  readonly called: string;
   readonly author_id: string | null;
   readonly author: string | null;
   readonly state: LayerState;
@@ -42,7 +44,7 @@ export interface LayerRow {
   readonly settled_at: Date | null;
 }
 
-const COLUMNS = "l.id, l.org_id, l.workspace_id, l.persona, l.domain, l.version, l.text, l.author_id, coalesce(u.email, u.display_name, u.subject) as author, l.state, l.created_at, l.settled_at";
+const COLUMNS = "l.id, l.org_id, l.workspace_id, l.persona, l.domain, l.version, l.text, l.called, l.author_id, coalesce(u.email, u.display_name, u.subject) as author, l.state, l.created_at, l.settled_at";
 const FROM = 'sprout_layers l left join users u on u.id = l.author_id';
 const SAME = 'l.org_id = $1 and l.workspace_id is not distinct from $2 and l.persona is not distinct from $3 and l.domain is not distinct from $4';
 const keyOf = (k: LayerKey): [string | null, string | null, string | null] => [k.workspaceId, k.persona, k.domain];
@@ -52,10 +54,10 @@ export async function layerVersions(db: Db, orgId: string, key: LayerKey, limit 
   return db.query<LayerRow>(`select ${COLUMNS} from ${FROM} where ${SAME} order by l.version desc limit $5`, [orgId, ...keyOf(key), limit]);
 }
 
-/** A layer's live version and its text; version 0 and no text when none is live. */
-export async function liveLayer(db: Db, orgId: string, key: LayerKey): Promise<{ version: number; text: string }> {
-  const row = (await db.query<{ version: number; text: string }>(`select l.version, l.text from sprout_layers l where ${SAME} and l.state = 'live'`, [orgId, ...keyOf(key)]))[0];
-  return row ?? { version: 0, text: '' };
+/** A layer's live version, its text, and the name a persona gives; version 0 and no text when none is live. */
+export async function liveLayer(db: Db, orgId: string, key: LayerKey): Promise<{ version: number; text: string; called: string }> {
+  const row = (await db.query<{ version: number; text: string; called: string }>(`select l.version, l.text, l.called from sprout_layers l where ${SAME} and l.state = 'live'`, [orgId, ...keyOf(key)]))[0];
+  return row ?? { version: 0, text: '', called: '' };
 }
 
 /** Each domain with a live layer that says something, by name, with its version and text. */
@@ -64,10 +66,10 @@ export async function liveDomains(db: Db, orgId: string): Promise<Map<string, { 
   return new Map(rows.map((r) => [r.domain, { version: r.version, text: r.text }]));
 }
 
-/** The live version of each persona that has one, by name. */
-export async function livePersonaVersions(db: Db, orgId: string): Promise<Map<string, number>> {
-  const rows = await db.query<{ persona: string; version: number }>("select persona, version from sprout_layers where org_id = $1 and persona is not null and state = 'live'", [orgId]);
-  return new Map(rows.map((r) => [r.persona, r.version]));
+/** The live version of each persona that has one, by name, and the name it gives Sprout. */
+export async function livePersonas(db: Db, orgId: string): Promise<Map<string, { version: number; called: string }>> {
+  const rows = await db.query<{ persona: string; version: number; called: string }>("select persona, version, called from sprout_layers where org_id = $1 and persona is not null and state = 'live'", [orgId]);
+  return new Map(rows.map((r) => [r.persona, { version: r.version, called: r.called }]));
 }
 
 /** The live text of the estate's layer and of each workspace named that has one. */
@@ -96,17 +98,18 @@ async function goLive(tx: Db, orgId: string, key: LayerKey, id: string): Promise
   await tx.query("update sprout_layers set state = 'live', settled_at = coalesce(settled_at, now()) where id = $1", [id]);
 }
 
-/** Saves a new version of a layer, live at once; saving the live text again changes nothing. */
-export async function saveLayer(db: Db, orgId: string, key: LayerKey, text: string, authorId: string | null): Promise<Saved> {
+/** Saves a new version of a layer, live at once; saving the live text again changes nothing. `called` is the name a persona gives Sprout; absent keeps the live one's. */
+export async function saveLayer(db: Db, orgId: string, key: LayerKey, text: string, authorId: string | null, called?: string): Promise<Saved> {
   return db.transaction(async (tx) => {
     // One writer of a layer at a time, so two saves never take the same version.
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`sprout-layer:${orgId}:${key.workspaceId ?? ''}:${key.persona ?? ''}:${key.domain ?? ''}`]);
-    const rows = await tx.query<{ version: number; text: string; state: LayerState }>(`select l.version, l.text, l.state from sprout_layers l where ${SAME} order by l.version desc`, [orgId, ...keyOf(key)]);
+    const rows = await tx.query<{ version: number; text: string; called: string; state: LayerState }>(`select l.version, l.text, l.called, l.state from sprout_layers l where ${SAME} order by l.version desc`, [orgId, ...keyOf(key)]);
     const live = rows.find((r) => r.state === 'live');
-    if ((live?.text ?? '') === text) return { version: live?.version ?? 0, same: true };
+    const name = called ?? live?.called ?? '';
+    if ((live?.text ?? '') === text && (live?.called ?? '') === name) return { version: live?.version ?? 0, same: true };
     const version = (rows[0]?.version ?? 0) + 1;
     const id = `lyr_${randomId()}`;
-    await tx.query("insert into sprout_layers (id, org_id, workspace_id, persona, domain, version, text, author_id, state) values ($1, $2, $3, $4, $5, $6, $7, $8, 'past')", [id, orgId, key.workspaceId, key.persona, key.domain, version, text, authorId]);
+    await tx.query("insert into sprout_layers (id, org_id, workspace_id, persona, domain, version, text, called, author_id, state) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'past')", [id, orgId, key.workspaceId, key.persona, key.domain, version, text, name, authorId]);
     await goLive(tx, orgId, key, id);
     return { version, same: false };
   });

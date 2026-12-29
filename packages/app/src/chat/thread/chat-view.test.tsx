@@ -1,9 +1,10 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import type { SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import type { SproutAttachment, SproutHosts, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle, nextFrame } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
+import { agentName } from '../state/agent-name.ts';
 import { events } from '../testing/stream.ts';
 import { isMac } from '../composer/dispatch.ts';
 import { mount, summary } from './chat-view.testing.tsx';
@@ -57,6 +58,25 @@ describe('the chat page', () => {
     fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
     await settle();
     expect(h.calls.at(-1)).toBe('stop c1');
+  });
+
+  test('a new pick of what a screen reader hears takes hold mid-turn, and replays nothing already written', async () => {
+    const { f, prefer } = mount({ id: 'c1', summary: summary({ state: 'working' }) });
+    const heard = (): string => document.querySelector('[data-chat-announce=detail]')?.textContent ?? '';
+    const text = (block: number, delta: string) => ({ kind: 'text', turn: 't1', block, delta }) as const;
+    const reads = (call: string) => ({ kind: 'tool.started', turn: 't1', call, name: 'mcp__vantage__vantage_read', input: { addresses: ['shop/till'] } }) as const;
+    f.last().opens();
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
+    await nextFrame();
+    f.last().sends(...events([text(0, 'I will read the till first.'), reads('r1')], 4));
+    await nextFrame();
+    expect(heard()).toBe('');
+    act(() => prefer({ 'sprout.aloud': 'messages' }));
+    await nextFrame();
+    expect(heard()).toBe('');
+    f.last().sends(...events([text(2, 'The till has two drawers.'), reads('r2')], 6));
+    await nextFrame();
+    expect(heard()).toBe('Sprout: The till has two drawers.');
   });
 
   test("in the dock, each message names the page it was written on, so Sprout knows where the person is", async () => {
@@ -349,6 +369,22 @@ describe('the chat page', () => {
     await settle();
     expect(page().queryByRole('button', { name: /^Model:/ })).toBeNull();
     expect(page().getByRole('button', { name: 'Persona: shopkeeper' })).toBeTruthy();
+  });
+
+  test("a persona's name stands in for Sprout in its conversation, and only there", async () => {
+    const personas = { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper', called: { clerk: 'Juniper' } };
+    const hosts: SproutHosts = { hosts: [], default: { host: 'sandbox' }, shared: { can: ['persona'] } };
+    mount({ personas, hosts });
+    await settle();
+    expect(page().getByRole('textbox', { name: 'Message Sprout' })).toBeTruthy();
+    fireEvent.click(page().getByRole('button', { name: 'Persona: shopkeeper' }));
+    await settle();
+    fireEvent.click(page().getByRole('menuitemradio', { name: 'clerk' }));
+    await settle();
+    expect(page().getByRole('textbox', { name: 'Message Juniper' })).toBeTruthy();
+    expect(page().queryByText(/Sprout/)).toBeNull();
+    // A machine of the person's own runs its own agent, which no persona names.
+    expect(['sandbox', 'laptop'].map((host) => agentName(personas, { host, persona: 'clerk' }))).toEqual(['Juniper', 'Sprout']);
   });
 
   test('with more than one place, the line under the box picks where a new chat runs; with one it is not there', async () => {
