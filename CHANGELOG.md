@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.56.1](https://github.com/orchard-suite/vantage/compare/v11.56.0...v11.56.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** open a chat's address as its page ([840980e](https://github.com/orchard-suite/vantage/commit/840980e4649d1297ac3df7d82475e39ffd927804))
+
 ## [11.56.0](https://github.com/orchard-suite/vantage/compare/v11.55.0...v11.56.0) (2026-12-29)
 
 ### Features
