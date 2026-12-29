@@ -14,19 +14,19 @@ import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationSummary, Effort, PageRef, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationSummary, Effort, PageRef, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
 import type { StartPicks } from '../../../../hub/src/sprout/abilities.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { readPersonas, useSproutPersonas, type ReadPersonas } from '../composer/persona-picker.tsx';
-import { readHosts, useSproutHosts, type ReadHosts } from '../composer/host-picker.tsx';
+import { readHosts, useSproutHosts, type ReadHosts } from '../composer/runs-on.tsx';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { attachFile, deleteConversation, forkConversation, readAttachment, changeConversation, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
-import { useTimelineRewind, type RewindApi } from './use-timeline-rewind.ts';
+import { hubApi, words, type ChatApi } from './chat-api.ts';
+import { useTimelineRewind } from './use-timeline-rewind.ts';
 import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
 import { openAsk, type Queued } from '../state/conversation.ts';
 import { conversations, useConversation, type Conversations } from '../state/store.ts';
@@ -76,26 +76,8 @@ import { handInAnswer, handInAsk, handInQuestion, type HandIn } from '../hand-in
 import { useAgreedSend } from '../hand-in/use-agreed-send.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { useFrame } from '../../lib/frame.ts';
+import { useNewChatSpace } from '../start/use-new-chat-space.ts';
 import { chatAbout } from '../../frame/thing-chat.ts';
-
-/** What the chat asks of the hub about a conversation. */
-export interface ChatApi extends RewindApi {
-  /** Starts a conversation with every pick the new chat made, where it picked to run, in one call. */
-  start(picks?: StartPicks, place?: SproutPlace, about?: string): Promise<ConversationSummary>;
-  /** Finds or makes the person's conversation for today, for the new chat that stands for it, with its picks. */
-  today?(picks?: StartPicks): Promise<ConversationSummary>;
-  send(id: string, what: Send): Promise<{ readonly id?: string }>;
-  /** Keeps a file on the conversation, for a message to name. */
-  attach(id: string, file: File): Promise<SproutAttachment>;
-  /** Saves the secret Sprout waits on into the hub's sealed store. */
-  secret(id: string, ask: string, value: string): Promise<unknown>;
-  rename(id: string, title: string): Promise<unknown>;
-  /** Takes the conversation out of the list until a time. */
-  snooze(id: string, until: string): Promise<unknown>;
-  remove(id: string): Promise<unknown>;
-}
-
-const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, snooze: (id, until) => changeConversation(id, { snoozedUntil: until }), remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -170,8 +152,6 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
   return held.current;
 }
 
-const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
-
 export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, starters, today = false, about, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
@@ -179,6 +159,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const shown = conversationId ?? promoted?.id ?? null;
   const fresh = about ? chatAbout(about.address) : NEW;
   const key = shown ?? fresh;
+  /** A plain new chat is kept in the space its draft names. Today's chat and one on a thing name none. */
+  const kept = useNewChatSpace({ key, plain: shown === null && !today && !about, drafts, onNew });
   /** The conversations this view started, by id: each is known to have begun empty. */
   const started = useRef(new Map<string, ConversationSummary>());
   const known = shown === null ? undefined : summary?.id === shown ? summary : started.current.get(shown);
@@ -344,7 +326,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     if (isClearComposerCommand(said)) {
       // On a conversation with nothing said yet there is nothing to clear: the command only empties the box.
       if (freshAvailable) freshArms.arm(key);
-      drafts.clear(key);
+      drafts.setPrompt(key, '');
       return true;
     }
     // The new chat's words start a conversation the person stays off.
@@ -358,6 +340,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     const sending = points ? [] : files.take(key);
     const pointing = points ?? pointsNow?.(shown);
     const from0 = shown;
+    const { space } = kept;
     const wasNew = isNewChatState;
     captureComposerRect();
     // The box docks and the words show at once; the hub's answer follows.
@@ -378,7 +361,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         if (on === null) {
           // Every pick goes with the start: the chat begins on them, and keeps them.
           const picks: StartPicks = { model: newModel || undefined, effort: newEffort, persona: newPersona || undefined };
-          const made = await (today && api.today ? api.today(picks) : api.start(picks, newHost ? newPlace : undefined, about?.address));
+          const made = await (today && api.today ? api.today(picks) : api.start(picks, newHost ? newPlace : undefined, about?.address, space));
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
@@ -406,6 +389,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         setDockedFor((d) => (d === at ? null : d));
         // The words go back in the box, unless the person has typed others since; the files go back beside them.
         if (!drafts.read(at).prompt) drafts.setPrompt(at, said);
+        if (at === fresh) kept.restore(space);
         files.restore(at, sending);
         toastManager.add({ type: 'error', title: 'The message was not sent', description: words(error) });
       }
@@ -435,8 +419,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   const sendInBackground = (said: string): boolean => {
     const sending = files.take(key);
-    drafts.clear(key);
-    startInBackground({ ...api, start: (picks, place) => api.start(picks, place, about?.address) }, { text: said, files: sending, model: newModel, effort: newEffort, persona: newPersona, place: newPlace }).then(
+    const { space } = kept;
+    // The next one starts in the same space.
+    drafts.setPrompt(key, '');
+    startInBackground({ ...api, start: (picks, place) => api.start(picks, place, about?.address, space) }, { text: said, files: sending, model: newModel, effort: newEffort, persona: newPersona, place: newPlace }).then(
       () => sent.current.push(...sending),
       (error: unknown) => {
         if (!drafts.read(key).prompt) drafts.setPrompt(key, said);
@@ -478,7 +464,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     queue: queueControl,
     canStop: isWorking,
     onStop: stop,
-    onNew,
+    onNew: () => kept.newChat.start(shown === null ? (kept.space ?? null) : (known?.space?.slug ?? null)),
+    onNewWithoutSpace: () => kept.newChat.start(null),
     ...(addressOf ? { addressOf } : {}),
     find,
     ...(embedded ? {} : { extra: { ...details.commands, ...pageCommands } }),
@@ -500,7 +487,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   return (
     <div ref={setRoot} className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-view="true">
       {embedded ? null : (
-        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={onNew} onDelete={(from) => {
+        <ChatHeader conversationId={closed ? null : shown} title={closed ? 'Conversation' : title} controls={<>{details.toggle}{headerControls}</>} onRename={(next) => (shown === null ? Promise.resolve() : api.rename(shown, next))} onNew={() => kept.newChat.ask(kept.space ?? known?.space?.slug)} onDelete={(from) => {
             deleteAskedFrom.current = from;
             setDeleting(shown);
           }}
@@ -514,7 +501,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               <EmptyDescription>It was deleted, or it belongs to someone else.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="mt-4">
-              <Button variant="outline" onClick={onNew}>
+              <Button variant="outline" onClick={() => kept.newChat.ask()}>
                 New conversation
               </Button>
             </EmptyContent>
@@ -554,7 +541,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? heroOf(offer) : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
                 <ComposerSurface.Shell ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto z-10">
-                  {isNewChatState ? <NewChatHeadline offer={offer} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} transitionName={phone ? MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME : undefined} /> : null}
+                  {isNewChatState ? <NewChatHeadline offer={offer} place={kept.place} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} transitionName={phone ? MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME : undefined} /> : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
                     {sync === null ? null : <ThreadSyncStatus phase={sync} />}
                     <ChatComposer
@@ -566,7 +553,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       roomy={isNewChatState}
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
+                      runsOn={{ hosts: hostList.hosts, templates: hostList.templates, shared: hostList.shared, standard: hostList.default, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
                       onSend={send}
                       onStop={stop}
                       pageKeys={pageKeys}

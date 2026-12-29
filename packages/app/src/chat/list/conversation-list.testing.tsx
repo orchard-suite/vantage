@@ -8,6 +8,7 @@ import { SPROUT_API, SPROUT_SEARCH_API, type ConversationSummary } from '../../.
 import { drawIn } from '../../testing/frame.tsx';
 import { settle, withWire, wire, type Sent } from '../../testing/wire.ts';
 import { page } from '../testing/page.ts';
+import { SpacePicker } from '../start/space-picker.tsx';
 import { ConversationList } from './conversation-list.tsx';
 import { selection } from './selection.ts';
 import { undoStore } from './use-list.ts';
@@ -48,7 +49,12 @@ export function withList(): void {
 }
 
 export async function draw(openId: string | null = 'shop') {
-  drawIn(<ConversationList openId={openId} onOpen={(id) => seen.opened.push(id)} onNew={() => seen.opened.push(null)} onToday={() => seen.opened.push('today')} />);
+  drawIn(
+    <>
+      <ConversationList openId={openId} onOpen={(id) => seen.opened.push(id)} onNew={() => seen.opened.push(null)} onToday={() => seen.opened.push('today')} />
+      <SpacePicker />
+    </>,
+  );
   await waitFor(() => expect(page().getByText('Shop opening hours')).toBeTruthy());
 }
 

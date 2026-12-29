@@ -74,7 +74,7 @@ function without(mark: ChatMark, gone: 'stand' | 'goesAt'): ChatMark {
 }
 
 /** A conversation as a change leaves it, shown at once while the hub writes it. */
-export function applyChange<T extends ConversationSummary>(c: T, change: ConversationChange, now: string): T {
+export function applyChange<T extends ConversationSummary>(c: T, change: ConversationChange, now: string, nameOf: (slug: string) => string = (slug) => slug): T {
   const next: Record<string, unknown> = { ...(c as ConversationSummary) };
   const drop = (...keys: string[]) => keys.forEach((k) => delete next[k]);
   if (change.title !== undefined) next['title'] = change.title;
@@ -92,6 +92,8 @@ export function applyChange<T extends ConversationSummary>(c: T, change: Convers
     next['unsettledAt'] = now;
     if (c.mark?.goesAt) next['mark'] = without(c.mark, 'goesAt');
   }
+  if (change.space === null) drop('space');
+  else if (change.space !== undefined) next['space'] = { slug: change.space, name: nameOf(change.space), kept: true };
   if (change.snoozedUntil === null) drop('snoozedUntil', 'snoozedAt');
   else if (change.snoozedUntil !== undefined) Object.assign(next, { snoozedUntil: change.snoozedUntil, snoozedAt: now });
   if (change.visited === 'now') next['visitedAt'] = now;

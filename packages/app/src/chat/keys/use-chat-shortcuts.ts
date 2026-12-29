@@ -29,8 +29,8 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeyCommand> = new Set(['rightPanel.to
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeyCommand> = new Set(['chat.find', 'thread.steerQueuedMessage', 'thread.editQueuedMessage']);
 const OPEN_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
 const PORTALLED_POPUP = OPEN_LAYER;
-/** The hub's command palette, open over the page. */
-const PALETTE_OPEN = '#palette[open]';
+/** The hub's command palette, or the space picker in its look, open over the page. */
+const PALETTE_OPEN = 'dialog.pal[open]';
 
 let popupOwner: Element | null = null;
 const embeddedPanes = new Set<Element>();

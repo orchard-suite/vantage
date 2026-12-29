@@ -153,6 +153,27 @@ describe('the chat page', () => {
     expect(files.files('c1').map((f) => f.file.name)).toEqual(['notes.md']);
   });
 
+  test('a new chat starts in the space picked over the box, and a start the hub refuses gives the words and the space back', async () => {
+    const { h, drafts } = mount();
+    await type('Count the stock');
+    fireEvent.click(page().getByRole('combobox', { name: 'Space: none' }));
+    await settle();
+    fireEvent.click(page().getByRole('option', { name: 'Harbor' }));
+    await settle();
+    expect(page().getByRole('combobox', { name: 'Space: Harbor' })).toBeTruthy();
+    const starts = h.start;
+    h.start = async () => Promise.reject(new Error('no room'));
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(drafts.read('')).toEqual({ prompt: 'Count the stock', space: 'harbor' });
+    h.start = starts;
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(h.calls).toEqual(['start in harbor', 'send c1 Count the stock']);
+    // The next new chat is in no space until its person says so.
+    expect(drafts.read('').space).toBeUndefined();
+  });
+
   test('deleting asks first, then removes the conversation and opens the new chat', async () => {
     const { f, h, moves } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }]));
@@ -328,6 +349,27 @@ describe('the chat page', () => {
     await settle();
     expect(page().queryByRole('button', { name: /^Model:/ })).toBeNull();
     expect(page().getByRole('button', { name: 'Persona: shopkeeper' })).toBeTruthy();
+  });
+
+  test('with more than one place, the line under the box picks where a new chat runs; with one it is not there', async () => {
+    const own = { name: 'keeper', title: 'keeper', sprout: true } as const;
+    const place = { hosts: [], default: { host: 'sandbox', template: 'keeper' }, templates: [own] };
+    const one = mount({ hosts: place });
+    await settle();
+    expect(document.querySelector('[data-chat-runs-on]')).toBeNull();
+    one.unmount();
+    const { h } = mount({ hosts: { ...place, templates: [own, { name: 'builder', title: 'builder' }], hosts: [{ machine: 'till-1', agent: 't3-code', here: false }] } });
+    await settle();
+    fireEvent.click(page().getByRole('button', { name: 'Runs on: Sprout, in the Vantage Hub' }));
+    await settle();
+    expect(page().getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['SproutDefault', 'Builder', 'till-1Asleep or offline']);
+    fireEvent.click(page().getByRole('menuitemradio', { name: 'Builder' }));
+    await settle();
+    expect(page().getByRole('button', { name: 'Runs on: Builder, in its own sandbox' })).toBeTruthy();
+    await type('Count the stock');
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(h.calls[0]).toBe('start on sandbox/builder');
   });
 
   test('a new chat on a place that named no pick shows none, and still runs', async () => {

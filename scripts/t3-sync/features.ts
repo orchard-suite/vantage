@@ -125,7 +125,7 @@ export const FEATURES: readonly Feature[] = [
   ...area('Thread', [
     ['thread.view', 'The chat page: the conversation over the message box, and its overlays', ['ChatView*', 'ThreadRouteView*', 'ChatCanvas*', 'ChatOverlayHosts*', 'TimelineOverlays*', 'threadOverlayRetention*', 'useThreadLifecycle*']],
     ['thread.header', 'The header: the thread\'s title and its actions', ['ChatHeader*']],
-    ['thread.new', 'The empty new chat, with its heading over the message box', ['DraftHeroHeadline*', 'draftHeroTransition*', 'useDraftHeroLayoutTransition*', 'TriageDraftHero*']],
+    ['thread.new', 'The empty new chat, with its heading over the message box', ['DraftHeroHeadline*', 'DraftHeroProjectHeading*', 'DraftProjectName*', 'draftHeroTransition*', 'useDraftHeroLayoutTransition*', 'TriageDraftHero*']],
     ['thread.find', 'Find text in a thread, with marks and next and previous', ['ThreadFind*', 'threadFind*', 'useThreadFind*', 'markdownFindContext*']],
     ['thread.keys', 'Keyboard commands, which a person can rebind', ['keybindings.ts', 'useChatShortcuts*']],
     ['thread.right-panel', 'A panel beside the chat that opens, closes, and fills the page', ['ChatRightPanel*', 'RightPanelSurfaceContent*', 'useRightPanelActions*', 'PanelLayoutControls*', 'rightPanelSurfacePreload*']],
@@ -141,7 +141,7 @@ export const FEATURES: readonly Feature[] = [
     ['thread.issues', 'The items the conversation changed, in its details', ['ThreadDetailsIssueRows*']],
     ['thread.pull-requests', 'Pull requests on a repository, in the thread\'s details', ['ThreadDetailsPrRow*', 'usePullRequestDraftThread*'], NO_SHELL],
     ['thread.repository', 'The thread\'s repository, branch, and changes', ['ThreadRepositorySections*', '*Branch*', 'DiffStatLabel*', 'UserMessageReviewCommentCard*'], NO_SHELL],
-    ['thread.workspace', 'The thread\'s project folder: its name, moving it, cloning it, and its scripts', ['ThreadWorkspaceDialog*', 'useProjectCloneBanner*', 'useProjectScriptEditing*', 'useProviderWorkspaceSnapshotRefresh*', 'useDraftEnvironmentRouting*', 'DraftHeroProjectHeading*', 'DraftProjectName*', 'ThreadCommandSubtitle*'], NO_SHELL],
+    ['thread.workspace', 'The thread\'s project folder: its name, moving it, cloning it, and its scripts', ['ThreadWorkspaceDialog*', 'useProjectCloneBanner*', 'useProjectScriptEditing*', 'useProviderWorkspaceSnapshotRefresh*', 'useDraftEnvironmentRouting*', 'ThreadCommandSubtitle*'], NO_SHELL],
     ['thread.worktrees', 'A git worktree for each thread', ['*Worktree*', '*worktree*'], NO_SHELL],
     ['thread.terminal', 'A terminal under the chat', ['*Terminal*', '*terminal*'], NO_SHELL],
     ['thread.servers', 'Local servers the agent started', ['ThreadServersPanel*'], NO_SHELL],

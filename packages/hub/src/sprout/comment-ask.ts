@@ -26,6 +26,8 @@ export interface CommentPlace {
   /** How the hub's comment tool names it: `workspace: shop, document: orders`, or `record: SHOP-2001`. */
   readonly names: string;
   readonly link: string;
+  /** The space that holds what the comment is on, by id: the conversation is kept there. */
+  readonly space: string;
 }
 
 /** The comment that called Sprout, as facts: where it is, and where a reply to it is kept. */
@@ -55,7 +57,7 @@ export async function askSproutFromComment(ctx: AppContext, author: { readonly o
   const found = await placeOfPerson(ctx, owner);
   if (!found) return undefined;
   const { p, place } = found;
-  const row = await createConversation(ctx.db, owner, (await pickModel(ctx, p, { template: place.template?.name })).model, place.host, place.template?.name);
+  const row = await createConversation(ctx.db, owner, (await pickModel(ctx, p, { template: place.template?.name })).model, place.host, place.template?.name, undefined, undefined, undefined, at.space);
   await append(ctx.db, row.id, [{ kind: 'about', about: commentAbout(c, at) }]);
   await enqueue(ctx.db, row.id, c.text);
   // Its host hears it now.

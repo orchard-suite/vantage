@@ -6,9 +6,9 @@ import { hubFetch } from '../../lib/door.ts';
 
 const at = (id: string): string => `${SPROUT_API}/${encodeURIComponent(id)}`;
 
-/** Starts a conversation where `place` says, else where the hub puts a new one, with the person's picks, in one call: the hub keeps those its place takes. With `about`, the person's one conversation on the thing at that address, made or found. */
-export const startConversation = (picks: StartPicks = {}, place?: SproutPlace, about?: string): Promise<ConversationSummary> =>
-  send<ConversationSummary>('POST', SPROUT_API, { ...(place?.host ? { host: place.host, ...(place.template ? { template: place.template } : {}) } : {}), ...(about !== undefined ? { about: { thing: about } } : {}), ...picks });
+/** Starts a conversation where `place` says, else where the hub puts a new one, with the person's picks, in one call: the hub keeps those its place takes. With `about`, the person's one conversation on the thing at that address, made or found. With `space`, it is kept in that one, by its slug. */
+export const startConversation = (picks: StartPicks = {}, place?: SproutPlace, about?: string, space?: string): Promise<ConversationSummary> =>
+  send<ConversationSummary>('POST', SPROUT_API, { ...(place?.host ? { host: place.host, ...(place.template ? { template: place.template } : {}) } : {}), ...(about !== undefined ? { about: { thing: about } } : {}), ...(space !== undefined ? { space } : {}), ...picks });
 
 /** The person's conversation for today, made by their first message of the day, with their device's zone for a person whose day follows it, and its picks. */
 export const startToday = (picks: StartPicks = {}): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, { today: true, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...picks });

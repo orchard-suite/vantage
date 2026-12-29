@@ -7,6 +7,7 @@ import { settle, wire } from '../../testing/wire.ts';
 import { at, draw, LIST, rowOf, seen, waitFor, writes, withList } from './conversation-list.testing.tsx';
 
 withList();
+import { composerDrafts, NEW_CHAT_DRAFT_KEY } from '../composer/draft-store.ts';
 import { selection } from './selection.ts';
 
 describe('the conversation list', () => {
@@ -31,17 +32,39 @@ describe('the conversation list', () => {
     await waitFor(() => expect(document.querySelector('[data-conversation="quay"]')?.textContent).toContain('SHOP-12: Paint the quay'));
   });
 
-  test('one press settles all that is done in a space, one undo brings all of it back, and a chat still at work stays', async () => {
+  test('the plus on a space starts a chat there, and the pen asks which space first', async () => {
     const harbor = { slug: 'harbor', name: 'Harbor' };
-    const done = ['a', 'b', 'c'].map((id) => ({ ...LIST[2]!, id, title: `Berth ${id}`, space: harbor, endedAt: at(3) }));
-    seen.sent = wire((url) => (url === SPROUT_API ? { configured: true, conversations: [...LIST, ...done, { ...LIST[2]!, id: 'busy', title: 'Berth plan', space: harbor, state: 'working' }] } : {}));
+    seen.sent = wire((url) => (url === SPROUT_API ? { configured: true, conversations: [...LIST, { ...LIST[2]!, id: 'berth', title: 'Berth plan', space: harbor }] } : {}));
     await draw();
-    fireEvent.click(page().getByRole('button', { name: 'Settle 3 done' }));
-    await waitFor(() => expect(writes()).toHaveLength(3));
-    expect(writes().map((w) => w.url)).toEqual(['a', 'b', 'c'].map((id) => `${SPROUT_API}/${id}`));
+    fireEvent.click(page().getByRole('button', { name: 'New conversation in Harbor' }));
+    expect(seen.opened).toEqual([null]);
+    expect(composerDrafts.read(NEW_CHAT_DRAFT_KEY).space).toBe('harbor');
+    fireEvent.click(page().getByRole('button', { name: 'New conversation' }));
+    expect(seen.opened).toEqual([null]);
+    await waitFor(() => expect(page().getByRole('combobox', { name: 'Search spaces' })).toBeTruthy());
+    fireEvent.change(page().getByRole('combobox', { name: 'Search spaces' }), { target: { value: 'no space' } });
+    fireEvent.keyDown(page().getByRole('combobox', { name: 'Search spaces' }), { key: 'Enter' });
+    expect(seen.opened).toEqual([null, null]);
+    expect(composerDrafts.read(NEW_CHAT_DRAFT_KEY).space).toBeUndefined();
+    expect(writes()).toHaveLength(0);
+  });
+
+  test('a chat moves to the space picked from its menu, and Undo puts it back in the one it was in', async () => {
+    const harbor = { slug: 'harbor', name: 'Harbor' };
+    seen.sent = wire((url) => (url === SPROUT_API ? { configured: true, conversations: [...LIST, { ...LIST[2]!, id: 'berth', title: 'Berth plan', space: { ...harbor, kept: true } }] } : {}));
+    await draw();
+    fireEvent.contextMenu(rowOf('berth'), { clientX: 40, clientY: 80 });
+    await waitFor(() => expect(page().getByRole('menuitem', { name: 'Move to space…' })).toBeTruthy());
+    fireEvent.click(page().getByRole('menuitem', { name: 'Move to space…' }));
+    await waitFor(() => expect(page().getByRole('option', { name: /A User/ })).toBeTruthy());
+    fireEvent.click(page().getByRole('option', { name: /A User/ }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
     fireEvent.click(page().getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(writes()).toHaveLength(6));
-    expect(writes().slice(3).map((w) => w.body)).toEqual([1, 2, 3].map(() => ({ settled: false })));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes().map((w) => [w.url, w.body])).toEqual([
+      [`${SPROUT_API}/berth`, { space: 'me' }],
+      [`${SPROUT_API}/berth`, { space: 'harbor' }],
+    ]);
   });
 
   test('Cmd-click selects, and the menu acts on every selected row', async () => {

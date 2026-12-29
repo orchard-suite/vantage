@@ -97,7 +97,28 @@ Type `/` in the box to see what you can do there.
 | `/side` | Asks a small question in a second conversation, so this one stays on its subject |
 | `/clear` | Starts fresh. The old messages stay on the screen, but Sprout no longer uses them |
 
-Start a new conversation for each new subject. A long conversation about five things gives worse answers.
+## Start a new conversation
+
+Start a new one for each new subject. A long conversation about five things gives worse answers.
+
+1. Press the pen at the top of the panel, or at the top of the list on the full page.
+2. Pick the [space](view:spaces) it is about. Type a part of the name to find it, or pick **No space**.
+
+   ![The spaces a new conversation can start in](pictures/sprout-new.webp)
+
+3. Type what you want, and send it.
+
+Before you send, the space is over the box. Press its name to pick another, or press **or start without a space**.
+
+![The name of the space over the message box](pictures/sprout-space.webp)
+
+The space is where the conversation stands in your list. It also tells Sprout what you are working on. Nobody else in the space can read the conversation.
+
+If the space is already in your list, there is a faster way. Point at its name and press the plus. On a phone, the plus is always there.
+
+![The plus on the name of a space](pictures/sprout-plus.webp)
+
+You can also press **Search** at the top of any page and choose **Start a conversation with Sprout**.
 
 ## Come back to the same conversation
 
@@ -112,11 +133,19 @@ The conversation is yours. Someone else who asks about the same thing has their 
 
 ## Choose where it runs
 
-If your organization has set up more than one kind of Sprout, there is a name under the box in a new conversation. Press it to pick another.
+If you have more than one place to run a conversation, there is a line under the box in a new one. It says where this one will run. Press it to pick another.
 
 ![The list of places a conversation can run](pictures/sprout-where.webp)
 
-Each one is made for a kind of work, such as writing or building. A computer of yours can be in this list too. [Connect an agent](view:connect-agents#your-machines) shows how. You cannot change this after the first message.
+| In the list | What it is |
+|---|---|
+| **In the Vantage Hub** | Sprout itself. Use this one when you are not sure |
+| **Custom agents** | Agents your organization made for one kind of work, such as building. Each one works in a sandbox, a small computer of its own |
+| **Your machines** | Your own computers, with the app each one uses, such as T3 Code. [Connect an agent](view:connect-agents#your-machines) shows how to add one |
+
+The one marked **Default** is what you get when you pick nothing. A machine that is **Asleep or offline** starts the work when it wakes up. You cannot change the place after the first message.
+
+If you do not see the line, you have one place, and there is nothing to pick.
 
 ## Find an old conversation
 
@@ -147,9 +176,7 @@ Point at a conversation to read its whole name, and to get two buttons. On a pho
 
 To keep a conversation at the top of the list, right-click it and press **Pin**. The same menu can rename it, mark it unread, or delete it.
 
-To put away everything that is done in a space, point at the name of the space and press **Settle 2 done**. On a phone, hold your finger on the name first.
-
-![The button that puts away everything done in a space](pictures/sprout-sweep.webp)
+To move a conversation to another space, right-click it and press **Move to space**. A conversation about an item, a page, or a file stays in the space of that thing.
 
 Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back.
 
