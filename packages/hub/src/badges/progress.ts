@@ -13,8 +13,9 @@ import { quizzesOf, type QuizEnd } from '../guide/quiz.ts';
 import { shippedCovered } from '../guide/coverage.ts';
 import { shippedGuide, SHIPPED_KEY } from '../guide/shipped.ts';
 import { can } from '../roles.ts';
+import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { ACROSS, BADGES, PARTS, type Badge, type Part } from './catalog.ts';
-import { CHIEF_ASKS, FIRSTS, SET_NEEDS, SET_PAGES, SETS, type First, type FirstSet, type Start } from './firsts.ts';
+import { CHIEF_ASKS, FIRSTS, needsOf, SET_PAGES, SETS, type First, type FirstSet, type Need, type Start } from './firsts.ts';
 import { deedsOf } from './hands-on.ts';
 import { awardsOf, progress, tallyOf, type Award, type Tally } from './judge.ts';
 import { isMetal, levelsOf, roundOf } from './ladder.ts';
@@ -115,14 +116,25 @@ interface Mine {
   readonly read: ReadonlySet<string>;
   readonly right: ReadonlySet<string>;
   readonly fresh: ReadonlySet<string>;
-  readonly office: boolean;
+  readonly has: ReadonlySet<Need>;
   readonly now: Date;
 }
 
+type Who = Pick<Principal, 'orgId' | 'userId' | 'system' | 'viewAs'>;
+
+/** What this person has of what a first may need. */
+async function haves(db: Db, p: Who): Promise<Set<Need>> {
+  const [sprout, user] = await Promise.all([sproutSettings(db, p.orgId), maybe<{ office: boolean }>(db, "select 'microsoft' = any(day_reached) as office from users where id = $1", [p.userId])]);
+  return new Set<Need>([...(chatsOn(sprout) ? (['sprout'] as const) : []), ...(user?.office ? (['office'] as const) : []), ...(can(p, 'people', 'act') ? (['admin'] as const) : [])]);
+}
+/** Whether a first is shown to a person: one they hold, or one they can earn. */
+const shows = (f: First, held: ReadonlySet<string>, has: ReadonlySet<Need>): boolean => held.has(f.id) || needsOf(f).every((n) => has.has(n));
+
 const at = (badge: string, round: number, level: number): string => `${badge}\n${round}\n${level}`;
 
-async function mineOf(db: Db, orgId: string, userId: string): Promise<Mine> {
-  const [tally, awards, hub, marks, holders, reader, right, fresh, user] = await Promise.all([
+async function mineOf(db: Db, p: Who): Promise<Mine> {
+  const { orgId, userId } = p;
+  const [tally, awards, hub, marks, holders, reader, right, fresh, has] = await Promise.all([
     tallyOf(db, userId),
     awardsOf(db, userId),
     badgeHub(db, orgId),
@@ -132,7 +144,7 @@ async function mineOf(db: Db, orgId: string, userId: string): Promise<Mine> {
     db.query<{ page: string }>('select distinct page from guide_answers where user_id = $1 and guide = $2 and is_right', [userId, SHIPPED_KEY]),
     // New to the list since their last look; to someone who never looked, none is newer than another.
     db.query<{ badge: string }>('select l.badge from badge_list l join badge_people b on b.user_id = $1 and l.at > b.seen_at', [userId]),
-    maybe<{ office: boolean }>(db, "select 'microsoft' = any(day_reached) as office from users where id = $1", [userId]),
+    haves(db, p),
   ]);
   return {
     tally,
@@ -143,16 +155,11 @@ async function mineOf(db: Db, orgId: string, userId: string): Promise<Mine> {
     read: new Set(reader?.chapters ?? []),
     right: new Set(right.map((r) => r.page)),
     fresh: new Set(fresh.map((f) => f.badge)),
-    office: user?.office ?? false,
+    has,
     now: new Date(),
   };
 }
 
-/** Whether a person can earn the firsts of a set; one they cannot is never shown to them. */
-const opens = (set: FirstSet, m: Mine, p: Pick<Principal, 'system' | 'viewAs'>): boolean => {
-  const needs = SET_NEEDS[set];
-  return !needs || (needs === 'office' ? m.office : can(p, 'people', 'act'));
-};
 
 const page = (id: string): string => guideHref(shippedGuide(), id);
 
@@ -238,11 +245,11 @@ function rowOf(b: Badge, m: Mine): BadgeRow {
 const firstRow = (f: First, held: ReadonlySet<string>, m: Mine): FirstRow => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start, ...(m.fresh.has(f.id) ? { fresh: true as const } : {}) });
 
 /** The sets a person can earn, with what they hold of each. */
-function setsOf(m: Mine, p: Pick<Principal, 'system' | 'viewAs'>): FirstsOf[] {
+function setsOf(m: Mine): FirstsOf[] {
   const held = new Set(m.awards.map((a) => a.badge));
-  return SETS.filter((s) => opens(s, m, p)).map((set) => {
-    const firsts = FIRSTS.filter((f) => f.set === set).map((f) => firstRow(f, held, m));
-    return { set, got: firsts.filter((f) => f.art.level).length, firsts };
+  return SETS.flatMap((set) => {
+    const firsts = FIRSTS.filter((f) => f.set === set && shows(f, held, m.has)).map((f) => firstRow(f, held, m));
+    return firsts.length ? [{ set, got: firsts.filter((f) => f.art.level).length, firsts }] : [];
   });
 }
 
@@ -256,13 +263,13 @@ const nextOf = (sets: readonly FirstsOf[]): FirstRow[] =>
 
 export async function allBadges(db: Db, p: Principal): Promise<AllBadges | undefined> {
   if ((await badgeHub(db, p.orgId)).state !== 'on') return undefined;
-  const [m, given] = await Promise.all([mineOf(db, p.orgId, p.userId), maybe(db, 'select 1 from badge_founders where user_id = $1 and given_at is not null', [p.userId])]);
+  const [m, given] = await Promise.all([mineOf(db, p), maybe(db, 'select 1 from badge_founders where user_id = $1 and given_at is not null', [p.userId])]);
   const listed = BADGES.filter((b) => b.id !== 'program-graduate' && (!b.retired || m.awards.some((a) => a.badge === b.id)));
   const parts = [...PARTS, ACROSS].map((part) => {
     const rows = listed.filter((b) => b.part === part).map((b) => rowOf(b, m));
     return { part: part as Part, got: rows.filter((r) => r.art.level || r.art.stars).length, rows };
   });
-  const firsts = setsOf(m, p);
+  const firsts = setsOf(m);
   const first = new Set(m.awards.filter((a) => a.round === 0).map((a) => at(a.badge, 0, a.level)));
   const gotFirsts = firsts.reduce((n, s) => n + s.got, 0);
   const allFirsts = firsts.reduce((n, s) => n + s.firsts.length, 0);
@@ -302,7 +309,7 @@ async function yearOf(db: Db, userId: string, m: Mine): Promise<YearNumbers> {
 
 /** The private half of a person's own page. */
 export async function ownPart(db: Db, p: Principal): Promise<OwnPart> {
-  const m = await mineOf(db, p.orgId, p.userId);
+  const m = await mineOf(db, p);
   const closest = BADGES.filter((b) => !b.surprise && !b.retired && isMetal(b))
     .map((b) => rowOf(b, m))
     .flatMap((r) => (r.next && r.next.count > 0 && r.next.count < r.next.need ? [{ art: r.art, does: r.does, next: r.next }] : []))
@@ -314,8 +321,9 @@ export async function ownPart(db: Db, p: Principal): Promise<OwnPart> {
 /** One open first for a chief of staff to offer, in the words that wait in the box; none once its set is done. */
 export async function chiefTry(db: Db, p: Principal): Promise<{ readonly art: BadgeArt; readonly ask: string } | undefined> {
   if ((await badgeHub(db, p.orgId)).state !== 'on') return undefined;
-  const held = new Set((await db.query<{ badge: string }>('select badge from badge_awards where user_id = $1 and level = 1 and round = 0', [p.userId])).map((r) => r.badge));
-  const f = FIRSTS.find((x) => x.set === 'Meet your chief of staff' && 'ask' in x.start && !held.has(x.id) && !CHIEF_ASKS.some((a) => 'ask' in x.start && x.start.ask === a));
+  const [rows, has] = await Promise.all([db.query<{ badge: string }>('select badge from badge_awards where user_id = $1 and level = 1 and round = 0', [p.userId]), haves(db, p)]);
+  const held = new Set(rows.map((r) => r.badge));
+  const f = FIRSTS.find((x) => shows(x, held, has) && x.set === 'Meet your chief of staff' && 'ask' in x.start && !held.has(x.id) && !CHIEF_ASKS.some((a) => 'ask' in x.start && x.start.ask === a));
   return f && 'ask' in f.start ? { art: pinOf(f, false), ask: f.start.ask } : undefined;
 }
 
@@ -328,9 +336,9 @@ export async function pageFirsts(db: Db, p: Principal, page: string): Promise<Fi
   const near = (f: First): boolean => (f.features?.some((x) => features.has(x)) ?? false) || ('at' in f.start && f.start.at.split('#')[0] === guideHref(shippedGuide(), page));
   const here = [...FIRSTS.filter(near), ...FIRSTS.filter((f) => !near(f) && SET_PAGES[f.set] === page)];
   if (!here.length) return [];
-  const [mine, user] = await Promise.all([db.query<{ badge: string }>('select badge from badge_awards where user_id = $1 and badge = any($2::text[])', [p.userId, here.map((f) => f.id)]), maybe<{ office: boolean }>(db, "select 'microsoft' = any(day_reached) as office from users where id = $1", [p.userId])]);
+  const [mine, has] = await Promise.all([db.query<{ badge: string }>('select badge from badge_awards where user_id = $1 and badge = any($2::text[])', [p.userId, here.map((f) => f.id)]), haves(db, p)]);
   const held = new Set(mine.map((r) => r.badge));
-  return here.filter((f) => (SET_NEEDS[f.set] === 'office' ? user?.office : SET_NEEDS[f.set] === 'admin' ? can(p, 'people', 'act') : true)).sort((a, b) => Number(held.has(a.id)) - Number(held.has(b.id))).slice(0, ON_PAGE).map((f) => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start }));
+  return here.filter((f) => shows(f, held, has)).sort((a, b) => Number(held.has(a.id)) - Number(held.has(b.id))).slice(0, ON_PAGE).map((f) => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start }));
 }
 
 /** The badge the quiz of a part gives, as whoever just ended that quiz stands on it: earned once every page is read too. */

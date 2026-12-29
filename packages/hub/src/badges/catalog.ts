@@ -9,6 +9,7 @@
  * noted at the door where they did it (did.ts). `levels` holds bronze,
  * silver, and gold, then the count that ends each later round (ladder.ts).
  */
+import type { IconName } from '../web/icons.ts';
 import type { FirstSet } from './firsts.ts';
 
 /** The guide's own parts, in its order, and the badges that look across all of them. */
@@ -41,7 +42,7 @@ export interface Badge {
   readonly part: Part;
   readonly shape: Shape;
   /** An icon of the hub's own set (web/icons.ts). */
-  readonly icon: string;
+  readonly icon: IconName;
   readonly levels: readonly number[];
   readonly measure: Measure;
   readonly does: string;
@@ -159,7 +160,7 @@ export const BADGES: readonly Badge[] = [
   { id: 'smooth-road', name: 'Smooth Road', part: 'Work with agents', shape: 'round', icon: 'eraser', levels: [1, 10, 50, 250, 1250, 6250], measure: { count: 'smoothed' }, does: 'Name something that slows people down, and see it fixed.', climb: 'count', features: ['friction'] },
   { id: 'master-of-agents', name: 'Master of Agents', part: 'Work with agents', shape: 'star', icon: 'bot', levels: [1], measure: { held: ['agent-professor'], gold: { part: 'Work with agents', need: 3 } }, does: 'Agent Professor, and gold on any 3 badges of Work with agents.', won: 'You are an Agent Professor, and you hold gold on three badges of Work with agents.' },
   { id: 'team-coach', name: 'Team Coach', part: 'Work with agents', shape: 'round', icon: 'brain', levels: [1, 3, 8], measure: { count: 'coached' }, does: "Write instructions that other people's agents now follow." },
-  { id: 'night-shift', name: 'Night Shift', part: 'Work with agents', shape: 'round', icon: 'clock', levels: [1, 10, 50, 250, 1250, 6250], measure: { count: 'night' }, does: 'An agent finishes your work, with proof, while you are off. You handed it out at least an hour before your day ended, and did nothing here until it was done.', won: ['An agent finished your work, with proof, while you were off.', 'Agents finished {n} things of yours, with proof, while you were off.'], climb: 'count' },
+  { id: 'night-shift', name: 'Night Shift', part: 'Work with agents', shape: 'round', icon: 'clock', levels: [1, 10, 50, 250, 1250, 6250], measure: { count: 'night' }, does: 'An agent finishes your work, with proof, while you are off. You handed it out at least an hour before your day ended, and did nothing here from then until it was done.', won: ['An agent finished your work, with proof, while you were off.', 'Agents finished {n} things of yours, with proof, while you were off.'], climb: 'count' },
   { id: 'sweet-dreams', name: 'Sweet Dreams', part: 'Work with agents', shape: 'round', icon: 'stack', levels: [2, 5, 10, 20, 40, 80], measure: { record: 'best-night' }, does: 'Your best night: this many things finished, by the same rule, before your next day began.', won: ['In one night, {n} things of yours were finished before your next day began.', 'In one night, {n} things of yours were finished before your next day began.'], climb: 'record' },
   // Your account.
   { id: 'key-professor', name: 'Key Professor', part: 'Your account', shape: 'seal', icon: 'key', levels: [1], measure: { count: 'part-done', thing: 'Your account' }, does: 'Read all {pages} pages of Your account and pass its quiz.' },

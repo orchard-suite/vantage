@@ -1,8 +1,8 @@
 /**
  * Night work (VAN-5101): work an agent finished, with proof, while its
  * person was off. They handed it out on a working day, at least an hour
- * before their day ended, and did nothing here by their own hand from then
- * until it was done, before their next working day began. A weekend and a
+ * before their day ended, and did nothing here by their own hand from the
+ * end of that day until it was done, before their next working day began. A weekend and a
  * day off are part of the night they follow. The hours are the ones on the
  * person's My week card, else eight to five.
  */

@@ -119,7 +119,7 @@ create table badge_orgs (
   -- How far the audit log was read for what people did.
   audit_at timestamptz
 );
-insert into badge_orgs (org_id, state) select id, 'practice' from orgs;
+insert into badge_orgs (org_id, state) select o.id, 'practice' from orgs o where exists (select 1 from users u where u.org_id = o.id);
 
 -- When each badge first stood on this hub's list, so one added later is marked new.
 create table badge_list (

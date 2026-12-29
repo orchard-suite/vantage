@@ -150,7 +150,7 @@ A program can have quizzes in a guide of its own. Read it all and pass, and you 
 **Night Shift** counts work that an agent finished with proof while you were off. All of this must be true:
 
 - You handed the work out on a working day, at least an hour before your day ended.
-- You did nothing yourself in Vantage until it was done.
+- After your day ended, you did nothing yourself in Vantage until it was done.
 - It was done before your next working day began.
 
 A weekend or a day off belongs to the night before it. Vantage takes your hours from [your My week card](view:your-sprout). If that card is empty, a day is eight to five.

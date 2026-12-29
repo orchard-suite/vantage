@@ -4,13 +4,17 @@
  * empty one never counts. `start` is where Try next sends them: a place,
  * or words for their chief of staff, which wait in the box unsent.
  */
+import type { IconName } from '../web/icons.ts';
 import type { Part } from './catalog.ts';
 
 export const SETS = ['Make it yours', 'Meet Sprout', 'Sprout and Microsoft 365', 'Meet your chief of staff', 'Plan it and run it', 'Every day', 'For admins'] as const;
 export type FirstSet = (typeof SETS)[number];
 
-/** Sets that only some people can earn: one with nothing behind it for a person is not shown to them. */
-export const SET_NEEDS: Readonly<Partial<Record<FirstSet, 'office' | 'admin'>>> = { 'Sprout and Microsoft 365': 'office', 'For admins': 'admin' };
+/** What only some people have: a hub that runs Sprout, a sign-in to Microsoft 365, a hand in who works here. */
+export type Need = 'sprout' | 'office' | 'admin';
+const SET_NEEDS: Readonly<Partial<Record<FirstSet, readonly Need[]>>> = { 'Meet Sprout': ['sprout'], 'Sprout and Microsoft 365': ['sprout', 'office'], 'Meet your chief of staff': ['sprout'], 'For admins': ['admin'] };
+/** What a person must have to earn a first; one they cannot earn is never shown to them. */
+export const needsOf = (f: First): readonly Need[] => SET_NEEDS[f.set] ?? ('at' in f.start && f.start.at.startsWith('/settings/sprout/') ? ['sprout'] : []);
 
 /** The guide page that teaches a set; a first of its own says a nearer page in its `start` or its features. */
 export const SET_PAGES: Readonly<Partial<Record<FirstSet, string>>> = { 'Make it yours': 'your-sprout', 'Meet Sprout': 'sprout', 'Sprout and Microsoft 365': 'sprout-tools', 'Meet your chief of staff': 'chief-of-staff', 'Plan it and run it': 'plans' };
@@ -26,7 +30,7 @@ export interface First {
   readonly set: FirstSet;
   /** The part of the guide whose color its pin wears. */
   readonly part: Part;
-  readonly icon: string;
+  readonly icon: IconName;
   readonly deed: string;
   readonly does: string;
   readonly won?: string;
