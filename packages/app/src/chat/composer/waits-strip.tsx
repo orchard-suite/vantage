@@ -1,12 +1,13 @@
 /**
  * What still waits on the person after the talk moved on (VAN-5041 point
  * 15): one line over the message box, with the same card behind Answer. The
- * oldest comes first, and the next takes its place once it is answered, so
- * a question is never buried and never asked twice. The chat's own part.
+ * oldest comes first, and the next takes its place once it is answered or
+ * snoozed, so a question is never buried and never asked twice. The chat's own part.
  */
 import { useState } from 'react';
 import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
 import { ItemQuestion } from '../../views/item-question.tsx';
+import { SnoozeAsk } from '../timeline/snooze-ask.tsx';
 import { UpdateMark } from '../timeline/update-rows.tsx';
 import { useAskedAgain } from '../timeline/use-asked.ts';
 import { Button } from '../ui/button.tsx';
@@ -36,6 +37,8 @@ export function WaitsStrip({ questions }: { readonly questions: readonly AskedQu
           {line}
           {many && open ? <span className="block text-muted text-s">{`1 of ${questions.length}`}</span> : null}
         </span>
+        {/* A line that counts several names none, so it offers no Snooze until one is open. */}
+        {open || !many ? <SnoozeAsk key={first.id} question={first} /> : null}
         <Button type="button" size="sm" variant="outline" className="rounded-pill" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Close' : 'Answer'}
         </Button>

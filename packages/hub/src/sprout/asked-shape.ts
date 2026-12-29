@@ -17,6 +17,10 @@ export interface AskedQuestion {
   readonly state: 'open' | 'answered' | 'gone';
   /** Its card, while it is open and the reader may answer it. */
   readonly card?: AskCard;
+  /** What the reader may snooze its item with, while its card is here: its space's choices (VAN-3141). None on a record's question. */
+  readonly snooze?: readonly string[];
+  /** The reader snoozed its item: when it comes back, as an ISO instant. */
+  readonly snoozed?: string;
   /** What it was answered, and when. */
   readonly answer?: string;
   readonly at?: string;

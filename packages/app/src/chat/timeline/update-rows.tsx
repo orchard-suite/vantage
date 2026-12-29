@@ -4,7 +4,8 @@
  * of its own. The last line of a wake opens what the agent wrote and did,
  * which ends in when, how long, and what it read. The chat's own rows.
  */
-import { use, useState } from 'react';
+import { use, useState, type ReactNode } from 'react';
+import { UnsnoozeButton } from '../../views/snooze-menu.tsx';
 import { ChevronRightIcon } from '../ui/icons.tsx';
 import { cn } from '../ui/cn.ts';
 import { OpenThingCtx } from './made-row.tsx';
@@ -13,6 +14,7 @@ import type { UpdateTone } from './news-rows.ts';
 import { ForkFromResponseButton } from './rewind-controls.tsx';
 import { MessageTimestamp } from './row-parts.tsx';
 import type { TimelineRowOf } from './rows.ts';
+import { useAskedAgain } from './use-asked.ts';
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from './timestamp-format.ts';
 
 const CHECK = 'M3.5 8.5 6.5 11.5 12.5 4.5';
@@ -21,6 +23,8 @@ const MARKS: Record<UpdateTone, { readonly circle: string; readonly word: string
   bad: { circle: 'bg-bad-bg text-bad-ink', word: 'text-bad-ink', path: 'M8 3.5v5.5M8 12.2v.1' },
   ask: { circle: 'text-mark', word: 'text-mark', path: '' },
   was: { circle: 'bg-sunken text-muted', word: 'text-ink', path: CHECK },
+  // The hands of a clock.
+  later: { circle: 'bg-sunken text-muted', word: 'text-ink', path: 'M8 4v4.5l2.8 1.6' },
 };
 
 /** The mark a line opens with: a diamond for what waits on the person, the same wherever it waits. */
@@ -57,12 +61,24 @@ export function UpdateRow({ row, onToggle }: { readonly row: TimelineRowOf<'upda
       </span>
     </>
   );
-  return opens ? (
+  const drawn = opens ? (
     <button type="button" aria-expanded={row.expanded === true} data-scroll-anchor-ignore onClick={() => onToggle(opens)} className={cn(LINE, 'cursor-pointer')}>
       {line}
     </button>
   ) : (
     <div className={LINE}>{line}</div>
+  );
+  return row.snoozed ? <SnoozedLine item={row.snoozed}>{drawn}</SnoozedLine> : drawn;
+}
+
+/** The line of a question the reader snoozed, with the press that brings it back beside it. */
+function SnoozedLine({ item, children }: { readonly item: string; readonly children: ReactNode }) {
+  const again = useAskedAgain();
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      <UnsnoozeButton item={item} onDone={again} />
+    </div>
   );
 }
 

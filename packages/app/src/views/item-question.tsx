@@ -40,7 +40,7 @@
  * open with one press of "More about this", on the same card. The Inbox
  * and Today draw the card whole.
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { AskCard, CardChoice, Explained } from '../../../hub/src/tracking/questions.ts';
 import type { Asked } from '../../../hub/src/web/item-acts.ts';
@@ -61,6 +61,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { StepList } from './item-steps.tsx';
 import { ItemStartCard } from './item-start-card.tsx';
 import { FieldsQuestion } from './item-fields.tsx';
+import { CardTop } from './item-card-top.tsx';
 
 /** How often the card asks whether its explanation is written, and how many times before it stops asking. */
 const LOOK_MS = 2_000;
@@ -84,15 +85,15 @@ export function hasMore(card: AskCard): boolean {
   return !!(card.before || card.why || card.silent || card.ways || card.then || card.outcome || card.choices.some((c) => c.because || c.then || (card.kind === 'approval' && (c.line || c.note))));
 }
 
-type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined };
+type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined; /** What else the card's first line offers, at its end. */ readonly act?: ReactNode };
 
 /** A question on an item, or a Start card, which asks for a press that starts new work rather than an answer. */
 export function ItemQuestion(props: QuestionProps) {
-  if (props.card.fields?.length) return <FieldsQuestion card={props.card} fields={props.card.fields} onDone={props.onDone} />;
-  return props.card.start ? <ItemStartCard card={props.card} start={props.card.start} onDone={props.onDone} /> : <AskQuestion {...props} />;
+  if (props.card.fields?.length) return <FieldsQuestion card={props.card} fields={props.card.fields} onDone={props.onDone} act={props.act} />;
+  return props.card.start ? <ItemStartCard card={props.card} start={props.card.start} onDone={props.onDone} act={props.act} /> : <AskQuestion {...props} />;
 }
 
-function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
+function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps) {
   const w = useWrite({ once: true });
   const bare = !!short;
   // What picking a choice starts is on the choice only when the choices differ in it.
@@ -383,9 +384,9 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
   }
   return (
     <div className={`iq ${takes ? pics.over : ''}`} {...(takes && !card.steps?.length ? pics.target : {})}>
-      {card.why || card.before ? (
+      {card.why || card.before || act ? (
         <div className="iq-head">
-          {card.why ? <h2 className="iq-h">{card.header}</h2> : null}
+          <CardTop act={act}>{card.why ? <h2 className="iq-h">{card.header}</h2> : null}</CardTop>
           {led}
         </div>
       ) : null}

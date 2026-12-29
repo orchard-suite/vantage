@@ -223,6 +223,9 @@ export function whenText(at: When, today: string = dayOf()): string {
   return `${dayText(new Date(r.wall).toISOString().slice(0, 10), today)}, ${minuteText(at)} ${r.abbr}`;
 }
 
+/** When something that was put off comes back: its day alone when it comes back as that day starts, else the day and minute. */
+export const backText = (at: When, today: string = dayOf()): string => (minuteText(at) === '12:00 AM' ? dayText(dayOf(at), today) : whenText(at, today));
+
 /** "3h ago" for recent changes, the date for older ones; the exact time rides in the title. */
 export function updatedLabel(d: Date, now = Date.now()): string {
   const m = Math.floor((now - d.getTime()) / 60_000);

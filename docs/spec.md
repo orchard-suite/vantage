@@ -5194,10 +5194,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   says how long it took. A question is news once, by its id, whatever
   its wording. Its card sits in the talk until the person sends their
   next message; then a strip over the message box holds it until they
-  answer, its place keeps `Asked you` (a step's keeps `Needs you`),
+  answer or snooze it, its place keeps `Asked you` (a step's keeps `Needs you`),
   and the minimap marks it. An
   answered one reads `You answered`. A move or a step that is no
-  longer the person's reads `Needed you`, with no color. A session on a machine gets a
+  longer the person's reads `Needed you`, with no color. The card's first
+  line offers Snooze, and so does the strip once it names one question
+  (VAN-3141): the item leaves the Desk and Today too, and the chat keeps
+  one line, `Snoozed until` its time, with Unsnooze beside it. A snooze
+  made on any page folds the card here, and the card returns when the
+  snooze ends. A record's question has no Snooze. A session on a machine gets a
   `woke` event its listener resumes, with the news. A session that
   builds the work itself (a walk-in, or a run a `handout` gave it, a
   `handed` go) is never woken with it: the news is its own work, so the

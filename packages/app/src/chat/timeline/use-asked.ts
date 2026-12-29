@@ -1,7 +1,8 @@
 /**
  * The questions a conversation put before its person, read from the hub as
  * they stand now: read again when the conversation asks another, when one
- * is answered here, and when something of the person's moves on any page.
+ * is answered here, when something of the person's moves on any page, and
+ * when one they snoozed comes back.
  */
 import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +23,14 @@ export function askedPlaces(conversation: Conversation | undefined): string {
   return [...wakes, ...answers].join(' ');
 }
 
+const DAY_MS = 86_400_000;
+
+/** How long until the next snoozed question comes back, looked at once a day at least; nothing when none is snoozed. */
+export function nextBack(list: readonly AskedQuestion[] | undefined, now = Date.now()): number | false {
+  const ends = (list ?? []).flatMap((q) => (q.snoozed ? [Date.parse(q.snoozed) - now] : []));
+  return ends.length ? Math.min(DAY_MS, Math.max(1_000, Math.min(...ends) + 1_000)) : false;
+}
+
 const NOTHING: Asked = { list: [], current: true };
 
 /** The questions of a conversation; none until they are read. */
@@ -36,6 +45,7 @@ export function useAsked(conversationId: string | null, conversation: Conversati
     // A new question keeps the ones before it on the page while it is read.
     placeholderData: (before, query) => (query?.queryKey[1] === conversationId ? before : undefined),
     staleTime: 30_000,
+    refetchInterval: (query) => nextBack(query.state.data),
   });
   useEffect(() => (enabled ? hearPerson('items', () => void client.invalidateQueries({ queryKey: [KEY, conversationId] })) : undefined), [client, conversationId, enabled]);
   return useMemo(() => (places === '' ? NOTHING : data ? { list: data, current: !isPlaceholderData } : undefined), [places, data, isPlaceholderData]);

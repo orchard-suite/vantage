@@ -72,6 +72,13 @@ describe('what the hub woke the conversation with', () => {
     expect([lines(unread), deriveTimelineMinimapItems(unread).some((i) => i.waits)]).toEqual([['Asked you Pick the units'], false]);
     const strip = (questions: readonly AskedQuestion[], bodies = later) => standingOf(conversationOf(bodies), { list: questions, current: true }, true, false).past.map((q) => q.id);
     expect([strip([open], asked), strip([open]), strip([answered])]).toEqual([[], ['q1'], []]);
+    // Snoozed, it is one line that brings it back, and nothing asks, in the talk or over the box.
+    const off: AskedQuestion = { ...open, snoozed: '2099-01-08T15:00:00.000Z' };
+    for (const bodies of [asked, later]) {
+      const folded = rowsOf(bodies, { questions: [off] });
+      expect(folded.flatMap((r) => (r.kind === 'update' ? [[r.word, r.snoozed]] : []))).toEqual([['Snoozed', 'BCN-2']]);
+      expect([kinds(folded).includes('turn-asks'), deriveTimelineMinimapItems(folded).some((i) => i.waits), strip([off], bodies)]).toEqual([false, false, []]);
+    }
     const done = rowsOf(later, { questions: [answered] });
     expect([lines(done), deriveTimelineMinimapItems(done).some((i) => i.waits)]).toEqual([['You answered Cents'], false]);
   });

@@ -9452,7 +9452,8 @@ it, and you do not watch it.
   card lack, in three short lines at most, or `Nothing to add.` A
   question wakes the conversation once, however it is worded later, and
   one the person talks past waits over the message box until they answer
-  it, so never ask it again to keep it in view. `Next:` is for you alone, to act on:
+  it or snooze it, so never ask it again to keep it in view, and say
+  nothing of one they snoozed until it comes back. `Next:` is for you alone, to act on:
   say nothing to them about what runs next or what else is open, since
   they steer that on the hub (VAN-3186). When nothing shipped and
   nothing waits on them, tell them nothing. The hub never wakes a

@@ -5,11 +5,13 @@
  * about it folds behind the last line. A question belongs to the first
  * place that asked it, so it is drawn once: its card while nothing was said
  * after it, the line that it was asked once the person talked past it, and
- * the line that it was answered. A wake with nothing new is one quiet line.
+ * the line that it was answered. One on an item the person snoozed is a line
+ * that says when it comes back, wherever it stood. A wake with nothing new is one quiet line.
  *
  * In any other conversation an answer keeps the cards of what it names
  * that waits on the person, under the newest answer that names it.
  */
+import { backText } from '../../../../hub/src/day.ts';
 import { isMove, moveId } from '../../../../hub/src/sprout/asked-shape.ts';
 import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
 import type { NewsLine } from '../../../../hub/src/tracking/wake-words.ts';
@@ -24,7 +26,7 @@ export interface Asked {
   readonly current: boolean;
 }
 
-export type UpdateTone = 'ok' | 'bad' | 'ask' | 'was';
+export type UpdateTone = 'ok' | 'bad' | 'ask' | 'was' | 'later';
 
 /** One thing that happened, in one line. */
 export interface UpdateRow {
@@ -38,6 +40,8 @@ export interface UpdateRow {
   readonly says?: string;
   /** The question on this line that still waits on the person. */
   readonly waits?: string;
+  /** The item the reader snoozed, which this line brings back. */
+  readonly snoozed?: string;
   /** What a press of the line opens; none on a line with nothing behind it. */
   readonly opens?: string;
   readonly expanded?: boolean;
@@ -102,6 +106,9 @@ export interface Standing {
   readonly turnsOf: (mark: HubMark) => readonly Turn[];
 }
 
+/** Whether a question asks its person now: it is open, and they did not snooze it. */
+const asksNow = (q: AskedQuestion): boolean => q.state === 'open' && !q.snoozed;
+
 const NONE: Asked = { list: [], current: true };
 
 /** Reads where each question stands. `chief`: the hub wakes this conversation, so its questions keep their first place. `saying`: a message of the person's is on its way. */
@@ -122,25 +129,23 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
   const lineOf = (id: string, at: string, q: AskedQuestion): UpdateRow => {
     if (q.state === 'answered') return { kind: 'update', id, at: q.at ?? at, tone: 'was', word: q.mine ? 'You answered' : 'Answered', title: q.answer ?? '', says: q.text };
     if (q.state === 'gone') return { kind: 'update', id, at, tone: 'was', word: q.step ? 'Needed you' : 'Asked you', title: q.title, ...(isMove(q) ? {} : { says: q.text }) };
+    if (q.snoozed) return { kind: 'update', id, at, tone: 'later', word: 'Snoozed', title: `until ${backText(q.snoozed)}`, says: isMove(q) ? q.title : q.text, snoozed: q.key };
     if (isMove(q)) return { kind: 'update', id, at, tone: 'ask', word: 'Needs you', title: q.title, says: q.text };
     if (isPast(q)) return { kind: 'update', id, at, tone: 'ask', word: q.step ? 'Needs you' : 'Asked you', title: q.title, says: q.text, waits: q.text };
     return { kind: 'update', id, at, tone: 'ask', word: q.step ? 'Needs you' : 'Asks you', title: q.title, waits: q.text };
   };
-  const drawn = (id: string, at: string, q: AskedQuestion): { row: UpdateRow; card?: AsksRow } => ({ row: lineOf(id, at, q), ...(q.state === 'open' && q.card && !isPast(q) ? { card: card(q.id, [q]) } : {}) });
+  const drawn = (id: string, at: string, q: AskedQuestion): { row: UpdateRow; card?: AsksRow } => ({ row: lineOf(id, at, q), ...(asksNow(q) && q.card && !isPast(q) ? { card: card(q.id, [q]) } : {}) });
 
   return {
     turnsOf: (mark) => wakes.get(mark.id) ?? [],
-    past: chief ? list.filter((q) => q.state === 'open' && q.card && isPast(q)) : [],
+    past: chief ? list.filter((q) => asksNow(q) && q.card && isPast(q)) : [],
     under: (turn) => {
       if (woken.has(turn)) return [];
-      if (!chief) {
-        const open = list.filter((q) => q.state === 'open' && q.card && q.places.at(-1) === turn);
-        return open.length ? [card(turn, open)] : [];
-      }
-      const here = list.filter((q) => q.places[0] === turn);
+      const here = list.filter((q) => (chief ? q.places[0] : q.places.at(-1)) === turn);
       const at = conversation.turns.find((t) => t.id === turn)?.ended?.at ?? '';
-      const lines = here.filter((q) => q.state === 'answered' || (q.state === 'open' && isPast(q))).map((q) => lineOf(`update:${turn}:${q.id}`, at, q));
-      const open = here.filter((q) => q.state === 'open' && q.card && !isPast(q));
+      // A chief of staff's question keeps its first place as a line; any other conversation keeps only what is open.
+      const lines = here.filter((q) => (q.state === 'open' && q.snoozed) || (chief && (q.state === 'answered' || (q.state === 'open' && isPast(q))))).map((q) => lineOf(`update:${turn}:${q.id}`, at, q));
+      const open = here.filter((q) => asksNow(q) && q.card && !(chief && isPast(q)));
       return [...lines.map((row, i) => (i === lines.length - 1 && !open.length ? { ...row, last: true as const } : row)), ...(open.length ? [card(turn, open)] : [])];
     },
     lines: (mark, turns) => {

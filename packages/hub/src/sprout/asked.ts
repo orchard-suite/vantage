@@ -5,10 +5,12 @@
  * it was asked, and the chat draws it once: its card while it is open, and
  * one line once it is answered. Nothing is kept here: a question's answer
  * is on its own item or record, so a card answered on any page reads the
- * same in the chat.
+ * same in the chat. So is a snooze: it is the reader's own row on the item,
+ * and an open question on an item they snoozed says when it comes back.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { choicesOf, snoozedFor } from '../desk/snooze.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { asks, type AskCard } from '../tracking/questions.ts';
@@ -175,7 +177,25 @@ export async function askedIn(ctx: AppContext, p: Principal, conversationId: str
   const moving = [...moves.keys()].flatMap((key) => ids.get(key) ?? []);
   const theirs = new Set((await moversOf(ctx, p.orgId, moving, false)).flatMap((m) => (m.mover.kind === 'person' && m.mover.who === p.userId ? [m.item.key] : [])));
   for (const x of places) if (x.move && links.has(x.key)) asked.push({ id: moveId(x.at, x.key), key: x.key, title: links.get(x.key)?.title ?? x.key, text: YOURS, step: true, places: [x.at], state: theirs.has(x.key) && moves.get(x.key) === x.at ? 'open' : 'gone' });
-  return asked;
+  return withSnoozes(ctx, p, asked);
+}
+
+/** The open questions on items with what the reader may snooze each with, or when the one they snoozed comes back. */
+async function withSnoozes(ctx: AppContext, p: Principal, asked: readonly AskedQuestion[]): Promise<AskedQuestion[]> {
+  const keys = asked.flatMap((q) => (q.state === 'open' && !q.id.startsWith('record:') ? [q.key] : []));
+  if (!keys.length) return [...asked];
+  // An item that asks its person something never snoozes itself, so only their own snoozes count.
+  const [snoozed, spaces] = await Promise.all([
+    snoozedFor(ctx.db, p, []),
+    ctx.db.query<{ key: string; settings: unknown }>('select i.key, w.settings from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])', [p.orgId, [...new Set(keys)]]),
+  ]);
+  const choices = new Map(spaces.map((s) => [s.key, choicesOf(s.settings).map((c) => c.label)] as const));
+  return asked.map((q) => {
+    if (q.state !== 'open' || q.id.startsWith('record:')) return q;
+    const until = snoozed.get(q.key)?.until;
+    const snooze = q.card ? choices.get(q.key) : undefined;
+    return until ? { ...q, snoozed: until } : snooze ? { ...q, snooze } : q;
+  });
 }
 
 /** The card of one open question, when the reader may answer it; `gone` when it left the item with no answer, as an item that shipped drops what it asked. */

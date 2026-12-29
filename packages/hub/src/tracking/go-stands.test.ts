@@ -24,6 +24,7 @@ import type { Goal } from './go-goals.ts';
 import { fromLabel, MACHINE, type Go, type GoNews } from './go.ts';
 import { wakeWords } from './wake-words.ts';
 import { readDesk } from '../desk/read.ts';
+import { snooze, unsnooze } from '../desk/snooze.ts';
 
 
 /** A go as the fold keeps it, for the pure tests. */
@@ -184,6 +185,12 @@ describe("the wake of started work says where each open item stands", () => {
     const open = await askedIn(ctx, w.p, c.id);
     // Whose move it is reads at the newest place that said it, while it holds.
     expect(open).toMatchObject([{ id: question, key, places: ['m1', 'm2'], state: 'open', card: { header: 'Units' } }, { id: `move:m1:${key}`, state: 'gone' }, { id: `move:m2:${key}`, state: 'open' }]);
+    expect(open[0]?.snooze).toContain('Tomorrow');
+    // Its person's snooze, made on any page, holds here: it asks nothing until it comes back.
+    await snooze(ctx, w.p, key, 'Tomorrow');
+    expect((await askedIn(ctx, w.p, c.id)).map((q) => [q.state, !!q.snoozed, !!q.snooze])).toEqual([['open', true, false], ['gone', false, false], ['open', true, false]]);
+    expect((await chiefNews(ctx, w.p, c.id)).lines.some((l) => l.what === 'asks')).toBe(false);
+    await unsnooze(ctx, w.p, key);
     // The dock's menu says the same: what waits, then the last thing that happened to each item, never a stop that is over.
     const other = await w.task('Pick the price source');
     const over = await w.task('Open the price feed');
