@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.0](https://github.com/orchard-suite/vantage/compare/v11.60.0...v11.61.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a persona name sprout ([68764b9](https://github.com/orchard-suite/vantage/commit/68764b94ac7583ded520488fe1e94c452b9492a2))
+
 ## [11.60.0](https://github.com/orchard-suite/vantage/compare/v11.59.2...v11.60.0) (2026-12-29)
 
 ### Features
