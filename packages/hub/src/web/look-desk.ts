@@ -8,7 +8,7 @@ export const DESK_CSS = `
 .sg-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs-s);color:var(--muted)}
 .sg-tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s)/1 var(--font);background:color-mix(in srgb,currentColor 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent)}
 .sg-tag span{color:var(--ink)}
-.sg-of{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.sg-of{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}.snooze+.sg-of{margin-left:0}
 .sg-ask{margin:2px 0 0;font:400 var(--fs-3xl)/1.15 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;text-wrap:pretty}
 .sg-by{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-6px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .sg-by b{color:var(--ink2);font-weight:var(--w-medium)}
@@ -265,7 +265,7 @@ export const DESK_CSS = `
 .sg-v kbd,.sg-keys,.sg-foot kbd{display:none}
 .cmp-pair{grid-template-columns:minmax(0,1fr)}
 .cmp-acts .btn,.sg-confirm .btn{flex:1 1 100%;min-height:48px;justify-content:center}
-.sg-foot .btn{min-height:44px}
+:is(.sg-foot,.sg-head) .btn{min-height:44px}
 .sg-stats{grid-template-columns:minmax(0,1fr)}.sg-stat+.sg-stat{box-shadow:inset 0 1px 0 var(--line)}
 .dj-filters{grid-template-columns:minmax(0,1fr)}
 .dv-run>summary{min-height:44px}
