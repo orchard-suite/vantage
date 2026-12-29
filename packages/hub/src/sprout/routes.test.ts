@@ -431,6 +431,8 @@ describe("Sprout's routes", () => {
     const open = await pageModel({ app: h.app }, `${SPROUT_PAGE}/${c.id}`, ADA, 'sprout');
     expect(open.view.conversation).toMatchObject({ id: c.id, title: 'Draw the shop', state: 'done' });
     const asked = { [PAGE_HEADER]: '1' };
+    // Its address as text, linked by an agent, leads to it.
+    expect((await h.app.request(`/chats/${c.id}`, { headers: { ...ADA, ...asked }, redirect: 'manual' })).headers.get('location')).toBe(`${SPROUT_PAGE}/${c.id}`);
     expect((await h.app.request(`${SPROUT_PAGE}/${c.id}`, { headers: { ...GRACE, ...asked } })).status).toBe(404);
     expect((await h.app.request(SPROUT_PAGE, { headers: asked })).status).toBe(401);
     const off = await hub(false);

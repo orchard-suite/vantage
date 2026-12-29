@@ -106,7 +106,7 @@ describe('a message from one chat to another', () => {
     // The newest thing they said that they did not take back: an answer on a card counts.
     expect(m!.text).toContain(`From chats/${prices.id}#you-${answered}, said `);
     expect(m!.text).toContain('> Answered: Yes, on import');
-    expect(m!.news[0]!.says).toContain(`chats/${prices.id}#you-${said}`);
+    expect(m!.news[0]!.says).toBe('They approved it: your words. And the rounding: your words.');
     for (const at of [hub, gone, 99_999]) expect(await send(prices, stock.id, `They approved it: chats/this#you-${at}.`)).toContain('is nothing your person said');
     // A bare claim is told apart from their word.
     await send(prices, stock.id, 'They approved it.');
