@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.71.0](https://github.com/orchard-suite/vantage/compare/v11.70.1...v11.71.0) (2026-12-29)
+
+### Features
+
+* **vantage:** name people in the spend table ([ba21b8f](https://github.com/orchard-suite/vantage/commit/ba21b8fccf6264bd96c08d64d0a7d3eabe6d1f51))
+
 ## [11.70.1](https://github.com/orchard-suite/vantage/compare/v11.70.0...v11.70.1) (2026-12-29)
 
 ### Bug Fixes
