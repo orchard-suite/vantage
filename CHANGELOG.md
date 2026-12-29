@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.47.2](https://github.com/orchard-suite/vantage/compare/v11.47.1...v11.47.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** open the lineup from a board ([4f600ff](https://github.com/orchard-suite/vantage/commit/4f600ffb8557b8329928a99a65256b2418f6c07c))
+
 ## [11.47.1](https://github.com/orchard-suite/vantage/compare/v11.47.0...v11.47.1) (2026-12-29)
 
 ### Bug Fixes
