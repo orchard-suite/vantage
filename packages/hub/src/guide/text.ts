@@ -5,9 +5,9 @@
  * is in the hub and every door an agent has to it, read from the list the
  * same release declares, so an answer is true of the hub that gives it.
  */
-import { bookChapters } from '@vantage/model';
+import { guidePages } from '@vantage/model';
 import { HttpError } from '../http.ts';
-import { chapterNumber, guideHref, taughtIn, withLinks, type GuideBook, type GuidePage } from './book.ts';
+import { guideHref, pageNamed, pageNumber, withLinks, type GuideBook, type GuidePage } from './book.ts';
 import { shippedFeatures, shippedGuide } from './shipped.ts';
 
 export const HELP = 'help';
@@ -15,7 +15,7 @@ export const helpAddress = (page?: string): string => (page ? `${HELP}/${page}` 
 
 const oneLine = (p: GuidePage): string => p.line.replace(/\s+/g, ' ').trim();
 
-/** The guide's contents by address, look-up pages in their groups and then the book in order; with `lines`, each page's own line too. */
+/** The guide's contents by address, every page in its part, in the order a reader takes them; with `lines`, each page's own line too. */
 export function helpOutline(b: GuideBook = shippedGuide(), lines = false): string[] {
   const row = (id: string, lead = ''): string[] => {
     const p = b.pages.get(id);
@@ -23,10 +23,8 @@ export function helpOutline(b: GuideBook = shippedGuide(), lines = false): strin
   };
   return [
     `${HELP}: how Vantage ${b.version} works, for a person and for you. Read one page with vantage_read ${HELP}/<page>; look for words with vantage_find in: ${HELP}.`,
-    'Look up, one page for each feature:',
-    ...(b.guide.shelf ?? []).flatMap((s) => [` ${s.name}`, ...s.pages.flatMap((id) => row(id))]),
-    'Learn, a book in order:',
-    ...b.guide.parts.flatMap((part) => [` ${part.name}`, ...part.chapters.flatMap((id) => row(id, `${chapterNumber(b, id)}. `))]),
+    'Each page starts with the basics of a feature; the line --- ends them, and every detail follows.',
+    ...b.guide.parts.flatMap((part) => [` ${part.name}`, ...part.pages.flatMap((id) => row(id, `${pageNumber(b, id)}. `))]),
   ];
 }
 
@@ -48,14 +46,12 @@ export interface HelpThing {
 }
 
 /** One page of the guide as text, or its contents. */
-export function helpThing(page: string | undefined, origin: string, b: GuideBook = shippedGuide()): HelpThing {
+export function helpThing(name: string | undefined, origin: string, b: GuideBook = shippedGuide()): HelpThing {
   const base = origin.replace(/\/$/, '');
-  if (page === undefined) return { address: HELP, version: b.version, text: helpOutline(b, true).join('\n'), link: `${base}${guideHref(b)}` };
-  const p = b.pages.get(page);
-  if (!p) throw new HttpError(404, `the guide has no page ${page}; vantage_outline ${HELP} lists them, and vantage_find in: ${HELP} looks for words`);
-  const n = chapterNumber(b, page);
-  const link = `${base}${guideHref(b, page)}`;
-  const taught = taughtIn(b, page).map((c) => `[${c.title}](${base}${guideHref(b, c.id)})`);
-  const front = ['---', `page: ${p.title}`, `link: ${link}`, ...(n ? [`chapter: ${n} of ${bookChapters(b.guide).length}`] : []), ...doors(p), ...(taught.length ? [`taught in: ${taught.join(', ')}`] : []), '---'];
-  return { address: helpAddress(page), version: b.version, text: [...front, `# ${p.title}`, '', p.line, '', withLinks(b, page, p.text, base).trim(), ''].join('\n'), link };
+  if (name === undefined) return { address: HELP, version: b.version, text: helpOutline(b, true).join('\n'), link: `${base}${guideHref(b)}` };
+  const p = pageNamed(b, name);
+  if (!p) throw new HttpError(404, `the guide has no page ${name}; vantage_outline ${HELP} lists them, and vantage_find in: ${HELP} looks for words`);
+  const link = `${base}${guideHref(b, p.id)}`;
+  const front = ['---', `page: ${p.title}`, `link: ${link}`, `number: ${pageNumber(b, p.id)} of ${guidePages(b.guide).length}`, ...doors(p), '---'];
+  return { address: helpAddress(p.id), version: b.version, text: [...front, `# ${p.title}`, '', p.line, '', withLinks(b, p.id, p.text, base).trim(), ''].join('\n'), link };
 }

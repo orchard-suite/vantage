@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { HAND } from '@vantage/render';
+import { HAND, PEN } from '@vantage/render';
 import { findChrome } from '@vantage/renderer';
 import type { ActAnswer, ActAsk } from './act.ts';
 import type { ShootAsk, Shot } from './shoot.ts';
@@ -130,7 +130,7 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     const work = mkdtempSync(join(tmpdir(), 'vantage-pictures-'));
     mkdirSync(to, { recursive: true });
     try {
-      const ask: ShootAsk = { chrome, base: o.base, pictures, out: work, ...reach };
+      const ask: ShootAsk = { chrome, base: o.base, pictures, out: work, pen: PEN, ...reach };
       const r = await run('node', [join(import.meta.dirname, 'shoot.ts'), JSON.stringify(ask)]);
       const line = r.out.toString().trim().split('\n').pop();
       if (!line) throw new Error(`the pictures were not taken: ${r.err.split('\n').find((l) => /Error/.test(l)) ?? 'nothing was said'}`);

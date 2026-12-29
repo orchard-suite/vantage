@@ -1,0 +1,86 @@
+## Find a document
+
+Press **Library** on the bar at the left. It lists the pages, slides, and diagrams from every space you can open.
+
+![The Library, with starred documents above the newest ones](pictures/library-list.webp)
+
+- **Recent** puts what changed last at the top. **Mine** shows only what you made.
+- **Diagrams**, **Pages**, and **Decks** show one kind each.
+- Type in the box to narrow the list. It looks at names and at the space a document is in.
+
+Press a row to open it.
+
+## Look at one space
+
+Open the space and press **Docs** in its menu. The list is the same, for that space alone.
+
+![The documents of one space, with its folders](pictures/library-folder.webp)
+
+## Star what you open often
+
+Point at a document and press its star. It moves to **Starred**, at the top of the Library, and to the list of spaces.
+
+---
+
+## See pictures in place of rows
+
+Press **Tiles** at the right of the search box. Each document shows its first page or slide.
+
+![Documents drawn as tiles](pictures/library-tiles.webp)
+
+## Put documents in folders
+
+A folder groups documents inside one space.
+
+1. Open the space's **Docs**.
+2. Press **New folder**, type a name, and press **Make it**.
+3. Press **Tiles**. Point at a document and press the three dots.
+4. Under **Move to**, press the folder.
+
+   ![The menu of one document, with a folder to move it to](pictures/library-more.webp)
+
+A document is in one folder or in none. A folder does not change who can open what is in it.
+
+## Filter by more than a name
+
+The search box takes the same words as the big search. Put a colon after the first one.
+
+| Type | You get |
+|---|---|
+| `kind: deck` | Only slides |
+| `space: beacon` | One space |
+| `owner: me` | What you made |
+| `is: starred` | What you starred |
+| `updated: -7d` | What changed in the last seven days |
+
+## Move a document to another space
+
+Ask Sprout: "Move this page to the Payments space." You must be able to edit both spaces. Old links to it keep working.
+
+## Delete a document
+
+Point at it in **Tiles**, press the three dots, and press **Delete**. Its history, its comments, and its guest links go with it, so be sure. Who may delete is the [space owner's choice](view:who-can-open).
+
+## Your Office files
+
+If your organization connected Microsoft 365, the Library has a tab called **Your files**. It lists your OneDrive and SharePoint files, the newest first.
+
+- Press a file to read it, and to see where your work mentions it.
+- Drag one into Sprout to ask about it, or to have it changed. **Undo** on the file's page takes back a change Sprout made.
+- **Make a copy** turns a Vantage page into Word or PDF, or slides into PowerPoint, and saves it in your OneDrive. It tells you when the copy no longer matches.
+
+Vantage opens files as you. A file you cannot open in OneDrive does not open here.
+
+## Put documents together for one group of readers
+
+A bundle is a set of spaces, documents, or single pages, made for people who do not work in those spaces. An example is a handbook for all stores.
+
+| Part of a bundle | What it does |
+|---|---|
+| What it holds | Each thing in it stays where it is kept. Readers always see the newest words. |
+| Audience | Who can read it, who can ask to, and who can join by themselves |
+| Edition | A numbered copy from one day, for when everyone must read the same words |
+| Follow | Tells you when a new edition is out |
+| Public site | Puts it on the web, for people with no account. An admin decides if this is allowed. |
+
+Ask Sprout or an agent to make one: "Make a bundle of the store handbook and the price rules, for all store managers." It then shows in the Library under **Shared knowledge**. The people who look after it can change it from its page. A document marked sensitive shows as withheld, even inside a bundle.

@@ -54,7 +54,7 @@ function Group({ id, label, rows, none }: { readonly id: string; readonly label:
     <section aria-labelledby={`gl-${id}`}>
       <h2 id={`gl-${id}`}>
         {label}
-        <span className="ct">{rows.length}</span> <GuideMark at="goals#the-number" />
+        <span className="ct">{rows.length}</span> <GuideMark at="goals#how-work-counts-toward-a-goal" />
       </h2>
       {rows.length ? <Lines rows={rows} /> : <p className="gl-none">{none}</p>}
     </section>

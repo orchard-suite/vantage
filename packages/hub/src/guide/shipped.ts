@@ -43,7 +43,7 @@ function load(): NonNullable<typeof held> {
   for (const [path, bytes] of Object.entries(files)) {
     if (!path.endsWith('.md')) continue;
     const text = new TextDecoder().decode(bytes);
-    files[path] = new TextEncoder().encode(text.replace(/^!\[[^\]\n]*\]\(([^)\s]+)\)\n?/gm, (all, src: string) => (!/^(films|pictures)\//.test(src) || files[src] ? all : '')));
+    files[path] = new TextEncoder().encode(text.replace(/^[ \t]*!\[[^\]\n]*\]\(([^)\s]+)\)\n?/gm, (all, src: string) => (!/^(films|pictures)\//.test(src) || files[src] ? all : '')));
   }
   const hrefs = Object.fromEntries(Object.keys(files).filter((f) => FETCHED.test(f)).map((f) => [f, `${SHIPPED_FILES}${f}?v=${encodeURIComponent(HUB_VERSION)}`]));
   const book = guideBook({ key: SHIPPED_KEY, address: SHIPPED_KEY, href: SHIPPED_HREF, version: HUB_VERSION, yaml: new TextDecoder().decode(yaml), files, hrefs });

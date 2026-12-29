@@ -1,0 +1,91 @@
+## See what Sprout can do for you
+
+Sprout always has the tools of Vantage itself. It can read, write, search, and change the things that you can.
+
+It can have more. What you get depends on what your organization turned on.
+
+| If this is on | You can ask |
+|---|---|
+| Mail | "Which of today's emails are about our open work?" |
+| Calendar | "Get me ready for my next meeting" |
+| Files | "Put these numbers in the budget sheet" |
+| Web | "What did the printer company announce this week?" |
+
+To find out what you have, ask it: "Which tools do you have for me?"
+
+If one is missing, ask an admin. They turn it on for everyone at once. A tool always acts as you, so it cannot open somebody else's mail.
+
+## Ask about part of a page
+
+1. On a page, select the words you have a question about.
+2. Press **Ask Sprout**.
+
+   ![Words selected on a page, with Ask Sprout above them](pictures/sprout-passage.webp)
+
+3. Type your question. Sprout knows which words you mean.
+
+## Have a card explained
+
+A card in your [Inbox](view:inbox) can be hard to understand if you were not there. Press **Explain** on it. Sprout checks the facts again. Then it tells you what the card is about, what you have to do, and what happens after.
+
+**Something else** opens a conversation about the card. The card stays open until you answer it.
+
+---
+
+## Use Sprout in Outlook
+
+If your organization added it, there is a **Sprout** button on every email.
+
+1. Open an email and press **Sprout**. A panel opens beside it.
+2. Pick one of the ideas in the panel, or type your own.
+
+| The idea | What you get |
+|---|---|
+| **What do we already know about this?** | Decisions, open work, and older mail about the same thing |
+| **Make this a work item** | An item in the right project, with a link to the email |
+| **Draft a reply from our work** | A reply with real dates and status. It says where each one came from |
+| **Who should handle this?** | The person who owns this work, and a note to send them |
+
+With no email open, the ideas are about your day, such as **What waits on me?** and **Get me ready for my next meeting**.
+
+**Send to Vantage** is a second button. It opens Vantage with the email already in the message box, and asks if you want to send it.
+
+Sprout drafts a mail. You press Send.
+
+## Use Sprout in Word, Excel, and PowerPoint
+
+Press **Sprout** in the ribbon. The panel knows which file you have open.
+
+- In Word, it can read the document and change the parts you ask about. The rest of the document stays as it was.
+- In Excel, it can read and change cells. Your formulas are worked out again when the file opens.
+- In PowerPoint, it can read each slide and change it.
+
+If you do not like a change, press **Undo** on the card that shows it. This works until somebody else has changed the file.
+
+It cannot do everything in these apps. You still add a new table, sheet, or picture yourself.
+
+## Use Sprout in Teams
+
+Open the **Sprout** app in Teams. It is the same Sprout, with the same conversations.
+
+## Work with your own files {#your-files}
+
+If the file tools are on, the Library has a **Files** tab. It holds:
+
+- Files that Sprout changed, each with **Undo**
+- Files that your work mentions
+- Your own files from OneDrive
+
+Only you see this tab. An admin who looks at Vantage as you does not see your files there.
+
+## Start Sprout from a link
+
+A link can open Sprout with something already in it. This is useful for a bookmark, or in a message to a teammate.
+
+| The link starts with | It opens |
+|---|---|
+| `/go/tell` | Your conversation of the day |
+| `/go/ask` | A new conversation |
+| `/go/file` | The form for a new item, already filled in |
+
+For example, `/go/ask?say=What waits for me today?` opens a new conversation with that question. Nothing is sent until you say yes. Open `/go` to see everything a link can carry.

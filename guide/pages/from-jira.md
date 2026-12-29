@@ -1,0 +1,60 @@
+## Find the thing you know
+
+| In Jira | In Vantage | What is different |
+|---|---|---|
+| Project | [Space](view:spaces) | It also holds pages, slides, and decisions. |
+| Issue | [Item](view:items) | It lists what must be true when it is done. |
+| Epic | [Epic](view:epics) | It always ends. A part of the product that lasts is a domain. |
+| Component | [Domain and feature](view:epics) | A feature is one thing a person can do. An item names the feature it changes. |
+| Sprint | [Sprint](view:plans) | It is a plan with dates. A plan can also have no dates. |
+| Status | [Stage](view:items) | Vantage sets it from proof, such as a release. |
+| Assignee | [Owner](view:items) | The owner answers for the work. An agent may do the building. |
+| Board | [Board](view:lists) | It shows the same work. You rarely move a card yourself. |
+| Filter | [Saved view](view:lists) | You can put it on a dashboard or inside a page. |
+| JQL | [Query](view:lists) | The words are close to plain English: `owner: @me state: open`. |
+| Confluence page | [Page](view:pages) | It is in the same space as the work, and each can link to the other. |
+
+## Three habits that change
+
+1. **Do not move a card to report progress.** The stage moves when there is proof. A merged change, a passed check, and a release each count as proof.
+2. **Do not keep an epic open for years.** If it will never be finished, make it a domain.
+3. **Do not write the reason in a comment.** Write it as a [decision](view:decisions). People find it there, and the work can link to it.
+
+## Use a board if you like boards
+
+1. Open the space and press **Work**.
+2. Press **Board**.
+
+   ![A space's work as a board, one column for each stage](pictures/start-board.webp)
+
+Press a card to open the item. The columns are the stages.
+
+## Look up an item by its number
+
+Items have a key like an issue does, such as `BCN-10`. Press the **/** key on any page, type the key, and press Enter.
+
+---
+
+## Where a field went
+
+| In Jira | In Vantage |
+|---|---|
+| Story points | **Size**, from XS to XL. [Forecasts](view:forecasts) use how long each size really took. |
+| Priority | **Priority**. |
+| Labels | **Tags**. |
+| Fix version | None. Vantage reads the release that carried the change and shows it on the item. |
+| Linked issues | [Links](view:items#link-it-to-other-things): **Blocked by**, **Duplicates**, and **Relates to**. |
+| Sub-task | A line of **Done when**, or an item under the item when it needs its own owner. |
+| Resolution | The last stage says it: shipped, or not done, with a reason. |
+| Watchers | Press the three dots on the item, then **Watch**. |
+
+## Words Jira does not have
+
+- The **Inbox** holds what waits for you. You do not have to search for it.
+- A **request** is an ask from outside the team. It becomes an item when the team says yes.
+- A **program** is the whole product. Its domains and features are listed once, and every item points to them.
+- **Sprout** is the agent beside every page. Ask it where something is.
+
+## Bring your work over
+
+You can keep a live, read-only copy of a Jira project in Vantage, or move the work in for good. [Bring work from another tool](view:move-work-in) has the steps for both. An admin connects Jira first.

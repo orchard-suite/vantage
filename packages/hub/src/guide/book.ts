@@ -1,11 +1,11 @@
 /**
- * A guide as the hub reads it: the book, its paths, its shelf, and each
+ * A guide as the hub reads it: its pages in order, its paths, and each
  * page's text, from a document's text and files. Vantage's own ships in
  * each release (shipped.ts); a program's is a document of its space. Both
  * are one shape, so every page, answer, and count here serves both.
  */
-import type { Chapter, GuideDefinition, Model } from '@vantage/model';
-import { bookChapters } from '@vantage/model';
+import type { GuideDefinition, Model } from '@vantage/model';
+import { guidePages } from '@vantage/model';
 import { docText, isHtmlSlide, MapAssetSource, slidePage, type AssetSource } from '@vantage/render';
 import { loadStored } from '../documents/model.ts';
 
@@ -16,7 +16,6 @@ export interface GuidePage {
   readonly line: string;
   readonly text: string;
   readonly features: readonly string[];
-  readonly chapter?: Chapter;
 }
 
 export interface GuideBook {
@@ -31,6 +30,8 @@ export interface GuideBook {
   readonly version: string;
   readonly guide: GuideDefinition;
   readonly pages: ReadonlyMap<string, GuidePage>;
+  /** The page that answers each old name: what it was called, or a page folded into it. */
+  readonly was: ReadonlyMap<string, string>;
   readonly model: Model;
   /** The document's own text, which holds the evidence its pages cite. */
   readonly yaml: string;
@@ -50,11 +51,13 @@ export function guideBook(s: GuideSource): GuideBook | undefined {
   if (!model?.guide) return undefined;
   const assets = new MapAssetSource(s.files, s.hrefs);
   const pages = new Map<string, GuidePage>();
+  const was = new Map<string, string>();
   for (const v of model.views) {
     if (v.kind !== 'doc') continue;
-    pages.set(v.id, { id: v.id, title: v.title, line: v.line ?? '', text: docText(v, assets) ?? '', features: v.features ?? [], ...(v.chapter ? { chapter: v.chapter } : {}) });
+    pages.set(v.id, { id: v.id, title: v.title, line: v.line ?? '', text: docText(v, assets) ?? '', features: v.features ?? [] });
+    for (const old of v.was ?? []) was.set(old, v.id);
   }
-  return { key: s.key, address: s.address, href: s.href, name: model.title, version: s.version, guide: model.guide, pages, model, yaml: s.yaml, assets };
+  return { key: s.key, address: s.address, href: s.href, name: model.title, version: s.version, guide: model.guide, pages, was, model, yaml: s.yaml, assets };
 }
 
 /** A file a guide's page fetches by its address: a film, a picture, or a slide as the one page that carries all it draws. */
@@ -72,18 +75,13 @@ export function guideHref(b: Pick<GuideBook, 'href' | 'key'>, page?: string, par
 }
 export const SHIPPED_HREF = '/guide';
 
-/** A chapter by its number in the book, as every page names it. */
-export function chapterNumber(b: Pick<GuideBook, 'guide'>, page: string): number | undefined {
-  const at = bookChapters(b.guide).indexOf(page);
-  return at < 0 ? undefined : at + 1;
-}
+/** A page by the name an address gives it, which may be one it had before. */
+export const pageNamed = (b: Pick<GuideBook, 'pages' | 'was'>, name: string): GuidePage | undefined => b.pages.get(name) ?? b.pages.get(b.was.get(name) ?? '');
 
-/** The chapters that lean on a look-up page, in the book's order. */
-export function taughtIn(b: Pick<GuideBook, 'guide' | 'pages'>, page: string): GuidePage[] {
-  return bookChapters(b.guide).flatMap((id) => {
-    const c = b.pages.get(id);
-    return c?.chapter?.uses?.includes(page) ? [c] : [];
-  });
+/** A page's number in the whole guide. */
+export function pageNumber(b: Pick<GuideBook, 'guide'>, page: string): number | undefined {
+  const at = guidePages(b.guide).indexOf(page);
+  return at < 0 ? undefined : at + 1;
 }
 
 /** A page's Markdown with each link to another page of the guide a web address, so an answer that carries a line of it carries a link that works. */

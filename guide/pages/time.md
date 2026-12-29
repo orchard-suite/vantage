@@ -1,0 +1,62 @@
+## Open your week
+
+Type "timesheet" in the search box and press Enter.
+
+![A week on the time sheet, with its parts numbered](pictures/time-week.webp)
+
+1. Each line is something you charge time to. Its hours are in the boxes, one for each day.
+2. **Logged** adds up each day. **Expected**, under it, is how many hours the day should have.
+3. **Submit week** sends the week when you are done.
+
+## Fill it in
+
+1. Press a box, type the hours, and press Tab. You can type `7.5` or `7:30`.
+2. Go on until **Logged** and **Expected** match.
+
+Vantage saves each box when you leave it.
+
+## Take the hours Vantage suggests
+
+Vantage knows which items you worked on, and for how long.
+
+1. Change any number that is wrong.
+2. Press **Confirm** on a line, or **Confirm all**.
+
+![Suggested hours, with the button Confirm all marked](pictures/time-suggested.webp)
+
+A suggestion counts for nothing until you confirm it.
+
+## Send the week
+
+Press **Submit week**. The week goes to your organization's time system. The line at the top changes from "Not submitted" to what happened to it.
+
+---
+
+## Add a line that is not there
+
+1. Pick the day.
+2. Pick **An item** and type its key, such as `BCN-37`. For time that is not on an item, pick a kind, such as meetings, administration, or leave.
+3. Type the hours, a note if you want one, and press **Add**.
+
+![The row that adds time: a day, what it was, hours, and a note](pictures/time-add.webp)
+
+## Copy an earlier week
+
+Press **Copy from week** and pick one. Only empty boxes are filled. Hours you already typed stay as they are.
+
+## Read the plan beside the hours
+
+A line may say "8 of 6". You logged 8 hours, and the plan was 6. **Planned**, at the far right, is the plan for the whole week.
+
+## See a month
+
+Press **Month** at the top. Each day shows how many hours you logged. Press a day to open its week.
+
+## Fix a mistake
+
+- To remove an hour, type `0` over it.
+- If the time system sent a week back, the reason is at the top of the week. Fix it, then press **Submit week** again.
+
+## Who can see it
+
+You see your own time sheet. An admin of the hub can read everyone's. **Submit week** works only after an admin connects a time system.

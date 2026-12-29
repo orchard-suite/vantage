@@ -117,7 +117,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
             </section>
             <section className="dg-sec" aria-labelledby="dg-where">
               <h2 className="fl-h" id="dg-where">
-                Where <span>{m.fixed ? 'To cover somewhere else, make a new one' : 'An area covers everything in it'}</span> <GuideMark at="delegations#where-it-acts" />
+                Where <span>{m.fixed ? 'To cover somewhere else, make a new one' : 'An area covers everything in it'}</span> <GuideMark at="agents-alone#where-it-acts" />
               </h2>
               {m.fixed ? (
                 <p className="dg-fixed">
@@ -146,7 +146,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
             </section>
             <section className="dg-sec" aria-labelledby="dg-acts">
               <h2 className="fl-h" id="dg-acts">
-                What it may do <span>{`${m.acts.length} acts, each Alone, Ask first, or Never`}</span> <GuideMark at="delegations#what-it-may-do" />
+                What it may do <span>{`${m.acts.length} acts, each Alone, Ask first, or Never`}</span> <GuideMark at="agents-alone#what-it-may-do" />
               </h2>
               <div className="dg-presets" role="group" aria-label="Start from">
                 {m.presets.map((p) => (
@@ -174,7 +174,7 @@ export function DelegationView({ view: m }: { readonly view: Delegation }) {
             </section>
             <section className="dg-sec" aria-labelledby="dg-terms">
               <h2 className="fl-h" id="dg-terms">
-                Until <span>When it ends, and when it may close a quiet item</span> <GuideMark at="delegations#when-it-ends" />
+                Until <span>When it ends, and when it may close a quiet item</span> <GuideMark at="agents-alone#when-it-ends" />
               </h2>
               <div className="dg-terms">
                 <label>

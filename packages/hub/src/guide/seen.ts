@@ -10,9 +10,9 @@ import { ulid } from '../decisions/ulid.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { sha256 } from '../crypto.ts';
-import { bookChapters } from '@vantage/model';
+import { guidePages } from '@vantage/model';
 import type { Principal } from '../auth/principal.ts';
-import type { GuideBook, GuidePage } from './book.ts';
+import { pageNamed, type GuideBook, type GuidePage } from './book.ts';
 
 export type MarkAct = 'right' | 'away' | 'keep' | 'draft';
 
@@ -44,12 +44,6 @@ export interface Mark {
   readonly act: MarkAct;
   readonly item?: string;
   readonly at: string;
-}
-
-/** The features a page stands on: a look-up page's own, and for a chapter those of every page it leans on. */
-export function featuresOf(b: Pick<GuideBook, 'pages'>, page: GuidePage): string[] {
-  if (page.features.length) return [...page.features];
-  return [...new Set((page.chapter?.uses ?? []).flatMap((u) => b.pages.get(u)?.features ?? []))];
 }
 
 /** What the walk that made a picture or a film says of it: how it looks, and how long it plays. */
@@ -119,7 +113,7 @@ export async function seePages(db: Db, orgId: string, b: GuideBook, features?: R
   const out = new Map<string, SeenPage>();
   for (const page of b.pages.values()) {
     const hash = await hashOf(page);
-    const doors = features ? await sha256(featuresOf(b, page).flatMap((f) => features.get(f)?.doors ?? [`${f}: gone`]).join('\n')) : undefined;
+    const doors = features ? await sha256(page.features.flatMap((f) => features.get(f)?.doors ?? [`${f}: gone`]).join('\n')) : undefined;
     const pictures = picturesOf(b, page);
     const was = rows.get(page.id);
     if (!was || was.hash !== hash) {
@@ -170,14 +164,15 @@ export interface ReaderPlace {
   readonly starred?: true;
 }
 
-/** Where a reader is in a guide: the path they picked, and the chapters they read to the end. */
+/** Where a reader is in a guide: the path they picked, and the pages whose basics they read. */
 export async function readerPlace(db: Db, p: Principal, guide: string): Promise<ReaderPlace> {
   const r = await maybe<{ path: string | null; chapters: string[]; starred: boolean }>(db, 'select path, chapters, starred_at is not null as starred from guide_readers where org_id = $1 and user_id = $2 and guide = $3', [p.orgId, p.userId, guide]);
   return { ...(r?.path ? { path: r.path } : {}), read: r?.chapters ?? [], ...(r?.starred ? { starred: true } : {}) };
 }
 
 export async function keepPlace(db: Db, p: Principal, b: GuideBook, change: { readonly path?: string | undefined; readonly read?: string | undefined; readonly star?: boolean | undefined }): Promise<ReaderPlace> {
-  const chapters = change.read && bookChapters(b.guide).includes(change.read) ? [change.read] : [];
+  const read = change.read ? pageNamed(b, change.read)?.id : undefined;
+  const chapters = read && guidePages(b.guide).includes(read) ? [read] : [];
   await db.query(
     `insert into guide_readers (org_id, user_id, guide, path, chapters, starred_at) values ($1, $2, $3, $4, $5, case when $6::boolean then now() end)
      on conflict (org_id, user_id, guide) do update set path = coalesce(excluded.path, guide_readers.path), chapters = (select coalesce(array_agg(distinct x), '{}') from unnest(guide_readers.chapters || excluded.chapters) x), starred_at = case when $6::boolean is null then guide_readers.starred_at when $6::boolean then coalesce(guide_readers.starred_at, now()) end, at = now()`,

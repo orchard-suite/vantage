@@ -1,0 +1,14 @@
+# Your account: signing in, your preferences, and your tokens.
+size: {width: 1100, height: 900}
+of: css main
+hide: ['.rail-recent']
+pictures:
+  - {name: your-menu, at: /w/beacon, of: css body, size: {width: 1100, height: 760}, crop: {y: 204, width: 340, height: 460}, steps: [{press: css .me-menu > button}]}
+  - {name: prefs-home, at: /settings/preferences, crop: {height: 760}}
+  - {name: prefs-start, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #start', pad: 8}
+  - {name: prefs-look, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #appearance', pad: 8}
+  - {name: prefs-time, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #time', pad: 8}
+  - {name: prefs-today, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #today', pad: 8}
+  - {name: prefs-away, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #away', pad: 8}
+  - {name: token-make, at: /settings/tokens, size: {width: 1100, height: 2400}, of: 'css #tokens', pad: 8, box: ['button "Make the token"']}
+  - {name: token-acts, at: /settings/tokens, size: {width: 1100, height: 2400}, of: 'css #grants', pad: 8}

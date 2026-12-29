@@ -4,7 +4,7 @@
  * answers when it holds every word typed. Its name must hold one of them;
  * with two words or more, its line or the name of one of its parts will do.
  */
-import { chapterNumber, guideHref, type GuideBook } from './book.ts';
+import { guideHref, type GuideBook } from './book.ts';
 import { shippedGuide } from './shipped.ts';
 
 /** Words a question is made of, which say nothing of what it is about. */
@@ -21,8 +21,6 @@ const stem = (w: string): string => (w.length > LEAST && w.endsWith('s') ? w.sli
 export interface GuideHit {
   readonly title: string;
   readonly href: string;
-  /** Its chapter, for a page of the book. */
-  readonly no?: number;
 }
 
 export function guideHits(typed: string, most: number, b: GuideBook = shippedGuide()): GuideHit[] {
@@ -42,9 +40,8 @@ export function guideHits(typed: string, most: number, b: GuideBook = shippedGui
       if (!at && !holds(p.text, w)) all = false;
     }
     if (!all || !(named || (score && asked.length > 1))) continue;
-    const no = chapterNumber(b, p.id);
     // Of two that fit as well, the shorter name says the thing itself.
-    found.push({ hit: { title: p.title, href: guideHref(b, p.id), ...(no ? { no } : {}) }, score: score - wordsOf(p.title).length / 10 });
+    found.push({ hit: { title: p.title, href: guideHref(b, p.id) }, score: score - wordsOf(p.title).length / 10 });
   }
   return found.sort((x, y) => y.score - x.score).slice(0, most).map((x) => x.hit);
 }

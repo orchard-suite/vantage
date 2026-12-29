@@ -8,7 +8,7 @@
  */
 import { DeckStyleSchema } from './schema-style.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
-import { ChapterSchema, GuideSchema } from './schema-guide.ts';
+import { GuideSchema } from './schema-guide.ts';
 import { z } from 'zod';
 import { KindLabelSchema } from './schema-labels.ts';
 import { GoalsSchema } from './schema-goals.ts';
@@ -317,7 +317,8 @@ export const DocViewSchema = viewBase
     text: z.string().optional().describe('The page as Markdown written here, for a short page; use file for a long one'),
     line: z.string().optional().describe('What the page is about, in one or two sentences; a guide shows it under the title and in its help'),
     features: z.array(z.string().min(1)).optional().describe("The features of the program this page of a guide documents, by the id their repository declares"),
-    chapter: ChapterSchema.optional().describe('The page is a chapter of a guide: what comes before it, what the reader can do after it, and the words it teaches'),
+    teaches: z.array(z.string().min(1)).optional().describe('The words this page of a guide teaches: the basics of no page before it, on any path, may use one'),
+    was: z.array(z.string().min(1)).optional().describe('The ids this page of a guide had before, or of the pages folded into it: their old addresses open this one'),
     beside: z.string().optional().describe('A picture kept beside the prose while it is read, in this document or another of its workspace (map>requests); the boxes a passage names light up as it scrolls by'),
     glossary: GlossaryScopeSchema.optional().describe("The page is a glossary: each ## heading one term (VAN-3099). true or owner puts its terms at the workspace's owner scope, program at the program it serves, workspace at the workspace alone"),
   })
@@ -539,7 +540,7 @@ export const DocumentSchema = z
     relations: z.array(RelationSchema).optional(),
     views: z.array(ViewSchema).default([]),
     docs: DocsSchema.optional().describe('The docs contract: what the document is about, the pages it must have, its readers, and the checks every save enforces'),
-    guide: GuideSchema.optional().describe('This file is a guide: the book its chapters make, the paths through it, and the shelf of its look-up pages'),
+    guide: GuideSchema.optional().describe('This file is a guide: its pages in the order a reader takes them, and the paths through them'),
     artifacts: z.array(ArtifactSchema).optional().describe('Files the document keeps and versions but never draws, such as an analyzer\'s specification, under artifacts/'),
     evidence: z.array(EvidenceSchema).optional().describe('What each box or page section was read from: repository files and the commit they were checked at'),
   })

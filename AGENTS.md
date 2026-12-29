@@ -58,9 +58,11 @@ same pass.
 - Vantage's own user guide is `guide/` (VAN-5098), and it ships in the
   release. A change to what a person sees or can do lands with the change
   to its guide page in the same landing: `guide/guide.vantage.yaml` names
-  each feature's page, and `guide#a-guide` says how a page is written. A
-  new door (a route, a page, a tool, a command, a job) goes under its
-  feature in `orrery.yaml`, and a new feature gets a page:
+  each feature's page, and `guide#a-guide` says how a page is written: it
+  teaches, the basics first and every detail after, with a picture under
+  each step and part it explains. A new door (a route, a page, a tool, a command, a job) goes under its
+  feature in `orrery.yaml`, and a new feature gets a page, or its part
+  of the page it belongs to:
   `scripts/doors.test.ts` and `scripts/guide.test.ts` name what is
   missing. A task a film shows is a walk in `guide/walks/`; `make films`
   does every walk and names the step that stopped. GitHub makes the films

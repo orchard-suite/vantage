@@ -29,6 +29,20 @@ export interface PickOption {
 /** The least room an open menu keeps from the window's edge, in pixels. */
 const EDGE = 8;
 
+/** The left and right a menu may use: the screen, cut to the pane that scrolls around it, which hides what hangs past its side. */
+function roomOf(el: HTMLElement): { readonly from: number; readonly to: number } {
+  let from = 0;
+  let to = document.documentElement.clientWidth;
+  if (getComputedStyle(el).position !== 'fixed')
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
+      if (getComputedStyle(up).overflowX !== 'visible') {
+        const r = up.getBoundingClientRect();
+        from = Math.max(from, r.left);
+        to = Math.min(to, r.right);
+      }
+  return { from: from + EDGE, to: to - EDGE };
+}
+
 /** Keeps an open menu inside the window: one that would cross an edge slides back in, so a narrow screen never scrolls sideways. */
 export function useFit(open: boolean, menu: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
@@ -37,9 +51,9 @@ export function useFit(open: boolean, menu: RefObject<HTMLElement | null>): void
     el.style.translate = '';
     if (!open) return;
     const r = el.getBoundingClientRect();
-    const room = document.documentElement.clientWidth - EDGE;
-    const over = r.right > room ? r.right - room : r.left < EDGE ? r.left - EDGE : 0;
-    if (over) el.style.translate = `${-Math.min(over, r.left - EDGE)}px 0`;
+    const { from, to } = roomOf(el);
+    const over = r.right > to ? r.right - to : r.left < from ? r.left - from : 0;
+    if (over) el.style.translate = `${-Math.min(over, r.left - from)}px 0`;
   }, [open, menu]);
 }
 

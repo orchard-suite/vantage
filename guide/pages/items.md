@@ -1,0 +1,147 @@
+## Find your way around an item
+
+![An item's page, with its six parts numbered](pictures/item-page.webp)
+
+1. **The stages.** They run from the first to **Done**. The bold one is where the item is now.
+2. **What is happening**, in words, and the button for the next step.
+3. **What the work is**, and why it matters.
+4. [Done when](view:proof): the list of what must be true at the end.
+5. **Activity**: everything that has happened to it.
+6. **The facts**: who answers for it, who works on it, its size, and when it will likely be done.
+
+![From an ask to the proof that it is done](view:slides-an-item)
+
+Every item also has a **key**, here `PAY-100`. Say the key to a teammate, or type it in search, to get to the item.
+
+## Make an item
+
+1. Press **C** on your keyboard, or **New** at the top right.
+2. Check the space at the top left. The item will be kept there.
+3. Write the title. Say what will be true when the work is done.
+4. Under it, say why the work matters.
+
+   ![A new item, with its title and the reason for it](pictures/item-new.webp)
+
+5. Leave **I do it** on, and press **Create**.
+
+| A title that works | One that does not |
+|---|---|
+| The queue shows every order | Fix the queue |
+| Stores get the new prices by 6 AM | Price sync improvements |
+
+The left ones tell you when to stop. The right ones never end.
+
+## Press the next step
+
+The blue button in the box is the next thing to do. It changes as the work goes on. It may say **Start**, or **Open the conversation**, or ask you a question.
+
+![The box at the top of an item, with its main button marked](pictures/item-act.webp)
+
+Other steps are behind the three dots at the right of the box.
+
+## See who has it and when it will be done
+
+![The facts at the side of an item](pictures/item-facts.webp)
+
+Press the name beside **Owner** to give the item to someone else. The owner is the person who answers for it. The one under **Working on it** may be another person, or an agent.
+
+**Done by** is worked out for you. You cannot type a date there. [Forecasts](view:forecasts) explains where it comes from.
+
+---
+
+## The other steps
+
+Press the three dots in the box.
+
+![The menu of an item that has not started](pictures/item-more.webp)
+
+You see only the ones that make sense now.
+
+| Step | What it does |
+|---|---|
+| Start | Tells you what to know first, then starts the work |
+| Start by hand | You do the work yourself. No agent starts. |
+| I'm working on it | Puts your name under **Working on it** |
+| Reshape | Sends it back to be thought through again |
+| Set aside | Puts it on a shelf. It keeps everything. |
+| Drop | Ends it without doing it. The reason is kept. |
+| Watch | Tells you when it moves |
+| Snooze | Hides it from your Inbox until a day you pick |
+| Pin to a dashboard | Shows it on a [dashboard](view:dashboards) |
+| Shape this | Has an agent plan the work: where it ends, what is not known yet, and what must come first |
+| Find proof in mail and Teams | Looks for the message that shows it is done |
+
+Some steps ask why. A few words are enough. They are kept with the item.
+
+![Setting an item aside, with a box for the reason](pictures/item-aside.webp)
+
+## What the colored word means
+
+| It says | Meaning |
+|---|---|
+| Ready | Nothing is in its way |
+| Building | Someone, or an agent, is on it |
+| Needs your answer | It stopped on [a question for you](view:questions) |
+| Needs your step | You have to do something with your own hands |
+| Blocked | It waits for other work, a decision, or a day |
+| Stopped | It was started, and nothing can work on it. The box says why. |
+| Out of date | Something it was approved on has changed. Say if it still holds. |
+| Done | It is finished |
+
+## The sizes {#sizes}
+
+The size says how much work an agent needs for it. Vantage uses it to work out dates.
+
+| Size | Work |
+|---|---|
+| XS | Under 5 minutes |
+| S | 5 to 15 minutes |
+| M | 15 to 45 minutes |
+| L | 45 minutes to 2 hours |
+| XL | 2 to 6 hours |
+
+Leave it empty if you do not know. If it is more than six hours, [split it](view:epics).
+
+## More details
+
+Press **More details** under the facts to see the rest.
+
+![The lesser facts of an item](pictures/item-details.webp)
+
+- **Feature** joins it to a part of your product. See [Epics, domains, and features](view:epics).
+- **Type** says if it is a new feature, a bug, or a task.
+- **Priority** puts it higher in lists. Leave it empty for most items. If everything is high, nothing is.
+- **Dates** are for a day that is set from outside, such as a contract.
+
+## Link it to other things
+
+1. Press **+ Add a link** under the facts.
+2. Pick what the link means, and type the other key.
+
+   ![The box to link an item to another](pictures/item-link.webp)
+
+3. Press **Link**.
+
+| Link | Use it when |
+|---|---|
+| Blocked by | The other one has to be finished first. Vantage then holds this one back, and tells you when it is free. |
+| Follows the decision | A [decision](view:decisions) says how this must be done |
+| Duplicates | Someone already asked for the same thing |
+| Relates to | It helps to know about, and nothing more |
+
+## Say something is wrong with finished work
+
+1. Open the finished item. Press the three dots, then **Something is wrong**.
+
+   ![The form for a problem with finished work](pictures/item-wrong.webp)
+
+2. Pick what kind of problem it is, and say what you expected.
+3. Add a picture if you have one.
+4. If there is more than one problem, press **Add another problem**.
+5. Press **Send**.
+
+One problem opens the item again. With more than one, each becomes a new item.
+
+## Who can change an item
+
+Anyone who can edit the space. Someone who can only view can read it, comment on it, and watch it.

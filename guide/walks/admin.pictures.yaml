@@ -1,0 +1,51 @@
+# The admin's rooms: people, the organization, the hub's settings, Sprout, health, and connectors.
+size: {width: 1300, height: 900}
+of: css main
+hide: ['.rail-recent']
+pictures:
+  # People
+  - {name: admin-menu, at: /admin/people-and-agents, crop: {width: 236, height: 640}}
+  - {name: people-list, at: /admin/people-and-agents, size: {width: 1400, height: 900}, crop: {x: 236, height: 620}}
+  - {name: people-one, at: /admin/people-and-agents, size: {width: 1400, height: 900}, crop: {x: 236, height: 740}, steps: [{press: 'link "Cy"'}, {see: 'button "Disable"'}]}
+  - {name: people-teams, at: '/admin/people-and-agents?tab=teams', crop: {x: 236, height: 480}}
+  - {name: people-agents, at: '/admin/people-and-agents?tab=agents', crop: {x: 236, height: 540}}
+  - {name: people-access, at: '/admin/organization?scope=acme&tab=access', crop: {x: 236, height: 560}, box: ['css button:has-text("View as") >> nth=1']}
+  - {name: people-as, at: /admin/people-and-agents, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{press: 'link "Cy"'}, {press: 'button "View as"'}, {open: /w/beacon}, {see: 'css .view-as'}]}
+  # Organization
+  - {name: org-tree, at: /admin/organization, crop: {x: 236, y: 140, width: 404, height: 420}}
+  - {name: org-open, at: '/admin/organization?scope=technology', size: {width: 1600, height: 1000}, crop: {x: 645, y: 140, height: 490}}
+  - {name: org-rules, at: '/admin/organization?scope=acme&tab=rules', crop: {x: 236, height: 640}}
+  - {name: org-move, at: '/admin/organization?scope=acme&tab=move', crop: {x: 236, y: 70, height: 500}}
+  # The hub
+  - {name: control-map, at: /admin, size: {width: 1300, height: 1000}, crop: {x: 236, height: 860}}
+  - {name: control-needs, at: /admin, size: {width: 1300, height: 2300}, of: 'css section:has(> h2:has-text("Needs an admin")), section:has(> * h2:has-text("Needs an admin"))', pad: 8, crop: {height: 490}}
+  - {name: hub-limits, at: /admin/settings, crop: {x: 236, height: 700}}
+  - {name: hub-notices, at: '/admin/settings?tab=notices', crop: {x: 236, y: 70, height: 260}}
+  - {name: hub-pins, at: '/admin/settings?tab=pins', crop: {x: 236, y: 70, height: 270}}
+  - {name: hub-defaults, at: '/admin/settings?tab=defaults', crop: {x: 236, y: 70, height: 480}}
+  - {name: hub-empty, at: '/admin/settings?tab=empty', crop: {x: 236, y: 70, height: 440}}
+  # Sprout
+  - {name: sa-overview, at: /admin/sprout, crop: {x: 236, height: 600}}
+  - {name: sa-spend, at: '/admin/sprout?tab=settings', size: {width: 1300, height: 1600}, crop: {x: 236, y: 395, height: 470}}
+  - {name: sa-persona, at: '/admin/sprout?tab=personas', size: {width: 1300, height: 1400}, crop: {x: 236, y: 610, height: 430}}
+  - {name: sa-agents, at: '/admin/sprout?tab=agents', size: {width: 1300, height: 1400}, crop: {x: 236, y: 150, height: 880}}
+  - {name: sa-form, at: '/admin/sprout?tab=form', size: {width: 1300, height: 1400}, crop: {x: 236, y: 140, height: 760}}
+  - {name: sa-tools, at: '/admin/sprout?tab=tools', crop: {x: 236, y: 140, height: 380}}
+  - {name: sa-use, at: '/admin/sprout?tab=use', size: {width: 1300, height: 1400}, crop: {x: 236, y: 140, height: 680}}
+  - {name: money-limits, at: /admin/money, size: {width: 1300, height: 2000}, crop: {x: 236, y: 1230, height: 400}}
+  - {name: money-used, at: /admin/money, size: {width: 1300, height: 1400}, crop: {x: 236, y: 132, height: 340}}
+  - {name: kept-list, at: /sprout/records, crop: {height: 330}}
+  # Health
+  - {name: health-top, at: /admin/health, crop: {x: 236, height: 560}}
+  - {name: changes-list, at: /admin/changes, crop: {x: 236, height: 620}}
+  - {name: data-keep, at: /admin/data, size: {width: 1300, height: 1200}, crop: {x: 236, y: 100, height: 420}}
+  - {name: data-back, at: /admin/data, size: {width: 1300, height: 1200}, crop: {x: 236, y: 530, height: 230}, box: ['css button:text-is("Restore") >> nth=0']}
+  # Connectors
+  - {name: conn-space, at: /settings/spaces/beacon, size: {width: 1300, height: 2400}, of: 'css #sp-connectors', pad: 8}
+  - {name: conn-all, at: /admin/connectors, size: {width: 1300, height: 1200}, crop: {x: 236, y: 140, height: 780}}
+  - {name: conn-drift, at: '/admin/connectors?tab=drift', crop: {x: 236, y: 145, height: 245}}
+  - {name: conn-catalog, at: '/admin/connectors?tab=drift', crop: {x: 236, y: 388, height: 260}}
+  - {name: conn-secrets, at: '/admin/keys?tab=secrets', crop: {x: 236, y: 140, height: 380}}
+  - {name: keys-tokens, at: /admin/keys, size: {width: 1500, height: 900}, crop: {x: 236, y: 140, height: 520}}
+  # The API
+  - {name: api-page, at: /api, of: css body, size: {width: 1100, height: 800}}

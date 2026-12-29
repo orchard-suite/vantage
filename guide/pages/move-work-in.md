@@ -1,0 +1,57 @@
+## Bring in a list
+
+Sprout or your own agent moves work in for you. You give it the list, and check what it made.
+
+1. Open [Sprout](view:sprout) and paste your list, or drag in the file.
+2. Say where it goes: "Make these items in the Beacon space. Show me what you would make first."
+3. Read what it shows. It has not made anything yet.
+4. Say what to change. When it looks right, say "Go ahead".
+
+A list under the headings **Now**, **Next**, and **Later** keeps that order.
+
+## Bring in a Jira project
+
+Pick one of two ways.
+
+| You want | Do this |
+|---|---|
+| To stop using Jira for this | Move the tickets in. They become items here. |
+| To keep working in Jira | Keep a copy here that follows Jira. |
+
+For the first, ask: "Move the tickets of project SHOP into Beacon, with their comments and owners. Try it on ten first."
+
+---
+
+## What comes along
+
+| In Jira | In Vantage |
+|---|---|
+| The ticket | An item, with a link back to the ticket |
+| Status | The [stage](view:kinds) that fits. Your agent shows you the list before it starts. |
+| Assignee and reporter | The owner, and who asked for it |
+| Comments, with dates | The activity of the item |
+| Links between tickets | Links between items |
+| Story points | Left out, unless you ask. Vantage has its own [sizes](view:items). |
+
+If a person does not have an account here, their name is kept in the text.
+
+## Run it more than once
+
+You can bring in the same project again. Tickets that are already here are not made twice. This helps when you try ten first and take the rest later.
+
+## Keep a copy that follows Jira
+
+A mirror is a space that shows a Jira project, or a set of Confluence pages. Nobody can change it here. When something changes in Jira, it changes here a little later.
+
+To get one, an admin connects Jira first. See [Connect your systems](view:connectors). Then ask your agent: "Mirror the SHOP project into its own space."
+
+- The space's settings list tickets that could not be placed, and why.
+- To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
+
+## Stop using Jira later
+
+When the team is ready, open the settings of the mirrored space and end the mirror. The space becomes an ordinary one, and you can change everything in it. This cannot be taken back, so tell the team first.
+
+## What to leave behind
+
+Most old backlogs are full of tickets that nobody will ever do. Bring in what was touched in the last few months. The rest stays in Jira, and you can search for it there.

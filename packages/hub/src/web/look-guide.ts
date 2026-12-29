@@ -5,12 +5,14 @@
  * (look-dock.ts), so it is a column, an overlay, or a phone's sheet where
  * the dock is.
  */
+import { PEN } from '@vantage/render';
+
 export const GUIDE_CSS = `
 .wrap:has(>.g-guide){max-width:none;padding:0;gap:0;flex:1 0 auto}
 .g-guide{background:var(--panel);min-height:calc(100dvh - var(--topbar,56px))}
 .g-guide a{text-decoration:none}
 .g-film{position:relative;display:block;border:1px solid var(--line2);border-radius:var(--r-l);overflow:hidden;background:var(--sunken);margin:0 0 4px}
-.g-pic{display:block;width:fit-content;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);overflow:hidden;background:var(--sunken);margin:6px auto 20px;cursor:zoom-in}
+.g-pic{display:block;width:fit-content;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);overflow:hidden;background:var(--sunken);margin:10px 0 16px;cursor:zoom-in}
 .g-pic img{display:block;max-width:100%;height:auto}
 .g-screen{position:relative;cursor:pointer}
 .g-film video{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}
@@ -46,14 +48,12 @@ export const GUIDE_CSS = `
 .g-tree a:not(.t),.g-tree section>button{display:flex;align-items:center;gap:6px;width:100%;padding:6px 8px;border:0;border-radius:var(--r-s);background:none;color:var(--ink2);font:inherit;line-height:1.4;text-align:left;cursor:pointer}
 .g-tree a:not(.t):hover,.g-tree section>button:hover{background:var(--hover)}
 .g-tree a[aria-current]{background:var(--press);color:var(--ink);font-weight:var(--w-medium)}
-.g-tree a.k{padding-left:28px}
+.g-tree section>button{font-weight:var(--w-medium);color:var(--ink)}
 .g-tree section>button svg{color:var(--faint);flex:none}
+.g-tree section+section{margin-top:2px}
 .g-tree .no{width:20px;flex:none;color:var(--faint);font-size:12.5px;text-align:right}
 .g-tree a[aria-current] .no{color:var(--ink)}
 .g-tree a.dn .no{color:var(--ok-ink)}
-.g-tree .sw{display:flex;border:1px solid var(--line2);border-radius:var(--r-m);overflow:hidden;margin:0 0 12px;background:var(--panel)}
-.g-tree .sw button{flex:1;padding:6px 0;border:0;background:none;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
-.g-tree .sw .on{background:var(--press);color:var(--ink);font-weight:var(--w-medium)}
 .g-path .select{display:block}
 .g-path .selbtn{display:flex;justify-content:space-between;width:100%;height:auto;padding:4px 8px;border-color:transparent;background:none;box-shadow:none;font-size:13px;color:var(--ink2)}
 .g-path .selbtn:hover{background:var(--hover)}
@@ -66,13 +66,8 @@ export const GUIDE_CSS = `
 .g-art h1{font-size:30px;line-height:1.2;margin:0 0 8px;color:var(--ink);font-weight:var(--w-strong);letter-spacing:-.01em}
 .g-art .lede{font-size:16.5px;margin:0 0 18px}
 .g-kick{font-size:13px;color:var(--muted);margin:0 0 6px}
-.g-know{border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:12px 0;margin:0 0 20px;font-size:14px}
-.g-know small{display:block;color:var(--muted);font-size:12.5px;margin-bottom:2px}
-.g-taught{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;margin:0 0 20px;font-size:14px}
-.g-taught svg{color:var(--muted);flex:none}
-.g-taught a{color:var(--accent-ink);margin-left:auto;text-align:right}
 .g-words a{color:var(--accent-ink)}
-.g-words a:hover,.g-nx a:hover,.g-taught a:hover,.g-tip>a:hover{text-decoration:underline}
+.g-words a:hover,.g-nx a:hover,.g-tip>a:hover{text-decoration:underline}
 .g-words :is(b,strong){color:var(--ink);font-weight:var(--w-strong)}
 .g-words p{margin:0 0 12px}
 .g-words h2{font-size:19px;line-height:1.3;color:var(--ink);margin:26px 0 6px;font-weight:var(--w-strong);scroll-margin-top:calc(var(--topbar,56px) + 12px)}
@@ -81,14 +76,21 @@ export const GUIDE_CSS = `
 .g-art>.g-words:first-of-type h2:first-child{margin-top:4px}
 .g-words ul{margin:0 0 12px;padding-left:20px}
 .g-words ul li{margin:0 0 4px}
-.g-words ol{list-style:none;padding:0;margin:22px 0 0;counter-reset:s}
-.g-words ol>li{counter-increment:s;position:relative;padding:0 0 18px 42px}
+.g-words ol{list-style:none;padding:0;margin:10px 0 4px;counter-reset:s}
+.g-words ol>li{counter-increment:s;position:relative;padding:0 0 12px 38px}
 .g-words ol>li::before{content:counter(s);position:absolute;left:0;top:-1px;width:26px;height:26px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center;font-size:13px;font-weight:var(--w-strong)}
 .g-words ol>li>p{margin:0}
+.g-words ol>li>p+p{margin-top:8px}
+.g-words .g-pic+ol>li::before{background:${PEN.ink};color:${PEN.on}}
+.g-half{display:flex;gap:12px;align-items:flex-start;border:1px solid color-mix(in srgb,var(--path-violet) 55%,transparent);border-left:5px solid var(--path-violet);border-radius:var(--r-l);background:color-mix(in srgb,var(--path-violet) 16%,var(--panel));color:var(--ink);padding:16px 18px;margin:36px 0 10px;font-size:15.5px}
+.g-half svg{flex:none;margin-top:3px;color:var(--path-violet)}
+.g-half p{margin:0}
+.g-half b{font-weight:var(--w-strong)}
+.g-half a{color:inherit;text-decoration:underline;font-weight:var(--w-medium)}
 .g-words code{font-family:var(--mono);font-size:.9em;background:var(--sunken);border-radius:var(--r-xs);padding:1px 5px}
 .g-words pre{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken);overflow-x:auto;font-size:13px;line-height:1.5}
 .g-words pre code{padding:0;background:none;font-size:inherit}
-.g-words img{display:block;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);margin:6px 0 16px}
+.g-words img:not(.g-pic>img){display:block;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);margin:6px 0 16px}
 .g-words .v-table{overflow-x:auto}
 .g-words table{width:100%;border-collapse:collapse;font-size:14.5px;margin:6px 0 14px}
 .g-words th{text-align:left;font-weight:var(--w-medium);color:var(--muted);font-size:13px;padding:6px 16px 6px 0;border-bottom:1px solid var(--line)}
@@ -116,7 +118,6 @@ export const GUIDE_CSS = `
 .g-who button{border:1px solid var(--line2);border-radius:var(--r-m);padding:9px 14px;font:inherit;font-size:14px;line-height:20px;color:var(--ink2);background:var(--panel);cursor:pointer}
 .g-who button:hover{background:var(--hover)}
 .g-who .on,.g-who .on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:var(--w-medium)}
-.g-cols{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:52px}
 .g-part{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;border-top:1px solid var(--line);padding:14px 0 12px}
 .g-part h2{margin:0;color:var(--ink);font-size:15px;line-height:1.5;font-weight:var(--w-strong);letter-spacing:0}
 .g-part h2 small{display:block;color:var(--muted);font-size:13px;font-weight:var(--w-text,400);margin-top:2px;line-height:1.4}
@@ -128,11 +129,6 @@ export const GUIDE_CSS = `
 .g-part a.dn i{color:var(--ok-ink)}
 .g-part a.at,.g-part a.at i{color:var(--accent-ink);font-weight:var(--w-medium)}
 .g-part .g-on{margin-left:auto;white-space:nowrap}
-.g-side h2{font-size:15px;color:var(--ink);margin:0 0 4px;font-weight:var(--w-strong);letter-spacing:0}
-.g-side p{font-size:13.5px;color:var(--muted);margin:0 0 10px;line-height:1.45}
-.g-side a{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:14px;color:var(--ink2)}
-.g-side a:hover{color:var(--ink)}
-.g-side a svg{color:var(--faint)}
 .g-hb{display:inline-grid;flex:none;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--r-m);border:0;background:none;color:var(--muted);cursor:pointer}
 .g-hb:hover{background:var(--hover);color:var(--ink)}
 .g-hb.on{background:var(--accent-soft);color:var(--accent-ink)}
@@ -193,7 +189,6 @@ export const GUIDE_CSS = `
 .g-doc{grid-template-columns:240px minmax(0,1fr)}
 .g-toc{display:none}
 .g-art{padding:28px 32px 60px}
-.g-cols{gap:36px}
 }
 @media (max-width:760px){
 .g-doc{display:block}
@@ -203,13 +198,9 @@ export const GUIDE_CSS = `
 .g-here[aria-expanded=true] svg{transform:rotate(180deg)}
 .g-art{padding:22px 18px 90px}
 .g-art h1,.g-home h1{font-size:27px}
-.g-know{grid-template-columns:1fr;gap:10px}
-.g-taught{flex-wrap:wrap}
-.g-taught a{margin-left:26px;text-align:left}
 .g-home{padding:24px 18px 90px}
-.g-cols{grid-template-columns:minmax(0,1fr);gap:28px}
 .g-part{grid-template-columns:minmax(0,1fr);gap:6px}
-.g-part a,.g-tree a:not(.t),.g-tree section>button,.g-side a{min-height:40px;align-items:center}
+.g-part a,.g-tree a:not(.t),.g-tree section>button{min-height:40px;align-items:center}
 .g-who{display:grid;grid-template-columns:1fr 1fr}
 .g-who button{text-align:center;padding:9px 6px}
 .g-words td:first-child{white-space:normal}

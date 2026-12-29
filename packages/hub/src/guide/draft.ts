@@ -58,14 +58,14 @@ export async function askDraft(ctx: AppContext, p: Principal, ws: AccessibleWork
   const place = feature && book ? placeLine(book, feature, ask.features) : undefined;
   const title = feature ? `The guide has a page for ${name}` : `The guide is right again about ${name}`;
   const body = [
-    feature ? `${name} has no page in ${guide}, so nobody can look it up.` : `The page may be out of date. ${ask.why ?? ''}`.trim(),
+    feature ? `${name} has no page in ${guide}, so nobody can read how it works.` : `The page may be out of date. ${ask.why ?? ''}`.trim(),
     '',
     where,
     ...(place ? ['', place] : []),
     '',
     '## Done when',
     '',
-    feature ? `- ${cap(guide)} has a page for ${name} that says what it does, what each of its parts does, who can use it, and what it does not do.` : `- Every sentence of the page is true of what people have now.`,
+    feature ? `- ${cap(guide)} has a page for ${name} that starts with the basics, goes on to every part, option, and limit, and shows a picture of each part.` : `- Every sentence of the page is true of what people have now.`,
     '- Every word was checked on the thing itself, never from memory.',
     '',
   ].join('\n');

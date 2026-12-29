@@ -7061,9 +7061,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 
 ### Guides (VAN-5098)
 
-- **One format.** A guide is a document whose `guide:` block orders its
-  `doc` views into a book (parts, paths) and a shelf
-  (`packages/model/src/schema-guide.ts`). One renderer draws it wherever
+- **One format.** A guide is a document whose `guide:` block puts its
+  `doc` views in one order, in parts, with shorter paths through them
+  (`packages/model/src/schema-guide.ts`). Each feature has one page. A
+  page opens with the basics, a line of `---` ends them, and every detail
+  follows. One renderer draws it wherever
   it lives (`packages/hub/src/web/guide-model.ts`, the app's
   `views/guide.tsx`).
 - **Two sources.** Vantage's own ships in the release (`guide/`) and is
@@ -7071,7 +7073,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that shows it. Any other program's is the document in its space.
 - **Help in place.** Each kind of page of the app names its guide page in
   one typed map (`packages/app/src/frame/page-guide.ts`), and a part may
-  carry a mark that opens its own row. `scripts/guide.test.ts` holds
+  carry a mark that opens its own section. `scripts/guide.test.ts` holds
   every name to a page and part the guide has.
 - **Coverage** (`packages/hub/src/guide/coverage.ts`) reads the program's
   features from the catalog, and Vantage's own from the release's
@@ -7084,7 +7086,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   page, tool, command, and job in the code, each in exactly one feature.
 - **Films and pictures** (`packages/film`) are made in a running app: a
   film by doing a task from its walk, a picture from a line of a list in
-  `guide/walks/`. A page about a screen shows one, and
+  `guide/walks/`, with a line round what a step presses and a number on
+  each part a list explains. A page about a screen shows one, and
   `scripts/guide.test.ts` names the page that does not. GitHub makes this
   guide's beside releases, never in one, and the image takes the last set
   made.

@@ -1,0 +1,70 @@
+## Answer a question
+
+When work cannot go on without you, the item says **Needs your answer**. The same question is in your [Inbox](view:inbox).
+
+1. Read the question and the line under it, which says why it came up.
+2. Press an answer. That one press sends it, and the work goes on.
+
+![A question on an item, with three answers to pick from](pictures/question-card.webp)
+
+One answer may say **Recommended**. It is what the one who asked would do.
+
+If no answer fits, press **Other** and write your own. You can paste a picture there.
+
+## Get help before you answer
+
+Press **More about this**. It says what led here, why one answer is recommended, and what happens if you do not answer.
+
+![A question with its background open](pictures/question-more.webp)
+
+If you still do not understand it, press **Explain**. The question is then written again in plain words. **Something else** opens a talk about it, and the question stays open.
+
+## Do a step only you can do
+
+Sometimes the work needs your hands, your phone, or your sign-in. The item then says **Needs your step**.
+
+1. Do what the card says.
+2. Come back and press **I did it**.
+
+![A step for a person, with the buttons that end it](pictures/question-step.webp)
+
+If you cannot, write why in the box and press **I cannot**. If it does not have to be done, press **Not needed**. The work goes on either way.
+
+---
+
+## When there is no button to press
+
+Vantage can check many steps by itself. The card then has no **I did it**. Do the step, and the card goes away when Vantage sees that it is done. Press **Check again** if you do not want to wait.
+
+## When it asks for a password or a key
+
+Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note.
+
+Never type a secret into an ordinary answer or a comment.
+
+## See what happens after you answer {#after}
+
+If Sprout asked, your answer goes to the conversation that asked, and Sprout goes on by itself. If it asked several things, it goes on after the last one.
+
+The item shows what you chose, and what Sprout is doing with it. If it says that Sprout has not picked it up yet, press **Continue in Sprout**. That sends your answer and opens the conversation.
+
+## Change your answer
+
+Open the item and look under **Activity**. If work has already started on your answer, tell the agent what changed. [Give an agent an item](view:give-an-agent-an-item) shows how.
+
+## Ask a question yourself
+
+If your own item cannot go on until someone decides:
+
+1. Press **+ Add a question that blocks it**, under the facts.
+
+   ![The box for a question that holds an item up](pictures/question-block.webp)
+
+2. Write what is not known yet, and press **Add question**.
+3. It becomes a small item of its own. Open it, and make the person who has to answer its owner.
+
+Your item now says it is blocked, and nobody starts it by mistake. To answer the question, its owner finishes it and writes the answer as the note. Your item is then free again.
+
+## Who can answer
+
+Only the person who was asked. Others can read the question. If you will be away, name someone to [answer for you](view:ruling).
