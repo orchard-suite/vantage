@@ -8418,7 +8418,9 @@ hub's own message, with `started: false` and `resumed: true`, and never
 opens a second run. A start that names another template or machine moves a
 run that rests: the hub ends that conversation and opens the item's run on
 the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
-Paused, with when its last turn ended, and Resume is that press.
+Paused, with when its last turn ended, and Resume is that press. A run its
+person stops in the app it runs in stays paused too: the hub starts it
+again only when they speak there or start the item.
 
 - On the item's page its owner picks one under Start.
 - `vantage_read SW-12#templates` lists, for its owner, every template and
