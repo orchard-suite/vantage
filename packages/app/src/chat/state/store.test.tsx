@@ -73,6 +73,33 @@ describe("a conversation's store", () => {
     leave();
   });
 
+  test('a finished conversation never reads as working while its old turns come in, and one that moved on while nobody read it stands as the hub says', async () => {
+    const f = fakeConversations();
+    const store = f.conversations.of('c1', summary({ seq: 4 }));
+    const leave = store.subscribe(() => undefined);
+    const all = events([
+      { kind: 'state', state: 'working' },
+      { kind: 'state', state: 'done' },
+      { kind: 'state', state: 'working' },
+      { kind: 'state', state: 'done' },
+      { kind: 'state', state: 'working' },
+    ]);
+    for (const e of all.slice(0, 4)) {
+      f.last().sends(e);
+      await nextFrame();
+      expect(store.read().conversation.state).toBe('done');
+    }
+    f.last().sends(all[4]!);
+    await nextFrame();
+    expect(store.read()).toMatchObject({ loading: false, conversation: { state: 'working' } });
+    leave();
+    f.conversations.of('c1', summary({ seq: 6 }));
+    const back = store.subscribe(() => undefined);
+    await nextFrame();
+    expect(store.read()).toMatchObject({ loading: true, conversation: { state: 'done' } });
+    back();
+  });
+
   test('says when its initiative is lost, when it is back, and when the hub refused it for good', async () => {
     const f = fakeConversations();
     const store = f.conversations.of('c1', summary({ seq: 5 }));

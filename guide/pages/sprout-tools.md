@@ -46,6 +46,8 @@ If your organization added it, there is a **Sprout** button on every email.
 | **Draft a reply from our work** | A reply with real dates and status. It says where each one came from |
 | **Who should handle this?** | The person who owns this work, and a note to send them |
 
+A link or an **Open** button in the panel opens in your browser, so your chat stays where it is. This is the same in Word, Excel, PowerPoint, and Teams.
+
 With no email open, the ideas are about your day, such as **What waits on me?** and **Get me ready for my next meeting**.
 
 **Send to Vantage** is a second button. It opens Vantage with the email already in the message box, and asks if you want to send it.

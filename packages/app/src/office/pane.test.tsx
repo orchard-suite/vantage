@@ -9,8 +9,10 @@ import { carrySession } from '../lib/door.ts';
 import { composerDrafts } from '../chat/composer/draft-store.ts';
 import { officeDoor, type DoorHost } from './door-host.ts';
 import type { DialogArg, OfficeApi } from './office-host.ts';
+import { navigate, openOutside } from '../lib/router.ts';
 import { Pane } from './pane.tsx';
 import { keptSession } from './sign-in.ts';
+import { readFileSync } from 'node:fs';
 
 withDom();
 withWire();
@@ -22,12 +24,14 @@ function memory(): Storage {
 }
 
 /** Office, standing in: its dialog opens at once and its page sends `message`. */
-function office(message: string, opened: string[]): OfficeApi {
+function office(message: string, opened: string[], browser: string[] = []): OfficeApi {
   return {
     onReady: async () => ({ host: 'Word' }),
     EventType: { DialogMessageReceived: 'message', DialogEventReceived: 'event' },
     context: {
+      requirements: { isSetSupported: () => true },
       ui: {
+        openBrowserWindow: (url) => void browser.push(url),
         displayDialogAsync: (url, _o, done) => {
           opened.push(url);
           const handlers = new Map<string, (a: DialogArg) => void>();
@@ -84,6 +88,58 @@ describe("Sprout's Office pane", () => {
     v.getByText('Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.');
   });
 
+
+  test('nothing in the pane replaces the chat: links, downloads, and moves the code makes open in the browser, and another conversation shows in the pane', async () => {
+    const storage = memory();
+    storage.setItem('vantage.pane.session', JSON.stringify({ session: 's', csrf: 'c' }));
+    const asked = wire(hub(() => true));
+    const browser: string[] = [];
+    const push = history.pushState;
+    // Office's own script takes this call away.
+    Object.assign(history, { pushState: null });
+    try {
+      const v = draw(officeDoor(office('', [], browser), 'Outlook'), storage);
+      await settle();
+      await settle();
+      const at = location.href;
+      const click = (href: string, more: Record<string, string> = {}) => {
+        const a = Object.assign(document.createElement('a'), { href });
+        for (const [k, x] of Object.entries(more)) a.setAttribute(k, x);
+        document.body.append(a);
+        const went = fireEvent.click(a);
+        a.remove();
+        return went;
+      };
+      const hubAt = (path: string) => new URL(path, location.origin).href;
+      fireEvent.click(v.getByRole('link', { name: 'Tune' }));
+      expect(browser.splice(0)).toEqual([v.getByRole('link', { name: 'Tune' }).getAttribute('href')!].map(hubAt));
+      click('/w/harbor/berth-deck');
+      click('https://example.com/a', { target: '_blank' });
+      click('/api/sprout/conversations/c1/rows.xlsx?call=t1', { download: '', 'data-full': '' });
+      navigate('/w/harbor/decisions/HAR-2001');
+      openOutside('/files/DOC1');
+      expect(browser.splice(0)).toEqual(['/w/harbor/berth-deck', 'https://example.com/a', '/api/sprout/conversations/c1/rows.xlsx?call=t1', '/w/harbor/decisions/HAR-2001', '/files/DOC1'].map(hubAt));
+      // A part of an answer, and a file the page made, are the browser's own.
+      expect(click('#user-content-steps')).toBe(true);
+      history.replaceState(null, '', at);
+      act(() => void click('/sprout/c7'));
+      await settle();
+      expect(browser).toEqual([]);
+      expect(location.href).toBe(at);
+      expect(asked.some((s) => s.url.includes('/conversations/c7'))).toBe(true);
+      fireEvent.click(v.getByRole('button', { name: 'Chief of staff' }));
+      v.unmount();
+    } finally {
+      Object.assign(history, { pushState: push });
+    }
+  });
+
+  test('the chat and its dock leave the page only through the router, which a pane answers for', () => {
+    const root = new URL('..', import.meta.url).pathname;
+    const files = [...new Bun.Glob('{chat,frame}/**/*.{ts,tsx}').scanSync(root)].filter((f) => !/\.test(ing)?\./.test(f) && (f.startsWith('chat/') || /^frame\/(dock|tune|chief)/.test(f)));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => /window\.open\(|location\.(assign|replace)\(|location\.href\s*=[^=]|history\.(push|replace)State/.test(readFileSync(`${root}${f}`, 'utf8')))).toEqual([]);
+  });
 
   test('a new chat in Outlook offers what Sprout can do with the open email; a press fills the box after words typed there and sends nothing, and a person whose tools read no mail is offered none of it', async () => {
     const mailbox = { item: { internetMessageId: '<a@example.com>', subject: 'Moved shelf dates', from: { displayName: 'Grace Example' } } };

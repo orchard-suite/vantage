@@ -23,9 +23,22 @@ interface AsyncResult<T> {
   readonly error?: { readonly code: number; readonly message: string };
 }
 
+interface Requirements {
+  isSetSupported(name: string, version: string): boolean;
+}
+interface BrowserWindow {
+  openBrowserWindow(url: string): void;
+}
+
+/** Opens an address in the person's own browser, which holds their sign-in; an Office too old to do so, or a plain tab, opens a window. */
+export function openInBrowser(office: { readonly context: { readonly requirements?: Requirements; readonly ui: BrowserWindow } }, href: string): void {
+  if (office.context.requirements?.isSetSupported('OpenBrowserWindowApi', '1.1')) office.context.ui.openBrowserWindow(href);
+  else window.open(href, '_blank', 'noopener');
+}
+
 export interface OfficeApi {
   onReady(): Promise<{ readonly host: string | null }>;
-  readonly context: { readonly mailbox?: Mailbox; readonly ui: { displayDialogAsync(url: string, options: { readonly height: number; readonly width: number; readonly promptBeforeOpen?: boolean }, done: (r: AsyncResult<OfficeDialog>) => void): void } };
+  readonly context: { readonly mailbox?: Mailbox; readonly requirements?: Requirements; readonly ui: BrowserWindow & { displayDialogAsync(url: string, options: { readonly height: number; readonly width: number; readonly promptBeforeOpen?: boolean }, done: (r: AsyncResult<OfficeDialog>) => void): void } };
   readonly EventType: { readonly DialogMessageReceived: string; readonly DialogEventReceived: string };
 }
 
