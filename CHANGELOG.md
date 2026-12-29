@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.5](https://github.com/orchard-suite/vantage/compare/v11.61.4...v11.61.5) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** head the guide with the tree's name ([b97625c](https://github.com/orchard-suite/vantage/commit/b97625cab84980f5eb38b2169ad25863877ecc6b))
+
 ## [11.61.4](https://github.com/orchard-suite/vantage/compare/v11.61.3...v11.61.4) (2026-12-29)
 
 ### Bug Fixes
