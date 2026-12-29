@@ -48,7 +48,8 @@ function within(text: string): string {
 
 /** The heading of a part that a link can name: who said it, its first words, and its place in the conversation. */
 function namedHead(p: Part): string {
-  const first = p.text.replace(/[`*_#[\]{}<>\\]/g, '').replace(/\s+/g, ' ').trim();
+  // What an agent said, before the tools it used: a list of those tells a reader nothing.
+  const first = (p.text.replace(/^_(Used|Found) .*_$/gm, '').trim() || 'used its tools').replace(/[`*_#[\]{}<>\\]/g, '').replace(/\s+/g, ' ').trim();
   return `${SAID_BY[p.who]}: ${first.length > HEAD_CHARS ? `${first.slice(0, HEAD_CHARS - 3).trimEnd()}...` : first} {#${p.who}-${p.seq ?? 0}}`;
 }
 

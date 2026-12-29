@@ -10,6 +10,8 @@ import { askedIn } from './asked.ts';
 import { SPROUT_ABOUT_API, type AskedChat } from './thing-chat-shape.ts';
 import { askedAt, chatOn } from './thing-chat.ts';
 import { chiefNews } from './chief-news.ts';
+import { chiefToday } from './chief.ts';
+import { CHATS, CHIEF, THIS } from './chat-text.ts';
 import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
 import { OFFICE_TYPES } from '../files/file-model.ts';
 import { heldTemplate, usableTemplates } from '../templates/usable.ts';
@@ -174,6 +176,13 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   app.get(`${SPROUT_PAGE}/:id`, async (c) => {
     const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
     return sendPage(ctx, c, await page(row.org_id, await markedSummary(ctx, c.get('principal')!, row), await openedFrom(ctx.db, row.id)));
+  });
+
+  // A chat's address as text, opened as a page: an agent links the address it read (chat-text.ts), and a link always leads there.
+  app.get(`/${CHATS}/:name?`, async (c) => {
+    const name = c.req.param('name');
+    const id = name === CHIEF ? (await chiefToday(ctx, owner(c)))?.id : name === THIS ? undefined : name;
+    return c.redirect(id ? `${SPROUT_PAGE}/${encodeURIComponent(id)}` : SPROUT_PAGE);
   });
 
   // The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered; `fresh` asks again now.
