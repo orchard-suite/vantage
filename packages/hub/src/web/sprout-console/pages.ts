@@ -42,6 +42,8 @@ export interface FoundPage {
   readonly on?: SproutPage;
   /** It is one thing under that page: a problem, a card, a person. */
   readonly under: boolean;
+  /** What the way back calls it, where its title is its page's own. */
+  readonly crumb?: string;
 }
 
 /** The page at a path under the section: '', 'adoption', 'failures/<id>', 'voice/card/<id>', 'help/<id>'. */
@@ -53,7 +55,7 @@ export async function consolePage(a: At, path: string): Promise<FoundPage> {
   const id = rest.at(-1) ?? '';
   if (!rest.length) return { page: await PAGE[on](a), on, under: false };
   if (on === 'failures' && rest.length === 1) return { page: await problemPage(a, id), on, under: true };
-  if (on === 'help' && rest.length === 1) return { page: await personHelp(a, id), on, under: true };
+  if (on === 'help' && rest.length === 1) return { ...(await personHelp(a, id)), on, under: true };
   if (on === 'voice' && rest.length === 2 && rest[0] === 'card') return { page: await orgCardPage(a, id), on, under: true };
   throw notFound('that page of Sprout');
 }

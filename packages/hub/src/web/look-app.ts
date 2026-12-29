@@ -190,8 +190,5 @@ export const APP_CSS = `
 .imp-arrow{font-size:var(--fs-xs);color:var(--faint)}
 .imp>footer{flex-wrap:wrap}
 .imp>footer .f-hint{margin-right:auto;max-width:420px}
-.use-nav{display:flex;align-items:center;gap:8px;margin:0 0 8px}
-.use-nav b{min-width:150px;text-align:center}
-.use-nav a[download]{margin-left:auto}
 @media (max-width:760px){.wrap{padding:20px 16px 32px}.lrow{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px}.lrow .hide-s{display:none}.lrow .nm span{white-space:normal}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-acts{margin-left:0}.ws-head .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ws-head .tabs>a{flex:none}.imp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;

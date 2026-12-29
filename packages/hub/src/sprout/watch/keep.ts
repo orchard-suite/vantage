@@ -3,7 +3,7 @@ import type { AppContext } from '../../context.ts';
 import { keepChecks } from './checks.ts';
 import { foldTurns } from './fold.ts';
 import { keepIncidents } from './incidents.ts';
-import { closeProblems } from './problems.ts';
+import { closeProblems, dropOldFails } from './problems.ts';
 import { keepTrials } from './trials-act.ts';
 
 export async function keepWatch(ctx: AppContext): Promise<void> {
@@ -12,4 +12,5 @@ export async function keepWatch(ctx: AppContext): Promise<void> {
   await keepIncidents(ctx);
   await keepTrials(ctx);
   await keepChecks(ctx);
+  await dropOldFails(ctx.db);
 }

@@ -15,6 +15,9 @@ const REST = 'Everyone else';
 
 const DID: readonly (readonly [string, string])[] = [['found', 'Found something'], ['drafted', 'Drafted a message'], ['looked', 'Looked up a number'], ['wrote', 'Wrote a page or deck'], ['changed', 'Changed tracked work'], ['ran', 'Ran a job']];
 
+/** How long after a first day somebody must still be asking to have kept it. */
+const KEPT_DAYS = 30;
+
 /** Two weeks without it, after using it, is quiet. */
 export const QUIET_DAYS = 14;
 export const quietOnes = (folk: readonly PersonUse[], today = dayOf()): readonly PersonUse[] => folk.filter((u) => u.has && u.signed && u.last !== null && u.last < dayFrom(today, -QUIET_DAYS + 1));
@@ -52,6 +55,10 @@ export const adoptionPage: Page = async (a) => {
   const from = asked.reduce((t, x) => t + x.n, 0);
   const did = DID.map(([key, label]) => ({ label, n: counts.n('did', key) }));
   const most = Math.max(0, ...did.map((d) => d.n));
+  // The two of Sprout's measures no other page holds (VAN-5032).
+  const old = folk.filter((u) => u.first && u.first <= dayFrom(today, -KEPT_DAYS));
+  const kept = old.length < FEW ? undefined : `${share(old.filter((u) => u.last! >= dayFrom(u.first!, KEPT_DAYS)).length, old.length)} of the people who started over ${KEPT_DAYS} days ago still used it ${KEPT_DAYS} days on.`;
+  const turns = counts.n('turn');
   const none = (text: string): Part[] => [{ kind: 'words', text, quiet: true }];
   const blocks: Block[] = [
     section('used', `Used it each ${word}`, [
@@ -76,7 +83,7 @@ export const adoptionPage: Page = async (a) => {
             bar('3 days a week or more', has.filter((u) => u.days >= 3).length, has.length, count(has.filter((u) => u.days >= 3).length)),
           ]
         : none('Nobody has Sprout yet. The first wave starts at People and rollout.')),
-    ]),
+    ], kept ? { says: kept } : {}),
     {
       kind: 'pair',
       parts: [
@@ -84,7 +91,7 @@ export const adoptionPage: Page = async (a) => {
         section('where', 'Where they ask', from ? asked.map((x) => bar(x.label, x.n, Math.max(...asked.map((y) => y.n)), share(x.n, from))) : none(`Nobody asked anything this ${word}.`)),
       ],
     },
-    section('did', `What it did for them this ${word}`, most ? did.map((d) => bar(d.label, d.n, most, count(d.n))) : none(`It did nothing yet this ${word}.`), { says: 'Counted from the tools it used and the things it made. Nobody read the words.' }),
+    section('did', `What it did for them this ${word}`, most ? did.map((d) => bar(d.label, d.n, most, count(d.n))) : none(`It did nothing yet this ${word}.`), { says: `Counted from the tools it used and the things it made. Nobody read the words.${turns ? ` ${share(counts.n('outside'), turns)} of answers used an app outside Vantage.` : ''}` }),
     ...when(
       quiet.length,
       section('quiet', `${people(quiet.length)} people went quiet`, [

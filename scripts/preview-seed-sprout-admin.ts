@@ -158,6 +158,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     add('turn', 'failed', dead, dead * 0.075);
     for (const [why, share] of [['model', d === 20 ? 0.6 : 0.45], ['machine', 0.3], ['signin', 0.15], ['limit', 0.1]] as const) add('dead', why, dead * share, dead * share * 0.075);
     add('place', 'shared', answers);
+    add('outside', 'outside', answers * 0.41);
     add('again', 'again', answers * (d < 7 ? 0.061 : 0.074));
     for (const [from, share] of [['page', 0.46], ['full', 0.31], ['card', 0.15], ['comment', 0.08]] as const) add('from', from, answers * share);
     for (const [did, n] of [['found', 116], ['drafted', 56], ['looked', 46], ['wrote', 38], ['changed', 29], ['ran', 21]] as const) add('did', did, n * of);

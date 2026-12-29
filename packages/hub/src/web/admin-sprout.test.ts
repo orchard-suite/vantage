@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
 import { recordTurn } from '../sprout/usage.ts';
+import { SPROUT_PAGES, SPROUT_UNDER } from './sprout-paths.ts';
 import { foldTurns } from '../sprout/watch/fold.ts';
 
 /** An admin, and a person with one conversation of three turns: one asked from a space's page, one from nowhere, one cut short at a limit. */
@@ -55,6 +56,19 @@ describe("Sprout's admin page", () => {
     ]);
     expect(JSON.stringify(await write(text.replace('org_monthly_usd: 500', 'org_monthly_usd: 10')))).toContain('limits');
     expect(await settings()).toContain('org_monthly_usd: 500');
+  });
+
+  test('opens a problem and a person, and gives a System reader every page and no act', async () => {
+    const t = await hub();
+    const { admin, owner, conversation } = t.made;
+    for (let i = 0; i < 6; i++) await recordTurn(t.ctx.db, { ...owner, conversationId: conversation, model: 'claude-test', outcome: 'done', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, did: { acts: { 'mail/search': { calls: 2, errors: 1 } }, fails: [{ at: new Date(), app: 'mail', act: 'search', kind: 'refused', code: '400', fields: [], past: false }], parts: {}, again: false } });
+    await foldTurns(t.ctx);
+    const reader = await t.bearer('rae', { system: 'reader' });
+    const id = (await t.ctx.db.query<{ id: string }>('select id from sprout_problems'))[0]!.id;
+    const paths = ['', ...SPROUT_PAGES.map((x) => `/${x}`), ...Object.keys(SPROUT_UNDER).map((x) => `/${x}`), `/failures/${id}`, `/help/${owner.userId}`, '/voice/card/rules'];
+    for (const path of paths) for (const headers of [admin, reader.headers]) expect([path, (await t.app.request(`/admin/sprout${path}`, { headers })).status]).toEqual([path, 200]);
+    expect((await t.app.request('/api/v1/admin/sprout-use.csv', { headers: reader.headers })).status).toBe(200);
+    expect((await t.json('/api/v1/admin/sprout/settings', { method: 'PATCH', headers: reader.headers, body: JSON.stringify({ set: { 'web.on': true } }) })).status).toBe(403);
   });
 
   test('reads no conversation: the numbers outlive the conversations they came from', async () => {

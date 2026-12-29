@@ -122,3 +122,11 @@ export async function closeProblems(ctx: Pick<AppContext, 'db' | 'log'>, now = n
   if (rows.length) ctx.log.info('sprout.problem.closed', { n: rows.length });
   return rows.length;
 }
+
+/** Days a failed call is kept: a quarter, and room to compare it. */
+const FAIL_DAYS = 100;
+
+/** Lets go of the oldest failed calls once no page reads that far back. Ids grow with time, so it looks at the oldest alone. */
+export async function dropOldFails(db: Db): Promise<void> {
+  await db.query('delete from sprout_tool_fails where id = any(array(select id from sprout_tool_fails order by id limit 500)) and at < now() - make_interval(days => $1)', [FAIL_DAYS]);
+}

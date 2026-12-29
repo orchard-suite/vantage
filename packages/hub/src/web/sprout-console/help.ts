@@ -27,7 +27,7 @@ export const helpPage: Page = async (a) => ({
   blocks: [{ kind: 'find', label: 'Their name', value: '', from: await everyone(a), href: `${sproutHref('help')}/` }, { kind: 'note', text: NOTE('they', 'use') }],
 });
 
-export async function personHelp(a: At, id: string): Promise<ConsolePage> {
+export async function personHelp(a: At, id: string): Promise<{ readonly page: ConsolePage; readonly crumb: string }> {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
   const who = await maybe<{ name: string; email: string | null; signed: boolean; teams: string[] }>(db, "select coalesce(display_name, email, subject) as name, lower(email) as email, pending_since is null as signed, coalesce((select array_agg(t.name order by t.name) from team_members m join teams t on t.id = m.team_id where m.user_id = users.id), '{}') as teams from users where org_id = $1 and id = $2 and disabled_at is null", [p.orgId, id]);
@@ -102,5 +102,5 @@ export async function personHelp(a: At, id: string): Promise<ConsolePage> {
     ...when(a.acts, section('do', 'Do something', things)),
     { kind: 'note', text: NOTE(first, 'uses') },
   ];
-  return { ...HEAD, acts: [] as Act[], blocks };
+  return { page: { ...HEAD, acts: [] as Act[], blocks }, crumb: who.name };
 }

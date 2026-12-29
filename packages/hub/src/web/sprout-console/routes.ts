@@ -63,7 +63,7 @@ export function sproutConsoleRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!path && tab) return c.redirect(OLD_TABS[tab] ?? SPROUT_ROOM, 301);
     if (isUnder(path)) return under(c, p, path);
     const found = await consolePage(await at(ctx, p, { period: c.req.query('period'), pick: c.req.query('app') }), decodeURIComponent(path));
-    const past = !found.on ? [] : found.under ? [{ label: SPROUT_PAGE_NAME[found.on], href: sproutHref(found.on) }, { label: found.page.title }] : [{ label: SPROUT_PAGE_NAME[found.on] }];
+    const past = !found.on ? [] : found.under ? [{ label: SPROUT_PAGE_NAME[found.on], href: sproutHref(found.on) }, { label: found.crumb ?? found.page.title }] : [{ label: SPROUT_PAGE_NAME[found.on] }];
     return sendAdmin(ctx, c, p, 'sprout', found.page.title, { kind: 'sprout-console', ...found.page }, past, found.on ?? 'home');
   };
   app.get('/', page);
