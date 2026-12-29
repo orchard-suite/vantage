@@ -1,8 +1,8 @@
 /**
- * Your day's ribbon: the day on an elastic axis (`day-axis.ts`), so the
- * hours that held something or hold now are wide, quiet past hours fold to
- * a sliver, and the hours before and after work fold into a cap the person
- * opens with a press. Its lanes (`day-marks.tsx`), each drawn only while a
+ * Your day's ribbon: the day on an elastic axis (`day-axis.ts`) that fills
+ * its box, so the hours that held something or hold now share the width,
+ * and a stretch with nothing in it, gone or still to come, folds to a
+ * sliver or into the cap at its end of the day, which a press opens. Its lanes (`day-marks.tsx`), each drawn only while a
  * connected source fills it: Calendar, Comms (mail and Teams), Work, Made
  * for you, and Agents, with how busy they were each minute
  * (`day-pulse.tsx`). Each lane's name is one line: the name, its count,
@@ -20,8 +20,8 @@ import type { DayModel } from '../../../hub/src/day/model.ts';
 import { COMMS } from '../../../hub/src/day/activity.ts';
 import type { DayLanes, LaneName } from '../../../hub/src/day/lanes.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
-import { axisOf, type Widths } from './day-axis.ts';
-import { activityOf, hourWord, isTalk, minutesIn } from './day-plot.ts';
+import { axisOf, type Seg, type Stretch, type Widths } from './day-axis.ts';
+import { WORK_FROM, activityOf, hourWord, isTalk, minutesIn } from './day-plot.ts';
 import { agentsLane, calendarLane, madeLane, commsLane, workLane, runsOf, type LaneIn, type MarkOf } from './day-marks.tsx';
 import { Pop, type Picked } from './day-pop.tsx';
 import { pulseBars } from './day-pulse.tsx';
@@ -32,14 +32,19 @@ import { usePhotos } from './day-photos.ts';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** Each stretch's width on a desk and on a phone, in pixels. */
-const WIDE: Widths = { full: 168, future: 120, fold: 26, cap: 64 };
-const NARROW: Widths = { full: 120, future: 88, fold: 22, cap: 72 };
+const WIDE: Widths = { least: 120, most: 480, open: 120, fold: 26, cap: 64 };
+const NARROW: Widths = { least: 120, most: 240, open: 88, fold: 24, cap: 72 };
+/** The least width an hour says its time in. */
+const HOUR_ROOM = 48;
 /** Below this box width the ribbon draws its narrow widths and an icon for each lane's name. */
 const NARROW_AT = 700;
 /** The now label's room, in pixels: an hour label it would cover is left out. */
 const NOW_ROOM = 70;
 /** How far into the visible strip now sits when the ribbon opens on it. */
 const NOW_AT = 0.6;
+
+/** From this minute the cap after work is the evening's. */
+const EVENING = 17 * 60;
 
 type Tip = { readonly el: HTMLElement; readonly text: string };
 
@@ -55,6 +60,9 @@ function Name({ icon, k, name, sub, filter }: { readonly icon: IconName; readonl
     </div>
   );
 }
+
+/** What a cap folds: the night and the evening, or more of the day when its first or last hours hold nothing. */
+const capWord = (s: Seg): string => (s.side === 'before' ? (s.to <= WORK_FROM ? 'Night' : 'Earlier') : s.from >= EVENING ? 'Evening' : 'Later');
 
 /** What each mark on the ribbon means, opened from its strip. */
 function Key() {
@@ -89,8 +97,11 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   const scroller = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Omit<Picked, 'items'> | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
-  const [open, setOpen] = useState<{ before?: boolean; after?: boolean }>({});
-  const [narrow, setNarrow] = useState(false);
+  /** The folded stretches the person pressed open. */
+  const [open, setOpen] = useState<readonly Stretch[]>([]);
+  const [boxW, setBoxW] = useState(0);
+  const [room, setRoom] = useState(0);
+  const narrow = boxW > 0 && boxW < NARROW_AT;
   const [tick, setTick] = useState(0);
   const [away, setAway] = useState<'before' | 'after' | undefined>();
   const [filter, setFilter] = useState<{ readonly lane: LaneName; readonly el: HTMLElement } | null>(null);
@@ -106,9 +117,11 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
     // What came before the day began, such as an ask still waiting from yesterday, opens no hour of it.
     points: acts.filter((a) => a.kind !== 'entry' && a.kind !== 'run').map((a) => min(a.at)).filter((t) => t >= 0),
     spans: acts.filter((a) => isTalk(a) || (a.kind === 'asked' && a.settled)).map((a) => [min(a.at), min(a.end ?? a.at)] as const),
+    plans: cal.filter((a) => a.kind === 'entry' && !a.allDay && a.show !== 'free').map((a) => min(a.at)),
     own,
     ...(nowAt !== undefined ? { now: nowAt } : {}),
     widths: narrow ? NARROW : WIDE,
+    room,
     open,
   });
   const opens = new Map<string, readonly Activity[]>();
@@ -138,11 +151,11 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
   const nowPx = nowAt !== undefined ? axis.x(nowAt) : undefined;
 
-  // The ribbon's widths follow its box: a phone draws narrower hours.
+  // The axis fills the box beside the lanes' names, and a phone draws narrower hours.
   useLayoutEffect(() => {
     const b = box.current;
     if (!b) return;
-    const look = (): void => setNarrow(b.clientWidth < NARROW_AT);
+    const look = (): void => setBoxW(b.clientWidth);
     look();
     if (typeof ResizeObserver === 'undefined') return;
     const o = new ResizeObserver(look);
@@ -150,9 +163,15 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
     return () => o.disconnect();
   }, []);
 
+  useLayoutEffect(() => {
+    const s = scroller.current;
+    // A pixel less than the room: a box between two pixels never makes the strip scroll.
+    if (s) setRoom(Math.max(0, s.clientWidth - (s.querySelector<HTMLElement>('.rb-name')?.offsetWidth ?? 0) - 1));
+  }, [boxW, narrow]);
+
   const toNow = (s: HTMLElement): number => {
     const name = s.querySelector<HTMLElement>('.rb-name')?.offsetWidth ?? 0;
-    return nowPx !== undefined ? nowPx - (s.clientWidth - name) * NOW_AT : axis.x(axis.from) - 12;
+    return nowPx !== undefined ? nowPx - (s.clientWidth - name) * NOW_AT : (axis.segs.find((g) => g.kind !== 'cap')?.x ?? 0) - 12;
   };
   // Each day opens where it matters: today on now, a past day on its working day. It keeps that place as the day's
   // later reads widen the strip, until the person moves it themselves; the read each minute never scrolls it back.
@@ -160,6 +179,7 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   useLayoutEffect(() => {
     moved.current = false;
     setPicked(null);
+    setOpen([]);
   }, [m.day]);
   useLayoutEffect(() => {
     const s = scroller.current;
@@ -305,7 +325,7 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
         <div className="rb-grid" style={{ width: `calc(var(--name) + ${axis.width}px)` }}>
           <div className="rb-bg" aria-hidden="true" style={{ width: axis.width }}>
             {axis.segs.map((s) => (
-              <i key={s.from} className={`rb-seg g-${s.kind}`} style={{ left: s.x, width: s.w }} />
+              <i key={s.from} className={`rb-seg g-${s.kind}${s.from % 60 ? ' part' : ''}`} style={{ left: s.x, width: s.w }} />
             ))}
             {since && nowAt !== undefined && min(since) < nowAt ? <i className="rb-wash" style={{ left: axis.x(min(since)), width: axis.x(nowAt) - axis.x(min(since)) }} /> : null}
             {nowPx !== undefined ? <i className="rb-now" style={{ left: nowPx }} /> : null}
@@ -321,33 +341,35 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
           </div>
           <div className="rb-track rb-axis" style={{ width: axis.width }}>
             {axis.segs.map((s) => {
-              if (s.kind === 'cap') {
+              if (s.kind === 'cap' || s.kind === 'fold') {
                 const n = acts.filter((a) => min(a.at) >= s.from && min(a.at) < s.to && a.kind !== 'entry').length;
+                const span = `${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}`;
+                const holds = n ? plural(n, 'thing') : 'quiet';
                 return (
-                  <button key={s.from} type="button" className="rb-cap" style={{ left: s.x, width: s.w }} aria-label={`Open ${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}${n ? `, ${plural(n, 'thing')}` : ', quiet'}`} title={`${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}`} onClick={() => setOpen((o) => ({ ...o, [s.side!]: true }))}>
-                    <span>{s.side === 'before' ? 'Night' : 'Evening'}</span>
-                    <em>{n ? plural(n, 'thing') : 'quiet'}</em>
+                  <button key={s.from} type="button" className={`rb-cap${s.kind === 'fold' ? ' sliver' : ''}`} style={{ left: s.x, width: s.w }} aria-label={`Open ${span}, ${holds}`} title={`${span}, ${holds}`} onClick={() => setOpen((o) => [...o, { from: s.from, to: s.to }])}>
+                    {s.kind === 'cap' ? (
+                      <>
+                        <span>{capWord(s)}</span>
+                        <em>{holds}</em>
+                      </>
+                    ) : (
+                      <Icon name="more" size={12} />
+                    )}
                   </button>
                 );
               }
-              return s.kind !== 'fold' && hourLabel(s.x) ? (
-                <span key={s.from} className={`rb-hl${s.kind === 'future' ? ' dim' : ''}`} style={{ left: s.x }}>
+              return s.from % 60 === 0 && s.w >= HOUR_ROOM && hourLabel(s.x) ? (
+                <span key={s.from} className={`rb-hl${s.kind === 'open' ? ' dim' : ''}`} style={{ left: s.x }}>
                   {hourWord(s.from / 60)}
                 </span>
               ) : null;
             })}
-            {open.before ? (
-              <button type="button" className="rb-fold" style={{ left: 2 }} onClick={() => setOpen((o) => ({ ...o, before: false }))}>
+            {open.map((o) => (
+              <button key={o.from} type="button" className="rb-fold" style={{ left: axis.x(o.from) + 2 }} onClick={() => setOpen((all) => all.filter((x) => x !== o))}>
                 <Icon name="shrink" size={11} />
                 Fold
               </button>
-            ) : null}
-            {open.after ? (
-              <button type="button" className="rb-fold" style={{ left: axis.x(axis.to) + 2 }} onClick={() => setOpen((o) => ({ ...o, after: false }))}>
-                <Icon name="shrink" size={11} />
-                Fold
-              </button>
-            ) : null}
+            ))}
             {nowPx !== undefined && now ? (
               <span className="rb-nowl" style={{ left: nowPx }}>
                 Now {clockOf(m.zone)(now)}

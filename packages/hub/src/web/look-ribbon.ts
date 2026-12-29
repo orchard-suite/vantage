@@ -1,7 +1,7 @@
 /**
  * Your day's ribbon (`day-ribbon.tsx`): the lines over it, the elastic
- * axis, its lanes, and the card a mark opens over it. A past hour that held
- * nothing is a hatched sliver and the hours outside work a cap; the hours
+ * axis, its lanes, and the card a mark opens over it. A stretch that holds
+ * nothing is a hatched sliver and the ends of the day a cap; the hours
  * since the person last looked carry a faint wash of the accent up to now.
  * Each kind keeps its color from `look-day.ts` (`dk-<kind>`): a mark's
  * color is its fill or its edge, and words stay in ink. A calendar entry's
@@ -59,6 +59,7 @@ export const RIBBON_CSS = `
 .rb-grid>.rb-track:last-child,.rb-grid>.rb-name:nth-last-child(2){border-bottom:0}
 .rb-bg{position:absolute;top:0;bottom:0;left:var(--name);pointer-events:none}
 .rb-seg{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.rb-seg.part{border-left:0}
 .rb-seg.g-fold{background:repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--line) 60%,transparent) 3px 4px)}
 .rb-seg.g-cap{background:color-mix(in srgb,var(--sunken) 60%,transparent)}
 .rb-wash{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 7%,transparent) 40%);border-left:1px dashed color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -66,9 +67,11 @@ export const RIBBON_CSS = `
 .rb-axis{height:26px}
 .rb-hl{position:absolute;top:7px;padding-left:6px;font:400 var(--fs-s)/1 var(--mono);color:var(--ink2);white-space:nowrap}
 .rb-hl.dim{color:var(--faint)}
-.rb-cap{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-xs)/1.2 var(--font);white-space:nowrap;cursor:pointer}
+.rb-cap{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 4px;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-xs)/1 var(--font);white-space:nowrap;cursor:pointer}
 .rb-cap em{font-style:normal;font-weight:400;color:var(--faint)}
 .rb-cap:hover{color:var(--ink)}
+.rb-cap.sliver{padding:0;color:var(--faint)}
+.rb-cap.sliver:hover{color:var(--ink);background:var(--hover)}
 .rb-fold{position:absolute;top:3px;z-index:5;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border:0;border-radius:var(--r-pill);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer}
 .rb-nowl{position:absolute;top:4px;z-index:5;transform:translateX(-50%);padding:2px 8px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-xs)/16px var(--font);white-space:nowrap}
 .rb-st{position:absolute;top:5px;height:18px;display:flex;align-items:center;padding:0 8px;border:0;border-radius:var(--r-xs);color:var(--ink);font:var(--w-medium) var(--fs-xs)/16px var(--font);white-space:nowrap;overflow:hidden;cursor:pointer}
@@ -126,6 +129,8 @@ export const RIBBON_CSS = `
 .rb-ask.s-declined .rb-end{background:var(--path-red);color:var(--panel)}
 .rb-ask:hover,.rb-ask[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--ink2)}
 .rb-pin{position:absolute;z-index:2;width:22px;height:22px;margin-left:-11px;display:grid;place-items:center;padding:0;border:0;border-radius:var(--r-s);background:color-mix(in srgb,var(--k) 20%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 60%,transparent);color:var(--k);cursor:pointer}
+.rb-pin b{font:var(--w-strong) var(--fs-xs)/1 var(--mono);color:var(--ink)}
+.rb-pin:has(b){width:auto;min-width:38px;margin-left:-19px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 4px}
 .rb-pin:hover,.rb-pin[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--k),0 0 0 2px var(--k)}
 .rb-made{height:36px}
 .rb-runs .rl-run span{position:sticky;left:calc(var(--name) + 6px)}

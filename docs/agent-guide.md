@@ -7886,9 +7886,11 @@ minute behind. A transcript is read live and kept nowhere. Another day is
 - Under `Asks you settled`, each ask the person answered, approved, or
   declined that day: when it came, how it was settled, and how long it
   sat. Under `Made for you`, what was written for the person that day:
-  their journal, each delivery of a job that ran for them or for a
-  space they are an admin of, and each showcase on an item they own,
-  each with its link.
+  their journal, one line for each hour it was written in with how many
+  times, each delivery of a job that ran for them or for a space they are
+  an admin of (a space's page is named with its space), and each showcase
+  on an item they own, each with its link. The journal job's runs are the
+  journal's lines, never deliveries.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
   tools did not answer. Teams says so in its own `Note:` when the person's
@@ -7901,8 +7903,9 @@ minute behind. A transcript is read live and kept nowhere. Another day is
 - Today draws the same day as a ribbon across the top of the page
   (VAN-5056, VAN-5057, amended for the ribbon's marks): a Now and Next
   line over it with Join while a meeting is on or about to start, and
-  what came since the person last looked; past hours that held nothing
-  fold to a sliver and the hours outside work to a cap a press opens; a
+  what came since the person last looked; the hours that held something
+  fill the width, and a stretch with nothing in it, gone or still to
+  come, folds to a sliver or a cap a press opens; a
   calendar lane of each meeting and entry, a Comms lane with each mail
   and Teams chat (a chat is a speech bubble, a channel post a bubble with
   #, one mark for a run of messages) and each mail's
@@ -7910,7 +7913,8 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   for in and teal for sent with an arrow for its way, the manager as an
   amber corner badge, an alert as a bell), a Work lane where each ask spans from when it came to when it
   was settled (asks that came together and stand the same are one span
-  with a count, whose card lists each), a Made for you lane, and the agents' runs.
+  with a count, whose card lists each), a Made for you lane (marks of one kind that crowd
+  are one with a count), and the agents' runs.
   Each lane's name ends in a small funnel that opens its filter; it
   takes the accent once the person changed it. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press

@@ -1,6 +1,7 @@
 /** Where Your day's marks sit (VAN-5056): minutes in the hub's zone, overlapping talk in rows, points in bins and tiers. */
 import { describe, expect, test } from 'bun:test';
 import type { Activity } from '../../../hub/src/day/activity.ts';
+import { axisOf, pinsOf, type AxisInput } from './day-axis.ts';
 import { DAY_MIN, hourWord, minutesIn } from './day-plot.ts';
 
 const ZONE = 'America/Chicago';
@@ -18,5 +19,34 @@ describe('Your day on the ribbon', () => {
     expect([0, 9, 12, 15].map(hourWord)).toEqual(['12 AM', '9 AM', 'Noon', '3 PM']);
   });
 
+  const widths = { least: 100, most: 400, open: 100, fold: 20, cap: 60 };
+  const shape = (i: Partial<AxisInput>) => {
+    const a = axisOf({ points: [], spans: [], own: [], widths, room: 1500, ...i });
+    return { width: Math.round(a.width), segs: a.segs.map((s) => `${s.kind} ${s.from / 60}-${s.to / 60}`), x: a.x };
+  };
+
+  test('the day fills its room at every hour, and empty hours ahead fold once the hours lived need the width', () => {
+    const points = [8, 9, 10, 12, 13, 14].map((h) => h * 60 + 5);
+    for (const now of [485, 545, 659, 660, 725, 899, 1020, 1200, 1439]) expect([now, shape({ now, points: points.filter((p) => p <= now) }).width]).toEqual([now, 1500]);
+    // Early, the hours ahead are drawn; by the afternoon they are the cap, and the one after now opens as its hour nears.
+    expect(shape({ now: 485, points: [485] }).segs.filter((s) => s.startsWith('open')).length).toBeGreaterThan(5);
+    const late = shape({ now: 14 * 60 + 45, points });
+    expect(late.segs).toEqual(['cap 0-8', 'full 8-9', 'full 9-10', 'full 10-11', 'fold 11-12', 'full 12-13', 'full 13-14', 'full 14-14.75', 'open 14.75-15', 'open 15-16', 'cap 16-24']);
+    expect(late.x(15 * 60) - late.x(14 * 60 + 45)).toBe(25);
+    expect(late.x(16 * 60) - late.x(15 * 60)).toBe(80);
+  });
+
+  test('a meeting or an entry still to come keeps its hour open, and only the hours around it fold', () => {
+    const day = { now: 12 * 60 + 10, points: [485, 545, 605, 665, 725] };
+    expect(shape({ ...day, spans: [[16 * 60, 16 * 60 + 30]] }).segs.slice(-4)).toEqual(['open 13-14', 'fold 14-16', 'full 16-17', 'cap 17-24']);
+    expect(shape({ ...day, plans: [480, 16 * 60] }).segs.slice(-3)).toEqual(['fold 14-16', 'full 16-17', 'cap 17-24']);
+  });
+
+  test('pins that crowd fold by kind at their own time, so a busy hour never spreads over the hours before it', () => {
+    const made = (id: string, kind: 'journal' | 'delivery', x: number) => ({ a: { id, kind: 'made', made: kind, at: at(9), title: id, who: [] } satisfies Activity, x });
+    const crowd = Array.from({ length: 60 }, (_, i) => made(`m${i}`, i % 2 ? 'journal' : 'delivery', 900 + i));
+    const pins = pinsOf([made('early', 'delivery', 100), ...crowd], (a) => a.made!, 40, 970);
+    expect(pins.map((p) => [p.items.length, p.x])).toEqual([[1, 100], [30, 900], [30, 940]]);
+  });
 });
 
