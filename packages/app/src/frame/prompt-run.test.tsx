@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { SPROUT_API } from '../../../hub/src/sprout/contract.ts';
 import { promptHtml } from '../../../render/src/doc-prompt.ts';
+import { setPeople } from '../lib/people.ts';
 import { drawIn, testFrame } from '../testing/frame.tsx';
 import { Reply, settle, wire, withWire } from '../testing/wire.ts';
 import { dock } from './dock-store.ts';
@@ -46,4 +47,40 @@ test('a page sends no prompt by itself: a link to one, the press that opens it, 
   expect(sent[1]).toMatchObject({ url: SPROUT_API, method: 'POST', body: { space: 'harbor', say: { text: 'What filled the disk?', page: { href: page.href, title: page.title } } } });
   expect(dock.get()).toMatchObject({ open: true, conversation: 'cnv_1' });
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a prompt with a blank left empty is never sent, by a pick or by Enter, and what is sent is the words with every blank filled in', async () => {
+  const sent = wire(() => ({ id: 'cnv_2' }));
+  history.replaceState(null, '', '/w/harbor/d/time');
+  const words = 'Where did {{Person: person}} log time {{Period: last week | last month}}? Do not write {{Person}} or \\{{Name}}.';
+  const screen = drawIn(
+    <>
+      <main id="main" dangerouslySetInnerHTML={{ __html: promptHtml({ words, hidden: false }) }} />
+      <PromptRuns frame={testFrame()} page={undefined} space="harbor" docks loading={false} say={() => undefined} />
+    </>,
+  );
+  await settle();
+  setPeople({ 'bea@example.com': 'Bea Example', 'ada@example.com': 'Ada Example' }, 'full');
+  fireEvent.click(screen.getByText('Open in Sprout'));
+  const harbor = screen.getAllByRole('option')[0]!;
+  const person = screen.getByLabelText('Person');
+  expect(document.activeElement).toBe(person);
+  fireEvent.click(harbor);
+  expect(screen.getByText('Fill this in first. Nothing was sent.')).toBeDefined();
+  // Enter in the form fills in and moves on; it never picks the space that is lit.
+  fireEvent.change(person, { target: { value: 'be' } });
+  fireEvent.keyDown(person, { key: 'Enter' });
+  expect((person as HTMLInputElement).value).toBe('Bea Example (bea@example.com)');
+  expect(document.activeElement?.textContent).toBe('last week');
+  fireEvent.click(harbor);
+  expect(screen.getByText('Pick one first. Nothing was sent.')).toBeDefined();
+  await settle();
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByText('last month'));
+  const text = 'Where did Bea Example (bea@example.com) log time last month? Do not write Bea Example (bea@example.com) or {{Name}}.';
+  expect(screen.getByRole('dialog').querySelector('.say p')?.textContent).toBe(text);
+  fireEvent.click(harbor);
+  await settle();
+  expect(sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ body: { space: 'harbor', say: { text } } });
 });

@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { visibleText } from '../../../render/src/doc-prompt.ts';
+import { withoutBlanks } from '../../../render/src/prompt-blanks.ts';
 import { writeTextToClipboard } from '../chat/lib/use-copy.ts';
 import type { FrameModel } from '../lib/frame.ts';
 import { navigate } from '../lib/router.ts';
@@ -25,14 +26,36 @@ const WATCH_MS = 8000;
 /** What a reader may do with a prompt here: send it, or only copy it, as where Sprout is off or an admin views as them. */
 export const promptMode = (frame: Pick<FrameModel, 'sprout' | 'user'>): 'run' | 'copy' => (frame.sprout.configured && !frame.user.viewing ? 'run' : 'copy');
 
+/** The prompt as its page writes it, read back from what the reader sees: words are words, and a blank's mark is that blank. */
+function wordsOf(el: Element): string {
+  let out = '';
+  let text = '';
+  const flush = (): void => {
+    out += withoutBlanks(text);
+    text = '';
+  };
+  const walk = (node: Node): void => {
+    const raw = node instanceof Element ? node.getAttribute('data-blank') : null;
+    if (raw !== null) {
+      flush();
+      out += raw;
+    } else if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue ?? '';
+    else node.childNodes.forEach(walk);
+  };
+  walk(el);
+  flush();
+  return visibleText(out).trim();
+}
+
 const readPrompt = (block: Element): PressedPrompt => {
   const title = visibleText(block.querySelector('.v-prompt-t:not(.plain) span')?.textContent ?? '').trim();
-  return { ...(title ? { title } : {}), words: visibleText(block.querySelector('.v-prompt-w')?.textContent ?? '').trim() };
+  const words = block.querySelector('.v-prompt-w');
+  return { ...(title ? { title } : {}), words: words ? wordsOf(words) : '' };
 };
 
-/** A prompt's name in an address: its title's words, or its own first ones. */
-const slugOf = (p: PressedPrompt): string =>
-  (p.title ?? p.words.split(/\s+/).slice(0, 8).join(' '))
+/** A prompt's name in an address: its title's words, or its own first ones, as they read. */
+const slugOf = (p: PressedPrompt, reads: string): string =>
+  (p.title ?? reads.split(/\s+/).slice(0, 8).join(' '))
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
@@ -42,7 +65,7 @@ const slugOf = (p: PressedPrompt): string =>
 export function promptNames(root: ParentNode): Map<string, Element> {
   const out = new Map<string, Element>();
   for (const block of root.querySelectorAll('.v-prompt')) {
-    const slug = slugOf(readPrompt(block));
+    const slug = slugOf(readPrompt(block), visibleText(block.querySelector('.v-prompt-w')?.textContent ?? '').trim());
     let name = slug;
     for (let n = 2; out.has(name); n++) name = `${slug}~${n}`;
     out.set(name, block);
