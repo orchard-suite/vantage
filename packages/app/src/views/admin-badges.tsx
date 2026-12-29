@@ -49,7 +49,7 @@ function Line({ f, given, closed }: { readonly f: Founder; readonly given: boole
         {given ? (
           <span>Given by {f.givenBy}</span>
         ) : (
-          <input className="field q" aria-label="What it waits for" placeholder="Waits for something? Say what. Leave it empty when it is ready to give." maxLength={120} value={waits} onChange={(e) => setWaits(e.target.value)} />
+          <input className="field q" aria-label="What it waits for" placeholder="What it waits for, if anything" maxLength={120} value={waits} onChange={(e) => setWaits(e.target.value)} />
         )}
         <div className="bp-acts">
           {changed ? (

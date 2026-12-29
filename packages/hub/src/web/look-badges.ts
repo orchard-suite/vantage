@@ -3,8 +3,8 @@ const ring = (level: 1 | 2 | 3): string => `.bd-rare-${level}{box-shadow:0 0 0 1
 
 export const BADGES_CSS = `
 .bd-defs{position:absolute;overflow:hidden}
-.bd{position:relative;display:inline-block;flex:none;line-height:0}
-.bd>svg:first-child{display:block;overflow:visible}
+.bdg{position:relative;display:inline-block;flex:none;line-height:0}
+.bdg>svg:first-child{display:block;overflow:visible}
 .bd-mark{position:absolute;right:-5px;top:-4px;z-index:1}
 .bd-rare{border-radius:var(--r-pill);margin:5px}
 ${ring(1)}${ring(2)}${ring(3)}
@@ -22,7 +22,7 @@ a [data-who],button [data-who]{cursor:inherit}
 .bp-chips button:hover{background:var(--hover)}
 .bp-chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .bp-prestige{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;align-items:center;padding:18px 0}
-.bp-prestige>.bd{justify-self:center}
+.bp-prestige>.bdg{justify-self:center}
 .bp-prestige h3{margin:0;font:400 28px/1.1 var(--display);letter-spacing:0}
 .bp-prestige p{margin:8px 0 0;max-width:68ch;text-wrap:pretty}
 .bp-prestige .q{color:var(--ink2)}
@@ -35,7 +35,7 @@ a [data-who],button [data-who]{cursor:inherit}
 .gq-badge{display:flex;gap:14px;align-items:center;margin:16px 0}
 .gq-badge b{display:block;font-weight:var(--w-strong)}
 .gq-badge small{color:var(--ink2);font-size:var(--fs-m)}
-.bn{position:fixed;left:calc(var(--rail) + 16px);bottom:16px;z-index:46;width:min(400px,calc(100vw - 32px));max-height:min(560px,calc(100dvh - 32px));overflow-y:auto;padding:0 14px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
+.bn{position:fixed;left:84px;bottom:16px;z-index:46;width:min(400px,calc(100vw - 32px));max-height:min(560px,calc(100dvh - 32px));overflow-y:auto;padding:0 14px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
 .bn header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0 9px;border-bottom:1px solid var(--line)}
 .bn header b,.bn h3{font-size:var(--fs-m);font-weight:var(--w-strong)}
 .bn h3{margin:0;padding:12px 0 8px;border-bottom:1px solid var(--line);color:var(--ink2)}
@@ -57,7 +57,7 @@ a [data-who],button [data-who]{cursor:inherit}
 .bn footer button:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 .fc{position:fixed;z-index:80;width:max-content;min-width:220px;max-width:300px;display:grid;gap:10px;padding:14px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3);line-height:1.4}
 .fc-who{display:flex;gap:12px;align-items:center}
-.fc-who .avatar{width:40px;height:40px;font-size:14px;margin:0;box-shadow:none}
+.fc-who .avatar.face{width:40px;height:40px;font-size:14px;margin:0;box-shadow:none}
 .fc-who a{display:block;color:var(--ink);font-weight:var(--w-strong);text-decoration:none}
 .fc-who span{color:var(--ink2);font-size:var(--fs-s)}
 .fc-who .avatar span{color:inherit;font-size:inherit}
@@ -65,5 +65,5 @@ a [data-who],button [data-who]{cursor:inherit}
 .fc p a{color:var(--accent-ink);text-decoration:none}
 .fc a:hover{text-decoration:underline;text-underline-offset:2px}
 .fc-badges{display:flex;gap:6px;padding-top:2px}
-@media (max-width:760px){.bn{left:12px;right:12px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom))}.bp-prestige{grid-template-columns:minmax(0,1fr)}.bp-prestige>.bd{justify-self:start}}
+@media (max-width:760px){.bn{left:12px;right:12px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom))}.bp-prestige{grid-template-columns:minmax(0,1fr)}.bp-prestige>.bdg{justify-self:start}}
 `;

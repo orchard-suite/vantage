@@ -194,7 +194,7 @@ export function BadgeArt({ art, size, mark, rare, label = false }: { readonly ar
   const words = label ? { role: 'img', 'aria-label': badgeWords(art, mark), title: art.name } : { 'aria-hidden': true as const };
   const body = <Body art={art} big={size >= BIG} />;
   return (
-    <span className={`bd${rare ? ` bd-rare bd-rare-${art.metal ? art.level : 3}` : ''}`} style={{ width: size, height: size }} {...words}>
+    <span className={`bdg${rare ? ` bd-rare bd-rare-${art.metal ? art.level : 3}` : ''}`} style={{ width: size, height: size }} {...words}>
       <svg width={size} height={size} viewBox="0 0 120 120">
         {art.stars > 0 && art.level > 0 ? <Prestige stars={art.stars}>{body}</Prestige> : body}
       </svg>

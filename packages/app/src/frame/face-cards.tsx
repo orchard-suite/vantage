@@ -42,7 +42,8 @@ export function FaceCards() {
       if (card.current?.contains(e.target as Node)) return clearTimeout(timer);
       const face = faceOf(e.target);
       const who = face?.dataset['who'];
-      if (face && who) later(() => setOver({ who, at: face.getBoundingClientRect() }), REST_MS);
+      // The rail's face opens its own menu, and a person's page is already all of this.
+      if (face && who && !face.closest('.rail,.pf-who')) later(() => setOver({ who, at: face.getBoundingClientRect() }), REST_MS);
       else later(() => setOver(null), GRACE_MS);
     };
     const hide = (): void => {

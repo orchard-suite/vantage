@@ -155,7 +155,7 @@ export async function profileOf(ctx: AppContext, p: Principal, x: HeldPerson, as
     about: about.text,
     ask: about.ask,
     ...(x.disabled ? { left: true as const } : {}),
-    worksOn: [...runs.map(space('Runs it')), ...builds.map(space('Builds in it')), ...(after.length ? [{ kind: 'scopes' as const, title: after.slice(0, 3).join(', ') + (after.length > 3 ? `, and ${after.length - 3} more` : ''), line: 'Looks after them, as the catalog says' }] : [])].slice(0, LINES + 1),
+    worksOn: [...runs.map(space('Runs it')), ...builds.map(space('Builds in it')), ...(after.length ? [{ kind: 'scopes' as const, title: after.slice(0, 3).join(', ') + (after.length > 3 ? `, and ${after.length - 3} more` : ''), line: `Looks after ${after.length > 1 ? 'them' : 'it'}, as the catalog says` }] : [])].slice(0, LINES + 1),
     lately: lately.lines,
     ...(badges ? { badges } : {}),
   };

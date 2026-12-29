@@ -308,8 +308,8 @@ const tabBadge = (n: number) =>
     </span>
   ) : null;
 
-/** More on the phone's bar: Orchestrate when the bar does not hold it, Goals, Library, Admin for those who open it, Preferences, and Vantage's guide, then the Spaces sheet and New. */
-function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: boolean; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+/** More on the phone's bar: Orchestrate when the bar does not hold it, Goals, Library, the reader's own page, Admin for those who open it, Preferences, and Vantage's guide, then the Spaces sheet and New. */
+function More({ me, on, away, hub, creates, onPanel, onCreate }: { readonly me: string; readonly on: RailPlace | undefined; readonly away: boolean; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), at);
@@ -336,6 +336,10 @@ function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: Rail
           {away ? link('orchestrate', 'road', 'Orchestrate') : null}
           {link('goals', 'target', 'Goals')}
           {link('library', 'book', 'Library')}
+          <a role="menuitem" href={`/people/${encodeURIComponent(me)}`} onClick={() => setOpen(false)}>
+            <Icon name="user" size={18} />
+            Your profile
+          </a>
           {hub ? link('hub', 'shield', 'Admin') : null}
           {link('settings', 'sliders', 'Preferences')}
           <a role="menuitem" href={GUIDE_PAGE} onClick={() => setOpen(false)}>
@@ -360,7 +364,7 @@ function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: Rail
 }
 
 /** The phone's bottom bar, the same on every page: Today, Inbox, Orchestrate (when it shows), Sprout, and More. */
-export function TabBar({ on, shell, sprout, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly shell: FrameModel['shell']; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+export function TabBar({ me, on, shell, sprout, hub, creates, onPanel, onCreate }: { readonly me: string; readonly on: RailPlace | undefined; readonly shell: FrameModel['shell']; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const badges = shell.badges;
   // The bar holds Orchestrate where the rail would show it; its own page keeps it where it was, so the bar does not jump.
   const away = !showsPlace(shell, 'orchestrate', undefined);
@@ -377,7 +381,7 @@ export function TabBar({ on, shell, sprout, hub, creates, onPanel, onCreate }: {
       {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
       {away ? null : tab('orchestrate', 'road', 'Orchestrate', badges.agents)}
       {sprout}
-      <More on={on} away={away} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
+      <More me={me} on={on} away={away} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
     </nav>
   );
 }

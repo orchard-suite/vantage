@@ -12,6 +12,12 @@ export type FirstSet = (typeof SETS)[number];
 /** Sets that only some people can earn: one with nothing behind it for a person is not shown to them. */
 export const SET_NEEDS: Readonly<Partial<Record<FirstSet, 'office' | 'admin'>>> = { 'Sprout and Microsoft 365': 'office', 'For admins': 'admin' };
 
+/** The guide page that teaches a set; a first of its own says a nearer page in its `start` or its features. */
+export const SET_PAGES: Readonly<Partial<Record<FirstSet, string>>> = { 'Make it yours': 'your-sprout', 'Meet Sprout': 'sprout', 'Sprout and Microsoft 365': 'sprout-tools', 'Meet your chief of staff': 'chief-of-staff', 'Plan it and run it': 'plans' };
+
+/** What the chief of staff's card always offers to ask, on a quiet day and on one it has not started. */
+export const CHIEF_ASKS = ['What waits on me?', 'What should I do next?'] as const;
+
 export type Start = { readonly at: string; readonly says: string } | { readonly ask: string };
 
 export interface First {

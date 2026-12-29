@@ -153,7 +153,7 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
   const top = badges?.badges.slice(0, SHOWCASE) ?? [];
   const showcase = badges && (top.length > 0 || m.mine);
   return (
-    <div className="pf">
+    <div className="prof">
       {m.tabs.length ? <ViewTabs label={p.name} tabs={m.tabs} /> : null}
       {m.back ? (
         <p className="pf-as">
@@ -213,8 +213,8 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
         ) : null}
       </div>
       <div className="pf-cols">
-        <Lines title="Works on" none="Nothing here that you may open." rows={p.worksOn.map((w) => ({ key: w.title, icon: WORKS[w.kind], title: w.title, line: w.line, ...(w.href ? { href: w.href } : {}) }))} />
-        <Lines title="Lately" none="Nothing in the last 90 days that you may open." rows={p.lately.map((l) => ({ key: l.href, icon: LATELY[l.kind], title: l.title, href: l.href, line: l.line, day: l.day }))} />
+        <Lines title="Works on" none={m.mine ? 'No space or program names you yet.' : 'Nothing here that you may open.'} rows={p.worksOn.map((w) => ({ key: w.title, icon: WORKS[w.kind], title: w.title, line: w.line, ...(w.href ? { href: w.href } : {}) }))} />
+        <Lines title="Lately" none={m.mine ? 'Nothing in the last 90 days.' : 'Nothing in the last 90 days that you may open.'} rows={p.lately.map((l) => ({ key: l.href, icon: LATELY[l.kind], title: l.title, href: l.href, line: l.line, day: l.day }))} />
       </div>
       {badges ? <BadgeList badges={badges} /> : null}
       {badges?.firsts.length ? <Firsts list={badges.firsts} /> : null}

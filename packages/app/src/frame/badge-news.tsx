@@ -86,6 +86,8 @@ export function BadgeNewsCard({ me }: { readonly me: string }) {
     const show = (): boolean => {
       if (Date.now() - typed.current < QUIET_MS || presenting()) return false;
       shown.current = news.upTo;
+      // Their own page shows them bigger.
+      if (document.querySelector('.pf-fresh')) return true;
       setUp((now) => joined(now, news));
       return true;
     };

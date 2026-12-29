@@ -14,7 +14,7 @@ import { shippedCovered } from '../guide/coverage.ts';
 import { shippedGuide, SHIPPED_KEY } from '../guide/shipped.ts';
 import { can } from '../roles.ts';
 import { ACROSS, BADGES, PARTS, type Badge, type Part } from './catalog.ts';
-import { FIRSTS, SET_NEEDS, SETS, type First, type FirstSet, type Start } from './firsts.ts';
+import { CHIEF_ASKS, FIRSTS, SET_NEEDS, SET_PAGES, SETS, type First, type FirstSet, type Start } from './firsts.ts';
 import { deedsOf } from './hands-on.ts';
 import { awardsOf, progress, tallyOf, type Award, type Tally } from './judge.ts';
 import { isMetal, levelsOf, roundOf } from './ladder.ts';
@@ -315,19 +315,22 @@ export async function ownPart(db: Db, p: Principal): Promise<OwnPart> {
 export async function chiefTry(db: Db, p: Principal): Promise<{ readonly art: BadgeArt; readonly ask: string } | undefined> {
   if ((await badgeHub(db, p.orgId)).state !== 'on') return undefined;
   const held = new Set((await db.query<{ badge: string }>('select badge from badge_awards where user_id = $1 and level = 1 and round = 0', [p.userId])).map((r) => r.badge));
-  const f = FIRSTS.find((x) => x.set === 'Meet your chief of staff' && 'ask' in x.start && !held.has(x.id));
+  const f = FIRSTS.find((x) => x.set === 'Meet your chief of staff' && 'ask' in x.start && !held.has(x.id) && !CHIEF_ASKS.some((a) => 'ask' in x.start && x.start.ask === a));
   return f && 'ask' in f.start ? { art: pinOf(f, false), ask: f.start.ask } : undefined;
 }
 
-/** The open firsts a page of the guide teaches: its pins stand at the page's end. */
+/** How many firsts stand at the end of a guide page. */
+const ON_PAGE = 3;
+/** The firsts a page of the guide teaches, the ones still open first: their pins stand at the page's end. */
 export async function pageFirsts(db: Db, p: Principal, page: string): Promise<FirstRow[]> {
   if ((await badgeHub(db, p.orgId)).state !== 'on') return [];
   const features = new Set(shippedGuide().pages.get(page)?.features ?? []);
-  const here = FIRSTS.filter((f) => f.features?.some((x) => features.has(x)) || ('at' in f.start && f.start.at.split('#')[0] === guideHref(shippedGuide(), page)));
+  const near = (f: First): boolean => (f.features?.some((x) => features.has(x)) ?? false) || ('at' in f.start && f.start.at.split('#')[0] === guideHref(shippedGuide(), page));
+  const here = [...FIRSTS.filter(near), ...FIRSTS.filter((f) => !near(f) && SET_PAGES[f.set] === page)];
   if (!here.length) return [];
   const [mine, user] = await Promise.all([db.query<{ badge: string }>('select badge from badge_awards where user_id = $1 and badge = any($2::text[])', [p.userId, here.map((f) => f.id)]), maybe<{ office: boolean }>(db, "select 'microsoft' = any(day_reached) as office from users where id = $1", [p.userId])]);
   const held = new Set(mine.map((r) => r.badge));
-  return here.filter((f) => (SET_NEEDS[f.set] === 'office' ? user?.office : SET_NEEDS[f.set] === 'admin' ? can(p, 'people', 'act') : true)).map((f) => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start }));
+  return here.filter((f) => (SET_NEEDS[f.set] === 'office' ? user?.office : SET_NEEDS[f.set] === 'admin' ? can(p, 'people', 'act') : true)).sort((a, b) => Number(held.has(a.id)) - Number(held.has(b.id))).slice(0, ON_PAGE).map((f) => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start }));
 }
 
 /** The badge the quiz of a part gives, as whoever just ended that quiz stands on it: earned once every page is read too. */

@@ -10,6 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { CHIEF_ASKS } from '../../../hub/src/badges/firsts.ts';
 import type { BadgeArt } from '../../../hub/src/badges/shown.ts';
 import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
@@ -39,8 +40,7 @@ import { ChiefHead, NewsLines, OpenPill } from './chief-news.tsx';
 import { useLongPress } from './long-press.ts';
 
 /** What a person may ask on a day with no news: a press puts the words in the message box, for them to send. */
-const ASKS = ['What waits on me?', 'What should I do next?'] as const;
-const FIRST_ASKS = ['Plan my day', ...ASKS] as const;
+const FIRST_ASKS = ['Plan my day', ...CHIEF_ASKS] as const;
 
 const TINT = 'bg-[color-mix(in_srgb,var(--leaf)_9%,var(--raise))]';
 const TINT_ON = 'data-highlighted:bg-[color-mix(in_srgb,var(--leaf)_10%,transparent)]';
@@ -48,7 +48,7 @@ const TINT_ON = 'data-highlighted:bg-[color-mix(in_srgb,var(--leaf)_10%,transpar
 /** The chief of staff's card: a press on it opens today's conversation. */
 function ChiefCard({ chief, news, here, onOpen, onAsk }: { readonly chief: ConversationSummary | undefined; readonly news: ChiefNews | undefined; readonly here: boolean; readonly onOpen: () => void; readonly onAsk: (words: string) => void }) {
   const quiet = chief !== undefined && news !== undefined && news.lines.length === 0;
-  const asks = !chief ? FIRST_ASKS : quiet ? ASKS : [];
+  const asks = !chief ? FIRST_ASKS : quiet ? CHIEF_ASKS : [];
   // One thing they have not done with it yet (VAN-5101); none once they have done them all, or where badges are off.
   const { data } = useQuery({ queryKey: ['badge-try'], queryFn: ({ signal }) => get<{ try?: { art: BadgeArt; ask: string } }>('/api/v1/badges/try', signal), enabled: asks.length > 0, staleTime: 60_000, retry: false });
   const next = data?.try;

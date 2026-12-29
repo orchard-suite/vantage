@@ -139,7 +139,7 @@ export function BadgesView({ view: m }: { readonly view: ViewOf<'badges'> }) {
   const parts = all.parts.map((p) => ({ ...p, rows: p.rows.filter(FITS[show]) })).filter((p) => p.rows.length);
   const firsts = all.firsts.filter((s) => s.firsts.some(FITS_FIRST[show]));
   return (
-    <div className="pf">
+    <div className="prof">
       <div className="ab-tabs">
         <ViewTabs label={m.name} tabs={m.tabs} />
         <span className="pf-only">
