@@ -8557,6 +8557,11 @@ never fires a run (ORC-4007):
   last run, once a day. Its trigger names `at` and `day`, the person's
   date at that time, so a job that reads the journal reads the whole day.
   A run by hand of a personal job names its person's `day` today too.
+  With `"each": true`, or a template whose `work` is `each`, it runs
+  every night, whether or not the journal changed, so a day its person
+  was away is closed too. After tonight's run it runs once more for each
+  of the last 7 days whose night was missed, held back, or failed, each
+  with that `day`.
 - `{"on": "times"}`, set by a template that offers `times` or `every`:
   at each time its person picked, or as often as they picked. A template
   whose `work` is `each`, such as a briefing, runs at every one; any

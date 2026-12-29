@@ -78,6 +78,7 @@ export function StackCard({ s, at, to, of, snooze, onDone, onEach, onOpen }: { r
           <DeskGlyph g="waiting" tone="vio" size={13} />
           <span>One question, {s.items.length} items</span>
         </span>
+        {snooze.length && n ? <SnoozeMenu items={left.map((i) => i.key)} choices={snooze} onDone={(until) => onDone({ text: snoozedUntil(until) })} /> : null}
         <span className="sg-of">
           {at} to {to} of {of}
         </span>
@@ -143,7 +144,6 @@ export function StackCard({ s, at, to, of, snooze, onDone, onEach, onOpen }: { r
             <span className="lbl">Add a note</span>
           </button>
         )}
-        {snooze.length && n ? <SnoozeMenu items={left.map((i) => i.key)} choices={snooze} onDone={(until) => onDone({ text: snoozedUntil(until) })} /> : null}
         <button type="button" className="btn sm" title="Puts this card in Sprout's open conversation, for you to send." onClick={() => dock.handOver(`About this question on ${left.map((i) => i.key).join(', ')}: "${s.ask}" Help me answer it.`)}>
           <Icon name="chat" size={13} />
           <span className="lbl">Ask Sprout</span>

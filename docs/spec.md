@@ -1000,6 +1000,9 @@ export interface IndexTarget {
   admin's or reader's wider reach opens a place a read names (a space, a
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
+- The window never scrolls (VAN-5017). The shell is the window's size, and a
+  page scrolls inside it, so the rail, the Spaces panel, and the dock stay
+  whole at any depth of the page.
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044, VAN-5075):
   a narrow rail in three parts above the person's face. The top keeps
   Today and Inbox pinned, and Orchestrate (`/orchestrate`, VAN-3180),
@@ -5387,8 +5390,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   work it frees: while every open item it is part of or that waits on it
   is in no running plan and not started, the task snoozes itself until
   one of them joins a running plan or starts, the same day;
-  unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage, Today's lead ask, and the item page
-  offer Snooze; the Desk lists what is snoozed, with when each comes back
+  unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage and Today's lead ask offer Snooze on
+  the card's first line, in view however long the card is, and the item
+  page in its menu; the Desk lists what is snoozed, with when each comes back
   and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
 - **The item page.** An item's page opens on one card (VAN-5017, VAN-5084): whose
   move it is, one sentence, and one main button. The sentence is what
@@ -6271,6 +6275,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   night at that clock time in each person's own time zone (their
   `time.zone`, else the estate's), once a day, only when their journal
   changed since its last run; its trigger names the person's `day` there.
+  With `each: true`, or a template whose `work` is `each`, it fires every
+  night, changed or not, and after tonight's run once for each of the last
+  7 days whose night was missed, held back, or failed.
   A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
   ask}`, or Run now on a space's Jobs page, Your jobs, or the Jobs room): its person for themselves, an admin

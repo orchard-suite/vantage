@@ -1,7 +1,7 @@
 /** A personal job fires each night at a clock time in its person's own time zone, for that day, and only when their journal changed (VANR-228). */
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
-import { installJob, switchInstall } from './install-write.ts';
+import { changeInstall, installJob, switchInstall } from './install-write.ts';
 import { dueInstalls, scheduleDue } from './fire.ts';
 import { writeDay } from '../journal/store.ts';
 import { writePrefs } from '../prefs/repo.ts';
@@ -44,6 +44,23 @@ describe('a nightly job', () => {
     // The next night, with no new words, writes nothing.
     expect((await scheduleDue(t.ctx, org, coach.id, '2026-12-08T20:00'))[0]!.skipped).toContain('their journal did not change');
     expect(await fires()).toHaveLength(1);
+  });
+
+  test('that runs every night closes a day away, and goes back for a night that failed or never came', async () => {
+    const { t, ada, coach, fires, org } = await night();
+    const refuse = (run: string) => t.ctx.db.query("update job_fires set refused = 'no runtime' where run = $1", [run]);
+    await t.ctx.db.query("update job_installs set people = jsonb_set(people, '{0,at}', '\"2026-12-05T08:00:00Z\"') where id = $1", [coach.id]);
+    await changeInstall(t.ctx, ada.principal, coach.id, { trigger: { on: 'nightly', at: '21:00', each: true } });
+    const days = async () => (await fires()).map((f) => f.event.data.trigger['day']);
+    // Nothing was written, and it runs; the two days since it was turned on had no night.
+    const first = await scheduleDue(t.ctx, org, coach.id, '2026-12-07T20:00');
+    expect((await days()).sort()).toEqual(['2026-12-05', '2026-12-06', '2026-12-07']);
+    await refuse(first[0]!.run!);
+    await scheduleDue(t.ctx, org, coach.id, '2026-12-08T20:00');
+    // Only the refused night comes again, beside tonight's.
+    expect((await days()).sort()).toEqual(['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-07', '2026-12-08']);
+    // A new clock time keeps it running every night.
+    expect((await changeInstall(t.ctx, ada.principal, coach.id, { trigger: { on: 'nightly', at: '22:00' } })).trigger).toEqual({ on: 'nightly', at: '22:00', each: true });
   });
 
   test("a run by hand carries its person's day today; a night starts only a personal job", async () => {

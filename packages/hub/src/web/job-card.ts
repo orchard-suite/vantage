@@ -28,7 +28,7 @@ export function triggerWords(t: JobTrigger, you = true, every = false): string {
   if (t.on === 'turns') return you ? 'runs a few minutes after a conversation of yours goes quiet' : 'runs a few minutes after a conversation of its person goes quiet';
   if (t.on === 'journal') return you ? 'runs once a day after you write in your journal' : 'runs once a day after its person writes in their journal';
   if (t.on === 'schedule') return `runs on the schedule ${t.cron} when something changed`;
-  if (t.on === 'nightly') return `runs each night at ${t.at}, in its person's own time zone, when their journal changed that day`;
+  if (t.on === 'nightly') return `runs each night at ${t.at}, in ${you ? 'your' : "its person's"} own time zone${t.each ? '' : `, when ${you ? 'your' : 'their'} journal changed that day`}`;
   if (t.on === 'times') return `runs ${every ? 'as often as' : 'at the times'} ${you ? 'you pick' : 'its person picks'}${t.each ? '' : ' when something changed'}`;
   return `runs when items are ${t.events.join(', ')}${t.kinds?.length ? ` (${t.kinds.join(', ')})` : ''}`;
 }

@@ -12,7 +12,7 @@
 export const DOCK_CSS = `
 .shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr) auto}
 .shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr) auto}
-.sdock{position:sticky;top:0;height:100vh;height:100dvh;width:var(--dock-w,400px);display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel);z-index:36}
+.sdock{position:relative;min-height:0;width:var(--dock-w,400px);display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel);z-index:36}
 .sdock-grip{position:absolute;top:0;bottom:0;left:-4px;width:8px;z-index:2;cursor:col-resize;touch-action:none}
 .sdock-grip::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background var(--d-1) var(--ease)}
 .sdock-grip:hover::after,.sdock-grip:active::after{background:var(--accent)}

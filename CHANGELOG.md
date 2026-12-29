@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.39.0](https://github.com/orchard-suite/vantage/compare/v11.38.1...v11.39.0) (2026-12-29)
+
+### Features
+
+* **vantage:** snooze from the top of an inbox card ([ba55eff](https://github.com/orchard-suite/vantage/commit/ba55eff55a30c2eae8af92366a0bc0b295fd4fdc))
+
+## [11.38.1](https://github.com/orchard-suite/vantage/compare/v11.38.0...v11.38.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** scroll a page inside the frame ([716bc7a](https://github.com/orchard-suite/vantage/commit/716bc7aeb8f6ff20bb1b408b13b10d9e11dc3273))
+
+## [11.38.0](https://github.com/orchard-suite/vantage/compare/v11.37.1...v11.38.0) (2026-12-29)
+
+### Features
+
+* **vantage:** run a nightly job every night ([71f230d](https://github.com/orchard-suite/vantage/commit/71f230d909b52d469fba3d8ec546c3ab007ba89d))
+
 ## [11.37.1](https://github.com/orchard-suite/vantage/compare/v11.37.0...v11.37.1) (2026-12-29)
 
 ### Bug Fixes

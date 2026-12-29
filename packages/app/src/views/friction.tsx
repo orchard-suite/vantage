@@ -63,40 +63,42 @@ export function Points({ points, whose }: { readonly points: readonly PointRow[]
   return (
     <section className="runs-box">
       <h2>Friction points</h2>
-      <table className="run-items an-table">
-        <thead>
-          <tr>
-            <th>What it costs</th>
-            <th>Today</th>
-            <th>A day, last 7 days</th>
-            <th>Trend</th>
-            <th>Target</th>
-            <th>When named</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.slug}>
-              <td>
-                {p.costs}
-                <span className="fr-dim">
-                  {' '}
-                  · {p.slug}, named by {p.namedBy}
-                  {p.fixedBy ? `, fixed by ${p.fixedBy}` : ''}
-                </span>
-                {p.missing ? <span className="fr-dim"> · {p.missing}</span> : null}
-              </td>
-              <td>{p.today}</td>
-              <td>{p.week}</td>
-              <td {...(p.trend === 'worse' || p.worse ? { className: 'fr-bad' } : {})}>{p.worse ? 'Worse than when named' : TREND[p.trend]}</td>
-              <td>{p.target}</td>
-              <td>
-                {p.start} <span className="fr-dim">on {p.startDay}</span>
-              </td>
+      <div className="fr-scroll">
+        <table className="run-items an-table">
+          <thead>
+            <tr>
+              <th>What it costs</th>
+              <th>Today</th>
+              <th>A day, last 7 days</th>
+              <th>Trend</th>
+              <th>Target</th>
+              <th>When named</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.slug}>
+                <td>
+                  {p.costs}
+                  <span className="fr-dim">
+                    {' '}
+                    · {p.slug}, named by {p.namedBy}
+                    {p.fixedBy ? `, fixed by ${p.fixedBy}` : ''}
+                  </span>
+                  {p.missing ? <span className="fr-dim"> · {p.missing}</span> : null}
+                </td>
+                <td>{p.today}</td>
+                <td>{p.week}</td>
+                <td {...(p.trend === 'worse' || p.worse ? { className: 'fr-bad' } : {})}>{p.worse ? 'Worse than when named' : TREND[p.trend]}</td>
+                <td>{p.target}</td>
+                <td>
+                  {p.start} <span className="fr-dim">on {p.startDay}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="runs-note">
         {whose} {points.some((p) => p.better === 'higher') ? 'Lower is better, except where a point says otherwise.' : 'Lower is better for each.'} A point with no number says why: missing is never zero.
       </p>

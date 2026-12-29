@@ -56,9 +56,15 @@ page. Lay a page out by the room it has with
 the width. Use a viewport `@media (max-width: 640px)` only for phone
 changes (type sizes, 44px tap targets, fixed bars).
 
-A page that fills the window with its own scrolling panes (the Desk) sets
-`.main:has(>.wrap>.yours){height:100dvh}` and lets its wrap flex; never
-subtract a frame height by hand.
+The window never scrolls. The shell is the window's size, and `.main` is
+the box a page scrolls in, so the rail, the Spaces panel, and the dock stay
+whole at any depth of the page. A page that is one long read does nothing:
+it scrolls in `.main`, and `position:sticky` with `top:var(--topbar)` pins a
+part under the top bar. A page that is panes with their own scrolling (the
+Inbox, Orchestrate) puts `fills` on its one root and lets it flex to the room
+left; content taller than that room must scroll in a pane of its own, since
+nothing outside it will. Never give a page the window's height by hand, and
+never read `scrollY`: the window's is always 0.
 
 ### Keys
 
