@@ -171,3 +171,38 @@ The record still holds until they answer. They can change the record or say that
 - On an item, use **Link** and pick **Follows the decision**.
 
 Each of these shows up on the record under **Cited by**.
+
+```quiz
+- word: decision record
+  means: 'A decision that was written down, with a number to point at'
+- word: registry
+  means: 'A space''s set of decision records'
+- ask: 'Which part of a record must you follow?'
+  right: 'The Decision'
+  wrong:
+    - 'The Design'
+    - 'The Context'
+  why: 'The Design is one way to do it. You may do it another way if yours is better.'
+  part: 'Read a record'
+- ask: 'What is worth a record?'
+  right: 'A choice someone could later ask about'
+  wrong:
+    - 'A fact, such as how many stores there are'
+    - 'What you did today'
+  why: 'Write it down when somebody could ask "why is it like this?"'
+  part: 'When to write a decision down'
+- ask: 'A record is Proposed. May you build on it?'
+  right: 'Not yet. It waits for a yes'
+  wrong:
+    - 'Yes, if you like it'
+    - 'Yes, after a day'
+  why: 'Accepted means it holds.'
+  part: 'What each state means'
+- ask: 'You found a better way than a decision that holds. What do you do?'
+  right: 'Challenge it, with proof'
+  wrong:
+    - 'Work around it quietly'
+    - 'Delete the record'
+  why: 'The record still holds until the people who decide have answered.'
+  part: 'Say that a record is wrong'
+```

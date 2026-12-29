@@ -6,7 +6,7 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, framesOf, glossaryProblems, isPractice, parseGlossary, practiceOf, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, framesOf, glossaryProblems, isPractice, parseGlossary, practiceOf, quizOf, withoutQuiz, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { PROMPT_MAX_CHARS, type DocPrompt } from './doc-prompt.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
@@ -24,6 +24,12 @@ const LISTED = 12;
 
 /** A doc view's or a deck's Markdown: its own text, or its file. Undefined when the file is missing. */
 export function docText(view: ResolvedProseView, assets: AssetSource | undefined): string | undefined {
+  const text = rawText(view, assets);
+  return text === undefined ? undefined : withoutQuiz(text);
+}
+
+/** A page's Markdown as its author wrote it, its questions and their answers with it. */
+export function rawText(view: ResolvedProseView, assets: AssetSource | undefined): string | undefined {
   if (view.text !== undefined) return view.text;
   const bytes = view.file !== undefined ? assets?.read(view.file) : undefined;
   return bytes ? new TextDecoder().decode(bytes) : undefined;
@@ -201,7 +207,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     out.push({ severity: 'error', code: 'docs-page-missing', message: `the contract asks for page ${id}, and ${away.model(at.document) ? `document ${at.document} has no doc view ${at.ref}` : `no document of this space has the slug ${at.document}`}`, path: `docs.pages[${i}]`, hint: 'Write the page in that document as a kind: doc view, or take it out of docs.pages' });
   });
   const readers = readerPages(model, away, (theirs, document) => docPages(theirs, away?.resources(document).assets));
-  return [...out, ...glossaryDiagnostics(model, assets), ...guideWords(model, assets), ...(model.guide ? [] : elsewhere(model)), ...docCoverage(model, pages, readers)];
+  return [...out, ...glossaryDiagnostics(model, assets), ...guideWords(model, assets), ...quizFaults(model, assets), ...(model.guide ? [] : elsewhere(model)), ...docCoverage(model, pages, readers)];
 }
 
 /** A picture of the model: any view but a page, a deck, or a roadmap. */
@@ -239,6 +245,18 @@ function guideWords(model: Model, assets: AssetSource | undefined): Diagnostic[]
     path: `views.${e.page}`,
     hint: 'Say it in words the reader knows by then, link the words to the page that explains them, or teach the word earlier',
   }));
+}
+
+/** The questions of a guide's pages that cannot be read, or that explain a word the page does not teach (VAN-5101). */
+function quizFaults(model: Model, assets: AssetSource | undefined): Diagnostic[] {
+  return model.views.flatMap((v): Diagnostic[] => {
+    if (v.kind !== 'doc') return [];
+    const text = rawText(v, assets) ?? '';
+    if (!text.includes('```quiz')) return [];
+    const { words, faults } = quizOf(text);
+    const told = [...faults, ...(model.guide ? words.filter((w) => !v.teaches?.includes(w.word)).map((w) => `it says what "${w.word}" means, and the page does not teach that word`) : ['only a page of a guide asks questions'])];
+    return told.map((message) => ({ severity: 'error', code: 'guide-quiz', message: `the questions of page ${v.id}: ${message}`, path: `views.${v.id}`, hint: 'Each entry has ask, right, wrong (two to four), and why; or word and means, for a word in the page\'s teaches' }));
+  });
 }
 
 /** A glossary page's terms that one word names twice, and terms that say nothing (VAN-3099). */

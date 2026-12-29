@@ -58,3 +58,34 @@ Open the space's **Docs** and press **Download all**. You get one file with ever
 A change someone makes in PowerPoint, Word, or Visio stays in that file. To bring it into Vantage, give the file to Sprout and ask it to make the same change here.
 
 To move work from Jira or a list, see [Bring work from another tool](view:move-work-in).
+
+```quiz
+- ask: 'A picture must stay sharp when it is very large. Which kind of file do you pick?'
+  right: 'SVG'
+  wrong:
+    - 'PNG'
+    - 'PDF'
+  why: 'PNG is right for a chat. PDF is right to print.'
+  part: 'Save something as a file'
+- ask: 'People need the newest version every time. What do you send?'
+  right: 'A link'
+  wrong:
+    - 'A PDF'
+    - 'A PNG, each morning'
+  why: 'A file is a copy of that moment.'
+  part: 'Save something as a file'
+- ask: 'You drop a drawing on the import page. What is saved?'
+  right: 'Nothing, until you press Import'
+  wrong:
+    - 'A draft in your own space'
+    - 'The drawing, with every box guessed'
+  why: 'Look at what Vantage made of it first.'
+  part: 'Bring in a drawing'
+- ask: 'How do you take every document out of a space at once?'
+  right: 'Docs, then Download all'
+  wrong:
+    - 'Export each one'
+    - 'Ask an admin for a copy'
+  why: 'You get one file with every document in it.'
+  part: 'Take a whole space out'
+```

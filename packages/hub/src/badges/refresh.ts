@@ -8,6 +8,7 @@ import type { Logger } from '../log.ts';
 import type { ConversationEvent } from '../sprout/contract.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { addDeeds, keepGroup, someones, type Kept } from './keep.ts';
+import { handsOn } from './hands-on.ts';
 import { GROUPS } from './person-deeds.ts';
 import { judge, type Award } from './judge.ts';
 import { hoursOf, nights } from './nights.ts';
@@ -85,6 +86,7 @@ export async function refresh(db: Db, w: Waiting, log: Logger): Promise<Award[]>
   await db.transaction(async (tx) => void (await addDeeds(tx, who, 'talks', await readTalks(tx, w.user_id))));
   const prefs = await readPrefs(db, w.user_id);
   await addDeeds(db, who, 'nights', await nights(db, w.org_id, w.user_id, hoursOf(prefs['sprout.cards'].week), who.zone));
+  await addDeeds(db, who, 'hands-on', await handsOn(db, w.org_id, w.user_id));
   if (whole) {
     await addDeeds(db, who, 'weeks', [...(await clearWeeks(db, who)), ...(await trueWeek(db, who))]);
     await db.query('update badge_people set full_at = now() where user_id = $1', [w.user_id]);

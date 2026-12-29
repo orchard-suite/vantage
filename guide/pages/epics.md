@@ -73,3 +73,36 @@ To make one, ask Sprout: "Make a milestone called Holiday sale for November 20, 
 ## Start the same work again
 
 If you do the same set of steps each time, such as opening a store, open the finished epic, press the three dots, and press **Start one like this**. You get a copy with all of its parts, as new work.
+
+```quiz
+- word: milestone
+  means: 'A day that matters, which work can aim at'
+- ask: 'Which of these is an epic?'
+  right: 'Ship with the new postal service'
+  wrong:
+    - 'Shipping'
+    - 'Shipping improvements, for good'
+  why: 'An epic is finished one day. What lasts is a domain.'
+  part: 'Tell an epic from a domain'
+- ask: 'An item will take more than six hours. What do you do?'
+  right: 'Give it parts, so it becomes an epic'
+  wrong:
+    - 'Give it the size XL twice'
+    - 'Start it early'
+  why: 'Ask Sprout to split it, and to show you first.'
+  part: 'Split a large piece of work'
+- ask: 'Who says how far an epic is?'
+  right: 'It is counted from its parts'
+  wrong:
+    - 'Its owner types it'
+    - 'A lead, once a week'
+  why: 'Nobody types it. Each small square is one part.'
+  part: 'Read an epic'
+- ask: 'Where does "testing" belong when you split an epic?'
+  right: 'In the Done when list of each part'
+  wrong:
+    - 'In a part of its own, at the end'
+    - 'In the title of the epic'
+  why: 'Each part should be useful by itself when it is done.'
+  part: 'Split it well'
+```

@@ -39,3 +39,34 @@ To get one yourself, ask Sprout or your own agent: "Make a showcase for this epi
 Ask Sprout to remove it, and say why. Once a person has made or removed a showcase, the job does not touch it again.
 
 Each new version gets a number, such as **Edition 2**, so people can tell which one they read.
+
+```quiz
+- ask: 'What does a showcase tell people?'
+  right: 'What they can do now that they could not do before'
+  wrong:
+    - 'How many tests passed'
+    - 'What the work cost'
+  why: 'Test results and costs are on the item, one press away.'
+  part: 'Read a showcase'
+- ask: 'Which work gets a showcase?'
+  right: 'A finished epic'
+  wrong:
+    - 'Every item'
+    - 'Each part of an epic'
+  why: 'People read one good page, not ten small ones.'
+  part: 'Which work gets one'
+- ask: 'What makes the biggest difference when you ask for one?'
+  right: 'Saying who will read it'
+  wrong:
+    - 'Asking for more pages'
+    - 'Asking on a Friday'
+  why: 'The reader changes what goes in.'
+  part: 'Get one made'
+- ask: 'You download a showcase. What do you get?'
+  right: 'One file, with its pictures in it'
+  wrong:
+    - 'A link that needs an account'
+    - 'A folder of pictures'
+  why: 'Attach it to a mail, or paste it into one.'
+  part: 'Share one'
+```

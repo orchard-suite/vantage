@@ -129,3 +129,34 @@ The people you named open **Kept conversations**. They must give a reason each t
 ![Who looked at a kept conversation](pictures/kept-list.webp)
 
 Everyone who opens this page can see who looked, when, and why.
+
+```quiz
+- ask: 'What should you do before you tell anyone about Sprout?'
+  right: 'Open it yourself and try it'
+  wrong:
+    - 'Turn every tool on'
+    - 'Turn records on'
+  why: 'Set the limits, write the instructions, turn on the tools, and then try it.'
+  part: 'Get Sprout ready for people'
+- ask: 'How do you pick a good limit for each person a day?'
+  right: 'Start low, and set it from a week of real use'
+  wrong:
+    - 'Start with no limit'
+    - 'Ask each person for a number'
+  why: 'Use shows what people really need.'
+  part: 'limits'
+- ask: 'You turn on the mail tool. Whose mail can Sprout read for a person?'
+  right: 'Only that person''s'
+  wrong:
+    - 'Everyone''s'
+    - 'Mail sent to the whole company'
+  why: 'A tool always uses the person''s own account.'
+  part: 'Turn on tools'
+- ask: 'Your organization must keep conversations. Who can read them?'
+  right: 'Only the people you name, and they give a reason'
+  wrong:
+    - 'Every admin'
+    - 'Everyone in the same space'
+  why: 'Everyone sees a note, and can see who looked, when, and why.'
+  part: 'records'
+```

@@ -133,3 +133,34 @@ Press **Today** at the top left. The menu lists your own dashboards and the ones
 - Meetings, mail, and chats show only when your organization connected them, and only after you sign in to them once.
 - Your day is private. No one else can open it, and that includes your manager and an admin.
 - Vantage does not send mail from this page. Ask [Sprout](view:sprout) to write a draft, and send it yourself.
+
+```quiz
+- ask: 'What does the blue line in your day mark?'
+  right: 'The time now'
+  wrong:
+    - 'The end of your work day'
+    - 'The next meeting'
+  why: 'Work on the left of it has happened. Meetings on the right are still to come.'
+  part: 'Read your day by the hour'
+- ask: 'One count is missing from the line under the date. What does that mean?'
+  right: 'It is zero'
+  wrong:
+    - 'It is hidden by an admin'
+    - 'It is still being counted'
+  why: 'A count that is zero is left out, so what you see is what matters now.'
+  part: 'Read the line under the date'
+- ask: 'Who can open your Today page?'
+  right: 'Only you'
+  wrong:
+    - 'You and your manager'
+    - 'You and an admin'
+  why: 'Your day is private. That includes your manager and an admin.'
+  part: 'Why a row is empty'
+- ask: 'Bots fill your Comms row. How do you hide them?'
+  right: 'Press the small funnel on the row'
+  wrong:
+    - 'Ask an admin to block them'
+    - 'Drag the row to the bottom'
+  why: 'The funnel turns each kind on or off. Reset to default undoes your choices.'
+  part: 'Choose what a row shows'
+```

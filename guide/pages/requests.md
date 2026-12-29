@@ -101,3 +101,36 @@ Another app in your organization can send requests too, such as a **Send feedbac
 2. They choose which kinds of item it may make, and which space they go to.
 
 Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
+
+```quiz
+- word: triage
+  means: 'Sorting requests, and finding the problem behind each one'
+- ask: 'What helps a team most when you ask for something?'
+  right: 'Say what goes wrong today, and for whom'
+  wrong:
+    - 'Say exactly how to build it'
+    - 'Mark it as urgent'
+  why: 'The problem helps more than an idea for how to fix it.'
+  part: 'Ask a team for something'
+- ask: 'Someone asked for something you already have a request for. What do you press?'
+  right: 'It is a duplicate'
+  wrong:
+    - 'Decline'
+    - 'Accept by hand'
+  why: 'Name the first one. Now you can see how many people want it.'
+  part: 'Answer a request'
+- ask: 'Your request is done, but it is not what you meant. What do you do?'
+  right: 'Say so on the request, and it opens again'
+  wrong:
+    - 'File a new one'
+    - 'Nothing. A finished request is closed for good'
+  why: 'The page shows your words beside what was made.'
+  part: 'Follow your request'
+- ask: 'An agent reads a request first. What does it decide?'
+  right: 'Nothing. You still accept or decline'
+  wrong:
+    - 'If the answer is yes or no'
+    - 'Who builds it'
+  why: 'It checks what the person says and compares it with your decisions and plans.'
+  part: 'Let an agent read it first'
+```

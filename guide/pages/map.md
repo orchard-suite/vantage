@@ -105,3 +105,34 @@ An item that is already in another plan stays there. The bar says how many it le
 **By team**, at the bottom of the page, counts what each team has open and how much of it is being built. A department counts the teams under it.
 
 Use it to see where the work is. It does not say who is slow, because it does not know how hard the work is.
+
+```quiz
+- ask: 'What does a large tile on the map mean?'
+  right: 'That epic has a lot of open work'
+  wrong:
+    - 'That epic is late'
+    - 'That epic has many people'
+  why: 'The more open work, the larger the tile.'
+  part: 'Open the map'
+- ask: 'You point at a tile and see many blue lines. What does it tell you?'
+  right: 'Much other work is free once it is done'
+  wrong:
+    - 'It waits for a lot of work'
+    - 'It has many owners'
+  why: 'Red lines come from the work it waits for. A tile with many blue lines is a good one to finish first.'
+  part: 'See what holds up what'
+- ask: 'You press "Put this first" on an epic. What changes?'
+  right: 'The program''s epics that nobody has started wait for it'
+  wrong:
+    - 'It starts at once'
+    - 'All other work stops'
+  why: 'What this epic needs itself does not wait. Undo takes it back.'
+  part: 'put an epic first'
+- ask: 'How do you find the epics everyone forgot?'
+  right: 'Color the map by Sitting'
+  wrong:
+    - 'Look for the smallest tiles'
+    - 'Color the map by Done by'
+  why: 'Sitting shows how long since anything in the epic was finished.'
+  part: 'Color the map'
+```

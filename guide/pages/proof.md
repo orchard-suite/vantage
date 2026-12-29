@@ -75,3 +75,38 @@ If you change the words of a line that was met, its tick comes off. What was pro
 ## What happens when every line is met
 
 The item moves on by itself, as far as its [kind](view:kinds) lets it. In some kinds a person has to look at it first. That person gets a card in their Inbox.
+
+```quiz
+- word: done when
+  means: 'The list of what must be true when an item is finished'
+- word: proof
+  means: 'What shows that a line of the list is true'
+- ask: 'Which line can someone check?'
+  right: 'Checkout shows the total in under a second'
+  wrong:
+    - 'Checkout is fast'
+    - 'Improve checkout'
+  why: 'One line says one thing a person can see.'
+  part: 'Write lines that can be checked'
+- ask: 'A line is about how a screen looks. What proves it?'
+  right: 'A picture'
+  wrong:
+    - 'A release'
+    - 'The size of the change'
+  why: 'A release alone does not show how something looks.'
+  part: 'What counts as proof'
+- ask: 'You change the words of a line that was already met. What happens to its tick?'
+  right: 'It comes off'
+  wrong:
+    - 'It stays'
+    - 'It turns yellow'
+  why: 'What was proved is not what the line says now.'
+  part: 'When a line changes'
+- ask: 'When do you write the list?'
+  right: 'Before the work starts'
+  wrong:
+    - 'When the work is done'
+    - 'Only if someone asks'
+  why: 'An agent works from it, and whoever asked checks it.'
+  part: 'Write what done means'
+```

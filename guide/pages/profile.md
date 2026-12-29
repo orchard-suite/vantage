@@ -100,3 +100,34 @@ It ends by itself after that day. What your deputy decides shows their name, not
 | Which agents act for you | [Connect an agent](view:connect-agents) |
 | Tokens for scripts | [Access tokens](view:tokens) |
 | Helpers that work for you | [Jobs](view:agents-alone#jobs) |
+
+```quiz
+- ask: 'Which password do you choose for Vantage?'
+  right: 'None. You use your organization''s sign-in'
+  wrong:
+    - 'A long one'
+    - 'The one an admin sends you'
+  why: 'The first time, Vantage makes your account and a space that is only yours.'
+  part: 'Sign in'
+- ask: 'You travel and change your time zone. What do your colleagues see?'
+  right: 'Their own times, as before'
+  wrong:
+    - 'Your times'
+    - 'Both'
+  why: 'The setting is yours alone. A due day does not move.'
+  part: 'time'
+- ask: 'What does "default" beside a setting mean?'
+  right: 'You have not chosen, so you get your organization''s choice'
+  wrong:
+    - 'You cannot change it'
+    - 'It is the best choice'
+  why: 'Once you change it, it says yours, with a way back.'
+  part: 'What "default" and "set for everyone" mean'
+- ask: 'Your deputy decides something while you are away. Whose name does it show?'
+  right: 'The deputy''s'
+  wrong:
+    - 'Yours'
+    - 'Nobody''s'
+  why: 'It ends by itself after the last day you gave.'
+  part: 'away'
+```

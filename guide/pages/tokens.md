@@ -74,3 +74,33 @@ Vantage does not warn you before a token ends. Put the day in your calendar, or 
 ![Every token, for an admin](pictures/keys-tokens.webp)
 
 Start with the ones at the top. They have no end date, so nobody will notice if they leak.
+
+```quiz
+- ask: 'What do you need a token for?'
+  right: 'A script or a program that you write'
+  wrong:
+    - 'To sign in on your phone'
+    - 'To connect a coding agent'
+  why: 'For a coding agent, connect it. That is easier and safer.'
+- ask: 'You did not copy your new token, and the page is closed. What now?'
+  right: 'Make a new one'
+  wrong:
+    - 'Open the page again to read it'
+    - 'Ask an admin to read it to you'
+  why: 'Vantage shows a token only once.'
+  part: 'personal token'
+- ask: 'You think somebody has seen your token. What do you do?'
+  right: 'Press Revoke beside it'
+  wrong:
+    - 'Wait until it ends'
+    - 'Give it another name'
+  why: 'It stops working at once. Anyone who has it can act as you.'
+  part: 'Take it back'
+- ask: 'A script only has to read one space. Which token is best?'
+  right: 'An automation token that can only read that space'
+  wrong:
+    - 'Your own token'
+    - 'A token with no end date'
+  why: 'A token you make on this page can do everything that you can.'
+  part: 'Limit what a token can do'
+```

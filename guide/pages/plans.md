@@ -170,3 +170,36 @@ When a plan is finished, it asks you to look at what shipped.
 - An epic is never in a plan. Its items are.
 - Only a person can start or stop a plan. An agent can draft one.
 - To start work, you need the right to [start agents](view:start-work) in the space.
+
+```quiz
+- word: backlog
+  means: 'Work that is in no plan'
+- ask: 'An agent drafts a plan for you. What has started?'
+  right: 'Nothing'
+  wrong:
+    - 'The first item'
+    - 'Everything that is not blocked'
+  why: 'Read what it chose. The work begins when you press Start.'
+  part: 'Make a plan'
+- ask: 'What does Refresh do before you start a plan?'
+  right: 'An agent looks for work that is done, doubled, or in the wrong order'
+  wrong:
+    - 'It loads the page again'
+    - 'It starts the items that are ready'
+  why: 'It lists the changes it would make, and you tick the ones you agree with.'
+  part: 'Check it, then start it'
+- ask: 'A plan is running. Which group do you look at first?'
+  right: 'Needs you'
+  wrong:
+    - 'Building'
+    - 'Waiting'
+  why: 'Everything else moves without you.'
+  part: 'Watch it run'
+- ask: 'You add an item to a second plan. What happens in the first one?'
+  right: 'The item leaves it'
+  wrong:
+    - 'The item is in both'
+    - 'The first plan stops'
+  why: 'An item is in one plan at a time.'
+  part: 'Rules to know'
+```

@@ -32,13 +32,16 @@ export type DoorDeed = (typeof DOOR_DEEDS)[number];
 /** Whether the person did this themselves, signed in: never an agent, a token, a connector, or someone viewing as them. */
 export const ownHand = (p: Principal): boolean => p.surface !== 'mcp' && !p.agent && !p.token && !p.connector && !p.module && !p.viewAs && (p.via === 'session' || p.via === 'proxy' || p.via === 'none');
 
-/** Notes that a person did something, and asks for their badges to be worked out. The same thing done to the same one again notes nothing. */
-export async function noteDeed(db: Db, userId: string, deed: string, thing = 'once'): Promise<void> {
+/** Notes what a person did, and asks for their badges to be worked out. The same thing done to the same one again notes nothing. */
+export async function noteDeeds(db: Db, userId: string, deeds: readonly { readonly deed: string; readonly thing: string }[]): Promise<void> {
+  if (!deeds.length) return;
   const who = (await someones(db, [userId])).get(userId);
-  if (!who || !(await addDeeds(db, who, 'did', [{ deed, thing, at: new Date() }]))) return;
+  const at = new Date();
+  if (!who || !(await addDeeds(db, who, 'did', deeds.map((d) => ({ ...d, at }))))) return;
   await want(db, [{ user: userId, groups: [] }]);
   db.tell(WORK_CHANNEL, 'badges');
 }
+export const noteDeed = (db: Db, userId: string, deed: string, thing = 'once'): Promise<void> => noteDeeds(db, userId, [{ deed, thing }]);
 
 /**
  * The end of a statement that opens a thing someone made: its maker is

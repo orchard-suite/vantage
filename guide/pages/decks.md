@@ -83,3 +83,34 @@ A style is a set of colors, fonts, and layouts. Every deck that follows it chang
 A style can also hold your logo: one for light pages, one for dark pages, and a square one for small places. Under **Logo**, press **Upload svg or png** beside each.
 
 People can pick a style only after its first edition is published. The owner of an area can make one the default for new decks. Only people who can edit the space that keeps a style can change it.
+
+```quiz
+- ask: 'How do you make a deck?'
+  right: 'Tell Sprout what it is for, and for whom'
+  wrong:
+    - 'Draw each slide by hand'
+    - 'Copy a page and cut it up'
+  why: 'Decks are made by asking. Name the reader and how long it should be.'
+  part: 'Make a deck'
+- ask: 'Which key fills the screen with your slides?'
+  right: 'P'
+  wrong:
+    - 'F'
+    - 'S'
+  why: 'Press Esc to stop.'
+  part: 'Present it'
+- ask: 'You save a deck as PowerPoint, and someone edits that file. What happens to the deck?'
+  right: 'Nothing. The file is a copy'
+  wrong:
+    - 'It changes too'
+    - 'It is locked until they are done'
+  why: 'A change made in PowerPoint does not come back.'
+  part: 'Give someone a PowerPoint file'
+- ask: 'You save a draft of a style. How many decks change?'
+  right: 'None, until you publish an edition'
+  wrong:
+    - 'All that follow it, at once'
+    - 'Only your own decks'
+  why: 'Read which slides would no longer fit, then publish.'
+  part: 'Give every deck one look'
+```

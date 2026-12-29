@@ -80,3 +80,34 @@ Open them from **Docs** in your space. You can also ask an agent, such as "What 
 ## Who can read it
 
 Only you can open your journal. A team can keep one in its own space, and the members of the space read that one. A day holds up to 256 KB of text, which is about 40,000 words.
+
+```quiz
+- ask: 'Who writes your journal day?'
+  right: 'An agent of yours, from what was said'
+  wrong:
+    - 'Nobody, until you type it'
+    - 'Your manager'
+  why: 'Read it once before you go home, and change what is wrong.'
+  part: 'You do not have to write it'
+- ask: 'A private detail got into the page. What takes it out of every copy?'
+  right: 'Ask your agent to strike it'
+  wrong:
+    - 'Delete the line and save'
+    - 'Close the page without saving'
+  why: 'A change leaves the old copies as they were. Striking removes the words from every copy.'
+  part: 'Take out something that should not be there'
+- ask: 'You roll back to an earlier copy of a day. What happens to the later one?'
+  right: 'It is kept, since rolling back is a new save'
+  wrong:
+    - 'It is gone for good'
+    - 'It moves to the next day'
+  why: 'Every save is kept, so nothing is lost.'
+  part: 'Go back to an earlier copy of a day'
+- ask: 'Where are the small facts, such as counts and version numbers?'
+  right: 'In the agent notes under the story'
+  wrong:
+    - 'In the first line of the page'
+    - 'They are thrown away'
+  why: 'Turn on Agent notes at the top of the page to read them.'
+  part: 'See the small facts under the story'
+```

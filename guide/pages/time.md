@@ -64,3 +64,34 @@ Press **Month** at the top. Each day shows how many hours you logged. Press a da
 ## Who can see it
 
 You see your own time sheet. An admin of the hub can read everyone's. **Submit week** works only after an admin connects a time system.
+
+```quiz
+- ask: 'Vantage suggests three hours on an item. When do they count?'
+  right: 'When you confirm them'
+  wrong:
+    - 'At midnight'
+    - 'When the item is done'
+  why: 'A suggestion counts for nothing until you confirm it.'
+  part: 'Take the hours Vantage suggests'
+- ask: 'You copy an earlier week into this one. What happens to hours you already typed?'
+  right: 'They stay as they are'
+  wrong:
+    - 'They are replaced'
+    - 'They are added up with the old ones'
+  why: 'Only empty boxes are filled.'
+  part: 'Copy an earlier week'
+- ask: 'How do you take an hour out of a box?'
+  right: 'Type 0 over it'
+  wrong:
+    - 'Delete the line'
+    - 'Press Submit week again'
+  why: 'A box with 0 has no time in it.'
+  part: 'Fix a mistake'
+- ask: 'A line says "8 of 6". What does it tell you?'
+  right: 'You logged 8 hours, and the plan was 6'
+  wrong:
+    - 'You logged 6 hours out of 8'
+    - 'Two people logged time'
+  why: 'The second number is the plan for that line.'
+  part: 'Read the plan beside the hours'
+```

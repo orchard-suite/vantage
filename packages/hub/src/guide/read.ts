@@ -18,11 +18,12 @@ import { coveredFeatures, healthOf, pageOf, shippedCovered } from './coverage.ts
 import { ORG_GUIDE, orgGuide } from './org.ts';
 import { orgSubjects } from './subjects.ts';
 import { SHIPPED_KEY, shippedGuide } from './shipped.ts';
+import { pageQuestions, passedQuizzes } from './quiz.ts';
 import { awayPages, readerPlace, type CoveredFeature } from './seen.ts';
 
 export async function guideAsk(ctx: AppContext, p: Principal, book: GuideBook, path?: string): Promise<GuideAsk> {
-  const [place, away] = await Promise.all([readerPlace(ctx.dbRead, p, book.key), awayPages(ctx.dbRead, p.orgId, book.key)]);
-  return { book, place, away, ...(path ? { path } : {}) };
+  const [place, away, passed] = await Promise.all([readerPlace(ctx.dbRead, p, book.key), awayPages(ctx.dbRead, p.orgId, book.key), passedQuizzes(ctx.dbRead, p, book)]);
+  return { book, place, away, passed, ...(path ? { path } : {}) };
 }
 
 /** The features a guide's pages are read against: the release's own for Vantage's guide, else those of the program its space serves. */
@@ -40,17 +41,21 @@ async function linksIn(ctx: AppContext, p: Principal, text: string): Promise<Key
 }
 
 /** The guide's home, or one of its pages, with what the reader's organization added to Vantage's own; undefined for a page it does not have. */
-export async function guideView(ctx: AppContext, p: Principal, book: GuideBook, name?: string, path?: string): Promise<GuideView | undefined> {
+export async function guideView(ctx: AppContext, p: Principal, book: GuideBook, name?: string, path?: string, quiz?: string): Promise<GuideView | undefined> {
   const [ask, own] = await Promise.all([guideAsk(ctx, p, book, path), book.key === SHIPPED_KEY ? orgGuide(ctx, p) : undefined]);
   const org = own ? { org: await orgOnGuide(ctx, p, own) } : {};
-  if (name === undefined) return { ...guideTree(ask), ...org };
+  if (name === undefined) {
+    const tree = guideTree(ask);
+    const open = quiz === undefined ? undefined : tree.quizzes.find((q) => q.id === quiz);
+    return { ...tree, ...org, ...(open ? { quiz: open } : {}) };
+  }
   const page = pageNamed(book, name)?.id;
   if (!page || ask.away.has(page)) return undefined;
   const tree = { ...guideTree(ask, page), ...org };
-  const [features, links, notes] = await Promise.all([guideFeatures(ctx, p, book), linksIn(ctx, p, book.pages.get(page)!.text), own ? orgNotes(ctx, p, own, page) : []]);
+  const [features, links, notes, check] = await Promise.all([guideFeatures(ctx, p, book), linksIn(ctx, p, book.pages.get(page)!.text), own ? orgNotes(ctx, p, own, page) : [], pageQuestions(ctx.dbRead, p, book, page)]);
   const health = features ? pageOf(await healthOf(ctx, p, book, features, timeZone()), page) : undefined;
   const view = guidePageView({ ...ask, notes }, tree, page, health, links);
-  return view ? { ...tree, page: view } : undefined;
+  return view ? { ...tree, page: { ...view, ...(check ? { check } : {}) } } : undefined;
 }
 
 /** One page of the organization's own, beside the tree of Vantage's guide; undefined for one this reader does not have. */

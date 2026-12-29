@@ -124,3 +124,36 @@ At the end, open the goal, press the three dots, and choose whether it was achie
 | In a team's space | Everyone who can open the space |
 | In your own space | You and your manager |
 | Any goal above or under one you can read | Its name, owner, and progress only |
+
+```quiz
+- word: pace
+  means: 'How far a goal should be by now, from the calendar'
+- ask: 'Which of these is a goal, and not a wish?'
+  right: 'Half the stores print their own labels'
+  wrong:
+    - 'Better labels'
+    - 'Work harder on labels'
+  why: 'A goal needs a number, so that anyone can tell if it was reached.'
+  part: 'Make a goal'
+- ask: 'How often should you update a goal you own?'
+  right: 'Once a week'
+  wrong:
+    - 'Once a year, before the review'
+    - 'Only when it is reached'
+  why: 'It takes a minute, and the year''s story is written when you need it.'
+  part: 'Update a goal you own'
+- ask: 'Half of the year has gone, and a goal is a third done. What does Vantage say?'
+  right: 'It is at risk'
+  wrong:
+    - 'It is on pace'
+    - 'Nothing until the last month'
+  why: 'A goal is at risk when it is more than 12 points under its pace.'
+  part: 'Know if it is late'
+- ask: 'Who can add points on the owner''s word?'
+  right: 'Only the owner'
+  wrong:
+    - 'Any agent of the owner'
+    - 'Anyone who can open the goal'
+  why: 'No agent can, and the owner names the work the points cover.'
+  part: 'How work counts toward a goal'
+```

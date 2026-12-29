@@ -51,3 +51,34 @@ You have a space of your own that nobody else can open. Everything else is in a 
 - It does not send your mail. Sprout can write a draft, and you send it.
 - It does not replace your code repository, your chat, or your calendar. It reads them and links to them, where your organization has connected them.
 - It does not have its own password. You use your organization's [sign-in](view:profile).
+
+```quiz
+- ask: 'You open a decision. What does it list for you?'
+  right: 'Every piece of work and every page that rests on it'
+  wrong:
+    - 'Only the people who agreed to it'
+    - 'Every decision made in the same week'
+  why: 'Links go both ways, so a decision shows the work and the pages that rest on it.'
+  part: 'How the links help you'
+- ask: 'A piece of work moved while nobody had it open. Why?'
+  right: 'Vantage saw proof, such as a release that went out'
+  wrong:
+    - 'Someone typed a new status in the night'
+    - 'Work moves by itself when it gets old'
+  why: 'Nobody types a status. Vantage watches what really happens and moves the work when the evidence is there.'
+  part: 'How Vantage knows how far work is'
+- ask: 'Work looks further behind than you expect. What is the likely reason?'
+  right: 'Its evidence is missing'
+  wrong:
+    - 'Its owner has not opened it today'
+    - 'It has too many links'
+  why: 'Open it and see which line has no evidence.'
+  part: 'How Vantage knows how far work is'
+- ask: 'Sprout wrote a mail for you. Who sends it?'
+  right: 'You do'
+  wrong:
+    - 'Sprout, as soon as it is done'
+    - 'An admin, after a check'
+  why: 'Vantage does not send your mail. Sprout can write a draft, and you send it.'
+  part: 'What Vantage does not do'
+```

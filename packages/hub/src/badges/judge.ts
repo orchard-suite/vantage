@@ -6,8 +6,9 @@
  * work or a changed rule takes nothing back.
  */
 import type { Db } from '../db/db.ts';
-import { BADGES, type Badge, type Measure, type RecordName } from './catalog.ts';
+import { BADGES, type Badge, type Measure } from './catalog.ts';
 import { FIRSTS } from './firsts.ts';
+import { deedsOf } from './hands-on.ts';
 import { isMetal, roundOf } from './ladder.ts';
 import { RECORD_DEEDS, steps, type Done, type Step } from './records.ts';
 
@@ -120,7 +121,7 @@ export function earned(tally: Tally, holds: readonly Award[], now: Date): Award[
 }
 
 /** The deeds the badges read, and each one a record needs whole. */
-const READ = [...new Set([...FIRSTS.map((f) => f.deed), ...BADGES.flatMap((b) => ('count' in b.measure ? [b.measure.count] : 'first' in b.measure ? [b.measure.first, b.measure.then] : 'holds' in b.measure ? [b.measure.holds] : 'record' in b.measure ? [RECORD_DEEDS[b.measure.record as RecordName]] : []))])];
+const READ = [...new Set([...FIRSTS.map((f) => f.deed), ...BADGES.flatMap((b) => deedsOf(b.measure))])];
 
 /** A person's deeds and presses, as the badges read them. */
 export async function tallyOf(db: Db, userId: string): Promise<Tally> {

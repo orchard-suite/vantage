@@ -132,3 +132,34 @@ Read the agent's last note before you choose. If it stopped at the same step twi
 The space's owner always can. The owner can give the right to others on the space's **Members** page.
 
 If you can edit the space but do not have the right, press **Start** anyway. Your start goes to the owner as a question, and the work begins when they say yes. If you can only read the space, ask its owner.
+
+```quiz
+- ask: 'You start five items, and one waits for another. What do you do about the order?'
+  right: 'Nothing. It starts when the other is done'
+  wrong:
+    - 'Start them one at a time'
+    - 'Leave the last one out'
+  why: 'You do not have to work out which goes first.'
+  part: 'Start many items'
+- ask: 'An agent goes the wrong way. How do you tell it?'
+  right: 'The three dots, then Steer the agent'
+  wrong:
+    - 'Change the title and wait'
+    - 'Stop it and make a new item'
+  why: 'It reads your message at its next step.'
+  part: 'Change what an agent is doing'
+- ask: 'You pick "Shape this". What does the agent build?'
+  right: 'Nothing. It works out how, and writes that down'
+  wrong:
+    - 'A first version you can try'
+    - 'Everything but the last step'
+  why: 'Read the plan it wrote, then start the work.'
+  part: 'Choose which agent does it'
+- ask: 'You press Start in a space where you may not start agents. What happens?'
+  right: 'The owner is asked, and it begins when they say yes'
+  wrong:
+    - 'Nothing, and nobody is told'
+    - 'It starts, with a warning'
+  why: 'Your start goes to the owner as a question.'
+  part: 'who can start'
+```

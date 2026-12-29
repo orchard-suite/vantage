@@ -103,3 +103,36 @@ The three dots have more ways to start.
 | It breaks a rule of your team | Write the rule down as a [decision](view:decisions), and link it to the item |
 
 A builder follows the decisions that are linked to an item. It also follows the [instructions](view:instructions) of the space.
+
+```quiz
+- word: builder
+  means: 'An agent that takes an item and builds it'
+- ask: 'What does a builder know about the work when it starts?'
+  right: 'Only what the item says'
+  wrong:
+    - 'What you have in mind'
+    - 'All that was said in your chats'
+  why: 'Read the item as if you had never heard of the work.'
+  part: 'Get the item ready'
+- ask: 'You start an item and close the page. What does the builder do?'
+  right: 'It goes on'
+  wrong:
+    - 'It stops'
+    - 'It waits for you to come back'
+  why: 'If it needs something, a card comes to your Inbox.'
+  part: 'Watch it, or do not'
+- ask: 'The item is done. What do you do besides reading the ticks?'
+  right: 'Try the thing itself'
+  wrong:
+    - 'Close the item by hand'
+    - 'Read all that the builder said'
+  why: 'If it is not right, press Something is wrong and say what.'
+  part: 'Check the result'
+- ask: 'It built more than you asked. What helps next time?'
+  right: 'Say in the item what is not part of it'
+  wrong:
+    - 'Write a longer title'
+    - 'Start it twice'
+  why: 'A builder follows what is written, so write the edges down too.'
+  part: 'Get better results'
+```

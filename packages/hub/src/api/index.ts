@@ -30,6 +30,7 @@ import { standardRoutes } from './standards.ts';
 import { governanceDomainRoutes } from './governance-domains.ts';
 import { homeRoutes } from './homes.ts';
 import { helpRoutes } from './help.ts';
+import { quizRoutes } from './quiz.ts';
 import { favoriteRoutes } from './favorites.ts';
 import { pageCommentRoutes } from '../page-comments/routes.ts';
 import { dashboardRoutes } from './dashboards.ts';
@@ -138,6 +139,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', homeRoutes(ctx, reg));
   app.route('/', favoriteRoutes(ctx, reg));
   app.route('/', badgeRoutes(ctx, reg));
+  app.route('/', quizRoutes(ctx, reg));
   app.route('/', helpRoutes(ctx, reg));
   app.route('/', pageCommentRoutes(ctx, reg));
   app.route('/', dashboardRoutes(ctx, reg));
