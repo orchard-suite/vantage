@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.1](https://github.com/orchard-suite/vantage/compare/v11.40.0...v11.40.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep live agents and map tiles in place ([48d820b](https://github.com/orchard-suite/vantage/commit/48d820b7f4192da40afde26f2a989f441a42c132))
+* **vantage:** make the guide's samples the same each time ([377cafd](https://github.com/orchard-suite/vantage/commit/377cafd30c72acd08ab623ffe934dfd674a18570))
+
 ## [11.40.0](https://github.com/orchard-suite/vantage/compare/v11.39.0...v11.40.0) (2026-12-29)
 
 ### Features
