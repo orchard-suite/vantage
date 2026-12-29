@@ -37,7 +37,7 @@ const WAITS: Readonly<Record<QueueWait, NowLine>> = {
 };
 
 /** The conversation runs on a machine of its person's own, and the hub cannot reach the machine now. */
-const waitsOnMachine = (machine: string): NowLine => ({ id: 'line:host', title: `Waiting on ${machine}`, description: 'This conversation runs there. It goes on when the machine is awake and online.' });
+const waitsOnMachine = (machine: string, why?: string): NowLine => ({ id: 'line:host', title: `Waiting on ${machine}`, description: why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.` : 'This conversation runs there. It goes on when the machine is awake and online.' });
 
 /** The conversation opens on its host, and its agent has not begun: a sandbox can take minutes to set up the first time. */
 const opensOn = (on: string): NowLine =>
@@ -56,7 +56,7 @@ export function deriveThreadNow(conversation: Conversation | undefined): ThreadN
   });
   return {
     background,
-    line: conversation.waitsOn !== undefined ? waitsOnMachine(conversation.waitsOn) : conversation.opening !== undefined ? opensOn(conversation.opening) : waits === undefined ? null : WAITS[waits],
+    line: conversation.waitsOn !== undefined ? waitsOnMachine(conversation.waitsOn, conversation.waitsWhy) : conversation.opening !== undefined ? opensOn(conversation.opening) : waits === undefined ? null : WAITS[waits],
     attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
     work: newest === undefined ? null : running.length === 1 ? { id: 'background-work', title: `Running · ${newest.description}` } : { id: 'background-work', title: `${running.length} tasks running in the background`, description: newest.description },
   };

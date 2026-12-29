@@ -184,7 +184,7 @@ describe('agent templates on an item', () => {
     expect(offer.says).toContain('has not told this hub');
   });
 
-  test('Start runs each kind of item on the template its kind names, on the shared host, and a second press answers the run that works', async () => {
+  test('Start runs each kind of item on the template its kind names, on the shared host, and a second press on a run that never ran a turn opens it afresh in its place', async () => {
     const s = await seeded();
     const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
     expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('shared: false', 'shared: true') }] }) })).status).toBe(200);
@@ -203,9 +203,10 @@ describe('agent templates on an item', () => {
     }
     const brief = await keyOf('A brief for Example Ltd');
     const again = (await (await start('bob@example.com', brief)).json()) as { conversation: { id: string }; started: boolean };
-    expect(again).toMatchObject({ started: false, conversation: { id: ran['brief-writer'] } });
+    expect(again).toMatchObject({ started: true, conversation: { host: 'sandbox', template: 'brief-writer' } });
+    expect(again.conversation.id).not.toBe(ran['brief-writer']!);
     // An agent nobody gave its person is no place to run, and an author who may not start builders opens no run.
-    expect((await start('bob@example.com', await keyOf('Fix the order form'), { template: 'new-writer' })).status).toBe(200);
+    expect((await start('bob@example.com', await keyOf('Fix the order form'), { template: 'new-writer' })).status).toBe(400);
     expect(await (await start('cy@example.com', await keyOf('A brief for Acme'))).json()).toMatchObject({ started: false, asked: 'ada@example.com or bob@example.com' });
     expect(await s.t.ctx.db.query('select 1 from sprout_conversations where user_id = $1', [s.cy.principal.userId])).toEqual([]);
   });

@@ -60,6 +60,8 @@ Press **Answer** on each one. This is the part of the page to look at every day.
 
 To end the work, press **Stop the agent**. Everything it saved is kept, and nothing starts the item again until you press Start.
 
+If an agent never began, press Start again. You get a fresh one, and the old one ends.
+
 ---
 
 ## Choose which agent does it

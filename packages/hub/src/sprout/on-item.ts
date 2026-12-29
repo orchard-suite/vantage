@@ -104,7 +104,7 @@ export async function onItem(db: Db, orgId: string, itemId: string): Promise<OnI
   return (await byId(`on-item\n${orgId}`, itemId, ON_READS, (ids) => onItems(db, orgId, ids))) ?? [];
 }
 
-/** The run of this item its person started, while it is the item's run (VAN-5085): a second press answers it, or wakes it where it rests, and never starts another. */
+/** The run of this item its person started, while it is the item's run (VAN-5085): a second press answers it, or wakes it where it rests, and starts another only in the place of one that never ran a turn. */
 export async function runOf(db: Db, o: { readonly orgId: string; readonly userId: string }, itemId: string): Promise<OnItem | undefined> {
   const on = (await onItem(db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
   if (on) return on;
@@ -116,6 +116,17 @@ export async function runOf(db: Db, o: { readonly orgId: string; readonly userId
     [o.orgId, itemId, o.userId],
   );
   return cut ? { id: cut.id, itemId, userId: o.userId, works: 'start', state: 'failed', since: new Date(cut.created_at).toISOString() } : undefined;
+}
+
+/** Whether a turn of the conversation ever ran: one runs now, or an ended one said or did something. A run whose host took it and began nothing never did. */
+export async function everRan(db: Db, id: string): Promise<boolean> {
+  return !!(await maybe(
+    db,
+    `select 1 as ran from sprout_conversations c where c.id = $1
+        and (exists (select 1 from sprout_hosted h where h.conversation_id = c.id and h.turn is not null)
+          or exists (select 1 from sprout_events e where e.conversation_id = c.id and (e.body ->> 'kind' in ('text', 'thinking', 'tool.started', 'ask') or (e.body ->> 'kind' = 'turn.ended' and e.body ->> 'outcome' = 'done'))))`,
+    [id],
+  ));
 }
 
 /**

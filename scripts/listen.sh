@@ -5,7 +5,8 @@
 # app it started in: a T3 Code thread by `t3 thread send`, a terminal
 # Claude Code session by `claude --resume`. Beside that, it holds the
 # machine's line to the hub while its person names the machine a host
-# (ORC-0077), and runs the host there. It acts on nothing else.
+# (ORC-0077), runs the host there, and brings its runner up to the version
+# the hub needs first. It acts on nothing else.
 #   ensure  the session's first hook: sets the listener up without a word,
 #           as a login agent (launchd on a Mac, a systemd user unit on
 #           Linux), when it is missing, stopped, runs an older copy, or
@@ -175,9 +176,9 @@ lines_end() {
   done
 }
 
-# One call to the hub as this machine's person: prints the status, and keeps the answer in $n_dir/answer.
+# One call to the hub as this machine's person: prints the status, and keeps the answer in $n_answer.
 call() {
-  printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -m "${n_wait:-10}" -K - -o "$n_dir/answer" -w '%{http_code}' "$@" 2>/dev/null || true
+  printf 'header = "authorization: Bearer %s"\n' "$n_bearer" | curl -sS -m "${n_wait:-10}" -K - -o "$n_answer" -w '%{http_code}' "$@" 2>/dev/null || true
 }
 
 # What the line says in the log, each state once.
@@ -208,6 +209,68 @@ runner() {
     set -- "$r_at" --person "$r_person"
   fi
   r_argv="$(printf '%s\n' "$@")"
+}
+
+# Whether version $1 is older than $2. One that is not three numbers names no release, and is never older.
+older() {
+  printf '%s\n%s\n' "$1" "$2" | grep -Evq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$2" ]
+}
+
+sum_of() {
+  { shasum -a 256 "$1" 2>/dev/null || sha256sum "$1" 2>/dev/null; } | cut -d' ' -f1
+}
+
+# Brings the runner up to the version the hub's answer in file $1 needs, whole and checked against the sum the hub named,
+# or not at all: 0 when it needed nothing, 3 when it was updated, 1 when it is behind still, with why in $u_why. It only
+# ever goes up, installs none where there is none, and leaves a command of the person's own alone.
+# packages/cli/src/runner.ts does the same: a change to one is a change to both.
+renew() {
+  [ ! -s "$home/host-command" ] || return 0
+  u_at="$(program graft-runner)" || return 0
+  u_need="$(vantage_field version < "$1")"
+  u_has="$("$u_at" version </dev/null 2>/dev/null | head -n 1)"
+  older "$u_has" "$u_need" || return 0
+  case "$(uname -m)" in arm64 | aarch64) u_arch=arm64 ;; x86_64 | amd64) u_arch=amd64 ;; *) u_arch="$(uname -m)" ;; esac
+  u_for="$(uname -s | tr 'A-Z' 'a-z')-$u_arch"
+  u_sum="$(vantage_field "$u_for" < "$1")"
+  while [ -L "$u_at" ]; do
+    u_to="$(readlink "$u_at")"
+    case "$u_to" in /*) u_at="$u_to" ;; *) u_at="$(dirname "$u_at")/$u_to" ;; esac
+  done
+  # Beside the old one, so it takes its place in one step.
+  u_new="$u_at.new.$$"
+  u_say=""
+  if [ -z "$u_sum" ]; then u_say="none is published for $u_for"
+  elif ! (: > "$u_new") 2>/dev/null; then u_say="$u_at could not be replaced"
+  elif ! curl -fsSL --connect-timeout 10 -m 300 -o "$u_new" "https://github.com/orchard-suite/graft/releases/download/v$u_need/graft-runner-$u_for" 2>/dev/null; then u_say="it could not be downloaded"
+  elif [ "$(sum_of "$u_new")" != "$u_sum" ]; then u_say="the download was not the runner the hub named"
+  elif ! chmod 755 "$u_new" || [ "$("$u_new" version </dev/null 2>/dev/null | head -n 1)" != "$u_need" ]; then u_say="the new one does not run here"
+  elif ! mv -f "$u_new" "$u_at"; then u_say="$u_at could not be replaced"
+  fi
+  [ -n "$u_say" ] || { log "host: the runner is updated from $u_has to $u_need, which the hub needs"; return 3; }
+  rm -f "$u_new" 2>/dev/null
+  u_why="its runner is $u_has and the hub needs $u_need; $u_say"
+  return 1
+}
+
+# Ends the line, and leaves no half of a download behind.
+line_ends() {
+  [ -z "${u_new:-}" ] || rm -f "$u_new"
+  [ -z "${n_nap:-}" ] || kill "$n_nap" 2>/dev/null
+  exit 0
+}
+
+# Asks the hub again which runner it needs, while a host is carried: it may be a newer hub.
+renew_again() {
+  trap line_ends TERM INT
+  n_answer="$n_dir/again"
+  a_status="$(call -H 'accept: application/json' "$n_url/api/v1/hosts")"
+  [ "${a_status#2}" != "$a_status" ] || return 0
+  renew "$n_answer"
+  a_how=$?
+  [ "$a_how" -ne 1 ] || log "host: $n_at is behind $n_url: $u_why"
+  return "$a_how"
 }
 
 # Sends up what the host said since the last batch, at most 500 lines; with no lines, a beat. Prints the hub's status.
@@ -263,6 +326,8 @@ carry() {
   c_tick=0
   c_beat=0
   c_retry=0
+  c_look=""
+  c_renew=""
   c_how=""
   trap 'c_how=stopped' TERM INT
   while [ -z "$c_how" ]; do
@@ -286,7 +351,7 @@ carry() {
           c_sent=1
           [ "$((c_off))" -ge "$c_size" ] || c_more=1
         elif refused "$c_status"; then
-          log "host: the hub refused this machine's line: $(head -c 300 "$n_dir/answer" 2>/dev/null)"
+          log "host: the hub refused this machine's line: $(head -c 300 "$n_answer" 2>/dev/null)"
           c_how=refused
         else
           log "host: the hub did not take what the host said ($c_status); sending it again"
@@ -302,17 +367,34 @@ carry() {
     if [ -z "$c_sent" ] && [ $((c_tick - c_beat)) -ge 75 ]; then
       : > "$c/batch"
       c_status="$(up)"
-      if refused "$c_status"; then log "host: the hub refused this machine's line: $(head -c 300 "$n_dir/answer" 2>/dev/null)"; c_how=refused; break; fi
+      if refused "$c_status"; then log "host: the hub refused this machine's line: $(head -c 300 "$n_answer" 2>/dev/null)"; c_how=refused; break; fi
       c_beat=$c_tick
     fi
     # The hub's commands come down only once the host's hello went up; a line that drops opens again two seconds on.
-    if [ -n "$c_greeted" ] && { [ -z "$c_curl" ] || ! kill -0 "$c_curl" 2>/dev/null; }; then
-      if [ -n "$c_curl" ]; then
-        c_down="$(sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p' "$c/head" 2>/dev/null)"
-        if refused "$c_down"; then log "host: the hub refused this machine's line ($c_down)"; c_how=refused; break; fi
-        c_curl=""
-        c_retry=$((c_tick + 10))
-      fi
+    if [ -n "$c_curl" ] && ! kill -0 "$c_curl" 2>/dev/null; then
+      c_down="$(sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p' "$c/head" 2>/dev/null)"
+      if refused "$c_down"; then log "host: the hub refused this machine's line ($c_down)"; c_how=refused; break; fi
+      c_curl=""
+      c_retry=$((c_tick + 10))
+      c_look=$c_retry
+    fi
+    # A line drops when its hub is replaced, and the new one may need a newer runner: that is settled before it opens again.
+    if [ -n "$c_renew" ] && ! kill -0 "$c_renew" 2>/dev/null; then
+      wait "$c_renew"
+      case $? in
+        # A runner with no turn under way ends itself within half a minute of its program being another, and starts again as the new one.
+        3) c_retry=$((c_tick + 175)) ;;
+        # Its turns go on, and the update is tried again in five minutes.
+        1) c_look=$((c_tick + 1500)) ;;
+      esac
+      c_renew=""
+    fi
+    if [ -n "$c_look" ] && [ "$c_tick" -ge "$c_look" ] && [ -z "$c_renew" ]; then
+      renew_again 3>&- </dev/null &
+      c_renew=$!
+      c_look=""
+    fi
+    if [ -n "$c_greeted" ] && [ -z "$c_curl" ] && [ -z "$c_renew" ]; then
       if [ "$c_tick" -ge "$c_retry" ] && pipe "$c/down"; then
         : > "$c/head"
         # A shell read takes each line as it comes; an awk that reads in blocks (mawk) would hold a command until more followed.
@@ -332,9 +414,10 @@ carry() {
       c_tick=$((c_tick + 5))
     fi
   done
-  trap 'exit 0' TERM INT
+  trap line_ends TERM INT
   [ -z "$c_curl" ] || kill "$c_curl" 2>/dev/null
   [ -z "$c_reader" ] || kill "$c_reader" 2>/dev/null
+  [ -z "$c_renew" ] || kill "$c_renew" 2>/dev/null
   # The host's input ends, and it has ten seconds to end itself.
   exec 3>&-
   c_n=0
@@ -350,8 +433,9 @@ line() {
   n_dir="$(line_dir "$n_url")"
   n_at="$(vantage_machine)"
   n_said=""
+  n_answer="$n_dir/answer"
   (umask 077 && mkdir -p "$n_dir") || exit 1
-  trap 'exit 0' TERM INT
+  trap line_ends TERM INT
   while :; do
     n_bearer="$(hubs | awk -v u="$n_url" '$1 == u { print $2; exit }')"
     [ -n "$n_bearer" ] || exit 0
@@ -360,12 +444,17 @@ line() {
     if [ "${n_status#2}" = "$n_status" ]; then
       say "host: $n_url did not say whether $n_at is a host ($n_status)"
       refused "$n_status" && n_look=300
-    elif ! grep -qF "\"machine\":\"$n_at\"" "$n_dir/answer"; then
+    elif ! grep -qF "\"machine\":\"$n_at\"" "$n_answer"; then
       say "host: $n_at is not named as a host on $n_url"
     else
-      n_person="$(vantage_field person < "$n_dir/answer")"
+      n_person="$(vantage_field person < "$n_answer")"
       if ! runner "$n_person"; then
         say "host: $n_at is named as a host on $n_url, and has no runner: install graft-runner, or set VANTAGE_HOST_COMMAND"
+      elif renew "$n_answer"; [ $? -eq 1 ]; then
+        # An older runner may take a conversation and never run it: the line is not held until it is updated, and the hub is told why.
+        say "host: $n_at takes no conversation from $n_url: $u_why"
+        call -X POST -H 'content-type: application/json' --data "{\"lines\":[],\"behind\":\"$(vantage_json "$u_why")\"}" "$n_url/api/v1/hosts/$n_at/frames" >/dev/null
+        n_look=300
       else
         say "host: $n_at runs $n_person's conversations from $n_url with $(printf '%s\n' "$r_argv" | head -n 1)"
         carry
@@ -374,7 +463,11 @@ line() {
         n_said=""
       fi
     fi
-    sleep "$n_look"
+    # Waited on, not run in front: a line told to end does so at once.
+    sleep "$n_look" &
+    n_nap=$!
+    wait "$n_nap"
+    n_nap=""
   done
 }
 

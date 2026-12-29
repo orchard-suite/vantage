@@ -200,8 +200,8 @@ export type EventBody =
   /** This conversation was forked from `from` after one of its turns: what came before is a copy, and its first turn goes on from `point` in a session of its own. */
   | { readonly kind: 'forked'; readonly from: string; readonly title: string; readonly point: string }
   | { readonly kind: 'state'; readonly state: ConversationState }
-  /** The conversation runs on its person's machine (ORC-0077): `waits` while the hub cannot reach the machine, as when it sleeps, and not once it is back. */
-  | { readonly kind: 'host'; readonly machine: string; readonly waits: boolean }
+  /** The conversation runs on its person's machine (ORC-0077): `waits` while the hub cannot reach the machine, as when it sleeps, and not once it is back; `why` where the machine is there and says why it takes none. */
+  | { readonly kind: 'host'; readonly machine: string; readonly waits: boolean; readonly why?: string }
   /** The conversation opens on its host, `on` (ORC-0077): the shared host's sandbox, or a machine of its person's; null once it is open, or will not open. Its agent has not begun while it opens. */
   | { readonly kind: 'opening'; readonly on: string | null }
   | { readonly kind: 'model'; readonly model: string }
