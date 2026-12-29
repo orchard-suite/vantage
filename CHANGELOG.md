@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.73.0](https://github.com/orchard-suite/vantage/compare/v11.72.0...v11.73.0) (2026-12-29)
+
+### Features
+
+* **vantage:** split sprout use by the daily chief ([5832c08](https://github.com/orchard-suite/vantage/commit/5832c0801860065a1e0cb3da415a8000859e3564))
+* **vantage:** bring a person's old work back up ([d976203](https://github.com/orchard-suite/vantage/commit/d97620313507b878ad5fae808b10a6c14895ef97))
+* **vantage:** count what people correct sprout on ([e279018](https://github.com/orchard-suite/vantage/commit/e279018e4e0543fa27e391e9bc34830a9d3b96d5))
+
 ## [11.72.0](https://github.com/orchard-suite/vantage/compare/v11.71.0...v11.72.0) (2026-12-29)
 
 ### Features
