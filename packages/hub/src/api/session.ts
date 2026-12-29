@@ -88,7 +88,7 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await openRun(ctx, p, p.run, (await body(c, OpenedBody)).at));
   });
-  reg.add({ method: 'post', path: '/session/spend', summary: `What the session spent so far, as its run's spend: tokens by kind for each model, and the most context a turn read. Totals only. ${who}`, tag: 'floor', auth: 'none', body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens' }, responses: { '200': '{ kept, usd? }' } });
+  reg.add({ method: 'post', path: '/session/spend', summary: `What the session spent so far, as its run's spend: tokens by kind for each model, the most context a turn read, and how often it changed files in each repository, with the space that repository's pointer names, so the hub knows building from talking and which space pays. Totals only. ${who}`, tag: 'floor', auth: 'none', body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens', changed: '[{ repository, workspace?, marks }]' }, responses: { '200': '{ kept, usd? }' } });
   app.post('/session/spend', async (c) => {
     const p = await session(c);
     return c.json(await reportSpend(ctx, p, p.run, await body(c, SpendSchema)));

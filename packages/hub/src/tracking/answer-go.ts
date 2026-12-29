@@ -28,8 +28,8 @@ const FREE = `${ANSWER_WAITS} and i.waiter is null and not ${WAKE_HELD} and not 
 
 /** Queues the start of each item an answer starts, inside the fuses; one a fuse holds is asked for again by the next pass. Answers how many it queued. The rule is a costly one to ask, so the worker asks it only while an answer waits (`runsLive`). */
 export async function answerPass(ctx: AppContext, orgId?: string): Promise<number> {
-  const due = await ctx.db.query<{ id: string; org_id: string; by: string; scope: string | null }>(
-    `select i.id, i.org_id, i.answer ->> 'go' as by, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope
+  const due = await ctx.db.query<{ id: string; org_id: string; by: string; scope: string | null; space: string }>(
+    `select i.id, i.org_id, i.workspace_id as space, i.answer ->> 'go' as by, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope
        from items i where ${FREE} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.answer ->> 'at' limit 50`,
     [orgId ?? null],
   );
@@ -38,7 +38,7 @@ export async function answerPass(ctx: AppContext, orgId?: string): Promise<numbe
   for (const d of due) {
     const whose = `${d.org_id} ${d.by}`;
     if (!fuses.has(whose)) fuses.set(whose, await fusesFor(ctx, d.org_id, d.by));
-    if (fuses.get(whose)!.hold({ id: d.id, scope: d.scope })) continue;
+    if (fuses.get(whose)!.hold({ id: d.id, scope: d.scope, space: d.space })) continue;
     if (await enqueue(ctx.db, { orgId: d.org_id, kind: 'go-pass', payload: { answered: d.id }, dedupeKey: `answer-start:${d.id}` })) queued++;
   }
   return queued;

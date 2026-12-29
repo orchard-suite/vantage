@@ -97,18 +97,23 @@ export function filesOf(conversationId: string, m: Handed): HostFile[] {
   return (m.attachments ?? []).map((a) => ({ name: a.name, type: a.mimeType, size: a.size, path: sharedFilePath(conversationId, a.id) }));
 }
 
+/** More steps than a turn takes: a person's own machine is held to money alone. */
+const ANY_STEPS = 1_000_000;
+
 /**
- * What one turn on the shared host may take (ORC-0063 point 6): the hub's
+ * What one turn may take (ORC-0063 point 6): the hub's
  * caps on every turn, and never more than what pays for it has left
  * (purse.ts). A turn that nears them and still gets somewhere moves to a big
  * job's caps by itself (`more`), within the same money left. A run whose
  * person gave it a budget gets no more than what is left of that either
- * (run-budget.ts). A job's turn is held to its install's budget by its host, and a
- * person's own machine spends their own sign-in, so neither names any.
+ * (run-budget.ts). A person's own machine holds a turn to the money left
+ * alone: a limit follows the person and the space, and the hub's caps guard
+ * the shared host. A job's turn is held to its install's budget by its host.
  */
 export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean): Promise<TurnLimits | undefined> {
-  if (!shared || at.job_run !== null) return undefined;
+  if (at.job_run !== null) return undefined;
   const room = Math.min((await purseOf(ctx, tx, at)).usd, (await runRoom(tx, at.id))?.left ?? Infinity);
+  if (!shared) return Number.isFinite(room) ? { usd: room, steps: ANY_STEPS } : undefined;
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const first = { usd: Math.min(caps.SPROUT_TURN_USD, room), steps: caps.SPROUT_TURN_STEPS };
   const more = { usd: Math.min(Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD), room), steps: Math.max(caps.SPROUT_BIG_JOB_STEPS, caps.SPROUT_TURN_STEPS) };

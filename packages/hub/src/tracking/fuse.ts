@@ -7,10 +7,12 @@
  *   builders at work under it across all its programs; on the root scope,
  *   the estate's. A walk-in counts, and is never held by it.
  * - Spend: the house's cap, or the limit of the person who started it, for all their
- *   agents (VAN-3054), read live from each run's own spend reports. A start
- *   on the shared host is held too while an admin has the model turned off
- *   for its person: a turn there would only be refused. Their allowance for
- *   chats holds no builder (sprout/purse.ts).
+ *   agents (VAN-3054), read live from each run's own spend reports, or what
+ *   agents may spend building in the item's workspace (space-budget.ts),
+ *   which holds that workspace's items alone. A start is held too while an
+ *   admin has the model turned off for its person. None of them asks which
+ *   computer the builder runs on, and a person's allowance for chats holds
+ *   no builder (sprout/purse.ts).
  *
  * Past either, the check starts nothing and the item's go is held, with
  * the line this answers; it starts by itself once the fuse lets go.
@@ -20,7 +22,8 @@ import type { Db } from '../db/db.ts';
 import { purseOf } from '../sprout/purse.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
-import { AT_WORK, GO_OPEN, MACHINE, seatOf, type GoGiven } from './go.ts';
+import { AT_WORK, GO_OPEN } from './go.ts';
+import { spacesOver, tellSpaces } from './space-budget.ts';
 
 /** An item a builder works now, as the builder limit counts it. */
 export interface AtWork {
@@ -78,7 +81,7 @@ export interface Hold {
 /** What may start, item by item, in the order asked. */
 export interface Fuses {
   /** What keeps this item from starting now; undefined when it may. Each item that may start takes its room. */
-  readonly hold: (item: { readonly id: string; readonly scope: string | null; readonly go?: Pick<GoGiven, 'seat'> }) => Hold | undefined;
+  readonly hold: (item: { readonly id: string; readonly scope: string | null; readonly space: string }) => Hold | undefined;
 }
 
 const named = (x: Pick<AtWork, 'key' | 'title'>): string => `${x.key} (${x.title})`;
@@ -89,8 +92,8 @@ function spendLine(whose: Whose, hit: Standing): string {
 }
 
 /**
- * Reads both fuses once for a pass over the work one person started. The spend fuse holds
- * every item; when it trips, its person hears one line and every builder at
+ * Reads both fuses once for a pass over the work one person started. A limit on
+ * every agent holds every item, and a workspace's its own; when it trips, its person hears one line and every builder at
  * work is told, each once in the window. The builder fuse gives out the
  * room left under each steering scope that sets `builders`.
  */
@@ -102,17 +105,22 @@ export async function fusesFor(ctx: AppContext, orgId: string, person: string | 
     const line = spendLine(hit.whose, hit.standing);
     return { hold: () => ({ limit: 'spend', line }) };
   }
+  const over = await spacesOver(ctx.db, orgId);
+  await tellSpaces(ctx, orgId, person, over);
   const spent = person ? (await purseOf(ctx, ctx.db, { org_id: orgId, user_id: person, works: 'start' })).refusal : undefined;
-  // A machine of the person's own spends their own sign-in, so only a start on a template is held.
-  const past = (go: Pick<GoGiven, 'seat'> | undefined): Hold | undefined => (spent && go && seatOf(go) !== MACHINE ? { limit: 'spend', line: `Paused: ${spent.message}. It starts when that lifts` } : undefined);
+  const past = (space: string): Hold | undefined => {
+    if (spent) return { limit: 'spend', line: `Paused: ${spent.message}. It starts when that lifts` };
+    const at = over.get(space);
+    return at ? { limit: 'spend', line: `Paused: its space's limit for builders is reached, ${reachedText(at)}. It starts when that resets, or when an admin raises it` } : undefined;
+  };
   const steering = await steeringOf(ctx.db, orgId);
-  if (![...steering.values()].some((s) => s.rules.builders !== undefined)) return { hold: (item) => past(item.go) };
+  if (![...steering.values()].some((s) => s.rules.builders !== undefined)) return { hold: (item) => past(item.space) };
   const [tree, atWork] = await Promise.all([treeOf(ctx.db, orgId), buildersAtWork(ctx.db, orgId)]);
   const taken = new Map<string, number>();
   return {
     hold: (item) => {
-      const over = past(item.go);
-      if (over) return over;
+      const held = past(item.space);
+      if (held) return held;
       const depts = item.scope === null ? [...steering.keys()].filter((d) => tree.parents.get(d) === null) : seatsOf(item.scope, tree, steering).map((s) => s.dept);
       const seats = depts.filter((d) => steering.get(d)?.rules.builders !== undefined).map((dept) => ({ dept }));
       for (const s of seats) {

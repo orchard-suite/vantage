@@ -15,6 +15,8 @@ export interface ReferenceOptions {
   /** The person the host runs for; empty for a shared host, which runs every person's. */
   readonly person: string;
   readonly flaw?: Flaw;
+  /** What each turn a message began says it cost, in US dollars; nothing unless named. */
+  readonly costUsd?: number;
   /** Verbs this host says it cannot do, as an agent app with no way to do them would. */
   readonly cannot?: readonly Optional[];
   /** What this host names that it can do; the scripted agent takes what each asks for and goes on. */
@@ -119,7 +121,7 @@ export class ReferenceHost {
         live = false;
         at.halt = at.turn = at.steer = at.asking = undefined;
         if (steered) emit(c.conversation, at, { kind: 'steered', message: steered.message, taken: false });
-        emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started, ...(running && this.o.can?.includes('hold') ? { running: true as const } : {}) });
+        emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: this.o.costUsd ?? 0, ms: Date.now() - started, ...(running && this.o.can?.includes('hold') ? { running: true as const } : {}) });
       };
       const say = (words: string): void => {
         const half = Math.ceil(words.length / 2);

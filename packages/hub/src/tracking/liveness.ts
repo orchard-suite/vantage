@@ -13,6 +13,7 @@
 import { inHand } from '../sprout/chat-step.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { placeRun } from './spend-place.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { backgroundOf, runOf, type Principal } from '../auth/principal.ts';
@@ -87,6 +88,8 @@ export async function reportCommits(ctx: AppContext, p: Principal & { readonly r
      on conflict do nothing`,
     [p.orgId, p.run, JSON.stringify(rows)],
   );
+  // An item one names may say what the run's spend was for.
+  if (rows.some((r) => r.work.length)) await placeRun(ctx.db, p.orgId, p.run);
   return { kept: kept.length };
 }
 

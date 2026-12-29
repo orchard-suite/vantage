@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { HttpError, badRequest } from '../http.ts';
-import { classOf, onScale } from './kinds.ts';
+import { classOf, onScale, rootOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
 import { meantState } from './move-word.ts';
 import { groundOf } from './ground.ts';
@@ -31,6 +31,7 @@ import { builtOn } from './built-on.ts';
 import { sameSession } from './wake.ts';
 import { wakeHolds } from './wake-hold.ts';
 import { budgetStop } from './budget.ts';
+import { builderTakes } from './go.ts';
 import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { meterRun, metered, sittingSince } from './meter.ts';
@@ -69,7 +70,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   const banded = estimate !== undefined && onScale(f.kind.definition) ? bandOf(estimate) : undefined;
   // An agent at its budget, or its routine's, takes no new item; the run that holds one keeps it (VAN-3054).
   if (!(f.item.claim && claimedBy(f.item.claim, p))) {
-    const stop = await budgetStop(ctx, p);
+    const stop = await budgetStop(ctx, p, builderTakes(rootOf(f.kind.definition)) ? f.item.workspaceId : undefined);
     if (stop) throw new HttpError(409, `${f.item.key} not claimed: ${stop}; note on each item you hold what you did so far, and stop. Your owner is told.`);
   }
   // A session's claim on work no go holds is a walk-in (VAN-3172): past its program's walk-in limit it waits, with its go held.

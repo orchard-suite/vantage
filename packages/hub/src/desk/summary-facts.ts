@@ -116,9 +116,9 @@ async function wayFacts(ctx: AppContext, p: Principal, f: Found, names: Names, s
     const d = /^conflicts\//.test(key) ? undefined : await requireDecision(ctx, p, key, 'viewer').catch(() => undefined);
     return `A decision must be made first${d ? `: ${names.say(key, d.row.title, recordUrl(d.workspace, key))}` : ''}.`;
   };
-  // The house's own limit holds everyone's agents; a person's own is theirs alone, so it is left out.
-  const spent = starts ? await reached(ctx.dbRead, f.item.orgId, { personId: null }) : undefined;
-  const lines: string[] = spent?.whose === 'house' ? ["The spend limit for everyone's agents is reached, so no agent starts more of it until that lifts."] : [];
+  // The house's own limit holds everyone's agents, and its space's holds the builders there; a person's own is theirs alone, so it is left out.
+  const spent = starts ? await reached(ctx.dbRead, f.item.orgId, { spaceId: f.item.workspaceId }) : undefined;
+  const lines: string[] = spent?.whose === 'house' ? ["The spend limit for everyone's agents is reached, so no agent starts more of it until that lifts."] : spent ? ["The limit on what agents may spend building in its space is reached, so no agent starts more of it until that resets or an admin raises it."] : [];
   for (const s of path.person) {
     if (s.kind === 'handout' || (s.kind === 'held' && s.id === own)) continue;
     if (s.kind === 'record') {

@@ -8,8 +8,10 @@
 # starts with copies of the turns before it, still stamped with the session
 # that ran them, and a forked one's copies are marked with the session they
 # came from. Totals only: no words of a session leave this file. It
-# prints the report's body on one line and the newest message it counted on
-# the next; nothing when the run used no tokens. A shell and awk alone, as
+# prints the report's body on one line, the newest message it counted on
+# the next, and then a line for each folder whose files the run's tools
+# changed: how many times, a tab, and the folder, notes and docs left out;
+# nothing when the run used no tokens. A shell and awk alone, as
 # the rest of the session hook, so every machine the plugin runs on reports.
 #   sh spend.sh <since> <transcript>...
 #
@@ -52,6 +54,22 @@ function str(s, key,   i, rest) {
   rest = substr(s, i + length(key) + 4)
   return substr(rest, 1, index(rest, "\"") - 1)
 }
+# Counts each file a tool of the message changed, on its folder, once a call.
+function edits(s,   i, n, id, path) {
+  while ((i = index(s, "\"type\":\"tool_use\"")) > 0) {
+    s = substr(s, i + 17)
+    n = str(s, "name")
+    if (n != "Edit" && n != "Write" && n != "MultiEdit" && n != "NotebookEdit") continue
+    id = str(s, "id")
+    if (id != "" && (id in called)) continue
+    called[id] = 1
+    path = str(s, n == "NotebookEdit" ? "notebook_path" : "file_path")
+    # A path with an escape in it names no folder a plain read can open.
+    if (path !~ /^\/.*\// || index(path, "\\") || path ~ /\.(md|mdx|txt)$/) continue
+    sub(/\/[^\/]*$/, "", path)
+    changed[path]++
+  }
+}
 function last(s, key,   i, j) {
   j = 0
   while ((i = index(substr(s, j + 1), "\"" key "\":")) > 0) j += i
@@ -69,6 +87,7 @@ substr($0, 1, 8) == "-- file " { file++; split($0, w, " "); session = w[3]; main
   # A forked session copies the turns before it under its own session, each marked with the session it came from.
   if (index(substr($0, last($0, "usage")), "\"forkedFrom\":")) next
   if (str(msg, "role") == "user") next
+  edits(msg)
   model = str(msg, "model")
   if (model == "" || substr(model, 1, 1) == "<") next
   id = str(msg, "id")
@@ -102,5 +121,6 @@ END {
   out = out "]" (peak > 0 ? sprintf(",\"peak\":%.0f", peak) : "") "}"
   print out
   print through
+  for (n in changed) print changed[n] "\t" n
 }
 '

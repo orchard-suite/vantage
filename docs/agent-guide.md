@@ -7257,7 +7257,13 @@ same rows, so a chart and an insight never disagree.
     `median_hours` and `p85_hours` from claim to shipped, `releases`,
     `came_back`;
   - `vantage_waits_weekly`: a row a week and scope: `asks`, `approvals`,
-    `median_hours`, `waited_hours`.
+    `median_hours`, `waited_hours`;
+  - `vantage_spend_weekly`: a row a week, kind, space, and person: `kind`
+    is `building` or `talking`, with `usd`, `usd_by_token` (what was paid
+    by the token, and not by a subscription), and `runs`. `space` is empty
+    for spend in no space, and `person` is empty where the numbers are not
+    shared by person;
+  - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
@@ -8328,18 +8334,26 @@ house; you read your person's line and the house's:
 - agent runner on box-1 (agt_...): 20 USD a month
 - delegation job 3: 10 runs a day
 - person ada@example.com: 50 USD a month
+- space payments: 200 USD a day
+- every space: 50 USD a day
 - house: 300 USD a month
 ```
 
-At a budget, your person's limit, or the house's cap, the queue gives you
+A space's line caps what builders spend there, a day and a month, and
+`every space` is what a space with no line of its own gets. An admin sets
+them; the space's owner reads them. A run counts on the space of the item
+it works. A person's talk with Sprout counts on the person instead, on
+any machine.
+
+At a budget, your person's limit, the space's, or the house's cap, the queue gives you
 nothing and says which you reached, a claim of a new item is refused, and a delegation job holds back. Note
 on each item you hold what you did so far, and stop; the people who
 answer for you are told once in the window. Money is read from what your
 session reports as it goes (each turn's spend, sent by the plugin's
 hooks), or, for a run that sends none, the cost your `finish` carries.
 
-The house's cap and a person's limit are fuses on every builder
-(VAN-3200). Once one trips, the hub starts no item: each started item
+The house's cap, a space's limit, and a person's are fuses on every builder
+(VAN-3200). A space's holds only that space's items. Once one trips, the hub starts no item: each started item
 that waits to start is held, its move `held`, with a line that says
 which and what was used, and it starts by itself once the cap is raised
 or its window turns. Each

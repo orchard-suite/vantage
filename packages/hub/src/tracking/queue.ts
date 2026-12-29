@@ -23,6 +23,8 @@ import { inService } from '../in-service.ts';
 import { steered } from '../steering/queue.ts';
 import { anySteering } from '../steering/rules.ts';
 import { budgetStop } from './budget.ts';
+import { spacesOver } from './space-budget.ts';
+import { NOT_BUILDERS } from './go.ts';
 import { inOneOrder, placesIn, streamKinds } from './next.ts';
 import { horizonSql } from './item-facts.ts';
 
@@ -54,6 +56,8 @@ export interface QueueAnswer {
   readonly budget?: string;
   /** Items held back because every step that starts their work leads into a state at its limit (VAN-3043). */
   readonly limited?: number;
+  /** Items held back because the builders in their workspace reached its limit (space-budget.ts). */
+  readonly spent?: number;
   /** Items with open parts: their parts are the work, and are offered in their place. */
   readonly turn?: number;
   /** Approved items left out because they are in the backlog: in no plan, not started, and toward no milestone (VAN-3060, VAN-3211). */
@@ -144,6 +148,10 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const agentAt = params.length;
   params.push(await coveredScopes(ctx.db, p.orgId, bound, params[5] as string));
   const covered = `\n        or ($${agentAt} <> '' and ${coveredSql(1, agentAt, 6, params.length)})`;
+  // Work in a workspace whose builders reached its limit waits, but for what this run holds already.
+  const over = [...(await spacesOver(ctx.db, p.orgId)).keys()];
+  params.push(over, [...NOT_BUILDERS]);
+  const paused = `(i.workspace_id = any($${params.length - 1}::text[]) and coalesce(k.root, '') <> all($${params.length}::text[]) and coalesce(i.claim_run, 'user:' || i.claim_user) is distinct from $5)`;
   const full = await fullStarts(ctx, p.orgId);
   params.push(full);
   const limited = `(i.kind_id || ':' || i.state) = any($${params.length}::text[])`;
@@ -152,7 +160,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   // An answer goes back to whoever asked (VAN-3146): the agent that asked, any agent of its person, or, when the hub asked, the owner's agents.
   const ANSWERED = `(i.answer is not null and ((i.answer ->> 'agentId') = $2 or (i.answer ->> 'userId') = $3 or ((i.answer ->> 'userId') is null and ${OWNED})))`;
   // An order is the hub's to carry (VAN-5049): its items are offered, never the order.
-  const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and coalesce(k.root, '') not in ('order', 'plan') and ${within.sql} and ${inService('i.workspace_id')}
+  const offered = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and coalesce(k.root, '') not in ('order', 'plan') and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (case when i.resume_woke then not ${WAKE_HELD} else (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2) end) and i.waiter is null
       and not ${ASKED}
@@ -162,6 +170,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
         or (${STARTED} and coalesce(i.open_work, 0) > 0 and not i.held_back and i.delegated_by is null and ${OWNED})
         or ${ANSWERED}
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
+  const open = `${offered} and not ${paused}`;
   // The backlog is never offered (VAN-3060): it waits until a person plans it or starts it.
   const backlog = factWhere('backlog');
   const where = `${open} and not ${limited} and not ${backlog}`;
@@ -169,6 +178,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited} and not ${backlog}`, params))[0]?.n ?? 0) : 0;
   // The last parameter is the full states, which only the limit reads.
   const shelved = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${backlog}`, params.slice(0, -1)))[0]?.n ?? 0);
+  const spent = over.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${offered} and ${paused} and not ${backlog}`, params.slice(0, -1)))[0]?.n ?? 0) : 0;
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
   const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; address: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null; answered: boolean; running: boolean }>(
@@ -202,13 +212,13 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
     cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(built.length ? { builtOn: built } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}), ...(r.answered ? { answered: true as const } : {}) });
   }
-  return { cards, total: total - skipped - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}), ...(skipped ? { turn: skipped } : {}), ...(shelved ? { backlog: shelved } : {}) };
+  return { cards, total: total - skipped - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}), ...(spent ? { spent } : {}), ...(skipped ? { turn: skipped } : {}), ...(shelved ? { backlog: shelved } : {}) };
 }
 
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
   if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
-  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more have open parts, which are the work and are offered in their place (guide#the-one-order)` : '', q.backlog ? `${q.backlog} more are in the backlog: approved, in no plan, and not started, so not offered until a person plans or starts them` : ''].filter(Boolean).join('; ');
+  const held = [q.spent ? `${q.spent} more wait: builders in their space reached its limit on what they may spend, and the work goes on when that resets or an admin raises it` : '', q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more have open parts, which are the work and are offered in their place (guide#the-one-order)` : '', q.backlog ? `${q.backlog} more are in the backlog: approved, in no plan, and not started, so not offered until a person plans or starts them` : ''].filter(Boolean).join('; ');
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
   const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : "in their owner's order (a running plan's work first, in its rank; then a draft plan's, then priority and place), and a program's items in its one order"}:`];
   if (held) lines.push(held);

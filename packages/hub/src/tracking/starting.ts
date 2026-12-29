@@ -160,7 +160,7 @@ async function lineOf(db: Db, orgId: string): Promise<Held[]> {
 }
 
 /** The place a start the check has not carried yet takes in line behind a full limit; none while there is room for it. */
-type Room = (r: Pick<CarriedRow, 'scope' | 'go'>) => Promise<Starting | undefined>;
+type Room = (r: Pick<CarriedRow, 'scope' | 'go' | 'space'>) => Promise<Starting | undefined>;
 
 /** Gives out the room both limits leave, in the order asked. It reads nothing until a start asks. */
 function roomFor(ctx: AppContext, db: Db, orgId: string): Room {
@@ -168,8 +168,8 @@ function roomFor(ctx: AppContext, db: Db, orgId: string): Room {
   const spent = new Map<string, boolean>();
   let behind = 0;
   return async (r) => {
-    const by = r.go.by;
-    if (!spent.has(by)) spent.set(by, (await reached(ctx.db, orgId, { personId: by })) !== undefined);
+    const by = `${r.go.by} ${r.space}`;
+    if (!spent.has(by)) spent.set(by, (await reached(ctx.db, orgId, { personId: r.go.by, spaceId: r.space })) !== undefined);
     if (spent.get(by)) return { step: 'line', why: 'spend', place: ++behind };
     if (!left.has(r.scope)) {
       const b = await buildersStanding(db, orgId, r.scope);

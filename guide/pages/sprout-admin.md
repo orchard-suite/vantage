@@ -24,11 +24,28 @@ Then open Sprout yourself and try it, before you tell anyone.
 
 A person who gets to the limit sees **Spending limit reached**, with the time it starts again. They can let Sprout go on by itself then. Nothing they made is lost.
 
+The limit is for the person, not for a computer. Every chat counts, on any computer. Small helpers count too, such as **Explain**.
+
 Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![The limits on the Money page](pictures/money-limits.webp)
 
 Press **Change** beside a line. You can give one person a lower limit than the others. **Builders at once** says how many agents may build at the same time.
+
+### Give each space its own limit {#space-limits}
+
+Each space can have a limit for the agents that build in it. This keeps one busy program from using the money of the others.
+
+1. Beside **Builder spend, each space**, press **Change**.
+2. In **Every space**, write what a space may spend in a day and in a month. A space with no limit of its own gets this.
+3. Beside a space that needs more or less, write its own limit.
+4. Press **Save**.
+
+![The limits of each space, beside what it spends](pictures/money-spaces.webp)
+
+**Normal day** and **Busiest day** show what the space really spends. Set a limit above its busiest day, so normal work never stops.
+
+At the limit, no new agent starts building in that space. An agent at work finishes its step and waits. The work goes on by itself the next day or month, or when you raise the limit.
 
 ## Turn on tools
 
