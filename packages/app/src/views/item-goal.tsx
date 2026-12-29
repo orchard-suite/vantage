@@ -142,7 +142,7 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
   return (
     <section className={`item-sec gl${status ? ` ${status}` : ''}`} id="goal" aria-labelledby="w-goal">
       <h2 id="w-goal">
-        Goal <GuideMark at="goals#the-number" />
+        Goal <GuideMark at="goals#how-work-counts-toward-a-goal" />
       </h2>
       <div className="gl-head">
         <ProgressBar p={g.parts} label={`${g.key} progress`} pace={g.pace} />
@@ -212,7 +212,7 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
       {g.vouched ? (
         <>
           <h3>
-            On the owner's word, {g.vouched.points} points <GuideMark at="goals#on-the-owner-s-word" />
+            On the owner's word, {g.vouched.points} points <GuideMark at="goals#how-work-counts-toward-a-goal" />
           </h3>
           <ul className="gl-att">
             {g.vouched.rows.map((x, i) => (

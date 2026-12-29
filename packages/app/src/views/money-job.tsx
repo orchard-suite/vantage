@@ -114,7 +114,7 @@ function HowItRuns({ s, focus }: { readonly s: JobSettingsModel; readonly focus:
   return (
     <form ref={form} className="mn-open mj-how" onSubmit={submit}>
       <h2>
-        How it runs <GuideMark at="jobs#settings" />
+        How it runs <GuideMark at="agents-alone#job-settings" />
       </h2>
       <p className="mn-sub">Each button opens this. A change applies the next time it runs{s.ids.length > 1 ? `, in all ${s.ids.length} spaces it runs in` : ''}.</p>
       <div className="mj-fields">
@@ -211,7 +211,7 @@ export function AdminMoneyJob({ view: v }: { readonly view: ViewOf<'admin-money-
           <Bits bits={j.summary} />
         </p>
         <h2>
-          What it cost each time <GuideMark at="jobs#cost" />
+          What it cost each time <GuideMark at="agents-alone#job-cost" />
         </h2>
         <p className="mn-sub">A red dashed line is a version that cost more than usual. Gray dashes are other versions. Hollow dots had no price.</p>
         <Chart c={j.chart} />

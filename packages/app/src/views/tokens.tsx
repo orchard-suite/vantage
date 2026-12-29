@@ -80,7 +80,7 @@ function Grants({ m }: { readonly m: Tokens }) {
 
 function Delegations({ m }: { readonly m: Tokens }) {
   return (
-    <Sec id="delegations" guide="delegations#what-it-never-does" title="Agents working alone" lead="Let one of your agents act without asking, in an area you lead or on a kind of item you own, until a day you pick. Approvals stay with you. Revoke one to end it.">
+    <Sec id="delegations" guide="agents-alone#what-it-never-does" title="Agents working alone" lead="Let one of your agents act without asking, in an area you lead or on a kind of item you own, until a day you pick. Approvals stay with you. Revoke one to end it.">
       <div className="st-pad">
         {m.agents.length ? (
           <div className="dg-give">
@@ -229,7 +229,7 @@ function MakeHost({ machine }: { readonly machine: string }) {
 
 function Machines({ machines }: { readonly machines: NonNullable<Tokens['machines']> }) {
   return (
-    <Sec id="machines" guide="hosts#your-computers" title="Your machines" count={machines.length} lead="Make a machine a host, and a conversation you start on it in Sprout runs there, in the agent app it has, with your own sign-ins. The listener the Vantage plugin set up there holds its line while the machine is awake.">
+    <Sec id="machines" guide="connect-agents#your-machines" title="Your machines" count={machines.length} lead="Make a machine a host, and a conversation you start on it in Sprout runs there, in the agent app it has, with your own sign-ins. The listener the Vantage plugin set up there holds its line while the machine is awake.">
       {machines.length ? (
         <div className="st-tbl" style={THREE}>
           {machines.map((h) => (

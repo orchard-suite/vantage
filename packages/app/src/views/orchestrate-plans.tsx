@@ -124,7 +124,7 @@ function NowTab() {
       <div className="ph">
         <div className="r">
           <h2>{of === undefined ? `${count(at, 'builder')} ${at === 1 ? 'is' : 'are'} at work` : `${at} of ${of} builders ${at === 1 ? 'is' : 'are'} at work`}</h2>
-          <GuideMark at="plans#at-work-now" />
+          <GuideMark at="start-work#at-work-now" />
           <Limit />
         </div>
       </div>

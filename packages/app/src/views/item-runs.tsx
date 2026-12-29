@@ -249,7 +249,7 @@ export function Runs({ p }: { readonly p: RunsShown }) {
   return (
     <section className="item-runs" id="runs" aria-labelledby="w-runs">
       <h2 id="w-runs">
-        Agent work <GuideMark at="runs#what-it-did" />
+        Agent work <GuideMark at="give-an-agent-an-item#what-it-did" />
       </h2>
       {p.lane ? <RunLaneFit runs={p.lane.runs} from={p.lane.from} to={p.lane.to} /> : null}
       {newest ? <RoundView r={newest} working={works} /> : null}
@@ -280,7 +280,7 @@ export function Delegation({ d, me }: { readonly d: DelegationBox; readonly me?:
   return (
     <section className="cs-card item-deleg" aria-labelledby="w-deleg">
       <h2 id="w-deleg">
-        Handed to agents <GuideMark at="delegations#what-it-did" />
+        Handed to agents <GuideMark at="agents-alone#what-it-did" />
       </h2>
       <p>
         {me && d.by === me ? 'You' : <b>{d.by}</b>} handed it to <b>{d.agent}</b>.
