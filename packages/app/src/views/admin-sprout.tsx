@@ -187,6 +187,23 @@ function Use({ u }: { readonly u: Model['use'] }) {
           />
         </div>
       </div>
+      <div className="st-stack">
+        <h3 className="st-hsec">Asked for, and nothing here makes it</h3>
+        <GovTable
+          head={['What it would have been', 'Asked']}
+          none={`Nobody asked for a thing nothing here makes in ${u.month}.`}
+          rows={u.missing.map((g) => [
+            <span key="m">{g.makes}</span>,
+            <span key="t" className="spr-spent">
+              <span className="st-num">{g.times}</span>
+              <span className="st-meter" aria-hidden="true">
+                <i style={{ width: `${g.pct}%` }} />
+              </span>
+            </span>,
+          ])}
+        />
+        <p className="st-note">Each is counted by the kind of thing alone, never by who asked or their words.</p>
+      </div>
     </AdmSec>
   );
 }

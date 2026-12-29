@@ -51,6 +51,7 @@ import { QueuedRunsControl, type QueuedRunsControlHandle } from '../composer/que
 import { ChatEndLine } from './chat-end.tsx';
 import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
+import { MakersLine, makersOf } from './makers.tsx';
 import { heroOf, NewChatHeadline, type NewChatOffer } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
 import { useStanding } from '../timeline/use-asked.ts';
@@ -522,6 +523,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               hideEmpty={isNewChatState}
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={acts.act}
+              onOffer={acts.offer}
               onTune={acts.tune}
               onSecret={onSecret}
               onStop={acts.stop}
@@ -572,6 +574,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       sideChatDisabledReason={sideChat.disabledReason}
                     />
                   </div>
+                  {isNewChatState && talks && !offer && !today ? <MakersLine makers={makersOf(hostList, newAt)} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} /> : null}
                 </ComposerSurface.Shell>
               </div>
             </div>

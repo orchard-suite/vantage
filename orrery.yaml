@@ -857,6 +857,7 @@ features:
     - POST /api/sprout/conversations/:id/fork
     - GET /api/sprout/conversations/:id/history
     - GET /api/sprout/conversations/:id/news
+    - GET /api/sprout/conversations/:id/offer
     - GET /api/sprout/conversations/:id/pages/:call
     - GET /api/sprout/conversations/:id/questions
     - GET /api/sprout/conversations/:id/rows.xlsx

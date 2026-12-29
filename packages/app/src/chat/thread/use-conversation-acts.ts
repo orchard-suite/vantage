@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Effort, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { OfferFacts, OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
 import { whenText } from '../../../../hub/src/day.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { canResume, type Conversation } from '../state/conversation.ts';
@@ -16,6 +17,7 @@ interface ActsApi {
   send(id: string, what: Send): Promise<unknown>;
   secret(id: string, ask: string, value: string): Promise<unknown>;
   snooze(id: string, until: string): Promise<unknown>;
+  offerFacts(id: string): Promise<OfferFacts>;
 }
 
 /** What the new chat's first message starts its conversation with. */
@@ -55,6 +57,10 @@ export function useConversationActs(input: { readonly shown: string | null; read
 
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
   const act = useStableCallback((id: string, go: boolean): Promise<unknown> => on((c) => api.send(c, { type: 'act', act: id, send: go })));
+  // Start or Not now on a card that offers work, and what would hold a start now.
+  const answerOffer = useStableCallback((id: string, start: OfferPress | null): Promise<unknown> => on((c) => api.send(c, { type: 'offer', offer: id, start })));
+  const offerFacts = useStableCallback(() => on((c) => api.offerFacts(c)));
+  const offer = useMemo(() => ({ answer: answerOffer, facts: offerFacts }), [answerOffer, offerFacts]);
   // Another voice for a held draft, and a card of theirs put back: the row that asked shows a refusal.
   const voice = useStableCallback((id: string, to: string): Promise<unknown> => on((c) => api.send(c, { type: 'voice', act: id, to })));
   const undo = useStableCallback((version: number): Promise<unknown> => on((c) => api.send(c, { type: 'tuned.undo', version })));
@@ -91,5 +97,5 @@ export function useConversationActs(input: { readonly shown: string | null; read
     }, 'Could not snooze the conversation');
   });
 
-  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut, snooze };
+  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, offer, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut, snooze };
 }

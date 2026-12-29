@@ -13,6 +13,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { SECRET_NAME } from '../secrets.ts';
+import { registerOfferTools, type WorkDoor } from './offer-tools.ts';
 import { registerShowTools } from './show.ts';
 
 /** The server Claude Code knows Sprout's own tools by. */
@@ -25,10 +26,11 @@ const SECRET_INPUT = {
   reason: z.string().min(1).max(600).describe('Why it is needed and where it goes, in a sentence or two'),
 };
 
-/** Sprout's own tools: what it shows the person, and for a Platform admin the secret ask, whose call returns only once the person saved the value. */
-export function sproutServer(admin: boolean): McpServer {
+/** Sprout's own tools: what it shows the person, the work it hands to an agent of its own (offer-tools.ts), and for a Platform admin the secret ask, whose call returns only once the person saved the value. */
+export function sproutServer(admin: boolean, work: WorkDoor): McpServer {
   const server = new McpServer({ name: SPROUT_SERVER, version: '1.0.0' });
   registerShowTools(server);
+  registerOfferTools(server, work);
   if (!admin) return server;
   server.registerTool(
     SECRET_TOOL,

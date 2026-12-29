@@ -108,6 +108,8 @@ Everyone in that space has the skill from their next conversation. Nobody outsid
 
 **Use** counts the turns and the cost for each person, space, and model. You see numbers only. You never see what anybody wrote.
 
+**Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. It keeps the kind of thing and nothing else: never who asked, or their words. When one is asked for often, look for an agent that makes it.
+
 **Money** shows all AI in the organization, also the agents on people's own computers.
 
 ![What was used this month](pictures/money-used.webp)
