@@ -7,6 +7,7 @@
 | **Tiles** | One for each epic, inside its program. Press one to see what is in it. |
 | **Lines** | Point at a tile. Red lines come from what it waits on. Blue lines go to what it frees. On a phone, press the tile. |
 | **Holds up** | How many other tiles wait on this one. |
+| **Bar at the bottom** | The full width is all the open work in the tile. Green is the part being built now. Blue is the part in a plan that nobody is building yet. No color is the rest. |
 | **Color by** | What the color means: State, Sitting, Blocked, Friction, or Done by. |
 | **Sitting** | How long since anything in it shipped. |
 | **Blocked** | How much of it waits on other work. |
