@@ -1,5 +1,5 @@
 /**
- * The notes under a journal day (JNL-5004): one fact each, with the subject
+ * The notes under a journal day (JNL-5005): one fact each, with the subject
  * it belongs to and who did it. The journal job keeps them as it reads each
  * turn, then writes the day's story from them, so the page is composed
  * whole each time and never patched. A turn sent again replaces the notes it

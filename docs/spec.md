@@ -2358,7 +2358,7 @@ export interface IndexTarget {
   the day, and the journal job's own runs show none, since they are the
   journal. An admin viewing as the person sees each delivery where the
   person would, but never what one kept in their restricted area. A day
-  has notes under it (`journal_notes`, JNL-5004): one fact each, with its
+  has notes under it (`journal_notes`, JNL-5005): one fact each, with its
   subject, who did it (`me`, `agent`, or `other`), and the turn it came
   from. The journal job keeps them through `POST /journal/notes` and
   writes the day's story from them; a turn that names notes again loses
@@ -2371,7 +2371,9 @@ export interface IndexTarget {
   the hub opened is named as the hub's. A turn whose agent still has work
   of its own running is `open`: it comes again, and alone it fires the job
   only at the most a turn waits. A turn sent `again` is taken even when it
-  was settled (`POST /journal/turns/again` for a person's Sprout chats). No
+  was settled (`POST /journal/turns/again` for a person's Sprout chats),
+  fires nothing, and waits for a read that names its `day`, which a run by
+  hand asked to write that day again makes. No
   document takes the slug `journal`. Follow-ups and a
   person's own decisions are items and records, not pages (VAN-3116).
   The journal's companion pages are each a document of its own (VAN-3110): a page's contract

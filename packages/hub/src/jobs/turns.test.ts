@@ -110,7 +110,13 @@ describe('journal turns', () => {
     await t.ctx.db.query('update journal_turns set words = null');
     const whole = turn('2026-12-09T16:20:00.000Z', 'Run the evals', started, ['All 12 pass.']);
     expect((await send(whole)).body).toMatchObject({ kept: false });
-    expect((await send({ ...whole, again: true })).body).toMatchObject({ id: first.id, kept: true });
+    expect((await send({ ...whole, again: true })).body).toMatchObject({ id: first.id, kept: true, jobs: 0 });
+    // It waits for the run that names its day, so the turns of the day at hand never wait behind it.
+    const waits = async (q = '') => ((await t.json(`/api/v1/journal/turns${q}`, { headers: bob.headers })).body as { turns: { id: string; day: string }[] }).turns;
+    expect(await waits()).toEqual([]);
+    const [day] = (await waits('?day=2026-12-09')).map((x) => x.day);
+    expect(day).toBe('2026-12-09');
+    expect(await waits('?day=2026-12-10')).toEqual([]);
   });
 
   test('a turn whose agent still works in the background never fires the job on its own quiet, only at the most', async () => {

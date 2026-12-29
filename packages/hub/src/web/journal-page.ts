@@ -143,7 +143,7 @@ export interface JournalModel {
   readonly versions: readonly JournalLine[];
   /** What the reader's jobs delivered on the day, oldest first, each placed among its subjects (VAN-5071); shown, never written into the day. */
   readonly delivered: readonly JournalDelivery[];
-  /** The notes under the day (JNL-5004): how many it has, and, for a reader who shows them, each subject's, placed by its heading. */
+  /** The notes under the day (JNL-5005): how many it has, and, for a reader who shows them, each subject's, placed by its heading. */
   readonly notes: { readonly count: number; readonly shown: readonly JournalNotes[] };
   readonly body:
     | { readonly kind: 'compare'; readonly at: JournalLine; readonly diff: string }

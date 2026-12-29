@@ -1,4 +1,4 @@
--- The notes under a journal day (JNL-5004): each fact the journal job took
+-- The notes under a journal day (JNL-5005): each fact the journal job took
 -- from a turn, with the subject it belongs to and who did it. The day's page
 -- is the story, written from them; the notes are kept beside it for agents and
 -- for a day that is written again. A turn sent again replaces its own notes.

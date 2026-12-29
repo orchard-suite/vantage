@@ -40,33 +40,34 @@ export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const t = await body(c, TurnInSchema);
     const id = await receiveTurn(ctx.db, p.orgId, p.userId, ws.id, t);
     if (id) ctx.metrics.journalTurns.add(1, { source: t.source, outcome: 'received' });
-    const jobs = id ? await turnsSaved(ctx, p.orgId, p.userId) : 0;
+    const jobs = id && !t.again ? await turnsSaved(ctx, p.orgId, p.userId) : 0;
     ctx.log.info('journal.turn.received', { source: t.source, kept: !!id, jobs, open: t.open === true, chars: t.prompt.length + t.messages.reduce((n, m) => n + (typeof m === 'string' ? m : m.person).length, 0) });
     return c.json({ id: id ?? null, kept: !!id, jobs });
   });
 
-  reg.add({ method: 'get', path: '/journal/turns', summary: "Your finished turns waiting for your journal, oldest first, each with the day it ended in your time zone; a chat's turn ends with the files it made or changed, as links. A turn whose run read or wrote a restricted area is left out and counted under marked, by area: read those with area, which marks your run so it writes their words only into that area and your own restricted area (VAN-2025)", tag: 'journal', query: ['limit', 'area'], auth: 'viewer', responses: { '200': '{ turns: [{ id, source, conversation, machine, startedAt, endedAt, day, open, words }], more, marked: [{ area, waiting, read }], writeTo }' } });
+  reg.add({ method: 'get', path: '/journal/turns', summary: "Your finished turns waiting for your journal, oldest first, each with the day it ended in your time zone; a chat's turn ends with the files it made or changed, as links. A turn whose run read or wrote a restricted area is left out and counted under marked, by area: read those with area, which marks your run so it writes their words only into that area and your own restricted area (VAN-2025). With day, only the turns that ended on it, those sent again too, which no other read hands out", tag: 'journal', query: ['limit', 'area', 'day'], auth: 'viewer', responses: { '200': '{ turns: [{ id, source, conversation, machine, startedAt, endedAt, day, open, words }], more, marked: [{ area, waiting, read }], writeTo }' } });
   app.get('/journal/turns', async (c) => {
     const p = principal(c);
     await journalWorkspace(ctx, p, '~', 'viewer');
     const limit = Math.min(50, Math.max(1, Number(c.req.query('limit') ?? 50) || 50));
     const zone = await zoneOf(ctx.db, p.userId);
     const named = c.req.query('area')?.trim();
+    const day = c.req.query('day')?.trim();
     // Naming the area is a read of it: the one check marks the run (VAN-2025).
     const area = named ? await requireWorkspace(ctx.db, p, named, 'viewer') : undefined;
     if (area && !protects(area)) throw badRequest(`${area.slug} is not a restricted area; leave out area for your open turns`);
-    const { turns, more, marked } = await waitingTurns(ctx.db, p.orgId, p.userId, limit, area?.id);
+    const { turns, more, marked } = await waitingTurns(ctx.db, p.orgId, p.userId, limit, area?.id, day ? { day: requireDay(day), zone } : undefined);
     const files = await filesOfTurns(ctx, p.userId, turns);
     const own = area ? await areaOf(ctx.db, p.orgId, p.userId) : undefined;
     return c.json({
       turns: turns.map((t) => ({ ...t, ...(files.has(t.id) ? { words: `${t.words}\n\n${files.get(t.id)!}` } : {}), startedAt: t.startedAt.toISOString(), endedAt: t.endedAt.toISOString(), day: clockIn(zone, t.endedAt).day })),
       more,
-      marked: marked.map((m) => ({ ...m, read: `GET /api/v1/journal/turns?area=${encodeURIComponent(m.area)}` })),
+      marked: marked.map((m) => ({ ...m, read: `GET /api/v1/journal/turns?area=${encodeURIComponent(m.area)}${day ? `&day=${day}` : ''}` })),
       ...(area ? { writeTo: own && !own.disabled_at ? `${own.slug}/journal` : null } : {}),
     });
   });
 
-  reg.add({ method: 'post', path: '/journal/turns/again', summary: "Send your Sprout chats' turns of some days to your journal job again, so those days are written from the words themselves: from and to are days, both kept, at most 31 apart. A laptop sends its own again with journal resend", tag: 'journal', body: { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }, auth: 'author', responses: { '200': '{ sent, jobs }' } });
+  reg.add({ method: 'post', path: '/journal/turns/again', summary: "Send your Sprout chats' turns of some days to your journal job again, so those days can be written again from the words themselves: from and to are days, both kept, at most 31 apart. They wait for a run by hand of the job whose ask names the day. A laptop sends its own again with journal resend", tag: 'journal', body: { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }, auth: 'author', responses: { '200': '{ sent }' } });
   app.post('/journal/turns/again', async (c) => {
     const p = principal(c);
     await journalWorkspace(ctx, p, '~', 'author');
@@ -79,7 +80,7 @@ export function journalTurnRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
       return day >= from && day <= to;
     });
     ctx.log.info('journal.turns.again', { from, to, sent });
-    return c.json({ sent, jobs: sent ? await turnsSaved(ctx, p.orgId, p.userId) : 0 });
+    return c.json({ sent });
   });
 
   reg.add({ method: 'get', path: '/journal/notes', summary: "A day's notes, the facts its story is written from, each with its subject and who did it; and byHand, what a person changed on the page themselves, which the story keeps", tag: 'journal', query: ['day', 'journal'], auth: 'viewer', responses: { '200': '{ day, notes: [{ id, subject, who, text, turn, at }], byHand: [{ at, added, removed }] }' } });

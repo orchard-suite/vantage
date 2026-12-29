@@ -2,7 +2,7 @@
 
 The journal job is a personal job (guide#jobs) that keeps one person's
 journal (guide#journal) from the turns they finished with their agents.
-A day has two layers (JNL-5004). The page is a story the person reads
+A day has two layers (JNL-5005). The page is a story the person reads
 like a diary. The notes under it hold the small facts, for agents and for
 you. The person sees the notes only when they turn them on.
 
@@ -131,14 +131,24 @@ And its story:
 
 **A run by hand.** A run whose trigger is `hand` does what its `ask`
 says, and nothing else: it settles no turns the ask does not name. An ask
-that names days to write again does each day like this. Read the page,
-its notes, and `byHand`. Take each fact on the page that no note holds
-into notes, with who did it as far as the page shows; where the page says
-"I" for what only an agent could have done, the note says `agent`. Then
-write every subject fresh as a story from its notes, by the rules above,
-with the message `journal: <what the ask fixed>`. No fact, link, or
-number is lost from the day: each is in the story or its notes. End with
-a summary: each day written again, and each left with why.
+that names a day to write again goes like this:
+
+1. Read the page, its notes, and `byHand`. When the day has no notes,
+   take every fact on the page into notes, with who did it as far as the
+   page shows. Where the page says "I" for what only an agent could have
+   done, the note says `agent`.
+2. Read the turns sent again for that day, `GET
+   /api/v1/journal/turns?day=<day>&limit=20`. Keep each turn's facts as
+   notes. A fact the page held already is noted once: keep the turn's
+   telling, since it says who did it. Settle those turns, and read again
+   until `more` is 0. There may be none; then the page is all there is.
+3. Put the day in order: one subject for each story, however many turns
+   and headings it was spread over. Then write the whole page fresh from
+   the notes, by the rules above, with the message `journal: written
+   again as a story`. Move the notes to the new headings with `rename`.
+4. Check it: each fact, link, and number of the old page is in the story
+   or in its notes. End with a summary: the day, its subjects, and
+   anything left with why.
 
 How it is going: `GET /api/v1/journal/turns/counts?since=<ISO time>`
 counts the turns received, waiting, written, and passed by source, and
