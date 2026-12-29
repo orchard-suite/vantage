@@ -153,6 +153,8 @@ To put away everything that is done in a space, point at the name of the space a
 
 Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back.
 
+A builder's conversation puts itself away. It goes when the item is done, when it has to wait, and when it asks you something, since the question is in your [Inbox](view:inbox). It comes back by itself when the builder goes on. One that failed stays in the list, so you see it.
+
 Drag a space by its name to move it up or down. Drag the edge of the list to make it wider, and press the edge twice to set it back.
 
 ## Conversations about an item {#about-an-item}

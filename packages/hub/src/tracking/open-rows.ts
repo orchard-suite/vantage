@@ -4,6 +4,7 @@
  * map and its List draw (web/orchestrate-work.ts). Read once a request, so
  * a page that draws both pays for it once (VAN-3123).
  */
+import { inHand } from '../sprout/chat-step.ts';
 import { ASIDE } from './zoom-read.ts';
 import { OFF_THE_LIST } from '../web/off-the-list.ts';
 import type { StateClass } from '@vantage/model';
@@ -227,7 +228,7 @@ export async function partRows(ctx: AppContext, p: Principal, spaces: readonly s
                          union select l.target from item_links l where l.rel = 'waits-on' and l.item_id in (select id from under))
             and i.id not in (select id from under) and ${open}),
        ${itsSql(
-         `${WORK}, i.id not in (select id from under) as outside, (i.go is not null or exists (select 1 from sprout_conversations c where c.item_id = i.id and c.works = 'start' and c.settled_at is null)) as pressed,
+         `${WORK}, i.id not in (select id from under) as outside, (i.go is not null or exists (select 1 from sprout_conversations c where c.item_id = i.id and c.works = 'start' and ${inHand()})) as pressed,
           i.labels ->> 'priority' as priority, ${readinessJoined('hf')} as ready, case when ${DATE_WAIT} then i.labels ->> 'start' end as starts, coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]) as builds, ${goStands('i')} as stands`,
          FACTS,
          'i.id in (select id from under union all select a.id from across a where not exists (' + under('a.id') + '))',

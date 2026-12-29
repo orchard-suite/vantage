@@ -288,8 +288,8 @@ export type Send =
 /** Days a conversation nobody touched stays in its person's list before the hub settles it (VAN-5087). */
 export const SETTLE_AFTER_DAYS = 3;
 
-/** Why the hub settled a conversation by itself: nobody touched it for days, its item's work finished, or it was its person's for a day that ended. */
-export type SettledWhy = 'quiet' | 'finished' | 'day';
+/** Why the hub settled a conversation by itself: nobody touched it for days, its item's work finished, it was its person's for a day that ended, or it builds an item that cannot go on now. */
+export type SettledWhy = 'quiet' | 'finished' | 'day' | 'paused';
 
 export interface ConversationSummary {
   readonly id: string;

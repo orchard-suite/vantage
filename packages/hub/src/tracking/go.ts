@@ -14,6 +14,7 @@
  * without it.
  */
 import { hostedConversation, type Principal } from '../auth/principal.ts';
+import { inHand } from '../sprout/chat-step.ts';
 import type { NewsLine } from './wake-words.ts';
 
 /** Whose move an open item with a go is, as its check keeps it: a run's, the person's machine's, the person's, the hub's while only proof moves it, or a fuse's or a yes's while one holds it (VAN-3200, starters.ts). */
@@ -182,7 +183,7 @@ export const NUDGE_MINUTES = 10;
  * is live: a turn runs there or waits on its person, or a message waits to
  * begin one, on a machine that sleeps too. One that rests is not.
  */
-export const START_LIVE = `exists (select 1 from sprout_conversations lc where lc.org_id = i.org_id and lc.item_id = i.id and lc.works = 'start' and lc.settled_at is null
+export const START_LIVE = `exists (select 1 from sprout_conversations lc where lc.org_id = i.org_id and lc.item_id = i.id and lc.works = 'start' and ${inHand('lc')}
   and (lc.state in ('working', 'waiting') or exists (select 1 from sprout_queue lq where lq.conversation_id = lc.id and lq.state in ('queued', 'taken'))))`;
 
 /**

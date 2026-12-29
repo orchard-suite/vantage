@@ -7,7 +7,8 @@
  * read, never stored, so nothing here goes stale: a step conversation is
  * on the item while it is not settled or deleted and the item stands in the
  * step it was opened on, sent back to it or not; a Start run is on it, between its
- * turns too, until its item closes, its person settles it, or it fails;
+ * turns too, and while the hub shelves it because its item cannot go on,
+ * until its item closes, its person settles it, or it fails;
  * any conversation is on it while its claim holds. A Start run between
  * turns is still the item's one run, and it rests: `state` and `ended` say
  * so, so no surface says it works while nothing does.
@@ -19,7 +20,7 @@ import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { HOSTED_RUN } from '../auth/principal.ts';
 import { RUN_GONE_SQL } from '../tracking/wake-shape.ts';
-import { CLAIMS, STEP_OPEN } from './chat-step.ts';
+import { CLAIMS, inHand, STEP_OPEN } from './chat-step.ts';
 
 /** How a conversation works its item: on a step's button, or to done, from Start or by its claim. */
 export type OnWorks = 'step' | 'start';
@@ -64,7 +65,7 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
          select c.id, c.item_id, c.works from sprout_conversations c join item_rows i on i.id = c.item_id
           where c.org_id = $1 and c.item_id = any($2::text[])
             and ((c.settled_at is null and ${STEP_OPEN})
-              or (c.works = 'start' and c.settled_at is null and c.state <> 'failed' and i.class in ('not-started', 'in-progress')))
+              or (c.works = 'start' and ${inHand()} and c.state <> 'failed' and i.class in ('not-started', 'in-progress')))
          union
          -- The claim names its conversation: Sprout's run is hubSession(sprout, conversation).
          select substr(i.claim_run, $4::int), i.id, 'start' from item_rows i left join runs r on r.org_id = i.org_id and r.id = i.claim_run
@@ -110,7 +111,7 @@ export async function runOf(db: Db, o: { readonly orgId: string; readonly userId
   // One whose turn was cut off after it worked knows what it did: it goes on in its own conversation. One that failed before it did a thing is no run, and the start opens a new one.
   const cut = await maybe<{ id: string; created_at: Date }>(
     db,
-    `select c.id, c.created_at from sprout_conversations c where c.org_id = $1 and c.item_id = $2 and c.user_id = $3 and c.works = 'start' and c.settled_at is null and c.state = 'failed'
+    `select c.id, c.created_at from sprout_conversations c where c.org_id = $1 and c.item_id = $2 and c.user_id = $3 and c.works = 'start' and ${inHand()} and c.state = 'failed'
         and exists (select 1 from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'tool.started') order by c.created_at desc limit 1`,
     [o.orgId, itemId, o.userId],
   );

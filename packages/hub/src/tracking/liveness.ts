@@ -10,6 +10,7 @@
  * out again in the same transaction, so an item nobody is on goes back to
  * where its work starts (VAN-3136).
  */
+import { inHand } from '../sprout/chat-step.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
@@ -193,7 +194,7 @@ export async function claimStarted(ctx: AppContext, home: string, session: strin
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
        join items i on i.id = c.item_id
        join runs r on r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session
-      where h.session = $2 and h.turn is not null and not ${WAITS} and ${servedBy('c.org_id', '$1')} and c.works = 'start' and c.item_id is not null and c.settled_at is null and c.state <> 'failed' and not ${RUN_GONE_SQL}
+      where h.session = $2 and h.turn is not null and not ${WAITS} and ${servedBy('c.org_id', '$1')} and c.works = 'start' and c.item_id is not null and ${inHand()} and c.state <> 'failed' and not ${RUN_GONE_SQL}
       order by r.started_at desc limit 1`,
     [home, session],
   );
