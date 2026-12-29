@@ -10,6 +10,7 @@
 import type { Form } from '../cards/fields.ts';
 import type { Records } from '../sprout/records.ts';
 import type { SproutAdminData, UseLine } from './admin-sprout-data.ts';
+import { ACTED_DAYS } from '../sprout/old-items.ts';
 import { usd } from '../revise/prices.ts';
 import { addMonths, monthKey, parseMonth } from '../day.ts';
 import { plural } from './library.ts';
@@ -101,6 +102,11 @@ export interface StackLayer {
   readonly href?: string;
 }
 
+/** The daily chief of staff, or every other chat, as a row: its use, and its people. */
+export interface ChatUseRow extends SproutUseRow {
+  readonly people: string;
+}
+
 export interface AdminSproutModel {
   readonly tab: SproutTab;
   readonly tabs: readonly { readonly id: SproutTab; readonly label: string; readonly href: string; readonly current: boolean }[];
@@ -139,6 +145,9 @@ export interface AdminSproutModel {
     readonly byPerson: readonly SproutUseRow[];
     readonly byWorkspace: readonly SproutUseRow[];
     readonly byModel: readonly SproutUseRow[];
+    readonly byChat: readonly ChatUseRow[];
+    /** What came of the old items the daily chief brought up. */
+    readonly reminders: string;
     readonly bySkill: readonly { readonly name: string; readonly uses: string; readonly pct: number }[];
     /** What people asked for that nothing here makes, by the kind of thing. */
     readonly missing: readonly { readonly makes: string; readonly times: string; readonly pct: number }[];
@@ -320,6 +329,8 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
       byPerson: rows(d.byPerson, total),
       byWorkspace: rows(d.byWorkspace, total),
       byModel: rows(d.byModel, total),
+      byChat: rows(d.byChat, total).map((r, i) => ({ ...r, people: plural(d.byChat[i]!.people, 'person', 'people') })),
+      reminders: d.reminders.mentioned ? `The daily chief brought up ${plural(d.reminders.mentioned, 'old item')} in ${monthName(d.month)}, and people acted on ${d.reminders.acted} within ${plural(ACTED_DAYS, 'day')}.` : `The daily chief brought up no old item in ${monthName(d.month)}.`,
       bySkill: d.bySkill.map((s) => ({ name: s.name, uses: plural(s.uses, 'use'), pct: pct(s.uses, skillMax) })),
       missing: d.missing.map((g) => ({ makes: g.makes, times: plural(g.times, 'time'), pct: pct(g.times, Math.max(1, ...d.missing.map((x) => x.times))) })),
       none: `Sprout did no work in ${monthName(d.month)}.`,

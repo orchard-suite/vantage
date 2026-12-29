@@ -179,6 +179,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-mi .r{color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .st-mi>svg{color:var(--muted)}
 .st-hsec{font-size:var(--fs-s);font-weight:var(--w-medium);color:var(--muted);display:flex;align-items:center;gap:8px;margin:4px 0 -14px}
+.st-stack>.st-hsec{margin:0}
 .st-hsec .n{color:var(--faint);font-weight:400}
 .st-hsec .sp{flex:1}
 .st-health{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);font-size:var(--fs-m)}

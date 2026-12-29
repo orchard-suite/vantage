@@ -110,6 +110,15 @@ function Bars({ bars, label }: { readonly bars: readonly SproutBar[]; readonly l
   );
 }
 
+const Spent = ({ row }: { readonly row: Pick<SproutUseRow, 'usd' | 'pct'> }) => (
+  <span className="spr-spent">
+    <span className="st-num">{row.usd}</span>
+    <span className="st-meter" aria-hidden="true">
+      <i style={{ width: `${row.pct}%` }} />
+    </span>
+  </span>
+);
+
 function UseTable({ title, head, rows, none }: { readonly title: string; readonly head: string; readonly rows: readonly SproutUseRow[]; readonly none: string }) {
   return (
     <div className="st-stack">
@@ -121,12 +130,7 @@ function UseTable({ title, head, rows, none }: { readonly title: string; readonl
           <b key="n">{r.name}</b>,
           r.turns,
           r.tokens,
-          <span key="s" className="spr-spent">
-            <span className="st-num">{r.usd}</span>
-            <span className="st-meter" aria-hidden="true">
-              <i style={{ width: `${r.pct}%` }} />
-            </span>
-          </span>,
+          <Spent key="s" row={r} />,
         ])}
       />
     </div>
@@ -163,6 +167,15 @@ function Use({ u }: { readonly u: Model['use'] }) {
           </h3>
           {u.months.length ? <Bars bars={u.months} label="Dollars per month" /> : <p className="st-note">{u.none}</p>}
         </div>
+      </div>
+      <div className="st-stack">
+        <h3 className="st-hsec">The daily chief of staff, beside every other chat</h3>
+        <GovTable
+          head={['Chat', 'People', 'Turns', 'Tokens', 'Spent']}
+          none={u.none}
+          rows={u.byChat.map((r) => [<b key="n">{r.name}</b>, r.people, r.turns, r.tokens, <Spent key="s" row={r} />])}
+        />
+        <p className="st-note">{u.reminders}</p>
       </div>
       <div className="st-cols">
         <UseTable title="By person" head="Person" rows={u.byPerson} none={u.none} />

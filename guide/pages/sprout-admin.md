@@ -125,6 +125,8 @@ Everyone in that space has the skill from their next conversation. Nobody outsid
 
 **Use** counts the turns and the cost for each person, space, and model. You see numbers only. You never see what anybody wrote.
 
+The second table shows the daily [chief of staff](view:chief-of-staff) beside every other chat. Under it is how many old items it brought back up, and how many of those people then acted on.
+
 **Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. It keeps the kind of thing and nothing else: never who asked, or their words. When one is asked for often, look for an agent that makes it.
 
 **Money** shows all AI in the organization, also the agents on people's own computers.

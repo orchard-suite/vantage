@@ -55,6 +55,18 @@ describe("Sprout's admin page", () => {
     expect(await settings()).toContain('org_monthly_usd: 500');
   });
 
+  test("a chief of staff's turns are told apart from every other chat's, in the page and the export, though the chat is deleted", async () => {
+    const t = await hub();
+    const { admin, owner } = t.made;
+    const chief = (await createConversation(t.ctx.db, owner, 'claude-test', SHARED_HOST)).id;
+    await t.ctx.db.query('update sprout_conversation_rows set day = current_date where id = $1', [chief]);
+    await recordTurn(t.ctx.db, { ...owner, conversationId: chief, model: 'claude-test', outcome: 'done', tokens: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.08 });
+    await deleteConversations(t.ctx.db, owner, [chief]);
+    const { use } = (await pageModel(t, '/admin/sprout', admin, 'admin-sprout')).view;
+    expect(use.byChat).toMatchObject([{ key: 'chief', turns: '1 turn' }, { key: 'other', turns: '3 turns' }]);
+    expect(await (await t.app.request('/api/v1/admin/sprout-use.csv', { headers: admin })).text()).toMatch(/chief/);
+  });
+
   test('reads no conversation: the numbers outlive the conversations they came from', async () => {
     const t = await hub();
     const { admin, owner, conversation } = t.made;
