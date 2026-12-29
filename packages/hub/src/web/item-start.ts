@@ -163,10 +163,10 @@ async function stepOf(ctx: AppContext, p: Principal, s: Exclude<PersonStep, { ki
     }
     case 'question': {
       // The item's own question leads its card already (VAN-3147).
-      if (s.id === f.item.id) return { id: `q:${s.id}`, ...about, html: 'Answer its question, on this card.', dot: 'ask', wait: true };
+      if (s.id === f.item.id) return { id: `q:${s.id}`, ...about, html: s.step ? 'Do its step, on this card.' : 'Answer its question, on this card.', dot: 'ask', wait: true };
       const it = at(s.id);
       const mine = it ? await questionCard(ctx, p, it) : undefined;
-      return { id: `q:${s.id}`, ...about, html: mine ? `Answer the question on ${link(s.id)}` : `${link(s.id)} waits on an answer to its question`, dot: mine ? 'ask' : 'wait', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: mine ? `Answer on ${it.key}` : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? { card: mine, ...YOURS } : {}) };
+      return { id: `q:${s.id}`, ...about, html: mine ? `${s.step ? 'Do the step' : 'Answer the question'} on ${link(s.id)}` : `${link(s.id)} waits ${s.step ? 'for a person to do its step' : 'on an answer to its question'}`, dot: mine ? 'ask' : 'wait', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: mine ? (s.step ? 'Open step' : `Answer on ${it.key}`) : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? { card: mine, ...YOURS } : {}) };
     }
     case 'gate': {
       const it = at(s.id);

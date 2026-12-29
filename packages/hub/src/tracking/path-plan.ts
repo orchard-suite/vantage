@@ -34,6 +34,8 @@ export interface PathItem {
   /** Who owns it: the one who starts it where nothing else does. */
   readonly owner?: { readonly kind: 'user' | 'team'; readonly id: string };
   readonly asked: boolean;
+  /** What it asks is a step someone does, never an answer. */
+  readonly step?: boolean;
   /** It stands in a state whose way out is an approval, a check, or a review by someone else (VAN-3152). */
   readonly gate: boolean;
   /** The day it starts, when that is still to come. */
@@ -94,7 +96,7 @@ export interface PathLane {
 /** A step only a person takes, before the lanes it holds can move. */
 export type PersonStep =
   | { readonly kind: 'handout'; readonly line: PathLine }
-  | { readonly kind: 'question'; readonly id: string }
+  | { readonly kind: 'question'; readonly id: string; /** It is a step someone does. */ readonly step?: true }
   | { readonly kind: 'record'; readonly name: string; readonly for: string; readonly held?: true }
   | { readonly kind: 'held'; readonly id: string; readonly by: string }
   | { readonly kind: 'day'; readonly id: string; readonly day: string }
@@ -153,7 +155,7 @@ export function neededOf(target: string, items: ReadonlyMap<string, PathItem>, b
 export function skipWhy(it: PathItem): string | undefined {
   if (it.holder) return `held by ${it.holder}`;
   if (it.waits.length) return 'waits on another item, a record, or a ticket';
-  if (it.asked) return 'waits on the answer to its question';
+  if (it.asked) return it.step ? 'waits for a person to do its step' : 'waits on the answer to its question';
   if (it.day) return `starts ${it.day}`;
   return undefined;
 }
@@ -195,7 +197,7 @@ export function pathOf(input: PathInput): Path {
     for (const w of it.waits) if (w.kind === 'item') resolve(w.id, 'wait', id);
     // What only delays the item is no step of the reader's.
     if (!need.has(id)) return;
-    if (it.asked) say({ kind: 'question', id }, `q:${id}`);
+    if (it.asked) say({ kind: 'question', id, ...(it.step ? { step: true as const } : {}) }, `q:${id}`);
     if (it.holder && !it.started) say({ kind: 'held', id, by: it.holder }, `h:${id}`);
     if (it.day) say({ kind: 'day', id, day: it.day }, `d:${id}`);
     if (it.gate) say({ kind: 'gate', id }, `g:${id}`);

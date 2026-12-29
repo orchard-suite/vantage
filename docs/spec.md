@@ -2747,6 +2747,15 @@ export interface IndexTarget {
   day's ("Chief of staff, Wednesday, December 9"); the list holds today's
   above every section, an earlier day's among the rest, marked, and search
   finds it. One-off conversations stay, and any of them opens in the dock.
+  A person's chats message each other (VAN-5100): `chats` lists the open
+  ones and `chats/<id>` holds what was said in one, and a write there
+  sends that chat a message, into its turn under way or in a new one. The
+  day's conversation messages any of them and any of them messages it;
+  two others do only inside one space. Where a message links to what the
+  person said (`chats/this#you`), the hub copies their words under it, and
+  nothing else in it counts as theirs. Six messages with nothing from the
+  person between them stop the exchange, and the day's conversation hears
+  of it. Each shows as one line in both chats.
   A conversation is compacted at 333,000 tokens, and one quiet for eleven
   twelfths of its cache's life, whose last turn read 50,000 tokens or
   more, is sent `/compact` by the hub then, so the next message reads it

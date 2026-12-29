@@ -7,14 +7,16 @@
  * after it, the line that it was asked once the person talked past it, and
  * the line that it was answered. One on an item the person snoozed is a line
  * that says when it comes back, wherever it stood. A wake with nothing new is one quiet line.
+ * A message from another of the person's chats is a line in any conversation; one that
+ * reached a turn under way stands where it came, and the turn goes on around it.
  *
  * In any other conversation an answer keeps the cards of what it names
  * that waits on the person, under the newest answer that names it.
  */
 import { backText } from '../../../../hub/src/day.ts';
 import { isMove, moveId } from '../../../../hub/src/sprout/asked-shape.ts';
-import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
-import type { NewsLine } from '../../../../hub/src/tracking/wake-words.ts';
+import { SPROUT_PAGE, type AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
+import { isChatNews, type NewsLine } from '../../../../hub/src/tracking/wake-words.ts';
 import type { Conversation, Turn } from '../state/conversation.ts';
 import { pathOf, type AsksRow, type ReadRow } from './made.ts';
 import type { TimelineRow, TimelineRowOf } from './rows.ts';
@@ -26,7 +28,7 @@ export interface Asked {
   readonly current: boolean;
 }
 
-export type UpdateTone = 'ok' | 'bad' | 'ask' | 'was' | 'later';
+export type UpdateTone = 'ok' | 'bad' | 'ask' | 'was' | 'later' | 'chat';
 
 /** One thing that happened, in one line. */
 export interface UpdateRow {
@@ -38,6 +40,8 @@ export interface UpdateRow {
   readonly word: string;
   readonly title: string;
   readonly says?: string;
+  /** The page of the chat a message came from. */
+  readonly href?: string;
   /** The question on this line that still waits on the person. */
   readonly waits?: string;
   /** The item the reader snoozed, which this line brings back. */
@@ -86,8 +90,8 @@ export interface HubMark {
 
 export type MarkedRow = TimelineRow | HubMark;
 
-/** Whether the hub wakes this conversation with news: it is somebody's chief of staff. */
-export const isWoken = (conversation: Conversation | undefined): boolean => conversation?.entries.some((e) => e.kind === 'message' && e.news !== undefined) ?? false;
+/** Whether the hub wakes this conversation with news: it is somebody's chief of staff. A message from another chat reaches any. */
+export const isWoken = (conversation: Conversation | undefined): boolean => conversation?.entries.some((e) => e.kind === 'message' && e.news !== undefined && !isChatNews(e.news)) ?? false;
 
 /** How long, as a line says it: 3.4 s. */
 const took = (ms: number): string => formatDuration(ms).replace(/^([\d.]+)(m?s)$/, '$1 $2');
@@ -124,6 +128,8 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
     if (e.news) wakes.set(e.id, conversation.turns.filter((t) => t.seq > e.seq && t.seq < (messages[i + 1]?.seq ?? Infinity)));
   });
   const woken = new Set([...wakes.values()].flatMap((turns) => turns.map((t) => t.id)));
+  /** The place a question is drawn at: the first that asked it in a chief of staff's conversation, else the newest. */
+  const homeOf = (q: AskedQuestion): string | undefined => (chief ? q.places[0] : q.places.at(-1));
   const card = (place: string, questions: readonly AskedQuestion[]): AsksRow => ({ kind: 'turn-asks', id: `turn-asks:${place}`, questions });
 
   const lineOf = (id: string, at: string, q: AskedQuestion): UpdateRow => {
@@ -141,7 +147,7 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
     past: chief ? list.filter((q) => asksNow(q) && q.card && isPast(q)) : [],
     under: (turn) => {
       if (woken.has(turn)) return [];
-      const here = list.filter((q) => (chief ? q.places[0] : q.places.at(-1)) === turn);
+      const here = list.filter((q) => homeOf(q) === turn);
       const at = conversation.turns.find((t) => t.id === turn)?.ended?.at ?? '';
       // A chief of staff's question keeps its first place as a line; any other conversation keeps only what is open.
       const lines = here.filter((q) => (q.state === 'open' && q.snoozed) || (chief && (q.state === 'answered' || (q.state === 'open' && isPast(q))))).map((q) => lineOf(`update:${turn}:${q.id}`, at, q));
@@ -152,6 +158,10 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
       const out: { row: UpdateRow; card?: AsksRow }[] = [];
       const shown = new Set<string>();
       for (const n of mark.news ?? []) {
+        if (n.what === 'chat') {
+          out.push({ row: { kind: 'update', id: `update:${mark.id}:chat`, at: mark.at, tone: 'chat', word: 'From', title: n.title, href: `${SPROUT_PAGE}/${encodeURIComponent(n.key)}`, ...(n.says ? { says: n.says } : {}) } });
+          continue;
+        }
         const id = `update:${mark.id}:${n.what}:${n.key}${n.question ? `:${n.question}` : ''}`;
         const q = n.question || n.what === 'asks' || n.what === 'needs' ? (list.find((x) => x.id === (n.question ?? moveId(mark.id, n.key))) ?? list.find((x) => x.key === n.key && x.places.includes(mark.id))) : undefined;
         if (n.what === 'shipped' || n.what === 'stopped') out.push({ row: { kind: 'update', id, at: mark.at, tone: n.what === 'shipped' ? 'ok' : 'bad', word: n.what === 'shipped' ? 'Shipped' : 'Stopped', title: n.title, ...(n.says ? { says: n.says } : {}) } });
@@ -170,7 +180,7 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
         else out.push({ row: { ...own.row, id: `${id}:asked` } });
       }
       // What the woken turn put before the person itself.
-      for (const t of turns) for (const q of list) if (q.places[0] === t.id && q.state !== 'gone' && !shown.has(q.id)) shown.add(q.id) && out.push(drawn(`update:${t.id}:${q.id}`, t.ended?.at ?? t.startedAt, q));
+      for (const t of turns) for (const q of list) if (homeOf(q) === t.id && q.state !== 'gone' && !shown.has(q.id)) shown.add(q.id) && out.push(drawn(`update:${t.id}:${q.id}`, t.ended?.at ?? t.startedAt, q));
       return out;
     },
   };
@@ -238,6 +248,10 @@ function wakeRows(mark: HubMark, rows: readonly TimelineRow[], { standing, opene
   return out.map((row, i) => (i === last ? { ...row, last: true } : row));
 }
 
+/** Whether a message from another chat started no turn of its own: it reached one under way, or its turn has yet to begin. */
+const joined = (mark: HubMark, standing: Standing): boolean => isChatNews(mark.news) && !standing.turnsOf(mark).length;
+const joinedLines = (mark: HubMark, standing: Standing): TimelineRow[] => standing.lines(mark, []).map(({ row }) => ({ ...row, last: true as const }));
+
 /** The rows with each wake drawn as its lines, and the hub's own marks taken out. */
 export function newsRows(rows: readonly MarkedRow[], input: NewsInput): TimelineRow[] {
   const out: TimelineRow[] = [];
@@ -248,12 +262,19 @@ export function newsRows(rows: readonly MarkedRow[], input: NewsInput): Timeline
       continue;
     }
     if (!row.news) continue;
+    if (joined(row, input.standing)) {
+      out.push(...joinedLines(row, input.standing));
+      continue;
+    }
     const mine: TimelineRow[] = [];
-    for (let next = rows[index + 1]; next && !endsWake(next) && next.kind !== 'hub-mark'; next = rows[index + 1]) {
-      mine.push(next);
+    // A message that reached this wake's turn keeps its line, after the wake's own.
+    const heard: TimelineRow[] = [];
+    for (let next = rows[index + 1]; next && (next.kind === 'hub-mark' ? joined(next, input.standing) : !endsWake(next)); next = rows[index + 1]) {
+      if (next.kind === 'hub-mark') heard.push(...joinedLines(next, input.standing));
+      else mine.push(next);
       index += 1;
     }
-    const wake = wakeRows(row, mine, input);
+    const wake = [...wakeRows(row, mine, input), ...heard];
     const above = out.at(-1);
     // Wakes with nothing said between them read as one list.
     if (wake.length && above?.last) out[out.length - 1] = { ...above, last: 'near' };

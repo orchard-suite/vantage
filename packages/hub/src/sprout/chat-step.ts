@@ -27,7 +27,7 @@ export const OVER = `((c.works = 'step' and c.step is not null and (i.state <> c
 export const OVER_AT = `coalesce(case when c.works = 'step' then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'from' = c.step and e.at >= c.created_at) end, i.state_since)`;
 
 /** Whether the run `r` is the conversation's: Sprout's own for it, the shared host's, or the session its host opened on a machine. */
-const runOfChat = (r: string): string =>
+export const runOfChat = (r: string): string =>
   `(${r} in ('${CLAIMS}' || c.id, '${HOSTED_RUN}' || c.id) or exists (select 1 from runs r join sprout_hosted h on h.session = coalesce(r.seat ->> 'thread', r.seat ->> 'session') where r.org_id = c.org_id and r.id = ${r} and h.conversation_id = c.id))`;
 
 /** The ids of the open questions the conversation asked on its item, by the run each was asked under. A closed item asks nobody anything. */

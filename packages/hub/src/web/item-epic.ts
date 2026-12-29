@@ -230,7 +230,7 @@ export function splitOf(f: SplitFrom): Split | undefined {
         case 'later': {
           const waits = p.waits.filter((w) => home.get(w) !== p);
           const after = waits.length ? { after: waits.map(ref) } : {};
-          const why = p.asked ? 'waits for an answer to its question' : p.starting?.step === 'asked' ? low(startingWords(p.starting)) : p.starts && !waits.length ? `starts on ${calendarDay(p.starts)}` : p.ready === 'incoming' ? 'a request nobody has answered yet' : !waits.length ? 'waits for its approval' : undefined;
+          const why = p.asked ? (p.step ? 'waits for a person to do its step' : 'waits for an answer to its question') : p.starting?.step === 'asked' ? low(startingWords(p.starting)) : p.starts && !waits.length ? `starts on ${calendarDay(p.starts)}` : p.ready === 'incoming' ? 'a request nobody has answered yet' : !waits.length ? 'waits for its approval' : undefined;
           const goals = p.stands || why ? undefined : chain(p);
           return { ...base, ...after, ...(why ? { says: why } : {}), ...(goals ? start(goals.length === 1 ? `Start after ${waits.length === 1 ? 'it' : 'them'}` : goals.length === 2 ? 'Start both' : `Start all ${goals.length}`, goals) : {}) };
         }

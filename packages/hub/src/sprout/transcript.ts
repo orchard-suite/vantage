@@ -3,12 +3,14 @@
  * what the person sent, what Sprout answered, and the tools it used, in
  * order. It goes into a message as a text file, so its header says it is
  * reference material, not instructions, and that the files it names were not
- * copied. Each answer ends with what its turn read, as the hub kept it
+ * copied. What the hub sent, and what another of the person's chats sent
+ * (chat-send.ts), is headed as theirs, never as the person's; what the
+ * person answered on a card is headed as the person's. Each answer ends with what its turn read, as the hub kept it
  * (turn.things), so a reader sees what the answer rests on. Thinking, held
  * acts, and the conversation's settings stay out.
  */
 import type { Db } from '../db/db.ts';
-import type { ConversationEvent, ConversationSummary, Source } from './contract.ts';
+import type { Answer, Ask, ConversationEvent, ConversationSummary, Source } from './contract.ts';
 import { renderQuotesAsText } from './quotes.ts';
 import { eventsAfter } from './store.ts';
 import { withPoints } from '../go/acts.ts';
@@ -23,7 +25,40 @@ export function transcriptHeader(summary: Pick<ConversationSummary, 'id' | 'titl
   ].join('\n');
 }
 
-type Part = { readonly who: 'you' | 'sprout'; readonly turn?: string; readonly message?: string; text: string };
+type Who = 'you' | 'sprout' | 'hub' | 'chat';
+type Part = { readonly who: Who; readonly seq?: number; readonly turn?: string; readonly message?: string; text: string };
+
+/** Who said a part, as its heading names them. */
+const SAID_BY: Readonly<Record<Who, string>> = { you: 'You', sprout: 'Sprout', hub: 'Vantage', chat: 'Another chat' };
+
+/** How many characters of a part its heading says, where headings name their parts. */
+const HEAD_CHARS = 60;
+
+/** A part's own text under a heading of the transcript: its headings stay words, and a fence it left open is closed, so nothing said can pass for a part of its own. Fences are read as an address reads them (`headings` in @vantage/mcp). */
+function within(text: string): string {
+  let fence: string | undefined;
+  const lines = text.split('\n').map((l) => {
+    const mark = /^\s*(```|~~~)/.exec(l)?.[1]?.[0];
+    if (mark && fence === undefined) fence = mark;
+    else if (mark === fence) fence = undefined;
+    return fence === undefined && !mark ? l.replace(/^#/, '\\#') : l;
+  });
+  return [...lines, ...(fence === undefined ? [] : [fence.repeat(3)])].join('\n');
+}
+
+/** The heading of a part that a link can name: who said it, its first words, and its place in the conversation. */
+function namedHead(p: Part): string {
+  const first = p.text.replace(/[`*_#[\]{}<>\\]/g, '').replace(/\s+/g, ' ').trim();
+  return `${SAID_BY[p.who]}: ${first.length > HEAD_CHARS ? `${first.slice(0, HEAD_CHARS - 3).trimEnd()}...` : first} {#${p.who}-${p.seq ?? 0}}`;
+}
+
+/** What the person answered on a card, in words; none for a secret, whose answer says only that it was stored. */
+export function answeredWords(ask: Ask | undefined, answer: Answer): string | undefined {
+  if (ask?.kind === 'secret') return undefined;
+  const lines = ask?.kind === 'plan' ? [answer.allow ? 'Yes, go ahead with the plan.' : 'No, do not go ahead with the plan.'] : Object.entries(answer.answers ?? {}).map(([q, a]) => `Asked: ${q}\nAnswered: ${a}`);
+  const note = answer.note?.trim();
+  return [...lines, ...(note ? [note] : [])].join('\n\n') || undefined;
+}
 
 /** One thing a turn read, as a transcript names it: its key and title, linked to its page where the hub gave one. */
 function sourceName(s: Source): string {
@@ -37,8 +72,10 @@ export class Transcript {
   private turn: string | null = null;
   private block = -1;
   private size: number;
+  private readonly asks = new Map<string, Ask>();
 
-  constructor(private readonly header: string) {
+  /** `named`: each heading says who, their first words, and a name a link can point at, `#you-12`. */
+  constructor(private readonly header: string, private readonly named = false) {
     this.size = Buffer.byteLength(header);
   }
 
@@ -55,19 +92,30 @@ export class Transcript {
   add(e: ConversationEvent): void {
     if (e.kind === 'sent') {
       const files = e.attachments?.length ? `\n\nFiles: ${e.attachments.map((f) => f.name).join(', ')}` : '';
-      this.push({ who: 'you', message: e.id, text: withPoints(`${renderQuotesAsText(e.text)}${files}`, e.points) });
+      this.push({ who: e.news?.some((l) => l.what === 'chat') ? 'chat' : e.hub ? 'hub' : 'you', seq: e.seq, message: e.id, text: withPoints(`${renderQuotesAsText(e.text)}${files}`, e.points) });
+      this.turn = null;
+      return;
+    }
+    if (e.kind === 'ask') {
+      this.asks.set(e.ask, e.body);
+      return;
+    }
+    if (e.kind === 'ask.answered') {
+      const text = answeredWords(this.asks.get(e.ask), e.answer);
+      if (text === undefined) return;
+      this.push({ who: 'you', seq: e.seq, text });
       this.turn = null;
       return;
     }
     if (e.kind === 'text') {
-      const last = this.sprout(e.turn);
+      const last = this.sprout(e.turn, e.seq);
       const gap = e.block !== this.block && last.text !== '' ? '\n\n' : '';
       this.block = e.block;
       this.grow(last, gap + e.delta);
       return;
     }
     if (e.kind === 'tool.started' && !e.parent) {
-      const last = this.sprout(e.turn);
+      const last = this.sprout(e.turn, e.seq);
       this.block = -1;
       this.grow(last, `${last.text === '' ? '' : '\n\n'}_Used ${e.name}._`);
       return;
@@ -106,7 +154,7 @@ export class Transcript {
 
   /** The Markdown so far. With `most`, only the newest parts that fit in that many bytes, and a line that says the rest is left out. */
   text(most?: number): string {
-    const body = this.parts.map((p) => `## ${p.who === 'you' ? 'You' : 'Sprout'}\n\n${p.text.trim()}\n`);
+    const body = this.parts.map((p) => (this.named ? `## ${namedHead(p)}\n\n${within(p.text.trim())}\n` : `## ${SAID_BY[p.who]}\n\n${p.text.trim()}\n`));
     if (most === undefined) return [this.header, ...body].join('\n');
     let room = most - Buffer.byteLength(this.header);
     let from = body.length;
@@ -120,12 +168,12 @@ export class Transcript {
     this.block = -1;
   }
 
-  private sprout(turn: string): Part {
+  private sprout(turn: string, seq: number): Part {
     const last = this.parts.at(-1);
     if (last && last.who === 'sprout' && this.turn === turn) return last;
     this.turn = turn;
     this.block = -1;
-    const part: Part = { who: 'sprout', turn, text: '' };
+    const part: Part = { who: 'sprout', seq, turn, text: '' };
     this.push(part);
     return part;
   }
