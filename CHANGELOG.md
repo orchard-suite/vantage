@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.63.0](https://github.com/orchard-suite/vantage/compare/v11.62.2...v11.63.0) (2026-12-29)
+
+### Features
+
+* **vantage:** name a chat's machine and model ([f4c878d](https://github.com/orchard-suite/vantage/commit/f4c878d7bf49137b2352aab4b0a67394f4d34dd7))
+
 ## [11.62.2](https://github.com/orchard-suite/vantage/compare/v11.62.1...v11.62.2) (2026-12-29)
 
 ### Bug Fixes
