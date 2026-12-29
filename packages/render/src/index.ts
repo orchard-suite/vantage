@@ -4,6 +4,7 @@ export { PLAIN, THEMES, familyOf, partsOf, themeColor, type PartColors, type The
 export { FileIconSource, MapIconSource, LayeredIconSource, type IconSource } from './icons/source.ts';
 export { symbolBody } from './icons/symbol.ts';
 export { FileAssetSource, pictureIcon, documentIcons, modelResources, resourceDiagnostics } from './assets.ts';
+export { frameAt, framesOf, isPractice, practiceOf, type Place, type PracticeCopy } from '@vantage/model';
 export { MapAssetSource, assetHref, dataUrl, fileTypeOf, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources, type DeckDataSource, type Linking, type SlideSource, type Resources } from './hrefs.ts';
 export { linkSvgText } from './keys-svg.ts';
 export { declaredSize, jpegSize, pngSize, renderPng, PictureTooLargeError, PNG_MIN_SCALE, PNG_PIXEL_BUDGET, type Png, type PngOptions } from './png.ts';
@@ -29,7 +30,7 @@ export { parseDeck, type ParsedDeck } from './deck/parse.ts';
 export { htmlRefs, isHtmlSlide, joinPath, slideFiles } from './deck/html.ts';
 export { slidePage, SLIDE_FONT_BASE } from './deck/slide-page.ts';
 export { objectRows, type DeckColumn, type DeckRows, type DeckSets } from './deck/blocks.ts';
-export { coverTheme, resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyle, type StyleProblem, type StyleSource } from './style/style.ts';
+export { coverTheme, resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyle, type StyleLogo, type StyleProblem, type StyleSource } from './style/style.ts';
 export { FileStyleSource } from './style/file-styles.ts';
 export { draftSource, previewStyle, PREVIEW_SLIDES, type ContrastLine, type FollowingDeck, type StylePreview } from './style/preview.ts';
 export { ttfWidths } from './style/ttf.ts';

@@ -317,6 +317,7 @@ export const DocViewSchema = viewBase
     text: z.string().optional().describe('The page as Markdown written here, for a short page; use file for a long one'),
     line: z.string().optional().describe('What the page is about, in one or two sentences; a guide shows it under the title and in its help'),
     features: z.array(z.string().min(1)).optional().describe("The features of the program this page of a guide documents, by the id their repository declares"),
+    yours: z.string().optional().describe("What a page about an agent or a tool says stays the reader's own to do, in a few words: You press Send"),
     teaches: z.array(z.string().min(1)).optional().describe('The words this page of a guide teaches: the basics of no page before it, on any path, may use one'),
     was: z.array(z.string().min(1)).optional().describe('The ids this page of a guide had before, or of the pages folded into it: their old addresses open this one'),
     beside: z.string().optional().describe('A picture kept beside the prose while it is read, in this document or another of its workspace (map>requests); the boxes a passage names light up as it scrolls by'),

@@ -49,6 +49,8 @@ The same place has a few more buttons:
 
 A team is a list of people with a name. You can let a whole team into a space, or ask a whole team to approve.
 
+![Put people in a team](pictures/practices/make-a-team.json)
+
 1. Press **Teams**.
 2. Type a name and press **Make a team**.
 3. Pick a person and press **Add**.
@@ -60,6 +62,8 @@ Many teams come from your sign-in system. Change the members of those there, not
 ## See Vantage as someone else sees it {#view-as}
 
 Somebody says, "I cannot see the page." Look for yourself.
+
+![See Vantage as someone else sees it](pictures/practices/see-as-someone.json)
 
 1. Press **Organization**, then **Access**.
 2. Press **View as** beside the person.

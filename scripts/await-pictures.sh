@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Waits until every film and picture the guide's pages show has been made
+# Waits until every film, picture, and practice the guide's pages show has been made
 # (.github/workflows/films.yml), so no release ships a page with an empty
 # place on it. A release whose pages show nothing new waits for nothing. One
 # that was tried and stopped is in looks.json with why, so it is not waited
@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-shown=$(grep -rhoE '\((films|pictures)/[a-z0-9-]+\.(mp4|webp)\)' guide/pages | tr -d '()' | sort -u)
+shown=$(grep -rhoE '\((films|pictures(/practices)?)/[a-z0-9-]+\.(mp4|webp|json)\)' guide/pages | tr -d '()' | sort -u)
 
 tried() {
   docker pull -q --platform linux/amd64 "$IMAGE:films-latest" > /dev/null || return 0

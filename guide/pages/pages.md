@@ -21,6 +21,8 @@ For a longer page, tell [Sprout](view:sprout) what it is for and who will read i
 
 Select the words you want to change, and say what they should be.
 
+![Have a sentence changed](pictures/practices/comment-on-a-page.json)
+
 1. Select a few words, or a whole paragraph.
 2. Press the **C** key. A small box opens.
 

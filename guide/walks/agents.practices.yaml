@@ -1,0 +1,49 @@
+# Hand work over, and stay in charge of it.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: ask-sprout
+    title: Ask Sprout something
+    at: /w/beacon/beacon-handbook
+    done: Sprout is on it. You can go on with your day.
+    yours: {label: Ask Sprout, href: /sprout}
+    steps:
+      - {press: 'css [data-rail=sprout]', say: 'Press Sprout.'}
+      - {press: 'button "New conversation"', say: 'Press the plus sign for a new conversation.'}
+      - {press: 'css dialog.pal [role=option]:has-text("Beacon")', say: 'Pick what it is about. Press Beacon.'}
+      - {type: 'What is late in Beacon?', into: 'textbox "Message Sprout"', say: 'Press the box. We type a question for you.'}
+      - {press: 'button "Submit message"', say: 'Press the arrow.'}
+  - name: say-it-in-your-words
+    title: Tell Sprout one thing about you
+    at: /settings/sprout/words
+    done: Sprout reads that before every answer.
+    yours: {label: Write your own, href: /settings/sprout/words}
+    steps:
+      - {type: 'Give me the answer first and the reason after.', into: css main textarea, say: 'Press the box. We type a line for you.'}
+      - {press: 'button "Save"', say: 'Press Save.'}
+  - name: put-a-question-off
+    title: Put a question of the chief of staff off
+    at: /sprout
+    done: It asks again at the time you picked.
+    yours: {label: Open your chief of staff, href: /sprout}
+    steps:
+      - {press: 'css a[aria-label^="Chief of staff"] >> nth=0', say: 'Press Chief of staff.'}
+      - {press: 'css [data-snooze-ask] >> nth=1', say: 'Press Snooze on the question that can wait.'}
+      - {press: 'menuitem "Tomorrow"', say: 'Press Tomorrow.'}
+  - name: steer-an-agent
+    title: Tell an agent to do it differently
+    at: /w/payments/work/PAY-100
+    done: The agent reads it at its next step.
+    yours: {label: See your agents at work, href: '/orchestrate?tab=plans&at=now'}
+    steps:
+      - {press: css .nw-menu summary, say: 'Press the three dots.'}
+      - {press: 'menuitem "Steer the agent"', say: 'Press Steer the agent.'}
+      - {type: 'Leave the old label printer out of this.', into: css .nw textarea, say: 'Press the box. We type a message for you.'}
+      - {press: 'button "Send to the agent"', say: 'Press Send to the agent.'}
+  - name: pick-when-a-job-runs
+    title: Pick when a job runs
+    at: /settings/jobs
+    done: It runs for you in the afternoon too, from now on.
+    yours: {label: See your jobs, href: /settings/jobs}
+    steps:
+      - {press: 'button "afternoon 13:00"', say: 'This job sorts your day. Press the afternoon, so it runs then too.'}

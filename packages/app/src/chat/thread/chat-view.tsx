@@ -139,9 +139,6 @@ const NEW_TITLE = 'New conversation';
 
 const DOCKED = 'pointer-events-none outline-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
 
-// What a screen reader hears of a turn: how it stands. A person cannot choose more yet.
-const ANNOUNCE = 'status';
-
 const NO_QUEUE: readonly Queued[] = [];
 
 /** The same list as last time while it holds the same sends, so what it is handed to need not draw again. */
@@ -190,8 +187,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const sent = useRef<DraftFile[]>([]);
   useEffect(() => () => releaseDraftFiles(sent.current), []);
   const timeline = useRef<MessagesTimelineHandle>(null);
-  // How many steps show and what a finished turn folds: the reader's preferences, which follow them to every device.
+  // How many steps show, what a finished turn folds, and what a screen reader hears: the reader's preferences, which follow them to every device.
   const prefs = useFrame().shell.prefs;
+  const aloud = prefs['sprout.aloud'];
   const view = useMemo(() => ({ tools: prefs['sprout.tools'], fold: prefs['sprout.fold'] }), [prefs]);
   const overlay = useRef<HTMLDivElement>(null);
   const box = useRef<ChatComposerHandle>(null);
@@ -536,7 +534,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                 </>
               }
             />
-            <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
+            <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={aloud} conversation={aloud === 'status' ? undefined : conversation} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? heroOf(offer) : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">

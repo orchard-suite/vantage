@@ -1,16 +1,20 @@
 /**
  * A guide (VAN-5098; hub's guide-model.ts reads it): Vantage's own at
- * /guide, or a program's at its document. Its home is every page in order.
+ * /guide, or a program's at its document. Its home opens with a task to do
+ * on a copy of the screen, then every page in order.
  * Each page sits between the tree and what is on the page. It opens with
  * the basics, and every detail follows the line that ends them. A page is
  * read when the reader reaches that line; the hub keeps that and the path
  * they picked.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { GuidePageView, GuidePartView, GuideView as Guide } from '../../../hub/src/web/guide-model.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
+import { GuideArt } from '../kit/guide-art.tsx';
+import { Practice } from '../kit/guide-do.tsx';
 import { Blocks } from '../kit/guide-media.tsx';
+import { OrgBand, OrgFoot, OrgGroup, OrgHead, OrgList, OrgNote } from './guide-org.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { BarTitle } from '../kit/marks.tsx';
 import { anchored } from '../lib/anchor.ts';
@@ -37,64 +41,141 @@ function keepRead(guide: string, page: string): void {
   send('PUT', '/api/v1/help/place', { guide, read: page }).catch(() => said.delete(key));
 }
 
+/** Keeps that the reader did a practice to its end, once in a visit. */
+function keepDone(guide: string, practice: string): void {
+  const key = `${guide}\n\n${practice}`;
+  if (said.has(key)) return;
+  said.add(key);
+  send('PUT', '/api/v1/help/place', { guide, done: practice }).catch(() => said.delete(key));
+}
+
 function HomePart({ part, at }: { readonly part: GuidePartView; readonly at: string | undefined }) {
+  const [open, setOpen] = useState(() => part.pages.some((c) => c.id === at));
+  const read = part.pages.filter((c) => c.read).length;
+  const id = useId();
   return (
-    <section className="g-part">
-      <h2>
-        {part.name}
-        {part.line ? <small>{part.line}</small> : null}
-      </h2>
-      <ol>
-        {part.pages.map((c) => (
-          <li key={c.id}>
-            <a href={c.href} className={c.read ? 'dn' : c.id === at ? 'at' : undefined}>
-              <i>{c.read ? <Icon name="check" size={13} /> : c.no}</i>
-              {c.title}
-              {c.read ? <span className="sr-only"> (read)</span> : null}
-              {c.id === at ? <span className="g-on">{c.no === 1 ? 'Start here' : 'Carry on here'}</span> : null}
-            </a>
-          </li>
-        ))}
-      </ol>
+    <section className={`gh-part${open ? ' here' : ''}`}>
+      <div className="gh-art">
+        <GuideArt art={part.art} />
+      </div>
+      <div className="gh-w">
+        <h2>{part.name}</h2>
+        {part.line ? <p>{part.line}</p> : null}
+        <button type="button" className="gh-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {part.pages.length === 1 ? '1 page' : `${part.pages.length} pages`}
+          <Icon name="right" size={16} />
+        </button>
+        <ol id={id}>
+          {part.pages.map((c) => (
+            <li key={c.id}>
+              <a href={c.href} className={c.read ? 'dn' : c.id === at ? 'at' : undefined}>
+                <i>{c.read ? <Icon name="check" size={14} /> : c.no}</i>
+                <span>
+                  {c.title}
+                  {c.read ? <span className="sr-only"> (read)</span> : null}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </div>
+      {read ? (
+        <span className="gh-got">
+          {read === part.pages.length ? (
+            <>
+              <Icon name="check" size={14} />
+              All read
+            </>
+          ) : (
+            `${read} of ${part.pages.length} read`
+          )}
+        </span>
+      ) : null}
     </section>
+  );
+}
+
+/** The practices the home opens with, one at a time. */
+function Tries({ m }: { readonly m: Guide }) {
+  const [at, setAt] = useState(0);
+  const p = m.tries[at];
+  if (!p) return null;
+  return (
+    <section className="gh-try" aria-label="Try it">
+      <div className="gh-tasks" role="group" aria-label="Things to try">
+        {m.tries.map((t, i) => (
+          <button key={t.name} type="button" className={i === at ? 'on' : undefined} aria-pressed={i === at} onClick={() => setAt(i)}>
+            <b>{t.title}</b>
+            <small>{t.steps.length === 1 ? '1 press' : `${t.steps.length} presses`}</small>
+          </button>
+        ))}
+        <p>This is a practice copy. Nothing you press here changes your work.</p>
+      </div>
+      <Practice key={p.name} practice={p} onDone={() => keepDone(m.address, p.name)} />
+    </section>
+  );
+}
+
+/** How far the reader is, and the page to go on with. */
+function Next({ m }: { readonly m: Guide }) {
+  const all = m.parts.flatMap((p) => p.pages);
+  const next = all.find((p) => p.id === m.at);
+  const read = all.filter((p) => p.read).length;
+  if (!next) return null;
+  return (
+    <a className="gh-next" href={next.href}>
+      <span className="gh-ring" style={{ '--p': read / all.length } as CSSProperties}>
+        <b>{read}</b>
+      </span>
+      <span>
+        <small>{read ? `You have read ${read} of ${all.length} pages. Carry on with` : `${all.length} pages, in order. Start with`}</small>
+        <b>{next.title}</b>
+      </span>
+      <Icon name="right" size={16} />
+    </a>
   );
 }
 
 function Home({ m }: { readonly m: Guide }) {
   const setPath = usePath(m);
+  const about = / guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name;
   return (
-    <div className="g-home">
-      <BarTitle title={/ guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name} />
-      {m.line ? <p className="lede">{m.line}</p> : null}
-      {m.paths.length > 1 ? (
-        <div className="g-who" role="group" aria-label="Your path through the guide">
-          {m.paths.map((p) => (
-            <button key={p.id} type="button" className={p.id === m.path ? 'on' : undefined} aria-pressed={p.id === m.path} onClick={() => setPath(p.id)}>
-              {p.name}
-            </button>
+    <div className="gh">
+      <header className="gh-top">
+        <div>
+          <BarTitle title={m.tries.length ? `${about} by using it` : about} />
+          {m.line && !m.tries.length ? <p className="lede">{m.line}</p> : null}
+        </div>
+        {m.paths.length > 1 ? (
+          <div className="gh-paths" role="group" aria-label="Your path through the guide">
+            {m.paths.map((p) => (
+              <button key={p.id} type="button" className={p.id === m.path ? 'on' : undefined} aria-pressed={p.id === m.path} onClick={() => setPath(p.id)}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </header>
+      <Tries m={m} />
+      <Next m={m} />
+      {m.org ? <OrgBand org={m.org} /> : null}
+      <div className="gh-parts">
+        {m.parts.map((p) => (
+          <HomePart key={p.name} part={p} at={m.at} />
+        ))}
+      </div>
+      {m.reference.length ? (
+        <div className="gh-ref">
+          {m.reference.map((x) => (
+            <p key={x.href}>
+              <a href={x.href}>
+                <b>{x.name}</b>
+                <span>{x.line}</span>
+                <Icon name="right" size={16} />
+              </a>
+            </p>
           ))}
         </div>
-      ) : null}
-      {m.parts.map((p) => (
-        <HomePart key={p.name} part={p} at={m.at} />
-      ))}
-      {m.reference.length ? (
-        <section className="g-part g-ref">
-          <h2>
-            Reference
-            <small>Pages to look things up on.</small>
-          </h2>
-          <ul>
-            {m.reference.map((x) => (
-              <li key={x.href}>
-                <a href={x.href}>
-                  {x.name}
-                  {x.line ? <small>{x.line}</small> : null}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
       ) : null}
     </div>
   );
@@ -112,7 +193,7 @@ function Tree({ m, page, open }: { readonly m: Guide; readonly page: GuidePageVi
     if (home) setShown((was) => new Set([...was, home]));
   }, [home]);
   const toggle = (name: string): void => setShown((was) => new Set(was.has(name) ? [...was].filter((x) => x !== name) : [...was, name]));
-  const hits = words ? m.all.filter((p) => p.title.toLowerCase().includes(words)) : [];
+  const hits = words ? [...(m.org?.tree ?? []), ...m.all].filter((p) => p.title.toLowerCase().includes(words)) : [];
   return (
     <nav className={`g-tree${open ? ' open' : ''}`} id="g-tree" aria-label={m.name}>
       <a className="t" href={m.href}>
@@ -139,6 +220,7 @@ function Tree({ m, page, open }: { readonly m: Guide; readonly page: GuidePageVi
               <MenuButton label={path.name} ariaLabel="Your path through the guide" align="left" items={m.paths.map((p) => ({ label: p.name, value: p.id, checked: p.id === m.path }))} onPick={setPath} />
             </div>
           ) : null}
+          {m.org ? <OrgGroup org={m.org} page={page.id} /> : null}
           {m.parts.map((part) => (
             <section key={part.name}>
               <button type="button" aria-expanded={shown.has(part.name)} onClick={() => toggle(part.name)}>
@@ -259,18 +341,63 @@ function BasicsEnd({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
   );
 }
 
-/** The foot of a page: the one before and the next. */
+/** The foot of a page: the one before, and the next with what it is about. */
 function Foot({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
   const at = useReadAt<HTMLElement>(m.address, p.id, !p.blocks.some((b) => b.kind === 'basics'));
   return (
-    <nav className="g-nx" ref={at} aria-label="The pages beside this one">
-      {p.prev ? <a href={p.prev.href}>{`‹ ${p.prev.title}`}</a> : <span />}
+    <nav className="gp-nx" ref={at} aria-label="The pages beside this one">
+      {p.prev ? (
+        <a href={p.prev.href}>
+          <small>Before this</small>
+          <b>{p.prev.title}</b>
+        </a>
+      ) : null}
       {p.next ? (
-        <a href={p.next.href} onClick={() => keepRead(m.address, p.id)}>
-          {`Next: ${p.next.title} ›`}
+        <a href={p.next.href} className="n" onClick={() => keepRead(m.address, p.id)}>
+          <span className="gp-na">
+            <GuideArt art={p.next.art} />
+          </span>
+          <span>
+            <small>Next</small>
+            <b>{p.next.title}</b>
+            <i>{p.next.line}</i>
+          </span>
         </a>
       ) : null}
     </nav>
+  );
+}
+
+/** A page of the guide itself: its words between its head and the page after it. */
+function Words({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
+  return (
+    <article className="g-art gp">
+      <header className={p.art ? 'gp-top' : undefined}>
+        {p.art ? (
+          <div className="gp-art">
+            <GuideArt art={p.art} />
+          </div>
+        ) : null}
+        <div>
+          {p.kicker ? <p className="g-kick">{p.kicker}</p> : null}
+          <BarTitle title={p.title} />
+          {p.line ? <p className="lede">{p.line}</p> : null}
+        </div>
+      </header>
+      <Blocks blocks={p.blocks} basics={<BasicsEnd m={m} p={p} />} note={(html) => (m.org ? <OrgNote org={m.org} html={html} /> : null)} onDone={(name) => keepDone(m.address, name)} />
+      <Foot m={m} p={p} />
+    </article>
+  );
+}
+
+/** A page of the reader's organization. */
+function OwnPage({ org, p, on }: { readonly org: NonNullable<Guide['org']>; readonly p: GuidePageView; readonly on: NonNullable<GuidePageView['org']> }) {
+  return (
+    <article className="g-art gp go">
+      <OrgHead org={org} p={p} />
+      {on.list ? <OrgList org={org} /> : <Blocks blocks={p.blocks} basics={null} note={() => null} onDone={(name) => keepDone('help/at', name)} />}
+      <OrgFoot on={on} />
+    </article>
   );
 }
 
@@ -281,17 +408,11 @@ function Page({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
   return (
     <div className="g-doc">
       <button type="button" className="g-here" aria-expanded={open} aria-controls="g-tree" onClick={() => setOpen(!open)}>
-        <span>{p.no ? `${p.no} of ${all}: ${p.title}` : m.name}</span>
+        <span>{p.no ? `${p.no} of ${all}: ${p.title}` : p.org ? p.title : m.name}</span>
         <Icon name="chevron" size={14} />
       </button>
       <Tree m={m} page={p} open={open} />
-      <article className="g-art">
-        {p.kicker ? <p className="g-kick">{p.kicker}</p> : null}
-        <BarTitle title={p.title} />
-        {p.line ? <p className="lede">{p.line}</p> : null}
-        <Blocks blocks={p.blocks} basics={<BasicsEnd m={m} p={p} />} />
-        <Foot m={m} p={p} />
-      </article>
+      {p.org && m.org ? <OwnPage org={m.org} p={p} on={p.org} /> : <Words m={m} p={p} />}
       <Beside p={p} />
     </div>
   );

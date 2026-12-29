@@ -25,7 +25,8 @@ import { LIST_KEY } from "../list/use-list.ts";
 import type { SideChat } from "../panel/side-chat.ts";
 import { ChatView } from "./chat-view.tsx";
 import type { ChatApi } from "./chat-api.ts";
-import { FRAME_KEY, adopt } from "../../lib/frame.ts";
+import type { PagePrefs } from "../../../../hub/src/prefs/model.ts";
+import { FRAME_KEY, adopt, type FrameModel } from "../../lib/frame.ts";
 import { testFrame } from "../../testing/frame.tsx";
 
 export const summary = (
@@ -200,6 +201,11 @@ export function mount(
   return {
     f,
     h,
+    /** The reader's preferences change, as after a pick on their settings page. */
+    prefer: (prefs: Partial<PagePrefs>) => {
+      const frame = client.getQueryData<FrameModel>(FRAME_KEY)!;
+      client.setQueryData(FRAME_KEY, { ...frame, shell: { ...frame.shell, prefs: { ...frame.shell.prefs, ...prefs } } });
+    },
     drafts,
     files,
     moves,

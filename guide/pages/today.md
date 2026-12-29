@@ -108,6 +108,10 @@ The button shows only when the meeting was recorded with a transcript. "Transcri
 
 ## Change which panels you see
 
+Do it here first. Then do it for real.
+
+![Hide a panel you do not read](pictures/practices/hide-a-panel.json)
+
 1. Press **Customize** at the top right.
 2. Pick **Small**, **Medium**, or **Large** on a panel, or press **Hide**.
 

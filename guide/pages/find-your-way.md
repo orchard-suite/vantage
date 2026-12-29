@@ -17,6 +17,10 @@ Under **Recent** are the last things you opened.
 
 ## Open a space
 
+Do it here first. Then do it in your own space.
+
+![Open a space](pictures/practices/open-a-space.json)
+
 1. Press **Spaces**.
 2. Press the space's name. Its menu opens under it: **Overview**, **Work**, **Docs**, **Records**, and more.
 
@@ -36,6 +40,10 @@ You see only the spaces you can open. If a teammate has one that you do not, ask
 It moves to **Starred**, at the top. You can star a page, a set of slides, or a diagram the same way, from the star at the top of it.
 
 ## Find something by its name or number
+
+Do it here first. Then do it for real.
+
+![Find something by its name](pictures/practices/find-by-name.json)
 
 1. Press the **/** key on any page, or press **Search, filter, or ask** at the top.
 2. Type a word from the title, or a key such as `BCN-10`.
