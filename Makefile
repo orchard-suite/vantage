@@ -13,11 +13,12 @@ check-now:
 	bun run build
 	bun run check $(if $(PART),--all --part $(PART))
 
-# Makes the guide's films by doing every task in guide/walks on a preview
-# hub, so it is also the check that those tasks still work: it names the
-# step a task stopped at. make films ONLY="plan-a-batch" does the ones
-# named. It needs Chrome, ffmpeg, and node. GitHub makes the films readers
-# see (.github/workflows/films.yml).
+# Makes the guide's films, by doing every task in guide/walks on a preview
+# hub, and takes its pictures, from the lists beside them, so it is also the
+# check that those tasks and screens still work: it names the step one
+# stopped at. make films ONLY="plan-a-batch inbox" does the films and
+# pictures named. It needs Chrome, ffmpeg, and node. GitHub makes the ones
+# readers see (.github/workflows/films.yml).
 .PHONY: films
 films:
 	@mkdir -p out && bun scripts/make-films.ts $(ONLY)

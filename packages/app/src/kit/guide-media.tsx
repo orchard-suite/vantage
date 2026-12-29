@@ -1,11 +1,13 @@
 /**
- * What a page of a guide shows beside its words: a film of the thing done,
- * a deck's slides, and a diagram. A film never starts by itself and loads
+ * What a page of a guide shows beside its words: a picture of a screen, a
+ * film of the thing done, a deck's slides, and a diagram. A picture opens
+ * large on a press, and the arrows go through the page's others. A film never starts by itself and loads
  * when it is first played; its still stands in for it until then.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { GuideBlock } from '../../../hub/src/web/guide-model.ts';
 import { usePageTheme } from '../chat/media/page-theme.ts';
+import { useFileViewer, type ViewedFile } from './file-viewer.tsx';
 import { Icon } from './icon.tsx';
 
 type Of<K extends GuideBlock['kind']> = Extract<GuideBlock, { readonly kind: K }>;
@@ -130,19 +132,32 @@ export function Drawing({ d }: { readonly d: Of<'diagram'> }) {
   return <div className="g-draw" role="img" aria-label={d.says} dangerouslySetInnerHTML={{ __html: dark ? d.dark : d.light }} />;
 }
 
+/** A picture of a screen, as the link its large view opens from. */
+export function Picture({ p }: { readonly p: Of<'picture'> }) {
+  return (
+    <a className="g-pic" href={p.src} title="See it large">
+      <img src={p.src} alt={p.says} loading="lazy" decoding="async" {...(p.width && p.height ? { width: p.width, height: p.height } : {})} />
+    </a>
+  );
+}
+
+const picturesOf = (blocks: readonly GuideBlock[]): ViewedFile[] => blocks.flatMap((b) => (b.kind === 'picture' ? [{ name: b.says, href: b.src, preview: 'image' as const }] : []));
+
 /** A page's parts in order: its words, and what stands between them. The first film or deck is where "Watch it" goes. */
 export function Blocks({ blocks }: { readonly blocks: readonly GuideBlock[] }) {
+  const { onClick, viewer } = useFileViewer(useMemo(() => picturesOf(blocks), [blocks]));
   return (
     <>
       {blocks.map((b, i) =>
         b.kind === 'html' ? (
           <div key={i} className="g-words" dangerouslySetInnerHTML={{ __html: b.html }} />
         ) : (
-          <div key={i} {...(i === 0 ? { id: 'watch' } : {})}>
-            {b.kind === 'film' ? <Film film={b} /> : b.kind === 'deck' ? <Slides deck={b} /> : <Drawing d={b} />}
+          <div key={i} {...(b.kind === 'picture' ? { onClick } : {})} {...(i === 0 && b.kind !== 'picture' ? { id: 'watch' } : {})}>
+            {b.kind === 'picture' ? <Picture p={b} /> : b.kind === 'film' ? <Film film={b} /> : b.kind === 'deck' ? <Slides deck={b} /> : <Drawing d={b} />}
           </div>
         ),
       )}
+      {viewer}
     </>
   );
 }

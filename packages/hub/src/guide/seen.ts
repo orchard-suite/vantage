@@ -56,6 +56,9 @@ export function featuresOf(b: Pick<GuideBook, 'pages'>, page: GuidePage): string
 export interface Look {
   readonly look: string;
   readonly seconds?: number;
+  /** How big a picture of a screen reads, in CSS pixels. */
+  readonly width?: number;
+  readonly height?: number;
   /** Where its walk stopped, when it could not be made again: the picture is the last one that could. */
   readonly broke?: string;
 }

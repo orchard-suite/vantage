@@ -1,10 +1,11 @@
 name: Films
 
-# The guide's films (guide/walks): each task is done in a real browser on a
-# preview hub of this commit, and the films go into a small image of their
+# The guide's films and pictures (guide/walks): each task is done, and each
+# screen a page shows is taken, in a real browser on a preview hub of this
+# commit, and they go into a small image of their
 # own in the hub's package, films-latest, which the hub image copies them
-# from. No release waits for them. A task that stops at a step keeps the
-# film it had and says so in films/looks.json, which the guide reads.
+# from. No release waits for them. A task or a picture that stops at a step
+# keeps the one it had and says so in films/looks.json, which the guide reads.
 on:
   push:
     branches: [main]
@@ -59,15 +60,17 @@ jobs:
       - name: Install what films are made with
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-inter
+          sudo apt-get install -y -qq ffmpeg fonts-inter libfaketime
           bun install --frozen-lockfile
           bun run build
       - name: Start from the films there are
         run: |
-          mkdir -p guide/films
+          mkdir -p guide/films guide/pictures
           if docker pull -q "$IMAGE:films-latest"; then
             id=$(docker create "$IMAGE:films-latest" none)
             docker cp "$id:/films/." guide/films/
+            # An image from before there were pictures has none.
+            docker cp "$id:/pictures/." guide/pictures/ || true
             docker rm "$id" > /dev/null
           fi
       - name: Make the films
@@ -76,7 +79,7 @@ jobs:
         run: |
           make films | tee films.txt || true
           { echo '```'; cat films.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          rm -f guide/films/*.stopped.png
+          rm -f guide/films/*.stopped.png guide/pictures/*.stopped.png
           ls guide/films/looks.json
           echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
       - id: push

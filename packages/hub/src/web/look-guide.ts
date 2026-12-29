@@ -9,6 +9,8 @@ export const GUIDE_CSS = `
 .g-guide{background:var(--panel);min-height:calc(100dvh - var(--topbar,56px))}
 .g-guide a{text-decoration:none}
 .g-film{position:relative;display:block;border:1px solid var(--line2);border-radius:var(--r-l);overflow:hidden;background:var(--sunken);margin:0 0 4px}
+.g-pic{display:block;width:fit-content;max-width:100%;border:1px solid var(--line2);border-radius:var(--r-l);overflow:hidden;background:var(--sunken);margin:6px auto 20px;cursor:zoom-in}
+.g-pic img{display:block;max-width:100%;height:auto}
 .g-screen{position:relative;cursor:pointer}
 .g-film video{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}
 .g-play{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;padding:0;border:0;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:var(--shadow2);cursor:pointer;transition:opacity var(--d-1) var(--ease)}
