@@ -203,6 +203,7 @@ export function personEvent(payload: string): string {
     said = undefined;
   }
   if (said && typeof said === 'object' && 'files' in said) return 'event: files\ndata: {}\n\n';
+  if (said && typeof said === 'object' && 'badges' in said) return 'event: badges\ndata: {}\n\n';
   const pulse = said && typeof said === 'object' && 'pulse' in said ? (said as { pulse: unknown }).pulse : undefined;
   return pulse ? `event: pulse\ndata: ${JSON.stringify(pulse)}\n\n` : 'event: items\ndata: {}\n\n';
 }

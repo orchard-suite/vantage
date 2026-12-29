@@ -20,7 +20,7 @@ type Room = ViewOf<'room'>;
 /** The space's tab row: its dashboards, then its boards and its program's guide. `at` is the dashboard open, none on the guide's tab. */
 export function SpaceTabs({ m, head, at }: { readonly m: SpaceTabsModel; readonly head: SpaceHead; readonly at?: string }) {
   const row: ViewTab[] = [
-    ...m.tabs.map((t, i): ViewTab => ({ label: t.name, href: t.href, icon: i === 0 ? 'layers' : 'grid', ...(t.slug === at ? { current: true } : {}) })),
+    ...(m.person ?? m.tabs.map((t, i): ViewTab => ({ label: t.name, href: t.href, icon: i === 0 ? 'layers' : 'grid', ...(t.slug === at ? { current: true } : {}) }))),
     ...(m.boards ? [{ label: 'Boards', href: m.boards, icon: 'board', sep: true } satisfies ViewTab] : []),
     ...(m.guide ? [{ label: 'Guide', href: m.guide, icon: 'book', ...(m.boards ? {} : { sep: true }), ...(at === undefined ? { current: true } : {}) } satisfies ViewTab] : []),
   ];

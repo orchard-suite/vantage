@@ -137,3 +137,36 @@ One problem opens the item again. More than one makes a new item for each.
 - An answer does not move the work by itself. It clears the question, and the one who asked goes on.
 - An agent can read what waits for you. It can never answer for you.
 - **Admin** shows only if you look after the hub. Each row there opens the page that fixes it.
+
+```quiz
+- word: snooze
+  means: 'To put something off. It leaves the list and comes back by itself'
+- ask: 'The first answer on a card says Recommended. What does that mean?'
+  right: 'It is the one the asker would pick'
+  wrong:
+    - 'It is the only answer allowed'
+    - 'It is what most people picked'
+  why: 'The green line under it says why. You may pick another, or write your own.'
+  part: 'Answer a question'
+- ask: 'A card is hard to follow. What do you press to read it in plain words?'
+  right: 'Explain'
+  wrong:
+    - 'Dismiss'
+    - 'Undo'
+  why: 'The question stays open while you read.'
+  part: 'When a card is hard to follow'
+- ask: 'An agent changed a page, and you want one of its changes gone. Where do you go?'
+  right: 'Updates, then Delivered'
+  wrong:
+    - 'Snoozed'
+    - 'Your preferences'
+  why: 'Press Undo beside one change, or Undo what it did for the whole run.'
+  part: 'Check what an agent made, and undo it'
+- ask: 'Can an agent of yours answer a card for you?'
+  right: 'No. It can read what waits, and never answer'
+  wrong:
+    - 'Yes, if you are away'
+    - 'Yes, for the small ones'
+  why: 'Only a person answers. An agent can read what waits for you.'
+  part: 'What the Inbox does not do'
+```

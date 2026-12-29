@@ -78,3 +78,36 @@ An admin can also do it by hand:
 1. Open **Admin**, then [Friction](view:friction).
 2. Find the kind in the list of what makes cards.
 3. Press the button beside it to turn it off, or on again.
+
+```quiz
+- word: insight
+  means: 'One thing Vantage noticed, with the proof and something to do about it'
+- ask: 'An insight comes to you. What do you do before you act?'
+  right: 'Check the facts under it'
+  wrong:
+    - 'Ask an admin to turn it off'
+    - 'Send it to your team'
+  why: 'What Vantage saw lists what it is based on.'
+  part: 'Read one'
+- ask: 'The insight is true, and you will not do anything about it. What do you press?'
+  right: 'Nothing to do'
+  wrong:
+    - 'Follow up'
+    - 'Snooze, again and again'
+  why: 'It is closed, and the same facts never raise it again.'
+  part: 'Do one of two things'
+- ask: 'You said why something is fine. Can that insight ever come back?'
+  right: 'Yes, if the facts change'
+  wrong:
+    - 'No, never'
+    - 'Yes, every week'
+  why: 'For example, when something that took twice as long now takes three times as long.'
+  part: 'Tell Vantage why it is fine'
+- ask: 'People keep closing one kind of insight. What does Vantage do?'
+  right: 'It turns that kind off'
+  wrong:
+    - 'It shows it to more people'
+    - 'It makes it red'
+  why: 'The people who had one open are told.'
+  part: 'Turn a kind off'
+```

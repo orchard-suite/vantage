@@ -27,7 +27,9 @@
  * - what waits on a person's file store is done as each asks for it: an
  *   Undo, a file another tool saved, a deck's copy (files/acts.ts);
  * - people's file names are read again as each list comes due, apart from
- *   those, so a long first reading holds no Undo up (files/refresh.ts).
+ *   those, so a long first reading holds no Undo up (files/refresh.ts);
+ * - what people did earns them badges, once a write says someone acted
+ *   (badges/pass.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Logger } from '../log.ts';
@@ -47,6 +49,7 @@ import { factsPass } from '../tracking/item-facts.ts';
 import { cellsPass } from '../program/cells.ts';
 import { ACTS_MS, fileActs, fileActsDue } from '../files/acts.ts';
 import { LISTS_MS, listsDue, refreshLists } from '../files/refresh.ts';
+import { BADGES_MS, badgePass } from '../badges/pass.ts';
 import { Pass, type Clock } from './rest.ts';
 
 /** The slow safety passes: the most a lost notice costs each pass. */
@@ -58,6 +61,7 @@ const COPY_SAFETY_MS = 5 * 60_000;
 const SCORE_SAFETY_MS = 6 * 3_600_000;
 const HEALTH_SAFETY_MS = 5 * 60_000;
 const FILES_SAFETY_MS = 5 * 60_000;
+const BADGES_SAFETY_MS = 10 * 60_000;
 /** The least time between two passes over the Health room's copies. */
 const HEALTH_GAP_MS = 1_000;
 /** The least time between two passes over the questions the feed moved. */
@@ -96,6 +100,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
         facts.wake();
         build.wake();
         asks.wake();
+        badges.wake();
         moved();
       }
       return undefined;
@@ -199,7 +204,15 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     failed: failed('files.lists.pass_failed'),
     run: () => named('file lists', async () => (await refreshLists(ctx), after(await listsDue(ctx)))),
   });
-  const passes = [fold, facts, cells, build, copy, score, asks, health, acts, lists];
+  const badges = new Pass({
+    clock,
+    gapMs: BADGES_MS,
+    safetyMs: BADGES_SAFETY_MS,
+    failed: failed('badges.pass.failed'),
+    // People still wait: it looks again as soon as its gap allows.
+    run: () => named('badges', async () => ((await badgePass(ctx, log)) ? clock.now() : undefined)),
+  });
+  const passes = [fold, facts, cells, build, copy, score, asks, health, acts, lists, badges];
 
   return {
     start: () => passes.forEach((p) => p.start()),
@@ -216,6 +229,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
       } else if (what === 'copy') copy.wake();
       else if (what === 'score') score.wake();
       else if (what === 'health') health.wake();
+      else if (what === 'badges') badges.wake();
       else if (what === 'drive') {
         acts.wake();
         lists.wake();

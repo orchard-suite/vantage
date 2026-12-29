@@ -58,3 +58,38 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 ## Bring your work over
 
 You can keep a live, read-only copy of a Jira project in Vantage, or move the work in for good. [Bring work from another tool](view:move-work-in) has the steps for both. An admin connects Jira first.
+
+```quiz
+- word: sprint
+  means: 'A plan with dates'
+- word: stage
+  means: 'How far a piece of work is. Vantage sets it from proof'
+- ask: 'In Jira you kept a component. What is the closest thing in Vantage?'
+  right: 'A domain, and the features in it'
+  wrong:
+    - 'A sprint'
+    - 'A tag'
+  why: 'A domain is a lasting part of the product, and a feature is one thing a person can do in it.'
+  part: 'Find the thing you know'
+- ask: 'You finished some work. What do you do to the card on the board?'
+  right: 'Usually nothing. It moves when there is proof'
+  wrong:
+    - 'Drag it to the last column each time'
+    - 'Write a comment that says it is done'
+  why: 'A merged change, a passed check, and a release each count as proof.'
+  part: 'Three habits that change'
+- ask: 'Your team chose one way over another. Where does the reason go?'
+  right: 'In a decision'
+  wrong:
+    - 'In a comment on the item'
+    - 'In the title of the item'
+  why: 'People find a decision again, and the work can link to it.'
+  part: 'Three habits that change'
+- ask: 'What takes the place of story points?'
+  right: 'A size, from XS to XL'
+  wrong:
+    - 'A priority'
+    - 'A count of comments'
+  why: 'Forecasts use how long each size really took.'
+  part: 'Where a field went'
+```

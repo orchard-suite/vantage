@@ -193,7 +193,7 @@ export async function orgPage(ctx: AppContext, p: Principal, own: OrgGuide, on: 
   }
   const page = pageNamed(own.book, name);
   if (!page) return undefined;
-  const tree: GuideTree = { address: own.book.address, name: own.book.name, href: ORG_HREF, line: '', paths: [], path: '', parts: [], tries: [], reference: [], all: [] };
+  const tree: GuideTree = { address: own.book.address, name: own.book.name, href: ORG_HREF, line: '', paths: [], path: '', parts: [], tries: [], reference: [], all: [], quizzes: [] };
   const [links, features] = [keysOf(page.text).length ? await linksFor(ctx, p, keysOf(page.text)) : undefined, await orgSubjects(ctx, p.orgId)];
   const health = pageOf(await healthOf(ctx, p, own.book, features, timeZone()), page.id);
   const view = guidePageView({ book: own.book, place: { read: [] }, away: new Set() }, tree, page.id, health, links);

@@ -86,3 +86,34 @@ A bundle is a set of spaces, documents, or single pages, made for people who do 
 | Public site | Puts it on the web, for people with no account. An admin decides if this is allowed. |
 
 Ask Sprout or an agent to make one: "Make a bundle of the store handbook and the price rules, for all store managers." It then shows in the Library under **Shared knowledge**. The people who look after it can change it from its page. A document marked sensitive shows as withheld, even inside a bundle.
+
+```quiz
+- ask: 'You put a page in a folder. Who can open it now?'
+  right: 'The same people as before'
+  wrong:
+    - 'Only people who own the folder'
+    - 'Everyone'
+  why: 'A folder groups documents. It does not change who can open them.'
+  part: 'Put documents in folders'
+- ask: 'You type `updated: -7d` in the Library. What do you get?'
+  right: 'What changed in the last seven days'
+  wrong:
+    - 'What is seven days old or more'
+    - 'What will be deleted in seven days'
+  why: 'Put a colon after the first word, as in the big search.'
+  part: 'Filter by more than a name'
+- ask: 'You move a page to another space. What happens to old links to it?'
+  right: 'They keep working'
+  wrong:
+    - 'They break'
+    - 'They open an empty page'
+  why: 'You must be able to edit both spaces to move it.'
+  part: 'Move a document to another space'
+- ask: 'A bundle holds a page, and someone changes that page. What do readers of the bundle see?'
+  right: 'The newest words'
+  wrong:
+    - 'The words from the day it was added'
+    - 'Nothing, until the bundle is made again'
+  why: 'Each thing stays where it is kept. An edition is the numbered copy from one day.'
+  part: 'Put documents together for one group of readers'
+```

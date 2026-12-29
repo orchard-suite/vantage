@@ -109,3 +109,34 @@ A tag is a word for something that cuts across all work, such as `security`. The
 **Lineup**, at the top right, is the same list in the order people and agents take the work. Drag a row to change its place. [The roadmap](view:roadmap#change-what-comes-first) explains it.
 
 ![The lineup of a space](pictures/lists-lineup.webp)
+
+```quiz
+- ask: 'What does a minus sign do in a filter, as in `-owner: me`?'
+  right: 'It means not'
+  wrong:
+    - 'It sorts from low to high'
+    - 'It takes the item off the list for good'
+  why: 'That filter shows everything that is not yours.'
+  part: 'Type a filter'
+- ask: 'You drag a card to the next column, and it goes back. Why?'
+  right: 'Something is missing for that step'
+  wrong:
+    - 'Only an admin may drag'
+    - 'The board is full'
+  why: 'The card tells you what is missing. It reaches Done only with its proof.'
+  part: 'See it as a board'
+- ask: 'You use the same filter every day. What do you press?'
+  right: 'Save this view'
+  wrong:
+    - 'Pin to a dashboard'
+    - 'Set aside'
+  why: 'It shows under Yours from then on.'
+  part: 'Keep a list you use often'
+- ask: 'You want to give ten items one owner. What is the quick way?'
+  right: 'Tick them, and use the bar at the foot'
+  wrong:
+    - 'Open each one'
+    - 'Make them one item'
+  why: 'Vantage changes the ones it can, and says which it could not and why.'
+  part: 'Change many items at once'
+```

@@ -13,6 +13,7 @@ import { accessibleWorkspaces, readerOf } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
+import { noteDeed } from '../badges/did.ts';
 import { dayOf } from '../day.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { scopeArgs, scopeSql, scopeTree } from '../tracking/owner.ts';
@@ -150,5 +151,7 @@ export async function readSince(ctx: AppContext, p: Principal, scope: string, no
   if (full) lines.push(`More changed than one read takes. The bookmark stops at feed ${to}; read program/${scope}#since again for the rest.`);
   else lines.push(`Your bookmark is now at feed ${to}; the next read of #since answers only what changes after it.`);
   await setBookmark(ctx, p, scope, to, now);
+  // A person's own agent, off the hub, catching them up.
+  if (p.agent && !p.conversation && !p.background) await noteDeed(ctx.db, p.userId, 'field-office');
   return lines.join('\n');
 }

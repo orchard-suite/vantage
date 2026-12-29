@@ -79,3 +79,34 @@ Use the names that people know. "Ask the store desk for access" helps more than 
 ![The rules for writing, with their limits](pictures/writing-limits.webp)
 
 If somebody goes past a limit, Vantage tells them what is hard to read. It does not refuse anything. Agents read these rules before they write.
+
+```quiz
+- ask: 'Which page do you look at once a day as an admin?'
+  right: 'The control room'
+  wrong:
+    - 'Hub settings'
+    - 'Empty spots'
+  why: 'The sentence at the top says what is wrong now.'
+  part: 'control room'
+- ask: 'You change a setting for everyone. What do you see before you say yes?'
+  right: 'What the change will touch'
+  wrong:
+    - 'A list of people to ask'
+    - 'Nothing. It saves at once'
+  why: 'Press Review and save, and read that first.'
+  part: 'Change a setting for everyone'
+- ask: 'You pin a space for everyone. Who can open it now?'
+  right: 'The same people as before'
+  wrong:
+    - 'Everyone'
+    - 'Only admins'
+  why: 'It is at the top of the list for those who can open it already.'
+  part: 'Pin a space for everyone'
+- ask: 'You name a few people under Notices. What about messages to everyone else?'
+  right: 'They get none, and those are not sent later'
+  wrong:
+    - 'They get them the next day'
+    - 'They get them by mail only'
+  why: 'Use it when Vantage is new, and you want to start small.'
+  part: 'Start with a few people'
+```

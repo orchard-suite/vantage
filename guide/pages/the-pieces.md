@@ -62,3 +62,54 @@ You have a space from your first day. It holds your [journal](view:journal), you
 ## Agents
 
 Sprout is one agent. You can also connect an agent that runs on your own computer, such as Claude Code. Both work as you: they can open only what you can open, and what they do is marked as done by an agent for you. [Connect your agents](view:connect-agents) shows how.
+
+```quiz
+- word: space
+  means: 'The place where a team, a program, or one person keeps things'
+- word: program
+  means: 'A product or an effort that lasts'
+- word: domain
+  means: 'One lasting part of a program'
+- word: feature
+  means: 'One thing a person can do in a domain'
+- word: item
+  means: 'One piece of work. It ends'
+- word: epic
+  means: 'A larger piece of work, made of items. It ends too'
+- word: request
+  means: 'An ask from someone, in their own words'
+- word: plan
+  means: 'A set of items you chose to do, in an order'
+- word: Sprout
+  means: 'The agent inside Vantage. It reads, writes, and works for you'
+- word: Inbox
+  means: 'The one place that holds everything that waits for you'
+- ask: 'A shop will always ship parcels. What is "Shipping" in Vantage?'
+  right: 'A domain'
+  wrong:
+    - 'An epic'
+    - 'An item'
+  why: 'Ask if it will ever be finished. Shipping lasts as long as the shop does, so it is a domain.'
+  part: 'What lasts and what ends'
+- ask: 'A clerk writes "Our labels come out backwards". What is that, before the team says yes?'
+  right: 'A request'
+  wrong:
+    - 'A plan'
+    - 'A feature'
+  why: 'A request is an ask in someone''s own words. It becomes an item when the team says yes.'
+  part: 'Follow one piece of work through'
+- ask: 'What does the number in BCN-38 tell you?'
+  right: 'It is item 38 of the space whose code is BCN'
+  wrong:
+    - 'It has 38 parts'
+    - 'It is 38 days old'
+  why: 'A key is the code of the space, then the number of the item in it.'
+  part: 'Find the pieces on an item'
+- ask: 'Your own agent, such as Claude Code, works for you in Vantage. What can it open?'
+  right: 'Only what you can open'
+  wrong:
+    - 'Everything in the organization'
+    - 'Only its own notes'
+  why: 'An agent works as you. What it does is marked as done by an agent for you.'
+  part: 'Agents'
+```

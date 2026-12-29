@@ -49,6 +49,9 @@ import { SpaceSettingsView } from './space-settings.tsx';
 import { AdminWorkspaces } from './admin-console.tsx';
 import { AdminHub } from './admin-hub-settings.tsx';
 import { AdminPeople } from './admin-people.tsx';
+import { AdminBadgesView } from './admin-badges.tsx';
+import { BadgesView } from './badges.tsx';
+import { PersonView } from './person.tsx';
 import { AdminKeys } from './admin-keys.tsx';
 import { AdminConnectors } from './admin-connectors.tsx';
 import { AdminData } from './admin-lifecycle.tsx';
@@ -98,6 +101,8 @@ const VIEWS: Views = {
   library: LibraryView,
   search: SearchView,
   room: RoomView,
+  person: PersonView,
+  badges: BadgesView,
   guide: GuideView,
   'guide-cover': GuideCoverView,
   'space-empty': SpaceEmptyView,
@@ -139,6 +144,7 @@ const VIEWS: Views = {
   hub: HubView,
   'admin-workspaces': AdminWorkspaces,
   'admin-people': AdminPeople,
+  'admin-badges': AdminBadgesView,
   'admin-keys': AdminKeys,
   'admin-connectors': AdminConnectors,
   'admin-data': AdminData,

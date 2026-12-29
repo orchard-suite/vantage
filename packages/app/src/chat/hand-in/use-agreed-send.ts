@@ -6,6 +6,7 @@
  */
 import { useEffect } from 'react';
 import type { HandIn } from './hand-in.ts';
+import { didIt } from '../../lib/did.ts';
 
 interface Box {
   readonly read: () => string;
@@ -17,6 +18,7 @@ export function useAgreedSend(o: { readonly handIn: HandIn | undefined; readonly
   useEffect(() => {
     if (!now) return;
     o.done?.(now.id);
+    if (now.points?.mail) didIt('mail-to-work');
     const typed = o.box.read();
     const said = now.say ?? '';
     if (o.held || (o.starts && typed.trim())) o.box.write([typed.trim(), said].filter(Boolean).join('\n\n'));

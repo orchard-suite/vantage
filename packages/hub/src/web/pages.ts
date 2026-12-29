@@ -46,6 +46,7 @@ import { starter } from './starters.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
+import { profileRoutes } from './profile-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
@@ -189,6 +190,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendSpace(c, p, workspace, await memberWorkspaces(ctx.db, p), c.req.param('slug'));
   });
 
+  // A person's own space opens on their page (VAN-5102); its Overview is a tab there.
+  app.route('/', profileRoutes(ctx));
+
   app.get('/w/:workspace', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -212,7 +216,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // The records moved to a page of their own; an old link keeps its filters.
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
     // A space opens on its Overview (VAN-5017, VAN-5044); an unknown part does too.
-    if (!tab && asked) return c.redirect(`/w/${encodeURIComponent(workspace.slug)}`);
+    if (!tab && asked && !(asked === OVERVIEW && workspace.kind === 'personal')) return c.redirect(`/w/${encodeURIComponent(workspace.slug)}`);
     if (!tab) return sendSpace(c, p, workspace, workspaces, OVERVIEW);
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     const [scope, program, source] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), mirrorView(ctx, workspace)]);

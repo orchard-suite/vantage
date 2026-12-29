@@ -72,3 +72,34 @@ Press the pin on a number to put it on a [dashboard](view:dashboards). It stays 
 - A thing counts on the day it happened, in the organization's time zone.
 - Only spaces you can open are counted. Two people can see different totals for the same week.
 - An item that was finished, opened again, and finished again counts as finished twice, and as **came back** once.
+
+```quiz
+- ask: 'Which number do you look at first?'
+  right: 'Median wait'
+  wrong:
+    - 'Commits on default branches'
+    - 'Runs'
+  why: 'Waiting for a person is often the largest delay, and the easiest one to change.'
+  part: 'Read the numbers'
+- ask: 'What does "came back" count?'
+  right: 'Items opened again after they were finished'
+  wrong:
+    - 'People who opened Vantage again'
+    - 'Questions asked twice'
+  why: 'It tells you how often finished work was not finished.'
+  part: 'Read the numbers'
+- ask: 'Small and large items take the same time in the chart. What does that say?'
+  right: 'Your sizes do not mean much'
+  wrong:
+    - 'Your team is fast'
+    - 'The chart is broken'
+  why: 'Large items should take clearly longer. If not, forecasts are less sure.'
+  part: 'Read the charts'
+- ask: 'Who sees the numbers about one person?'
+  right: 'That person, whoever they report to, and admins'
+  wrong:
+    - 'Everyone in the space'
+    - 'Nobody at all'
+  why: 'The space''s owner can also give someone access. Everybody else sees totals only.'
+  part: 'Who sees numbers about a person'
+```

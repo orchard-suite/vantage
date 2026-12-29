@@ -13,6 +13,7 @@ import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 import { goMeasures, idleMeasures } from './tracking/go-measures.ts';
+import { badgeMeasures, LOOKS } from './badges/measures.ts';
 import { cardMeasures, MISSES } from './tracking/card-misses.ts';
 import { PLAN_STANDS, planMeasures, runMeasures } from './tracking/plan-measures.ts';
 
@@ -90,6 +91,8 @@ export interface HubMetrics {
   /** Things the search index took or refused, by outcome (VAN-3084). */
   readonly indexPushes: Counter;
   readonly agentChars: Counter;
+  /** One per badge or level a person earned, by `look` (badge, first) (VAN-5102). */
+  readonly badges: Counter;
   /** Looks the hub took at a step's check (VAN-3188). */
   readonly stepLooks: Counter;
 }
@@ -193,6 +196,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     jobActs: meter.createCounter('vantage.job.acts', { description: 'What jobs did for people and what became of it, by template and `outcome`: made, moved, undone, dismissed (VAN-5022).' }),
     indexPushes: meter.createCounter('vantage.index.pushes', { description: 'Things the search index took or refused, by `outcome`: put, removed, failed (VAN-3084).' }),
     agentChars: meter.createCounter('vantage.agent.chars', { unit: '{character}', description: 'Characters agent tool calls took and answered, by tool and direction.' }),
+    badges: meter.createCounter('vantage.badges.earned', { description: 'Badges and levels people earned, by `look`: badge or first. Practice and an opening count none (VAN-5102).' }),
     stepLooks: meter.createCounter('vantage.step.looks', { description: "Looks the hub took at a step's check, by `when` (made: the card was made; opened: its person opened it; asked: they pressed Check again; event: an event named the thing; saved: the hub saved something; net: the clock; run: a connector's own run) and `outcome`: found (the step ended), not-yet, cannot-see, or queued (a connector's run was queued)." }),
   };
 }
@@ -330,6 +334,23 @@ export function observePlans(db: Db, meter: Meter = hubMeter()): void {
       r.observe(runs, m.runs - m.handoffs, { org: m.org, handoff: 'none' });
     }
   }, [items, waits, runs]);
+}
+
+/**
+ * Reports whether badges keep up (VAN-5102), for each organization: how
+ * long the first person in line has waited to be worked out, and how many
+ * people hold a badge or looked at theirs.
+ * Never who, and never what one of them holds.
+ */
+export function observeBadges(db: Db, meter: Meter = hubMeter()): void {
+  const wait = meter.createObservableGauge('vantage.badges.wait', { unit: 's', description: "How long the person who waited longest has waited for their badges to be worked out, by organization." });
+  const people = meter.createObservableGauge('vantage.badges.people', { description: 'People by organization and `what`: here (signed in), holding (hold a badge), or looked (saw their own, so others may).' });
+  meter.addBatchObservableCallback(async (r) => {
+    for (const m of (await badgeMeasures(db).catch(() => undefined)) ?? []) {
+      r.observe(wait, m.waitSeconds, { org: m.org });
+      for (const what of LOOKS) r.observe(people, m[what], { org: m.org, what });
+    }
+  }, [wait, people]);
 }
 
 /**

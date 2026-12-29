@@ -136,3 +136,38 @@ To take it into a meeting, ask for a slide instead.
 ## Who can change the order
 
 The program's steward, a steward above them, or an admin. Everyone who can open the space can see the roadmap.
+
+```quiz
+- word: roadmap
+  means: 'What a program does now, next, and later'
+- word: lineup
+  means: 'The one order a program keeps for all its work'
+- ask: 'How do you move an item from Later to Next?'
+  right: 'Add it to a plan that has not started'
+  wrong:
+    - 'Change its priority'
+    - 'Drag it on the item''s page'
+  why: 'You do not pick the group. Vantage reads it from the plan the item is in.'
+  part: 'Move work from Later to Next'
+- ask: 'What does Now hold?'
+  right: 'The open work in the plan that is running'
+  wrong:
+    - 'The work with the highest priority'
+    - 'What was added today'
+  why: 'A plan that has not started shows under Next.'
+  part: 'Open the roadmap'
+- ask: 'Where do people and agents take work from?'
+  right: 'The top of the lineup'
+  wrong:
+    - 'The newest items'
+    - 'Any item with a due date'
+  why: 'Drag a row up or down to change the order.'
+  part: 'Change what comes first'
+- ask: 'A row in the lineup says "after" and another item. What happens to it?'
+  right: 'It is passed over until that one is done'
+  wrong:
+    - 'It is dropped'
+    - 'It starts anyway'
+  why: 'Move that other one up if this one matters more.'
+  part: 'Read the Lineup'
+```

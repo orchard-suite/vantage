@@ -80,6 +80,8 @@ import type { SproutView } from '../sprout/contract.ts';
 import type { PackModel } from './goal-pack-view.ts';
 import type { GuideView } from './guide-model.ts';
 import type { GuideCover } from './guide-routes.ts';
+import type { BadgesPage, PersonPage } from './profile-page.ts';
+import type { AdminBadgesModel } from './admin-badges.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -111,6 +113,9 @@ export type View =
   | ({ readonly kind: 'time' } & TimeModel)
   | ({ readonly kind: 'jobs' } & JobsPage)
   | ({ readonly kind: 'space-jobs' } & SpaceJobsPage)
+  | ({ readonly kind: 'person' } & PersonPage)
+  | ({ readonly kind: 'badges' } & BadgesPage)
+  | ({ readonly kind: 'admin-badges' } & AdminBadgesModel)
   | ({ readonly kind: 'showcases' } & ShowcasesPage)
   | ({ readonly kind: 'showcase' } & ShowcasePage)
   | ({ readonly kind: 'admin-jobs' } & AdminJobsPage)

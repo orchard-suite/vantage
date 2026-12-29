@@ -62,3 +62,34 @@ You can mention only people who can already open the page. [Let the person in](v
 ## News about a whole space
 
 A space's owner chooses what the space sends out, on the space's **Settings** page. That does not change what you chose for yourself.
+
+```quiz
+- ask: 'You turn off every kind of news. What about a question that needs you?'
+  right: 'It still shows in your Inbox'
+  wrong:
+    - 'It goes to your email'
+    - 'It is lost until you turn news on again'
+  why: 'Turning news off never hides a question or an approval that waits for you.'
+  part: 'If you turn everything off'
+- ask: 'You type @ and a name is not in the list. Why?'
+  right: 'That person cannot open the page'
+  wrong:
+    - 'That person is on holiday'
+    - 'You mentioned them today already'
+  why: 'You can mention only people who can open the page. Let them in first.'
+  part: 'Why a name is not in the list'
+- ask: 'How do you get a teammate''s attention on a page?'
+  right: 'Write a comment with @ and their name'
+  wrong:
+    - 'Star the page'
+    - 'Change its title'
+  why: 'They get it in their Inbox. A question stays there until they answer.'
+  part: 'Get someone''s attention'
+- ask: 'You want to see news only when you open Vantage. Which word do you pick?'
+  right: 'Inbox only'
+  wrong:
+    - 'Inbox and email'
+    - 'Off'
+  why: 'Off means you are not told at all.'
+  part: 'Choose what reaches you'
+```

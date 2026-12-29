@@ -166,3 +166,34 @@ One problem opens the item again. With more than one, each becomes a new item.
 ## Who can change an item
 
 Anyone who can edit the space. Someone who can only view can read it, comment on it, and watch it.
+
+```quiz
+- ask: 'Which title tells you when to stop?'
+  right: 'The queue shows every order'
+  wrong:
+    - 'Fix the queue'
+    - 'Queue improvements'
+  why: 'Say what will be true when the work is done.'
+  part: 'Make an item'
+- ask: 'What does the blue button on an item do?'
+  right: 'The next step, whatever it is now'
+  wrong:
+    - 'It always ends the item'
+    - 'It saves the page'
+  why: 'It changes as the work goes on.'
+  part: 'Press the next step'
+- ask: 'Two items are in the wrong order: one must be finished first. How do you say so?'
+  right: 'Link the other one to it with Blocked by'
+  wrong:
+    - 'Give it a high priority'
+    - 'Write it in the title'
+  why: 'Vantage then holds that one back, and tells you when it is free.'
+  part: 'Link it to other things'
+- ask: 'You will not do an item, and want it off the list but not lost. What do you press?'
+  right: 'Set aside'
+  wrong:
+    - 'Drop'
+    - 'Snooze'
+  why: 'Drop ends it. Set aside puts it on a shelf, and it keeps everything.'
+  part: 'The other steps'
+```

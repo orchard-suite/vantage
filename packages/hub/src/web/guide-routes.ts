@@ -47,7 +47,7 @@ export async function sendGuide(ctx: AppContext, c: Context<HubEnv>, p: Principa
   // A page's old name opens it at the address it has now.
   const now = page === undefined ? undefined : pageNamed(book, page)?.id;
   if (now !== undefined && now !== page) return c.redirect(guideHref(book, now));
-  const view = await guideView(ctx, p, book, page, c.req.query('path'));
+  const view = await guideView(ctx, p, book, page, c.req.query('path'), c.req.query('quiz'));
   if (!view) throw notFound(`page ${page} of ${book.name}`);
   const crumbs: Crumb[] = [...at.crumbs, ...(view.page ? [{ label: book.name, href: book.href }, { label: view.page.title }] : [{ label: book.name }])];
   ctx.log.debug('guide.render', { userId: p.userId, guide: book.address, page: page ?? null });

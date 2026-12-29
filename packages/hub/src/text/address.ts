@@ -23,7 +23,7 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -126,6 +126,8 @@ export type Address =
   | { readonly kind: 'file'; readonly id: string; readonly part?: string }
   /** The Goals place (VAN-5054): `goals` the cut it opens on for the caller, `goals/mine`, `goals/<scope>`, `goals/everyone`; `#<year>` names a year. */
   | { readonly kind: 'goals'; readonly cut?: string; readonly part?: string }
+  /** A person's page (VAN-5102): `people/<address>`, or `people/@me` for the caller's own, with what is close and what to try. */
+  | { readonly kind: 'person'; readonly who: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -221,6 +223,7 @@ export function parseAddress(text: string | undefined): Address {
   }
   if (head === 'day') return { kind: 'day', ...withPart };
   if (head.startsWith('day/') && head.length > 'day/'.length) return { kind: 'day', day: head.slice('day/'.length), ...withPart };
+  if (head.startsWith('people/') && head.length > 'people/'.length) return { kind: 'person', who: head.slice('people/'.length), ...withPart };
   if (isSproutAddress(head)) return { kind: 'sprout', path: head.replace(/\/+$/, ''), ...withPart };
   if (head.startsWith('files/') && head.length > 'files/'.length) return { kind: 'file', id: head.slice('files/'.length), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
@@ -387,6 +390,8 @@ export function thingAddress(a: Address): string {
       return a.path;
     case 'file':
       return `files/${a.id}`;
+    case 'person':
+      return `people/${a.who}`;
     case 'day':
       return a.day ? `day/${a.day}` : 'day';
     case 'goals':

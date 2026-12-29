@@ -83,3 +83,34 @@ Every version is kept. The list is under the box, with who changed it and when. 
 ## For admins
 
 The words of the organization and the personas are in **Admin**, then **Sprout**. They reach everyone, so try them on yourself first. See [Sprout for everyone](view:sprout-admin#voice).
+
+```quiz
+- ask: '"Prices are in euros and include tax." Where does this belong?'
+  right: 'In the space''s instructions'
+  wrong:
+    - 'In your own words'
+    - 'In a comment'
+  why: 'It is true for the work, and not for you.'
+  part: 'Write one for a whole space'
+- ask: 'Two layers say different things. Which one wins?'
+  right: 'The later one'
+  wrong:
+    - 'The longer one'
+    - 'The one an admin wrote'
+  why: 'An agent reads the organization''s words first, and your own words last.'
+  part: 'Whose words win'
+- ask: 'Which line works best?'
+  right: 'End each answer with the next step'
+  wrong:
+    - 'Be more helpful'
+    - 'Be careful'
+  why: 'Say what you would see if the agent did it.'
+  part: 'Write instructions that work'
+- ask: 'What must never go into instructions?'
+  right: 'A password'
+  wrong:
+    - 'A date format'
+    - 'The reason for a rule'
+  why: 'A password belongs in a connector''s secret.'
+  part: 'What does not belong here'
+```

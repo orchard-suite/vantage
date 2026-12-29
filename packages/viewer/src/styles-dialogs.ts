@@ -37,6 +37,7 @@ export const DIALOG_STYLES = `
 .v-exp-fmt-words span{font-size:11.5px;line-height:15px;color:var(--muted)}
 .v-exp-opts{padding:16px 22px 18px}
 .v-exp-note{margin:4px 0 0;padding:10px 12px;border-radius:var(--r-m);background:var(--bg);border:1px solid var(--line);font-size:12.5px;line-height:18px;color:var(--ink2)}
+.v-exp-note.bad{background:var(--bad-bg);border-color:transparent;color:var(--bad-ink)}
 
 .v-dlg:has(.v-share-tabs){max-width:520px}
 .v-share-tabs{padding:0 22px}

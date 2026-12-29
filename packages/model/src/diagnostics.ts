@@ -91,6 +91,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'style-unknown': 'styles',
   'style-closed': 'styles',
   'deck-file-missing': 'deck-slides',
+  'deck-export': 'deck-slides',
   'deck-preamble': 'deck-slides',
   'deck-layout': 'deck-slides',
   'deck-block': 'deck-slides',

@@ -303,3 +303,34 @@ Only you can read your conversations, unless your organization keeps them as rec
 | It cannot open something | Ask the owner of that space to let you in |
 
 An admin sets the limits. See [Sprout for everyone](view:sprout-admin#limits).
+
+```quiz
+- ask: 'Which way of asking works best?'
+  right: 'Make me two slides about this'
+  wrong:
+    - 'How do I make slides?'
+    - 'Slides?'
+  why: 'Ask for the finished thing.'
+  part: 'Ask for something'
+- ask: 'Sprout wrote a message to someone. When does it go?'
+  right: 'When you press Send'
+  wrong:
+    - 'As soon as it is written'
+    - 'After a minute, unless you stop it'
+  why: 'Sprout never sends anything to another person by itself.'
+  part: 'Say yes before something is sent'
+- ask: 'An answer surprises you. Where do you look?'
+  right: 'In the steps, to see what it read'
+  wrong:
+    - 'In your preferences'
+    - 'In the Library'
+  why: 'Most of the time it read the wrong page, and you can tell it the right one.'
+  part: 'Check what it did'
+- ask: 'You want to ask about a new subject. What do you do?'
+  right: 'Start a new conversation'
+  wrong:
+    - 'Go on in the longest one you have'
+    - 'Delete the old one first'
+  why: 'A long conversation about five things gives worse answers.'
+  part: 'Start a new conversation'
+```

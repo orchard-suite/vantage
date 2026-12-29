@@ -13,6 +13,7 @@ import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
 import { sproutThing } from '../sprout/text.ts';
 import { fileThing } from '../files/files.ts';
+import { personThing } from '../people/text.ts';
 import { yourDayThing } from '../day/text.ts';
 import { STALE, staleOf } from './stale.ts';
 import { mineText } from '../tracking/mine.ts';
@@ -305,6 +306,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await sproutThing(ctx, p, a.path)), kind: 'markdown' };
     case 'file':
       return { ...(await fileThing(ctx, p, a.id, a.part)), kind: 'markdown' };
+    case 'person':
+      return personThing(ctx, p, a.who);
     case 'day':
       return { ...(await yourDayThing(ctx, p, a.day)), kind: 'markdown' };
     default:

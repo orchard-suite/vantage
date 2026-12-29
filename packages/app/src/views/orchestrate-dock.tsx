@@ -15,6 +15,7 @@ import { Drop, Line, Panes, useOz, usePlans } from './orchestrate-kit.tsx';
 import { newPlanOf, pickedOf } from './orchestrate-picks.ts';
 import { SET_WORD, useSets, type SetAsk, type SetBy } from './orchestrate-sets.tsx';
 import { picks, usePicks } from './orchestrate-visit.ts';
+import { didIt } from '../lib/did.ts';
 
 /** Puts work in a plan: a new one named from what it was picked by, or one that is open. */
 export function PlanMenu({ keys, from, close }: { readonly keys: readonly string[]; readonly from: ReadonlySet<string>; readonly close: () => void }) {
@@ -67,7 +68,7 @@ export function Dock() {
         <b>{at.words}</b>
         <small aria-live="polite">{busy ?? at.says}</small>
       </div>
-      <button type="button" className="btn p" disabled={none} onClick={() => void plans.make(fresh.title, fresh.from, at.go)}>
+      <button type="button" className="btn p" disabled={none} onClick={() => (didIt('off-the-map'), void plans.make(fresh.title, fresh.from, at.go))}>
         Plan these
       </button>
       <Drop label="Add to a plan" up disabled={none}>
@@ -79,7 +80,7 @@ export function Dock() {
       <Drop label="Set" up wide right disabled={busy !== undefined || !sets.length}>
         {(close) => <SetMenu rows={sets} close={close} />}
       </Drop>
-      <AskChief className="btn" ask={aboutThese([...on])} />
+      <AskChief className="btn" ask={aboutThese([...on])} before={() => on.size > 1 && didIt('whole-handful')} />
       <button type="button" className="btn g" aria-label="Let the picks go" onClick={() => picks.clear()}>
         <Icon name="close" size={14} />
       </button>

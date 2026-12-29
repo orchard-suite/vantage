@@ -67,3 +67,34 @@ Your [chief of staff](view:chief-of-staff) can do both reads with you, and tell 
 ## If you only follow along
 
 Open the program's space and read its **Overview**. Press the star beside the space's name to keep it at the top of your list. You do not have to answer anything unless a card reaches your Inbox.
+
+```quiz
+- ask: 'You read a card and cannot answer it now. What do you do?'
+  right: 'Press Snooze and pick a time'
+  wrong:
+    - 'Leave it open in a tab'
+    - 'Answer anything, and fix it later'
+  why: 'A snoozed card comes back by itself at the time you picked.'
+  part: 'Next: clear your Inbox'
+- ask: 'You have five minutes for your Inbox. Which card do you take first?'
+  right: 'The one at the top'
+  wrong:
+    - 'The newest one'
+    - 'The shortest one'
+  why: 'The list puts the card that frees the most work at the top.'
+  part: 'Next: clear your Inbox'
+- ask: 'You see a bug while you do something else. What is the best thing to do?'
+  right: 'Press C, write what should be true, and go on'
+  wrong:
+    - 'Stop, and start to fix it'
+    - 'Keep it in your head until the end of the day'
+  why: 'Write it down at once, then go back to what you were doing. Nobody starts it until someone says so.'
+  part: 'When a new idea or a bug turns up'
+- ask: 'Where do you look to see which agents work right now?'
+  right: 'Orchestrate, then At work now'
+  wrong:
+    - 'Your journal'
+    - 'The Library'
+  why: 'At work now has one row for each agent, with what it works on and for how long.'
+  part: 'During the day: look in, then get on'
+```

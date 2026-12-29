@@ -34,6 +34,8 @@ export interface ProducerInput {
   readonly onWarning: (message: string) => void;
   /** Who the copy is for: a roadmap or a goals view draws what this reader may see (VAN-3036, VAN-5054). A publication run has no reader, so those views are left out. */
   readonly reader?: Principal | undefined;
+  /** One slide of the deck a one-off export names, by its id or number. */
+  readonly slide?: string | undefined;
 }
 
 /** What each roadmap and goals view draws, as the reader may see it, read here because the render pool reaches no database. */
@@ -122,6 +124,7 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
       slug: document.slug,
       formats: publication.formats,
       views: publication.views,
+      slide: input.slide,
       theme: publication.theme,
       titleBlock: Boolean(publication.titleBlock),
       stamp,

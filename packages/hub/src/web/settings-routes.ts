@@ -29,7 +29,9 @@ import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
 import { prefsSections } from './settings-prefs.ts';
 import { prefsData } from './settings-prefs-data.ts';
-import { notifyModel } from './settings-notify.ts';
+import { notifyModel, type NotifyModel } from './settings-notify.ts';
+import { badgeHub } from '../badges/read.ts';
+import { readPrefs } from '../prefs/repo.ts';
 import { tokensModel } from './settings-tokens.ts';
 import { jobsPage } from './jobs.ts';
 import { ownedTeamSpaces, sendSettings } from './settings-send.ts';
@@ -73,8 +75,9 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/settings/notifications', async (c) => {
     const p = signedIn(c);
     const email = await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]);
-    const view = notifyModel(await channels(ctx, p.userId), email?.email ?? null);
-    return sendSettings(ctx, c, p, { title: 'Notifications', on: { account: 'notifications' }, sections: view.groups.map((g) => ({ label: g.title, id: `n-${g.start}` })), view: { kind: 'notify', ...view } });
+    const [picked, badges] = await Promise.all([channels(ctx, p.userId), badgeHub(ctx.dbRead, p.orgId)]);
+    const view: NotifyModel = { ...notifyModel(picked, email?.email ?? null), ...(badges.state === 'on' ? { badges: (await readPrefs(ctx.dbRead, p.userId))['badges.show'] } : {}) };
+    return sendSettings(ctx, c, p, { title: 'Notifications', on: { account: 'notifications' }, sections: [...view.groups.map((g) => ({ label: g.title, id: `n-${g.start}` })), ...(view.badges ? [{ label: 'New badges', id: 'n-badges' }] : [])], view: { kind: 'notify', ...view } });
   });
 
   app.get('/settings/tokens', async (c) => {

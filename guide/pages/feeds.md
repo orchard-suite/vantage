@@ -78,3 +78,34 @@ relations:
 - If your system cannot read its own data, send that too. Then the connector turns red, and people know that the facts are old.
 
 After that, it works like every other [connector](view:connectors). You can tie boxes to these things.
+
+```quiz
+- ask: 'A script runs now and then, and needs what changed. What is the simplest way?'
+  right: 'Ask Vantage for the list of changes'
+  wrong:
+    - 'Read every page again'
+    - 'Put a message on a broker'
+  why: 'Call it with the last value of next, and you get only what is new.'
+  part: 'Which way to choose'
+- ask: 'You read the list of changes. Which value do you keep for next time?'
+  right: 'The value of `next`'
+  wrong:
+    - 'The time on your clock'
+    - 'The number of changes you got'
+  why: 'Send it as `after`, and nothing comes twice.'
+  part: 'changes'
+- ask: 'Your message broker is down for an hour. What happens to the messages?'
+  right: 'They wait, and are sent later'
+  wrong:
+    - 'They are lost'
+    - 'Work in Vantage stops'
+  why: 'Nobody''s work is held up.'
+  part: 'events'
+- ask: 'A system pushes a batch and leaves one thing out. What does Vantage think?'
+  right: 'That thing is gone'
+  wrong:
+    - 'Nothing has changed'
+    - 'The batch is broken'
+  why: 'Send everything each time.'
+  part: 'push'
+```

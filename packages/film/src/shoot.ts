@@ -211,7 +211,7 @@ async function practice(browser: Browser, ask: ShootAsk, p: Practice): Promise<P
 }
 
 async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot> {
-  const context = await opened(browser, ask, p.size, SCALE);
+  const context = await opened(browser, p.headers ? { ...ask, headers: { ...ask.headers, ...p.headers } } : ask, p.size, SCALE);
   try {
     const page = await context.newPage();
     const stopped = async (why: string): Promise<Shot> => {
