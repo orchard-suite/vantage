@@ -7,8 +7,13 @@ pictures:
   - name: item-page
     at: /w/payments/work/PAY-100
     pad: 0
-    crop: {x: 12, y: 12, height: 730}
+    crop: {x: 12, y: 12, height: 790}
     marks: [{after: css .nw-road}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #activity .fo-n'}, {after: css .ic-facts dt >> nth=0}]
+  - name: item-summary
+    at: /w/payments/work/PAY-100
+    of: css .sz
+    pad: 12
+    steps: [{press: css .sz-b}, {see: css .sz-lead, within: 20}]
   - name: item-new
     at: /w/beacon
     of: 'css dialog[open]'

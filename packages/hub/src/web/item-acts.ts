@@ -31,6 +31,7 @@ import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
 import { num, nth, plural, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
+import { todoOf } from './item-todo.ts';
 
 /** How a button is drawn: the one main button, a plain act, or a quiet one. */
 export type Tone = 'primary' | 'plain' | 'ghost';
@@ -123,6 +124,8 @@ export interface OneCard {
   readonly menuStart: boolean;
   /** The reader's other places to run it are in the menu. */
   readonly menuPlaces: boolean;
+  /** What it asks of the reader, in a sentence or two as HTML, for its summary (item-todo.ts). */
+  readonly todo: string;
 }
 
 /** What the fold reads: the item's page, less the answer itself. */
@@ -474,6 +477,7 @@ export function oneCard(m: ItemFacts): OneCard {
     hand: rest.filter((o) => o.byHand).map((o) => o.to),
     menuStart: offers && draft.at !== 'epic' && !one.some((b) => b.kind === 'start' || b.kind === 'elsewhere' || b.kind === 'resume'),
     menuPlaces: places && !one.some((b) => b.kind === 'elsewhere'),
+    todo: named(todoOf(m, { at: draft.at, pill: { word: draft.pill[0], look: draft.pill[1] }, say: draft.say, rows, bar: one })),
   };
 }
 

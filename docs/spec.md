@@ -4638,6 +4638,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tries at most, before a person sees it. Sprout reads the steps nobody who asked is there
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.
+  An item's page holds one shut line above its card, Summarize with
+  Sprout (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is
+  the press: `POST /items/<item>/summary` answers with words that still
+  hold, or with an ask the page waits on (`GET ...?ask=`), written by the
+  same writer in one metered call. Sprout writes what the work is for,
+  where it stands, and what is in its way; what the reader does is the
+  hub's own row, worked out for each reader with no model
+  (`web/item-todo.ts`). The words are kept beside the item in
+  `item_summaries`, never in its history, with the print of the facts
+  they were written from (`desk/summary-facts.ts`). Those facts are what
+  the reader may see, and hold nothing about the reader and nothing that
+  moves with the clock alone. So everyone who sees the same facts reads
+  one summary, someone who sees less gets their own, and it is written
+  again only when a person opens the line and the facts have moved. The
+  hub checks every number and every name in the words against the facts:
+  words that say one the facts lack are written again, never shown. Every
+  kind of tracked item has the line, on a hub whose Sprout has a
+  credential.
   The card's summary is the hub's own words, counted from the item's
   events since the press. A press is an `explain-asked` event that
   names who wrote the card. Misses are counted (VAN-0014 point 9,

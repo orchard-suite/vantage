@@ -1,14 +1,15 @@
 /**
  * The page of one tracked item (VAN-5017, VAN-5084), as item-model.ts lays
  * it out. Its head names what it is part of, then its title. Under it, one
- * card says where it stands, what is in its way, and what to do next, and
- * holds every act. Then the work: what it is, its parts in the order they
- * run, and its Done when. Everything else folds to one line each (the rest
- * of what was written, the agent's notes, files, where its commits went,
- * how it was weighed, and its activity), and a fold a person opened stays
- * open. Beside the work, a column of its facts and its links. Every button
- * calls the same verbs the API and the agents call; a peek of the Work tab
- * draws the same view.
+ * shut line offers a summary by Sprout (item-summary.tsx), then one card
+ * says where it stands, what is in its way, and what to do next, and holds
+ * every act. Then the work: what it is, its parts in the order they run, and
+ * its Done when. Everything else folds to one line each (the rest of what
+ * was written, the agent's notes, files, where its commits went, how it was
+ * weighed, and its activity), and a fold a person opened stays open. Beside
+ * the work, a column of its facts and its links. Every button calls the same
+ * verbs the API and the agents call; a peek of the Work tab draws the same
+ * view.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
@@ -20,6 +21,7 @@ import { whoName } from '../lib/people.ts';
 import { ItemTitle, useTitle } from './item-title.tsx';
 import { ItemCard } from './item-card.tsx';
 import { LockNote } from './item-lock.tsx';
+import { ItemSummary } from './item-summary.tsx';
 import { Fold } from './item-fold.tsx';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
@@ -116,6 +118,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         <div className="oi-cols">
           <div className="oi-main">
             <LockNote m={m} />
+            <ItemSummary m={m} />
             <ItemCard m={m} title={title} />
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}

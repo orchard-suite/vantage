@@ -1,0 +1,47 @@
+/**
+ * The preview hub's Sprout, for the words it writes on a page: a summary of
+ * an item, or an explanation of a card. The preview has no model, so the
+ * answer is this script's own, made from the facts the hub handed it, and
+ * the hub holds it to those facts as it would Sprout's.
+ */
+import type { TestApp } from '../packages/hub/src/testing.ts';
+import type { ReadAsk } from '../packages/hub/src/sprout/desk-read.ts';
+import { explains } from '../packages/hub/src/sprout/explain-run.ts';
+import { SUMMARY_JOB } from '../packages/hub/src/desk/summary.ts';
+import type { Written } from '../packages/hub/src/desk/summary-words.ts';
+
+/** A credential no call is ever made on, so the pages that need Sprout show as they do on a hub that has it. */
+export const SPROUT_ENV: Record<string, string> = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'preview', AI_MODEL: 'claude-preview' };
+/** About as long as a short call takes, so the page shows its wait. */
+const THINKS_MS = 2_500;
+
+/** The first words a pattern finds in the facts. */
+const read = (facts: string, what: RegExp): string => what.exec(facts)?.[1] ?? '';
+
+/** What it says of the items the guide and the pictures show, by title. */
+const SAYS: Readonly<Record<string, (facts: string) => Written>> = {
+  'A clerk changes a price at the till, beside the sale': (f) => ({
+    lead: 'The till gets its own price panel, so a clerk can change a price without leaving the sale.',
+    stands: `${read(f, /(\d+) shipped/)} of ${read(f, /Its parts: (\d+)/)} parts have shipped. ${read(f, /(\d+) ready to start/)} more are ready, and nobody is on them.`,
+    way: `The spend limit is reached, so no agent starts new parts. Other work must also ship first: [${read(f, /\[(\d+)\] A clerk finds any product/)}].`,
+  }),
+  'The label shows the new address when a customer moves': (f) => ({
+    lead: 'A label prints the new address when a customer moves, so a parcel no longer goes to the wrong door.',
+    stands: `An agent is building it now. ${read(f, /Its checks: (\d+ of \d+) are met/)} checks are met. Still to do: a parcel already packed keeps the label it has.`,
+    way: '',
+  }),
+};
+
+const summary = (facts: string): Written => {
+  const title = read(facts, /The work: (.+)/);
+  return SAYS[title]?.(facts) ?? { lead: `${title}.`, stands: `It is in ${read(facts, /Where it stands: ([^,\n]+)/)}.`, way: '' };
+};
+
+const ask: ReadAsk = async (req) => {
+  await new Promise((r) => setTimeout(r, THINKS_MS));
+  const said = req.system.endsWith(SUMMARY_JOB) ? summary(req.prompt) : { what: 'The work stopped to ask a person one thing.', do: 'Read the question above and pick an answer.', left: 'An agent goes on from there.' };
+  return { text: JSON.stringify(said), model: req.model, usage: { input: 900, output: 120, cacheRead: 0, cacheWrite: 0 } };
+};
+
+/** Writes what people press for while the preview runs. */
+export const startSprout = (t: TestApp): Promise<void> => explains(t.ctx, ask).start();
