@@ -1,7 +1,8 @@
 /**
  * Each person's manager, as the catalog relates them (VAN-3088, VAN-3094),
  * and each person's id in the time system, as the catalog carries it
- * (VAN-3097).
+ * (VAN-3097), and what they do and the team they do it in, for their
+ * profile (VAN-5101).
  * The scope setting's `people` names the catalog's kind for people and the
  * relation from a person to their manager; each catalog fill reads every
  * present person of that kind, matches both ends to people in the hub by
@@ -18,6 +19,8 @@ export interface PeopleSetting {
   readonly kind: string;
   readonly manager?: string | undefined;
   readonly timeId?: string | undefined;
+  readonly role?: string | undefined;
+  readonly team?: string | undefined;
 }
 
 /** The addresses an entity's fields list, by the fields the setting names. */
@@ -51,6 +54,39 @@ export function timeIdsInModel(model: ObservedModel, people: PeopleSetting, fiel
     const id = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
     return id ? [{ person: addressesOf(e.facts, fields), timeId: id }] : [];
   });
+}
+
+/** Each present person of the kind with a role or a team, as the catalog writes them: what their profile says under their name. */
+export function rolesInModel(model: ObservedModel, people: PeopleSetting, fields: readonly string[]): { person: string[]; role?: string; team?: string }[] {
+  if (!people.role && !people.team) return [];
+  const byId = new Map(Object.values(model.entities).map((e) => [e.id, e]));
+  // A team may be a field of theirs, or a thing of the catalog they are related to.
+  const teams = new Map(Object.values(model.relations).flatMap((r) => (r.missingSince === undefined && r.label === people.team && byId.has(r.to) ? [[r.from, byId.get(r.to)!.name] as const] : [])));
+  return Object.values(model.entities).flatMap((e) => {
+    if (e.missingSince !== undefined || (e.type !== people.kind && !e.tags.includes(people.kind))) return [];
+    const said = (field: string | undefined): string | undefined => {
+      const v = field ? e.facts[field] : undefined;
+      return typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined;
+    };
+    const role = said(people.role);
+    const team = said(people.team) ?? teams.get(e.id);
+    return role || team ? [{ person: addressesOf(e.facts, fields), ...(role ? { role } : {}), ...(team ? { team } : {}) }] : [];
+  });
+}
+
+/** Replaces what the organization's people do, and their teams, with the ones whose person the hub knows; answers how many it kept. */
+export async function replaceRoles(db: Db, orgId: string, found: readonly { person: readonly string[]; role?: string; team?: string }[]): Promise<number> {
+  const known = await peopleByAddress(db, orgId, found.flatMap((x) => x.person));
+  const rows = new Map<string, { role?: string; team?: string }>();
+  for (const x of found) {
+    const user = x.person.map((a) => known.get(a)).find((id) => id !== undefined);
+    if (user) rows.set(user, x);
+  }
+  await db.transaction(async (tx) => {
+    await tx.query('delete from person_roles where org_id = $1', [orgId]);
+    await tx.query('insert into person_roles (org_id, user_id, role, team) select $1, * from unnest($2::text[], $3::text[], $4::text[])', [orgId, [...rows.keys()], [...rows.values()].map((r) => r.role ?? null), [...rows.values()].map((r) => r.team ?? null)]);
+  });
+  return rows.size;
 }
 
 /** Replaces the organization's time system ids with the ones whose person the hub knows; answers how many it kept. */

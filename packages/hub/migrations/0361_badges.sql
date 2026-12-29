@@ -36,6 +36,9 @@ create table badge_people (
   judged_at timestamptz,
   -- Their first look at their own badges: only from then do others see them.
   looked_at timestamptz,
+  -- Their last look, and when they were last told of badges new to the list.
+  seen_at timestamptz,
+  list_told_at timestamptz,
   -- The badges they put first, in their order.
   picks text[] not null default '{}'
 );
@@ -115,6 +118,21 @@ create table badge_orgs (
   audit_at timestamptz
 );
 insert into badge_orgs (org_id, state) select id, 'practice' from orgs;
+
+-- When each badge first stood on this hub's list, so one added later is marked new.
+create table badge_list (
+  badge text primary key,
+  at timestamptz not null default now()
+);
+
+-- What each person does and the team they do it in, as the catalog says, replaced whole on each fill.
+create table person_roles (
+  org_id text not null references orgs(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  role text,
+  team text,
+  primary key (org_id, user_id)
+);
 
 -- How far each talk with Sprout was read, and whether the turn it stands in answers its person.
 create table badge_talks (

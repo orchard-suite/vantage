@@ -9,6 +9,8 @@ import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { channelName } from '../db/db.ts';
 import { follow } from '../models/model.ts';
+import { BADGES } from './catalog.ts';
+import { FIRSTS } from './firsts.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { itemDeeds } from './item-model.ts';
 import { judge } from './judge.ts';
@@ -77,10 +79,21 @@ async function open(db: Db, orgId: string, log: Logger): Promise<void> {
   log.info('badges.opened', { orgId, people: people.length, given });
 }
 
+/** Whether this process wrote the release's list down. */
+let listed = false;
+/** Keeps the day each badge first stood on this hub's list, so a later one is marked new, and gives a hub made since badges began its own row, on from the start. */
+async function begin(db: Db): Promise<void> {
+  await db.query("insert into badge_orgs (org_id, opened_at) select id, now() from orgs on conflict do nothing");
+  if (listed) return;
+  await db.query('insert into badge_list (badge) select unnest($1::text[]) on conflict do nothing', [[...FIRSTS.map((f) => f.id), ...BADGES.filter((b) => !b.surprise && !b.retired).map((b) => b.id)]]);
+  listed = true;
+}
+
 /** One pass; answers whether people still wait. */
 export async function badgePass(ctx: AppContext, log: Logger): Promise<boolean> {
   const { db } = ctx;
   let more = false;
+  await begin(db);
   // A stretch at a time, until the deeds stand where the feed does.
   while ((await follow(db, itemDeeds, log)) > 0);
   for (const { org_id: orgId, state } of await db.query<{ org_id: string; state: State }>('select org_id, state from badge_orgs order by org_id')) {

@@ -41,6 +41,10 @@ export const FACTS_MAX = 40;
 export const FactSchema = z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(300) }).strict();
 export type Fact = z.output<typeof FactSchema>;
 
+/** The longest words about themselves a person's page shows, and how many things to ask them. */
+export const ABOUT_MAX = 280;
+export const ASK_MAX = 8;
+
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */
   'spaces.open': { schema: z.boolean(), fallback: true },
@@ -112,6 +116,12 @@ export const PREFS = {
   'sprout.host': { schema: z.string().trim().max(200), fallback: '', personal: true },
   /** The persona the person's conversations follow when they pick none in one (VAN-5046 point 7); empty follows the organization's. Theirs alone. */
   'sprout.persona': { schema: z.union([z.literal(''), z.string().regex(PERSONA_NAME)]), fallback: '', personal: true },
+  /** How a new badge shows itself (VAN-5101): a card in the corner, only on the person's own page, or never. */
+  'badges.show': { schema: z.enum(['card', 'page', 'never']), fallback: 'card' },
+  /** The badges a person keeps to themselves: all of them, or some by id. Theirs alone. */
+  'badges.hide': { schema: z.object({ all: z.boolean(), ids: z.array(z.string().max(120)).max(400) }).strict(), fallback: { all: false, ids: [] }, personal: true },
+  /** What a person's page says about them, in their own words, and what to ask them (VAN-5101). Theirs alone to write, and everyone's to read. */
+  'profile.about': { schema: z.object({ text: z.string().trim().max(ABOUT_MAX), ask: z.array(z.string().trim().min(1).max(40)).max(ASK_MAX) }).strict(), fallback: { text: '', ask: [] }, personal: true },
   /** Which of Sprout's steps the chat draws (sprout/chat-view.ts). */
   'sprout.tools': { schema: z.enum(CHAT_TOOLS), fallback: 'showAll' },
   /** What a finished turn of Sprout's folds (sprout/chat-view.ts). */

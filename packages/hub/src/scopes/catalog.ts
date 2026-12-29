@@ -27,7 +27,7 @@ import { mirrorFields } from '../sources/mirror.ts';
 import { owedFillOf } from '../sources/mirror-fill.ts';
 import { addressesIn } from '../auth/people.ts';
 import { learnGitIdentities } from './git-identities.ts';
-import { managersInModel, replaceManagers, replaceTimeIds, timeIdsInModel } from '../people/managers.ts';
+import { managersInModel, replaceManagers, replaceRoles, replaceTimeIds, rolesInModel, timeIdsInModel } from '../people/managers.ts';
 import { groupPeopleInModel, replacePendingTeams } from '../people/group-members.ts';
 
 /**
@@ -129,7 +129,7 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
   if (setting.source !== 'catalog') return undefined;
   const feeds = await catalogConnector(ctx, source.org_id, setting.catalog);
   if (feeds?.id !== source.id) return undefined;
-  const people: [string, string[]][] = setting.catalog.people ? [[setting.catalog.people.kind, [...setting.catalog.addresses, ...(setting.catalog.people.timeId ? [setting.catalog.people.timeId] : [])]]] : [];
+  const people: [string, string[]][] = setting.catalog.people ? [[setting.catalog.people.kind, [...setting.catalog.addresses, ...[setting.catalog.people.timeId, setting.catalog.people.role, setting.catalog.people.team].filter((f) => f !== undefined)]]] : [];
   // The field that names an entry's kind is read with the rest, or a level could not be told.
   const kindFrom = setting.catalog.kindFrom;
   return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...setting.profile, ...(kindFrom[k] !== undefined ? [kindFrom[k]] : [])]]), ...people]);
@@ -197,7 +197,7 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   const scopes = scopesFromCatalog(model, setting.catalog, setting.profile);
   // Each person's manager and time system id, read beside the tree (VAN-3094, VAN-3097).
   const people = setting.catalog.people;
-  if (people) ctx.log.info('people.catalog.filled', { orgId, managers: await replaceManagers(ctx.db, orgId, managersInModel(model, people, setting.catalog.addresses)), timeIds: await replaceTimeIds(ctx.db, orgId, timeIdsInModel(model, people, setting.catalog.addresses)) });
+  if (people) ctx.log.info('people.catalog.filled', { orgId, managers: await replaceManagers(ctx.db, orgId, managersInModel(model, people, setting.catalog.addresses)), timeIds: await replaceTimeIds(ctx.db, orgId, timeIdsInModel(model, people, setting.catalog.addresses)), roles: await replaceRoles(ctx.db, orgId, rolesInModel(model, people, setting.catalog.addresses)) });
   const counts = await replaceScopes(ctx.db, orgId, 'catalog', scopes, ctx.log);
   // A git identity a person's entry lists is an address of theirs, so their commits count for them (VAN-3098).
   const gits = await learnGitIdentities(ctx.db, orgId, model, setting.catalog);
