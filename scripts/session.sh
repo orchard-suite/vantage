@@ -24,7 +24,8 @@
 #           changed and has not shown (VAN-3135); a finish that keeps the conversation open
 #           while no card holds its person's step goes back once to give
 #           the step a card; otherwise the turn is its person's.
-#   spend   Stop: what the run spent so far, each of its sessions once, totals only (VAN-3065).
+#   spend   Stop: what the run spent so far, each of its sessions once, totals only (VAN-3065),
+#           and how often it changed files in each repository, so the hub knows building from talking.
 #   end     SessionEnd: the run ends as its process closes.
 #   ship    the pulse's shipper (VANW-1378): each prompt, tool call, and
 #           reply is one line in a spool, the second it came, and nothing
@@ -175,6 +176,8 @@ made() {
       m_count=$((m_count + 1))
       m_message="$(git -C "$m_dir" show -s --format=%B "$m_sha" 2>/dev/null | head -c 8000 | json_text)"
       m_files="$(git -C "$m_dir" show --format= --name-only -z "$m_sha" 2>/dev/null | tr '\0' '\n' | head -300 | while IFS= read -r m_file; do printf '"%s",' "$(printf '%s' "$m_file" | json_text)"; done)"
+      # A commit that changes more than notes and docs counts as changed files, once, for what the run spent.
+      if ! grep -qF "$m_sha" "$dir/committed" 2>/dev/null && git -C "$m_dir" show --format= --name-only "$m_sha" 2>/dev/null | grep -qvE '\.(md|mdx|txt)"?$'; then printf '3\t%s\t%s\n' "$m_dir" "$m_sha" >> "$dir/committed"; fi
       m_shas="$m_shas\"$m_sha\","
       m_made="$m_made{\"sha\":\"$m_sha\",\"message\":\"$m_message\",\"files\":[${m_files%,}]},"
     done
@@ -191,6 +194,33 @@ report() {
   mv "$1" "$1.$$" 2>/dev/null || return 0
   if made "$1.$$"; then post commits "$body" 5 >/dev/null || post commits "$shas" 5 >/dev/null; fi
   rm -f "$1.$$"
+}
+
+# What the run changed so far, as its spend report tells the hub: each
+# repository, how many times, and the workspace its pointer names on this
+# hub. The lines on stdin are spend.sh's folders; the commits it made ride
+# beside them. A folder is looked up once, and one in no repository is left out.
+changes() {
+  h_hub="$(cat "$dir/hub" 2>/dev/null)"
+  [ -n "$h_hub" ] || h_hub="$(vantage_field url < "${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json" 2>/dev/null)"
+  cat - "$dir/committed" 2>/dev/null | cut -f1,2 > "$dir/changed.$$"
+  touch "$dir/places"
+  awk -F'\t' 'FILENAME == ARGV[1] { known[$1] = 1; next } $2 != "" && !($2 in known) { known[$2] = 1; print $2 }' "$dir/places" "$dir/changed.$$" | while IFS= read -r h_at; do
+    h_points="$([ -d "$h_at" ] && sh "$here/pointer.sh" "$h_at")"
+    h_repo="$(printf '%s\n' "$h_points" | sed -n 's/^repository: //p' | head -1)"
+    # One with no remote goes by its folder's name.
+    [ -n "$h_repo" ] || h_repo="$(basename "$(git -C "$h_at" rev-parse --show-toplevel 2>/dev/null)")"
+    h_space=""
+    h_on="$(printf '%s\n' "$h_points" | sed -n 's/^hub: //p' | head -1)"
+    [ "${h_on%/}" = "${h_hub%/}" ] && h_space="$(printf '%s\n' "$h_points" | sed -n 's/^workspace: //p' | head -1)"
+    printf '%s\t%s\t%s\n' "$h_at" "$h_repo" "$h_space" >> "$dir/places"
+  done
+  awk -F'\t' '
+    FILENAME == ARGV[1] { repo[$1] = $2; if ($3 != "") space[$2] = $3; next }
+    repo[$2] != "" && repo[$2] !~ /["\\]/ && space[repo[$2]] !~ /["\\]/ { r = repo[$2]; if (!(r in marks)) names[++n] = r; marks[r] += $1 }
+    END { for (i = 1; i <= n && i <= 60; i++) printf "%s{\"repository\":\"%s\"%s,\"marks\":%d}", (i > 1 ? "," : ""), names[i], (space[names[i]] != "" ? ",\"workspace\":\"" space[names[i]] "\"" : ""), marks[names[i]] }
+  ' "$dir/places" "$dir/changed.$$"
+  rm -f "$dir/changed.$$"
 }
 
 # Keeps when the session opened, as its transcript tells it: the first
@@ -431,7 +461,9 @@ case "$cmd" in
     paid=subscription
     [ -n "${CLAUDE_CODE_USE_FOUNDRY:-}${CLAUDE_CODE_USE_BEDROCK:-}${CLAUDE_CODE_USE_VERTEX:-}${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}${ANTHROPIC_BASE_URL:-}" ] && paid=tokens
     body="${body%\}},\"paid\":\"$paid\"}"
-    post spend "$body" 5 >/dev/null || exit 0
+    changed="$(printf '%s\n' "$out" | sed 1,2d | changes)"
+    # A hub that does not know what a run changed yet still takes what it spent.
+    post spend "${body%\}},\"changed\":[$changed]}" 5 >/dev/null || post spend "$body" 5 >/dev/null || exit 0
     [ -n "$through" ] || exit 0
     mkdir -p "$(dirname "$since")" && printf '%s' "$through" > "$since"
     find "$(dirname "$since")" -type f -mtime +14 -exec rm -f {} + 2>/dev/null

@@ -16,6 +16,7 @@ import { SPROUT_AGENT } from '../sprout/agent.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { placeRun } from './spend-place.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { backgroundOf, HOSTED_RUN, runOf, type Principal } from '../auth/principal.ts';
@@ -93,6 +94,8 @@ export async function keepCommits(db: Db, at: { readonly orgId: string; readonly
      on conflict do nothing`,
     [at.orgId, at.run, JSON.stringify(rows)],
   );
+  // An item one names may say what the run's spend was for.
+  if (rows.some((r) => r.work.length)) await placeRun(db, at.orgId, at.run);
   return { kept: kept.length };
 }
 

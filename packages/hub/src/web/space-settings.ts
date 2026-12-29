@@ -2,7 +2,8 @@
  * A space's settings at /settings/spaces/:slug, under the one Settings nav
  * (VAN-5017): its name and where it sits, its members (authors only, as in
  * the API), its kinds of work, its connectors and publications, its
- * journal, who does each step of its work (VAN-3135), who rules its
+ * journal, who does each step of its work (VAN-3135), what agents may
+ * spend building in it, who rules its
  * records (VAN-2017), its source and access, and
  * its activity. Its owner reaches it from Spaces you own; anyone who may
  * open the space may read it, and the old workspace tabs send here. A
@@ -20,6 +21,7 @@ import { authorityModel, type AuthorityModel } from './authority.ts';
 import { spaceName } from './library.ts';
 import { activityLines, connectorCards, journalModel, membersModel, publicationLines, type ActivityLine, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
+import type { BuilderLimitsModel } from './builder-limits.ts';
 import type { StepLevels } from '@vantage/model';
 import { instructionsAddress } from '../sprout/layers-text.ts';
 import { when } from './library.ts';
@@ -67,6 +69,8 @@ export interface SpaceSettingsModel {
   readonly journal?: JournalModel;
   readonly steps?: StepsModel;
   readonly sprout?: SpaceSproutModel;
+  /** What agents may spend building in it, for its owner and admins. */
+  readonly builders?: BuilderLimitsModel;
   /** Where a team space keeps the voice it publishes in (VAN-5097). */
   readonly voice?: string;
   readonly authority?: AuthorityModel;
@@ -102,6 +106,8 @@ export interface SpaceSettingsData {
   readonly triage: boolean;
   /** The level each step stands at in the space (VAN-3135). */
   readonly levels: StepLevels;
+  /** Its builder limits, for a reader who may see them. */
+  readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
   readonly sprout?: { readonly text: string; readonly version: number; readonly at: Date; readonly by: string | null };
 }
@@ -111,6 +117,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Members', id: 'sp-members' },
   { label: 'Kinds of work', id: 'sp-kinds' },
   { label: 'Who does each step', id: 'sp-steps' },
+  { label: 'Builder limits', id: 'sp-builders' },
   { label: 'Sprout', id: 'sp-sprout' },
   { label: 'Publishing voice', id: 'sp-voice' },
   { label: 'Connectors', id: 'sp-connectors' },
@@ -129,6 +136,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-members': m.members !== undefined,
     'sp-kinds': m.kinds !== undefined,
     'sp-steps': m.steps !== undefined,
+    'sp-builders': m.builders !== undefined,
     'sp-sprout': m.sprout !== undefined,
     'sp-voice': m.voice !== undefined,
     'sp-connectors': m.connectors !== undefined,
@@ -163,6 +171,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
+          ...(d.builders ? { builders: d.builders } : {}),
           sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),
           connectors: { approval: d.connectorApproval, cards: connectorCards(ws, d.sources, d.connectorApproval, now) },

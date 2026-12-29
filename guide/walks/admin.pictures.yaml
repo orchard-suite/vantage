@@ -35,7 +35,8 @@ pictures:
   - {name: sa-tools, at: '/admin/sprout?tab=tools', crop: {x: 236, y: 140, height: 380}}
   - {name: sa-shelf, at: '/admin/sprout?tab=tools', size: {width: 1300, height: 2000}, of: 'css #shelf', pad: 8}
   - {name: sa-use, at: '/admin/sprout?tab=use', size: {width: 1300, height: 1400}, crop: {x: 236, y: 140, height: 680}}
-  - {name: money-limits, at: /admin/money, size: {width: 1300, height: 2000}, crop: {x: 236, y: 1230, height: 400}}
+  - {name: money-limits, at: /admin/money, size: {width: 1300, height: 2000}, crop: {x: 236, y: 1230, height: 425}}
+  - {name: money-spaces, at: /admin/money, size: {width: 1300, height: 2400}, steps: [{press: 'text "Change" in css .mn-limits > li:has-text("Builder spend, each space")'}], of: 'css .mn-limits > li:has-text("Builder spend, each space")', pad: 8}
   - {name: money-used, at: /admin/money, size: {width: 1300, height: 1400}, crop: {x: 236, y: 132, height: 340}}
   - {name: kept-list, at: /sprout/records, crop: {height: 330}}
   # Health

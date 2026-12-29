@@ -13,6 +13,7 @@
  * reported, and who ran agents without sending a cost.
  */
 import type { MoneyFacts } from './money-data.ts';
+import { spaceTable, type SpaceTable } from './builder-limits.ts';
 import { addMonths, monthKey, monthStart, timeZone } from '../day.ts';
 import { chartOf, coveredOf, fullMonth, linesOf, machOf, monthDays, ranGrid, repOf, threeGrid, usedGrid, usedOf, whole, wholes, type Chart, type Grid, type Line } from './money-days.ts';
 
@@ -27,7 +28,7 @@ export interface Notice {
   readonly link?: { readonly label: string; readonly href: string };
 }
 
-export type LimitId = 'house' | 'people' | 'ai-person' | 'ai-org' | 'builders';
+export type LimitId = 'house' | 'spaces' | 'people' | 'ai-person' | 'ai-org' | 'builders';
 
 export interface LimitRow {
   readonly id: LimitId;
@@ -42,6 +43,7 @@ export interface LimitRow {
 export interface LimitsModel {
   readonly rows: readonly LimitRow[];
   readonly house: { readonly amount: number | null; readonly currency: string };
+  readonly spaces: SpaceTable;
   readonly people: readonly { readonly id: string; readonly name: string; readonly amount: number; readonly currency: string }[];
   readonly ai: {
     readonly dailyUsd: number | null;
@@ -157,14 +159,16 @@ function limitsOf(f: MoneyFacts): LimitsModel {
   const caps = f.personCaps.map((c) => ({ ...c, name: name.get(c.id) ?? 'A person' })).sort((x, y) => x.name.localeCompare(y.name));
   const rows: LimitRow[] = [
     { id: 'house', name: 'Agent spend, whole company', value: f.house ? `${whole(f.house.amount)} ${per(f.house.span)}` : 'No cap', ...(f.house ? {} : { warn: true }), sub: `Counts agent work that reports a cost: ${whole(f.reported)} this month.`, act: f.house ? 'Change' : 'Set a cap' },
+    { id: 'spaces', name: 'Builder spend, each space', value: spacesValue(f), sub: 'Counts builders on any computer. A space with no limit of its own gets the first line.', act: 'Change' },
     { id: 'people', name: 'Agent spend, each person', value: caps.length ? `${caps.length} ${caps.length === 1 ? 'person has' : 'people have'} a line` : 'No limit', sub: 'One person can be given a lower line.', act: caps.length ? 'Change' : 'Add a person' },
-    { id: 'ai-person', name: 'Hub AI, each person', value: lines.length ? lines.join(', ') : 'No limit', sub: `Counts Sprout and revisions inside the hub: ${whole(f.ai.usd)} this month.`, act: 'Change' },
+    { id: 'ai-person', name: 'Hub AI, each person', value: lines.length ? lines.join(', ') : 'No limit', sub: `Counts Sprout on any computer, and small helpers: ${whole(f.ai.usd)} this month.`, act: 'Change' },
     { id: 'ai-org', name: 'Hub AI, whole company', value: a.orgMonthlyUsd !== null ? `${whole(a.orgMonthlyUsd)} a month` : 'No limit', sub: a.orgMonthlyUsd !== null ? `Same count, everyone together: ${whole(f.ai.usd)} of ${whole(a.orgMonthlyUsd)}.` : `Same count, everyone together: ${whole(f.ai.usd)} this month.`, act: 'Change' },
     ...(f.builders ? [{ id: 'builders' as const, name: 'Builders at once', value: f.builders.value === null ? 'No limit' : String(f.builders.value), sub: 'Agents building at the same time.', act: 'Change' }] : []),
   ];
   return {
     rows,
     house: { amount: f.house?.amount ?? null, currency: f.house?.currency ?? 'USD' },
+    spaces: spaceTable({ ...f.spaces, spaces: f.spaces.all }),
     people: caps,
     ai: {
       dailyUsd: a.dailyUsd,
@@ -175,6 +179,14 @@ function limitsOf(f: MoneyFacts): LimitsModel {
     ...(f.builders ? { builders: f.builders } : {}),
     everyone: f.members.map((m) => ({ id: m.id, name: m.name })),
   };
+}
+
+/** The limits every workspace gets, or how many have their own. */
+function spacesValue(f: MoneyFacts): string {
+  const { every, own } = f.spaces.limits;
+  if (own.size) return `${own.size} ${own.size === 1 ? 'space has its' : 'spaces have their'} own`;
+  const all = [every.day !== undefined ? `${whole(every.day)} a day` : '', every.month !== undefined ? `${whole(every.month)} a month` : ''].filter(Boolean);
+  return all.length ? all.join(', ') : 'No limit';
 }
 
 function ownLine(day: number | null | undefined, month: number | null | undefined): string {

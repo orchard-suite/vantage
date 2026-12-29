@@ -444,12 +444,46 @@ describe("a session's hooks", () => {
     const from = calls.length;
     await m.hook('spend', { session_id: 'session-1', transcript_path: transcript });
     const [spend] = await called('spend', 1, from);
-    expect(spend!.body).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 10, cacheWrite: 500, cacheWrite1h: 0, cacheRead: 1000, output: 50 }], peak: 1510, paid: 'subscription' });
+    expect(spend!.body).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 10, cacheWrite: 500, cacheWrite1h: 0, cacheRead: 1000, output: 50 }], peak: 1510, paid: 'subscription', changed: [] });
     expect(JSON.stringify(spend!.body)).not.toContain('words');
     // A gateway counts what a model reached through a key, a cloud, or the gateway itself was paid.
     const next = calls.length;
     await m.hook('spend', { session_id: 'session-1', transcript_path: transcript }, undefined, { CLAUDE_CODE_USE_FOUNDRY: '1' });
     expect((await called('spend', 1, next))[0]!.body).toMatchObject({ paid: 'tokens' });
+  });
+
+  test('a stop tells how often the run changed files in each repository, and the space only where its pointer names this hub; notes and files outside any repository count for nothing', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const { repo, git } = checkout();
+    git('remote', 'add', 'origin', 'git@git.example.com:shop/storefront.git');
+    writeFileSync(join(repo, 'vantage.yaml'), `hub: ${HUB}/\nworkspace: storefront\n`);
+    const other = checkout();
+    other.git('remote', 'add', 'origin', 'git@git.example.com:shop/warehouse.git');
+    writeFileSync(join(other.repo, 'vantage.yaml'), 'hub: https://elsewhere.example.com\nworkspace: warehouse\n');
+    const edits = [join(repo, 'src-a.ts'), join(repo, 'notes.md'), join(other.repo, 'b.ts'), join(scratch, 'loose.ts'), join(repo, 'src-a.ts')];
+    const transcript = join(scratch, 'edits.jsonl');
+    writeFileSync(transcript, edits.map((file_path, i) => JSON.stringify({ type: 'assistant', timestamp: '2026-12-01T10:01:00.000Z', message: { id: `m${i}`, model: 'claude-opus-5-5', content: [{ type: 'tool_use', id: `t${i}`, name: 'Edit', input: { file_path, old_string: '"type":"tool_use"', new_string: 'x' } }], usage: { input_tokens: 1, output_tokens: 1 } } })).join('\n'));
+    const start = calls.length;
+    // A commit of code counts as three; one seen by two calls, or of notes alone, adds nothing.
+    for (const [id, file] of [['toolu_8', 'c.ts'], ['toolu_9', 'more.md']] as const) {
+      const call = shell(id, `cd ${repo} && git commit -qm x`, scratch);
+      await m.hook('turn', call);
+      writeFileSync(join(repo, file), 'x');
+      git('add', '-A');
+      git('commit', '-q', '-m', 'x');
+      await m.hook('heard', call);
+      await called('commits', id === 'toolu_8' ? 1 : 2, start);
+    }
+    const from = calls.length;
+    await m.hook('spend', { session_id: 'session-1', transcript_path: transcript });
+    const [spend] = await called('spend', 1, from);
+    const changed = (spend!.body as { changed: { repository: string }[] }).changed;
+    expect(changed.toSorted((a, b) => a.repository.localeCompare(b.repository))).toEqual([
+      { repository: 'git.example.com/shop/storefront', workspace: 'storefront', marks: 5 },
+      { repository: 'git.example.com/shop/warehouse', marks: 1 },
+    ] as never);
   });
 });
 

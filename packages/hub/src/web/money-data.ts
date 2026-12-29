@@ -4,7 +4,7 @@
  * from Tally, when the hub reads one), what each
  * person's agent runs reported each day and how many runs they started,
  * and every limit the room shows with what it counts now: the house's cap
- * on agents, each person's, the hub model's limits, and builders at once.
+ * on agents, each workspace's on its builders, each person's, the hub model's limits, and builders at once.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -14,6 +14,7 @@ import { orgLimits, personLimits, type OrgLimits, type PersonLimits } from '../r
 import { RulesSchema } from '../steering/rules.ts';
 import { gatewayRead, type GatewayRead } from '../money/gateway.ts';
 import { machinesRead, type MachinesRead } from '../money/machines.ts';
+import { spaceLimits, spaceUse, type SpaceUse } from '../tracking/space-budget.ts';
 import { personDays, type PersonDay } from '../money/days.ts';
 
 export interface Member {
@@ -39,6 +40,8 @@ export interface MoneyFacts {
   readonly house?: Budget;
   /** Each person's own money cap on their agents. */
   readonly personCaps: readonly { readonly id: string; readonly amount: number; readonly currency: string }[];
+  /** What agents may spend building in each workspace, and what each used. */
+  readonly spaces: { readonly limits: Awaited<ReturnType<typeof spaceLimits>>; readonly use: readonly SpaceUse[]; readonly all: readonly { readonly id: string; readonly slug: string; readonly name: string; readonly kind: string }[] };
   /** The hub model's limits, each person's own, and what it cost this month. */
   readonly ai: { readonly org: OrgLimits; readonly own: readonly PersonLimits[]; readonly usd: number };
   /** Builders at once on the root scope, which holds the estate's (VAN-3200); absent with no scope tree. */
@@ -50,7 +53,7 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
   const db = ctx.dbRead;
   const end = addMonths(month, 1);
   const key = monthKey(month);
-  const [gateway, machines, days, members, reported, house, caps, org, own, ai, root] = await Promise.all([
+  const [gateway, machines, days, members, reported, house, caps, org, own, ai, root, limits, use, spaces] = await Promise.all([
     gatewayRead(ctx, key, now.getTime()),
     machinesRead(ctx, key, now.getTime()),
     personDays(db, p.orgId, month, end, timeZone()),
@@ -62,6 +65,9 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
     personLimits(db, p.orgId),
     db.query<{ usd: string }>('select coalesce(sum(cost_usd), 0)::text as usd from ai_use where org_id = $1 and created_at >= $2 and created_at < $3', [p.orgId, month, end]),
     db.query<{ id: string; rules: unknown }>('select c.id, s.rules from scopes c left join steering s on s.org_id = c.org_id and s.scope = c.id where c.org_id = $1 and c.parent is null order by c.id limit 1', [p.orgId]),
+    spaceLimits(db, p.orgId),
+    spaceUse(db, p.orgId, undefined, now),
+    db.query<{ id: string; slug: string; name: string; kind: string }>("select id, slug, name, kind from workspaces where org_id = $1 and disabled_at is null and kind <> 'area' order by name", [p.orgId]),
   ]);
   const cap = house.find((b) => b.measure === 'money');
   const r = root[0];
@@ -75,6 +81,7 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
     reported: reported.usd,
     ...(cap ? { house: cap } : {}),
     personCaps: caps.map((c) => ({ id: c.id, amount: Number(c.amount), currency: c.currency ?? 'USD' })),
+    spaces: { limits, use, all: spaces },
     ai: { org, own, usd: Number(ai[0]?.usd ?? 0) },
     ...(r ? { builders: { scope: r.id, value: RulesSchema.catch({}).parse(r.rules ?? {}).builders ?? null } } : {}),
     now,

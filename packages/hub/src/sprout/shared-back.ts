@@ -100,7 +100,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; works: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; in_space: string | null }>(ctx.db, `select org_id, user_id, host, job_run, works, model, effort, template, persona, day, (select w.slug from workspaces w where w.id = in_space) as in_space from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, r)).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
+  const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, { ...r, id })).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}) }) : undefined;

@@ -29,6 +29,7 @@ import { find } from './read.ts';
 import { reachOf } from './access.ts';
 import { covering, inForce, standingById, type Standing } from './standing.ts';
 import { HANDOUT_RULES, liveRoutines, ROUTINES, routineById, routinesKey, type Routine } from './routine.ts';
+import { heldBySpace } from './space-budget.ts';
 import { reached, tellReached } from './budget.ts';
 import type { EventData, EventType } from './state.ts';
 import { feedBound } from './feed.ts';
@@ -137,6 +138,14 @@ async function barredFor(db: Db, people: readonly string[], items: readonly { re
   return { ids: new Set(barred.map((b) => b.id)), why: `${barred.map((b) => b.key).join(', ')} ${barred.length === 1 ? 'needs' : 'need'} a start from someone who may start builders there: ${[...new Set(yes.map((y) => `${y.who} in ${y.space}`))].join(', and ')}` };
 }
 
+/** The items whose workspace's builders reached its limit, and why they wait. */
+async function pausedFor(db: Db, orgId: string, items: readonly { readonly id: string; readonly key: string }[]): Promise<{ readonly ids: ReadonlySet<string>; readonly why: string } | undefined> {
+  const held = await heldBySpace(db, orgId, items.map((i) => i.id));
+  if (!held.size) return undefined;
+  const keys = items.filter((i) => held.has(i.id)).map((i) => i.key);
+  return { ids: new Set(held.keys()), why: `${keys.join(', ')} ${keys.length === 1 ? 'waits' : 'wait'}: the limit on what agents may spend building in ${keys.length === 1 ? 'its space' : 'their spaces'} is reached` };
+}
+
 /**
  * Keeps one fire and, unless a budget holds it back, puts its event on the
  * broker. The run id is the hub's: the runtime sends it as its run, so
@@ -148,7 +157,7 @@ export async function fire(ctx: AppContext, r: Routine, s: Standing, all: readon
   const over = await reached(ctx.db, r.orgId, { agentId: s.agentId, routineId: r.id, personId: s.agentUser });
   const agent = (await agentLabels(ctx.db, [s.agentId])).get(s.agentId) ?? 'its agent';
   const limit = over ? (over.whose === 'person' ? `${agent}'s person is at the limit for their agents` : over.whose === 'house' ? "the house is at its cap for agents" : `${over.whose === 'agent' ? agent : `${ROUTINES}/${r.number}`} is at its budget`) : undefined;
-  const barred = r.stamp || limit ? undefined : await barredFor(ctx.db, [s.agentUser, ...by], all);
+  const barred = r.stamp || limit ? undefined : ((await barredFor(ctx.db, [s.agentUser, ...by], all)) ?? (await pausedFor(ctx.db, r.orgId, all)));
   const may = barred ? all.filter((i) => !barred.ids.has(i.id)) : all;
   // With none of its items its to start, the fire holds back and keeps them, with why.
   const items = may.length ? may : all;

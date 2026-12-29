@@ -33,6 +33,11 @@ pictures:
     at: /settings/spaces/beacon
     of: 'css #sp-access'
     pad: 10
+  - name: space-builders
+    at: /settings/spaces/payments
+    size: {width: 1300, height: 2400}
+    of: 'css #sp-builders'
+    pad: 8
   - name: library-list
     at: /library
     of: css main

@@ -186,7 +186,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
       [s.id],
     ),
     atWork,
-    standings(db, p.orgId, [{ person: p.userId }, { house: true }]),
+    standings(db, p.orgId, [{ person: p.userId }, { space: s.workspaceId }, { house: true }]),
     startOf(ctx, p, f),
   ]);
   const yes = reach === 'starts' ? undefined : (await whoStarts(db, [s.workspaceId])).get(s.workspaceId);

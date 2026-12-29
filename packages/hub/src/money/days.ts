@@ -33,15 +33,10 @@ export async function personDays(db: Db, orgId: string, from: Date, until: Date,
   const params = [orgId, from, until, tz];
   const [reported, finished, runs] = await Promise.all([
     db.query<{ person: string; day: string; usd: string; metered: string }>(
-      `with w as (
-         select x.run, x.at, x.paid, max(x.usd) over (partition by x.run order by x.at rows unbounded preceding) as top
-           from run_spend x
-          where x.org_id = $1 and x.at < $3 and x.run in (select y.run from run_spend y where y.org_id = $1 and y.at >= $2 and y.at < $3)
-       ), d as (select run, at, paid, top - coalesce(lag(top) over (partition by run order by at), 0) as usd from w)
-       select r.user_id as person, to_char(d.at at time zone $4, 'YYYY-MM-DD') as day, sum(d.usd)::text as usd,
-              coalesce(sum(d.usd) filter (where d.paid is distinct from 'subscription'), 0)::text as metered
-         from d join runs r on r.org_id = $1 and r.id = d.run
-        where d.at >= $2 and r.agent_id is not null and r.user_id is not null
+      `select r.user_id as person, to_char(d.at at time zone $4, 'YYYY-MM-DD') as day, sum(d.spent)::text as usd,
+              coalesce(sum(d.spent) filter (where d.paid is distinct from 'subscription'), 0)::text as metered
+         from run_spend d join runs r on r.org_id = $1 and r.id = d.run
+        where d.org_id = $1 and d.at >= $2 and d.at < $3 and r.agent_id is not null and r.user_id is not null
         group by 1, 2`,
       params,
     ),

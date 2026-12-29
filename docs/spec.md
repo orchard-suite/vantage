@@ -2017,14 +2017,27 @@ export interface IndexTarget {
     past months, and the month downloads as CSV
     (`/admin/money.csv?month=`). Below, every limit is a row that opens
     in place to change it: agent spend for the whole house and for each
-    person, the hub model a person and the whole organization may
-    spend, with each person's own line or block, and builders at once.
+    person, builder spend in each space, the hub model a person and the
+    whole organization may spend, with each person's own line or block,
+    and builders at once.
+    A space's builder limits are a day and a month
+    (`packages/hub/src/tracking/space-budget.ts`). The row opens as a
+    table: the first line is what a space with none of its own gets, then
+    each space with its normal day, its busiest day, and its month so far,
+    then what was spent in no space, which only the company limit holds.
+    A run's spend counts on the space of the item it works, else on the
+    one space its changed repositories point at. At a space's limit no new
+    builder starts there, one at work finishes its step, and both go on
+    when the window turns or an admin raises it. The space's settings show
+    the same two limits (`#sp-builders`): its owner reads them, an admin
+    sets them.
     An admin keeps a monthly cap on every agent in the house and a limit
     on each person's agents together (`PUT /api/v1/admin/limits`, and
     `person` and `house` lines at `budgets`); a run past one stops where
     an agent's own budget stops it: the queue gives no work, a claim is
-    refused, and a routine holds back. Both are fuses on every builder
-    (VAN-3200): read live from each run's own spend reports, they hold
+    refused, and a routine holds back. `spaces` in the same call sets a
+    space's day and month, and `*` sets every space's. All are fuses on
+    every builder (VAN-3200): read live from each run's own spend reports, they hold
     every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
@@ -3250,10 +3263,14 @@ export interface IndexTarget {
   `allowance`, or `budget`, what its person gave the work), and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
-- An item's builder on the shared host never spends its person's limits
-  above (`packages/hub/src/sprout/purse.ts`). It spends what the house and
-  its person may spend on agents, the budgets of the Money page
-  (VAN-3200). Its turns name its run (`conversation:<id>`), so
+- The limit follows the person, never the host. A chat counts on its
+  person whether it runs on the shared host or on a machine of their own,
+  and so do the hub's small helpers, such as Explain and an edit to a
+  page.
+- An item's builder never spends its person's limits
+  above (`packages/hub/src/sprout/purse.ts`), on any host. It spends what
+  the house, its item's space, and its person may spend on agents, the
+  budgets of the Money page (VAN-3200). Its turns name its run (`conversation:<id>`), so
   `sprout_turns` leaves them out, and its run reports its spend like any
   agent's, which is how the house's limit sees it. The check that starts
   it, and the card that offers it, read the same limits (`fuse.ts`,
