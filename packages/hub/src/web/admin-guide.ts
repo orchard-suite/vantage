@@ -7,7 +7,6 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces, RESTRICTED } from '../authz.ts';
-import { maybe } from '../db/db.ts';
 import { timeZone } from '../day.ts';
 import { headVersion } from '../documents/repo.ts';
 import { shownDocument } from '../access/narrowing.ts';
@@ -16,6 +15,7 @@ import { healthOf } from '../guide/coverage.ts';
 import { guideHref, ORG_HREF } from '../guide/book.ts';
 import { documentGuide } from '../guide/of.ts';
 import { orgGuide, orgGuideAt, orgGuideKey, pageAbout } from '../guide/org.ts';
+import { orgName } from '../scopes/org-name.ts';
 import { shippedGuide } from '../guide/shipped.ts';
 import { isAgent, orgSubjects } from '../guide/subjects.ts';
 import { itemUrl } from './work-views.ts';
@@ -61,11 +61,11 @@ async function guidesOpen(ctx: AppContext, p: Principal, but: string | undefined
 }
 
 export async function adminGuide(ctx: AppContext, p: Principal): Promise<AdminGuideModel> {
-  const [at, features, org, named] = await Promise.all([orgGuideAt(ctx.dbRead, p.orgId), orgSubjects(ctx, p.orgId), maybe<{ name: string }>(ctx.dbRead, 'select name from orgs where id = $1', [p.orgId]), orgGuideKey(ctx.dbRead, p.orgId)]);
+  const [at, features, org, named] = await Promise.all([orgGuideAt(ctx.dbRead, p.orgId), orgSubjects(ctx, p.orgId), orgName(ctx.dbRead, p.orgId), orgGuideKey(ctx.dbRead, p.orgId)]);
   const head = at ? await headVersion(ctx.dbRead, at.doc) : undefined;
   const book = at && head ? await documentGuide(ctx, at.space.slug, at.doc, head) : undefined;
   const act = can(p, 'organization', 'act');
-  const [mark, choices] = await Promise.all([signOf(ctx, p.orgId, at?.space.slug, book?.guide.style, org?.name ?? ''), act ? guidesOpen(ctx, p, at && named) : []]);
+  const [mark, choices] = await Promise.all([signOf(ctx, p.orgId, at?.space.slug, book?.guide.style, org ?? at?.space.name ?? ''), act ? guidesOpen(ctx, p, at && named) : []]);
   if (!at || !book) return { mark, counts: { all: features.length, right: 0, maybe: 0, none: features.length }, rows: [], lost: [], choices, act, write: false };
   const [health, own, open] = await Promise.all([healthOf(ctx, p, book, features, timeZone()), orgGuide(ctx, p), accessibleWorkspaces(ctx.dbRead, p)]);
   const space = open.find((w) => w.id === at.space.id);

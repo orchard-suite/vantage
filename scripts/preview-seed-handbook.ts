@@ -66,7 +66,6 @@ function handbook(): { readonly yaml: string; readonly pages: Record<string, str
 export async function seedHandbook(t: TestApp, call: Call, p: Principal): Promise<void> {
   const db = t.ctx.db;
   const base64 = (s: string): string => Buffer.from(s).toString('base64');
-  await db.query("update orgs set name = 'Acme' where id = $1", [p.orgId]);
   const { slug } = (await call('POST', '/workspaces', { name: 'Acme handbook' })) as { slug: string };
   await call('POST', `/workspaces/${slug}/documents`, { name: 'Acme look', yaml: LOOK, assets: { 'assets/sign.svg': base64(SIGN), 'assets/sign-dark.svg': base64(SIGN_DARK) } });
   await call('POST', `/styles/${slug}/acme-look/publish`, { note: 'The sign on the guide.' });

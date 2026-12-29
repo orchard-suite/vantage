@@ -16,6 +16,7 @@ import { healthOf, pageOf, type PageHealth } from '../guide/coverage.ts';
 import { orgGuide, pageAbout, type OrgGuide } from '../guide/org.ts';
 import { isAgent, isGroup, isSubject, isTool, orgSubjects, type Held } from '../guide/subjects.ts';
 import { lastKey, lastRuns } from '../jobs/last-run.ts';
+import { orgName } from '../scopes/org-name.ts';
 import { linksFor } from '../text/links.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
 import { workspaceById } from '../workspace-by-id.ts';
@@ -127,7 +128,7 @@ const aboutOf = (page: Pick<GuidePage, 'features'>): string | undefined => page.
 /** What the organization added, as this reader has it. */
 export async function orgOnGuide(ctx: AppContext, p: Principal, own: OrgGuide): Promise<OrgOnGuide> {
   const { book, held, space } = own;
-  const name = (await maybe<{ name: string }>(ctx.dbRead, 'select name from orgs where id = $1', [p.orgId]))?.name ?? space.name;
+  const name = (await orgName(ctx.dbRead, p.orgId)) ?? space.name;
   const [mark, ask] = await Promise.all([signOf(ctx, p.orgId, space.slug, book.guide.style, name), askHref(ctx, p, space)]);
   const all = [...held.values()].sort((a, b) => a.title.localeCompare(b.title));
   // What a reader has comes before what they may turn on, and what has a page before what has none.
