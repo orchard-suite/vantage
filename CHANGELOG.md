@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.70.0](https://github.com/orchard-suite/vantage/compare/v11.69.0...v11.70.0) (2026-12-29)
+
+### Features
+
+* **vantage:** publish ai spend by week as a table ([1d23176](https://github.com/orchard-suite/vantage/commit/1d231761716a08ab1a9a5cd8bac07ec3e3eb0a72))
+
 ## [11.69.0](https://github.com/orchard-suite/vantage/compare/v11.68.0...v11.69.0) (2026-12-29)
 
 ### Features
