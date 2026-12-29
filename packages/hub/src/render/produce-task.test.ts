@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { unzipSync } from 'fflate';
 import { renderPng } from '@vantage/render';
 import { GOALS_FIXTURE, ROADMAP_FIXTURE } from '@vantage/layout';
 import { SAMPLE_YAML } from '../testing.ts';
@@ -48,5 +49,28 @@ describe('produce', () => {
     expect(new TextDecoder().decode(out.files[0]!.bytes.slice(0, 2))).toBe('PK');
     const none = await produce({ ...input({}), formats: ['pptx'] });
     expect(none.warnings).toContain('pptx skipped: the document has no deck');
+  });
+
+  test('a deck leaves as a file per slide or one pdf, each slide the picture itself, and a slide with no picture is named', async () => {
+    const yaml = 'title: Shop review\nviews:\n  - id: review\n    kind: deck\n    title: Review\n    text: |\n      ## Prices {#prices}\n\n      layout: drawn\n\n      ![Prices](slides/prices.html)\n\n      ---\n\n      ## What is next {#next}\n\n      - Till 4.2\n';
+    const picture = renderPng(box(200), { scale: 1 }).bytes;
+    const files = { 'slides/prices.html': enc.encode('<h1>Prices</h1>') };
+    const base = { ...input({}), yaml, resources: { ...NO_RESOURCES, files, slides: { 'slides/prices.html': picture } } };
+    const made = async (over: Partial<ProduceInput>) => {
+      const out = await produce({ ...base, ...over });
+      return { ...out, names: out.files.map((f) => f.filename) };
+    };
+    const png = await made({ formats: ['png'], views: ['review'] });
+    expect([png.names, png.warnings]).toEqual([['sample.review.1-prices.png', 'sample.review.2-next.png'], []]);
+    expect(png.files[0]!.bytes).toEqual(picture);
+    const svg = await made({ formats: ['svg'], views: [] });
+    expect(new TextDecoder().decode(svg.files[0]!.bytes)).toContain(Buffer.from(picture).toString('base64'));
+    expect((await made({ formats: ['svg'], views: ['review'], slide: 'next' })).names).toEqual(['sample.review.2-next.svg']);
+    expect((await made({ formats: ['pdf'], views: [] })).names).toEqual(['sample.review.pdf']);
+    const pptx = await made({ formats: ['pptx'], views: ['review'] });
+    expect(Object.values(unzipSync(pptx.files[0]!.bytes)).some((b) => Buffer.from(b).equals(Buffer.from(picture)))).toBe(true);
+    const blank = await made({ formats: ['pdf'], views: ['review'], resources: { ...base.resources, slides: {} } });
+    expect(blank.warnings).toEqual(['slide prices is blank: its picture could not be drawn']);
+    expect((await made({ formats: ['vsdx'], views: ['review'] })).files).toEqual([]);
   });
 });

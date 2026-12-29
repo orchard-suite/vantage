@@ -126,6 +126,7 @@ export const STAGE_STYLES = `
 
 .v-present,.v-hub.v-present,.v-present.v-side-hidden,.v-hub.v-present.v-dock-shown{grid-template-columns:minmax(0,1fr);grid-template-rows:0 minmax(0,1fr)}
 .v-present .v-main{grid-column:1}
+.v-app.v-present:popover-open{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden}
 .v-present .v-side,.v-present .v-dock,.v-present .v-diffview,.v-present .v-toolbar{display:none}
 .v-present .v-head{position:fixed;top:calc(14px + env(safe-area-inset-top));right:16px;height:auto;padding:0;background:none;border:none}
 .v-present .v-head>:not(.v-tools){display:none}

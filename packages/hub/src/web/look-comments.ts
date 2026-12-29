@@ -55,7 +55,10 @@ export const COMMENTS_CSS = `
 .v-cite-name{position:absolute;left:0;top:-25px;max-width:320px;overflow:hidden;text-overflow:ellipsis;padding:2px 7px;border-radius:var(--r-s);background:var(--ink);color:var(--panel);font:var(--fs-s)/1.4 var(--font);white-space:nowrap}
 .v-cite-name.end{left:auto;right:0}
 .v-cite-crop{display:block;flex:none;border:1px solid var(--line2);border-radius:var(--r-s);overflow:hidden}
-.v-cite-crop .v-slide-live{border:0;transform-origin:0 0;pointer-events:none}
+.v-cite-crop{position:relative}
+.v-cite-crop .v-slide-plane{position:absolute;left:0;top:0;transform-origin:0 0}
+.v-cite-crop .v-slide-plane>svg{display:block;width:100%;height:100%}
+.v-cite-crop .v-slide-live{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none}
 .v-cite-btn{margin-left:6px}
 .dcite{position:fixed;z-index:60}
 `;

@@ -33,7 +33,7 @@ export function SlidePartHead({ a, children }: { readonly a: SlideAnchor; readon
 }
 
 /** Pictures the viewer drew of the parts, placed as they are. */
-export function Crops({ of }: { readonly of: readonly SVGSVGElement[] }) {
+export function Crops({ of }: { readonly of: readonly HTMLElement[] }) {
   const at = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => at.current?.replaceChildren(...of), [of]);
   return <span ref={at} aria-hidden className="flex shrink-0 gap-[5px]" />;
