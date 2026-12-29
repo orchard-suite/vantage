@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.54.1](https://github.com/orchard-suite/vantage/compare/v11.54.0...v11.54.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep No space in sight in the picker ([c53319b](https://github.com/orchard-suite/vantage/commit/c53319b966f54dd9702b025bf2008e0fa76ecd4e))
+
 ## [11.54.0](https://github.com/orchard-suite/vantage/compare/v11.53.1...v11.54.0) (2026-12-29)
 
 ### Features
