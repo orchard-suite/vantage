@@ -115,6 +115,9 @@ export const DATE_WAIT = `(${START_DAY} and i.labels ->> 'start' > hub_today() a
 /** The item (aliased `i`) waits on an item that is not done or parked, on a ticket in another tracker that is not closed, on a catalog run that has not ended, on a record not ruled, or on the day it starts. The blocked fact and the agent queue read this one rule. */
 export const WAITS = waitsSql();
 
+/** The item (aliased `i`) cannot go on now: it waits, or it asks its person. A builder has nothing to do on it until that ends. */
+export const CANNOT_GO_ON = `(jsonb_array_length(i.questions) > 0 or ${WAITS})`;
+
 /** The waits rule, leaving out a wait on the item whose id is `beside`: what still holds the item once that one closes. */
 export function waitsSql(beside?: string): string {
   return `(${DATE_WAIT} or exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id${beside ? ` and l.target <> ${beside}` : ''} and ${OPEN_WAIT}))`;

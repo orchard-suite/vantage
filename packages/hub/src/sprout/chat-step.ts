@@ -4,7 +4,9 @@
  * tidies the list (tidy.ts), the item's own conversations (on-item.ts), and
  * the marks a person's list shows (marks.ts). A step's conversation is over
  * once its item leaves the step it was opened on, never because its turn
- * ended or Sprout went quiet. A Start's is over once its item closes.
+ * ended or Sprout went quiet. A Start's is over once its item closes. While
+ * its item cannot go on, a Start's rests: the hub puts it on the shelf of its
+ * person's list (`resting`), and it stays the item's own run all the while.
  */
 import { HOSTED_RUN, hubSession } from '../auth/principal.ts';
 import { SPROUT_AGENT } from './agent.ts';
@@ -14,6 +16,9 @@ export const CLAIMS = hubSession(SPROUT_AGENT.id, '');
 
 /** The item still stands in the step the conversation was opened on. */
 export const STEP_OPEN = `(c.works = 'step' and i.state = c.step and i.discarded is null)`;
+
+/** The conversation (aliased `a`) is still at the disposal of its item: it stands in its person's list, or the hub shelved it while its item cannot go on. Its person's own settle, and the end of its work, let the item go. */
+export const inHand = (a = 'c'): string => `(${a}.settled_at is null or ${a}.settled_why = 'resting')`;
 
 /** The step or the item the conversation worked is over. */
 export const OVER = `((c.works = 'step' and c.step is not null and (i.state <> c.step or i.discarded is not null)) or (c.works = 'start' and i.class not in ('not-started', 'in-progress')))`;

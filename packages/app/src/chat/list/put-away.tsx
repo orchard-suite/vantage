@@ -17,6 +17,7 @@ export const SETTLED_WHY_LABEL: Record<SettledWhy, string> = {
   quiet: `Quiet for ${SETTLE_AFTER_DAYS} days`,
   finished: 'Work done',
   day: 'Its day ended',
+  resting: 'Paused until its item can go on',
 };
 
 /** The quiet conversations the hub settled since the person last saw the notice; all of them on a device that never saw it. */

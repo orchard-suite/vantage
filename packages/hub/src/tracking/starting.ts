@@ -15,6 +15,7 @@
  *   the press, so the two limits are read here: a press past a full one is
  *   in line at once.
  */
+import { inHand } from '../sprout/chat-step.ts';
 import type { Starting } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -94,7 +95,7 @@ export async function startingAny(ctx: AppContext, db: Db, orgId: string): Promi
   const [opened, carried] = await Promise.all([
     db.query<OpenedRow>(
       `select distinct on (i.id) i.id, c.host, h.away, ${untouched('c.created_at')} as untouched
-         from items i join sprout_conversations c on c.item_id = i.id and c.org_id = $1 and c.works = 'start' and c.settled_at is null join sprout_hosted h on h.conversation_id = c.id
+         from items i join sprout_conversations c on c.item_id = i.id and c.org_id = $1 and c.works = 'start' and ${inHand()} join sprout_hosted h on h.conversation_id = c.id
         where i.org_id = $1 and ${FREE}
           and (c.state in ('working', 'waiting') or (c.state <> 'failed' and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))))
         order by i.id, c.created_at desc`,

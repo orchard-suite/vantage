@@ -4,6 +4,8 @@ import { SPROUT_HOSTS_API, type SproutHost } from './contract.ts';
 import { ANA, hostBench, ITEM } from './hosted-bench.ts';
 import { RUN_RESUMED } from './about.ts';
 import { until } from './testing.ts';
+import { tidyConversations } from './tidy.ts';
+import { answerQuestion } from '../tracking/questions.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { findItem } from '../tracking/access.ts';
 import { goNet, goPass } from '../tracking/go-check.ts';
@@ -46,6 +48,15 @@ test("a builder's turn is its hold on the item: one that ends early starts again
   await pass();
   await until(async () => line.down.map((d) => d.do), (d) => d.at(-1) === 'settle');
   expect(h.ended(await h.events(first!.id)).length).toBe(2);
+  // The hub's own list puts it away with its machine, and the answer brings the same chat back to work.
+  const shelf = async () => (await db.query<{ why: string | null }>('select settled_why as why from sprout_conversations where id = $1', [first!.id]))[0]!.why;
+  await tidyConversations(h.t.ctx);
+  expect(await shelf()).toBe('resting');
+  await answerQuestion(h.t.ctx, p, ITEM.key, { text: 'The prices of one day. Go on.' }, 'a1');
+  await pass();
+  await h.when(first!.id, (e) => h.ended(e).length === 3);
+  expect(await shelf()).toBeNull();
+  expect((await chat()).length).toBe(1);
 });
 
 test("a builder whose item closed while its turn still ran is put away when the turn ends, and one the hub missed by the net", async () => {

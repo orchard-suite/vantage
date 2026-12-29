@@ -10,6 +10,13 @@
  *   step. One whose step still stands open is never put away, so its person
  *   finds it where they left it. An item sent back to the step brings the
  *   conversation the hub put away back with it.
+ * - A builder's conversation, one Start began, is the hub's own to put
+ *   away: it is settled as soon as its turn is done and its item cannot go
+ *   on, since it waits or asks its person. The question is on the item, and
+ *   the hub writes to the builder when the item can go on, which brings the
+ *   conversation back. One whose turn failed stays, and one its person
+ *   brought back stays until its next turn ends. Its machine puts its own
+ *   copy away by the same rule (put-away.ts).
  * - A settled one whose work is over is deleted a day later. The day lets
  *   its person read the last answer. A message brings it back, and it is
  *   settled again once Sprout answered. One its person brought back by hand
@@ -34,6 +41,7 @@ import { channelName, type Db } from '../db/db.ts';
 import { clockIn } from '../day.ts';
 import { zoneOfPerson } from './day.ts';
 import { CLAIMS, NO_TURN, NOTHING_OWED, OVER, OVER_AT, STEP_OPEN } from './chat-step.ts';
+import { CANNOT_GO_ON } from '../tracking/facts.ts';
 import { tellItemPeople } from './on-item.ts';
 import { removeConversations, SPROUT_PERSON_PREFIX } from './store.ts';
 import { SETTLE_AFTER_DAYS } from './contract.ts';
@@ -90,14 +98,30 @@ async function tellSettled(tx: Db, rows: readonly Settled[]): Promise<void> {
   for (const [userId, ids] of byPerson) await tx.notify(channelName(SPROUT_PERSON_PREFIX, userId), ids.join(','));
 }
 
-/** Settles the conversations whose work is over, and brings back those the hub settled whose item is in their step again; of all, or of these items'. */
+/** Builders at rest, done with their turn, that their person did not bring back since it ended. */
+const BUILDER_RESTS = `c.works = 'start' and c.settled_at is null and c.state = 'done' and (c.brought_back_at is null or c.brought_back_at < c.ended_at)`;
+
+/** Shelves the builders at rest whose item cannot go on. Few rest, so they are read first, and what an item waits on only for those. One written to in between is left. */
+async function shelveBuilders(tx: Db, only: string, args: readonly unknown[]): Promise<Settled[]> {
+  return tx.query<Settled>(
+    `with resting as materialized (select c.id, c.item_id, c.sent_at from sprout_conversations c where ${BUILDER_RESTS} ${only} and ${AT_REST})
+     update sprout_conversations c set settled_at = now(), settled_why = 'resting', brought_back_at = null
+       from resting r join items i on i.id = r.item_id
+      where c.id = r.id and ${BUILDER_RESTS} and c.sent_at is not distinct from r.sent_at and i.class in ('not-started', 'in-progress') and ${CANNOT_GO_ON}
+      returning c.id, c.user_id, c.works`,
+    [...args],
+  );
+}
+
+/** Settles the conversations whose work is over and the builders whose item cannot go on, and brings back those the hub settled whose item is in their step again; of all, or of these items'. */
 export async function settleFinished(tx: Db, items?: readonly string[]): Promise<string[]> {
   const only = items ? 'and c.item_id = any($1::text[])' : '';
   const args = items ? [items] : [];
   const back = await tx.query<Settled>(`update sprout_conversations c set settled_at = null, settled_why = null, unsettled_at = now() where c.settled_why = 'finished' ${only} and ${UNFINISHED} returning c.id, c.user_id, c.works`, args);
   const settled = await tx.query<Settled>(`update sprout_conversations c set settled_at = now(), settled_why = 'finished', brought_back_at = null where c.settled_at is null and c.works is not null ${only} and ${AT_REST} and ${READY} returning c.id, c.user_id, c.works`, args);
-  await tellSettled(tx, [...back, ...settled]);
-  return settled.map((r) => r.id);
+  const shelved = await shelveBuilders(tx, only, args);
+  await tellSettled(tx, [...back, ...settled, ...shelved]);
+  return [...settled, ...shelved].map((r) => r.id);
 }
 
 /** Settles the conversations of days that ended, finished ones, and quiet ones, and deletes finished ones a day on. Answers what it did; `removed` names the conversations whose files go next. */

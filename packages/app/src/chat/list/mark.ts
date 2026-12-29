@@ -26,7 +26,7 @@ const act = (mark: ChatMark): string => (mark.tag && /ing$/i.test(mark.tag) ? ma
 export function settlesWhen(c: Pick<ConversationSummary, 'mark' | 'settledAt'>): string | null {
   const m = c.mark;
   if (!m?.works || (m.finished && !c.settledAt)) return null;
-  if (m.works === 'start') return 'This chat settles itself when the item closes.';
+  if (m.works === 'start') return 'This chat settles itself when its builder is done or has to wait.';
   return `This chat settles itself when ${m.approves ? `the ${m.approves} is approved` : `${m.tag ?? 'this step'} ends`}.`;
 }
 

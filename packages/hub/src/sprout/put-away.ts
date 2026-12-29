@@ -9,9 +9,10 @@
  * Two things must hold: the item is through, and the builder rests. Either
  * may come last, so the hub looks when an item changes and when a turn
  * ends, and the net every few minutes looks at every one still in view.
+ * The person's own list on the hub follows the same rule (tidy.ts).
  */
 import type { AppContext } from '../context.ts';
-import { WAITS } from '../tracking/facts.ts';
+import { CANNOT_GO_ON } from '../tracking/facts.ts';
 import { SHARED_HOST } from './hosts.ts';
 import { lock, put } from './hosted-row.ts';
 
@@ -30,7 +31,7 @@ export async function putAway(ctx: AppContext, orgId: string, look?: Look): Prom
     [orgId, ...of],
   );
   if (!resting.length) return;
-  const through = new Set((await ctx.db.query<{ id: string }>(`select i.id from items i where i.id = any($1::text[]) and (i.class in ('done', 'parked') or jsonb_array_length(i.questions) > 0 or ${WAITS})`, [resting.map((r) => r.item_id)])).map((r) => r.id));
+  const through = new Set((await ctx.db.query<{ id: string }>(`select i.id from items i where i.id = any($1::text[]) and (i.class in ('done', 'parked') or ${CANNOT_GO_ON})`, [resting.map((r) => r.item_id)])).map((r) => r.id));
   for (const r of resting) if (through.has(r.item_id)) await settleHosted(ctx, r.id);
 }
 

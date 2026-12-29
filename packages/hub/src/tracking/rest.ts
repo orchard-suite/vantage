@@ -21,6 +21,7 @@
  * keep its claims alive. An item it waits on is let go of as its turn ends
  * (`setTurn`), or its own claim would hold back the wake it waits for.
  */
+import { inHand } from '../sprout/chat-step.ts';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { hubSession, type Principal } from '../auth/principal.ts';
@@ -88,7 +89,7 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
     ctx.db,
     `select c.org_id, c.item_id, c.user_id, c.state, (select r.id from runs r where r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session order by r.started_at desc limit 1) as run
        from sprout_conversations c join sprout_hosted h on h.conversation_id = c.id
-      where c.id = $1 and c.works = 'start' and c.item_id is not null and c.settled_at is null and h.turn is null and h.held is null and c.state in ('done', 'failed')
+      where c.id = $1 and c.works = 'start' and c.item_id is not null and ${inHand()} and h.turn is null and h.held is null and c.state in ('done', 'failed')
         and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))`,
     [conversationId],
   );

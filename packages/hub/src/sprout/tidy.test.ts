@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { bare, type TestApp } from '../testing.ts';
 import { SHARED_HOST } from './hosts.ts';
 import { append, createConversation } from './store.ts';
+import { runOf } from './on-item.ts';
 import { changePlace } from './list.ts';
 import { FINISHED_KEPT_HOURS, tidyConversations } from './tidy.ts';
 import { SETTLE_AFTER_DAYS } from './contract.ts';
@@ -91,6 +92,40 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
     await tidyConversations(t.ctx);
     expect((await row(hub.id))?.settled_at).toBeNull();
     expect((await row(hand.id))?.settled_at).toBeInstanceOf(Date);
+  });
+
+  test("a builder's conversation is put away while its item waits or asks and stays the item's own run, and one that failed, or whose item can go on, or whose person took it back, stays in the list", async () => {
+    const { t, db, owner, shaped, row } = await shop();
+    const ended = (turn: string) => ({ kind: 'turn.ended' as const, turn, outcome: 'done' as const, model: 'harbor-large', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 900 });
+    const built = async (n: number, state: 'done' | 'failed' = 'done') => {
+      const { item } = await shaped(n);
+      const c = await createConversation(db, owner, 'harbor-large', SHARED_HOST, undefined, undefined, { id: item, works: 'start' });
+      await append(db, c.id, [{ kind: 'sent', id: 'msg_1', text: 'Build it.' }, ended('trn_1'), { kind: 'state', state }]);
+      return { id: c.id, item };
+    };
+    const asks = await built(1);
+    const waits = await built(2);
+    const failed = await built(3, 'failed');
+    const goesOn = await built(4);
+    for (const c of [asks, failed]) await db.query(`update item_rows set questions = '[{"id":"q1","text":"Which till?","to":[]}]' where id = $1`, [c.item]);
+    await db.query("insert into item_links (item_id, rel, target) values ($1, 'waits-on', $2)", [waits.item, goesOn.item]);
+    expect((await tidyConversations(t.ctx)).settled.sort()).toEqual([asks.id, waits.id].sort());
+    expect((await row(asks.id))?.settled_why).toBe('resting');
+    for (const c of [failed, goesOn]) expect((await row(c.id))?.settled_at).toBeNull();
+    // Off the list, it still is the item's run: a second press wakes it and starts no other.
+    expect((await runOf(db, owner, asks.item))?.id).toBe(asks.id);
+    // Taken back by hand it stays, until its next turn ends.
+    await changePlace(db, owner, asks.id, { settled: false });
+    expect((await tidyConversations(t.ctx)).settled).toEqual([]);
+    await append(db, asks.id, [{ kind: 'sent', id: 'msg_2', text: 'The front one.' }, { kind: 'state', state: 'working' }]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([]);
+    await append(db, asks.id, [ended('trn_2'), { kind: 'state', state: 'done' }]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([asks.id]);
+    // It goes for good only once its item closed, never while the item waits, however long.
+    await db.query("update sprout_conversation_rows set settled_at = now() - interval '9 days', updated_at = now() - interval '9 days' where id = any($1::text[])", [[asks.id, waits.id]]);
+    expect((await tidyConversations(t.ctx)).removed).toEqual([]);
+    await db.query("update item_rows set state = 'done', class = 'done', state_since = now() - interval '2 days' where id = $1", [waits.item]);
+    expect((await tidyConversations(t.ctx)).removed).toEqual([waits.id]);
   });
 
   test("a chief of staff's conversation is settled once its day ends where its person is; one at work or waiting stays until its turn ends, and one brought back stays", async () => {
