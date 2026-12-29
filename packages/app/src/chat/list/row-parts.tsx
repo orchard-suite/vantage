@@ -6,12 +6,13 @@
  * long list mounts none.
  */
 import type { ReactElement, ReactNode } from 'react';
-import type { ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatMark, ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { cn } from '../ui/cn.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { findSearchTokenRanges, splitSearchText, type SearchRange } from './search.ts';
 import { snoozeWakeLabel } from './snooze.ts';
 import { SETTLED_WHY_LABEL } from './put-away.tsx';
+import { finishedLines, pausedWords, rowTitle } from './mark.ts';
 import { resolveStatusPill, type StatusPill } from './status.ts';
 
 const HOVER_CARD_CLASS_NAME = 'max-w-80 text-left whitespace-normal';
@@ -21,9 +22,33 @@ export function HoverCardTrigger({ card, render, side = 'right', align = 'start'
   return <SharedTooltipTrigger render={render} label={card} side={side} align={align} sideOffset={sideOffset} variant="glass" className={HOVER_CARD_CLASS_NAME} />;
 }
 
-export function HoverCard({ title, children, footer }: { readonly title: string; readonly children: ReactNode; readonly footer?: ReactNode }) {
+/** The line under a title that holds the mark and how the conversation stands. */
+export const MARK_LINE = 'mt-0.75 flex flex-wrap items-center gap-x-1.75 gap-y-0.5 font-normal text-muted text-s leading-4.25';
+
+/** The job a conversation was opened for, as a small outlined tag (VAN-5087). */
+export function MarkTag({ children }: { readonly children: ReactNode }) {
+  return <span className="whitespace-nowrap rounded-xs border border-line2 bg-raise px-1.25 font-medium text-ink2 text-xs leading-4">{children}</span>;
+}
+
+/** The mark of a conversation opened on an item, wherever the conversation is named: its job, then the item's key. */
+export function Mark({ mark, query = '' }: { readonly mark: ChatMark; readonly query?: string }) {
+  const said = (text: string) => <HighlightedText text={text} ranges={findSearchTokenRanges(text, query)} />;
+  return (
+    <>
+      {mark.tag ? <MarkTag>{said(mark.tag)}</MarkTag> : null}
+      <span className="whitespace-nowrap font-mono text-muted text-xs leading-4">{said(mark.key)}</span>
+    </>
+  );
+}
+
+export function HoverCard({ title, mark, children, footer }: { readonly title: string; readonly mark?: ChatMark | undefined; readonly children: ReactNode; readonly footer?: ReactNode }) {
   return (
     <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
+      {mark ? (
+        <div className="flex items-center gap-1.75">
+          <Mark mark={mark} />
+        </div>
+      ) : null}
       <div className="min-w-0 wrap-anywhere font-medium text-ink text-xs leading-snug">{title}</div>
       <div className="grid gap-1.5 pl-0.5 text-muted text-xs">{children}</div>
       {footer}
@@ -39,12 +64,22 @@ const dateTime = (iso: string | undefined): string | null => {
 
 /** What a conversation is about, at a glance: how it stands, when it began and last moved, its model, and where it came from. */
 export function ConversationHoverCard({ conversation, from, now }: { readonly conversation: ConversationSummary; readonly from?: string | undefined; readonly now: string }) {
+  const finished = finishedLines(conversation, now);
+  if (finished)
+    return (
+      <HoverCard title={conversation.mark!.title} mark={conversation.mark}>
+        {finished.map((line) => (
+          <span key={line}>{line}</span>
+        ))}
+      </HoverCard>
+    );
   const pill = resolveStatusPill(conversation);
+  const paused = pausedWords(conversation.mark);
   const started = dateTime(conversation.createdAt);
   const moved = dateTime(conversation.sentAt ?? conversation.updatedAt);
   return (
-    <HoverCard title={conversation.title || 'New conversation'}>
-      {pill ? <span className={pill.colorClass}>{pill.label}</span> : null}
+    <HoverCard title={rowTitle(conversation, false)} mark={conversation.mark}>
+      {pill ? <span className={pill.colorClass}>{pill.label}</span> : paused ? <span>{paused}</span> : null}
       {started ? <span>Started {started}</span> : null}
       {moved && moved !== started ? <span>Last message {moved}</span> : null}
       <span>{conversation.model}</span>

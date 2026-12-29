@@ -12,7 +12,8 @@ import { badRequest, conflict, HttpError } from '../http.ts';
 import type { Db } from '../db/db.ts';
 import type { Usable } from '../templates/usable.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
-import { onItem } from './on-item.ts';
+import { changePlace } from './list.ts';
+import { onItem, stepChat } from './on-item.ts';
 import { PLAN_REFRESHED } from './plan-refresh.ts';
 import type { AboutRef, Effort, EventBody } from './contract.ts';
 import { sendOwed } from './answer-back.ts';
@@ -166,9 +167,10 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const itemId = opening?.itemId;
   if (step && itemId) {
     // The person's conversation on the item, on this step or working it, is the one the button opens: never a second.
-    const mine = (await onItem(ctx.db, o.orgId, itemId)).filter((c) => c.userId === o.userId);
-    const held = mine.find((c) => c.works === 'step') ?? mine[0];
+    const held = (await stepChat(ctx.db, o, itemId)) ?? (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId);
     if (held) {
+      // Put away by hand while the step went on, it comes back to the list with the press.
+      if ('settled' in held && held.settled) await changePlace(ctx.db, o, held.id, { settled: false });
       // An answer it asked for and never got goes to it now, so the press goes on with the work (VAN-3146).
       const item = await stateById(ctx.db, itemId);
       if (item) await sendOwed(ctx, item, held.id);

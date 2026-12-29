@@ -5,8 +5,8 @@
  * it: Sprout claims as its conversation's own run (VAN-2009), so the claim
  * names the conversation. Whether one is on the item is worked out on
  * read, never stored, so nothing here goes stale: a step conversation is
- * on the item while its person has not settled or deleted it and the item
- * stands in the state it was opened in; a Start run is on it, between its
+ * on the item while it is not settled or deleted and the item stands in the
+ * step it was opened on, sent back to it or not; a Start run is on it, between its
  * turns too, until its item closes, its person settles it, or it fails;
  * any conversation is on it while its claim holds. A Start run between
  * turns is still the item's one run, and it rests: `state` and `ended` say
@@ -17,9 +17,9 @@ import { channelName } from '../db/db.ts';
 import { byId } from '../load/loader.ts';
 import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
-import { HOSTED_RUN, hubSession } from '../auth/principal.ts';
+import { HOSTED_RUN } from '../auth/principal.ts';
 import { RUN_GONE_SQL } from '../tracking/wake-shape.ts';
-import { SPROUT_AGENT } from './agent.ts';
+import { CLAIMS, STEP_OPEN } from './chat-step.ts';
 
 /** How a conversation works its item: on a step's button, or to done, from Start or by its claim. */
 export type OnWorks = 'step' | 'start';
@@ -48,7 +48,7 @@ export interface OnItem {
 
 /**
  * The conversations on these items now, newest first, in one statement. A
- * step's conversation was opened since the item entered its state; a Start
+ * step's conversation is on it while the item stands in that step; a Start
  * run stays its open item's run while its person has not settled it and it
  * has not failed, so a turn that ended with work still running elsewhere
  * never frees the item for a second start; a conversation that holds the
@@ -63,7 +63,7 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
        from (
          select c.id, c.item_id, c.works from sprout_conversations c join item_rows i on i.id = c.item_id
           where c.org_id = $1 and c.item_id = any($2::text[])
-            and ((c.works = 'step' and c.settled_at is null and c.created_at >= i.state_since)
+            and ((c.settled_at is null and ${STEP_OPEN})
               or (c.works = 'start' and c.settled_at is null and c.state <> 'failed' and i.class in ('not-started', 'in-progress')))
          union
          -- The claim names its conversation: Sprout's run is hubSession(sprout, conversation).
@@ -95,15 +95,26 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
   return out;
 }
 
-/** How a run Sprout claims under begins: the conversation's id follows. */
-const CLAIMS = hubSession(SPROUT_AGENT.id, '');
-
 /** What the read of an item's conversations reads, so a request that wrote one of them reads it again. */
 const ON_READS = ['item_rows', 'item_events', 'runs', 'sprout_conversations', 'sprout_conversation_rows', 'sprout_queue'];
 
 /** The conversations on one item now, read with the request's other items' in one statement (VAN-3123). */
 export async function onItem(db: Db, orgId: string, itemId: string): Promise<OnItem[]> {
   return (await byId(`on-item\n${orgId}`, itemId, ON_READS, (ids) => onItems(db, orgId, ids))) ?? [];
+}
+
+/**
+ * The person's conversation on the step an item stands in, settled or not
+ * (VAN-5085): a step has one, so its button opens this one however it was
+ * put away, and only once it is deleted does the button start another.
+ */
+export async function stepChat(db: Db, o: { readonly orgId: string; readonly userId: string }, itemId: string): Promise<{ readonly id: string; readonly settled: boolean } | undefined> {
+  const rows = await db.query<{ id: string; settled: boolean }>(
+    `select c.id, c.settled_at is not null as settled from sprout_conversations c join item_rows i on i.id = c.item_id
+      where c.org_id = $1 and c.user_id = $2 and c.item_id = $3 and ${STEP_OPEN} order by (c.settled_at is null) desc, c.created_at desc limit 1`,
+    [o.orgId, o.userId, itemId],
+  );
+  return rows[0];
 }
 
 /**

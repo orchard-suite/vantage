@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { ChiefLine, ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
-import { CHIEF } from '../chat/list/list-row.tsx';
+import { CHIEF } from '../chat/list/mark.ts';
 import { cn } from '../chat/ui/cn.ts';
 import { BriefcaseIcon, ChevronRightIcon } from '../chat/ui/icons.tsx';
 import { Icon, type IconName } from '../kit/icon.tsx';

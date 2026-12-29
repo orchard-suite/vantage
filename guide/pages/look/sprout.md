@@ -13,6 +13,23 @@
 | **Model and persona** | Pick how strong a model to use, and how it behaves. |
 | **Your conversations** | Find, rename, copy, or delete old ones. |
 
+## What each chat is for
+
+A chat you open from an item says so in your list: a small tag for its job, such as **Shaping**, and the item's key. A chat with no tag is one you started.
+
+| The list says | What it means |
+|---|---|
+| **Needs your answer** | Sprout asked you something. Press **Answer**. |
+| **Paused, needs a size** | The step is not finished, and this is what is missing. Press **Continue**, and Sprout goes on. |
+| **Needs your approval** | Sprout's part is done. Approve it on the item. |
+| **Finished** | The item moved on, so the chat put itself away. |
+
+- **It stays until the step is over.** A shaping chat waits in your list, however long it takes. It settles by itself when the design is approved.
+- **Write in it again.** It comes back, and settles again once Sprout has answered. Press **Un-settle** to keep it in your list.
+- **Find it later.** Today's are under **Settled today** in the panel's menu, and under **Settled** on the full page. The item's activity has a line that opens it, and only you see that line.
+- **It goes away a day later.** What you decided is on the item.
+- **Any other chat** settles after three quiet days. A new message brings it back.
+
 ## Good things to ask
 
 - "What waits on me, and what should I do first?"

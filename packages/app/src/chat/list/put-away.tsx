@@ -11,7 +11,7 @@ import { CloseIcon, InboxIcon, UndoIcon } from '../ui/icons.tsx';
 
 export const PUT_AWAY_SEEN_KEY = 'sprout.putAway.seenAt';
 
-/** Why a settled row went, in a few words; none when its person settled it. */
+/** Why a conversation went, in a few words. A finished one's row says when instead (mark.ts). */
 export const SETTLED_WHY_LABEL: Record<SettledWhy, string> = {
   quiet: `Quiet for ${SETTLE_AFTER_DAYS} days`,
   finished: 'Work done',
