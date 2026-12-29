@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { Ability } from '@vantage/host';
 import { hubPolicy } from '../hub-settings.ts';
-import { CODER, hostBench, ANA, BEN } from './hosted-bench.ts';
+import { CODER, hostBench, ANA, BEN, ITEM } from './hosted-bench.ts';
 import { forkPath, SPROUT_API, SPROUT_HOSTS_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { append } from './store.ts';
 import { advance } from './hosted.ts';
@@ -19,6 +19,9 @@ import { until } from './testing.ts';
 import { monthStart } from '../day.ts';
 import { allowance } from '../revise/limits.ts';
 import { liveSpent, putBudget } from '../tracking/budget.ts';
+import { runsPass } from '../tracking/liveness.ts';
+import { stateById } from '../tracking/store.ts';
+import { createWorker } from '../worker/loop.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
 afterEach(async () => {
@@ -275,6 +278,62 @@ describe('a conversation on the shared host', () => {
     expect(s.h.ended(e).at(-1)).toMatchObject({ limit: 'allowance', resetsAt: expect.any(String) });
     expect(await liveSpent(db, s.h.orgId, { house: true }, monthStart(new Date()))).toEqual({ usd: 5, runs: 1 });
     expect((await s.h.say(BEN, c.id, 'Go on.')).status).toBe(429);
+  });
+
+  test("a builder in the sandbox holds its item from its first turn, and each commit it pushes is its proof, a push the hub heard twice too, until it rests (VAN-5035, VAN-5085)", async () => {
+    const s = await sandbox();
+    const { ctx } = s.h.t;
+    expect((await s.up({ hello: 1, agent: 'claude-code', person: '', can: [...ALL, 'hold'] })).status).toBe(200);
+    const { id } = (await ctx.db.query<{ id: string }>('select id from items where key = $1', [ITEM.key]))[0]!;
+    const item = async () => (await stateById(ctx.db, id))!;
+    const ws = ((await s.h.call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
+    const repository = 'github.com/acme/shop';
+    const made = await s.h.call(ANA, `/api/v1/workspaces/${ws.slug}/connectors`, 'POST', { name: 'Shop code', slug: 'shop-code', connector: 'git', config: { repositories: ['acme/shop'] }, clientId: 'c-git' });
+    expect(made.status).toBeLessThan(300);
+    // The hub runs the connector itself, each hour.
+    await ctx.db.query("update sources set every_minutes = 60, approval = 'approved' where id = $1", [made.body['id']]);
+    const lands = async (sha: string) => {
+      const commits = [{ sha, at: '2026-12-01T10:00:00Z', title: 'cache the prices', files: [{ path: 'src/price.ts' }], work: [ITEM.key] }];
+      expect((await s.h.t.json(`/api/v1/connector/${made.body['id'] as string}/batches`, { method: 'POST', headers: await s.h.t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository, branch: 'main', head: sha, commits }] }) })).status).toBe(202);
+      await createWorker(ctx).drain();
+    };
+    expect((await s.h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: 'sandbox', template: CODER })).body).toMatchObject({ started: true });
+    const [c] = await ctx.db.query<{ id: string }>('select id from sprout_conversations where item_id = $1', [id]) as [{ id: string }];
+    const run = `conversation:${c.id}`;
+    const turn = (await s.take(c.id, 'start')).command.turn!;
+    expect((await item()).claim).toBeNull();
+    const began = s.event(c.id, 1, { kind: 'turn.started', turn, message: 'Start on it.', model: 'claude-test' });
+    await s.up(began);
+    // Nobody waits for a commit to see that it is held, though the item is in a state before work.
+    expect(await item()).toMatchObject({ class: 'not-started', claim: { run } });
+
+    const push = (sha: string) => ({ kind: 'pushed', repository, branch: 'main', commits: [{ sha, message: `fix(shop): cache the prices\n\nWork: ${ITEM.key}`, files: ['src/price.ts'] }] });
+    const [one, two] = ['a'.repeat(40), 'b'.repeat(40)];
+    // The hub went away before it answered: the host tells the same push again, and the hub keeps it once.
+    await s.up(s.event(c.id, 2, push(one)));
+    await s.up(s.event(c.id, 2, push(one)));
+    expect(await ctx.db.query('select run_id, sha from run_commits')).toEqual([{ run_id: run, sha: one }]);
+    // Its repository is read at once, not at the connector's next hour.
+    expect(await ctx.db.query("delete from jobs where kind = 'connector-run' returning id")).toHaveLength(1);
+
+    // Nothing beats in a sandbox: the hub renews the claim itself while the turn runs, so a long turn never loses its item.
+    await ctx.db.query("update item_rows set claim_until = now() + interval '1 minute' where id = $1", [id]);
+    await runsPass(ctx);
+    expect(Date.parse((await item()).claim!.until)).toBeGreaterThan(Date.now() + 10 * 60_000);
+
+    // Its claim is gone when the commit lands: the commit claims it for the conversation again, and is its proof.
+    expect((await s.h.call({ ...ANA, 'idempotency-key': 'let-go' }, `/api/v1/items/${ITEM.key}/release`, 'POST', { person: 'me' })).status).toBe(200);
+    expect((await item()).claim).toBeNull();
+    await lands(one);
+    expect(await item()).toMatchObject({ claim: { run }, links: expect.arrayContaining([expect.objectContaining({ rel: 'proof', target: expect.stringContaining(one) })]) });
+
+    await s.up(s.event(c.id, 3, push(two)), s.ended(c.id, 4, turn));
+    await s.h.when(c.id, (x) => s.h.ended(x).length === 1);
+    expect((await until(item, (x) => !x.claim)).claim).toBeNull();
+    // At rest it holds nothing, and a commit read then is proof and no claim.
+    await lands(two);
+    const rests = await item();
+    expect([rests.claim, rests.links.filter((l) => l.rel === 'proof').length]).toEqual([null, 2]);
   });
 
   test("a secret Sprout asks for in the sandbox goes from the person's card to the sealed store, and the host hears only that it was saved", async () => {

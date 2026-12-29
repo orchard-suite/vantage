@@ -184,6 +184,8 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   for (const b of bodies) {
     if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null, settled_why = null, active_key = null');
     else if (b.kind === 'turn.ended') times.add(', ended_at = now()');
+    // A builder the hub put off the list while its item waited may begin a turn itself, as work it left running ends: it works, so it is back in the list.
+    else if (b.kind === 'turn.started' && !bodies.some((x) => x.kind === 'sent' || x.kind === 'queued')) times.add(", unsettled_at = case when settled_why = 'paused' then now() else unsettled_at end, settled_at = case when settled_why = 'paused' then null else settled_at end, settled_why = nullif(settled_why, 'paused')");
     else if (b.kind === 'state') times.add(', state_at = now()');
   }
   return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join('') + [...times].join(''), params: [...last.values()] };

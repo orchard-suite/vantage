@@ -38,6 +38,7 @@ import { startOnItem } from '../sprout/item-start.ts';
 import { putAway } from '../sprout/put-away.ts';
 import { feedBound, itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
+import type { EventData } from './state.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { closed, goalsOf, named, onProof, started, type Goal } from './go-goals.ts';
@@ -216,6 +217,11 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   const starter: Starter = { orgId, by: go.by, ...(go.from ? { from: go.from } : {}), seat, scope: lead.scope, builder: !!go.handed, about: within ?? `${named(lead)}${members.length > 1 ? ` and the rest you started with it` : ''}`, carrier: { id: carrier.id, key: carrier.key } };
   const news = await itemTransaction(ctx.db, async (tx): Promise<GoNews> => {
     let acted = false;
+    // Two passes at once (the net beside a pass over new events) find the same item to start. Whichever writes first tells of it: the other finds its mark here and says nothing of that item.
+    const raced = await markedSince(tx, begun);
+    const mine = begun.filter((g) => !raced.has(g.id));
+    const stale = new Set([...raced].flatMap((id) => c.about.get(id) ?? []));
+    const log = c.log.filter((l) => !stale.has(l));
     for (const g of goals) {
       if (closed(g)) continue;
       const move: GoMove | null = broke[g.id] && !begun.includes(g) ? 'person' : (c.moves.get(g.id) ?? null);
@@ -230,18 +236,20 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
       if (q) asked.set(g.key, q);
     }
     const parts: GoNews = { ...said, lines: lines.map((l) => (l.what === 'stopped' && asked.has(l.key) ? { ...l, question: asked.get(l.key)! } : l)), ids: [...waiting, ...asked.values()] };
-    // Each start, and each start that failed, is marked on its own item: the next pass reads it there.
-    for (const g of goals) {
-      const st = begun.includes(g);
-      const why = broke[g.id];
-      if (!st && !why) continue;
-      await tell(tx, orgId, g.id, { type: 'told', news: (c.about.get(g.id) ?? [why ? failedLine(g, why) : `${named(g)} starts.`]).join(' '), quiet: true, ...(st ? { started: [g.id] } : {}), ...(why ? { failed: { [g.id]: why } } : {}) });
-    }
     // A pass logs what it did: a line for each act, and none when it only found the work as it was. The first pass on work logs where it stands.
-    acted ||= speaks || c.start.length + c.restart.length + c.nudge.length > 0;
+    acted ||= speaks || mine.length + c.nudge.length > 0;
     acted ||= !(await maybe(tx, `select 1 as one from item_events e where e.item_id = any($1::text[]) and e.type = 'told' and e.data ? 'parts' and ${TOLD_TO} limit 1`, [[...ids, ...(plan ? [plan.id] : [])], go.by]));
-    if (c.log.length && acted) await tell(tx, orgId, carrier.id, { type: 'told', news: c.log.join(' '), parts, ...(plan ? { by: go.by } : {}), ...(speaks ? {} : { quiet: true as const }) });
-    if (c.log.length && speaks) await wakeSession(ctx, tx, starter, parts);
+    const says = log.length > 0 && acted;
+    // Each start, and each start that failed, is marked on its own item, where the next pass reads it. The item that carries the pass's own line has its mark on that line, so its history says a start once.
+    const markOf = (g: Goal): Partial<Extract<EventData, { type: 'told' }>> => ({ ...(mine.includes(g) ? { started: [g.id] } : {}), ...(broke[g.id] ? { failed: { [g.id]: broke[g.id]! } } : {}) });
+    for (const g of goals) {
+      const why = broke[g.id];
+      if ((!mine.includes(g) && !why) || (says && g.id === carrier.id)) continue;
+      await tell(tx, orgId, g.id, { type: 'told', news: (c.about.get(g.id) ?? [why ? failedLine(g, why) : `${named(g)} starts.`]).join(' '), quiet: true, ...markOf(g) });
+    }
+    const carries = goals.find((g) => g.id === carrier.id);
+    if (says) await tell(tx, orgId, carrier.id, { type: 'told', news: log.join(' '), parts, ...(carries ? markOf(carries) : {}), ...(plan ? { by: go.by } : {}), ...(speaks ? {} : { quiet: true as const }) });
+    if (log.length && speaks) await wakeSession(ctx, tx, starter, parts);
     for (const n of c.nudge) await nudge(tx, orgId, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'go-pass', payload: { look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `go-look:${l.goal.id}:${l.position}` });
     return parts;
@@ -251,6 +259,18 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   if (plan && running && c.stalled && !(await movesIn(ctx.db, plan.id, grp))) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
   if (c.log.length && speaks) await wakeHub(ctx, starter, news);
   ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
+}
+
+/** The items another pass marked started since this one read them, each read under its row's lock. */
+async function markedSince(tx: Db, goals: readonly Goal[]): Promise<Set<string>> {
+  if (!goals.length) return new Set();
+  await tx.query('select id from item_rows where id = any($1::text[]) order by id for update', [goals.map((g) => g.id)]);
+  const rows = await tx.query<{ id: string }>(
+    `select g.id from unnest($1::text[], $2::bigint[]) as g(id, mark) join item_rows i on i.id = g.id
+      where exists (select 1 from item_events t where t.item_id = g.id and t.type = 'told' and t.data -> 'started' ? g.id and t.position > greatest(coalesce(g.mark, 0), (i.go ->> 'position')::bigint))`,
+    [goals.map((g) => g.id), goals.map((g) => g.mark)],
+  );
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Appends what the check says on an item, as the hub. */

@@ -26,6 +26,7 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { hubSession, type Principal } from '../auth/principal.ts';
 import { SPROUT_AGENT } from '../sprout/agent.ts';
+import { hostedRun } from '../sprout/hosted-run.ts';
 import { itemTransaction } from './feed.ts';
 import { appendOn, claimHolds, tellPerson } from './liveness.ts';
 import type { Appended } from './notify-items.ts';
@@ -94,8 +95,8 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
     [conversationId],
   );
   if (!c) return;
-  // The run its session is, and the one Sprout claims under for a conversation of its own (VAN-2009).
-  const runs = [...(c.run ? [c.run] : []), hubSession(SPROUT_AGENT.id, conversationId)];
+  // The run its session is, the one it is on the shared host, and the one Sprout claims under for a conversation of its own (VAN-2009).
+  const runs = [...(c.run ? [c.run] : []), hostedRun(conversationId), hubSession(SPROUT_AGENT.id, conversationId)];
   const told: Appended[] = [];
   const release: EventData = { type: 'released', userId: c.user_id, how, ...(why ? { note: oneLine(why) } : {}) };
   const rested = await itemTransaction(ctx.db, async (tx) => {

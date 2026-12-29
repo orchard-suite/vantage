@@ -193,6 +193,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `thinking` | `turn`, `block`, `delta` | More of the answer's thinking. |
 | `tool.started` | `turn`, `call`, `name`, `input`, `parent` | A tool call. `parent`, when present, is the call of the subagent it runs under. |
 | `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub (see No bytes on the line). |
+| `pushed` | `repository`, `branch`, `commits` | The agent's shell pushed commits to a forge. `repository` is `host/owner/name`, and `commits` are those new there, oldest first, at most 20, each with its whole `sha`, its `message`, and its `files` (see A push from a sandbox). |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
 | `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`; or, from a host that named `secrets`, `{"kind": "secret", "name": "...", "label": "...", "reason": "..."}` (see A secret for the agent). |
 | `turn.grew` | `turn`, `why`, `usd`, `steps`, `costUsd` | The turn neared the limit `why` (`cost` or `steps`) and goes on, on the bigger budget its send named (see Limits on a turn). `costUsd`, when present, is what it had spent by then. |
@@ -336,6 +337,22 @@ the host, where the host has such a list, even while it rests: the hub
 may wake it at any moment. `settle` ends that: the item closed, waits, or
 asks, and the host may put the conversation away as it does any other
 that rests. The next send with `hold` brings it back.
+
+## A push from a sandbox
+
+A session on a person's own machine reports its commits to the hub
+through the plugin's hooks. A sandbox runs none, so a host that gives a
+conversation a sandbox says `pushed` for each push that landed, once, in
+the turn that made it. It names the repository by the forge's own
+address, whatever address the sandbox reaches it at, and only commits the
+push made new there: what the agent fetched from others is not its work.
+
+The hub keeps the commits as the conversation's own in the transaction
+that takes the event, so a hub that restarts loses none, and reads the
+repository at once. A commit that names an item claims it for the
+conversation when nobody holds it, and is linked as its proof. A host on
+a person's own machine sends no `pushed`. A hub too old to know the event
+passes it by.
 
 ## What a host keeps
 

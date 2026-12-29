@@ -121,6 +121,15 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
     expect((await tidyConversations(t.ctx)).settled).toEqual([]);
     await append(db, asks.id, [ended('trn_2'), { kind: 'state', state: 'done' }]);
     expect((await tidyConversations(t.ctx)).settled).toEqual([asks.id]);
+    // A turn it begins itself, with no message, brings it back while it runs; one its person put away stays away.
+    const woke = (turn: string) => [{ kind: 'turn.started' as const, turn, model: 'harbor-large' }, { kind: 'state' as const, state: 'working' as const }];
+    await append(db, asks.id, woke('trn_3'));
+    expect((await row(asks.id))?.settled_at).toBeNull();
+    await append(db, asks.id, [ended('trn_3'), { kind: 'state', state: 'done' }]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([asks.id]);
+    await changePlace(db, owner, goesOn.id, { settled: true });
+    await append(db, goesOn.id, [...woke('trn_4'), ended('trn_4'), { kind: 'state', state: 'done' }]);
+    expect((await row(goesOn.id))?.settled_at).not.toBeNull();
     // It goes for good only once its item closed, never while the item waits, however long.
     await db.query("update sprout_conversation_rows set settled_at = now() - interval '9 days', updated_at = now() - interval '9 days' where id = any($1::text[])", [[asks.id, waits.id]]);
     expect((await tidyConversations(t.ctx)).removed).toEqual([]);

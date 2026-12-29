@@ -7118,7 +7118,13 @@ bookkeeping.
   `Work: SW-12`, `#SW-12`, a bare `SW-12`. The commit that finishes the
   agent's part says `Fixes SW-12`.
 - A commit a live session made claims the item it names for that
-  session, when nobody holds it (VAN-5035), and is linked as proof.
+  session, when nobody holds it (VAN-5035), and is linked as proof. A
+  conversation on the shared host is such a session: its host tells the
+  hub of each push, whatever state the item is in.
+- An item started on the shared host is held by its builder's
+  conversation from that conversation's first turn, before any commit.
+  Until then `starting` says `opening`; from then the item and the
+  schedule show the builder at work.
 - A commit that says the item is done meets every code line of its
   Done when still open, and moves the item to the state its report done
   move leads to. A `Meets:` trailer still ticks single lines of a part
@@ -7132,6 +7138,10 @@ bookkeeping.
   a check against the running system, or a picture. The agent sends that
   one tick itself. A line marked `(parts)` the hub meets from the parts.
 - The pipeline and the release move the item the rest of the way.
+
+A start of an item with an open ask is kept, and held: no builder opens
+until every ask on it is answered or withdrawn. The answer to the start
+names each one, and the item's page shows them all.
 
 So in a repository an agent never claims, starts, notes, ticks, moves,
 or finishes an item by hand, and never starts one for itself.

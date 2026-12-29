@@ -134,9 +134,9 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   if (running && !moves && !fresh) {
     // The start is the person's word that it goes on, so a run that spent its budget has the same again.
     if (rests) await renewIfSpent(ctx.db, f.item.id);
-    const row = rests ? await carryOn(ctx, o, running.id, f.item) : await ownConversation(ctx.db, o, running.id);
-    if (rests) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
-    return { row, started: false, ...(rests ? { resumed: true as const } : {}), line: `${f.item.key} ${rests ? 'carries on' : 'runs already'} on ${templateOf(row) ?? row.host}, in ${row.title || row.id}` };
+    const { row, woken } = rests ? await carryOn(ctx, o, running.id, f.item) : { row: await ownConversation(ctx.db, o, running.id), woken: false };
+    if (woken) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
+    return { row, started: false, ...(woken ? { resumed: true as const } : {}), line: `${f.item.key} ${woken ? 'carries on' : 'runs already'} on ${templateOf(row) ?? row.host}, in ${row.title || row.id}` };
   }
   const offer = await picksFor(ctx, p, f);
   const asked = pick.host !== undefined || pick.template !== undefined;
@@ -150,7 +150,8 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
     ctx.log.info(fresh ? 'sprout.item.fresh' : 'sprout.item.moved', { item: f.item.key, conversationId: now.id, from: templateOf(now) ?? now.host, to: at.template ?? at.host });
   }
   const template = offer.held.find((t) => t.name === at.template);
-  const { row } = await startConversation(ctx, p, o, { about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
+  const { row, again } = await startConversation(ctx, p, o, { about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
+  if (again) return { row, started: false, line: `${f.item.key} runs already on ${templateOf(row) ?? row.host}, in ${row.title || row.id}` };
   // The check of started work starts an item that holds its go already, and marks the start itself.
   const plan = pick.checked ? undefined : await planOfStart(ctx.db, f.item);
   if (!pick.checked) await itemTransaction(ctx.db, async (tx) => {
