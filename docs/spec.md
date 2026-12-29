@@ -342,7 +342,9 @@ Required additions:
   notes, and the style as the theme; a view of boxes and lines is native
   shapes, any other view a picture. A deck's `pdf` is one 960 by 540 point
   page per slide, its words selectable, in the style's face where its
-  licence is `web-and-embed`. The style's logo sits on the slide master
+  licence is `web-and-embed`. From the hub and in a publication a deck also
+  leaves as `png` or `svg`, a file per slide, each holding its own pictures;
+  an export may name one slide. The style's logo sits on the slide master
   and the footer words, the fixed line, and the number in footer
   placeholders; a table is a PowerPoint table. Import reads a `.pptx` into
   a deck (titles, bullets at their levels, text, the first picture, a

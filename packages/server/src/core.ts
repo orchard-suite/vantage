@@ -8,7 +8,7 @@ import { contactSheet, declaredSize, deckSheet, drawDeck, drawGoals, drawRoadmap
 import { drawHtmlSync, findChrome } from '@vantage/renderer';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { renderDrawio, renderPdf, renderPptx, renderSlidesPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
+import { decksToWrite, renderDrawio, renderPdf, renderVsdx, writeDeck, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
 export type Format = 'svg' | 'png' | 'html' | 'json';
@@ -234,15 +234,11 @@ const DOCUMENT_TYPES: Record<DocumentFormat, { contentType: string; extension: s
 async function exportDeck(model: Model, res: DeckResources, req: DrawOptions<ExportRequest>, deck: ResolvedDeckView | undefined, diagnostics: readonly Diagnostic[]): Promise<{ result?: ExportResult; diagnostics: readonly Diagnostic[] }> {
   if (!deck) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-view', message: `${req.format} exports a deck, and the document has none; views: ${model.views.map((v) => v.id).join(', ')}` }] };
   if (req.format !== 'pptx' && req.format !== 'pdf') return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-view', message: `a deck exports as pptx or pdf, not ${req.format}` }] };
-  const theme = req.theme ?? (model.theme === 'dark' ? 'dark' : 'light');
-  let bytes: Uint8Array<ArrayBuffer>;
-  if (req.format === 'pptx') bytes = renderPptx(model, deck, { ...res, theme });
-  else {
-    const drawn = drawDeck(model, deck, { ...res, theme });
-    if (!drawn) return { diagnostics: [...diagnostics, { severity: 'error', code: 'deck-file-missing', message: `deck ${deck.id} reads ${deck.file ?? 'its text'}, which the document does not carry` }] };
-    bytes = await renderSlidesPdf(drawn.slides.map((s) => s.svg.replace('<style>', `<style>${drawn.style?.fontCss ?? ''}`)), { title: deck.title, style: drawn.style });
-  }
-  return { diagnostics, result: { format: req.format, viewIds: [deck.id], bytes, ...DOCUMENT_TYPES[req.format] } };
+  const out = await writeDeck(model, deck, req.format, { ...res, theme: req.theme ?? (model.theme === 'dark' ? 'dark' : 'light') });
+  const file = out.files[0];
+  const notes = out.warnings.map((message): Diagnostic => ({ severity: file ? 'warning' : 'error', code: 'deck-export', message }));
+  if (!file) return { diagnostics: [...diagnostics, ...notes] };
+  return { diagnostics: [...diagnostics, ...notes], result: { format: req.format, viewIds: [deck.id], bytes: new Uint8Array(file.bytes), ...DOCUMENT_TYPES[req.format] } };
 }
 
 /** A deck as one slide, or as a contact sheet of every slide, each captioned with its number and id. */
@@ -307,9 +303,8 @@ export async function exportDocument(req: ExportRequest): Promise<{ result?: Exp
 /** Exports a loaded model with the icons and pictures it was given. */
 export async function exportModel(model: Model, res: DeckResources, req: DrawOptions<ExportRequest>, diagnostics: readonly Diagnostic[] = []): Promise<{ result?: ExportResult; diagnostics: readonly Diagnostic[] }> {
   // A deck leaves as PowerPoint or as a PDF of its slides (VAN-5009): the deck named, or the first one.
-  const decks = model.views.filter((v): v is ResolvedDeckView => v.kind === 'deck');
-  const named = req.views?.length ? decks.find((d) => req.views!.includes(d.id)) : undefined;
-  if (req.format === 'pptx' || named) return exportDeck(model, res, req, named ?? decks[0], diagnostics);
+  const deck = decksToWrite(model, req.views, req.format)[0];
+  if (req.format === 'pptx' || deck) return exportDeck(model, res, req, deck, diagnostics);
   const pictures = pictureViews(model.views);
   const wanted = req.views?.length ? req.views.filter((id) => !model.views.some((v) => v.id === id && v.kind === 'doc')) : pictures.filter((v) => !v.hidden).map((v) => v.id);
   const missing = wanted.filter((id) => !model.views.some((v) => v.id === id));
