@@ -44,8 +44,9 @@ import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
 import { epicWork, type EpicPart } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
-import { builderTakes, fromLabel, goStands, MACHINE, type GoGiven } from './go.ts';
+import { builderTakes, fromLabel, goStands, MACHINE, seatOf, type GoGiven } from './go.ts';
 import { unheard } from './go-wake.ts';
+import { machineOf } from './go-acts.ts';
 import { giveGo, keepGo } from './go-give.ts';
 import { noStart, startReach, whoStarts, type StartReach, type Yes } from '../starters.ts';
 import { answerRetry, retryAsked } from './retry.ts';
@@ -381,16 +382,19 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
     const now = a.queue ? `are first in line: ${a.queue.why.split('. ')[0]}` : `${free === 1 ? 'starts' : 'start'} now, each with a builder of its own`;
     return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${mine.length} open ${mine.length === 1 ? 'part' : 'parts'} ${now}${held}${others}`, key: s.key };
   }
-  await itemTransaction(ctx.db, async (tx) => {
+  const go = await itemTransaction(ctx.db, async (tx) => {
     await answerRetry(tx, p.orgId, s.id, actor);
-    await giveGo(tx, p.orgId, s.id, given(plan?.id, past), actor);
+    return (await giveGo(tx, p.orgId, s.id, given(plan?.id, past), actor))?.go;
   });
   const where = plan ? ` in ${plan.title}` : '';
   if (a.ask) return { status: 'done', line: `${s.key} waits for a yes: only ${a.ask.who} may start builders in ${a.ask.space}, and is asked now. It starts in the name of whoever says yes`, key: s.key };
   const held = anyway === 'after' && a.warnings.some((w) => w.id === 'waits');
   const line = held ? `${s.key} starts once what it waits on is done${where}` : a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
-  const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: seat ?? MACHINE, scope: s.scope, builder: false });
-  return { status: 'done', line: deaf ? `${line}; ${deaf}` : line, key: s.key };
+  // The answer says where it runs: an agent that starts an item for a sandbox reads at once that it went to a machine.
+  const on = seatOf(go);
+  const place = on === MACHINE ? await machineOf(ctx, p.orgId, from, p) : `the agent ${on}`;
+  const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: on, scope: s.scope, builder: false });
+  return { status: 'done', line: [line, ...(place ? [`it runs on ${place}`] : []), ...(deaf ? [deaf] : [])].join('; '), key: s.key };
 }
 
 /** Who may say yes to a start of these items, across their spaces, in a sentence's words. */

@@ -10,7 +10,7 @@ import { WAITS } from './facts.ts';
 import type { Limit } from './fuse.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { placesIn, streamKinds, type Place } from './next.ts';
-import { NUDGE_MINUTES, START_LIVE, type Go } from './go.ts';
+import { MACHINE, NUDGE_MINUTES, START_LIVE, type Go } from './go.ts';
 import { standsOf, type Stand } from './go-stands.ts';
 import { asksOf } from './question-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
@@ -110,15 +110,15 @@ const questionsOf = (a: string): string => `(select coalesce(jsonb_agg(jsonb_bui
  * whether it rests, its kind's done states, what its person said of it,
  * and who moves it next as told to `person`. An item its person started
  * past its wait no longer waits (VAN-3211). `failed` are starts whose
- * builder failed to open with no mark yet; `machine` says the items start
- * on a person's machine.
+ * builder failed to open with no mark yet; `machine` says the hub opens the
+ * ones that run on their person's machine. It opens each on a template.
  */
 export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], person: string | null, failed: ReadonlyMap<string, string>, machine: boolean): Promise<Goal[]> {
   if (!ids.length) return [];
   const since = `(i.go ->> 'position')::bigint`;
   const rows = await db.query<GoalRow>(
     `select i.id, i.key, i.title, i.class, i.workspace_id as space, i.kind_id, i.org_id, i.go, i.plan_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
-            coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0), coalesce(v.at, 0)) and (not $2::boolean or s.time > now() - make_interval(mins => ${NUDGE_MINUTES}) or ${START_LIVE}), false) as ordered,
+            coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0), coalesce(v.at, 0)) and ((not $2::boolean and coalesce(nullif(trim(i.go ->> 'seat'), ''), '${MACHINE}') = '${MACHINE}') or s.time > now() - make_interval(mins => ${NUDGE_MINUTES}) or ${START_LIVE}), false) as ordered,
             coalesce(s.at < g.at, false) as lapsed,
             coalesce(s.at < g.at and g.at > coalesce(v.at, 0) and coalesce(g.how, '') not in ('rested', 'restarted') and g.time > now() - make_interval(mins => ${NUDGE_MINUTES}), false) as settling,
             -- A start its machine cut off by starting again is the machine's, so it is no try.

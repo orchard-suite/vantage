@@ -21,7 +21,7 @@ import { append, createConversation } from '../sprout/store.ts';
 import { goPass } from './go-check.ts';
 import { workOut } from './go-work.ts';
 import type { Goal } from './go-goals.ts';
-import { fromLabel, MACHINE, type Go, type GoNews } from './go.ts';
+import { fromLabel, type Go, type GoNews } from './go.ts';
 import { wakeWords } from './wake-words.ts';
 import { readDesk } from '../desk/read.ts';
 import { snooze, unsnooze } from '../desk/snooze.ts';
@@ -245,7 +245,7 @@ describe("the wake of started work says where each open item stands", () => {
 
   test('a goal its waiting session resumes is never started beside it, and starts once that session is gone', () => {
     const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, questions: [], waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, starts: 0, resumes: true, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
-    const group = { seat: MACHINE };
+    const group = {};
     expect(workOut(group, [goal], [], new Set(), 'laptop-1').start).toEqual([]);
     expect(workOut(group, [{ ...goal, resumes: false }], [], new Set(), 'laptop-1').start.map((g) => g.key)).toEqual(['SB-1']);
   });
@@ -254,7 +254,7 @@ describe("the wake of started work says where each open item stands", () => {
     const proof = 'the hub, to released once its proof arrives: no person or agent moves it on';
     const stand = { self: true, link: 'SB-1', key: 'SB-1', title: 'Cache the prices', url: '/work/SB-1', mine: false, working: false, hub: true, said: { self: `waits on ${proof}`, item: `which waits on ${proof}` } };
     const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, questions: [], waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [stand] };
-    const out = workOut({ seat: MACHINE }, [goal], [], new Set(), 'laptop-1');
+    const out = workOut({}, [goal], [], new Set(), 'laptop-1');
     expect(out.start).toEqual([]);
     expect(out.moves.get('g1')).toBe('proof');
     expect(out.parts.waits).toEqual([]);
@@ -263,7 +263,7 @@ describe("the wake of started work says where each open item stands", () => {
 
   test('work says it is done once: proof that reaches a done item later wakes nobody', () => {
     const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'done', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, questions: [], waits: false, run: null, ordered: false, lapsed: false, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
-    const group = { seat: MACHINE };
+    const group = {};
     const shipped = workOut(group, [goal], [{ item_id: 'g1', position: '1', data: { type: 'moved', from: 'doing', to: 'done', class: 'done' } }], new Set(), 'laptop-1');
     expect([shipped.speaks, shipped.done, shipped.parts.shipped]).toEqual([true, true, ['SB-1 (Cache the prices) is done.', 'Every item you started is done.']]);
     const later = workOut(group, [goal], [{ item_id: 'g1', position: '2', data: { type: 'linked', rel: 'proof', target: 'release:git.example.com/shop/api@v1' } }], new Set(), 'laptop-1');

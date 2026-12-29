@@ -11,7 +11,7 @@ import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
 import type { TrackStep } from '../../../hub/src/web/item-track.ts';
 import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
-import type { StartPick } from '../../../hub/src/sprout/item-start.ts';
+import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
