@@ -4,6 +4,7 @@
  * Each opens a sign-in window of its own on the hub and hands back the
  * person's session; the pane does the rest the same way in every one.
  */
+import type { DoorDeed } from '../../../hub/src/badges/did.ts';
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
 import type { OfficeReads } from '../../../hub/src/web/app-paths.ts';
 import type { PaneSignIn } from '../../../hub/src/web/office-routes.ts';
@@ -16,6 +17,8 @@ import { readHandBack, signInWithDialog } from './sign-in.ts';
 import type { TeamsApi } from './teams-host.ts';
 
 export interface DoorHost {
+  /** The first of the person's badges that asking here earns. */
+  readonly deed?: DoorDeed | undefined;
   /** What the pane says before the person signs in. */
   readonly invite: string;
   /** Opens the app's own sign-in window on the hub, and waits for the person's session. */
@@ -30,9 +33,11 @@ export interface DoorHost {
   readonly starters?: ((reads: OfficeReads) => Starters) | undefined;
 }
 
+const DEEDS: Readonly<Record<string, DoorDeed>> = { Outlook: 'in-outlook', Word: 'in-word', Excel: 'in-excel', PowerPoint: 'in-powerpoint' };
+
 /** `host` is the Office app that holds the pane, as Office names it. */
 export function officeDoor(office: OfficeApi, host: string | null): DoorHost {
-  const base = { signIn: (origin: string) => signInWithDialog(office, origin), openOutside: (href: string) => openInBrowser(office, href) };
+  const base = { deed: host ? DEEDS[host] : undefined, signIn: (origin: string) => signInWithDialog(office, origin), openOutside: (href: string) => openInBrowser(office, href) };
   if (host !== 'Outlook') return { ...base, invite: 'Sign in to your hub to ask Sprout about this file.' };
   const follow = followMail(office);
   const open = (): GoPoints | undefined => {
@@ -44,6 +49,7 @@ export function officeDoor(office: OfficeApi, host: string | null): DoorHost {
 
 export function teamsDoor(teams: TeamsApi): DoorHost {
   return {
+    deed: 'in-teams',
     invite: 'Sign in to your hub to ask Sprout.',
     signIn: async (origin) => readHandBack(await teams.authentication.authenticate({ url: `${origin}${TEAMS_SIGN_IN_PATH}`, width: 480, height: 640 })),
     openOutside: (href) => void window.open(href, '_blank', 'noopener'),

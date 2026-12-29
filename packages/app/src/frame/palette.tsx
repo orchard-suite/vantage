@@ -30,6 +30,7 @@ import { dayOf, nearDay } from '../../../hub/src/day.ts';
 import { FileMark } from '../kit/file-marks.tsx';
 import { filterHref, listFilter, phraseClause } from './list-filter.ts';
 import { useItemCommands, type ItemCall, type ItemCommand } from './palette-item.ts';
+import { didIt } from '../lib/did.ts';
 
 export type CreateForm = 'item' | 'record' | 'diagram' | 'page';
 export type PaletteAct = 'theme' | 'panel' | 'chat' | `create:${CreateForm}`;
@@ -354,7 +355,11 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
     );
   function run(r: Row): void {
     onClose();
-    if ('ask' in r) return dock.toChief(r.ask);
+    if ('ask' in r) {
+      didIt('quick-question');
+      return dock.toChief(r.ask);
+    }
+    if (querying) didIt('power-search');
     if ('filter' in r) return list ? navigate(filterHref(list, r.filter)) : undefined;
     if ('item' in r) {
       const c = r.item.call;
@@ -380,6 +385,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       if (!clause) return;
       e.preventDefault();
       onClose();
+      if (querying) didIt('power-search');
       navigate(filterHref(list, clause));
     } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       // Start, on the item's card on Orchestrate's map, for a query's item a builder may still take.

@@ -85,6 +85,8 @@ export class App {
   readonly dockClose: HTMLButtonElement;
   /** Hub mode only: open comment counts per view, drawn as badges in the picker. */
   private badges: Readonly<Record<string, number>> = {};
+  /** Fires when a deck goes up on the full screen. */
+  onPresent?: () => void;
   /** Fires when the view or the selected box changes. */
   onContext: ((ctx: ViewerContext) => void) | undefined;
   /** Hub mode only: picks boxes for a comment; while it picks, it takes clicks on the stage and Escape first. */
@@ -187,6 +189,7 @@ export class App {
       stepBack: () => this.stepBy(-1),
       onToggle: (on) => {
         this.header.setPresenting(on);
+        if (on && this.current?.deck) this.onPresent?.();
         requestAnimationFrame(() => this.relayout());
       },
     });
@@ -504,12 +507,8 @@ export class App {
       return;
     }
     const b = view.boxes.find((x) => x.id === id);
-    if (!b) {
-      // The route named a box this picture does not draw: nothing is selected, so nothing dims.
-      this.hl.focus(undefined);
-      this.hidePanel();
-      return;
-    }
+    // The route named a box this picture does not draw: nothing is selected, so nothing dims.
+    if (!b) return void (this.hl.focus(undefined), this.hidePanel());
     renderPanel(this.panel, this.bundle, b, view, {
       select: (n) => this.select(n),
       reshape: b.id !== this.zoom && this.shaper.canOpen(this.base, b.id) ? { toggle: () => this.toggle(b), zoom: () => this.zoomInto(b.id) } : undefined,

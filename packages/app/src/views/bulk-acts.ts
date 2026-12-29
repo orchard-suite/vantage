@@ -10,6 +10,7 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import type { PlanDates } from './plan-pop.tsx';
+import { didIt } from '../lib/did.ts';
 
 const enc = encodeURIComponent;
 const put = (body: Readonly<Record<string, unknown>>): Promise<unknown> => send('PUT', '/api/v1/items', body);
@@ -66,6 +67,7 @@ export function useBulk(done: () => void): Bulk {
       }
     }
     setBusy(false);
+    if (landed > 1) didIt('many-at-once');
     say(`${landed} of ${keys.length} landed${refused.size ? `. Refused: ${[...refused].map(([why, at]) => `${at.join(', ')}: ${why}`).join('; ')}` : '.'}`);
     if (landed && !refused.size) done();
     if (landed) await refresh();

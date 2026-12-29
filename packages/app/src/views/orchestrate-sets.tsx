@@ -10,6 +10,7 @@ import { PRIORITIES } from '../../../hub/src/web/worklist-model.ts';
 import { send } from '../lib/api.ts';
 import { cap, sizeWord, typeWord } from './orchestrate-model.ts';
 import { bringBack, each, item, put, setAside, useOz } from './orchestrate-kit.tsx';
+import { didIt } from '../lib/did.ts';
 
 const SETS = ['state', 'type', 'priority', 'size', 'owner', 'tag', 'lineup', 'agents', 'label', 'aside'] as const;
 export type SetBy = (typeof SETS)[number];
@@ -56,6 +57,7 @@ export function useSets(rows: readonly WorkRow[], close: () => void): readonly S
     const by = new Map(rows.map((r) => [r.key, r]));
     void run(what, async (say) => {
       const r = await each([...by.keys()], (k) => call(by.get(k)!), (i) => say(`${what}: ${i} of ${by.size}`));
+      if (r.landed > 1) didIt('many-at-once');
       return { text: `${what}: ${r.landed} of ${by.size}.${r.refused ? ` Not done: ${r.refused}` : ''}`, ...(undo && r.landed ? { undo: async () => void (await each([...by.keys()], (k) => undo(by.get(k)!))) } : {}) };
     });
   };

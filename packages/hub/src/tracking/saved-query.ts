@@ -20,6 +20,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
+import { ownHand, usedByOther } from '../badges/did.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { parseQuery } from './query.ts';
@@ -71,7 +72,11 @@ export async function savedQuery(ctx: AppContext, p: Principal, slug: string): P
 export async function savedText(ctx: AppContext, p: Principal, slug: string): Promise<string> {
   const q = await savedQuery(ctx, p, slug);
   if (parseQuery(q.text).change.length) throw badRequest(`saved query ${slug} carries a change; a saved query only names items`);
-  await ctx.db.query("update saved_queries set opened_at = now() where org_id = $1 and slug = $2 and (opened_at is null or opened_at < now() - interval '1 day')", [p.orgId, slug]);
+  await ctx.db.query(
+    `with opened as (update saved_queries set opened_at = now() where org_id = $1 and slug = $2 and (opened_at is null or opened_at < now() - interval '1 day')),
+     ${usedByOther('view-opened', 'select slug as id, org_id, owner_id as maker from saved_queries where org_id = $1 and slug = $2', '$3')}`,
+    [p.orgId, slug, ownHand(p) ? p.userId : null],
+  );
   return q.text;
 }
 

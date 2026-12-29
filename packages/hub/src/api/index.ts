@@ -60,6 +60,7 @@ import { deskActRoutes } from './desk.ts';
 import { feedRoutes } from './feed.ts';
 import { intakeRoutes } from './intake.ts';
 import { installRoutes } from './installs.ts';
+import { badgeRoutes } from './badges.ts';
 import { jobGradeRoutes } from './job-grades.ts';
 import { liveRoutes } from './live.ts';
 import { agentRoutes } from './agents-told.ts';
@@ -136,6 +137,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', governanceDomainRoutes(ctx, reg));
   app.route('/', homeRoutes(ctx, reg));
   app.route('/', favoriteRoutes(ctx, reg));
+  app.route('/', badgeRoutes(ctx, reg));
   app.route('/', helpRoutes(ctx, reg));
   app.route('/', pageCommentRoutes(ctx, reg));
   app.route('/', dashboardRoutes(ctx, reg));

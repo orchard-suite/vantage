@@ -21,6 +21,7 @@ import { pointAt, type Told } from './mail.ts';
 import { useStarters } from './starters.ts';
 import { starterPicked } from '../lib/telemetry.ts';
 import { leavePane } from './pane-left.ts';
+import { didIt } from '../lib/did.ts';
 
 type PaneState = { readonly kind: 'checking' } | { readonly kind: 'out'; readonly said?: string } | { readonly kind: 'in'; readonly configured: boolean };
 
@@ -80,6 +81,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
   const pointsNow = useCallback((conversation: string | null) => {
     const next = pointAt(door?.open?.(), conversation, told.current);
     told.current = next.told;
+    if (door?.deed) didIt(door.deed);
     return next.points;
   }, [door]);
 
