@@ -242,7 +242,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (older) return c.redirect(older);
     // The title line names the look, so the crumbs stop at Work in every look.
     const drawn = { ...partBase, node: 'work' as const, crumbs: [...spaceCrumbs, ...workCrumbs(workspace, undefined)] };
-    if (await opensOnBoard(ctx, p, workspace, typed['view'])) return sendPage(ctx, c, { ...drawn, view: { kind: 'work', head, work: workView(workspace, await workTabModel(ctx, p, kinds, { ...typed, view: 'board' }, { ws: workspace })) } });
+    if (await opensOnBoard(ctx, p, workspace, typed)) return sendPage(ctx, c, { ...drawn, view: { kind: 'work', head, work: workView(workspace, await workTabModel(ctx, p, kinds, { ...typed, view: 'board' }, { ws: workspace })) } });
     return sendPage(ctx, c, { ...drawn, view: { kind: 'space-work', ...(await spaceWorkView(ctx, p, workspace, kinds, head, typed)) } });
   });
 

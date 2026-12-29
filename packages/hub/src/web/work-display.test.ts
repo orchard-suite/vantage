@@ -23,10 +23,12 @@ describe('the work display', () => {
     await prefer({ 'display.board': { [`${ws}/shop-kind`]: { order: 'created' } } });
     expect(await order()).toBe('created');
     // The space's Work opens on the board where its author says so, and on the list for a reader who last had that open.
-    const opens = async () => ((await t.json(`/w/${ws}?tab=work`, { headers: { ...grace.headers, [PAGE_HEADER]: '1' } })).body['view'] as { kind: string }).kind;
+    const opens = async (at = '') => ((await t.json(`/w/${ws}?tab=work${at}`, { headers: { ...grace.headers, [PAGE_HEADER]: '1' } })).body['view'] as { kind: string }).kind;
     expect(await opens()).toBe('space-work');
     expect((await share(ada, 'all', { view: 'board', display: {} })).status).toBe(200);
     expect(await opens()).toBe('work');
+    // The Lineup is the list in its order, so its link opens it from the board too.
+    expect(await opens('&sort=lineup')).toBe('space-work');
     await prefer({ 'display.view': { [`${ws}/*`]: 'list' } });
     expect(await opens()).toBe('space-work');
   });

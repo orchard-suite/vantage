@@ -75,9 +75,13 @@ export async function spaceRows(ctx: AppContext, p: Principal, ws: AccessibleWor
   return workOf(ctx, p, await placesOf(ctx, p, ws, dept), { person: false, roots: 'listed' });
 }
 
+/** Whether an address asks for the list itself: a view of it, or how its rows are ordered, grouped, or drawn, which the board never reads. */
+const namesList = (q: Readonly<Record<string, string | undefined>>): boolean => (q['view'] ? q['view'] !== 'board' : ['sort', 'group', 'cols', 'rows', 'all'].some((k) => q[k]));
+
 /** Whether the space opens on its board: what the address names, then what its reader last opened, then what the space set for everyone. */
-export async function opensOnBoard(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, view: string | undefined): Promise<boolean> {
-  if (view) return view === 'board';
+export async function opensOnBoard(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, q: Readonly<Record<string, string | undefined>>): Promise<boolean> {
+  if (q['view'] === 'board') return true;
+  if (namesList(q)) return false;
   const place = placeOf(ws.slug, undefined);
   return (mineAt(await readPrefs(ctx.dbRead, p.userId), place).view ?? sharedAt(ws.settings, place)?.view) === 'board';
 }
@@ -120,7 +124,7 @@ export async function spaceWorkView(ctx: AppContext, p: Principal, ws: Accessibl
     planLines(ctx, p, places, false, today),
     goalsOf(ctx, p, places),
     request && ws.role === 'author' ? declinesByLine(ctx.dbRead, [ws.id], request.id) : [],
-    opensOnBoard(ctx, p, ws, undefined),
+    opensOnBoard(ctx, p, ws, {}),
   ]);
   const lanes: PageLane[] = places.map((x) => ({ id: x.id, name: x.name, program: !x.id.startsWith('space:'), roadmap: true, shipped: 0 }));
   const home = ws.role === 'viewer' ? spaces.find((w) => isMine(w, p.userId)) : ws;
@@ -158,6 +162,6 @@ export async function spaceWorkView(ctx: AppContext, p: Principal, ws: Accessibl
     ...(dept !== undefined || steer !== undefined ? { lineup: true as const } : {}),
     ...(!kinds.length && dept === undefined && steer === undefined ? { none: { href: `${baseOf(ws)}/flow/new` } } : {}),
     ...(request ? { door: { kind: request.address, declines: declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })) } } : {}),
-    ...(board && ask.view ? { remember: true as const } : {}),
+    ...(board && namesList(ask) ? { remember: true as const } : {}),
   };
 }
