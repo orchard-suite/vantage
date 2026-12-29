@@ -4,6 +4,7 @@ import { startingWords, type Starting } from '@vantage/layout';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
+import { cutOf } from '../sprout/resume.ts';
 import { startConversation } from '../sprout/start.ts';
 import { append as appendEvents } from '../sprout/store.ts';
 import { createWorker } from '../worker/loop.ts';
@@ -123,7 +124,7 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await w.pass();
     const [chat] = await w.chats(w.one);
     const db = w.t.ctx.db;
-    const ends = (turn: string, limit?: 'cost') => appendEvents(db, chat!.id, [{ kind: 'turn.ended', turn, outcome: 'stopped', ...(limit ? { limit } : {}), model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
+    const ends = (turn: string, limit?: 'cost') => appendEvents(db, chat!.id, [{ kind: 'turn.ended', turn, outcome: 'stopped', ...(limit ? { limit, resumable: true as const } : {}), model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
     const sent = async () => (await db.query("select 1 from sprout_queue where conversation_id = $1 and state = 'queued'", [chat!.id])).length;
     // Its session closed long enough ago that the check would start it again.
     const closes = async (turn: string, limit?: 'cost') => {
@@ -142,6 +143,8 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     // One a limit cut was stopped by nobody, though its turn ends as stopped: it is started again.
     await closes('t2', 'cost');
     expect(await sent()).toBe(1);
+    // Its work goes on, so its chat no longer asks its person to resume that turn.
+    expect(await cutOf(db, chat!.id)).toBeUndefined();
   });
 
   test('beside a builder on another part of its parent, "Start after" holds the start until that work ends, and a plain start does not', async () => {

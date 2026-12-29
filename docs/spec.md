@@ -3247,7 +3247,8 @@ export interface IndexTarget {
   it, and the card that offers it, read the same limits (`fuse.ts`,
   `offer.ts`), so a day of chats holds no start. A builder a limit cut
   rests at once and its item names the limit; the hub counts it as
-  stopped by its person only when no limit is named.
+  stopped by its person only when no limit is named. The start that sends
+  it on goes on with the cut turn, so its chat asks nobody to resume it.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
   VAN-5094). The chat pins an amber card over the message box: the

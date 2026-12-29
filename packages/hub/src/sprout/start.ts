@@ -27,6 +27,7 @@ import { heldTemplate } from '../templates/usable.ts';
 import { pickModel } from './model-pick.ts';
 import { purseOf } from './purse.ts';
 import { carryOnWords } from './carry-on.ts';
+import { cutOf, dropCut } from './resume.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
 import { picksFor, type StartPicks } from './abilities.ts';
@@ -237,8 +238,12 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
  * next message, as it sent its first, with why it stopped and what is
  * left (carry-on.ts), and its host hears it now. The item
  * keeps its one run, so a start of work under way never opens a second.
+ * A turn a limit cut goes on with it, so nothing asks its person to resume
+ * that turn, and no reset resumes it a second time.
  */
 export async function carryOn(ctx: AppContext, o: Owner, id: string, item: ItemState): Promise<ConversationRow> {
+  const cut = await cutOf(ctx.db, id);
+  if (cut) await dropCut(ctx.db, id, cut.turn);
   await enqueue(ctx.db, id, await carryOnWords(ctx, item), { scheduled: true });
   const row = await ownConversation(ctx.db, o, id);
   await advance(ctx, id);
