@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.47.1](https://github.com/orchard-suite/vantage/compare/v11.47.0...v11.47.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** give work titles room when narrow ([9473304](https://github.com/orchard-suite/vantage/commit/947330434be77942882362de8e2777d7b04973d3))
+
 ## [11.47.0](https://github.com/orchard-suite/vantage/compare/v11.46.0...v11.47.0) (2026-12-29)
 
 ### Features
