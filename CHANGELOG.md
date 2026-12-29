@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.50.1](https://github.com/orchard-suite/vantage/compare/v11.50.0...v11.50.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** show a row's tips past its end ([1cdb1fc](https://github.com/orchard-suite/vantage/commit/1cdb1fcae0ec356b460eaa5020872a746f6fe721))
+
 ## [11.50.0](https://github.com/orchard-suite/vantage/compare/v11.49.3...v11.50.0) (2026-12-29)
 
 ### Features
