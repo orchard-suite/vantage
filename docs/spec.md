@@ -6327,6 +6327,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   run (`<KEY>#templates`) and names a template in `delegate`. Either
   starts a conversation on it, on the shared host; with no pick it runs
   on the template its kind names.
+- **The shelf** (ORC-1023). With its templates the runtime tells the hub
+  every tool an agent can hold: what it is, its product's host, whose
+  access its calls use, and its levels, lowest first, each with whether
+  it changes something or sends something out. Each template names the
+  tools and levels it holds. The hub keeps the list whole
+  (`agent_shelf`), in words alone: it drops any address, scope, or
+  credential it is sent, and the first sentence of a description is all
+  it keeps. The Tools tab of the Sprout room lists every tool once, and
+  each template there and on the Agents tab shows the tools it holds and
+  what each can never do. A level's own word is no fence where the gate
+  cannot tell a read from a change (`product_decides`), so the page says
+  the product decides, and never that the tool cannot change a thing.
+  `GET /api/v1/templates` answers the same to an agent.
 - **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
   runtime says runs as a workspace job or a personal
   job. Only an org admin installs one into a workspace, on request, and

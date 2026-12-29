@@ -120,6 +120,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-who b{font-weight:var(--w-medium)}
 .st-who small{color:var(--muted);font-size:var(--fs-s)}
 .st-who small.st-over,.st-over{color:var(--bad-ink)}
+.st-holds{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s)}.st-td>.st-holds{margin:0}.st-holds li{display:flex;flex-direction:column}.st-holds b{font-weight:var(--w-medium)}.st-holds small{color:var(--muted);font-size:var(--fs-s)}
 .st-check{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
 .st-check small{font-size:var(--fs-s);color:var(--muted)}
 .st-check small.bad{color:var(--bad-ink)}
