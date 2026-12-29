@@ -1,8 +1,9 @@
 // upstream: t3code thread.new@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
 /**
  * The space picker, from T3's project picker: a search over the spaces a
- * person may keep a conversation in, and no space last. It opens on the one
- * the person is in, so Enter takes it. The first nine have a number key.
+ * person may keep a conversation in, and no space under them, which stays in
+ * sight however long the list is. It opens on the one the person is in, so
+ * Enter takes it. The first nine have a number key.
  * It wears the hub palette's look, and the frame draws one.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -49,11 +50,12 @@ function Rows({ asked, from }: { readonly asked: SpaceAsk; readonly from: SpaceP
   const spaces = useMemo(() => chatSpaces(frame, spacesInUse(conversations, placed.order), current ?? undefined), [frame, conversations, placed.order, current]);
   const q = typed.trim();
   const found = q ? spaces.filter((s) => namesSpace(s, q)) : spaces;
-  const rows = !q || namesSpace(NONE, q) ? [...found, NONE] : found;
+  const none = !q || namesSpace(NONE, q);
+  const rows = none ? [...found, NONE] : found;
   const at = Math.min(sel, rows.length - 1);
   const here = current === undefined ? undefined : (current ?? NO_SPACE);
   const mod = isMac() ? '⌘' : 'Ctrl+';
-  const none = shortcutLabelFor('chat.newWithoutSpace');
+  const noneKey = shortcutLabelFor('chat.newWithoutSpace');
 
   useEffect(() => input.current?.focus(), []);
   useEffect(() => {
@@ -84,7 +86,7 @@ function Rows({ asked, from }: { readonly asked: SpaceAsk; readonly from: SpaceP
       </span>
       <span className="r">
         {s.slug === here ? 'Current ' : ''}
-        {s.slug === NO_SPACE ? none ? <kbd>{none}</kbd> : null : i < NUMBERED ? <kbd>{`${mod}${i + 1}`}</kbd> : null}
+        {s.slug === NO_SPACE ? noneKey ? <kbd>{noneKey}</kbd> : null : i < NUMBERED ? <kbd>{`${mod}${i + 1}`}</kbd> : null}
       </span>
     </div>
   );
@@ -113,10 +115,19 @@ function Rows({ asked, from }: { readonly asked: SpaceAsk; readonly from: SpaceP
         />
         <kbd>esc</kbd>
       </div>
-      <div className="res" id="space-res" role="listbox" aria-label={asked.title}>
-        <div className="gh">{asked.title}</div>
-        {rows.map(row)}
-        {rows.length ? null : <p className="none">No space matches.</p>}
+      <div className="contents" id="space-res" role="listbox" aria-label={asked.title}>
+        {found.length || !none ? (
+          <div className="res" role="presentation">
+            <div className="gh">{asked.title}</div>
+            {found.map(row)}
+            {found.length ? null : <p className="none">No space matches.</p>}
+          </div>
+        ) : null}
+        {none ? (
+          <div className="keep" role="presentation">
+            {row(NONE, found.length)}
+          </div>
+        ) : null}
       </div>
       <div className="foot">
         <span>
