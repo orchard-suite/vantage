@@ -12,6 +12,7 @@ import { chatEnd } from '../list/mark.ts';
 import { OpenThingCtx } from '../timeline/made-row.tsx';
 import { Button } from '../ui/button.tsx';
 import { FinishedIcon, PausedIcon } from '../ui/icons.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 export interface ChatEndProps {
   readonly conversationId: string | null;
@@ -36,12 +37,13 @@ function toCard(root: HTMLElement | null): boolean {
 const ACT = 'ms-auto h-6 shrink-0 self-start px-2.75 text-s sm:h-6';
 
 export function ChatEndLine({ conversationId, quiet, root, focusBox, onSay }: ChatEndProps) {
+  const agent = useAgentName();
   const { conversations } = useConversationList(false);
   const now = useListClock(conversations);
   const actions = useListActions();
   const openThing = useContext(OpenThingCtx);
   const c = quiet ? conversations.find((x) => x.id === conversationId && x.side !== true) : undefined;
-  const end = c ? chatEnd(c, now) : null;
+  const end = c ? chatEnd(c, now, agent) : null;
   if (!c || !end) return null;
   const line = 'mx-auto mt-1 flex w-full max-w-(--chat-content-max-width) items-start gap-2.5 pb-3 text-muted text-s leading-4.5';
   if (end.kind === 'settled')

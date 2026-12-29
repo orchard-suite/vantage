@@ -1,7 +1,7 @@
 /**
  * Sprout's personas on the admin page (VAN-5046 point 4): each one's state,
- * the teams it is open to, its live version, its text, and every version. Each change is a write to the persona's own
- * address, so it is audited the same as an agent's.
+ * the teams it is open to, its live version, what Sprout goes by in it, its text, and every version. Each change is a
+ * write to the persona's own address, so it is audited the same as an agent's.
  */
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -51,17 +51,17 @@ function Persona({ p, m }: { readonly p: PersonaRowModel; readonly m: Model }) {
       <h3>
         {p.name}
         <small>
-          {p.on ? 'On' : 'Off'}, open to {p.open}. {p.live}.{p.isDefault ? " The organization's default." : ''}
+          {p.on ? 'On' : 'Off'}, open to {p.open}. {p.live}.{p.called ? ` Goes by ${p.called}.` : ''}{p.isDefault ? " The organization's default." : ''}
         </small>
         <span className="sp" />
         {p.isDefault || !p.on ? null : <MakeDefault name={p.name} settings={m.settings.text} />}
       </h3>
       <State p={p} teams={m.personas.teams} />
-      <TextEditor key={p.text.version} t={p.text} label={`The ${p.name} persona's instructions`} rows={6} hint="Plain words. A saved text is live at once." />
+      <TextEditor key={p.text.version} t={p.text} label={`The ${p.name} persona's instructions`} rows={6} hint="Plain words. A saved text is live at once." called={p.called} />
       <GovTable
-        head={['Version', 'State', 'Saved', 'By', '']}
+        head={['Version', 'Name', 'State', 'Saved', 'By', '']}
         none="No version yet."
-        rows={p.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.live ? '' : <Restore key="r" address={p.text.address} version={h.version} what={`the ${p.name} persona's text`} />])}
+        rows={p.history.map((h) => [String(h.version), h.called, h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.live ? '' : <Restore key="r" address={p.text.address} version={h.version} what={`the ${p.name} persona's text and name`} />])}
       />
     </section>
   );

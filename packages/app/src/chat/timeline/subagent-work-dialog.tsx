@@ -15,6 +15,7 @@ import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { SimpleWorkEntryRow } from './work-entry-row.tsx';
 import { WorkLogList } from './work-log.tsx';
 import { formatSubagentElapsed, isSubagentActive, SUBAGENT_STATUS_LABEL, type Subagent } from './subagents.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 /** Where a subagent stands, as one line that counts while it runs. */
 export function subagentStatusLine(agent: Pick<Subagent, 'status' | 'startedAt' | 'completedAt'>, nowMs: number): string {
@@ -24,10 +25,11 @@ export function subagentStatusLine(agent: Pick<Subagent, 'status' | 'startedAt' 
 
 /** The read-only bar under a subagent's work: which subagent, that it runs on its own, and where it stands. */
 export function SubagentBar({ agent }: { readonly agent: Subagent }) {
+  const name = useAgentName();
   const live = isSubagentActive(agent.status);
   const { status, startedAt, completedAt } = agent;
   const ref = useMemo(() => tickTextContent((nowMs) => subagentStatusLine({ status, startedAt, completedAt }, nowMs), live), [status, startedAt, completedAt, live]);
-  const label = agent.kind ? `Sprout · ${agent.kind}` : 'Sprout';
+  const label = agent.kind ? `${name} · ${agent.kind}` : name;
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-l border border-line bg-sunken px-3 py-2 text-s">
       <span role="status" className="sr-only">{`${label} subagent: ${SUBAGENT_STATUS_LABEL[agent.status]}`}</span>
@@ -40,6 +42,7 @@ export function SubagentBar({ agent }: { readonly agent: Subagent }) {
 }
 
 export function SubagentWorkDialog({ agent, open, onOpenChange }: { readonly agent: Subagent; readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+  const name = useAgentName();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-2xl">
@@ -49,9 +52,9 @@ export function SubagentWorkDialog({ agent, open, onOpenChange }: { readonly age
         </DialogHeader>
         {open ? (
           <DialogPanel>
-            <section aria-label="What Sprout asked" className="flex min-w-0 flex-col gap-2">
-              <h3 className="m-0 font-medium text-ink text-s">What Sprout asked</h3>
-              <p className="m-0 whitespace-pre-wrap break-words text-muted text-s">{agent.prompt || 'Sprout gave it no words.'}</p>
+            <section aria-label={`What ${name} asked`} className="flex min-w-0 flex-col gap-2">
+              <h3 className="m-0 font-medium text-ink text-s">What {name} asked</h3>
+              <p className="m-0 whitespace-pre-wrap break-words text-muted text-s">{agent.prompt || `${name} gave it no words.`}</p>
             </section>
             <section aria-label="Steps" className="mt-4 flex min-w-0 flex-col gap-2">
               <h3 className="m-0 font-medium text-ink text-s">Steps</h3>

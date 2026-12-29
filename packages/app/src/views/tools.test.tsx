@@ -15,10 +15,12 @@ const view = (o: Partial<ToolsPage> = {}): ToolsPage => ({
   summary: '1 of 2 personal templates on for everyone; 0 of 1 space install on.',
   notes: [],
   personal: [
-    { template: 'mail', title: 'Mail', lines: ['The catalog offers version 3.', 'Never turned on.'], on: false, offers: 3, behind: false },
-    { template: 'files', title: 'Files', lines: ['The catalog offers version 5.', 'On for everyone at version 4, set by user@example.com on 2026-12-01.', 'Version 5 serves nobody until you turn it on.'], on: true, offers: 5, behind: true },
+    { template: 'mail', title: 'Mail', lines: ['The catalog offers version 3.', 'Never turned on.'], on: false, offers: 3, behind: false, holds: [{ tool: 'mail', level: 'draft', product: 'mail.example.com', does: 'Reads mail. Writes drafts.', nevers: ['Never does what the level above adds: send.'] }] },
+    { template: 'files', title: 'Files', lines: ['The catalog offers version 5.', 'On for everyone at version 4, set by user@example.com on 2026-12-01.', 'Version 5 serves nobody until you turn it on.'], on: true, offers: 5, behind: true, holds: [] },
   ],
   installs: [{ id: 'i-9', template: 'ledger', workspace: 'harbor', lines: ['Gives Sprout its tools in harbor, for each person who belongs there.', 'Off.'], toggle: { on: false, label: 'ledger in harbor' } }],
+  spaces: [],
+  shelf: [{ tool: 'mail', product: 'mail.example.com', lines: ['Your mail.'], levels: [{ name: 'read', does: 'Reads mail.' }] }],
   offer: { templates: [{ name: 'ledger', title: 'Ledger' }], targets: [{ slug: 'harbor', name: 'Harbor' }, { slug: 'quay', name: 'Quay' }] },
   ...o,
 });

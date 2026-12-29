@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { openToAll, tell, type Told } from './fixture.ts';
+import { agentShelf } from './shelf.ts';
 import { agentTemplates, served } from './store.ts';
+import { toolsData, toolsPage } from '../web/tools.ts';
 import { usableTemplates } from './usable.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { goPass } from '../tracking/go-check.ts';
@@ -184,7 +186,7 @@ describe('agent templates on an item', () => {
     expect(offer.says).toContain('has not told this hub');
   });
 
-  test('Start runs each kind of item on the template its kind names, on the shared host, and a second press answers the run that works', async () => {
+  test('Start runs each kind of item on the template its kind names, on the shared host, and a second press on a run that never ran a turn opens it afresh in its place', async () => {
     const s = await seeded();
     const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
     expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('shared: false', 'shared: true') }] }) })).status).toBe(200);
@@ -203,9 +205,10 @@ describe('agent templates on an item', () => {
     }
     const brief = await keyOf('A brief for Example Ltd');
     const again = (await (await start('bob@example.com', brief)).json()) as { conversation: { id: string }; started: boolean };
-    expect(again).toMatchObject({ started: false, conversation: { id: ran['brief-writer'] } });
+    expect(again).toMatchObject({ started: true, conversation: { host: 'sandbox', template: 'brief-writer' } });
+    expect(again.conversation.id).not.toBe(ran['brief-writer']!);
     // An agent nobody gave its person is no place to run, and an author who may not start builders opens no run.
-    expect((await start('bob@example.com', await keyOf('Fix the order form'), { template: 'new-writer' })).status).toBe(200);
+    expect((await start('bob@example.com', await keyOf('Fix the order form'), { template: 'new-writer' })).status).toBe(400);
     expect(await (await start('cy@example.com', await keyOf('A brief for Acme'))).json()).toMatchObject({ started: false, asked: 'ada@example.com or bob@example.com' });
     expect(await s.t.ctx.db.query('select 1 from sprout_conversations where user_id = $1', [s.cy.principal.userId])).toEqual([]);
   });
@@ -266,5 +269,39 @@ describe('who may use an agent, and which version runs (ORC-2008)', () => {
     // One the runtime no longer names runs for nobody, and keeps its approval for when it comes back.
     await send('PUT', '/runtime/templates', runtime, { templates: [], aside: [{ name: 'brief-writer', why: 'its image is gone' }] });
     expect(served((await agentTemplates(ctx.db, org)).find((t) => t.name === 'brief-writer'), 'brief-writer').why).toContain('its image is gone');
+  });
+
+  test("the runtime's shelf reaches an admin in words, with what each template can never do, and no address, scope, or credential it sends is ever kept", async () => {
+    const { ada, bob, runtime, send, ctx, org } = await desk();
+    expect((await send('GET', '/templates', ada.headers)).body['shelf']).toBeNull();
+    const list = { name: 'mail', version: 1, mark: 'copy-1', reaches: 'mail', runs: 'live', covers: 'personal', holds: [{ tool: 'mail', level: 'draft', waits: true }, { tool: 'catalog', level: 'read' }, { tool: 'web', level: 'read' }, { tool: 'gone', level: 'read' }] };
+    const secret = { scopes: ['Mail.ReadWrite'], paths: ['/v1.0/me/messages'], calls: ['POST /v1.0/me/messages'], credential: 'top-secret' };
+    const shelf = [
+      { id: 'mail', description: 'Your mail. GET /v1.0/me/messages lists it.', authority: 'person', product: 'mail.example.com', ...secret, levels: [{ name: 'read', description: 'Reads mail.', ...secret }, { name: 'draft', changes: true }, { name: 'send', changes: true, sends_out: true }] },
+      { id: 'catalog', authority: 'person', product: 'https://catalog.example.com/v1', product_decides: true, levels: [{ name: 'read' }, { name: 'use', changes: true }] },
+      { id: 'web', authority: 'public', levels: [{ name: 'read' }] },
+    ];
+    const told = { templates: [list], shelf };
+    expect((await send('PUT', '/runtime/templates', runtime, told)).status).toBe(200);
+    const kept = JSON.stringify(await ctx.db.query('select tools from agent_shelf union all select facts from agent_templates'));
+    for (const word of ['Mail.ReadWrite', '/v1.0', 'top-secret', '://']) expect(kept).not.toContain(word);
+    const page = toolsPage(await toolsData(ctx, ada.principal));
+    expect(page.shelf?.map((t) => [t.tool, t.product, t.levels.map((l) => l.does).join(' ')])).toEqual([
+      ['catalog', 'Its product', 'Only reads. Makes changes.'],
+      ['mail', 'mail.example.com', 'Reads mail. Makes changes. Makes changes, and sends things out.'],
+      ['web', 'The public web', 'Only reads.'],
+    ]);
+    const held = page.personal[0]!.holds;
+    expect(held[0]).toMatchObject({ does: 'Reads mail. Makes changes.', nevers: ['Never does what the level above adds: send.', 'Never acts before the person presses Send.', 'Never does more than the person may do in mail.example.com.'] });
+    // The gate cannot hold this one to reading, so the page never says it cannot change a thing.
+    expect(held[1]!.nevers.join(' ')).not.toContain('Never changes');
+    expect(held[2]!.nevers).toContain('Never changes or sends anything.');
+    expect(held[3]).toMatchObject({ does: 'The shelf does not name it at this level now.', nevers: [] });
+    expect((await send('GET', '/templates', bob.headers)).status).toBe(403);
+    // A tool taken off the shelf leaves the page, and a runtime that tells no shelf leaves none to go stale.
+    await send('PUT', '/runtime/templates', runtime, { ...told, shelf: shelf.slice(0, 1) });
+    expect((await agentShelf(ctx.db, org))?.map((t) => t.id)).toEqual(['mail']);
+    await send('PUT', '/runtime/templates', runtime, { templates: [list] });
+    expect(await agentShelf(ctx.db, org)).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fitTo, type Command } from '@vantage/host/contract';
 import { ANA, hostBench, ITEM, MACHINE } from './hosted-bench.ts';
+import { machinesOf } from './hosts.ts';
 import { pickRepository } from './run-repository.ts';
 import { until } from './testing.ts';
 import { keepable } from '../db/db.ts';
@@ -201,6 +202,93 @@ describe("the hub's side of the host contract", () => {
     // Among many repositories a feature names its own; with no feature, only the one repository the item's space reads is named.
     const [shop, till] = ['github.com/acme/shop', 'github.com/acme/till'];
     expect([pickRepository([shop, till], [shop, till], ['github/acme/till/drawer']), pickRepository([shop, till], [shop, till], []), pickRepository([shop, till], [shop], [])]).toEqual([till, undefined, shop]);
+  });
+
+  test('a session that ends under a message or a turn ends that turn too, so the conversation stops showing as working, and what waited goes on', async () => {
+    const b = await byHand();
+    const state = async () => (await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}`)).body['state'];
+    // The host took the message, and its session ended before a turn began.
+    await b.begin('first');
+    expect(await state()).toBe('working');
+    await b.up(b.event(1, { kind: 'session.ended', why: 'exited', error: 'The agent fell over.' }));
+    expect(await state()).toBe('failed');
+    expect(b.h.ended(await b.h.events(b.c.id))).toMatchObject([{ outcome: 'failed', error: 'The agent fell over.' }]);
+    // It ended with a turn under way, and another message waiting.
+    await b.h.say(ANA, b.c.id, 'second');
+    await b.up(b.ok(await b.next('resume'), { session: 'ses_1', at: 0 }));
+    const second = await b.next('send');
+    await b.up(b.ok(second), b.started(1, second.command.turn!), b.text(2, second.command.turn!, 'FIG'));
+    await b.h.say(ANA, b.c.id, 'third');
+    await b.up(b.ok(await b.next('steer')), b.event(3, { kind: 'session.ended', why: 'idle' }));
+    expect(b.h.ended(await b.h.events(b.c.id)).map((e) => e.outcome)).toEqual(['failed', 'failed']);
+    await b.up(b.ok(await b.next('resume'), { session: 'ses_1', at: 0 }));
+    const third = await b.next('send');
+    expect((third.command as { words?: string }).words).toBe('third');
+    // A send the host has yet to answer is not lost: it is refused, and goes again.
+    await b.up(b.event(1, { kind: 'session.ended', why: 'idle' }));
+    expect(await state()).toBe('working');
+    await b.up(b.no(third, 'no-conversation'));
+    await b.up(b.ok(await b.next('resume'), { session: 'ses_1', at: 0 }));
+    expect((await b.next('send')).command.turn).toBe(third.command.turn!);
+  });
+
+  test('an event that does not fit its kind keeps its place, so the end behind it is heard', async () => {
+    const b = await byHand();
+    const turn = await b.begin('first');
+    await b.up(b.started(1, turn), b.event(2, { kind: 'text', turn, delta: 7 }), b.event(3, { kind: 'session.ended', why: 'moved' }));
+    expect(await b.verbs()).toEqual([]);
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}`)).body).toMatchObject({ state: 'failed' });
+  });
+
+  test('a machine whose runner is behind says why, each conversation that waits on it and the list of machines say it too, and its next hello clears it', async () => {
+    const b = await byHand();
+    expect((await b.h.call(ANA, '/api/v1/hosts')).body).toMatchObject({ runner: { version: expect.any(String), sha256: { 'darwin-arm64': expect.any(String) } } });
+    await b.h.t.ctx.db.query('update sprout_hosts set seen_at = null');
+    await b.h.say(ANA, b.c.id, 'first');
+    await until(() => b.h.events(b.c.id), (e) => e.some((x) => x.kind === 'host'));
+    const behind = 'its runner is 1.0.0 and the hub needs 1.2.0; it could not be downloaded';
+    const say = () => b.h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: [], behind });
+    expect([(await say()).status, (await say()).status]).toEqual([200, 200]);
+    const told = async () => (await b.h.events(b.c.id)).flatMap((x) => (x.kind === 'host' ? [[x.waits, x.why]] : []));
+    expect(await told()).toEqual([[true, undefined], [true, behind]]);
+    const owner = b.h.key(ANA);
+    expect(await machinesOf(b.h.t.ctx.db, owner)).toMatchObject([{ machine: MACHINE, here: false, behind }]);
+    await b.up({ hello: 1, agent: 'scripted', person: 'ana@example.com' });
+    expect((await told()).at(-1)).toEqual([false, undefined]);
+    expect((await machinesOf(b.h.t.ctx.db, owner))?.[0]).not.toHaveProperty('behind');
+  });
+
+  test('a stop while the conversation still opens on its host ends it there and then, and the next message opens it again', async () => {
+    const b = await byHand();
+    await b.h.say(ANA, b.c.id, 'first');
+    await b.next('start');
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
+    await until(() => b.verbs(), (v) => v.join() === 'stop');
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}`)).body).toMatchObject({ state: 'done' });
+    expect(b.h.ended(await b.h.events(b.c.id))).toMatchObject([{ outcome: 'stopped' }]);
+    await b.h.say(ANA, b.c.id, 'second');
+    await b.up(b.ok(await b.next('start'), { session: 'ses_1', at: 0 }));
+    expect(((await b.next('send')).command as { words?: string }).words).toContain('second');
+  });
+
+  test('a second start of an item whose run never ran a turn ends that run and opens a fresh one, and one that ran a turn is answered or woken', async () => {
+    const { h, up, next, ok } = await byHand();
+    const start = async () => (await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body as { started: boolean; resumed?: true; conversation: { id: string } };
+    const first = await start();
+    // The host opened it and took its first message, and no turn began.
+    await up(ok(await next('start'), { session: 'ses_1', at: 0 }));
+    await up(ok(await next('send')));
+    const second = await start();
+    expect(second.started).toBe(true);
+    expect(second.conversation.id).not.toBe(first.conversation.id);
+    expect((await h.call(ANA, `/api/sprout/conversations/${first.conversation.id}`)).body).toMatchObject({ state: 'done' });
+    await up(ok(await next('stop')), ok(await next('start'), { session: 'ses_2', at: 0 }));
+    const send = await next('send');
+    const say = (n: number, e: object) => ({ conversation: second.conversation.id, n, event: e });
+    await up(ok(send), say(1, { kind: 'turn.started', turn: send.command.turn, message: '', model: '' }));
+    expect(await start()).toMatchObject({ started: false, conversation: { id: second.conversation.id } });
+    await up(say(2, { kind: 'text', turn: send.command.turn, block: 0, delta: 'FIG' }), say(3, { kind: 'turn.ended', turn: send.command.turn, outcome: 'done', model: 'scripted', tokens: TOKENS, costUsd: 0, ms: 1 }));
+    expect(await start()).toMatchObject({ started: false, resumed: true, conversation: { id: second.conversation.id } });
   });
 
   test('a host that says another contract number is still taken, frames that are none are passed over, and a frame the database cannot keep as it stands does not stop the line', async () => {

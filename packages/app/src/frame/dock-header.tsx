@@ -6,12 +6,14 @@
  * The pen asks which space a new conversation goes in, and starts it. A
  * conversation on no item says its space under its title.
  */
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { CHIEF, rowTitle } from '../chat/list/mark.ts';
 import { Mark } from '../chat/list/row-parts.tsx';
-import { useConversationList } from '../chat/list/use-list.ts';
+import { planAct } from '../chat/list/acts.ts';
+import { CustomSnoozeDialog } from '../chat/list/snooze-menu.tsx';
+import { useConversationList, useListActions } from '../chat/list/use-list.ts';
 import { SpaceMark } from '../chat/list/turn-mark.tsx';
 import { useNewChat } from '../chat/start/use-new-chat.ts';
 import { Menu, MenuPopup, MenuTrigger } from '../chat/ui/menu.tsx';
@@ -61,6 +63,10 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
   const head = useRef<HTMLElement>(null);
   /** The menu closes on words for the message box, so the keys go there. */
   const toBox = useRef(false);
+  const [open, setOpen] = useState(false);
+  /** The conversation a time of the person's own is asked for. */
+  const [snoozing, setSnoozing] = useState<string | null>(null);
+  const { change } = useListActions();
   const atChief = forToday || (shown !== null && shown === chief?.id);
   const full = title || 'New conversation';
   const at = conversations.find((c) => c.id === shown);
@@ -70,7 +76,7 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
       <span className="sdock-face" title={FACE_SAYS[face]}>
         <SproutFace state={face} size={22} label={FACE_SAYS[face]} />
       </span>
-      <Menu>
+      <Menu open={open} onOpenChange={setOpen}>
         <MenuTrigger className="sdock-title" aria-label={`${said}: open another conversation`} title={atChief ? (title ?? CHIEF) : full}>
           <span className="sdock-name">
             <b dir="auto">{said}</b>
@@ -111,10 +117,23 @@ export function DockHeader({ shown, forToday, chief, title, face, beside, from, 
               from.toChief(words);
             }}
             onNew={newChat.start}
+            onCustomSnooze={(id) => {
+              setOpen(false);
+              setSnoozing(id);
+            }}
             onAll={inPane ? undefined : () => onFull(null)}
           />
         </MenuPopup>
       </Menu>
+      <CustomSnoozeDialog
+        open={snoozing !== null}
+        onOpenChange={(open) => !open && setSnoozing(null)}
+        count={1}
+        onSnooze={(until) => {
+          const plan = planAct({ kind: 'snooze', until });
+          if (snoozing && plan) void change([{ id: snoozing, change: plan.change }], plan.undo);
+        }}
+      />
       <span className="sdock-acts">
         <TuneButton />
         {atChief ? null : <ChiefButton news={news} seen={chief?.visitedAt} onOpen={() => from.show(null)} />}

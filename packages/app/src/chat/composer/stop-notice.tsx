@@ -33,11 +33,11 @@ export function useStopRequest(turn: string | null, running: boolean): StopReque
   return { asked: current !== null, unresponsive: current?.late ?? false, ask: () => setAsked({ turn, late: false }) };
 }
 
-export function runStopItem(input: { readonly id: string; readonly unresponsive: boolean }): ComposerBannerStackItem {
+export function runStopItem(input: { readonly id: string; readonly unresponsive: boolean; readonly agent: string }): ComposerBannerStackItem {
   return {
     id: `run-stop:${input.id}`,
     variant: input.unresponsive ? 'warning' : 'default',
     icon: input.unresponsive ? <WarningIcon /> : <Spinner size="xs" aria-hidden="true" />,
-    title: input.unresponsive ? 'Sprout is not answering Stop' : 'Stopping',
+    title: input.unresponsive ? `${input.agent} is not answering Stop` : 'Stopping',
   };
 }

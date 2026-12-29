@@ -70,7 +70,9 @@ different releases still run a conversation together. A host takes a
 command with a field it does not know and does what it knows of it. The
 hub passes over a name in `can` or `cannot` that it does not know, and an
 event of a kind it does not know, whose place it keeps, so the next event
-is no gap. An event of a kind it knows that does not fit is no frame.
+is no gap. So does an event of a kind it knows that does not fit: the hub
+shows nothing of it and hears what follows. A session that ended has ended
+whatever else its event says. The suite holds a host to events that fit.
 A frame's text may hold any character a tool wrote. The hub's database
 keeps no U+0000 and no half of a surrogate pair, so the hub keeps U+FFFD in
 the place of each and takes the frame: one frame never stops a machine's
@@ -317,6 +319,11 @@ named `hold`.
   person.
 - A session that ends, however it ends, says so with `session.ended`, and
   `error` when work it left going was cut off with it.
+- A host ends a turn before it ends its session. Where it did not, or took
+  a message and began no turn for it, the hub ends that turn itself when
+  it hears `session.ended`: failed, with the event's `error`, or stopped
+  where the session was stopped. A conversation never shows as working for
+  a session that is gone.
 - The host does not close a session as idle while such work runs, up to a
   limit of its own.
 - A host that starts again while a builder works cuts it off. That is the
@@ -368,6 +375,21 @@ command its person set in `VANTAGE_HOST_COMMAND`, with `{person}` for
 their address. The hub refuses a line for a machine its
 person has not named, where its admins turned hosts off, and a hello that
 names another person.
+
+`GET /api/v1/hosts` names the runner the hub needs there, as
+`runner: {version, sha256}`: the oldest version it runs conversations on,
+and what each platform's program of that version hashes to
+(`packages/host/src/runner.json`). Whoever holds the line compares it with
+`graft-runner version` before it starts the runner, and each time a
+dropped line opens again, since the hub may be a newer one. An older
+runner is replaced by the one its release publishes, whole and checked
+against that sum, before the line is held; a runner with no turn under
+way ends itself when its program is replaced, and starts again as the new
+one. It only ever goes up, a build that names no version is left alone,
+and so is a command the person set. A runner that could not be updated
+takes no conversation: the machine says why with `{"lines": [], "behind":
+"<why>"}` on the same `POST`, each conversation that waits on it shows
+that, and it tries again every five minutes.
 
 The shared host holds the same line for every person's conversations, as
 the hub's own runtime: `GET` and `POST /api/v1/shared-host/frames`. A

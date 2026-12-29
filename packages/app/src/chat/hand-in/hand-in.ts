@@ -38,8 +38,8 @@ export function handInThing(h: HandIn): string {
 }
 
 /** The card: one question, Send or Not now. */
-export function handInQuestion(h: HandIn): { readonly ask: string; readonly questions: readonly Question[] } {
-  const who = h.to === 'today' ? 'your chief of staff' : 'Sprout';
+export function handInQuestion(h: HandIn, agent: string): { readonly ask: string; readonly questions: readonly Question[] } {
+  const who = h.to === 'today' ? 'your chief of staff' : agent;
   const header = h.points?.mail ? 'Email' : h.points?.url ? 'Page' : h.points?.item ? 'Item' : 'Message';
   const note = h.say && h.points ? `, with your note ${quoted(h.say)}` : '';
   return {
@@ -49,7 +49,7 @@ export function handInQuestion(h: HandIn): { readonly ask: string; readonly ques
         header,
         question: `Send ${handInThing(h)} to ${who}${note}?`,
         options: [
-          { label: SEND, description: h.points?.mail ? `${h.to === 'today' ? 'Your chief of staff' : 'Sprout'} reads it in your mailbox and takes it from there.` : `${h.to === 'today' ? 'Your chief of staff' : 'Sprout'} takes it from there.` },
+          { label: SEND, description: h.points?.mail ? `${h.to === 'today' ? 'Your chief of staff' : agent} reads it in your mailbox and takes it from there.` : `${h.to === 'today' ? 'Your chief of staff' : agent} takes it from there.` },
           { label: NOT_NOW, description: 'Nothing is sent.' },
         ],
         multiSelect: false,

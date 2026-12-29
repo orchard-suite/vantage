@@ -17,6 +17,8 @@ import { rowTitle } from './mark.ts';
 import { resolveActivityTimestamp } from './sort.ts';
 import { kindEmoji, kindWords, turnInk } from './turn-mark.tsx';
 import { ageText, chatTurn, type Turn } from './turns.ts';
+import { agentName } from '../state/agent-name.ts';
+import { useSproutPersonas } from '../composer/persona-picker.tsx';
 
 const HOVER_CARD_CLASS_NAME = 'max-w-80 text-left whitespace-normal';
 
@@ -116,11 +118,12 @@ export function HighlightedText({ text, ranges }: { readonly text: string; reado
 }
 
 /** Why a row is listed when its title does not say: the line of the conversation that matched, and who wrote it. */
-export function SearchMatchExcerpt({ match, query }: { readonly match: ConversationMatch; readonly query: string }) {
+export function SearchMatchExcerpt({ match, query, at }: { readonly at: ConversationSummary; readonly match: ConversationMatch; readonly query: string }) {
   const isUser = match.source === 'user';
+  const agent = agentName(useSproutPersonas(), at);
   return (
     <span className="block truncate text-muted text-xs">
-      <span className={isUser ? 'text-accent-ink' : 'text-ok-ink'}>{isUser ? 'You:' : 'Sprout:'}</span> <HighlightedText text={match.snippet} ranges={findSearchTokenRanges(match.snippet, query)} />
+      <span className={isUser ? 'text-accent-ink' : 'text-ok-ink'}>{isUser ? 'You:' : `${agent}:`}</span> <HighlightedText text={match.snippet} ranges={findSearchTokenRanges(match.snippet, query)} />
     </span>
   );
 }

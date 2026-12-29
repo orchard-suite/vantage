@@ -24,7 +24,7 @@ Then open Sprout yourself and try it, before you tell anyone.
 
 A person who gets to the limit sees **Spending limit reached**, with the time it starts again. They can let Sprout go on by itself then. Nothing they made is lost.
 
-Agents that build things have a limit of their own. It is in **Admin**, then **Money**.
+Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![The limits on the Money page](pictures/money-limits.webp)
 
@@ -38,6 +38,25 @@ Press **Change** beside a line. You can give one person a lower limit than the o
 ![The switch that turns on mail for everyone](pictures/sa-tools.webp)
 
 Everyone has the tool from their next conversation. It always uses the person's own account, so nobody can read somebody else's mail.
+
+Under each switch you see the tools it gives, and what each one can never do. Read that before you turn it on.
+
+### Where tools come from {#shelf}
+
+**Every tool** lists each tool that any agent here can hold.
+
+![Every tool, with its product and its levels](pictures/sa-shelf.webp)
+
+- **Product** is the system the tool works in, such as your mail.
+- **Levels** say how much it may do. A level includes the levels before it. An agent with **draft** can also **read**, but it cannot **send**.
+
+Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime. Vantage never has them.
+
+To add a tool or change one, ask the people who run the runtime. The list here follows by itself.
+
+Sometimes a line says that the product decides what a tool may change. Then the runtime cannot tell reading from changing for this tool. What stops a change is the person's own rights in that system.
+
+A conversation keeps the tools it started with. A change counts from the next conversation.
 
 ---
 
@@ -56,8 +75,11 @@ A persona is a set of instructions with a name. A person picks one for a convers
 ![A persona, with its words and its versions](pictures/sa-persona.webp)
 
 - **Open to** limits it to some spaces.
+- **Goes by** gives Sprout another name for this persona. In a conversation that uses it, Sprout calls itself by that name, and so does the page. Leave it empty and the name stays Sprout.
 - A saved text is used from the next conversation on.
-- **Go back to it** brings back an older version.
+- **Go back to it** brings back an older version, with the name it had.
+
+The name is all that changes. The face and the mark stay, and in a comment you still write `@Sprout`.
 
 Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
 

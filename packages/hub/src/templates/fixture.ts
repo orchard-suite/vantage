@@ -2,6 +2,7 @@
 import type { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { AnnounceSchema, takeTemplates } from './announce.ts';
+import { agentShelf, type ShelfTold } from './shelf.ts';
 import { agentTemplates } from './store.ts';
 
 /** One template as a test names it: what it leaves out is a tested version 1 a lead owns. */
@@ -12,7 +13,13 @@ export async function tell(ctx: AppContext, orgId: string, ...list: readonly Tol
   const named = new Set(list.map((t) => t.name));
   const kept = (await agentTemplates(ctx.db, orgId)).flatMap((t) => (t.offered && t.now && !named.has(t.name) ? [{ name: t.name, version: t.now.version, mark: t.now.mark, reaches: t.now.reaches, ...t.now.facts }] : []));
   const told = list.map((t) => ({ title: t.name, version: 1, mark: `copy-${t.version ?? 1}`, reaches: 'the shop', owner: 'lead@example.com', model: 'claude-model', tested: 'passed', ...t }));
-  await takeTemplates(ctx, orgId, AnnounceSchema.parse({ templates: [...kept, ...told] }));
+  await takeTemplates(ctx, orgId, AnnounceSchema.parse({ templates: [...kept, ...told], shelf: await agentShelf(ctx.db, orgId) }));
+}
+
+/** Tells the hub of the shelf beside the templates it was told of. */
+export async function tellShelf(ctx: AppContext, orgId: string, ...shelf: readonly ShelfTold[]): Promise<void> {
+  const kept = (await agentTemplates(ctx.db, orgId)).flatMap((t) => (t.offered && t.now ? [{ name: t.name, version: t.now.version, mark: t.now.mark, reaches: t.now.reaches, ...t.now.facts }] : []));
+  await takeTemplates(ctx, orgId, AnnounceSchema.parse({ templates: kept, shelf }));
 }
 
 /** Gives templates to everyone, as an admin would. */

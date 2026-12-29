@@ -15,6 +15,7 @@ import { Button } from '../ui/button.tsx';
 import { CheckIcon, EyeIcon, LockIcon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
 import { WorkLogRow } from './work-log.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 type SecretAsk = Extract<Ask, { readonly kind: 'secret' }>;
 
@@ -49,6 +50,7 @@ export function SecretRequestCard({ id, body, answer }: { readonly id: string; r
 }
 
 function PendingSecretForm({ id, body, on }: { readonly id: string; readonly body: SecretAsk; readonly on: OnSecret }) {
+  const agent = useAgentName();
   const formId = useId();
   const errorId = useId();
   const privacyId = useId();
@@ -141,7 +143,7 @@ function PendingSecretForm({ id, body, on }: { readonly id: string; readonly bod
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <p id={privacyId} className="m-0 flex min-w-0 grow basis-52 items-center gap-1.5 text-muted text-xs">
           <LockIcon className="size-3.5 shrink-0" aria-hidden />
-          {body.replaces ? `Replaces the secret stored as ${body.name}. Sprout never sees the value.` : `Stored in the hub's sealed store as ${body.name}. Sprout never sees the value.`}
+          {body.replaces ? `Replaces the secret stored as ${body.name}. ${agent} never sees the value.` : `Stored in the hub's sealed store as ${body.name}. ${agent} never sees the value.`}
         </p>
         <Button type="button" size="xs" variant="ghost-muted" className="ms-auto" disabled={submitting} onClick={() => void settle(() => on.decline(id), value)}>
           Decline

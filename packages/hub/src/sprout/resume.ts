@@ -10,9 +10,9 @@ import { maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import type { GoPoints } from '../go/acts.ts';
 import { HttpError } from '../http.ts';
-import { allowance, refusal, resetsAt } from '../revise/limits.ts';
 import type { ConversationEvent, PageRef, SproutAttachment } from './contract.ts';
 import { CUT_KINDS, foldCut, saysGoOn, type CutTurn } from './cut.ts';
+import { purseOf } from './purse.ts';
 import { append, appendIn } from './store.ts';
 
 /** The turn of the conversation that a limit cut short and that waits for its person. */
@@ -124,8 +124,8 @@ async function plan(tx: Db, conversationId: string, turn: string, at: string | n
  * reset; and one that no longer waits is forgotten.
  */
 export async function resumeDue(ctx: Pick<AppContext, 'db' | 'config'>): Promise<string[]> {
-  const due = await ctx.db.query<{ id: string; turn: string; org_id: string; user_id: string; state: string }>(
-    'select r.conversation_id as id, r.turn, c.org_id, c.user_id, c.state from sprout_resumes r join sprout_conversations c on c.id = r.conversation_id where r.at <= now() order by r.at limit 50',
+  const due = await ctx.db.query<{ id: string; turn: string; org_id: string; user_id: string; works: string | null; state: string }>(
+    'select r.conversation_id as id, r.turn, c.org_id, c.user_id, c.works, c.state from sprout_resumes r join sprout_conversations c on c.id = r.conversation_id where r.at <= now() order by r.at limit 50',
   );
   const resumed: string[] = [];
   for (const d of due) {
@@ -134,10 +134,9 @@ export async function resumeDue(ctx: Pick<AppContext, 'db' | 'config'>): Promise
       await ctx.db.query('delete from sprout_resumes where conversation_id = $1 and turn = $2', [d.id, d.turn]);
       continue;
     }
-    const spent = await allowance(ctx.db, ctx.config, d.org_id, d.user_id);
-    if (refusal(spent)) {
-      const next = resetsAt(spent);
-      await ctx.db.transaction((tx) => plan(tx, d.id, d.turn, next?.toISOString() ?? null));
+    const purse = await purseOf(ctx, ctx.db, d);
+    if (purse.refusal) {
+      await ctx.db.transaction((tx) => plan(tx, d.id, d.turn, purse.resetsAt?.toISOString() ?? null));
       continue;
     }
     if (await resumeTurn(ctx.db, d.id, d.turn)) resumed.push(d.id);

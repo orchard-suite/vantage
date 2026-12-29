@@ -10,7 +10,7 @@
  * acts, and the conversation's settings stay out.
  */
 import type { Db } from '../db/db.ts';
-import type { Answer, Ask, ConversationEvent, ConversationSummary, Source } from './contract.ts';
+import { SPROUT_NAME, type Answer, type Ask, type ConversationEvent, type ConversationSummary, type Source } from './contract.ts';
 import { renderQuotesAsText } from './quotes.ts';
 import { eventsAfter } from './store.ts';
 import { withPoints } from '../go/acts.ts';
@@ -28,8 +28,9 @@ export function transcriptHeader(summary: Pick<ConversationSummary, 'id' | 'titl
 type Who = 'you' | 'sprout' | 'hub' | 'chat';
 type Part = { readonly who: Who; readonly seq?: number; readonly turn?: string; readonly message?: string; text: string };
 
-/** Who said a part, as its heading names them. */
-const SAID_BY: Readonly<Record<Who, string>> = { you: 'You', sprout: 'Sprout', hub: 'Vantage', chat: 'Another chat' };
+/** Who said a part, as its heading names them; the agent goes by its conversation's own name for it. */
+const SAID_BY: Readonly<Record<Exclude<Who, 'sprout'>, string>> = { you: 'You', hub: 'Vantage', chat: 'Another chat' };
+const saidBy = (who: Who, called: string): string => (who === 'sprout' ? called : SAID_BY[who]);
 
 /** How many characters of a part its heading says, where headings name their parts. */
 const HEAD_CHARS = 60;
@@ -47,10 +48,10 @@ function within(text: string): string {
 }
 
 /** The heading of a part that a link can name: who said it, its first words, and its place in the conversation. */
-function namedHead(p: Part): string {
+function namedHead(p: Part, called: string): string {
   // What an agent said, before the tools it used: a list of those tells a reader nothing.
   const first = (p.text.replace(/^_(Used|Found) .*_$/gm, '').trim() || 'used its tools').replace(/[`*_#[\]{}<>\\]/g, '').replace(/\s+/g, ' ').trim();
-  return `${SAID_BY[p.who]}: ${first.length > HEAD_CHARS ? `${first.slice(0, HEAD_CHARS - 3).trimEnd()}...` : first} {#${p.who}-${p.seq ?? 0}}`;
+  return `${saidBy(p.who, called)}: ${first.length > HEAD_CHARS ? `${first.slice(0, HEAD_CHARS - 3).trimEnd()}...` : first} {#${p.who}-${p.seq ?? 0}}`;
 }
 
 /** What the person answered on a card, in words; none for a secret, whose answer says only that it was stored. */
@@ -75,8 +76,8 @@ export class Transcript {
   private size: number;
   private readonly asks = new Map<string, Ask>();
 
-  /** `named`: each heading says who, their first words, and a name a link can point at, `#you-12`. */
-  constructor(private readonly header: string, private readonly named = false) {
+  /** `named`: each heading says who, their first words, and a name a link can point at, `#you-12`. `called`: what the agent goes by in it (persona-follow.ts). */
+  constructor(private readonly header: string, private readonly named = false, private readonly called = SPROUT_NAME) {
     this.size = Buffer.byteLength(header);
   }
 
@@ -155,7 +156,7 @@ export class Transcript {
 
   /** The Markdown so far. With `most`, only the newest parts that fit in that many bytes, and a line that says the rest is left out. */
   text(most?: number): string {
-    const body = this.parts.map((p) => (this.named ? `## ${namedHead(p)}\n\n${within(p.text.trim())}\n` : `## ${SAID_BY[p.who]}\n\n${p.text.trim()}\n`));
+    const body = this.parts.map((p) => (this.named ? `## ${namedHead(p, this.called)}\n\n${within(p.text.trim())}\n` : `## ${saidBy(p.who, this.called)}\n\n${p.text.trim()}\n`));
     if (most === undefined) return [this.header, ...body].join('\n');
     let room = most - Buffer.byteLength(this.header);
     let from = body.length;
@@ -197,8 +198,8 @@ const PAGE = 1000;
  * The whole conversation as a transcript, or nothing when it grows past
  * `limit` bytes: a part of a conversation would read as all of it.
  */
-export async function conversationTranscript(db: Db, summary: ConversationSummary, limit: number): Promise<string | undefined> {
-  const out = new Transcript(transcriptHeader(summary));
+export async function conversationTranscript(db: Db, summary: ConversationSummary, limit: number, called?: string): Promise<string | undefined> {
+  const out = new Transcript(transcriptHeader(summary), false, called);
   let after = 0;
   for (;;) {
     const events = await eventsAfter(db, summary.id, after, PAGE);

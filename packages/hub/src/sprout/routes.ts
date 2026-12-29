@@ -51,7 +51,7 @@ import { keptIn, moveTo } from './space.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type Owner } from './store.ts';
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
-import { openPersonas } from './persona-follow.ts';
+import { calledIn, openPersonas } from './persona-follow.ts';
 import { endHosted } from './hosted.ts';
 import { canAt, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedCan, sharedHost } from './hosts.ts';
 import { fromAdmin, joinedConversation } from './join.ts';
@@ -209,8 +209,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
     owner(c);
-    const { names, follows } = await openPersonas(ctx, c.get('principal')!);
-    return c.json({ personas: names, follows } satisfies SproutPersonas);
+    const { names, follows, called } = await openPersonas(ctx, c.get('principal')!);
+    return c.json({ personas: names, follows, called } satisfies SproutPersonas);
   });
 
   app.get(SPROUT_SEARCH_API, async (c) => c.json({ matches: await searchConversations(ctx.db, owner(c), (c.req.query('q') ?? '').slice(0, 200)) }));
@@ -312,8 +312,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
 
   // The whole conversation as Markdown, for another conversation to take in as a text file.
   app.get(`${SPROUT_API}/:id/transcript`, async (c) => {
-    const summary = summaryOf((await joinedConversation(ctx, person(c), c.req.param('id'))).row);
-    const text = await conversationTranscript(ctx.db, summary, ATTACHMENT_MAX_BYTES.text);
+    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
+    const text = await conversationTranscript(ctx.db, summaryOf(row), ATTACHMENT_MAX_BYTES.text, await calledIn(ctx, row));
     if (text === undefined) throw new HttpError(413, `this conversation is longer than a text file may be (${ATTACHMENT_MAX_BYTES.text / 1024 / 1024} MB)`);
     return c.body(text, 200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store' });
   });
@@ -432,7 +432,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       if (waits !== 'question' && waits !== 'plan') throw new HttpError(409, 'nothing in this conversation waits on that answer');
     }
     const runs = s.type === 'send' || s.type === 'comments' || s.type === 'resume' || s.type === 'voice';
-    if (runs) await mayRun(ctx, o, row.host);
+    if (runs) await mayRun(ctx, o, row.host, row.works);
     switch (s.type) {
       case 'send': {
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');

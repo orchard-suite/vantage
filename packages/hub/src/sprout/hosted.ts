@@ -12,14 +12,14 @@
  * wait, and the host sends again what the hub missed.
  */
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
-import { HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
+import { HOST_CONTRACT, isEvent, isHello, isReply, frameFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
 import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
-import { commandId, onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
+import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
@@ -28,6 +28,7 @@ import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Own
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { isChatNews } from '../tracking/wake-words.ts';
 import { HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
+import { ENDED } from './takeover.ts';
 import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
@@ -36,6 +37,7 @@ import { sessionStart } from './rewind.ts';
 import { goesOn } from './resume.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
+import { calledIn } from './persona-follow.ts';
 import { keep, lock, put, type Hosted } from './hosted-row.ts';
 import { pickModel } from './model-pick.ts';
 import { runRepository } from './run-repository.ts';
@@ -43,6 +45,7 @@ import { claimStarted } from '../tracking/liveness.ts';
 import { rest } from '../tracking/rest.ts';
 import { putAway } from './put-away.ts';
 import { servedBy } from '../proving/org.ts';
+import { NO_TOKENS, owedBy } from './hosted-lost.ts';
 import { takeMade } from './made.ts';
 import { noteSaved } from '../files/saved.ts';
 
@@ -56,7 +59,6 @@ interface Waiting extends Handed {
 /** A message as its conversation shows it once its turn takes it: the words, what a door handed in with them, and whether the hub wrote it. */
 const sentOf = (m: Waiting) => ({ kind: 'sent' as const, id: m.id, text: m.text, ...(m.points ? { points: m.points } : {}), ...(m.scheduled ? { hub: true as const } : {}), ...(m.news ? { news: m.news } : {}) });
 
-const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q`;
 
 /**
@@ -96,7 +98,7 @@ interface Sending {
 
 /** A message as the conversation's host is handed it (hosted-words.ts): the first of a session new to the conversation carries what was said before. */
 async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> {
-  const past = at.recall ? await recallBefore(o.tx, at.id, m.id) : undefined;
+  const past = at.recall ? await recallBefore(o.tx, at.id, m.id, await calledIn({ ...o.ctx, db: o.tx }, at)) : undefined;
   if (at.recall) await keep(o.tx, at, { recall: false });
   return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past);
 }
@@ -229,8 +231,8 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, ...(await handedTo(o, at, { ...next, resumes: from })) });
 }
 
-/** The host will not run the conversation: the message that waited is shown with why, and its turn ends failed. */
-async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
+/** The conversation does not open: the message that waited is shown, and its turn ends failed with why, or stopped where its person stopped it. */
+async function fail(tx: Db, at: Hosted, says?: string): Promise<void> {
   const bodies: EventBody[] = [];
   let turn = at.held;
   let message: string | undefined;
@@ -243,7 +245,7 @@ async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
     await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
     bodies.push(sentOf(next));
   }
-  bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' }, { kind: 'opening', on: null });
+  bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, ...(says === undefined ? { outcome: 'stopped' } : { outcome: 'failed', error: says }), model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0 }, { kind: 'state', state: says === undefined ? 'done' : 'failed' }, { kind: 'opening', on: null });
   await appendIn(tx, at.id, bodies);
   if (message !== undefined) await finishMessage(tx, message);
   await keep(tx, at, { held: null, turn: null });
@@ -258,12 +260,22 @@ export async function advance(ctx: AppContext, conversationId: string): Promise<
   await tellAway(ctx, conversationId);
 }
 
-/** Stop was pressed: the turn under way on the host is interrupted. `unless` spares the turn that works on that message. */
+/** Stop was pressed: the turn under way on the host is interrupted, and a conversation still opening there is opened no more. `unless` spares the turn that works on that message. */
 export async function interruptHosted(ctx: AppContext, conversationId: string, unless?: string): Promise<void> {
   await ctx.db.transaction(async (tx) => {
     const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
-    if (!at || at.state !== 'open') return;
-    const taken = await maybe<{ id: string }>(tx, `select q.id from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [conversationId]);
+    if (!at || at.state === 'closed') return;
+    const taken = await maybe<{ id: string; turn: string }>(tx, `select q.id, q.turn from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [conversationId]);
+    if (at.state === 'opening') {
+      // Its host may never answer the open, so nothing waits on it: the message it opened for ends here, and the next opens it again.
+      if (unless !== undefined && (taken ?? (await maybe<{ id: string }>(tx, QUEUED, [conversationId])))?.id === unless) return;
+      await tx.query('delete from sprout_host_commands where conversation_id = $1', [conversationId]);
+      await put(tx, at, { do: 'stop', conversation: conversationId });
+      await keep(tx, at, { state: 'closed', held: taken?.turn ?? null });
+      await untime(tx, at);
+      await fail(tx, at);
+      return step({ ctx, tx }, at);
+    }
     if (at.turn === null && !taken) return;
     if (unless !== undefined && taken?.id === unless) return;
     await put(tx, at, { do: 'interrupt', conversation: conversationId });
@@ -407,74 +419,79 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
         break;
       }
       place = f.n;
-      const e = f.event;
-      // An event this hub does not know keeps its place, and shows nothing.
-      if (e.kind === 'passed') continue;
-      if (e.kind === 'text' && at.waited !== null) {
-        ctx.metrics.sproutHostFirstWord.record(Math.max(0, at.waited), startOf(key, at.template));
-        await untime(tx, at);
-      }
-      if (onlyShows(e)) {
-        // What the hub noted it wrote while the step ran is the step's, however its answer came back (made.ts).
-        const made = e.kind === 'tool.ended' ? [...(await takeMade(tx, at.id)), ...(await noteSaved(ctx, tx, at, e, (call) => bodies.flatMap((b) => (b.kind === 'tool.started' && b.call === call ? [b.name] : []))[0]))] : [];
-        bodies.push(bodyOf(at.id, e, made));
-        // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
-        const asks = askOfCall(e);
-        if ((asks.length || e.kind === 'tool.ended') && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks, ...(await closedAsk(tx, at.id, e, bodies)));
-        continue;
-      }
-      switch (e.kind) {
-        case 'turn.started':
-          await takeMade(tx, at.id);
-          at.turn = e.turn;
-          began = at.session ?? undefined;
-          rests = undefined;
-          // A turn the agent began itself has no message of the person's: the conversation says it works.
-          bodies.push({ kind: 'turn.started', turn: e.turn, model: e.model }, ...(e.message === '' ? [{ kind: 'state' as const, state: 'working' as const }] : []));
-          break;
-        case 'text':
-        case 'thinking': {
-          const last = bodies.at(-1);
-          if (last && last.kind === e.kind && last.turn === e.turn && last.block === e.block) bodies[bodies.length - 1] = { ...last, delta: last.delta + e.delta };
-          else bodies.push({ kind: e.kind, turn: e.turn, block: e.block, delta: e.delta });
-          break;
-        }
-        case 'asked':
-          // The question shows as the card Sprout's own questions show as, and the person's answer goes back to the host; a secret's card says whether it replaces one stored under its name.
-          bodies.push({ kind: 'ask', ask: e.call, turn: e.turn, body: e.ask.kind === 'secret' ? { ...e.ask, replaces: await hasSecret(tx, at.org_id, e.ask.name) } : e.ask }, { kind: 'state', state: 'waiting' });
-          break;
-        case 'turn.ended':
-          // What the turn did is kept first: its end is counted from it.
-          await flush();
-          at.turn = null;
-          done.push(e.turn);
-          // Its builder rests, unless work it left goes on, its host cannot say so, or its person stopped the turn to speak: its session's end says so then.
-          if (!e.running && e.outcome !== 'stopped' && (await holdsAt(tx, at))) rests = e.outcome === 'failed' && e.error ? { why: e.error } : {};
+      // A session that is gone ends what it left without an end first.
+      const gone = f.event.kind === 'session.ended' ? f.event : undefined;
+      for (const e of gone ? [...(await owedBy(tx, at, gone)), gone] : [f.event]) {
+        // An event this hub does not know keeps its place, and shows nothing.
+        if (e.kind === 'passed') continue;
+        if (e.kind === 'text' && at.waited !== null) {
+          ctx.metrics.sproutHostFirstWord.record(Math.max(0, at.waited), startOf(key, at.template));
           await untime(tx, at);
-          {
-            // A turn on the shared host is kept: a person's spends the hub's model allowance, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
-            const end = await recordHostedTurn(ctx, tx, at, e, key.userId === undefined);
-            ended.push(end);
-            // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
-            bodies.push(
-              { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
-              { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' },
-            );
+        }
+        if (onlyShows(e)) {
+          // What the hub noted it wrote while the step ran is the step's, however its answer came back (made.ts).
+          const made = e.kind === 'tool.ended' ? [...(await takeMade(tx, at.id)), ...(await noteSaved(ctx, tx, at, e, (call) => bodies.flatMap((b) => (b.kind === 'tool.started' && b.call === call ? [b.name] : []))[0]))] : [];
+          bodies.push(bodyOf(at.id, e, made));
+          // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
+          const asks = askOfCall(e);
+          if ((asks.length || e.kind === 'tool.ended') && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks, ...(await closedAsk(tx, at.id, e, bodies)));
+          continue;
+        }
+        switch (e.kind) {
+          case 'turn.started':
+            await takeMade(tx, at.id);
+            at.turn = e.turn;
+            began = at.session ?? undefined;
+            rests = undefined;
+            // A turn the agent began itself has no message of the person's: the conversation says it works.
+            bodies.push({ kind: 'turn.started', turn: e.turn, model: e.model }, ...(e.message === '' ? [{ kind: 'state' as const, state: 'working' as const }] : []));
+            break;
+          case 'text':
+          case 'thinking': {
+            const last = bodies.at(-1);
+            if (last && last.kind === e.kind && last.turn === e.turn && last.block === e.block) bodies[bodies.length - 1] = { ...last, delta: last.delta + e.delta };
+            else bodies.push({ kind: e.kind, turn: e.turn, block: e.block, delta: e.delta });
+            break;
           }
-          await flush();
-          await keep(tx, at, { n: place, turn: null });
-          await step(o, at);
-          break;
-        case 'steered':
-          if (!e.taken) await unsteer(tx, e.message);
-          break;
-        case 'session.ended':
-          await flush();
-          await keep(tx, at, { state: 'closed', n: 0, turn: null });
-          place = 0;
-          rests = e.error ? { why: e.error } : {};
-          await step(o, at);
-          break;
+          case 'asked':
+            // The question shows as the card Sprout's own questions show as, and the person's answer goes back to the host; a secret's card says whether it replaces one stored under its name.
+            bodies.push({ kind: 'ask', ask: e.call, turn: e.turn, body: e.ask.kind === 'secret' ? { ...e.ask, replaces: await hasSecret(tx, at.org_id, e.ask.name) } : e.ask }, { kind: 'state', state: 'waiting' });
+            break;
+          case 'turn.ended':
+            // What the turn did is kept first: its end is counted from it.
+            await flush();
+            at.turn = null;
+            done.push(e.turn);
+            // Its builder rests, unless work it left goes on, its host cannot say so, or its person stopped the turn to speak: its session's end says so then.
+            if (!e.running && e.outcome !== 'stopped' && (await holdsAt(tx, at))) rests = e.outcome === 'failed' && e.error ? { why: e.error } : {};
+            await untime(tx, at);
+            {
+              // A turn on the shared host is kept: a person's spends the hub's model allowance, a builder's what agents may spend, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
+              const end = await recordHostedTurn(ctx, tx, at, e, key.userId === undefined);
+              ended.push(end);
+              // A limit cut its builder's turn, which no person did: it rests, and its item says which limit.
+              if (end.limit && !e.running && (await holdsAt(tx, at))) rests = { why: `Its turn ${ENDED[end.limit]}` };
+              // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
+              bodies.push(
+                { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
+                { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' },
+              );
+            }
+            await flush();
+            await keep(tx, at, { n: place, turn: null });
+            if (!gone) await step(o, at);
+            break;
+          case 'steered':
+            if (!e.taken) await unsteer(tx, e.message);
+            break;
+          case 'session.ended':
+            await flush();
+            await keep(tx, at, { state: 'closed', n: 0, turn: null });
+            place = 0;
+            rests = e.error ? { why: e.error } : (rests ?? {});
+            await step(o, at);
+            break;
+        }
       }
     }
     await flush();
@@ -505,7 +522,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
   const { ids, kept } = await ctx.db.transaction(async (tx) => {
     const [cannot, can] = [[...(hello.cannot ?? [])], [...(hello.can ?? [])]];
     if (key.userId === undefined) await tx.query('insert into sprout_shared_hosts (org_id, agent, cannot, can) values ($1, $2, $3, $4) on conflict (org_id) do update set agent = excluded.agent, cannot = excluded.cannot, can = excluded.can', [key.orgId, hello.agent, cannot, can]);
-    else await tx.query('update sprout_hosts set agent = $4, cannot = $5, can = $6 where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine, hello.agent, cannot, can]);
+    else await tx.query('update sprout_hosts set agent = $4, cannot = $5, can = $6, behind = null where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine, hello.agent, cannot, can]);
     const holds = [...(hello.holds ?? [])];
     const held = await tx.query<{ id: string }>(
       `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
@@ -556,7 +573,7 @@ export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
 /** What a machine's line carried up: each line one frame of the contract, in the order the host wrote them. A line that is no frame is passed over. */
 export async function hostSaid(ctx: AppContext, key: Line, lines: readonly string[]): Promise<void> {
   const frames = lines.flatMap((line) => {
-    const f = parseFromHost(keepable(line));
+    const f = frameFromHost(keepable(line));
     if (!f) ctx.log.warn('sprout.host.frame.unread', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, bytes: line.length });
     return f ? [f] : [];
   });
@@ -580,20 +597,4 @@ async function letIn(ctx: AppContext, orgId: string): Promise<void> {
     [orgId],
   );
   for (const { id } of waiting) await advance(ctx, id);
-}
-
-/**
- * A line's commands not yet written to it, oldest first, each as the frame its line carries. Rows commit
- * out of the order of their ids, so a cursor on the id would pass a row whose transaction ended after a
- * later row's: the line remembers what it wrote instead, and forgets a row once it is answered.
- */
-export async function commandsUnsent(db: Db, key: Line, sent: Set<number>): Promise<{ readonly row: number; readonly frame: string }[]> {
-  const waiting = await db.query<{ id: string | number }>(`select id from sprout_host_commands where ${whose(key, 1)} order by id`, whoseArgs(key));
-  const now = new Set(waiting.map((r) => Number(r.id)));
-  for (const id of sent) if (!now.has(id)) sent.delete(id);
-  const fresh = [...now].filter((id) => !sent.has(id)).slice(0, 500);
-  if (fresh.length === 0) return [];
-  const rows = await db.query<{ id: string | number; command: Order }>('select id, command from sprout_host_commands where id = any($1::bigint[]) order by id', [fresh]);
-  for (const r of rows) sent.add(Number(r.id));
-  return rows.map((r) => ({ row: Number(r.id), frame: JSON.stringify({ ...r.command, id: commandId(r.id) }) }));
 }

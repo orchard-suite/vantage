@@ -63,6 +63,8 @@ Now the computer is in two lists. You can pick it under **Start on** when you [s
 
 A computer that sleeps cannot work. What you start waits until the computer is awake. Press **Stop hosting** to take it out of the lists.
 
+Vantage runs your work there with a small program called the runner. You do not have to keep it up to date: an old one is updated by itself before it takes any work. If that fails, the computer takes nothing, and **Your machines** says why. It tries again every five minutes.
+
 ## What a connected agent can do {#addresses}
 
 An agent does not press buttons. It uses a few simple calls. This table is for people who write instructions for one.

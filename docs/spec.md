@@ -3238,6 +3238,14 @@ export interface IndexTarget {
   `allowance`), and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- An item's builder on the shared host never spends its person's limits
+  above (`packages/hub/src/sprout/purse.ts`). It spends what the house and
+  its person may spend on agents, the budgets of the Money page
+  (VAN-3200). Its turns name its run (`conversation:<id>`), so
+  `sprout_turns` leaves them out, and its run reports its spend like any
+  agent's, which is how the house's limit sees it. A builder a limit cut
+  rests at once and its item names the limit; the hub counts it as
+  stopped by its person only when no limit is named.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
   VAN-5094). The chat pins an amber card over the message box: the
@@ -3363,7 +3371,14 @@ export interface IndexTarget {
   `instructions/persona/<name>`, versioned, restored, and live as saved
   like the estate's. Whether it is on, and the team workspaces it is open
   to (none is everyone), are kept beside it (`sprout_personas`) and change
-  no text; each change is in the audit log. A hub has one
+  no text; each change is in the audit log. A persona may give Sprout a
+  name of its own (`called`, on `sprout_layers`, so each version keeps the
+  name it had and a restore brings both back). In a conversation that
+  follows it Sprout is told that name as the only one it goes by, the chat
+  says it wherever it speaks of the agent, and a transcript heads its
+  answers with it. With none it is Sprout. The product's name, the mark,
+  the face, and `@Sprout` in a comment never change, and a person's own
+  machine runs its own agent, which no persona names. A hub has one
   empty persona, `default`, before any is written, and `persona` at
   `sprout` names the organization's default. A turn follows the
   conversation's persona, else the person's `sprout.persona` preference
@@ -6327,6 +6342,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   run (`<KEY>#templates`) and names a template in `delegate`. Either
   starts a conversation on it, on the shared host; with no pick it runs
   on the template its kind names.
+- **The shelf** (ORC-1023). With its templates the runtime tells the hub
+  every tool an agent can hold: what it is, its product's host, whose
+  access its calls use, and its levels, lowest first, each with whether
+  it changes something or sends something out. Each template names the
+  tools and levels it holds. The hub keeps the list whole
+  (`agent_shelf`), in words alone: it drops any address, scope, or
+  credential it is sent, and the first sentence of a description is all
+  it keeps. The Tools tab of the Sprout room lists every tool once, and
+  each template there and on the Agents tab shows the tools it holds and
+  what each can never do. A level's own word is no fence where the gate
+  cannot tell a read from a change (`product_decides`), so the page says
+  the product decides, and never that the tool cannot change a thing.
+  `GET /api/v1/templates` answers the same to an agent.
 - **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
   runtime says runs as a workspace job or a personal
   job. Only an org admin installs one into a workspace, on request, and

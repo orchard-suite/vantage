@@ -13,6 +13,7 @@ import { can } from '../roles.ts';
 import type { Db } from '../db/db.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { homeOf, isProving } from '../proving/org.ts';
+import { HeldSchema } from './shelf.ts';
 
 const said = z.string().default('').transform((s) => s.trim());
 
@@ -40,6 +41,8 @@ export const FactsSchema = z.object({
   /** What a run can touch, and the tools it holds, in the runtime's words. */
   reach: said,
   tools: said,
+  /** Each shelf tool it holds, and at which level (ORC-1023); none from a runtime that tells no shelf. */
+  holds: z.array(HeldSchema).max(200).default([]),
 });
 export type Facts = z.output<typeof FactsSchema>;
 

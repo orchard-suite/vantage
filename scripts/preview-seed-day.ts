@@ -30,7 +30,7 @@ const LIVE = 'https://runtime.example.com/v1/live';
 const GRAPH = 'graph.microsoft.com';
 
 /** The personal live template the runtime runs: Microsoft 365 as the person. */
-export const MAIL_TEMPLATE = { name: 'mail', title: 'Mail', version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' };
+export const MAIL_TEMPLATE = { name: 'mail', title: 'Mail', version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed', tools: 'mail at draft: person', holds: [{ tool: 'mail', level: 'draft' }] };
 
 const TOOLS = [
   { id: 'mail.read', tier: 'person', product: GRAPH, title: 'Read mail' },

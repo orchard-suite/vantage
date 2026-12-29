@@ -120,6 +120,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-who b{font-weight:var(--w-medium)}
 .st-who small{color:var(--muted);font-size:var(--fs-s)}
 .st-who small.st-over,.st-over{color:var(--bad-ink)}
+.st-holds{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s)}.st-td>.st-holds{margin:0}.st-holds li{display:flex;flex-direction:column}.st-holds b{font-weight:var(--w-medium)}.st-holds small{color:var(--muted);font-size:var(--fs-s)}
 .st-check{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
 .st-check small{font-size:var(--fs-s);color:var(--muted)}
 .st-check small.bad{color:var(--bad-ink)}
@@ -247,6 +248,9 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .spr-add .field{max-width:280px}
 .spr-given{display:flex;flex-wrap:wrap;gap:6px}.spr-given .pill{gap:4px}.spr-given button{display:inline-grid;place-items:center;padding:2px;margin-right:-4px;border:0;background:none;color:var(--muted);cursor:pointer}.spr-given button:hover{color:var(--ink)}
 .spr-give{display:flex;gap:8px;align-items:center;width:100%}.spr-give .field{flex:1;min-width:0}
+.spr-called{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spr-called .field{width:min(100%,220px)}
+.spr-called small{color:var(--muted)}
 .spr-checks{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .rec-form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:12px}
 .rec-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
