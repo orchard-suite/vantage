@@ -14,6 +14,7 @@ import { managersInModel, replaceManagers } from '../people/managers.ts';
 import { analyticsOf, lensOf, zoomOf } from './read.ts';
 import { analyticsText } from './text.ts';
 import { tableOf } from './tables.ts';
+import { costModel } from '../web/analytics-cost.ts';
 
 const kind = (prefix: string): string => `title: ${prefix} work\nkind: { prefix: ${prefix}, name: ${prefix} work, base: work-item }\nviews: []\n`;
 
@@ -102,6 +103,26 @@ describe('the analytics grant', () => {
     const bobReads = await read(bob.principal, '~');
     expect(owners(bobReads)).toEqual(['ada@example.com', 'bob@example.com']);
     expect(owners(await read(ada.principal, '~'))).toEqual(['ada@example.com']);
+  });
+
+  test('what AI cost opens to who may read numbers about people, and to a person for their own; its rows add up to its total', async () => {
+    const { t, ada, bob, carol, a, b, grants } = await seeded();
+    const cost = async (p: Principal, zoom: string, part?: string) => (await analyticsOf(t.ctx, p, await zoomOf(t.ctx, p, zoom), lensOf(part))).cost;
+    const spent = (id: string, who: Principal, usd: number, space: string | null) =>
+      t.ctx.db.query("with r as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events) select $1, $2, $3, (select id from agents limit 1), now(), now(), 0 returning org_id, id) insert into run_spend (org_id, run, usage, tokens, usd, spent, kind, workspace_id) select org_id, id, '[]', 1, $4, $4, $5, $6 from r", [who.orgId, id, who.userId, usd, space ? 'building' : 'talking', space]);
+    await spent('r1', ada.principal, 10.45, a.id);
+    await spent('r2', bob.principal, 20.45, a.id);
+    await spent('r3', ada.principal, 7.8, null);
+    await spent('r4', bob.principal, 40, b.id);
+    for (const zoom of [a.slug, '~']) expect(await cost(carol.principal, zoom)).toBeUndefined();
+    await grants(ada.principal, `workspaces:\n  ${a.slug}: [carol@example.com]\n`);
+    // Of her two workspaces she reads the one granted, and nobody's talking.
+    for (const zoom of [a.slug, '~']) expect(await cost(carol.principal, zoom)).toMatchObject({ building: 30.9, talking: 0, talks: false, people: [{ name: 'bob@example.com' }, { name: 'ada@example.com' }] });
+    expect(await cost(ada.principal, '~', 'mine')).toMatchObject({ building: 10.45, talking: 7.8, people: [{ name: 'ada@example.com' }] });
+    const root = await t.bearer('root', { admin: true });
+    const all = costModel((await cost(root.principal, 'estate'))!, { one: false, mine: false });
+    expect([all.big, all.line]).toEqual(['$79', '$71 was building and $8 was talking. The week before: $0.']);
+    expect(all.bars.map((x) => x.rows.map((r) => r.total))).toEqual([['$61', '$18'], ['$40', '$31', '$8']]);
   });
 
   test('a row of the tables names its person only when the scope shares and the reader may see them', async () => {

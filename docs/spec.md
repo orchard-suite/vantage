@@ -6044,7 +6044,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   whole; it names the weeks beside it and the read for each breakdown it
   cut. Every zoom counts only workspaces the reader may open. The text
   space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
-  `/analytics/<zoom>` give the same answer. Beside the week, a Load table
+  `/analytics/<zoom>` give the same answer. What AI cost stands beside the
+  week, building against talking by day, over twelve weeks, by person, and
+  by workspace, for whoever may read everyone's numbers there and for a
+  person's own; talking stands on no workspace, so only the estate and a
+  person's own numbers hold it (VAN-3081, VAN-3094). Beside the week, a Load table
   lists each person who owns open work in the zoom, open now, with `#load`
   reading it whole (VAN-3088). Numbers by person (the rows by person and
   the Load table) open only to the person, their manager as the catalog

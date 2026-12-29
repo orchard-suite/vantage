@@ -23,6 +23,27 @@ The small line under a number compares it with the week before.
 
 Look at **median wait** first. It is often the largest delay, and the easiest one to change.
 
+## See what AI cost {#ai-cost}
+
+![What AI cost in one space this week](pictures/numbers-cost.webp)
+
+**What AI cost** is right under the numbers. It adds up the week in dollars and splits it in two:
+
+| Color | What it is |
+|---|---|
+| **Building** (blue) | Agents doing work: writing code, pages, or anything else on an item |
+| **Talking** (orange) | People chatting with Sprout, planning with an agent, and small helpers like Explain |
+
+1. Read the big number first. The line under it says how it splits, and what the week before cost.
+2. Look at **The last 12 weeks** to see if it is growing.
+3. Look at **By person** and **By space** to see where it goes.
+
+Building counts for the space the work is in. A chat belongs to a person and not to a space, so a single space shows only building. To see talking, choose **Estate**.
+
+Choose **Mine** to see your own. With **My spaces** or **Estate** it also shows your busiest day of talking beside your limit for a day.
+
+A space has [its own limit for building](view:spaces#builder-limits). This week, the line also says how much of the month's limit is used.
+
 ## Choose what it counts
 
 Use the buttons at the top.
@@ -60,6 +81,8 @@ Use the buttons at the top.
 A person with more than eight open items and more than eight weeks of work is marked as over. Do not give them more. Ask them what can move.
 
 ## Who sees numbers about a person
+
+The box **What AI cost** opens for admins, for anyone who may read the whole organization, and for anyone the space's owner gave access to the numbers. Everybody can see their own cost with **Mine**.
 
 The tables **By person** and **Load** show you your own row and the rows of people who report to you. Admins can see everyone, and so can anyone the space's owner gave access to the numbers. Everybody else sees totals only.
 

@@ -26,6 +26,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { whereOf } from '../tracking/runs.ts';
 import { weekStart } from '../insights/work-facts.ts';
 import { refreshFacts } from './count.ts';
+import { costOf, type Cost } from './spend.ts';
 import { byLoad, loadsOf, type Load } from '../people/load.ts';
 
 const DAY_MS = 86_400_000;
@@ -132,7 +133,8 @@ export interface AnalyticsAnswer {
   readonly totals: Counts;
   /** The seven days before, for the change. */
   readonly before: Counts;
-  readonly spend: readonly { readonly currency: string; readonly amount: number }[];
+  /** What AI cost, when the reader may see it here and the whole answer is read. */
+  readonly cost?: Cost;
   readonly byDay: readonly (Counts & { readonly day: string })[];
   /** Items shipped each day in each workspace. */
   readonly shippedByDay: readonly { readonly day: string; readonly workspace: string; readonly n: number }[];
@@ -270,7 +272,7 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
     [l.week, addDays(l.week, 7), ...w.params],
   );
   const before = await ctx.dbRead.query<AggRow>(`select 0 as g, ${AGG} from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}`, [addDays(l.week, -7), l.week, ...w.params]);
-  const spend = await ctx.dbRead.query<{ unit: string; amount: number }>(`select f.unit, sum(f.value) as amount from work_facts f where f.fact = 'spend' and f.day >= $1::date and f.day < $2::date and ${w.sql} group by f.unit order by 2 desc`, [l.week, addDays(l.week, 7), ...w.params]);
+  const cost = l.part ? undefined : await costOf(ctx, p, z, l, reach);
   // The rows by person come from the read kept to whom the reader may see, never the whole one.
   const of = (g: number): AggRow[] => (g === G_USER ? byUser : rows).filter((r) => Number(r.g) === g);
   const names = await namesOf(ctx, p.orgId, [...rows, ...byUser]);
@@ -291,7 +293,7 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
     days,
     totals: counts(of(G_TOTAL)[0]),
     before: counts(before[0]),
-    spend: spend.map((s) => ({ currency: s.unit, amount: Number(s.amount) })),
+    ...(cost ? { cost } : {}),
     byDay,
     shippedByDay: of(G_DAY_WORKSPACE).filter((r) => Number(r.shipped) > 0).map((r) => ({ day: r.day!, workspace: names.workspaces.get(r.workspace_id ?? '') ?? 'a workspace', n: Number(r.shipped) })),
     bySize: await sizesByKind(ctx, of(G_KIND_SIZE).filter((r) => Number(r.shipped) > 0)),

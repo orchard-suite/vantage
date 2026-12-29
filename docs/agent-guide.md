@@ -7249,6 +7249,15 @@ same rows, so a chart and an insight never disagree.
   `<zoom>` is a space slug, a scope id (a program, with every scope
   under it), `~` for every space you belong to, or `estate` for every
   space, which is for Platform admins and org readers.
+- **What AI cost** is its own section, in US dollars at list price:
+  `building` (an agent's work, which counts for the space that pays for
+  it) beside `talking` (chats with Sprout, planning, and small helpers,
+  which count for a person and stand in no space). It gives the week and
+  the week before, each day, each person, and what was built in each
+  space. It is a number about people, so it counts only the spaces where
+  you may read everyone's (below); talking shows at `estate` to those who
+  read the whole estate, and in your own numbers (`#mine`). Dollars are
+  the ones the limits count.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`

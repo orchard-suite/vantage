@@ -13,7 +13,8 @@ import { badRequest } from '../http.ts';
 import { dayText } from '../day.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { TABLES } from './tables.ts';
-import { analyticsOf, lensOf, lensPart, zoomOf, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
+import { analyticsOf, lensOf, lensPart, zoomOf, BREAKDOWN_ROWS, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
+import type { Cost, Split } from './spend.ts';
 import { loadText } from '../people/load.ts';
 
 const DAY_MS = 86_400_000;
@@ -65,6 +66,32 @@ function loadSection(a: AnalyticsAnswer, address: string): string[] {
   return out;
 }
 
+const usd = (n: number): string => `$${n.toFixed(2)}`;
+const splitText = (s: Split): string => `${usd(s.building)} building, ${usd(s.talking)} talking`;
+
+/** What AI cost, building beside talking, in US dollars. */
+function costText(c: Cost): string[] {
+  const before = c.weeks.at(-2)!;
+  const people = c.people.slice(0, BREAKDOWN_ROWS);
+  const spaces = c.spaces.slice(0, BREAKDOWN_ROWS);
+  return [
+    '## What AI cost',
+    '',
+    `- this week: ${splitText(c)}; the week before: ${splitText(before)}`,
+    ...(c.counted === undefined ? [] : [`- counted over the ${plural(c.counted, 'space')} where you may read numbers about people`]),
+    ...(c.talks ? [] : ['- talking counts on the person who chats, never on a space, so only estate and your own hold it']),
+    ...(c.month ? [`- this month's builder limit: ${usd(c.month.used)} of ${usd(c.month.limit)} used`] : []),
+    ...(c.daily === undefined ? [] : [`- your limit for talking: ${usd(c.daily)} a day`]),
+    `- by day: ${c.days.map((d) => `${dayText(d.day)} ${usd(d.building + d.talking)}`).join(', ')}`,
+    ...people.map((x) => `- ${x.name}: ${splitText(x)}`),
+    ...(c.people.length > people.length ? [`- ${c.people.length - people.length} more people: ${splitText(rest(c.people))}`] : []),
+    ...spaces.map((x) => `- building in ${x.name ?? 'no space'}: ${usd(x.usd)}`),
+    ...(c.spaces.length > spaces.length ? [`- building in ${c.spaces.length - spaces.length} more spaces: ${usd(c.spaces.slice(BREAKDOWN_ROWS).reduce((n, x) => n + x.usd, 0))}`] : []),
+  ];
+}
+
+const rest = (rows: readonly Split[]): Split => rows.slice(BREAKDOWN_ROWS).reduce((a, b) => ({ building: a.building + b.building, talking: a.talking + b.talking }), { building: 0, talking: 0 });
+
 /** A week of a zoom's facts as text, or one breakdown of it read whole. */
 export function analyticsText(a: AnalyticsAnswer): string {
   const address = `analytics/${a.zoom.id}`;
@@ -81,8 +108,8 @@ export function analyticsText(a: AnalyticsAnswer): string {
     '## Totals',
     '',
     ...totalsText(a.totals, a.before),
-    ...(a.spend.length ? [`- spend: ${a.spend.map((s) => `${s.amount.toFixed(2)} ${s.currency}`).join(', ')}`] : []),
     '',
+    ...(a.cost ? [...costText(a.cost), ''] : []),
     '## By day',
     '',
     ...a.byDay.map((d) => `- ${dayText(d.day)}: ${plural(d.runs, 'run')}, ${d.shipped} shipped, ${plural(d.releases, 'release')}, ${d.cameBack} came back, ${plural(d.commits, 'commit')}`),
