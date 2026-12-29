@@ -7325,6 +7325,8 @@ same rows, so a chart and an insight never disagree.
     by the token, and not by a subscription), and `runs`. `space` is empty
     for spend in no space, and `person` is empty where the numbers are not
     shared by person;
+  - `vantage_spend_totals`: a row a week: `building`, `talking`, `usd`, and
+    `talking_part`, the percent of it that was talking;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
