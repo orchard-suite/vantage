@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.5](https://github.com/orchard-suite/vantage/compare/v11.64.4...v11.64.5) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** show every open ask on an item ([5e3fdd7](https://github.com/orchard-suite/vantage/commit/5e3fdd72b0d346e51d51865365b826a1fe4e1991))
+* **vantage:** claim an item for its sandbox builder ([37f6625](https://github.com/orchard-suite/vantage/commit/37f6625033cb774d1f55e41a67a5048ae6dd8e25))
+
 ## [11.64.4](https://github.com/orchard-suite/vantage/compare/v11.64.3...v11.64.4) (2026-12-29)
 
 ### Bug Fixes
