@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.4](https://github.com/orchard-suite/vantage/compare/v11.61.3...v11.61.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** open a proving space where jobs are set ([44c81e2](https://github.com/orchard-suite/vantage/commit/44c81e25cadaad5ca8631b79e86dfdaa5918f9cd))
+
 ## [11.61.3](https://github.com/orchard-suite/vantage/compare/v11.61.2...v11.61.3) (2026-12-29)
 
 ### Bug Fixes
