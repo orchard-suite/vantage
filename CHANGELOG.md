@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.3](https://github.com/orchard-suite/vantage/compare/v11.64.2...v11.64.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep an item open while a run waits ([f49e846](https://github.com/orchard-suite/vantage/commit/f49e8468c2aa6ca8fce06377b53dae39a6020123))
+
 ## [11.64.2](https://github.com/orchard-suite/vantage/compare/v11.64.1...v11.64.2) (2026-12-29)
 
 ### Bug Fixes
