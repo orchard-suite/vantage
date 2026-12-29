@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.57.0](https://github.com/orchard-suite/vantage/compare/v11.56.1...v11.57.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a person pick what is read aloud ([22da58b](https://github.com/orchard-suite/vantage/commit/22da58b1c9765cb604108e6b2cf0384aa2451756))
+
 ## [11.56.1](https://github.com/orchard-suite/vantage/compare/v11.56.0...v11.56.1) (2026-12-29)
 
 ### Bug Fixes
