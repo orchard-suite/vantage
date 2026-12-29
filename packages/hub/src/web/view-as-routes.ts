@@ -47,7 +47,9 @@ export function viewAsRoutes(ctx: AppContext): Hono<HubEnv> {
     const viewed = await viewedPrincipal(ctx.db, real, person);
     if (!viewed) throw notFound('person');
     await audit(ctx.db, log, { orgId: real.orgId, who: real.userId, what: 'view_as.start', surface: 'browser', target: `user:${viewed.userId}`, details: { about: viewed.userId, admin: overrides(viewed), reader: viewed.reader === true, teams: viewed.teamIds.length } });
-    const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], '/') });
+    const from = back(c, ctx.config.PUBLIC_URL, f['back'], '/');
+    // A view starts on an admin page, which most people may not open: they start on their own first page.
+    const headers = new Headers({ location: /^\/admin\b/.test(from) && !overrides(viewed) ? '/' : from });
     headers.append('set-cookie', viewAsCookie(await sealViewAs(ctx.config.SESSION_SECRET, real.userId, viewed.userId), secure));
     return new Response(null, { status: 303, headers });
   });

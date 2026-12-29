@@ -52,6 +52,10 @@ describe('a Platform admin viewing as someone', () => {
 
     const audited = await t.ctx.db.query<{ who: string; target: string }>("select who, target from audit where what = 'view_as.start'");
     expect(audited).toEqual([{ who: ids.alpha, target: `user:${ids.beta}` }]);
+
+    // From the admin page that holds the button, which the person may not open.
+    const fromAdmin = await t.app.request('/view-as', { method: 'POST', headers: { ...ADMIN, origin, referer: `${origin}/admin/people-and-agents?tab=access`, 'content-type': 'application/json' }, body: JSON.stringify({ person: ids.beta }) });
+    expect(fromAdmin.headers.get('location')).toBe('/');
   });
 
   test('only reads: a write is refused and nothing is made, a read sent as a POST passes, a presence beat is dropped', async () => {
