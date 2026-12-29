@@ -58,7 +58,7 @@ export async function areasOfChat(db: Db, id: string): Promise<Pick<WorkspaceRow
 /** What a chat is called where its title is not known yet. */
 export const chatTitle = (c: Pick<ConversationRow, 'title'>): string => c.title.replace(/\s+/g, ' ').trim() || 'A new chat';
 
-const STANDS: Readonly<Record<ConversationState, string>> = { working: 'at work now', waiting: 'waits on your person', done: 'at rest', failed: 'its last turn failed' };
+const STANDS: Readonly<Record<ConversationState, string>> = { working: 'at work now', waiting: 'waits on your person', done: 'not working now', failed: 'its last turn failed' };
 
 /** Whether two chats may message each other: one is a chief of staff's, or both belong to one space. */
 export const mayMessage = (from: { readonly row: ConversationRow; readonly space?: string | undefined }, to: { readonly row: ConversationRow; readonly space?: string | undefined }): boolean =>
