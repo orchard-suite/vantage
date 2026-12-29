@@ -1,6 +1,7 @@
 /** The dashboards table (migration 0212): one row a dashboard, its widgets in order as JSON. */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { usedByOther } from '../badges/did.ts';
 import { randomId } from '../crypto.ts';
 import { filtersOf, OVERVIEW, type DashboardText, type DashboardWidget } from './model.ts';
 import { type DashboardFilters } from './range.ts';
@@ -37,8 +38,12 @@ export async function updateDashboard(db: Db, id: string, d: DashboardText): Pro
 }
 
 /** Notes that someone opened it, at most once a day, so a board nobody opens can show as unused. */
-export async function markOpened(db: Db, id: string): Promise<void> {
-  await db.query(`update dashboards set opened_at = now() where id = $1 and (opened_at is null or opened_at < now() - interval '1 day')`, [id]);
+export async function markOpened(db: Db, id: string, by: string | null): Promise<void> {
+  await db.query(
+    `with opened as (update dashboards set opened_at = now() where id = $1 and (opened_at is null or opened_at < now() - interval '1 day')),
+     ${usedByOther('dashboard-opened', 'select id, org_id, created_by as maker from dashboards where id = $1', '$2')}`,
+    [id, by],
+  );
 }
 
 export async function deleteDashboard(db: Db, id: string): Promise<void> {

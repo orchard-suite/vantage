@@ -95,3 +95,34 @@ Vantage has icons for common things and for the large cloud companies. To add yo
 The moon at the foot of the picture switches between light and dark for this picture. Press **P** to fill the screen, and **?** to see every key.
 
 A box can also follow a real system, such as a server or an app, and show when it no longer matches. [Connect your systems](view:connectors) explains how.
+
+```quiz
+- ask: 'How do you place the boxes in a diagram?'
+  right: 'You do not. Vantage places them'
+  wrong:
+    - 'Drag each one where it should go'
+    - 'Type a row and a column for each'
+  why: 'Say what there is and what talks to what.'
+  part: 'Make one'
+- ask: 'A diagram has a low score. What is the usual reason?'
+  right: 'It holds too much for one picture'
+  wrong:
+    - 'It has too many colors'
+    - 'Nobody has read it'
+  why: 'Split it into two pictures that each answer one question.'
+  part: 'Read the score'
+- ask: 'You press a box. What do you see?'
+  right: 'What it is, and everything it is joined to'
+  wrong:
+    - 'A form to rename it'
+    - 'Its color settings'
+  why: 'Press a line under Connections to go to that box.'
+  part: 'Look at one box'
+- ask: 'What does the question at the top left of a picture tell you?'
+  right: 'What the picture answers'
+  wrong:
+    - 'What the author still has to find out'
+    - 'Which box is wrong'
+  why: 'Each picture answers one question.'
+  part: 'Read a diagram'
+```

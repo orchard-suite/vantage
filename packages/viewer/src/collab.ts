@@ -83,6 +83,7 @@ export class Collab {
       diffChanges: async (a, b, view) => (await this.client.diffChanges(a, b, view)).changes,
       // On a phone the drawer would cover the diff it opened, so it steps aside.
       compared: () => {
+        this.client.did('compared');
         if (matchMedia(COMPACT).matches) app.dockClose.click();
       },
     });
@@ -112,6 +113,7 @@ export class Collab {
     app.main.append(this.history.overlay);
     this.show(panels[0]![0]);
     app.onContext = (ctx) => this.onContext(ctx);
+    app.onPresent = () => this.client.did('presented');
     this.onContext(app.context);
     void this.refreshComments();
     void this.refreshHistory().then(() => this.changedSince());

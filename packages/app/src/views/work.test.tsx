@@ -91,6 +91,7 @@ describe('the Work tab', () => {
     expect(sent).toMatchObject([
       { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-1', delegate: 'agt_1' } },
       { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-3', delegate: 'agt_1' } },
+      { url: '/api/v1/badges/did', method: 'POST', body: { deed: 'many-at-once' } },
     ]);
     expect(bar.querySelector('.wb-say')?.textContent).toBe('2 of 2 landed.');
     expect(bar.hidden).toBe(true);

@@ -95,3 +95,34 @@ A link can open Sprout with something already in it. This is useful for a bookma
 | `/go/file` | The form for a new item, already filled in |
 
 For example, `/go/ask?say=What waits for me today?` opens a new conversation with that question. Nothing is sent until you say yes. Open `/go` to see everything a link can carry.
+
+```quiz
+- ask: 'How do you find out which tools your Sprout has?'
+  right: 'Ask it'
+  wrong:
+    - 'Read the settings of each space'
+    - 'Try each one until it fails'
+  why: 'If one is missing, an admin can turn it on for everyone at once.'
+  part: 'See what Sprout can do for you'
+- ask: 'You press Explain on a card. What do you learn?'
+  right: 'What it is about, what you do, and what happens after'
+  wrong:
+    - 'Who wrote it, and nothing more'
+    - 'What other people answered'
+  why: 'Sprout checks the facts again before it tells you.'
+  part: 'Have a card explained'
+- ask: 'Sprout changed a cell in your Excel file, and you do not like it. What do you press?'
+  right: 'Undo, on the card that shows the change'
+  wrong:
+    - 'Delete, on the file'
+    - 'Send'
+  why: 'This works until somebody else has changed the file.'
+  part: 'Use Sprout in Word, Excel, and PowerPoint'
+- ask: 'A link opens Sprout with a question already in it. What has been sent?'
+  right: 'Nothing, until you say yes'
+  wrong:
+    - 'The question'
+    - 'The question, and a mail'
+  why: 'It is useful for a bookmark, or in a message to a teammate.'
+  part: 'Start Sprout from a link'
+```

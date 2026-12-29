@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.66.0](https://github.com/orchard-suite/vantage/compare/v11.65.0...v11.66.0) (2026-12-29)
+
+### Features
+
+* **vantage:** keep what people did, and earn badges ([7e3bc38](https://github.com/orchard-suite/vantage/commit/7e3bc38148e5e80f330a756ca29795ce9ade4e52))
+* **vantage:** ask questions at the end of a guide page ([09b0bbf](https://github.com/orchard-suite/vantage/commit/09b0bbfc283b468d71d8c7242ac05a3925ffd5d4))
+* **vantage:** read a person's badges and profile ([f4c46cc](https://github.com/orchard-suite/vantage/commit/f4c46cc81d5d7d99c3917e5875ce5fb9332167d4))
+* **vantage:** add the badge pages and the news card ([6136efd](https://github.com/orchard-suite/vantage/commit/6136efd0b7b16369fe8b955ba45de1c9376439b5))
+* **vantage:** let agents read a profile as text ([3b616e1](https://github.com/orchard-suite/vantage/commit/3b616e15fe8b496a960bf117ef3ed377227b2565))
+* **vantage:** count badges earned as metrics ([31271ce](https://github.com/orchard-suite/vantage/commit/31271ce6f959c0dc932be6ba2acdf19d622ddf01))
+
+### Bug Fixes
+
+* **vantage:** draw the badge pages as approved ([879f873](https://github.com/orchard-suite/vantage/commit/879f8731f0332cb77c401dce4fa5b869fd93e3ec))
+* **vantage:** show only firsts a person can earn ([4b9c9ac](https://github.com/orchard-suite/vantage/commit/4b9c9ac07bb4f9d7276af9b3e525d4cbdcc44141))
+* **vantage:** say the badge pages in house words ([e956771](https://github.com/orchard-suite/vantage/commit/e9567717fe6db6d564a0755f4ed1a640ae4117a0))
+
 ## [11.65.0](https://github.com/orchard-suite/vantage/compare/v11.64.6...v11.65.0) (2026-12-29)
 
 ### Features

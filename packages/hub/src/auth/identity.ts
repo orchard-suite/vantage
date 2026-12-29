@@ -6,6 +6,7 @@
  * person's row the user's. The first person in an organization becomes
  * its Platform admin (VAN-2034).
  */
+import { moveBadges } from '../badges/people.ts';
 import { people, requestOrg, teams } from '../shared/facts.ts';
 import { currentWork } from '../load/work.ts';
 import { queueRules } from '../jobs/rule-queue.ts';
@@ -244,6 +245,7 @@ export async function learnAddresses(tx: Db, log: Logger, orgId: string, userId:
 export async function mergePending(tx: Db, log: Logger, orgId: string, pendingId: string, userId: string, source: AddressSource): Promise<void> {
   const items = await handOver(tx, orgId, pendingId, userId);
   await tx.query('update person_addresses set user_id = $2 where user_id = $1', [pendingId, userId]);
+  await moveBadges(tx, pendingId, userId);
   await tx.query('update users set disabled_at = now() where id = $1', [pendingId]);
   log.info('identity.pending.merged', { pendingId, userId, items, source });
 }

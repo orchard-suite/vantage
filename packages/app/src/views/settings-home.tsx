@@ -80,6 +80,12 @@ const CHANNELS: readonly (readonly [Channel, string])[] = [
   ['off', 'Off'],
 ];
 
+const BADGE_SHOWS = [
+  ['card', 'Show new badges'],
+  ['page', 'Only on my page'],
+  ['never', 'Never'],
+] as const;
+
 export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
   const w = useWrite();
   const { say } = useActs();
@@ -99,6 +105,15 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
           ))}
         </Sec>
       ))}
+      {m.badges ? (
+        <Sec id="n-badges" title="New badges" lead="A small card in the corner says what you earned and why. It never mails you, never goes to your Inbox, and makes no sound.">
+          <Row label="When you earn one">
+            <span className="st-pick">
+              <Segmented label="When you earn a badge" options={BADGE_SHOWS.map(([value, label]) => ({ label, value, pressed: value === m.badges }))} onPick={(v) => void w.run('PUT', '/api/v1/me/prefs', { 'badges.show': v }).then((ok) => ok && say('Saved.'))} />
+            </span>
+          </Row>
+        </Sec>
+      ) : null}
       <Sec id="where" title="Where each one goes">
         <Row label="Inbox" small="Every notice lands in your Inbox, whatever you pick here, unless you turn it off.">
           <a className="btn" href="/">

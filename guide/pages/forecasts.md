@@ -98,3 +98,36 @@ A size stands for how long an agent works on an item, without the waiting.
 Work that takes more than 6 hours has no size. [Split it](view:epics) first.
 
 Give every item a size. Without one, the forecast has to use the average of all work, and it is much less sure.
+
+```quiz
+- word: forecast
+  means: 'The day Vantage works out that something will be done'
+- ask: 'An item shows two days, Likely and Almost surely by. Which one do you promise?'
+  right: 'Almost surely by'
+  wrong:
+    - 'Likely'
+    - 'The day between them'
+  why: 'About 85 in 100 are done by then. By the likely day, only about half are.'
+  part: 'Read it'
+- ask: 'Who types the forecast?'
+  right: 'Nobody. It comes from work your team has finished'
+  wrong:
+    - 'The owner of the item'
+    - 'The steward, once a week'
+  why: 'It is worked out again every time something changes.'
+  part: 'Where the day comes from'
+- ask: 'You want the date to come earlier. Which work do you speed up?'
+  right: 'The work on the path'
+  wrong:
+    - 'The largest item, wherever it is'
+    - 'The work that is nearly done'
+  why: 'Going faster on an item that is not on the path does not move the date.'
+  part: 'Read the path'
+- ask: 'Why give every item a size?'
+  right: 'Without one, the forecast is much less sure'
+  wrong:
+    - 'An item cannot be saved without one'
+    - 'It decides who may take it'
+  why: 'With no size, it has to use the average of all work.'
+  part: 'Sizes and time'
+```

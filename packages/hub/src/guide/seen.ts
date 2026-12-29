@@ -104,7 +104,7 @@ export function sameLook(a: string, b: string): boolean {
 }
 
 /** What a page's text says, without its place: the title, the line, and the words. */
-const hashOf = (p: GuidePage): Promise<string> => sha256([p.title, p.line, p.text].join('\n\0'));
+export const hashOf = (p: GuidePage): Promise<string> => sha256([p.title, p.line, p.text].join('\n\0'));
 
 interface Row {
   readonly page: string;

@@ -92,3 +92,36 @@ Some systems are inside your own network. There are two ways.
 
 - Run a small program there, with the command `vantage connector`. It reads the system and sends the facts to Vantage. It takes its work from the same list as the others.
 - Let the system send its facts by itself. See [Feeds](view:feeds#push).
+
+```quiz
+- word: connector
+  means: 'What lets a space read another system'
+- ask: 'What does a connector change in the other system?'
+  right: 'Nothing. It only reads'
+  wrong:
+    - 'Only what you allow'
+    - 'Its settings, once a day'
+  why: 'It brings facts in, and never sends a change out.'
+  part: 'See which systems a space reads'
+- ask: 'You tie a box to a real thing. What does the box show then?'
+  right: 'Facts from the real thing, kept up to date'
+  wrong:
+    - 'What you typed, in bold'
+    - 'A picture of the thing'
+  why: 'You never type those facts again.'
+  part: 'match'
+- ask: 'A diagram says "drifted". What does it mean?'
+  right: 'The picture and the real world do not agree'
+  wrong:
+    - 'Someone moved a box by hand'
+    - 'Nobody has opened it for a month'
+  why: 'Ask Sprout to fix the simple ones, and to show you first.'
+  part: 'drift'
+- ask: 'A connector stops with 401. What usually helps?'
+  right: 'Give it a new password'
+  wrong:
+    - 'Read it again every minute'
+    - 'Draw the diagram again'
+  why: '401 means its password is no longer good.'
+  part: 'stopped'
+```

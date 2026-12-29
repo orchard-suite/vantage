@@ -212,7 +212,7 @@ describe('the program read', () => {
       for (const s of ['shop', ...PROGRAMS]) expect(all.get(s)).toEqual(await programFacts(t.ctx, a, s, now, own));
     }
     // Its Overview's moves list its own work; its health still counts the tree, and the program's row names the first move on the program's own Overview.
-    const page = await (await t.app.request(`/w/${home.slug}`, { headers: { ...ada.headers, 'x-vantage-page': '1' } })).json();
+    const page = await (await t.app.request(`/w/${home.slug}?tab=overview`, { headers: { ...ada.headers, 'x-vantage-page': '1' } })).json();
     const data = (kind: string) => page.view.board.widgets.find((w: { kind: string }) => w.kind === kind).data;
     const moves = data('space-moves').moves;
     const overdue = [moves.lead, ...moves.lanes.do].find((m: { id: string } | undefined) => m?.id === 'overdue');

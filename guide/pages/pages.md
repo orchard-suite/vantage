@@ -121,3 +121,34 @@ If you changed different parts, Vantage keeps both. If you changed the same line
 ## Who can change a page
 
 Everyone who can view the space can read the page and comment on it. Everyone who can edit the space can change it.
+
+```quiz
+- ask: 'You want one sentence on a page changed. What is the quick way?'
+  right: 'Select it, press C, and say what it should be'
+  wrong:
+    - 'Copy the page and start again'
+    - 'Send a mail to the author'
+  why: 'Send your comments, and Sprout changes only those words.'
+  part: 'Change the words'
+- ask: 'You write BCN-10 in the middle of a page. What does it become?'
+  right: 'A link that shows the item when you point at it'
+  wrong:
+    - 'Plain text, like any other word'
+    - 'A copy of the item'
+  why: 'Any key becomes a link when the page is saved.'
+  part: 'Link to work and to decisions'
+- ask: 'Two people change the same line at the same time. What happens?'
+  right: 'The second one sees both and picks one'
+  wrong:
+    - 'The last save wins'
+    - 'Both changes are thrown away'
+  why: 'Nothing is lost without someone choosing.'
+  part: 'When two people change the same page'
+- ask: 'Someone else runs a prompt you put on a page. What can it reach?'
+  right: 'What they can open'
+  wrong:
+    - 'What you can open'
+    - 'Everything in the space'
+  why: 'Each reader runs it with their own Sprout.'
+  part: 'put a prompt in a page'
+```

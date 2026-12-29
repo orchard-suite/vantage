@@ -48,3 +48,34 @@ An approval waits as long as it has to. Cards that hold up other work are at the
 ## Approve your own work
 
 In most kinds you may approve something you made. A space can turn that off. Then another person has to press it.
+
+```quiz
+- ask: 'You are asked to approve something and have a doubt. What do you press?'
+  right: 'Ask, and type your question'
+  wrong:
+    - 'Approve, and hope'
+    - 'Dismiss'
+  why: 'Nothing moves until you decide.'
+  part: 'Say yes or no'
+- ask: 'Can an agent approve something for you?'
+  right: 'No, never'
+  wrong:
+    - 'Yes, if it is small'
+    - 'Yes, if you are away'
+  why: 'It can record a yes you gave it in a talk, and it writes down that you said so.'
+  part: 'What an agent may do'
+- ask: 'A card asks about a change to your servers. Which part do you read first?'
+  right: 'The red part, which shows what is removed'
+  wrong:
+    - 'The green part, which shows what is added'
+    - 'The date'
+  why: 'Your answer goes back to the other system.'
+  part: 'Approve something in another system'
+- ask: 'How long does an approval wait for you?'
+  right: 'As long as it has to'
+  wrong:
+    - 'One day'
+    - 'Until the item is late'
+  why: 'If you will be away, name a deputy to answer for you.'
+  part: 'When nothing happens'
+```

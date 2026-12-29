@@ -207,6 +207,12 @@ export class HubClient {
     this.csrf = hub.csrf;
   }
 
+  /** Notes a thing the person did here, for their badges; one that does not reach the hub is let go. */
+  did(deed: 'presented' | 'compared'): void {
+    if (this.csrf === undefined) return;
+    void fetch(`${this.api}/badges/did`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': this.csrf }, credentials: 'same-origin', body: JSON.stringify({ deed }) }).catch(() => undefined);
+  }
+
   /** The published styles a deck may name, and its scope's default. */
   styles(): Promise<StyleChoices> {
     return this.call<StyleChoices>('/styles');

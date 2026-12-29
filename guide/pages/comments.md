@@ -76,3 +76,34 @@ If a box or a passage is removed, the comments on it stay. They are marked, so y
 ## Where you can comment
 
 On pages, slides, diagrams, decision records, and items. Anyone who can open a thing can comment on it. Someone with only a [guest link](view:share) cannot.
+
+```quiz
+- ask: 'You want a teammate to read your comment. Which kind do you write?'
+  right: 'A comment on the document'
+  wrong:
+    - 'A comment to Sprout'
+    - 'A note for all of them'
+  why: 'Only you see a comment to Sprout. Everyone who can open the document sees the other kind.'
+  part: 'Pick the right kind of comment'
+- ask: 'You marked five places for Sprout. When does it start?'
+  right: 'When you press Send'
+  wrong:
+    - 'After each comment'
+    - 'At the end of the day'
+  why: 'Your comments wait until you send them, and no one sees them.'
+  part: 'Before you send comments to Sprout'
+- ask: 'A comment comes back with the word Work. What does it mean?'
+  right: 'It takes more than a small change, so an item was made'
+  wrong:
+    - 'Sprout is still reading it'
+    - 'You must do it yourself'
+  why: 'The comment then shows how far the item is.'
+  part: 'What comes back'
+- ask: 'A talk on a page is settled. What do you press?'
+  right: 'Resolve'
+  wrong:
+    - 'Delete'
+    - 'Pick boxes'
+  why: 'The comment closes and is kept. It can be opened again.'
+  part: 'Talk with other people'
+```

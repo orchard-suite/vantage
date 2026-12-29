@@ -118,3 +118,36 @@ A rule can be locked. Nobody can have an exception to a locked rule.
 An agent gets the rules of the space when it starts to work there. It follows them without being told. If something you ask for goes against a rule, it tells you and does not do it quietly.
 
 An agent also checks the rules again before it saves. If a rule changed while it worked, it finds out then.
+
+```quiz
+- word: standard
+  means: 'All the rules a space has to follow, on one page'
+- ask: 'A rule says SHOULD. When may you not follow it?'
+  right: 'When you have a good reason, and write it down'
+  wrong:
+    - 'Never'
+    - 'Whenever you like'
+  why: 'MUST has only one way out, which is an exception.'
+  part: 'Read one rule'
+- ask: 'How do you add a rule to the standard?'
+  right: 'Make a decision, and the rule comes from it'
+  wrong:
+    - 'Type it on the standard''s page'
+    - 'Send it to an admin by mail'
+  why: 'You never write on the standard itself.'
+  part: 'Add a rule'
+- ask: 'What must an exception have, besides the reason?'
+  right: 'What keeps it safe, and a last day'
+  wrong:
+    - 'The names of three people'
+    - 'A new rule in its place'
+  why: 'It ends by itself on its last day, and the rule holds again.'
+  part: 'exceptions'
+- ask: 'How does an agent learn the rules of a space?'
+  right: 'It gets them when it starts to work there'
+  wrong:
+    - 'You paste them in each time'
+    - 'It does not know them'
+  why: 'If something you ask for goes against a rule, it tells you.'
+  part: 'How agents use the standard'
+```

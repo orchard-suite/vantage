@@ -81,6 +81,7 @@ import { isDefault, writingSetting } from '../writing/settings.ts';
 import { emptyChanges } from '../widgets/empty-settings.ts';
 import { followsDeployment, hubPolicy } from '../hub-settings.ts';
 import { frictionRoomOf, readsPeople } from './friction-room-data.ts';
+import { adminBadgesModel } from './admin-badges.ts';
 import { frictionModel } from './friction-page.ts';
 import { pagePoints } from '../friction/point-text.ts';
 import { scoreOf } from '../friction/read.ts';
@@ -144,6 +145,11 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const tab = PEOPLE_TABS.find((t) => t === c.req.query('tab')) ?? 'people';
     const show = PEOPLE_SHOWS.find((s) => s === c.req.query('show')) ?? 'all';
     return sendAdmin(ctx, c, p, 'people', 'People and agents', { kind: 'admin-people', ...peopleModel(await peopleFacts(ctx.dbRead, p.orgId), { tab, show }) });
+  });
+  // Badges (VAN-5102): whether they are on, how many people hold each, and the founding badge.
+  app.get('/badges', async (c) => {
+    const p = reads(c, 'people');
+    return sendAdmin(ctx, c, p, 'people', 'Badges', { kind: 'admin-badges', ...(await adminBadgesModel(ctx, p)) }, [{ label: 'Badges' }]);
   });
   // Keys and secrets (VAN-5048 point 4): every credential the hub holds or gave out, and when each ends.
   app.get('/keys', async (c) => {

@@ -120,6 +120,8 @@ const Picture = z
     /** What the list under the picture explains: each gets its number, in order. */
     marks: z.array(Mark).default([]),
     steps: z.array(DoStep).default([]),
+    /** Sent with every request of this picture alone, over what the rest is sent with: how it is taken as someone else. */
+    headers: z.record(z.string(), z.string()).optional(),
   })
   .strict();
 
@@ -144,11 +146,12 @@ export interface Picture {
   readonly marks: readonly { readonly of: Target; readonly side: (typeof SIDES)[number] }[];
   readonly hide: readonly string[];
   readonly steps: readonly DoStep[];
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export function readPictures(yaml: string, name: string): Picture[] {
   const { size, of, hide, pictures } = read(PictureList, yaml, name);
-  return pictures.map((p) => ({ name: p.name, at: p.at, size: p.size ?? size, steps: p.steps, pad: p.pad, box: p.box, marks: p.marks, hide, ...(p.crop ? { crop: p.crop } : {}), ...(p.of ?? of ? { of: p.of ?? of! } : {}) }));
+  return pictures.map((p) => ({ name: p.name, at: p.at, size: p.size ?? size, steps: p.steps, pad: p.pad, box: p.box, marks: p.marks, hide, ...(p.headers ? { headers: p.headers } : {}), ...(p.crop ? { crop: p.crop } : {}), ...(p.of ?? of ? { of: p.of ?? of! } : {}) }));
 }
 
 /** Practices are listed in `<any name>.practices.yaml` files in the same folder. */

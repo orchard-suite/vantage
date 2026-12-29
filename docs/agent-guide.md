@@ -949,8 +949,10 @@ pictures:
 A numbered list right under a picture is its key: its numbers wear the
 picture's color. A picture takes its own `size` and `of` over the list's,
 and the same steps a walk does, and `{drag: ..., to: ..., drop: false}`
-keeps a thing in the hand. A page is about 700 pixels wide, so keep a part
-no wider than that: a whole window reads small.
+keeps a thing in the hand. `headers: {x-user: sam}` takes one picture as
+someone else, where the app reads who is there from a header. A page is
+about 700 pixels wide, so keep a part no wider than that: a whole window
+reads small.
 
 `vantage film <guide folder> --at <url>` takes every picture and does every
 walk and practice in the running app. It keeps each picture, each film and
@@ -986,6 +988,30 @@ practices:
 `after` puts back what it changed. A step that says something is a press, a
 `type`, or a `pick`. Keep one to six presses, on made-up work, and to one
 task. The guide keeps which ones each reader finished.
+
+**Questions.** A page may end with a `quiz` block: a few questions on what
+it just said. The page shows them last, as **Check what you know**, and the
+quizzes in the guide draw from them, up to ten at a time and new ones at
+each try.
+
+````markdown
+```quiz
+- ask: 'A payment did not go through. What does the order say?'
+  right: 'Held'
+  wrong: ['Sent', 'Closed']
+  why: 'Held means that the shop still waits for the money.'
+  part: 'What each status means'      # the heading that answers it, or its {#id}
+```
+````
+
+Ask what a person needs at work, never a fact about the page. Every wrong
+answer is one a person could believe, and no answer stands out by its
+length. `why` teaches in one line, and it shows when the answer is picked.
+Four to a page is a good number. When a page changes so that an answer is
+no longer true, its question changes in the same edit: a question with new
+words is asked again of whoever knew the old one. Someone who reads every
+page of a program's guide and passes its quiz earns a badge in the
+program's name (help: badges).
 
 **What may be out of date.** Nobody types it. The Guide tab, and
 `<space>/<guide>/stale` as text, count it from what moves by itself:
@@ -2463,6 +2489,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, with their Teams chats beside them, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
+| `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, what to ask them, what they work on, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |

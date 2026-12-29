@@ -8,11 +8,13 @@ import { GUIDE_ART, guidePages, guideRoute, guideRoutes, pagesOf, type GuideArt,
 import { docPage } from '@vantage/render';
 import { guideHref, type GuideBook, type GuidePage } from '../guide/book.ts';
 import type { PageHealth } from '../guide/coverage.ts';
+import { quizzesOf, type Asked } from '../guide/quiz.ts';
 import type { ReaderPlace } from '../guide/seen.ts';
 import { guideBlocks, HEAD, plain, practiceBlock, practicePath, text, type GuideBlock, type NoteOn } from './guide-blocks.ts';
 export type { GuideArt } from '@vantage/model';
 export type { GuideBlock, GuideSlide } from './guide-blocks.ts';
 import type { OrgOnGuide, OrgOnPage } from './guide-org.ts';
+import type { FirstRow } from '../badges/progress.ts';
 export type { OrgMark, OrgOnGuide, OrgOnPage, OrgSubject } from './guide-org.ts';
 
 export interface GuideLink {
@@ -54,6 +56,20 @@ export interface GuidePageView {
   readonly says?: string;
   /** What only a page of the organization has. */
   readonly org?: OrgOnPage;
+  /** What the page asks its reader, and which of it they have right. */
+  readonly check?: { readonly questions: readonly Asked[]; readonly right: readonly string[] };
+  /** The quiz of its part, on the part's last page. */
+  readonly quiz?: GuideQuiz;
+  /** The firsts it teaches, each with whether this reader has it (VAN-5102). */
+  readonly firsts?: readonly FirstRow[];
+}
+
+/** A quiz of a guide, and whether this reader passed it. */
+export interface GuideQuiz {
+  readonly id: string;
+  readonly title: string;
+  readonly href: string;
+  readonly passed?: true;
 }
 
 export interface GuideView {
@@ -76,6 +92,10 @@ export interface GuideView {
   /** What the reader's organization added to Vantage's guide. */
   readonly org?: OrgOnGuide;
   readonly page?: GuidePageView;
+  /** Its quizzes: one for each part of Vantage's guide, by the part's name. */
+  readonly quizzes: readonly GuideQuiz[];
+  /** The quiz the address opens. */
+  readonly quiz?: GuideQuiz;
 }
 
 /** A guide with no page open. */
@@ -89,6 +109,8 @@ export interface GuideAsk {
   readonly away: ReadonlySet<string>;
   /** A path the address asked for, over the reader's own. */
   readonly path?: string | undefined;
+  /** The quizzes this reader passed. */
+  readonly passed?: ReadonlySet<string>;
   /** What the reader's organization adds to this guide's pages. */
   readonly notes?: readonly NoteOn[] | undefined;
 }
@@ -113,7 +135,7 @@ export function guideTree(a: GuideAsk, page?: string): GuideTree {
     return pages.length ? [{ name: part.name, ...(part.line ? { line: part.line } : {}), art: artOf(book, part), pages }] : [];
   });
   const at = parts.flatMap((p) => p.pages).find((p) => !p.read)?.id;
-  return { address: book.address, name: book.name, href: book.href, line: book.guide.line ?? '', paths: guideRoutes(book.guide).map((r) => ({ id: r.id, name: r.name })), path: route.id, parts, ...(at ? { at } : {}), tries: page === undefined ? (book.guide.try ?? []).flatMap((name) => practiceBlock(book, practicePath(name)) ?? []) : [], reference: book.guide.reference ?? [], all: guidePages(book.guide).flatMap(shown).map((p) => linkTo(book, p)) };
+  return { address: book.address, name: book.name, href: book.href, line: book.guide.line ?? '', paths: guideRoutes(book.guide).map((r) => ({ id: r.id, name: r.name })), path: route.id, parts, ...(at ? { at } : {}), tries: page === undefined ? (book.guide.try ?? []).flatMap((name) => practiceBlock(book, practicePath(name)) ?? []) : [], reference: book.guide.reference ?? [], all: guidePages(book.guide).flatMap(shown).map((p) => linkTo(book, p)), quizzes: quizzesOf(book).map((q) => ({ id: q.id, title: q.title, href: `${book.href}?quiz=${encodeURIComponent(q.id)}`, ...(a.passed?.has(q.id) ? { passed: true as const } : {}) })) };
 }
 
 /** One page of a guide, whole. */
@@ -132,6 +154,7 @@ export function guidePageView(a: GuideAsk, tree: GuideTree, id: string, health: 
   const at = order.findIndex((p) => p.id === id);
   const part = tree.parts.find((p) => p.pages.some((x) => x.id === id));
   const next = at >= 0 ? order[at + 1] : undefined;
+  const quiz = part?.pages.at(-1)?.id === id ? tree.quizzes.find((q) => q.title === part.name) : undefined;
   return {
     id,
     title: page.title,
@@ -143,6 +166,7 @@ export function guidePageView(a: GuideAsk, tree: GuideTree, id: string, health: 
     toc,
     ...(at > 0 ? { prev: order[at - 1]! } : {}),
     ...(next ? { next: { ...next, line: book.pages.get(next.id)?.line ?? '' } } : {}),
+    ...(quiz ? { quiz } : {}),
     ...(health ? { state: health.state, ...(health.says ? { says: health.says } : {}) } : {}),
   };
 }

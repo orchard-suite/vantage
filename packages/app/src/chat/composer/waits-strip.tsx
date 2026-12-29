@@ -11,6 +11,7 @@ import { SnoozeAsk } from '../timeline/snooze-ask.tsx';
 import { UpdateMark } from '../timeline/update-rows.tsx';
 import { useAskedAgain } from '../timeline/use-asked.ts';
 import { Button } from '../ui/button.tsx';
+import { didIt } from '../../lib/did.ts';
 
 /** The card without what the line over it says already: its question, when the card opens with it. */
 function restOf(q: AskedQuestion, card: NonNullable<AskedQuestion['card']>): typeof card {
@@ -46,7 +47,7 @@ export function WaitsStrip({ questions }: { readonly questions: readonly AskedQu
       {open ? (
         // The line above says the question's title, so the card leaves its own out, and its question too.
         <div className="max-h-[42vh] overflow-auto border-line border-t px-3 pt-1 sm:max-h-[min(60vh,540px)] [&_.iq]:mt-1.5 [&_.iq]:mb-2.5 [&_.iq-h]:hidden">
-          <ItemQuestion key={first.card.api} card={restOf(first, first.card)} onDone={again} />
+          <ItemQuestion key={first.card.api} card={restOf(first, first.card)} onDone={() => (didIt('one-stop'), again())} />
         </div>
       ) : null}
     </section>

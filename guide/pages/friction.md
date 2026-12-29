@@ -73,3 +73,33 @@ Ask Sprout: "Set the target for steps asked of me to 2 a day." The table then sh
 - **Tune these first** lists what is worth changing now.
 - Next to each kind of card is a link to the setting that makes it.
 - Each kind of notice can be turned on or off there.
+
+```quiz
+- ask: 'What is friction?'
+  right: 'Anything that took your time and should not have'
+  wrong:
+    - 'A disagreement between two people'
+    - 'A slow network'
+  why: 'Vantage counts it, so that somebody can fix the worst of it.'
+- ask: 'Which numbers on the page are good?'
+  right: 'The low ones'
+  wrong:
+    - 'The high ones'
+    - 'The ones that never change'
+  why: 'For all of them, lower is better.'
+  part: 'Open it'
+- ask: 'A number says "Missing". What does that mean?'
+  right: 'Nothing was counted'
+  wrong:
+    - 'It is zero'
+    - 'An admin hid it'
+  why: 'Missing and zero are not the same.'
+  part: 'Find the worst one'
+- ask: 'You get many small cards of one kind. What usually helps?'
+  right: 'Let an agent do that alone'
+  wrong:
+    - 'Read them faster'
+    - 'Snooze them all'
+  why: 'Small, safe things do not have to come to you.'
+  part: 'Fix it'
+```

@@ -58,3 +58,34 @@ The list is in the space's **Settings**, under **Publications**.
 Press **Run** to send it now. To set up a new one, ask an agent: "Publish the store map to our wiki as a picture, each time it changes." An admin may have to approve it first.
 
 Never edit the copy. The next run writes over it.
+
+```quiz
+- ask: 'You copy the address of a page and send it to a teammate. Who can open it?'
+  right: 'Anyone who can open the space'
+  wrong:
+    - 'Anyone who has the link'
+    - 'Only that teammate'
+  why: 'For a person with no account, make a guest link.'
+  part: 'Send a link to a teammate'
+- ask: 'How long does a guest link work?'
+  right: 'Until the last day you picked, or until you revoke it'
+  wrong:
+    - 'For ever'
+    - 'Until it is opened once'
+  why: 'Every guest link has a last day.'
+  part: 'End a guest link early'
+- ask: 'A wiki page gets a fresh copy from Vantage. Where do you fix a mistake in it?'
+  right: 'In Vantage'
+  wrong:
+    - 'On the wiki page'
+    - 'In both'
+  why: 'The next run writes over the copy, so never edit it.'
+  part: 'Keep a copy fresh somewhere else'
+- ask: 'What can a person with a guest link do?'
+  right: 'See that one document'
+  wrong:
+    - 'See it and comment on it'
+    - 'See the whole space'
+  why: 'They cannot comment or change anything.'
+  part: 'Show it to someone with no account'
+```
