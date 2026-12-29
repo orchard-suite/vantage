@@ -30,9 +30,18 @@ export function useHere(): string {
   return useSyncExternalStore(subscribe, here, here);
 }
 
+function hearHash(l: () => void): () => void {
+  const quit = subscribe(l);
+  addEventListener('hashchange', l);
+  return () => {
+    quit();
+    removeEventListener('hashchange', l);
+  };
+}
+
 /** The address's hash, kept current: a page that opens a part by its hash reads it here. */
 export function useHash(): string {
-  return useSyncExternalStore(subscribe, () => location.hash, () => '');
+  return useSyncExternalStore(hearHash, () => location.hash, () => '');
 }
 
 /** Paths the hub answers that are never a page of the app. */
@@ -103,19 +112,65 @@ export function settle(href: string): void {
   tell();
 }
 
+/** The part of a click a link is read from: the browser's own event, or React's. */
+type LinkClick = Pick<MouseEvent, 'defaultPrevented' | 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'target'>;
+
+const linkAt = (e: LinkClick): HTMLAnchorElement | undefined => {
+  const a = (e.target as Element | null)?.closest?.('a[href]');
+  return a instanceof HTMLAnchorElement ? a : undefined;
+};
+
 /**
- * Takes over every click on a link to one of the app's pages: a plain left
- * click moves in place; a modifier, a new tab, a download, or a link marked
- * `data-full` is the browser's.
+ * The app's page a plain left click on a link goes to; none for a modifier,
+ * a new tab, a download, or a link marked `data-full`, which are the browser's.
  */
+export function pageClicked(e: LinkClick): URL | undefined {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return undefined;
+  const a = linkAt(e);
+  if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-full')) return undefined;
+  const url = new URL(a.href, location.href);
+  return isPage(url) ? url : undefined;
+}
+
+const newTab = (href: string): void => void window.open(href, '_blank', 'noopener');
+let outside = newTab;
+
+/** Opens an address away from this page, which stays as it is: a new tab, or the person's browser from a pane inside another app. */
+export const openOutside = (href: string): void => outside(href);
+
+/**
+ * For a page that is no page of the app, such as a pane inside another app:
+ * nothing may take its place, since it has no way back. Every web link
+ * clicked, a new tab's and a download's too, and every move the code makes,
+ * goes to `open`. A link to a part of this same page stays the browser's.
+ */
+export function leadLinks(open: (to: URL) => void, root: Document = document): () => void {
+  const click = (e: MouseEvent): void => {
+    const a = linkAt(e);
+    if (e.defaultPrevented || !a || a.getAttribute('href')!.startsWith('#')) return;
+    const url = new URL(a.href, location.href);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+    e.preventDefault();
+    open(url);
+  };
+  const unstop = addLeaveStop((to) => {
+    open(to);
+    return true;
+  });
+  outside = (href) => open(new URL(href, location.href));
+  root.addEventListener('click', click);
+  return () => {
+    unstop();
+    outside = newTab;
+    root.removeEventListener('click', click);
+  };
+}
+
+/** Takes over every click on a link to one of the app's pages, so it moves in place. */
 export function takeLinks(root: Document = document): () => void {
   const click = (e: MouseEvent): void => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = (e.target as Element | null)?.closest?.('a[href]');
-    if (!(a instanceof HTMLAnchorElement)) return;
-    if ((a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-full')) return;
-    const url = new URL(a.href, location.href);
-    if (!isPage(url)) return;
+    const url = pageClicked(e);
+    if (!url) return;
     // A link to a part of this same page moves the hash only.
     if (url.pathname === location.pathname && url.search === location.search && url.hash) {
       // The hash is there already, so nothing changes to follow: the reader asks for that part again.

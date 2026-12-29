@@ -3047,6 +3047,11 @@ export interface IndexTarget {
   person opens another email or another conversation. A conversation
   that runs on a host takes those points too, as the lines its agent
   reads the email by.
+- A pane inside another app never leaves its chat: every link, Open
+  button, and download in it opens in the person's browser, and a link to
+  another conversation shows that one in the pane. In the hub's
+  full-screen chat, a link to any other page opens it with the chat in
+  the dock beside it.
 - Sprout in Teams (VAN-5030 point 4, the second door) is the same page as
   a personal tab, at `/teams/tab`. The hub serves the Teams app's package
   at `/teams/sprout.zip`, for a person or an admin to upload: a manifest

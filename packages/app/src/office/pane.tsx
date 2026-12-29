@@ -9,7 +9,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Refused } from '../lib/api.ts';
 import { carrySession } from '../lib/door.ts';
 import { FRAME_KEY, fetchFrame } from '../lib/frame.ts';
+import { leadLinks } from '../lib/router.ts';
 import { DockStore } from '../frame/dock-store.ts';
+import { conversationAt } from '../frame/sprout-address.ts';
 import { SproutDock } from '../frame/dock.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import type { DoorHost } from './door-host.ts';
@@ -22,6 +24,23 @@ type PaneState = { readonly kind: 'checking' } | { readonly kind: 'out'; readonl
 
 /** The pane's own dock: always open, and remembered by the pane. */
 const paneDock = new DockStore(typeof localStorage === 'undefined' ? undefined : localStorage);
+
+/**
+ * Where a link in the pane goes. Another conversation shows in the pane,
+ * which draws the same conversations, with the quote its hash names shown;
+ * everything else opens in the person's browser, and the pane stays.
+ */
+function openFrom(to: URL, door: DoorHost | undefined): void {
+  const conversation = to.origin === location.origin ? conversationAt(to.pathname) : null;
+  if (conversation === null) {
+    if (door) door.openOutside(to.href);
+    else window.open(to.href, '_blank', 'noopener');
+    return;
+  }
+  paneDock.show(conversation);
+  // Office's script takes the history calls away, so the hash is set the plain way.
+  if (to.hash && to.hash !== location.hash) location.replace(to.hash);
+}
 
 export function Pane({ door, origin, storage = localStorage }: { readonly door: DoorHost | undefined; readonly origin: string; readonly storage?: Storage }) {
   const [state, setState] = useState<PaneState>({ kind: 'checking' });
@@ -49,6 +68,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
   }, [storage, client]);
 
   useEffect(() => void check(), [check]);
+  useEffect(() => leadLinks((to) => openFrom(to, door)), [door]);
 
   // A message points at what the app has open beside the pane, so "this" is the email the person reads.
   const told = useRef<Told | undefined>(undefined);

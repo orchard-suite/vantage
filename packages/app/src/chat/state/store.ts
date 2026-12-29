@@ -6,7 +6,7 @@
  * going back to one draws it at once.
  */
 import { useSyncExternalStore } from 'react';
-import { parseEvent, SPROUT_API, STREAM_EVENT, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { parseEvent, SPROUT_API, STREAM_EVENT, type ConversationState, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { emptyConversation, fold, type Conversation } from './conversation.ts';
 import { openStream } from '../../lib/door.ts';
 
@@ -64,6 +64,8 @@ export class ConversationStore {
   private stream: StreamStatus = 'opening';
   /** The place the hub said the conversation had reached when it was opened. */
   private target: number;
+  /** How the hub said the conversation stood at that place. */
+  private stands: ConversationState | undefined;
   private source: Source | undefined;
   private readonly readers = new Set<() => void>();
   private readonly frame = oncePerFrame(() => this.publish());
@@ -75,11 +77,15 @@ export class ConversationStore {
   ) {
     this.working = emptyConversation(summary);
     this.target = summary?.seq ?? 0;
+    this.stands = summary?.state;
     this.shown = this.held();
   }
 
   private held(): Held {
-    return { conversation: this.working, stream: this.stream, loading: this.stream !== 'closed' && this.working.seq < this.target };
+    const loading = this.stream !== 'closed' && this.working.seq < this.target;
+    // The events on their way tell every turn again, so until they are in, the conversation stands as the hub last said, never as an old turn did.
+    const conversation = loading && this.stands !== undefined && this.stands !== this.working.state ? { ...this.working, state: this.stands } : this.working;
+    return { conversation, stream: this.stream, loading };
   }
 
   private publish(): void {
@@ -93,6 +99,7 @@ export class ConversationStore {
   learn(summary: ConversationSummary): void {
     if (summary.seq <= this.target) return;
     this.target = summary.seq;
+    this.stands = summary.state;
     this.frame.ask();
   }
 

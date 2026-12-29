@@ -10,7 +10,7 @@
  * names a side chat shows its conversation with the side chat's tab open.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type MouseEvent } from 'react';
 import { panelCommands, PanelToggle, RightPanel } from '../chat/panel/right-panel.tsx';
 import { rightPanelStore, useRightPanel } from '../chat/panel/panel-store.ts';
 import { useSideChat } from '../chat/panel/side-chat.ts';
@@ -29,8 +29,9 @@ import { ChatView } from '../chat/thread/chat-view.tsx';
 import { cn } from '../chat/ui/cn.ts';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { reloadPage } from '../lib/page-reload.ts';
-import { navigate, useHere } from '../lib/router.ts';
+import { navigate, pageClicked, useHere } from '../lib/router.ts';
 import { TuneButton } from '../frame/tune-button.tsx';
+import { atSprout } from '../frame/rail.tsx';
 import { DockButton, openDocked, useFullConversation } from '../frame/dock.tsx';
 import { atTodayPage, conversationAt, TODAY_PAGE } from '../frame/sprout-address.ts';
 import { OpenThingCtx } from '../chat/timeline/made-row.tsx';
@@ -66,13 +67,25 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
     rightPanelStore.openThread(parent, id);
     navigate(addressOf(parent), { replace: true });
   }, [id, parent]);
+  // Another chat shows here; any other page opens with this chat in the dock beside it, whatever part of the view the link is in.
+  const openThing = (href: string): void => {
+    if (atSprout(new URL(href, location.href).pathname)) navigate(href);
+    else openDocked(docked, href);
+  };
+  const openLink = (e: MouseEvent): void => {
+    const to = pageClicked(e.nativeEvent);
+    if (!to || e.defaultPrevented) return;
+    e.preventDefault();
+    openThing(to.href);
+  };
   const known = summary?.title;
   useEffect(() => {
     if (title && known !== undefined && title !== known) void reloadPage(client);
   }, [title, known, here, client]);
 
   return (
-    <div className="fills">
+    <OpenThingCtx value={openThing}>
+    <div className="fills" onClick={openLink}>
       <ToastProvider active={id}>
         <div ref={size.rowRef} className="flex min-h-0 flex-1">
           {/* Hidden, never unmounted: the list's keys work while it is out of sight. */}
@@ -81,14 +94,13 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
           </aside>
           {/* Hidden, never unmounted, while the panel fills the page. */}
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
-            <OpenThingCtx value={(href: string) => openDocked(docked, href)}>
             <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><TuneButton /><PanelToggle conversationId={id} /><DockButton /></>} />
-            </OpenThingCtx>
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />
         </div>
         <BackgroundThreadAnnouncer />
       </ToastProvider>
     </div>
+    </OpenThingCtx>
   );
 }

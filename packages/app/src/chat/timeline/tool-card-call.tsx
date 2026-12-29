@@ -7,6 +7,7 @@
 import { use, useId, useState } from 'react';
 import { rowsPath, rowsSavePath } from '../../../../hub/src/sprout/paths.ts';
 import { send } from '../../lib/api.ts';
+import { openOutside } from '../../lib/router.ts';
 import { toastManager } from '../ui/toast.tsx';
 import { Dataset } from './tool-card-grid.tsx';
 import { CallGlyph, Chev, Glyph, HowFold, ICON, ToolCardSharedCtx } from './tool-card-parts.tsx';
@@ -73,7 +74,7 @@ export function useSaveRows(): { readonly save: (calls: readonly string[]) => Pr
     setSaving(true);
     try {
       const saved = await send<{ name: string; open?: string }>('POST', rowsSavePath(conversationId), { calls });
-      toastManager.add({ type: 'success', title: 'Saved to your files', description: saved.name, ...(saved.open ? { actionProps: { children: 'Open', onClick: () => window.open(saved.open, '_blank', 'noopener') } } : {}), data: { conversation: conversationId } });
+      toastManager.add({ type: 'success', title: 'Saved to your files', description: saved.name, ...(saved.open ? { actionProps: { children: 'Open', onClick: () => openOutside(saved.open!) } } : {}), data: { conversation: conversationId } });
     } catch (e) {
       toastManager.add({ type: 'error', title: 'The file was not saved', description: e instanceof Error ? e.message : String(e), data: { conversation: conversationId } });
     } finally {

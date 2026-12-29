@@ -9,6 +9,7 @@
 import { goLink } from '../../../hub/src/go/acts.ts';
 import { SEND_FUNCTION } from '../../../office/src/send.ts';
 import { openMail, type Mailbox } from './mail.ts';
+import { openInBrowser } from './office-host.ts';
 
 /** The part of Office's script the button uses, typed. */
 interface OfficeCommands {
@@ -32,9 +33,7 @@ export function sendLink(origin: string, mailbox: Mailbox): string {
 function start(office: OfficeCommands): void {
   const send = (event: Completes): void => {
     try {
-      const link = sendLink(location.origin, office.context.mailbox);
-      if (office.context.requirements.isSetSupported('OpenBrowserWindowApi', '1.1')) office.context.ui.openBrowserWindow(link);
-      else window.open(link, '_blank', 'noopener');
+      openInBrowser(office, sendLink(location.origin, office.context.mailbox));
     } finally {
       event.completed();
     }
