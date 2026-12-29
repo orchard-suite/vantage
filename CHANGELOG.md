@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.73.3](https://github.com/orchard-suite/vantage/compare/v11.73.2...v11.73.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** run each timed read once per hub ([5a4b60f](https://github.com/orchard-suite/vantage/commit/5a4b60f5d853684dbe0fef046f11e1043c7533c1))
+
 ## [11.73.2](https://github.com/orchard-suite/vantage/compare/v11.73.1...v11.73.2) (2026-12-29)
 
 ### Bug Fixes
