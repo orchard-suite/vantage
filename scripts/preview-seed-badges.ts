@@ -2,9 +2,9 @@
  * The preview hub's badges (preview-hub.ts calls it, last): a season of what
  * Ada, Sam, Bob, and Cy did, as the badge pass keeps it, then the pass
  * itself, so every badge, share, and first here is worked out as a real
- * hub's is. Ada looked at her badges some days ago; what she earned since
- * is new to her. Sam and Bob have seen theirs, so their pages show them;
- * Cy has not looked yet.
+ * hub's is. Ada has seen all of hers, so no page of the guide's pictures has
+ * a card of news over it. Sam and Bob looked some days ago, and what they
+ * earned since is new to them. Cy has not looked yet.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { badgePass } from '../packages/hub/src/badges/pass.ts';
@@ -18,12 +18,13 @@ type Counts = Readonly<Record<string, number>>;
 const DAY = 86_400_000;
 
 /** How many of each deed each did, and which firsts; the days run back from now. */
-const ADA: Counts = { proven: 498, made: 214, page: 38, diagram: 26, deck: 7, decided: 23, rule: 4, 'asked-well': 31, feedback: 18, 'plan-done': 12, sent: 64, 'handed-out': 14, night: 9, 'quiz-right': 21, word: 12, 'sprout-asked': 1, 'sprout-kept': 40, 'job-set-up': 1, 'job-ran': 60, point: 27, 'checked-in': 8, 'made-real': 6, epic: 3, crew: 4, 'linked-to': 9, 'hands-on': 4 };
+const ADA: Counts = { proven: 502, made: 214, page: 38, diagram: 27, deck: 7, decided: 25, restored: 1, rule: 4, 'asked-well': 31, feedback: 18, 'plan-done': 12, sent: 64, 'handed-out': 14, night: 10, 'quiz-right': 21, word: 12, 'sprout-asked': 1, 'sprout-kept': 40, 'job-set-up': 1, 'job-ran': 60, point: 27, 'checked-in': 8, 'made-real': 6, epic: 3, crew: 4, 'linked-to': 9, 'hands-on': 4 };
 const SAM: Counts = { proven: 88, made: 61, page: 160, diagram: 4, deck: 11, decided: 6, feedback: 3, 'sprout-asked': 1, 'sprout-kept': 12, point: 160, 'asked-well': 5, 'quiz-right': 6, helped: 2 };
 const BOB: Counts = { proven: 54, made: 12, page: 3, night: 11, 'handed-out': 22, sent: 51, feedback: 1, 'sprout-asked': 1, 'sprout-kept': 3 };
 const CY: Counts = { proven: 9, made: 4, page: 1, decided: 1 };
-/** What Ada did since her last look: enough for one more level or badge each. */
-const SINCE: Counts = { diagram: 1, proven: 4, night: 1, decided: 2, restored: 1 };
+/** What Sam and Bob did since they last looked: enough for a few new levels and badges each. */
+const SAM_SINCE: Counts = { feedback: 22, diagram: 21, restored: 1 };
+const BOB_SINCE: Counts = { page: 22, 'quiz-right': 1, restored: 1 };
 
 export async function seedBadges(t: TestApp, orgId: string, people: { readonly ada: string; readonly sam: string; readonly bob: string; readonly cy: string }): Promise<void> {
   const { db } = t.ctx;
@@ -51,11 +52,17 @@ export async function seedBadges(t: TestApp, orgId: string, people: { readonly a
     await noteLooked(db, id, new Date(looked));
   }
   await db.query("update badge_people set looked_at = $2, seen_at = $2, list_told_at = $2 where org_id = $1 and looked_at is not null", [orgId, new Date(looked)]);
-  await did(people.ada, SINCE, now - 2 * DAY, now - DAY / 2, 'n');
-  await judge(db, orgId, people.ada);
+  for (const [id, since] of [[people.sam, SAM_SINCE], [people.bob, BOB_SINCE]] as const) {
+    await did(id, since, now - 2 * DAY, now - DAY / 2, 'n');
+    await judge(db, orgId, id);
+    // Given the day it was earned, so it came while they were away.
+    await db.query("update badge_awards set given_at = greatest(earned_at, $3) where org_id = $1 and user_id = $2 and given_at > $3", [orgId, id, new Date(looked + DAY)]);
+  }
   await db.query("update badge_orgs set state = 'on', opened_at = $2 where org_id = $1", [orgId, new Date(now - 90 * DAY)]);
   await db.query("update badge_list set at = now() - interval '90 days'");
   await settle(db, orgId, false);
+  await noteTold(db, people.ada, new Date());
+  await noteLooked(db, people.ada, new Date());
   const place = [[people.ada, 'Head of store software', 'Store systems'], [people.sam, 'Service designer', 'Store systems'], [people.bob, 'Engineer', 'Payments'], [people.cy, 'Store planner', 'Field']] as const;
   for (const [id, role, team] of place) await db.query('insert into person_roles (org_id, user_id, role, team) values ($1, $2, $3, $4) on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team', [orgId, id, role, team]);
 }

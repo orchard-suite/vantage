@@ -106,11 +106,12 @@ export function profileRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendPerson(ctx, c, p, ws.owner_user_id, ws);
   });
 
-  // Any face or name leads here: by an address or an account's id.
+  // Any face or name leads here: by an address or an account's id, and by "me" to one's own.
   app.get('/people/:who', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const x = await personNamed(ctx, p, c.req.param('who'));
+    const who = c.req.param('who');
+    const x = await personNamed(ctx, p, who === 'me' ? p.userId : who);
     const href = await profileHref(ctx, p.orgId, x.id);
     return href.startsWith('/w/') ? c.redirect(href) : sendPerson(ctx, c, p, x.id);
   });

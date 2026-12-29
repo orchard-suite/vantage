@@ -172,10 +172,10 @@ export const BADGES: readonly Badge[] = [
   { id: 'set-the-table', name: 'Set the Table', part: 'For admins', shape: 'round', icon: 'home', levels: [1], measure: { holds: 'house', things: ['people', 'look', 'sprout'] }, does: 'Set up the hub: its people, its look, and its Sprout.', features: ['organization', 'hub-settings', 'sprout-admin'] },
   { id: 'master-of-the-house', name: 'Master of the House', part: 'For admins', shape: 'star', icon: 'home', levels: [1], measure: { held: ['house-professor'], gold: { part: 'For admins', need: 2 } }, does: 'House Professor, and gold on any 2 badges of For admins.', won: 'You are a House Professor, and you hold gold on two badges of For admins.' },
   // Across everything.
-  { id: 'collector', name: 'Collector', part: 'Across everything', shape: 'about', icon: 'stack', levels: [10, 75, 150], measure: { about: 'held' }, does: 'Hold this many different badges, in any metal. Firsts count.' },
+  { id: 'collector', name: 'Collector', part: 'Across everything', shape: 'about', icon: 'stack', levels: [10, 75, 150], measure: { about: 'held' }, does: 'Hold this many different badges, in any metal. Firsts count.', features: ['badges'] },
   { id: 'silversmith', name: 'Silversmith', part: 'Across everything', shape: 'about', icon: 'layers', levels: [10, 25, 50], measure: { about: 'silver' }, does: 'Reach silver or better in this many different badges.' },
   { id: 'goldsmith', name: 'Goldsmith', part: 'Across everything', shape: 'about', icon: 'star', levels: [10, 25, 50], measure: { about: 'gold' }, does: 'Reach gold in this many different badges.' },
-  { id: 'encore', name: 'Encore', part: 'Across everything', shape: 'about', icon: 'refresh', levels: [1, 2, 5], measure: { about: 'presses' }, does: 'Press prestige this many times, all your badges together.', won: ['You pressed prestige for the first time.', 'You pressed prestige {n} times, all your badges together.'] },
+  { id: 'encore', name: 'Encore', part: 'Across everything', shape: 'about', icon: 'refresh', levels: [1, 2, 5], measure: { about: 'presses' }, does: 'Press prestige this many times, all your badges together.', features: ['badges'], won: ['You pressed prestige for the first time.', 'You pressed prestige {n} times, all your badges together.'] },
   { id: 'triple-crown', name: 'Triple Crown', part: 'Across everything', shape: 'about', icon: 'target', levels: [1], measure: { about: 'third-star' }, does: 'Earn the third star on any one badge.' },
 ];
 

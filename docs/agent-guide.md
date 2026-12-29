@@ -949,8 +949,10 @@ pictures:
 A numbered list right under a picture is its key: its numbers wear the
 picture's color. A picture takes its own `size` and `of` over the list's,
 and the same steps a walk does, and `{drag: ..., to: ..., drop: false}`
-keeps a thing in the hand. A page is about 700 pixels wide, so keep a part
-no wider than that: a whole window reads small.
+keeps a thing in the hand. `headers: {x-user: sam}` takes one picture as
+someone else, where the app reads who is there from a header. A page is
+about 700 pixels wide, so keep a part no wider than that: a whole window
+reads small.
 
 `vantage film <guide folder> --at <url>` takes every picture and does every
 walk and practice in the running app. It keeps each picture, each film and
@@ -986,6 +988,30 @@ practices:
 `after` puts back what it changed. A step that says something is a press, a
 `type`, or a `pick`. Keep one to six presses, on made-up work, and to one
 task. The guide keeps which ones each reader finished.
+
+**Questions.** A page may end with a `quiz` block: a few questions on what
+it just said. The page shows them last, as **Check what you know**, and the
+quizzes in the guide draw from them, up to ten at a time and new ones at
+each try.
+
+````markdown
+```quiz
+- ask: 'A payment did not go through. What does the order say?'
+  right: 'Held'
+  wrong: ['Sent', 'Closed']
+  why: 'Held means that the shop still waits for the money.'
+  part: 'What each status means'      # the heading that answers it, or its {#id}
+```
+````
+
+Ask what a person needs at work, never a fact about the page. Every wrong
+answer is one a person could believe, and no answer stands out by its
+length. `why` teaches in one line, and it shows when the answer is picked.
+Four to a page is a good number. When a page changes so that an answer is
+no longer true, its question changes in the same edit: a question with new
+words is asked again of whoever knew the old one. Someone who reads every
+page of a program's guide and passes its quiz earns a badge in the
+program's name (help: badges).
 
 **What may be out of date.** Nobody types it. The Guide tab, and
 `<space>/<guide>/stale` as text, count it from what moves by itself:
