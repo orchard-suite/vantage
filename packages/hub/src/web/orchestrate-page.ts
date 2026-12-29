@@ -77,8 +77,8 @@ export function keptAsk(ask: PageAsk): Pick<PageAt, 'query' | 'sort' | 'group' |
   return Object.fromEntries((['query', 'sort', 'group', 'cols', 'rows', 'all'] as const).flatMap((k) => (ask[k]?.trim() ? [[k, ask[k]!.trim()]] : [])));
 }
 
-/** The tree above the places drawn: its top, the departments and teams between, and the lineup of the highest scope that steers. */
-export async function treeAbove(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], program: string | undefined): Promise<Pick<OrchestratePage, 'lineup' | 'steer' | 'top' | 'folds' | 'foldOf'> & { readonly quietLine: (id: string) => number }> {
+/** The tree above the places drawn: its top, the departments and teams between, the lineup of the highest scope that steers, and each place's own where another steers it. */
+export async function treeAbove(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], program: string | undefined): Promise<Pick<OrchestratePage, 'lineup' | 'lineups' | 'steer' | 'top' | 'folds' | 'foldOf'> & { readonly quietLine: (id: string) => number }> {
   const [steering, tree, scopes] = await Promise.all([steeringOf(ctx.dbRead, p.orgId), treeOf(ctx.dbRead, p.orgId), scopeRows(ctx.dbRead, p.orgId)]);
   const steers = [...steering.values()].filter((s) => s.lineup.length);
   const depth = (scope: string): number => {
@@ -86,14 +86,19 @@ export async function treeAbove(ctx: AppContext, p: Principal, places: readonly 
     for (let up = tree.parents.get(scope); up; up = tree.parents.get(up)) n++;
     return n;
   };
-  const under = (scope: string): boolean => {
-    for (let up: string | null | undefined = program; up; up = tree.parents.get(up)) if (up === scope) return true;
-    return false;
+  const highest = [...steers].sort((a, b) => depth(a.scope) - depth(b.scope) || a.scope.localeCompare(b.scope));
+  /** What steers one place: its own lineup, else the highest over it. */
+  const over = (place: string): (typeof steers)[number] | undefined => {
+    const up = new Set<string>();
+    for (let at: string | null | undefined = place; at; at = tree.parents.get(at)) up.add(at);
+    return highest.find((s) => s.scope === place) ?? highest.find((s) => up.has(s.scope));
   };
-  const steered = program ? steering.get(program) : undefined;
-  const above = program ? steers.filter((s) => under(s.scope)) : steers;
-  const first = steered?.lineup.length ? steered : [...above].sort((a, b) => depth(a.scope) - depth(b.scope) || a.scope.localeCompare(b.scope))[0];
-  const lined = first ? await itemsById(ctx, p, first.lineup) : [];
+  const first = program ? over(program) : highest[0];
+  // With every place in view, each keeps the order it has when it is opened.
+  const apart = program || !first ? [] : places.map((x) => ({ id: x.id, by: over(x.id) })).filter((x) => x.by !== first);
+  const named = new Map((await itemsById(ctx, p, [...new Set([first, ...apart.map((x) => x.by)].flatMap((s) => s?.lineup ?? []))])).map((l) => [l.id, l.key]));
+  const keysOf = (s: (typeof steers)[number] | undefined): readonly string[] => (s?.lineup ?? []).flatMap((id) => named.get(id) ?? []);
+  const lined = keysOf(first);
   const byId = new Map(scopes.map((r) => [r.id, r]));
   const chains = places.filter((x) => byId.has(x.id)).map((x) => {
     const up: string[] = [];
@@ -107,7 +112,8 @@ export async function treeAbove(ctx: AppContext, p: Principal, places: readonly 
   });
   const steer = first?.scope ?? program ?? root;
   return {
-    ...(first && lined.length ? { lineup: { scope: first.scope, name: byId.get(first.scope)?.name ?? first.scope, keys: lined.map((l) => l.key) } } : {}),
+    ...(first && lined.length ? { lineup: { scope: first.scope, name: byId.get(first.scope)?.name ?? first.scope, keys: lined } } : {}),
+    ...(apart.length ? { lineups: Object.fromEntries(apart.map((x) => [x.id, keysOf(x.by)])) } : {}),
     ...(steer ? { steer } : {}),
     ...(root && (await maySteer(ctx, p, root)) ? { top: { id: root, name: byId.get(root)?.name ?? root } } : {}),
     folds,
