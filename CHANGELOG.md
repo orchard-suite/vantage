@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.6](https://github.com/orchard-suite/vantage/compare/v11.64.5...v11.64.6) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** fit a deck's slides to any screen ([dcbb99c](https://github.com/orchard-suite/vantage/commit/dcbb99cbfc3445f1ab033b4bda0ff424e031b01e))
+* **vantage:** export a deck in every slide format ([d00b5c9](https://github.com/orchard-suite/vantage/commit/d00b5c9a24444b77ab070870e26f1f293f9a80fd))
+* **vantage:** say an export's error, never save it ([1df0b31](https://github.com/orchard-suite/vantage/commit/1df0b3191f90bf8b79cf5706b1a54efb7b9991d8))
+* **vantage:** name the guide topic of a deck export ([f5dba2f](https://github.com/orchard-suite/vantage/commit/f5dba2fb757c26f3b33353248f33f1afb813e24e))
+
 ## [11.64.5](https://github.com/orchard-suite/vantage/compare/v11.64.4...v11.64.5) (2026-12-29)
 
 ### Bug Fixes
