@@ -79,7 +79,7 @@ Sprout writes down what you would get and shows it on a card.
 2. Press **Start**. Nothing is written before you do.
 3. Press **Follow it** on the card to see how it goes.
 
-If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself.
+If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself. This work spends what your organization lets agents spend, not your own limit for conversations.
 
 If you do not want it, press **Not now**.
 
