@@ -14,6 +14,7 @@ export const HUB_CSS = `
 .hb-say a.bad{color:var(--bad-ink)}
 .hb-say a.warn{color:var(--warn-ink)}
 .hb-say a:hover{border-bottom-style:dashed}
+.hb-page{container:hb/inline-size}
 .hb-room{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
 .hb-map{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 56px;padding-top:4px}
 .hb-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
@@ -82,7 +83,8 @@ export const HUB_CSS = `
 .cg-list small{font-size:var(--fs-s);color:var(--muted)}
 .cg-list li.bad small{color:var(--bad-ink)}
 .cg-none{margin:12px 0;font-size:var(--fs-m);color:var(--muted)}
-@media (max-width:1280px){.hb-room{grid-template-columns:1fr}.hb-drawer{position:static}}
+/* The room the page itself has: Admin's nav and the rail take theirs first. */
+@container hb (max-width:1060px){.hb-room{grid-template-columns:1fr}.hb-drawer{position:static}}
 @media (max-width:900px){.cg-cols{grid-template-columns:1fr}.hb-map{gap:0 28px}.hb-band{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-below{grid-template-columns:1fr}}
 @media (max-width:720px){
 .cg-list li{grid-template-columns:56px minmax(0,1fr);gap:4px 10px}

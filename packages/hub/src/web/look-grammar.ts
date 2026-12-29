@@ -9,8 +9,8 @@ export const GRAMMAR_CSS = `
 a.key{cursor:pointer}
 a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2)}
 .v-key,.ref{white-space:nowrap}
-.phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
-/* The line above the title takes a row of its own, so the tile and the controls sit on the title's row however tall that line is. */
+.phead{display:grid;grid-template-columns:28px minmax(min(260px,45%),1fr) auto;gap:4px 12px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
+/* The title keeps room to be read, however many controls stand beside it; they wrap. The line above the title takes a row of its own, so the tile and the controls sit on the title's row however tall that line is. */
 .phead.above>.pmain{display:contents}
 .phead.above>.pmain>*{grid-column:2;min-width:0}
 .phead.above>:is(.ptile,.pacts){grid-row:2}

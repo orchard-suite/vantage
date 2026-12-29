@@ -117,20 +117,22 @@ export function SpaceJobsView({
           <JobTable rows={m.people} />
         </Sec>
       ) : null}
-      <Sec id="add" title="Add a job" guide="jobs#what-sets-it-off">
-        {m.admin ? (
-          <a
-            className="btn sm primary"
-            href={`/admin/jobs?tab=add&workspace=${encodeURIComponent(m.slug)}#install`}
-          >
-            Add a job
-          </a>
-        ) : (
-          <Note>
-            A System admin adds a job here. Ask one
-            for the job you want.
-          </Note>
-        )}
+      <Sec
+        id="add"
+        title="Add a job"
+        guide="jobs#what-sets-it-off"
+        lead={m.admin ? 'It works on this space, at the times or events you pick.' : 'A System admin adds a job here. Ask one for the job you want.'}
+        {...(m.admin
+          ? {
+              act: (
+                <a className="btn sm primary" href={`/admin/jobs?tab=add&workspace=${encodeURIComponent(m.slug)}#install`}>
+                  Add a job
+                </a>
+              ),
+            }
+          : {})}
+      >
+        {null}
       </Sec>
     </div>
   );

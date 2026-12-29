@@ -59,7 +59,8 @@ const BASE = `
 .v-quiet{border-color:transparent;background:transparent}
 .v-quiet:hover{border-color:transparent}
 .v-quiet:disabled{background:transparent;border-color:transparent}
-.v-btn-primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.v-btn-primary{background:var(--accent);border-color:var(--accent)}
+.v-app .v-btn-primary{color:var(--on-accent)}
 .v-btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
 .v-btn-primary:active{background:var(--accent-ink)}
 .v-btn-primary:disabled{background:var(--accent);border-color:var(--accent)}
