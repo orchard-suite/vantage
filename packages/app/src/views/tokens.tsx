@@ -177,7 +177,7 @@ function MakeToken() {
 
 function TokenList({ m }: { readonly m: Tokens }) {
   return (
-    <Sec id="tokens" guide="tokens#personal-token" title="Tokens" count={m.tokens.length} lead={<>A token lets a script or an agent act as you in Vantage. Anyone who holds it can do what it allows, so keep it like a password. The <a href="/api">API page</a> lists every call a script can make.</>}>
+    <Sec id="tokens" guide="tokens#personal-token" title="Tokens" count={m.tokens.length} lead={<>A token lets a script or an agent act as you in Vantage. Anyone who has it can do what it allows, so keep it like a password. The <a href="/api">API page</a> lists every call a script can make.</>}>
       <MakeToken />
       {m.tokens.length ? (
         <div className="st-tbl">
