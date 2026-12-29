@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.62.2](https://github.com/orchard-suite/vantage/compare/v11.62.1...v11.62.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** fit your day to its width ([44513f5](https://github.com/orchard-suite/vantage/commit/44513f56326e757bd83689978512807bfd184c7a))
+
 ## [11.62.1](https://github.com/orchard-suite/vantage/compare/v11.62.0...v11.62.1) (2026-12-29)
 
 ### Bug Fixes
