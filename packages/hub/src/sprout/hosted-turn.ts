@@ -106,7 +106,7 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
     ...(e.outcome === 'failed' ? { why: deadWhy(e.error, limit) } : {}),
   };
   await recordTurn(tx, use);
-<<<<<<< HEAD
+  if (shared && at.works === 'start') await reportBuilder(tx, at);
   return shared ? { ...base, use } : base;
 }
 
@@ -116,10 +116,6 @@ const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 export async function recordLostTurn(tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, turn: string, error: string, shared: boolean): Promise<void> {
   const [t, did, ranOn] = [await tally(tx, at.id, turn), await describeTurn(tx, at.id, turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
   await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: '', outcome: 'failed', tokens: NO_TOKENS, costUsd: 0, tools: t.calls, toolErrors: t.errors, toolNames: t.byName(), outside: t.outside, turn, did, ranOn, why: deadWhy(error, undefined), ...(shared ? {} : { own: true }) });
-=======
-  if (at.works === 'start') await reportBuilder(tx, at);
-  return { ...base, use };
->>>>>>> origin/main
 }
 
 /** What a turn keeps once its end is: its counters, the journal line for a turn that answered its person, and the things it rests on. */

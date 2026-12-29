@@ -1,0 +1,69 @@
+/** What Sprout may spend, for a person, an answer, and the organization, and what happens when a limit is near. */
+import { dayOf, monthKey, monthStart } from '../../day.ts';
+import { hubPolicy, turnCapsOf } from '../../hub-settings.ts';
+import { orgLimits, WARN_AT } from '../../revise/limits.ts';
+import { spentSince } from '../../revise/usage.ts';
+import { row, section, when, type Act, type Block, type Part } from './blocks.ts';
+import { count, countsIn, dollars, FEW, lastDays } from './facts.ts';
+import { API, SETTINGS, toggle, type Page } from './page-kit.ts';
+
+/** Dollars as a person writes a limit: $10, $2.50. */
+const limit = (n: number | null): string => (n === null ? 'No limit' : Number.isInteger(n) ? `$${n.toLocaleString('en-US')}` : `$${n.toFixed(2)}`);
+
+export const limitsPage: Page = async (a) => {
+  const { ctx, p, s } = a;
+  const db = ctx.dbRead;
+  const now = new Date();
+  const month = `${monthKey(now)}-01`;
+  const [limits, spent, policy, week, most, asks] = await Promise.all([
+    orgLimits(db, ctx.config, p.orgId),
+    spentSince(db, p.orgId, undefined, monthStart(now)),
+    hubPolicy({ db, config: ctx.config }, p.orgId),
+    countsIn(db, p.orgId, lastDays(7)),
+    // The most any one person reached, and never whose it was.
+    db.query<{ day: number | null; month: number | null; people: number }>('select max(d.day)::float8 as day, max(d.month)::float8 as month, count(*)::int as people from (select max(usd) as day, sum(usd) as month from sprout_person_days where org_id = $1 and day >= $2::date group by user_id) d', [p.orgId, month]).then((r) => r[0]!),
+    db.query<{ id: string; name: string; at: Date }>("select a.id, coalesce(u.display_name, u.email, u.subject) as name, a.at from sprout_limit_asks a join users u on u.id = a.user_id where a.org_id = $1 and a.state = 'open' order by a.at", [p.orgId]),
+  ]);
+  const caps = turnCapsOf(policy);
+  const day = Number(dayOf(now).slice(8));
+  const length = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const pace = (spent / day) * length;
+  const org = limits.orgMonthlyUsd;
+  const used = org ? (spent / org) * 100 : 0;
+  const cut = week.n('limit', 'steps') + week.n('limit', 'cost');
+  const box = (id: string, label: string, value: number | null, o: { readonly none?: true; readonly step?: number; readonly unit?: string; readonly max?: number } = {}): Act => ({
+    kind: 'value',
+    label,
+    text: o.unit ? `${count(value ?? 0)} ${o.unit}` : limit(value),
+    ...(a.acts ? { form: { method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'number', id, label, min: o.unit ? 1 : 0, step: o.step ?? 1, unit: o.unit ?? 'dollars', ...(o.max ? { max: o.max } : {}), ...(value === null ? {} : { value }), ...(o.none ? { none: true as const } : {}) }], save: 'Save' } } : {}),
+  });
+  const anyone = (n: number | null): string => (most.people >= FEW && n !== null ? `Most anyone used: ${dollars(n)}` : 'Too few people used it to say the most');
+  const orgBox = box('limits.org_monthly_usd', 'The organization, a month', org, { none: true, step: 50 });
+  const month1: Part[] = org
+    ? [{ kind: 'meter', parts: [{ pct: Math.min(100, used), name: 'Spent', fill: used >= WARN_AT * 100 ? 'warn' : 'yours' }], says: `${dollars(spent)} of ${limit(org)}. At this pace you end near ${dollars(pace)}.` }]
+    : [{ kind: 'words', text: `${dollars(spent)}, with no limit set. At this pace you end near ${dollars(pace)}.` }];
+  const blocks: Block[] = [
+    ...when(
+      asks.length,
+      section('asks', 'They ask for more', asks.map((x) => row(x.name, 'Reached a limit, and pressed Ask for more.', ...when<Act>(a.acts, {
+        kind: 'form',
+        label: 'Raise',
+        main: true,
+        form: { says: 'Their own limit, in place of the one everyone has. Left empty, that part stays as it is for everyone.', method: 'PUT', url: `${API}/asks/${x.id}`, base: { give: true }, fields: [{ kind: 'number', id: 'daily', label: 'A day', unit: 'dollars', min: 0, none: true }, { kind: 'number', id: 'monthly', label: 'A month', unit: 'dollars', min: 0, none: true }], save: 'Raise it' },
+      }, { kind: 'call', label: 'Not now', method: 'PUT', url: `${API}/asks/${x.id}`, body: { give: false }, confirm: `Tell ${x.name} no for now?` })))),
+    ),
+    section('month', 'This month', month1),
+    section('person', 'For each person', [row('A day', anyone(most.day), box('limits.daily_usd', 'Each person, a day', limits.dailyUsd, { none: true })), row('A month', anyone(most.month), box('limits.monthly_usd', 'Each person, a month', limits.monthlyUsd, { none: true, step: 5 }))]),
+    section('answer', 'For one answer', [
+      row('A normal answer', cut ? `${count(cut)} ${cut === 1 ? 'was' : 'were'} cut short this week` : 'None was cut short this week', box('turns.turn_usd', 'A normal answer', caps.turn_usd)),
+      row('A big job', 'It gets this when it is still getting somewhere', box('turns.big_job_usd', 'A big job', caps.big_job_usd)),
+    ]),
+    section('org', 'For the organization', [row('A month', 'Only a Platform admin changes this', a.platform ? orgBox : { kind: 'value', label: 'The organization, a month', text: limit(org) })]),
+    section('edge', 'At a limit', [
+      row('Tell the person when it resets', undefined, toggle('Tell the person when it resets', 'at_limit.say_reset', s.atLimit.say_reset, { fixed: !a.acts })),
+      row('Let them ask you for more', 'It lands in the Inbox, in the Admin lane.', toggle('Let them ask you for more', 'at_limit.may_ask', s.atLimit.may_ask, { fixed: !a.acts })),
+      row('Tell admins at 80%', undefined, toggle('Tell admins at 80%', 'tell_admins.budget', s.tellAdmins.budget, { fixed: !a.acts })),
+    ]),
+  ];
+  return { title: 'Limits', says: 'What Sprout may spend, and what happens at the edge.', acts: [], blocks };
+};

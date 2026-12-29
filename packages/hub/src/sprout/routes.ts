@@ -190,8 +190,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const o = owner(c);
     const p = c.get('principal')!;
     const [{ models: list, reach }, place] = await Promise.all([models(c.req.query('fresh') === '1'), placeIfAny(ctx, p, o)]);
-    const picked = await pickModel(ctx, p, { template: place?.template?.name });
-    return c.json({ models: list, default: picked.model, ...(picked.locked ? { locked: true } : {}), reach } satisfies SproutModels);
+    const [picked, { modelsOff }] = await Promise.all([pickModel(ctx, p, { template: place?.template?.name }), sproutSettings(ctx.db, p.orgId)]);
+    return c.json({ models: modelsOff.size ? list.filter((m) => !modelsOff.has(m.value)) : list, default: picked.model, ...(picked.locked ? { locked: true } : {}), reach } satisfies SproutModels);
   });
 
   // Where a new conversation may run: the machines the person named, and, where the hub runs the shared host, each agent template they hold.

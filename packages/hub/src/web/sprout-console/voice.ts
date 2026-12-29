@@ -6,7 +6,7 @@ import { ORG_CARDS, isOrgCard, orgCard, orgSummary } from '../../cards/org.ts';
 import { dayOf } from '../../day.ts';
 import { notFound } from '../../http.ts';
 import { NO_LAYERS, sproutKernel } from '../../sprout/instructions.ts';
-import { ESTATE, estateLayer, layerVersions, type LayerRow } from '../../sprout/layers.ts';
+import { ESTATE, estateLayer, layerVersions, livePersonas, type LayerRow } from '../../sprout/layers.ts';
 import { DEFAULT_PERSONA, personas } from '../../sprout/personas.ts';
 import { dayWords } from '../../sprout/rollout.ts';
 import { personStack } from '../../sprout/stack.ts';
@@ -30,7 +30,7 @@ const says = (s: string): string => (s === DEFAULT_PERSONA ? 'Default' : s.repla
 
 export const voicePage: Page = async ({ ctx, p, s, acts }) => {
   const db = ctx.dbRead;
-  const [layer, versions, all, form, stack, spaces, trials] = await Promise.all([
+  const [layer, versions, all, form, stack, spaces, trials, called] = await Promise.all([
     estateLayer(db, p.orgId),
     layerVersions(db, p.orgId, ESTATE, 20),
     personas(db, p.orgId),
@@ -38,6 +38,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
     personStack(ctx, p),
     db.query<{ id: string; name: string }>('select id, name from workspaces where org_id = $1', [p.orgId]),
     trialsOn(db, p.orgId),
+    livePersonas(db, p.orgId),
   ]);
   const name = new Map(spaces.map((w) => [w.id, w.name]));
   const cards = ORG_CARDS.map((c): Card => {
@@ -73,7 +74,7 @@ export const voicePage: Page = async ({ ctx, p, s, acts }) => {
         section(
           'personas',
           'Personas',
-          all.map((x) => row(says(x.name), x.teams.length ? `For ${x.teams.map((id) => name.get(id) ?? 'a space that is gone').join(', ')}` : 'For everyone', x.active ? pill('In use', 'ok') : pill('Off', 'quiet'))),
+          all.map((x) => row(says(x.name), `${x.teams.length ? `For ${x.teams.map((id) => name.get(id) ?? 'a space that is gone').join(', ')}` : 'For everyone'}${called.get(x.name)?.called ? `. Goes by ${called.get(x.name)!.called}.` : ''}`, x.active ? pill('In use', 'ok') : pill('Off', 'quiet'))),
           { acts: [link(acts ? 'Add' : 'See them', sproutHref('voice/personas'))] },
         ),
         section('asked', 'What people are asked', [row('The Your Sprout form', `${pages} cards, and ${asked === 0 ? 'no questions' : asked === 1 ? '1 question' : `${asked} questions`} you added`, link(acts ? 'Edit' : 'See it', sproutHref('voice/form')))]),
