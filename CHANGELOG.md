@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.38.0](https://github.com/orchard-suite/vantage/compare/v11.37.1...v11.38.0) (2026-12-29)
+
+### Features
+
+* **vantage:** run a nightly job every night ([71f230d](https://github.com/orchard-suite/vantage/commit/71f230d909b52d469fba3d8ec546c3ab007ba89d))
+
 ## [11.37.1](https://github.com/orchard-suite/vantage/compare/v11.37.0...v11.37.1) (2026-12-29)
 
 ### Bug Fixes
