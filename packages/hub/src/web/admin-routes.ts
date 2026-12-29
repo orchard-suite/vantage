@@ -3,7 +3,7 @@
  * room's boxes open (hub-map.ts), read by every system role and acted in
  * as the roles table says (roles.ts, VAN-2034): People and agents and one person,
  * Workspaces (or a search) and one workspace, Organization, Writing,
- * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and drift, Changes, and Hub
+ * Money, Jobs, the Sprout section (sprout-console/routes.ts), Health, Connectors and drift, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { maybe } from '../db/db.ts';
@@ -48,11 +48,9 @@ import { windowOf } from '../load/view.ts';
 import { flameBy } from '../load/flame.ts';
 import { flameOf, loadCopy } from '../load/kept.ts';
 import { adminJobsData } from './jobs-data.ts';
-import { agentsData, agentsPage } from './admin-agents.ts';
-import { toolsData, toolsPage } from './tools.ts';
-import { sproutHref, SPROUT_TABS } from './sprout-paths.ts';
+import { sproutHref } from './sprout-paths.ts';
+import { sproutConsoleRoutes } from './sprout-console/routes.ts';
 import { orgVoiceModel } from './your-sprout-routes.ts';
-import { sproutForm } from '../cards/form.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
@@ -72,11 +70,7 @@ import { governanceModel } from './governance-page.ts';
 import { sendPage } from './app-page.ts';
 import type { View } from './views.ts';
 import { favoritesSetting } from '../favorites/repo.ts';
-import { adminSproutModel } from './admin-sprout.ts';
-import { sproutAdminData } from './admin-sprout-data.ts';
-import { sproutThing } from '../sprout/text.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
-import { ESTATE, layerVersions } from '../sprout/layers.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
 import { emptyChanges } from '../widgets/empty-settings.ts';
 import { followsDeployment, hubPolicy } from '../hub-settings.ts';
@@ -287,22 +281,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'jobs', 'Jobs', { kind: 'admin-jobs', ...adminJobsPage(await adminJobsData(ctx, p), tab, into) });
   });
 
-  app.get('/sprout', async (c) => {
-    const p = reads(c, 'sprout');
-    const month = monthKey(parseMonth(c.req.query('month') ?? '') ?? monthStart());
-    const [data, settings, versions] = await Promise.all([sproutAdminData(ctx, p, month), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, ESTATE, 20)]);
-    // The estate's layer is edited as its live text alone; its history and going back are the page's own controls.
-    const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
-    const tab = SPROUT_TABS.find((t) => t === c.req.query('tab')) ?? (c.req.query('month') ? 'use' : 'overview');
-    const pages = tab === 'tools' ? { toolsPage: toolsPage(await toolsData(ctx, p)) } : tab === 'agents' ? { agentsPage: agentsPage(await agentsData(ctx, p)) } : {};
-    const cards = tab === 'form' ? { cards: { form: await sproutForm(ctx.dbRead, p.orgId), org: (await maybe<{ name: string }>(ctx.dbRead, 'select name from orgs where id = $1', [p.orgId]))?.name ?? 'your organization' } } : {};
-    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, pages), ...cards });
-  });
+  app.route('/sprout', sproutConsoleRoutes(ctx));
 
-  // Sprout's tools are a tab of the Sprout room now (VAN-5048 point 4).
+  // Sprout's tools are a page of the Sprout section now (VAN-5048 point 4).
   app.get('/tools', (c) => {
     reads(c, 'sprout');
-    return c.redirect(sproutHref('tools'), 301);
+    return c.redirect(sproutHref('apps/all'), 301);
   });
 
   app.get('/w/:workspace', async (c) => {

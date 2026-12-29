@@ -24,6 +24,7 @@ async function model(ctx: AppContext, p: Principal): Promise<HubMapModel> {
 
 export function hubText(m: HubMapModel): string {
   const L: string[] = ['# Control room', '', `As of ${m.at} (UTC). ${m.headline.map((s) => s.text).join('')}`, ''];
+  L.push('## Sprout', '', m.sprout.on ? `${m.sprout.stats.map((s) => `- ${s.label}: ${s.value}`).join('\n')}${m.sprout.trouble ? `\n- ${m.sprout.trouble}` : ''}\n\nAll of it is at admin/sprout.` : 'It is off here.', '');
   for (const col of COLUMNS) {
     L.push(`## ${COLUMN_WORD[col]}`, '');
     for (const b of m.boxes.filter((x) => x.col === col)) {
@@ -48,6 +49,7 @@ export async function hubOutline(ctx: AppContext, p: Principal): Promise<string[
   const n = (title: string, x: number | string) => `${HUB_ADDRESS}#${slug(title)}  ${x}`;
   return [
     `${HUB_ADDRESS}  the Control room: the hub as a map of what comes in, what it does, what goes out, and who runs it; vantage_read ${HUB_ADDRESS}#<section>`,
+    n('Sprout', m.sprout.on ? `${m.sprout.trouble ?? 'no problem open'}; its own pages are at admin/sprout` : 'off'),
     ...COLUMNS.map((c) => n(COLUMN_WORD[c], m.boxes.filter((b) => b.col === c).map((b) => `${b.title} ${b.n}${b.tone === 'bad' || b.tone === 'warn' ? ` (${b.tone})` : ''}`).join(', '))),
     n('Traffic', m.wires.length),
     n('Needs an admin', m.needs.length),

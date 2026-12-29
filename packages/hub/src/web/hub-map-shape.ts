@@ -7,7 +7,7 @@ import type { Undo } from './changes-shape.ts';
 import type { AdminPage } from './settings-model.ts';
 import type { SystemRole } from '../auth/principal.ts';
 
-export const BOX_IDS = ['connectors', 'agents', 'people', 'tokens', 'workers', 'door', 'index', 'database', 'files', 'jobs', 'notices', 'publications', 'sprout', 'organization', 'workspaces', 'records', 'budgets'] as const;
+export const BOX_IDS = ['connectors', 'agents', 'people', 'tokens', 'workers', 'door', 'index', 'database', 'files', 'jobs', 'notices', 'publications', 'organization', 'workspaces', 'records', 'budgets'] as const;
 export type BoxId = (typeof BOX_IDS)[number];
 
 export const COLUMNS = ['in', 'hub', 'out', 'band'] as const;
@@ -92,9 +92,21 @@ export interface Change {
 /** A headline's part: plain words, or a number that links to its box. */
 export type Said = { readonly text: string } | { readonly text: string; readonly box: BoxId; readonly tone: 'bad' | 'warn' };
 
+/** Sprout's own place above the map: the section it opens, four numbers, and its worst trouble. */
+export interface SproutBand {
+  readonly href: string;
+  readonly on: boolean;
+  readonly stats: readonly { readonly label: string; readonly value: string }[];
+  /** How many apps have a problem open. */
+  readonly troubled: number;
+  /** The worst problem, in words. */
+  readonly trouble?: string;
+}
+
 export interface HubMapModel {
   readonly at: string;
   readonly headline: readonly Said[];
+  readonly sprout: SproutBand;
   readonly boxes: readonly MapBox[];
   readonly wires: readonly Wire[];
   readonly needs: readonly Need[];

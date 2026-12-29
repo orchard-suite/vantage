@@ -91,7 +91,7 @@ function fakeFacts(): Parameters<typeof hubMapModel>[0] {
     tokens: { total: 1, forever: 0, idle: 0 },
     jobs: { installs: 0, failed: 0 },
     notices: 0,
-    sprout: { on: false, people: 0 },
+    sprout: { band: { href: '/admin/sprout', on: false, stats: [], troubled: 0 }, needs: [] },
     scopes: {},
     workspaces: { total: 1, loose: 0 },
     registries: 0,

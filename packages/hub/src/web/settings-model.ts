@@ -5,12 +5,14 @@
  * carries it in its model, and the app draws the page's body beside it, so
  * the nav is the same on each. Where the hub runs Sprout, Your Sprout comes
  * first, with its own pages under it (VAN-5096). An admin page carries Admin's nav in its
- * place (VAN-5075 point 6): the Control room first, then every room in its
- * group. On a phone the nav gives way to the page; /settings lists it
- * instead.
+ * place (VAN-5075 point 6): the Control room first, then Sprout with its own
+ * pages, then every room in its group. On a phone the preferences nav gives
+ * way to the page, and /settings lists it instead; Admin's becomes one list
+ * to pick a page from.
  */
 import type { IconName } from './icons.ts';
 import type { Room } from '../roles.ts';
+import type { SproutPage } from './sprout-paths.ts';
 
 export type AccountPage = 'menu' | 'sprout' | 'preferences' | 'notifications' | 'tokens' | 'agents' | 'jobs';
 /** An admin room is a row of the roles table (VAN-2034). */
@@ -47,10 +49,10 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
 ];
 
-/** Admin's rooms in the groups its nav and the reader's menu draw them in (VAN-5075 point 6). */
+/** Admin's rooms in the groups its nav and the reader's menu draw them in (VAN-5075 point 6), under Sprout, which stands right under the Control room with its own pages (VAN-5048). */
 export const ADMIN_GROUPS: readonly (readonly [string, readonly AdminPage[]])[] = [
   ['People and access', ['people', 'organization', 'keys', 'workspaces']],
-  ['Running', ['health', 'friction', 'jobs', 'connectors', 'sprout']],
+  ['Running', ['health', 'friction', 'jobs', 'connectors']],
   ['Rules and money', ['records', 'money', 'data', 'changes', 'hub']],
 ];
 
@@ -97,6 +99,8 @@ export interface SettingsNavModel {
   readonly wide: boolean;
   /** An admin room the reader only reads (VAN-2034): what the page says of it. Its acts are off. */
   readonly reads?: string;
+  /** On an admin page: the Sprout section's page on screen, and how many of its problems are open. */
+  readonly sprout?: { readonly on?: SproutPage | 'home'; readonly failures: number };
 }
 
 /** Whether two places in the nav are the same. */
