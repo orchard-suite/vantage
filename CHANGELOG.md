@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.70.1](https://github.com/orchard-suite/vantage/compare/v11.70.0...v11.70.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** wake a chief of staff once per start ([b98907c](https://github.com/orchard-suite/vantage/commit/b98907c5428a8ea5762d1d320b319bb1baf47902))
+
 ## [11.70.0](https://github.com/orchard-suite/vantage/compare/v11.69.0...v11.70.0) (2026-12-29)
 
 ### Features
