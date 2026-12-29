@@ -113,6 +113,8 @@ export interface WorkSum {
   readonly rest: number;
   readonly waiting: number;
   readonly snags: number;
+  /** In a plan, and nobody is building it now: apart from `building`, so the two never count one item twice. */
+  readonly planned: number;
   /** How many of it each plan holds, by the plan's key. */
   readonly plans: Readonly<Record<string, number>>;
 }
