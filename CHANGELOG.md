@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.72.0](https://github.com/orchard-suite/vantage/compare/v11.71.0...v11.72.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show sprout's cost as money in orrery ([926ce44](https://github.com/orchard-suite/vantage/commit/926ce440ccf5b403eb813113590698f093966c8c))
+
 ## [11.71.0](https://github.com/orchard-suite/vantage/compare/v11.70.1...v11.71.0) (2026-12-29)
 
 ### Features
