@@ -8,7 +8,6 @@
  * the card.
  */
 export const INBOX_CSS = `
-.main:has(>.wrap>.inbox){height:100vh;height:100dvh}
 .wrap:has(>.inbox){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .inbox{display:flex;flex-direction:column;height:100%;min-height:0}
 .inbox>.phead{flex:none;padding:16px clamp(16px,3vw,28px) 14px}
@@ -58,10 +57,9 @@ export const INBOX_CSS = `
 .inbox[data-view=focus] .ib-list,.inbox[data-view=list] .ib-list{padding-left:max(18px,calc((100% - 780px) / 2));padding-right:max(18px,calc((100% - 780px) / 2))}
 .inbox[data-view=focus] .ib-list{border-top:1px solid var(--line)}
 @container main (max-width:899px){
-.main:has(>.wrap>.inbox){height:auto}
 .wrap:has(>.inbox){flex:none}
 .inbox{height:auto}
-.ib-split,.inbox[data-view] .ib-split{display:flex;flex-direction:column;overflow:visible}
+.ib-split,.inbox[data-view] .ib-split{flex:none;display:flex;flex-direction:column;overflow:visible}
 .ib-tabs,.inbox[data-view] .ib-tabs{--side:16px;--fade:16px;order:1;flex:none;min-width:0;border-right:0;padding-top:10px}
 .ib-pane,.inbox[data-view] .ib-pane{order:2;display:block;overflow:visible;padding:18px 16px 24px}
 .ib-list,.inbox[data-view] .ib-list{order:3;overflow:visible;border-right:0;border-top:1px solid var(--line);padding:0}

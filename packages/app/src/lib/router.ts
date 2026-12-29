@@ -7,6 +7,7 @@
  * opens the page in full, on the newer release's code.
  */
 import { useSyncExternalStore } from 'react';
+import { anchored } from './anchor.ts';
 import { releaseReady } from './release.ts';
 
 const listeners = new Set<() => void>();
@@ -116,7 +117,11 @@ export function takeLinks(root: Document = document): () => void {
     const url = new URL(a.href, location.href);
     if (!isPage(url)) return;
     // A link to a part of this same page moves the hash only.
-    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) {
+      // The hash is there already, so nothing changes to follow: the reader asks for that part again.
+      if (url.hash === location.hash) anchored(url.hash)?.scrollIntoView();
+      return;
+    }
     e.preventDefault();
     navigate(url.href);
   };

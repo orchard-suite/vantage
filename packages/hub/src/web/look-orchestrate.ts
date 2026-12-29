@@ -221,6 +221,12 @@ export const ORCHESTRATE_CSS = `
 .oz .row .el{overflow:hidden;text-overflow:clip}
 .oz-body.t-work,.oz-two{grid-template-columns:220px minmax(0,1fr)}
 }
+/* Between a phone and a wide page the bar stays one line: its gaps close, then its title gives way, so New plan is never cut off. */
+@container main (min-width:701px) and (max-width:860px){
+.oz .top{gap:6px;padding:0 14px}
+.oz .top h1{min-width:0;overflow-x:clip}
+.oz .top>:not(h1){flex-shrink:0}
+}
 @container main (max-width:560px){.oz .cz{display:grid;gap:2px}}
 @container main (max-width:700px){
 .oz{--gap:16px}

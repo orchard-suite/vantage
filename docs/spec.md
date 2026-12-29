@@ -1000,6 +1000,9 @@ export interface IndexTarget {
   admin's or reader's wider reach opens a place a read names (a space, a
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
+- The window never scrolls (VAN-5017). The shell is the window's size, and a
+  page scrolls inside it, so the rail, the Spaces panel, and the dock stay
+  whole at any depth of the page.
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044, VAN-5075):
   a narrow rail in three parts above the person's face. The top keeps
   Today and Inbox pinned, and Orchestrate (`/orchestrate`, VAN-3180),
