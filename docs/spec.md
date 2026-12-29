@@ -6978,6 +6978,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and the facets beside its bar, and a person
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
+  While an item waits on a run or on a record's ruling, the hub never
+  finishes it, whatever landed or was released (VAN-3128): a closing
+  commit is linked as proof and meets no line. A wait that ended well
+  works the item out again from its proof.
 - **One work list** (VAN-5073). A space's Work tab is one
   list of all its work, every kind but the agents' watchlist,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a

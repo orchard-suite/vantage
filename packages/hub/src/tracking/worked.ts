@@ -20,7 +20,9 @@
  * proven, unless a part or an item named as proof is only approved or
  * attested, or a ticket another tracker closed is, and then the weakest of
  * them. An item a person made done in a state proof moves on from is
- * moved on when its proof is done, so its grade rises. Every worked move is an event
+ * moved on when its proof is done, so its grade rises. An open item that
+ * still waits on a run or on a record's ruling is never finished by proof:
+ * code that landed is not the change its approval lets through. Every worked move is an event
  * like any other, made by the hub in the same transaction as the change
  * that caused it, and once that commits the people the item names are
  * told, as they are of any move (VAN-6001).
@@ -48,7 +50,7 @@ import { sendBack } from './failure.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
-import { stepPartSql } from './sql-rules.ts';
+import { stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
 import { askDropped } from './request-work.ts';
 
@@ -290,20 +292,21 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     if (tracked && !worked) continue;
     const proof = await readProof(tx, s, rootOf(def) === 'request');
     const before: ItemState = s;
+    const waits = s.class !== 'done' && (await waitsOnYes(tx, s));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
       const met = await linesMet(tx, s);
-      const finish = metFinish(def, s, proof, met, check);
+      const finish = waits ? undefined : metFinish(def, s, proof, met, check);
       if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
       // Where proof checks built work, it passes the check too (VAN-3135).
       // On every kind that draws the check, the root's review too (VAN-3152).
-      const pass = await proofPass(tx, orgId, def, s, proof);
+      const pass = waits ? undefined : await proofPass(tx, orgId, def, s, proof);
       if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), (await linesMet(tx, s)) ? PASSED : PASSED_UNLINED);
       // Past its check with nothing to ship, it is done: no commit names it and no open part or proof box waits (VAN-3153).
-      for (const to of worked && !tracked ? nothingToShip(def, s, proof) : []) {
+      for (const to of worked && !tracked && !waits ? nothingToShip(def, s, proof) : []) {
         const was = s;
         const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: NOTHING_TO_SHIP, ...(classOf(def, to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${to}: ${NOTHING_TO_SHIP}`, named: await namer() });
@@ -320,7 +323,9 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
         told.push({ before: was, after: s, data, actor: HUB });
         break;
       }
-      const steps = worked ? await stepsFor(tx, orgId, def, s, proof, held, met && !tracked) : stopSteps(def, s, held, proof);
+      const due = worked ? await stepsFor(tx, orgId, def, s, proof, held, met && !tracked) : stopSteps(def, s, held, proof);
+      const end = waits ? due.findIndex((x) => classOf(def, x.to) === 'done') : -1;
+      const steps = end < 0 ? due : due.slice(0, end);
       if (!steps.length) {
         const regrade = s === before ? gradeNow(def, s, proof) : undefined;
         if (regrade) {
@@ -367,6 +372,12 @@ async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: st
   const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${why.note}`, named });
   told.push({ before: s, after, data, actor: HUB });
   return after;
+}
+
+/** Whether an item still waits on a yes it named: a run not ended, or a record not ruled. */
+export async function waitsOnYes(tx: Db, s: Pick<ItemState, 'id' | 'links'>): Promise<boolean> {
+  if (!s.links.some((l) => l.rel === 'waits-on')) return false;
+  return !!(await maybe(tx, `select 1 as x from item_links l where l.item_id = $1 and ${YES_OPEN} limit 1`, [s.id]));
 }
 
 /** Whether every line of an item's Done when is met; false for an item with none. */
