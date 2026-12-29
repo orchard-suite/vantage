@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.67.0](https://github.com/orchard-suite/vantage/compare/v11.66.0...v11.67.0) (2026-12-29)
+
+### Features
+
+* **vantage:** add builder limits for each space ([b616cfd](https://github.com/orchard-suite/vantage/commit/b616cfd586c50039fea61052d5f4c07774ec45b3))
+
 ## [11.66.0](https://github.com/orchard-suite/vantage/compare/v11.65.0...v11.66.0) (2026-12-29)
 
 ### Features
