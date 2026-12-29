@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.50.0](https://github.com/orchard-suite/vantage/compare/v11.49.3...v11.50.0) (2026-12-29)
+
+### Features
+
+* **vantage:** open the guide from your menu ([e1e8eed](https://github.com/orchard-suite/vantage/commit/e1e8eed645610d68837f7ae150c34f4720bf5ab7))
+
+### Bug Fixes
+
+* **vantage:** say who can use a token in plain words ([361ac36](https://github.com/orchard-suite/vantage/commit/361ac3681282ba12d1a5bd88b32ca2d52b4b033f))
+
 ## [11.49.3](https://github.com/orchard-suite/vantage/compare/v11.49.2...v11.49.3) (2026-12-29)
 
 ### Bug Fixes
