@@ -118,6 +118,28 @@ describe('what others see', () => {
     expect(await held(t, ids.ada)).toContain('first-draft');
     expect(await held(t, ids.ada)).not.toContain('goldsmith');
   });
+
+  test('two workers open the badges twice, or open them while one still reads a person', async () => {
+    const t = await shop();
+    const { ada, ids } = t.made;
+    const db = t.ctx.db;
+    const state = async () => (await db.query<{ state: string }>('select state from badge_orgs'))[0]!.state;
+    await db.query("update badge_orgs set state = 'practice', opened_at = null");
+    await send(t, 'PUT', '/admin/badges', ada, { state: 'on' });
+    // Another worker holds Bob.
+    await db.query("update badge_people set taken_at = now(), wanted_at = null where user_id = $1", [ids.bob]);
+    expect(await badgePass(t.ctx, log)).toBe(true);
+    expect(await state()).toBe('opening');
+    // That worker died: Bob is read whole by the next, and two at once open them once.
+    await db.query("update badge_people set taken_at = now() - interval '1 hour' where user_id = $1", [ids.bob]);
+    while ((await Promise.all([badgePass(t.ctx, log), badgePass(t.ctx, log)])).some(Boolean));
+    expect(await state()).toBe('on');
+    expect((await db.query('select 1 from badge_people where taken_at is not null or full_at is null')).length).toBe(0);
+    // An account that is off never counts as waiting.
+    await db.query("update users set disabled_at = now() where id = $1", [ids.bob]);
+    await want(db, [{ user: ids.bob, groups: [] }]);
+    expect((await send(t, 'GET', '/admin/badges', ada, undefined)).body['badges']).toMatchObject({ state: 'on', waiting: 0 });
+  });
 });
 
 describe('what is never lost', () => {

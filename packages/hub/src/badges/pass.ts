@@ -28,6 +28,8 @@ const PEOPLE = 20;
 const WHOLE = "interval '24 hours'";
 /** A write may commit this long after the moment its audit row names. */
 const LATE = "interval '60 seconds'";
+/** A worker that took someone and said nothing for this long is gone: the next one takes them. */
+const GONE = "interval '10 minutes'";
 
 type State = 'off' | 'practice' | 'opening' | 'on';
 
@@ -49,35 +51,48 @@ async function hear(db: Db, orgId: string): Promise<void> {
   });
 }
 
-/** Takes the people who wait, so no other worker does them too. */
+/** Takes the people who wait, so no other worker does them too. One whose worker died is read whole, since what it had read is not known. */
 const take = (db: Db, orgId: string): Promise<Waiting[]> =>
   db.transaction(async (tx) => {
     const rows = await tx.query<Waiting>(
-      `select b.user_id, b.org_id, b.groups, b.full_at from badge_people b join users u on u.id = b.user_id
-        where b.org_id = $1 and u.disabled_at is null and (b.wanted_at is not null or (b.arrived_at is not null and b.full_at < now() - ${WHOLE}))
+      `select b.user_id, b.org_id, b.groups, case when b.taken_at is null then b.full_at end as full_at from badge_people b join users u on u.id = b.user_id
+        where b.org_id = $1 and u.disabled_at is null and (b.taken_at is null or b.taken_at < now() - ${GONE})
+          and (b.wanted_at is not null or b.taken_at is not null or (b.arrived_at is not null and b.full_at < now() - ${WHOLE}))
         order by b.wanted_at nulls last limit ${PEOPLE} for update of b skip locked`,
       [orgId],
     );
-    // One taken here is not taken again by the day's own reading while it is worked out.
-    if (rows.length) await tx.query("update badge_people set wanted_at = null, groups = '{}', full_at = case when full_at < now() - interval '1 hour' then null else full_at end where user_id = any($1::text[])", [rows.map((r) => r.user_id)]);
+    if (rows.length) await tx.query("update badge_people set wanted_at = null, groups = '{}', taken_at = now() where user_id = any($1::text[])", [rows.map((r) => r.user_id)]);
     return rows;
   });
 
 /** Tells a person's open pages that their badges moved. */
 const tell = (db: Db, userId: string): Promise<void> => db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"badges":true}');
 
-/** Gives everyone here everything they earned, from the start: what practice gave is thrown away first, and the first here is named once all are in. */
-async function open(db: Db, orgId: string, log: Logger): Promise<void> {
-  const people = await db.query<{ id: string }>(`select b.user_id as id from badge_people b join users u on u.id = b.user_id where b.org_id = $1 and ${HERE}`, [orgId]);
-  await db.query('delete from badge_awards where org_id = $1', [orgId]);
-  await db.query('delete from badge_news where org_id = $1', [orgId]);
-  await db.query('delete from badge_holders where org_id = $1', [orgId]);
-  let given = 0;
-  for (const p of people) given += (await judge(db, orgId, p.id)).length;
-  await settle(db, orgId, true);
-  await db.query("update badge_orgs set state = 'on', opened_at = now() where org_id = $1 and state = 'opening'", [orgId]);
-  for (const p of people) await tell(db, p.id);
-  log.info('badges.opened', { orgId, people: people.length, given });
+/**
+ * Gives everyone here everything they earned, from the start: what practice
+ * gave is thrown away first, and the first here is named once all are in.
+ * One worker does it, once, and whole or not at all; answers false while
+ * another still reads someone's past, or opens it.
+ */
+async function open(db: Db, orgId: string, log: Logger): Promise<boolean> {
+  const done = await db.transaction(async (tx) => {
+    const mine = await tx.query("select 1 from badge_orgs where org_id = $1 and state = 'opening' for update skip locked", [orgId]);
+    if (!mine.length) return undefined;
+    // Nobody is judged against half the hub.
+    const unread = await tx.query('select 1 from badge_people b join users u on u.id = b.user_id where b.org_id = $1 and u.disabled_at is null and (b.taken_at is not null or (b.wanted_at is not null and b.full_at is null)) limit 1', [orgId]);
+    if (unread.length) return undefined;
+    const people = await tx.query<{ id: string }>(`select b.user_id as id from badge_people b join users u on u.id = b.user_id where b.org_id = $1 and ${HERE}`, [orgId]);
+    for (const table of ['badge_awards', 'badge_news', 'badge_holders']) await tx.query(`delete from ${table} where org_id = $1`, [orgId]);
+    let given = 0;
+    for (const p of people) given += (await judge(tx, orgId, p.id)).length;
+    await settle(tx, orgId, true);
+    await tx.query("update badge_orgs set state = 'on', opened_at = now() where org_id = $1", [orgId]);
+    return { people, given };
+  });
+  if (!done) return false;
+  for (const p of done.people) await tell(db, p.id);
+  log.info('badges.opened', { orgId, people: done.people.length, given: done.given });
+  return true;
 }
 
 /** Whether this process wrote the release's list down. */
@@ -110,10 +125,9 @@ export async function badgePass(ctx: AppContext, log: Logger): Promise<boolean> 
         log.warn('badges.person.failed', { userId: w.user_id, error: err as Error });
         await want(db, [{ user: w.user_id, groups: w.groups }]);
       }
+      await db.query('update badge_people set taken_at = null where user_id = $1', [w.user_id]);
     }
-    if (waiting.length === PEOPLE) more = true;
-    // Nobody is judged against half the hub: the past is read whole before it opens.
-    else if (state === 'opening') await open(db, orgId, log);
+    if (waiting.length === PEOPLE || (state === 'opening' && !(await open(db, orgId, log)))) more = true;
     if (state !== 'opening' && (waiting.length || earned.size)) {
       const news = await settle(db, orgId, state !== 'on');
       if (state === 'on') for (const id of new Set([...earned, ...news])) await tell(db, id);

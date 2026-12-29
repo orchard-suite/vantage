@@ -34,7 +34,7 @@ export async function adminBadges(db: Db, orgId: string): Promise<AdminBadges> {
   const [org, rows, waiting] = await Promise.all([
     maybe<{ state: BadgeState; opened_at: Date | null; people: number }>(db, 'select state, opened_at, people from badge_orgs where org_id = $1', [orgId]),
     db.query<{ badge: string; level: number; holders: number }>('select badge, level, holders from badge_holders where org_id = $1 and round = 0', [orgId]),
-    maybe<{ n: number }>(db, 'select count(*)::int as n from badge_people where org_id = $1 and wanted_at is not null', [orgId]),
+    maybe<{ n: number }>(db, 'select count(*)::int as n from badge_people b join users u on u.id = b.user_id where b.org_id = $1 and b.wanted_at is not null and u.disabled_at is null', [orgId]),
   ]);
   const held = new Map(rows.map((r) => [`${r.badge} ${r.level}`, r.holders]));
   const of = (id: string, levels: number): number[] => Array.from({ length: levels }, (_, i) => held.get(`${id} ${i + 1}`) ?? 0);
