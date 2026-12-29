@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.62.1](https://github.com/orchard-suite/vantage/compare/v11.62.0...v11.62.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** clear a restarted builder's limit ([31f030d](https://github.com/orchard-suite/vantage/commit/31f030da29ee46f9211feef0dde14b78c03681e3))
+
 ## [11.62.0](https://github.com/orchard-suite/vantage/compare/v11.61.5...v11.62.0) (2026-12-29)
 
 ### Features
