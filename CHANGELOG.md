@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.47.0](https://github.com/orchard-suite/vantage/compare/v11.46.0...v11.47.0) (2026-12-29)
+
+### Features
+
+* **vantage:** group sprout chats by space and turn ([8d442a7](https://github.com/orchard-suite/vantage/commit/8d442a79a9ac8cb18f5b253df7138347ee08d5dd))
+
 ## [11.46.0](https://github.com/orchard-suite/vantage/compare/v11.45.0...v11.46.0) (2026-12-29)
 
 ### Features
