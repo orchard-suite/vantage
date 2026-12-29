@@ -147,7 +147,8 @@ export function End({ r, go, open }: { readonly r: WorkRow; readonly go: ReturnT
       return (
         <span className="ls-after">
           after {on ? <a href={on.href} title={on.title}>{first}</a> : first}
-          {rest.length ? <span title={rest.join(', ')}> and {rest.length} more</span> : null}
+          {rest.length ? ' ' : null}
+          {rest.length ? <span title={rest.join(', ')}>and {rest.length} more</span> : null}
         </span>
       );
     }
