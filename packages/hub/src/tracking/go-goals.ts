@@ -111,14 +111,14 @@ const questionsOf = (a: string): string => `(select coalesce(jsonb_agg(jsonb_bui
 /**
  * SQL: a person stopped the builder of the item aliased `i` in the app it
  * runs in, and has neither spoken there nor started the item since. The end
- * of its last turn says so. It is theirs to start again, as after a Stop on
- * the item's page, however its session closed. One cut at what its person let
- * it spend was stopped by the hub: they are asked.
+ * of its last turn says so, with no limit named: one a limit cut goes on.
+ * It is theirs to start again, as after a Stop on the item's page, however
+ * its session closed.
  */
 const HALTED = `exists (select 1 from sprout_conversations c
    where c.org_id = i.org_id and c.item_id = i.id and c.works = 'start' and c.settled_at is null and c.state = 'done' and c.ended_at > (i.go ->> 'at')::timestamptz
      and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))
-     and (select case when e.body ->> 'limit' = 'budget' then 'spent' else e.body ->> 'outcome' end from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'turn.ended' order by e.seq desc limit 1) = 'stopped')`;
+     and (select case when e.body ->> 'limit' is null then e.body ->> 'outcome' end from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'turn.ended' order by e.seq desc limit 1) = 'stopped')`;
 
 /**
  * The items asked after, in a plan's order, then the newest go first, each with

@@ -16,6 +16,9 @@ import { commandsUnsent } from './hosted-line.ts';
 import { resumeDue } from './resume.ts';
 import { SHARED_HOST, sharedLine } from './hosts.ts';
 import { until } from './testing.ts';
+import { monthStart } from '../day.ts';
+import { allowance } from '../revise/limits.ts';
+import { liveSpent, putBudget } from '../tracking/budget.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
 afterEach(async () => {
@@ -239,6 +242,39 @@ describe('a conversation on the shared host', () => {
     expect(e.find((x) => x.kind === 'turn.ended')).toMatchObject({ limit: 'allowance' });
     await s.h.say(BEN, c.id, 'And the float.');
     expect((await s.next(c.id, 'send')).command.limits?.more?.usd).toBeCloseTo(7.99, 5);
+  });
+
+  test("a builder in the sandbox spends what agents may, never its person's allowance for chats, and the house's limit counts and stops it", async () => {
+    const s = await sandbox();
+    const { ctx } = s.h.t;
+    const db = ctx.db;
+    const caps = await hubPolicy({ db, config: ctx.config }, s.h.orgId);
+    const ben = (await db.query<{ id: string }>("select id from users where email = 'ben@example.com'"))[0]!.id;
+    // A day of chats left ben two cents.
+    await db.query('insert into ai_user_limits (org_id, user_id, daily_usd, blocked, updated_by) values ($1, $2, 0.02, false, $2)', [s.h.orgId, ben]);
+    const c = await s.chat(BEN);
+    await db.query("update sprout_conversation_rows set works = 'start' where id = $1", [c.id]);
+    const mayStill = async () => ((await (await s.runtime(`/sprout/shared/${c.id}`)).json()) as { budget_usd: number }).budget_usd;
+    expect(await mayStill()).toBe(1_000_000);
+    await s.h.say(BEN, c.id, 'Build the till.');
+    const first = await s.take(c.id, 'start');
+    expect(first.command.limits!.usd).toBe(caps.SPROUT_TURN_USD);
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn: first.command.turn!, message: 'Build the till.', model: 'claude-test' }), s.ended(c.id, 2, first.command.turn!, { costUsd: 3 }));
+    await s.h.when(c.id, (x) => s.h.ended(x).length === 1);
+    expect((await allowance(db, ctx.config, s.h.orgId, ben)).today).toBe(0);
+    expect(await liveSpent(db, s.h.orgId, { house: true }, monthStart(new Date()))).toEqual({ usd: 3, runs: 1 });
+
+    // The house's limit leaves it 2 dollars, less than a turn may cost: that is the limit that cuts it, and nothing goes past it.
+    await putBudget(db, s.h.orgId, { subject: { house: true }, measure: 'money', amount: 5, currency: 'USD', span: 'month', setBy: ben });
+    expect(await mayStill()).toBe(2);
+    await s.h.say(BEN, c.id, 'And the float.');
+    const second = await s.take(c.id);
+    expect(second.command.limits!.usd).toBe(2);
+    await s.up(s.event(c.id, 3, { kind: 'turn.started', turn: second.command.turn!, message: 'And the float.', model: 'claude-test' }), s.ended(c.id, 4, second.command.turn!, { outcome: 'stopped', limit: 'cost', costUsd: 2, resumable: true }));
+    const e = await s.h.when(c.id, (x) => s.h.ended(x).length === 2);
+    expect(s.h.ended(e).at(-1)).toMatchObject({ limit: 'allowance', resetsAt: expect.any(String) });
+    expect(await liveSpent(db, s.h.orgId, { house: true }, monthStart(new Date()))).toEqual({ usd: 5, runs: 1 });
+    expect((await s.h.say(BEN, c.id, 'Go on.')).status).toBe(429);
   });
 
   test("a secret Sprout asks for in the sandbox goes from the person's card to the sealed store, and the host hears only that it was saved", async () => {

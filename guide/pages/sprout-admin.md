@@ -24,7 +24,7 @@ Then open Sprout yourself and try it, before you tell anyone.
 
 A person who gets to the limit sees **Spending limit reached**, with the time it starts again. They can let Sprout go on by itself then. Nothing they made is lost.
 
-Agents that build things have a limit of their own. It is in **Admin**, then **Money**.
+Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![The limits on the Money page](pictures/money-limits.webp)
 

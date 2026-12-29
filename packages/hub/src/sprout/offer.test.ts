@@ -105,9 +105,11 @@ describe('a card that offers work', () => {
     const [item] = await s.items();
     await goPass(s.ctx, s.h.orgId);
     expect(await s.run(item!.id)).toBeUndefined();
-    await s.db.query('delete from ai_user_limits where user_id = $1', [s.p.userId]);
+    // Chats that used up their day hold no run: agents spend from a limit of their own.
+    await s.db.query('update ai_user_limits set blocked = false, daily_usd = 1 where user_id = $1', [s.p.userId]);
+    await s.db.query("insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cost_usd) values ('trn_spent', $1, $2, $3, 'claude-test', 'done', 1, 1, 2)", [s.h.orgId, s.p.userId, s.c.id]);
     // The card reads what holds it now, not what held it when it was raised.
-    expect((await s.h.call(BEN, `${SPROUT_API}/${s.c.id}/offer`)).body['waits'] ?? '').not.toContain('turned Sprout off');
+    expect((await s.h.call(BEN, `${SPROUT_API}/${s.c.id}/offer`)).body['waits']).toBeUndefined();
     await goPass(s.ctx, s.h.orgId);
     expect((await s.run(item!.id)).template).toBe(DECK);
   });

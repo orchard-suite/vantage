@@ -8,15 +8,16 @@
  *   the estate's. A walk-in counts, and is never held by it.
  * - Spend: the house's cap, or the limit of the person who started it, for all their
  *   agents (VAN-3054), read live from each run's own spend reports. A start
- *   on the shared host is held too while its person's model allowance is
- *   used up: a turn there would only be refused.
+ *   on the shared host is held too while an admin has the model turned off
+ *   for its person: a turn there would only be refused. Their allowance for
+ *   chats holds no builder (sprout/purse.ts).
  *
  * Past either, the check starts nothing and the item's go is held, with
  * the line this answers; it starts by itself once the fuse lets go.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
-import { allowance, refusal } from '../revise/limits.ts';
+import { purseOf } from '../sprout/purse.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
 import { AT_WORK, GO_OPEN, MACHINE, seatOf, type GoGiven } from './go.ts';
@@ -101,7 +102,7 @@ export async function fusesFor(ctx: AppContext, orgId: string, person: string | 
     const line = spendLine(hit.whose, hit.standing);
     return { hold: () => ({ limit: 'spend', line }) };
   }
-  const spent = person ? refusal(await allowance(ctx.db, ctx.config, orgId, person)) : undefined;
+  const spent = person ? (await purseOf(ctx, ctx.db, { org_id: orgId, user_id: person, works: 'start' })).refusal : undefined;
   // A machine of the person's own spends their own sign-in, so only a start on a template is held.
   const past = (go: Pick<GoGiven, 'seat'> | undefined): Hold | undefined => (spent && go && seatOf(go) !== MACHINE ? { limit: 'spend', line: `Paused: ${spent.message}. It starts when that lifts` } : undefined);
   const steering = await steeringOf(ctx.db, orgId);

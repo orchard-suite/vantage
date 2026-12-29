@@ -19,7 +19,6 @@ import { withPoints, type GoPoints } from '../go/acts.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { allowance, left } from '../revise/limits.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
 import { untoldOffers } from './offer-told.ts';
@@ -29,6 +28,7 @@ import { cannotAt } from './hosts.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
 import { titleFrom, withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
+import { purseOf } from './purse.ts';
 import { askOf } from './resume.ts';
 import { resumeText, turnSoFar } from './takeover.ts';
 
@@ -99,8 +99,8 @@ export function filesOf(conversationId: string, m: Handed): HostFile[] {
 
 /**
  * What one turn on the shared host may take (ORC-0063 point 6): the hub's
- * caps on every turn, and never more than its person, or the organization,
- * has left. A turn that nears them and still gets somewhere moves to a big
+ * caps on every turn, and never more than what pays for it has left
+ * (purse.ts). A turn that nears them and still gets somewhere moves to a big
  * job's caps by itself (`more`), within the same money left. A run whose
  * person gave it a budget gets no more than what is left of that either
  * (run-budget.ts). A job's turn is held to its install's budget by its host, and a
@@ -108,7 +108,7 @@ export function filesOf(conversationId: string, m: Handed): HostFile[] {
  */
 export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean): Promise<TurnLimits | undefined> {
   if (!shared || at.job_run !== null) return undefined;
-  const room = Math.max(0, Math.min(left(await allowance(tx, ctx.config, at.org_id, at.user_id)), (await runRoom(tx, at.id))?.left ?? Infinity));
+  const room = Math.min((await purseOf(ctx, tx, at)).usd, (await runRoom(tx, at.id))?.left ?? Infinity);
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const first = { usd: Math.min(caps.SPROUT_TURN_USD, room), steps: caps.SPROUT_TURN_STEPS };
   const more = { usd: Math.min(Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD), room), steps: Math.max(caps.SPROUT_BIG_JOB_STEPS, caps.SPROUT_TURN_STEPS) };

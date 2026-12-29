@@ -447,7 +447,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       if (waits !== 'question' && waits !== 'plan') throw new HttpError(409, 'nothing in this conversation waits on that answer');
     }
     const runs = s.type === 'send' || s.type === 'comments' || s.type === 'resume' || s.type === 'voice';
-    if (runs) await mayRun(ctx, o, row.host);
+    if (runs) await mayRun(ctx, o, row.host, row.works);
     switch (s.type) {
       case 'send': {
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');

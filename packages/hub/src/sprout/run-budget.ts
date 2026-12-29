@@ -16,7 +16,7 @@ export interface RunRoom {
 }
 
 /** The newest turn of an item's runs since its budget began was cut by it; `b` is the budget's row. */
-const SPENT = `exists (select 1 from (select t.limit_hit from sprout_turns t join sprout_conversation_rows r on r.id = t.conversation_id
+const SPENT = `exists (select 1 from (select t.limit_hit from sprout_turn_rows t join sprout_conversation_rows r on r.id = t.conversation_id
     where t.org_id = b.org_id and t.user_id = r.user_id and r.item_id = b.item_id and r.works = 'start' and t.created_at >= b.since order by t.created_at desc limit 1) last where last.limit_hit = 'budget')`;
 
 /** Sets what the runs of an item may spend, counted from now. */
@@ -28,7 +28,7 @@ export async function setRunBudget(tx: Db, orgId: string, itemId: string, usd: n
 export async function runRoom(db: Db, conversationId: string): Promise<RunRoom | undefined> {
   const r = await maybe<{ usd: string; spent: string }>(
     db,
-    `select b.usd, coalesce((select sum(t.cost_usd) from sprout_turns t join sprout_conversation_rows r on r.id = t.conversation_id
+    `select b.usd, coalesce((select sum(t.cost_usd) from sprout_turn_rows t join sprout_conversation_rows r on r.id = t.conversation_id
               where t.org_id = b.org_id and t.user_id = r.user_id and r.item_id = b.item_id and r.works = 'start' and t.created_at >= b.since), 0) as spent
        from sprout_conversation_rows c join run_budgets b on b.item_id = c.item_id where c.id = $1 and c.works = 'start'`,
     [conversationId],

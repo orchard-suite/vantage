@@ -3234,10 +3234,20 @@ export interface IndexTarget {
   under the limits below, when that is less. Each send carries them to
   its host as the turn's `limits` (`docs/host-contract.md`), and the host
   stops a turn past either, which ends as `stopped`.
-  `turn.ended` names the limit (`limit`: `steps`, `cost`, or
-  `allowance`), and the turn's row keeps it. Two turns of one person running at once
+  `turn.ended` names the limit (`limit`: `steps`, `cost`,
+  `allowance`, or `budget`, what its person gave the work), and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- An item's builder on the shared host never spends its person's limits
+  above (`packages/hub/src/sprout/purse.ts`). It spends what the house and
+  its person may spend on agents, the budgets of the Money page
+  (VAN-3200). Its turns name its run (`conversation:<id>`), so
+  `sprout_turns` leaves them out, and its run reports its spend like any
+  agent's, which is how the house's limit sees it. The check that starts
+  it, and the card that offers it, read the same limits (`fuse.ts`,
+  `offer.ts`), so a day of chats holds no start. A builder a limit cut
+  rests at once and its item names the limit; the hub counts it as
+  stopped by its person only when no limit is named.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
   VAN-5094). The chat pins an amber card over the message box: the

@@ -113,7 +113,7 @@ export async function openSpace(ctx: AppContext, p: Principal, input: { readonly
     if (open.length >= OPEN_MAX) throw conflict(`${open.length} proving spaces are open, the most this hub keeps; one frees up when its check closes it, or after ${UNUSED_HOURS} hours unused`);
     // It runs under its home's own rules, so what a check proves there holds here.
     await tx.query("insert into orgs (id, name, slug, settings) select $2, 'Proving space', $2, (coalesce(settings, '{}'::jsonb) - 'title-backlog-lease') || jsonb_build_object('proving', $3::jsonb) from orgs where id = $1", [p.orgId, id, JSON.stringify(proving)]);
-    await tx.query('insert into job_settings (org_id, models, strongest, cap) select $2, models, strongest, cap from job_settings where org_id = $1', [p.orgId, id]);
+    await tx.query('insert into job_settings (org_id, models, strongest, cap, set_by) select $2, models, strongest, cap, set_by from job_settings where org_id = $1', [p.orgId, id]);
   });
   try {
     const jobs = await furnish(ctx, id, run, without);

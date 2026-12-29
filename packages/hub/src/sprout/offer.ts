@@ -15,7 +15,6 @@ import { whenText } from '../day.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
 import { hubPolicy } from '../hub-settings.ts';
-import { allowance, left, refusal, resetsAt } from '../revise/limits.ts';
 import { usd } from '../revise/prices.ts';
 import { usableTemplates } from '../templates/usable.ts';
 import { itemIdOf } from '../tracking/access.ts';
@@ -31,6 +30,7 @@ import { openOnHost } from './hosts.ts';
 import { startOnItem } from './item-start.ts';
 import { OFFER_BRIEF_MAX, OFFER_USD_MAX, type OfferCard, type OfferEnd, type OfferFacts, type OfferPlace, type OfferPress, type OfferWork } from './offer-shape.ts';
 import { placesOf } from './offer-place.ts';
+import { purseOf, type Purse } from './purse.ts';
 import { setRunBudget } from './run-budget.ts';
 import { sproutSettings } from './settings.ts';
 import { append } from './store.ts';
@@ -49,30 +49,29 @@ export async function makersFor(ctx: AppContext, p: Principal): Promise<Maker[]>
   return all.filter((t) => t.name !== hostTemplate).map((t) => ({ name: t.name, title: t.title }));
 }
 
-/** Why no run of the person's starts now, wherever its work is kept: what they may spend is used up, or a limit on agents is reached. */
-async function spendHolds(ctx: AppContext, p: Principal): Promise<string | undefined> {
-  const a = await allowance(ctx.db, ctx.config, p.orgId, p.userId);
-  if (a.blocked) return 'An admin turned Sprout off for you. It starts when they turn it on again.';
-  if (refusal(a)) {
-    const at = resetsAt(a);
-    return `What you may spend is used up. It starts when that resets${at ? `, ${whenText(at)}` : ''}.`;
-  }
+/** What pays for a run of the person's: what agents may spend, never their allowance for chats. */
+const pays = (ctx: AppContext, p: Principal): Promise<Purse> => purseOf(ctx, ctx.db, { org_id: p.orgId, user_id: p.userId, works: 'start' });
+
+/** Why no run of the person's starts now, wherever its work is kept: the model is off for them, or a limit on what agents spend is reached. */
+async function spendHolds(ctx: AppContext, p: Principal, purse: Purse): Promise<string | undefined> {
+  if (purse.refusal?.status === 403) return 'An admin turned Sprout off for you. It starts when they turn it on again.';
+  if (purse.refusal) return `The limit on what agents spend is reached. It starts when that resets${purse.resetsAt ? `, ${whenText(purse.resetsAt)}` : ''}.`;
   const hit = await reached(ctx.db, p.orgId, { personId: p.userId });
   return hit ? 'The limit on what agents spend is reached. It starts when that lifts.' : undefined;
 }
 
 /** What a card says beside its work, read now. */
 export async function offerFacts(ctx: AppContext, p: Principal, conversationId: string): Promise<OfferFacts> {
-  const [makers, places, at, holds, caps, spent] = await Promise.all([makersFor(ctx, p), placesOf(ctx, p, conversationId), openOnHost(ctx.db, p.orgId, p.userId), spendHolds(ctx, p), hubPolicy(ctx, p.orgId), allowance(ctx.db, ctx.config, p.orgId, p.userId)]);
+  const purse = await pays(ctx, p);
+  const [makers, places, at, holds, caps] = await Promise.all([makersFor(ctx, p), placesOf(ctx, p, conversationId), openOnHost(ctx.db, p.orgId, p.userId), spendHolds(ctx, p, purse), hubPolicy(ctx, p.orgId)]);
   const of = ctx.config.SPROUT_HOSTED_PER_PERSON;
-  const room = left(spent);
   const most = Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD);
   const waits =
     holds ??
     (at >= of
       ? `You have ${at} of ${of} chats and runs open, which is all you may have at once. It starts when one of them rests.`
-      : room < most
-        ? `You have ${usd(room)} left to spend for now. If it needs more, it waits until that resets, ${whenText(resetsAt(spent)!)}.`
+      : purse.usd < most
+        ? `Agents have ${usd(purse.usd)} left to spend for now. If it needs more, it waits until that resets${purse.resetsAt ? `, ${whenText(purse.resetsAt)}` : ''}.`
         : undefined);
   return { makers, usd: most, runs: { at, of }, places, place: places[0]?.id ?? '', ...(waits ? { waits } : {}) };
 }
@@ -177,7 +176,7 @@ export async function pressOffer(ctx: AppContext, p: Principal, conversationId: 
 
 /** Starts the item: at once where nothing holds it, else in its place in line, where the hub starts it once what holds it lets go. */
 async function begin(ctx: AppContext, p: Principal, key: string, template: string, offer: string, place: OfferPlace, facts: OfferFacts): Promise<Pick<OfferEnd, 'outcome' | 'text'>> {
-  const holds = place.waits ?? (await spendHolds(ctx, p));
+  const holds = place.waits ?? (await spendHolds(ctx, p, await pays(ctx, p)));
   try {
     if (holds) {
       await startItem(ctx, p, key, true, `${offer}:start`, undefined, template);
