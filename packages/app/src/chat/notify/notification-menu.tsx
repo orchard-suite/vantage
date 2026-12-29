@@ -50,7 +50,7 @@ export function NotificationMenu() {
 
   return (
     <Menu>
-      <SharedTooltipTrigger render={<MenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Notifications" />} />} label="Notifications">
+      <SharedTooltipTrigger render={<MenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Notifications" className="sm:size-7.5" />} />} label="Notifications">
         <BellIcon className="size-4 text-ink2" />
       </SharedTooltipTrigger>
       <MenuPopup align="end" className="max-w-72">

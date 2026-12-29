@@ -40,7 +40,7 @@ export function DraftBlock({ open, onOpen, undo, from = composerDrafts }: { read
   const preview = draftPreview(draft.prompt);
   if (!preview) return null;
   return (
-    <div className={cn('group relative mx-1 mb-1 rounded-m border border-dashed border-line bg-raise', open && 'border-accent bg-accent-soft')} data-draft-block>
+    <div className={cn('group relative mb-1 shrink-0 rounded-m border border-dashed border-line bg-raise', open && 'border-accent bg-accent-soft')} data-draft-block>
       <button type="button" className="flex w-full min-w-0 cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-2.5 py-1.5 text-left font-sans" aria-label="Unsent draft" onClick={onOpen}>
         <span className="flex items-center gap-1.5 text-muted text-xs">
           <SquarePenIcon className="size-3" />

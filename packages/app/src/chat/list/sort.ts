@@ -1,12 +1,11 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The orders of the conversation list, from T3's thread sort: pins by the
- * key the person placed them at, the rest by a key that a conversation
- * nobody moved takes from when its person last wrote, it began, or it came
- * back, newest first, and the settled by when they were settled. A move writes only the conversation
- * moved.
+ * key the person placed them at, and the settled by when they were settled.
+ * A move writes only the conversation moved. The rest go by whose move it is
+ * (turns.ts).
  */
-import { generateSpreadPinOrderKeys, LEADING_ORDER_TIER, pinOrderKeyBetween } from './order-key.ts';
+import { generateSpreadPinOrderKeys, pinOrderKeyBetween } from './order-key.ts';
 
 export { generateSpreadPinOrderKeys, pinOrderKeyBetween };
 
@@ -139,61 +138,4 @@ export function sortPinned<T extends { readonly id: string; readonly pinnedAt?: 
   const at = (c: T) => toSortableTimestamp(c.pinnedAt) ?? toSortableTimestamp(c.createdAt) ?? 0;
   keyless.sort((left, right) => at(right) - at(left) || left.id.localeCompare(right.id));
   return [...keyed, ...keyless];
-}
-
-const IMPLIED_KEY_WIDTH = 10;
-const IMPLIED_KEY_MAX_MS = 26 ** IMPLIED_KEY_WIDTH - 1;
-
-export interface ActiveOrderInput {
-  readonly createdAt: string;
-  readonly unsettledAt?: string | undefined;
-  /** The person last wrote. */
-  readonly sentAt?: string | undefined;
-  readonly activeKey?: string | undefined;
-}
-
-function activeAnchorTimestampMs(c: ActiveOrderInput): number {
-  return Math.max(toSortableTimestamp(c.createdAt) ?? 0, toSortableTimestamp(c.unsettledAt) ?? 0, toSortableTimestamp(c.sentAt) ?? 0);
-}
-
-/** The key the person placed it at. One from before the list had days names no time, so it places nothing. */
-const placedKey = (c: ActiveOrderInput): string | undefined => (c.activeKey?.startsWith(LEADING_ORDER_TIER) ? c.activeKey : undefined);
-
-/** The instant a conversation stands at among the unpinned: the one its placed key falls at, else when its person last wrote, it began, or it came back. */
-export function activeAt(c: ActiveOrderInput): number {
-  const key = placedKey(c);
-  if (key === undefined) return activeAnchorTimestampMs(c);
-  let value = 0;
-  for (let i = 0; i < IMPLIED_KEY_WIDTH; i += 1) value = value * 26 + Math.max(0, (key.charCodeAt(LEADING_ORDER_TIER.length + i) || 97) - 97);
-  return IMPLIED_KEY_MAX_MS - value;
-}
-
-/**
- * A conversation's key among the unpinned. One nobody moved takes an implied
- * key from the instant it stands at, newest first, and a placed one a key
- * between its neighbors', so a move writes only the conversation moved.
- */
-export function activeSortKey(c: ActiveOrderInput): string {
-  return placedKey(c) ?? activeOrderKeyAt(activeAnchorTimestampMs(c));
-}
-
-export function activeOrderKeyAt(timestamp: number): string {
-  let value = IMPLIED_KEY_MAX_MS - Math.min(Math.max(timestamp, 0), IMPLIED_KEY_MAX_MS);
-  let digits = '';
-  for (let index = 0; index < IMPLIED_KEY_WIDTH; index += 1) {
-    digits = String.fromCharCode(97 + (value % 26)) + digits;
-    value = Math.floor(value / 26);
-  }
-  // A trailing "a" leaves no room to place a conversation directly above this one.
-  return `${LEADING_ORDER_TIER}${digits}n`;
-}
-
-export function sortActive<T extends ActiveOrderInput & { readonly id: string }>(conversations: readonly T[], keyOf: (c: T) => string = activeSortKey): T[] {
-  if (conversations.length < 2) return [...conversations];
-  const keys = new Map(conversations.map((c) => [c, keyOf(c)]));
-  return [...conversations].sort((left, right) => {
-    const leftKey = keys.get(left)!;
-    const rightKey = keys.get(right)!;
-    return (leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0) || left.id.localeCompare(right.id);
-  });
 }

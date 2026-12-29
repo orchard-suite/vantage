@@ -5,7 +5,7 @@
  * holds them as they are, and refuses one that ends in the lowest digit.
  */
 const PIN_ORDER_DIGITS = 'abcdefghijklmnopqrstuvwxyz';
-/** Prefix of a tier that sorts before every plain key (see `activeThreadSortKey`). */
+/** Prefix of a tier that sorts before every plain key. */
 export const LEADING_ORDER_TIER = '0';
 
 function isValidPinOrderKey(key: string): boolean {

@@ -24,17 +24,16 @@ describe("the list's sections", () => {
       NOW,
     );
     expect(list.pinned.map((c) => c.id)).toEqual(['shop']);
-    expect(list.active.map((c) => c.id)).toEqual(['newer', 'harbor']);
+    expect(list.active.map((c) => c.id).sort()).toEqual(['harbor', 'newer']);
     expect(list.snoozed.map((c) => c.id)).toEqual(['dock', 'till']);
     expect(list.settled.map((c) => c.id)).toEqual(['lantern']);
-    expect(list.ordered.map((c) => c.id)).toEqual(['shop', 'newer', 'harbor', 'dock', 'till', 'lantern']);
     expect(list.nextWakeAt).toBe('2026-03-09T13:00:00.000Z');
   });
 
   it("today's conversation sits above every section, pinned or not; an earlier day's sits among the rest", () => {
     const list = partitionList([conversation('pins', { pinnedAt: NOW, pinKey: 'n' }), conversation('today', { day: '2026-03-09', settledAt: NOW }), conversation('monday', { day: '2026-03-08' })], NOW);
     expect(list.today?.id).toBe('today');
-    expect(list.ordered.map((c) => c.id)).toEqual(['today', 'pins', 'monday']);
+    expect([list.pinned, list.active].map((s) => s.map((c) => c.id))).toEqual([['pins'], ['monday']]);
     expect(list.settled).toEqual([]);
     expect(partitionList([conversation('monday', { day: '2026-03-08' })], NOW).today).toBeUndefined();
   });

@@ -12,6 +12,7 @@ import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFoote
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuSub, MenuSubPopup, MenuSubTrigger } from '../ui/menu.tsx';
 import type { RowAct } from './list-row.tsx';
 import type { ListSection } from './sections.ts';
+import { chatTurn, type Turn } from './turns.ts';
 import { resolveSnoozePresets, SnoozeMenuItems } from './snooze-menu.tsx';
 
 /** What the menu is open on: where the pointer was, and the conversations it acts on. */
@@ -20,6 +21,8 @@ export interface MenuTarget {
   readonly y: number;
   readonly targets: ReadonlyArray<{ readonly conversation: ConversationSummary; readonly section: ListSection }>;
 }
+
+const NEW: ReadonlySet<Turn | null> = new Set<Turn>(['done', 'failed', 'woke']);
 
 const counted = (label: string, n: number): string => (n > 1 ? `${label} (${n})` : label);
 
@@ -34,6 +37,9 @@ export function ListMenu({ at, onClose, onAct, onRename }: { readonly at: MenuTa
   const allPinned = targets.every((t) => t.section === 'pinned');
   const allSettled = targets.every((t) => t.section === 'settled');
   const allSnoozed = targets.every((t) => t.section === 'snoozed');
+  // Failed, done, or back from a snooze since the person last looked: marking it read is how the word leaves without opening it.
+  const now = new Date().toISOString();
+  const anyNew = targets.some((t) => t.section !== 'snoozed' && NEW.has(chatTurn(t.conversation, now)));
   const act = (a: RowAct) => {
     onClose();
     onAct(ids, a);
@@ -69,7 +75,7 @@ export function ListMenu({ at, onClose, onAct, onRename }: { readonly at: MenuTa
           </MenuSub>
         )}
         {allSettled ? <MenuItem onClick={() => act({ kind: 'unsettle' })}>{counted('Un-settle', n)}</MenuItem> : <MenuItem onClick={() => act({ kind: 'settle' })}>{counted('Settle', n)}</MenuItem>}
-        <MenuItem onClick={() => act({ kind: 'unread' })}>{counted('Mark unread', n)}</MenuItem>
+        {anyNew ? <MenuItem onClick={() => act({ kind: 'seen' })}>{counted('Mark read', n)}</MenuItem> : <MenuItem onClick={() => act({ kind: 'unread' })}>{counted('Mark unread', n)}</MenuItem>}
         <MenuSeparator />
         <MenuItem variant="destructive" onClick={() => act({ kind: 'delete' })}>
           {counted('Delete', n)}

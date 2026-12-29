@@ -1,9 +1,10 @@
 // upstream: t3code thread.right-panel@6242f8283bcbffb3e0535547093687cd05c75127
 /**
  * A side panel's width, from T3's preview panel size and resizable width: a
- * drag on its left edge, kept between a floor and a cap that leaves the
- * page beside it room, and saved in the browser when the drag ends. The
- * chat's own panel and Sprout's dock each pass their own limits.
+ * drag on the edge it shares with the page, kept between a floor and a cap
+ * that leaves the page beside it room, and saved in the browser when the
+ * drag ends. The chat's own panel, Sprout's dock, and the conversations
+ * beside the chat each pass their own limits.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { observeResize } from '../lib/observe-resize.ts';
@@ -13,9 +14,29 @@ export interface EdgeWidthSpec {
   readonly key: string;
   readonly min: number;
   readonly initial: number;
+  /** The edge the handle is on; the left when it says none. */
+  readonly edge?: 'left' | 'right';
   /** The widest it may be, from the window's width and the element `rowRef` measures. */
   readonly maxOf: (viewportWidth: number, row: HTMLElement | null) => number;
 }
+
+/** The chat's narrowest beside the person's conversations: past it the list gives way. */
+const CHAT_MIN_WIDTH = 480;
+const LIST_MAX_WIDTH = 520;
+
+/** The conversations beside the chat, which is what it measures: the two share one width, so what the chat has over its floor is the list's to take. */
+export const LIST_WIDTH: EdgeWidthSpec = {
+  key: 'sprout.list-width',
+  min: 240,
+  initial: 320,
+  edge: 'right',
+  maxOf: (_, chat) => {
+    const list = chat?.previousElementSibling;
+    // The chat is out of sight while the panel fills the page.
+    if (!chat || !chat.offsetWidth || !(list instanceof HTMLElement)) return LIST_MAX_WIDTH;
+    return Math.min(LIST_MAX_WIDTH, list.offsetWidth + chat.offsetWidth - CHAT_MIN_WIDTH);
+  },
+};
 
 export const PANEL_WIDTH_STORAGE_KEY = 'sprout.panel-width';
 const PREVIEW_PANEL_MIN_WIDTH = 360;
@@ -56,6 +77,9 @@ function readWidth(spec: EdgeWidthSpec): number {
 
 export interface PanelWidth {
   readonly width: number;
+  readonly max: number;
+  /** Sets the width with no drag; none is the width before any drag. */
+  readonly set: (width?: number) => void;
   /** Takes the element the cap is measured from, and measures again when it resizes. */
   readonly rowRef: (row: HTMLElement | null) => void;
   readonly handle: {
@@ -85,20 +109,25 @@ export function useEdgeWidth(spec: EdgeWidthSpec): PanelWidth {
   }, [row, spec]);
 
   const width = clampWidth(dragging ?? saved, spec, maxWidth);
+  const keep = (to: number) => {
+    setSaved(to);
+    try {
+      localStorage.setItem(spec.key, String(to));
+    } catch {
+      // Resizing remains usable for this visit when browser storage is unavailable.
+    }
+  };
   const end = (commit: boolean) => {
     const held = drag.current;
     drag.current = null;
     setDragging(null);
     if (!commit || held === null || held.width === held.startWidth) return;
-    setSaved(held.width);
-    try {
-      localStorage.setItem(spec.key, String(held.width));
-    } catch {
-      // Resizing remains usable for this visit when browser storage is unavailable.
-    }
+    keep(held.width);
   };
   return {
     width,
+    max: Math.max(spec.min, maxWidth),
+    set: (to = spec.initial) => keep(clampWidth(to, spec, spec.maxOf(window.innerWidth, row))),
     rowRef: setRow,
     handle: {
       onPointerDown: (event) => {
@@ -114,8 +143,9 @@ export function useEdgeWidth(spec: EdgeWidthSpec): PanelWidth {
       onPointerMove: (event) => {
         const held = drag.current;
         if (held === null) return;
-        // The handle is on the panel's left edge, so moving left widens it.
-        held.width = clampWidth(held.startWidth + held.startX - event.clientX, spec, held.max);
+        // Moving away from the panel widens it.
+        const moved = spec.edge === 'right' ? event.clientX - held.startX : held.startX - event.clientX;
+        held.width = clampWidth(held.startWidth + moved, spec, held.max);
         setDragging(held.width);
       },
       onPointerUp: () => end(true),

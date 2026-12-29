@@ -1,8 +1,8 @@
 /**
  * The preview hub's chats opened on items (VAN-5087), one at each stop: one
  * that asked Ada something, one that stopped partway, one whose design
- * waits on her yes, two whose items moved on, one that builds, and one
- * that only asks. Each says its job and its item wherever it is named.
+ * waits on her yes, two whose items moved on, one that builds, and two
+ * that only ask. Each says its job and its item wherever it is named.
  */
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
@@ -34,6 +34,7 @@ const CHATS: readonly Seeded[] = [
   { title: 'New tills join their group without a hand', says: 'It adds each new till to its group the first time the till signs in.', state: 'done', minutes: 48 },
   { title: 'The price page shows when a price last moved', works: 'step', body: DONE_WHEN, size: 'S', says: 'The design is on the item. Approve it when it looks right to you.', state: 'done', left: 0, minutes: 62 },
   { title: 'A refund shows on the same day it is made', works: 'step', body: DONE_WHEN, size: 'S', says: 'The design is on the item. Approve it when it looks right to you.', state: 'done', left: 20, minutes: 75 },
+  { title: 'The stock count ends before the doors open', says: 'The count starts an hour earlier now, so it is done by nine.', state: 'done', minutes: 90 },
 ];
 
 export async function seedStepChats(t: TestApp, call: Call, owner: Owner, space: string): Promise<void> {

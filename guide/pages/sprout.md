@@ -124,9 +124,21 @@ The full page has a list of your conversations on the left.
 
 ![The list of conversations](pictures/sprout-list.webp)
 
-A dot shows that something happened since you last looked.
+Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, or 🤖 one that builds an item.
 
-Point at a conversation to get three buttons.
+In each space, what needs you is at the top. The word at the end of the line says why.
+
+| It says | What to do |
+|---|---|
+| **Answer** or **Approve** | Open it. It waits for you |
+| **Failed** | Open it to see what went wrong |
+| **Woke** | You hid it until now, and it is back |
+| **Paused** | Open it to see what is missing |
+| **Done** | Read the answer, then put it away |
+| **Working** or **Waiting** | Nothing. It goes on without you |
+| A time, such as **3h** | Nothing. That is how long ago it last moved |
+
+Point at a conversation to read its whole name, and to get three buttons. On a phone, hold your finger on it to read the name.
 
 ![The three buttons on a conversation](pictures/sprout-row.webp)
 
@@ -134,18 +146,24 @@ Point at a conversation to get three buttons.
 2. Hide it until a day you choose.
 3. Put it away, because you are done with it.
 
+To put away everything that is done in a space, point at the name of the space and press **Settle 2 done**. On a phone, hold your finger on the name first.
+
+![The button that puts away everything done in a space](pictures/sprout-sweep.webp)
+
 Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back.
+
+Drag a space by its name to move it up or down. Drag the edge of the list to make it wider, and press the edge twice to set it back.
 
 ## Conversations about an item {#about-an-item}
 
-Some conversations start on an [item](view:items). In your list they have a small tag, such as **Shaping**, and the key of the item. The line under the name tells you what to do.
+Some conversations start on an [item](view:items). Point at one in your list, and a card says what it is for, such as **Shaping**, the key of the item, and what it waits for.
 
-![Conversations about items, each with its tag and what it waits for](pictures/sprout-about.webp)
+![The card of a conversation about an item](pictures/sprout-about.webp)
 
 | It says | What it means |
 |---|---|
 | **Needs your answer** | Sprout asked you something. Press **Answer** |
-| **Paused**, with a reason | Something is missing, such as a size. Press **Continue**, and Sprout goes on |
+| **Paused**, with what it needs | Something is missing, such as a size. Press **Continue**, and Sprout goes on |
 | **Needs your approval** | Sprout has done its part. Approve it on the item |
 | **Finished** | The item has moved on. The conversation puts itself away |
 

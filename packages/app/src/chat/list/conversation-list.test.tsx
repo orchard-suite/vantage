@@ -10,7 +10,7 @@ withList();
 import { selection } from './selection.ts';
 
 describe('the conversation list', () => {
-  test('pinned first, then the rest newest first, the snoozed and settled on closed shelves', async () => {
+  test('pinned first, then what is done before the quiet, the snoozed and settled on closed shelves', async () => {
     await draw();
     const shown = [...document.querySelectorAll('[data-conversation]')].map((e) => e.getAttribute('data-conversation'));
     expect(shown).toEqual(['dock', 'shop', 'till']);
@@ -29,6 +29,19 @@ describe('the conversation list', () => {
     expect(page().getByText('Paint the quay')).toBeTruthy();
     fireEvent.change(page().getByRole('searchbox'), { target: { value: 'SHOP-12' } });
     await waitFor(() => expect(document.querySelector('[data-conversation="quay"]')?.textContent).toContain('SHOP-12: Paint the quay'));
+  });
+
+  test('one press settles all that is done in a space, one undo brings all of it back, and a chat still at work stays', async () => {
+    const harbor = { slug: 'harbor', name: 'Harbor' };
+    const done = ['a', 'b', 'c'].map((id) => ({ ...LIST[2]!, id, title: `Berth ${id}`, space: harbor, endedAt: at(3) }));
+    seen.sent = wire((url) => (url === SPROUT_API ? { configured: true, conversations: [...LIST, ...done, { ...LIST[2]!, id: 'busy', title: 'Berth plan', space: harbor, state: 'working' }] } : {}));
+    await draw();
+    fireEvent.click(page().getByRole('button', { name: 'Settle 3 done' }));
+    await waitFor(() => expect(writes()).toHaveLength(3));
+    expect(writes().map((w) => w.url)).toEqual(['a', 'b', 'c'].map((id) => `${SPROUT_API}/${id}`));
+    fireEvent.click(page().getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(writes()).toHaveLength(6));
+    expect(writes().slice(3).map((w) => w.body)).toEqual([1, 2, 3].map(() => ({ settled: false })));
   });
 
   test('Cmd-click selects, and the menu acts on every selected row', async () => {

@@ -28,15 +28,16 @@ async function hub() {
   await placeChats(t.ctx);
   const app = createHubApp(t.ctx, { sprout: { chats, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
-  const call = async (path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
-    const res = await app.request(path, { method, headers: { ...ANA, origin, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const callAs = (who: Record<string, string>) => async (path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
+    const res = await app.request(path, { method, headers: { ...who, origin, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     const text = await res.text();
     return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
   };
+  const call = callAs(ANA);
   expect((await call('/api/v1/me')).status).toBe(200);
   const ws = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [WORK, AGENTIC]) expect((await call(`/api/v1/workspaces/${ws.slug}/documents`, 'POST', { yaml })).status).toBe(201);
-  return { t, app, call };
+  return { t, app, call, callAs };
 }
 
 describe('a conversation opened from a card', () => {
@@ -109,6 +110,26 @@ describe('a conversation opened from a card', () => {
     const doc = ((await call(`/api/v1/workspaces/${slug}/documents`)).body['documents'] as { slug: string }[])[0]!.slug;
     expect((await asks(`${slug}/${doc}`))[1]).toBe((await asks(`${slug}/${doc}#views.main`))[1]);
     expect(await at(`${slug}/dashboards/none`)).toEqual({});
+  });
+
+  test("the list names each chat's space, and never one its person may not open", async () => {
+    // The first person is an admin, who may open every space, so this one is not.
+    const { t, call: admin, callAs } = await hub();
+    const call = callAs({ 'x-forwarded-user': 'ben@example.com' });
+    expect((await call('/api/v1/me')).status).toBe(200);
+    const own = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!.slug;
+    expect((await call(`/api/v1/workspaces/${own}/documents`, 'POST', { yaml: AGENTIC.replace('TW', 'BW') })).status).toBe(201);
+    const { key } = (await call('/api/v1/items', 'PUT', { kind: 'BW', title: 'Queue the orders', owner: 'me' })).body as { key: string };
+    const doc = ((await call(`/api/v1/workspaces/${own}/documents`)).body['documents'] as { slug: string }[])[0]!.slug;
+    const opened = async (about: unknown): Promise<string> => ((await call(SPROUT_API, 'POST', about)).body as unknown as ConversationSummary).id;
+    const [item, page, none] = [await opened({ about: { item: key } }), await opened({ about: { thing: `${own}/${doc}` } }), await opened({})];
+    const spaces = async () => new Map(((await call(SPROUT_API)).body['conversations'] as ConversationSummary[]).map((c) => [c.id, c.space?.slug]));
+    const before = await spaces();
+    expect([before.get(item), before.get(page), before.get(none)]).toEqual([own, own, undefined]);
+    // The document moves into a space that is not theirs.
+    const away = ((await admin('/api/v1/workspaces')).body['workspaces'] as { slug: string }[]).find((w) => w.slug !== own)!.slug;
+    await t.ctx.db.query("update documents set workspace_id = (select id from workspaces where slug = $1), slug = 'moved' where slug = $2 and workspace_id = (select id from workspaces where slug = $3)", [away, doc, own]);
+    expect((await spaces()).get(page)).toBeUndefined();
   });
 
   test('an item the person cannot see opens nothing', async () => {

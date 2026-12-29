@@ -76,8 +76,8 @@ export interface ConversationRow {
 
 const iso = (d: Date | null | undefined): string | undefined => (d ? d.toISOString() : undefined);
 
-/** A conversation as its list holds it, with the mark of the item it was opened on, for its person (marks.ts). */
-export function summaryOf(r: ConversationRow, mark?: ChatMark): ConversationSummary {
+/** A conversation as its list holds it, with the mark of the item it was opened on and the space it belongs to, for its person (marks.ts). */
+export function summaryOf(r: ConversationRow, mark?: ChatMark, space?: ConversationSummary['space']): ConversationSummary {
   const list: Record<string, string | undefined> = {
     pinnedAt: iso(r.pinned_at),
     pinKey: r.pin_key ?? undefined,
@@ -95,7 +95,7 @@ export function summaryOf(r: ConversationRow, mark?: ChatMark): ConversationSumm
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}) };
 }
 
 export interface Owner {

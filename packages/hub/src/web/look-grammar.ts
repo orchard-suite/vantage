@@ -79,6 +79,9 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .nobody{color:var(--muted)}
 .who-line{display:inline-flex;align-items:center;gap:6px}
 .spacetile{width:20px;height:20px;border-radius:var(--r-xs);display:inline-grid;place-items:center;flex:none;font:600 11px/1 var(--font);background:var(--f-fill,var(--hover));color:var(--f-text,var(--muted));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent)}
+.spacetile.sm{width:18px;height:18px}.spacetile.none{background:var(--press);color:var(--muted);box-shadow:none}.spacetile.chief{background:var(--leaf);color:var(--panel);box-shadow:none}
+/* The emoji of a chat's kind: a pale one keeps an edge on a light page. */
+.kindmark{filter:drop-shadow(0 0 .5px light-dark(color-mix(in srgb,var(--ink) 69%,transparent),transparent))}
 .select{position:relative;display:inline-flex;min-width:0;max-width:100%}
 .selbtn{min-width:0;max-width:100%;height:28px;padding:0 8px 0 10px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--panel);display:inline-flex;align-items:center;gap:6px;font:var(--w-medium) var(--fs-s) var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
 .selbtn:hover{background:var(--hover)}

@@ -34,17 +34,18 @@ function moreOf(rest: readonly ChiefLine[]): string {
   return `${rest.length} more${only}`;
 }
 
-export function NewsLines({ lines }: { readonly lines: readonly ChiefLine[] }) {
+/** The news under the card's head. In the dock's menu each line is cut to one, so the conversations below stay in view. */
+export function NewsLines({ lines, dense = false }: { readonly lines: readonly ChiefLine[]; readonly dense?: boolean }) {
   return (
-    <span className="mt-2.75 grid gap-1.75 border-t border-[color-mix(in_srgb,var(--leaf)_20%,transparent)] pt-2.5">
+    <span className={cn('grid border-t border-[color-mix(in_srgb,var(--leaf)_20%,transparent)]', dense ? 'mt-2.25 min-w-0 gap-1.25 pt-2.25' : 'mt-2.75 gap-1.75 pt-2.5')}>
       {lines.slice(0, LINES).map((l) => {
         const s = SAYS[l.what];
         return (
-          <span key={`${l.what}:${l.key}:${l.text}`} className="flex gap-2 leading-4.5">
+          <span key={`${l.what}:${l.key}:${l.text}`} className="flex min-w-0 gap-2 leading-4.5">
             <span className={cn('grid size-4.5 shrink-0 place-items-center rounded-pill', s.mark)}>
               <Icon name={s.icon} size={11} />
             </span>
-            <span className="min-w-0 wrap-anywhere text-ink2">
+            <span className={cn('min-w-0 text-ink2', dense ? 'truncate' : 'wrap-anywhere')} title={dense ? l.text : undefined}>
               <b className={cn('font-semibold', s.ink)}>{s.word}</b> {l.text}
             </span>
           </span>
@@ -55,10 +56,10 @@ export function NewsLines({ lines }: { readonly lines: readonly ChiefLine[] }) {
   );
 }
 
-export function ChiefHead({ sub, children }: { readonly sub: string; readonly children: ReactNode }) {
+export function ChiefHead({ sub, dense = false, children }: { readonly sub: string; readonly dense?: boolean; readonly children: ReactNode }) {
   return (
     <span className="flex items-center gap-2.75">
-      <span className="grid size-9.5 shrink-0 place-items-center rounded-ml bg-(--leaf) text-panel">
+      <span className={cn('grid shrink-0 place-items-center rounded-ml bg-(--leaf) text-panel', dense ? 'size-9' : 'size-9.5')}>
         <BriefcaseIcon className="size-5" />
       </span>
       <span className="grid min-w-0 flex-1">

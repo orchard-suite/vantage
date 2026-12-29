@@ -336,6 +336,8 @@ export interface ConversationSummary {
   readonly template?: string;
   /** The item it was opened on and the job it was opened for (VAN-5087); none for one its person started. */
   readonly mark?: ChatMark;
+  /** The space of what it was opened on, once its reader may open that space; the list groups by it. */
+  readonly space?: { readonly slug: string; readonly name: string };
 }
 
 /**

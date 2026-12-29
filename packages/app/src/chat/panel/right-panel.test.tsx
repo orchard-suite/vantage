@@ -39,7 +39,7 @@ beforeAll(() => {
 
 const side = (id: string, title: string, over: Partial<ConversationSummary> = {}): ConversationSummary => ({ ...summary({ id, title }), side: true, forkedFrom: 'c1', ...over });
 const LIST = [summary({ id: 'c1', title: 'Shop opening hours' }), side('s1', 'Why the dock', { sentAt: '2026-01-05T09:00:00.000Z', state: 'working' }), side('s2', 'Till receipts', { sentAt: '2026-01-05T09:00:00.000Z' }), side('s3', 'Lantern repair', { sentAt: '2026-01-05T09:00:00.000Z' })];
-const size: PanelWidth = { width: 480, rowRef: () => undefined, handle: { onPointerDown: () => undefined, onPointerMove: () => undefined, onPointerUp: () => undefined, onPointerCancel: () => undefined } };
+const size: PanelWidth = { width: 480, max: 900, set: () => undefined, rowRef: () => undefined, handle: { onPointerDown: () => undefined, onPointerMove: () => undefined, onPointerUp: () => undefined, onPointerCancel: () => undefined } };
 
 let sent: Sent[] = [];
 let opened: string[] = [];

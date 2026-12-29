@@ -159,7 +159,7 @@ export const FEATURES: readonly Feature[] = [
     ['sidebar.undo', 'Undo after you archive or delete a thread', ['sidebar/SidebarThreadUndoNotice*']],
     ['sidebar.drafts', 'Unsent drafts show in the list', ['sidebar/SidebarDraftBlock*']],
     ['sidebar.groups', 'Threads gathered into a named group, made from a dialog', ['ThreadGroupDialog*', 'sidebar/SidebarThreadGroup*'], 'Experimental upstream, behind Labs, and it groups threads across projects and machines; Sprout has one hub and no projects. Look again when T3 takes it out of Labs'],
-    ['sidebar.projects', 'Threads grouped under project folders', ['sidebar/SidebarProjectFolderHeader*', 'sidebar/SidebarFolderDrop*'], NO_SHELL],
+    ['sidebar.projects', 'Threads grouped under project folders, which are Sprout\'s spaces', ['sidebar/SidebarProjectFolderHeader*', 'sidebar/SidebarFolderDrop*']],
     ['sidebar.host', 'A warning when the host machine is short of memory', ['sidebar/SidebarHostPressureWarning*', 'sidebar/SidebarThreadHostPressure*'], NO_HOST],
     ['sidebar.app-updates', 'Update the app and everything it runs', ['sidebar/DesktopUpdateStatusIcon*', 'sidebar/SidebarProviderUpdatePill*', 'sidebar/SidebarUpdate*', 'sidebar/UpdateEverythingDialog*', 'sidebar/updateEverything*', 'sidebar/useUpdateEverything*'], NO_HOST],
   ]),

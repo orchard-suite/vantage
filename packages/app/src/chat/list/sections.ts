@@ -1,8 +1,8 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The conversation list's sections, from T3's thread list: pinned at the
- * top in the order the person placed them, then the rest under the day the
- * person last wrote, newest first unless they moved them, then two shelves that open and close:
+ * top in the order the person placed them, then the rest, which the list
+ * shows by space (turns.ts), then two shelves that open and close:
  * snoozed, soonest to wake first, and settled, the most recently settled
  * first, a page at a time. A side chat shows beside its conversation, never
  * here. The conversation on screen stays in view on a closed shelf. Above
@@ -11,9 +11,9 @@
  * day's, which sits among the rest once its person brings it back.
  */
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
-import { dayOf, dayStart, shortDay } from '../../../../hub/src/day.ts';
+import { dayOf } from '../../../../hub/src/day.ts';
 import { effectiveSnoozed } from './snooze.ts';
-import { activeAt, sortActive, sortPinned, sortSettled } from './sort.ts';
+import { sortPinned, sortSettled } from './sort.ts';
 
 export const SETTLED_INITIAL_COUNT = 10;
 export const SETTLED_PAGE_COUNT = 25;
@@ -49,8 +49,6 @@ export interface ListPartition<T> {
   readonly active: readonly T[];
   readonly snoozed: readonly T[];
   readonly settled: readonly T[];
-  /** Every listed conversation, in the order the sections show them. */
-  readonly ordered: readonly T[];
   /** When the next snoozed conversation wakes, for a timer that redraws the list then. */
   readonly nextWakeAt: string | null;
 }
@@ -65,62 +63,15 @@ export function partitionList<T extends ConversationSummary>(conversations: read
   const today = todayOf(conversations, dayOf(now));
   for (const c of conversations) if (!c.side && c !== today) groups[sectionOf(c, now)].push(c);
   const pinned = sortPinned(groups.pinned);
-  const active = sortActive(groups.active);
   const snoozed = [...groups.snoozed].sort((a, b) => firstValidMs(a.snoozedUntil) - firstValidMs(b.snoozedUntil));
   const settled = sortSettled(groups.settled);
-  return { today, pinned, active, snoozed, settled, ordered: [...(today ? [today] : []), ...pinned, ...active, ...snoozed, ...settled], nextWakeAt: snoozed.find((c) => c.snoozedUntil !== undefined)?.snoozedUntil ?? null };
+  return { today, pinned, active: groups.active, snoozed, settled, nextWakeAt: snoozed.find((c) => c.snoozedUntil !== undefined)?.snoozedUntil ?? null };
 }
 
 const dayName = (day: string, options: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
-const DAY_MS = 86_400_000;
 
 /** A calendar day in full, as the row of a chief of staff's day says it: Sunday, December 27, with the year when it is not this one. */
 export const longDay = (day: string, today: string = dayOf()): string => dayName(day, { weekday: 'long', month: 'long', day: 'numeric', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
-
-/** A day over its conversations: Today, Yesterday, a weekday within the week, else its date. */
-export function dayLabel(day: string, today: string): string {
-  const ago = Math.round((Date.parse(today) - Date.parse(day)) / DAY_MS);
-  return ago > 1 && ago < 7 ? dayName(day, { weekday: 'long' }) : shortDay(day, today);
-}
-
-export interface DayGroup<T> {
-  readonly day: string;
-  readonly label: string;
-  readonly conversations: readonly T[];
-  /** The instants the day's order runs between, newest first: a conversation dropped at either end stays in the day. */
-  readonly from: number;
-  readonly to: number;
-}
-
-/** The unpinned under the day each stands at, the newest day first. Today is there while it is empty when nothing else is, so a drop has a place to land. */
-export function groupByDay<T extends ConversationSummary>(active: readonly T[], now: string): DayGroup<T>[] {
-  const today = dayOf(now);
-  const byDay = new Map<string, T[]>(active.length ? [] : [[today, []]]);
-  for (const c of active) {
-    const at = dayOf(activeAt(c));
-    // A clock a little ahead of this one is still today.
-    const day = at > today ? today : at;
-    byDay.set(day, [...(byDay.get(day) ?? []), c]);
-  }
-  return [...byDay].map(([day, conversations]) => {
-    const first = conversations[0];
-    const start = +dayStart(Math.min(Date.parse(now), first ? activeAt(first) : Date.parse(now)));
-    // Room is left at the top of today for the conversations written in later.
-    const end = day === today ? Math.max(Date.parse(now), first ? activeAt(first) + 1 : 0) : +dayStart(start + 1.5 * DAY_MS);
-    return { day, label: dayLabel(day, today), conversations, from: end, to: start };
-  });
-}
-
-/** The settled under the day each was put away, in the order they stand, for the shelf. */
-export function settledByDay<T extends ConversationSummary>(settled: readonly T[], today: string): readonly { readonly day: string; readonly label: string; readonly conversations: readonly T[] }[] {
-  const byDay = new Map<string, T[]>();
-  for (const c of settled) {
-    const at = dayOf(c.settledAt ?? c.updatedAt);
-    const day = at > today ? today : at;
-    byDay.set(day, [...(byDay.get(day) ?? []), c]);
-  }
-  return [...byDay].map(([day, conversations]) => ({ day, label: dayLabel(day, today), conversations }));
-}
 
 export interface ShelvesInput<T> {
   readonly snoozed: readonly T[];

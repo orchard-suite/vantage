@@ -132,10 +132,10 @@ export function PersonRail({ who }: { readonly who: Who }) {
   );
 }
 
-/** A space's tile: its first letter on its family's tint. */
-export function SpaceTile({ slug, name }: { readonly slug: string; readonly name: string }) {
+/** A space's tile: its first letter on its family's tint; a small one leads a row of a list. */
+export function SpaceTile({ slug, name, small = false }: { readonly slug: string; readonly name: string; readonly small?: boolean }) {
   return (
-    <span className={`spacetile fam-${familyFor(slug)}`} aria-hidden="true">
+    <span className={`spacetile fam-${familyFor(slug)}${small ? ' sm' : ''}`} aria-hidden="true">
       {name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '?'}
     </span>
   );

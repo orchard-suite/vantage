@@ -60,6 +60,8 @@ export const PREFS = {
   'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
   /** The folds of an item's page the person opened (VAN-5084): each stays open on every item, on every device, until they shut it. */
   'item.folds': { schema: z.array(z.string().max(60)).max(40), fallback: [] as readonly string[] },
+  /** The spaces of Sprout's conversation lists, by slug: the order the person dragged them to, and those they folded; the rest follow by name. The empty slug is the chats of no space, always last. Theirs alone. */
+  'sprout.spaces': { schema: z.object({ order: z.array(z.string().max(63)).max(500), shut: z.array(z.string().max(63)).max(500) }).strict(), fallback: { order: [], shut: [] }, personal: true },
   /** How tall rows are: comfortable, or compact for more on a screen. */
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
   /** How wide a page of text grows on a large screen: a comfortable column, a wider one, or the whole page. */

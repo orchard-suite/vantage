@@ -15,7 +15,10 @@ export const UNDO_NOTICE_MS = 5_000;
 
 export interface UndoNotice {
   readonly action: UndoAction;
+  /** How many conversations, or drafts. */
   readonly count: number;
+  /** All of them were done and settled in one press. */
+  readonly sweep: boolean;
 }
 
 interface Entry {
@@ -23,19 +26,13 @@ interface Entry {
   /** The conversations, or drafts, the act changed. */
   readonly ids: readonly string[];
   readonly undo: () => Promise<void>;
+  readonly sweep: boolean;
 }
 
-const noun = (action: UndoAction, count: number): string => (action === 'Discarded' ? (count === 1 ? '1 draft' : `${count} drafts`) : count === 1 ? '1 conversation' : `${count} conversations`);
+const noun = (action: UndoAction, count: number): string => (action === 'Discarded' ? (count === 1 ? '1 draft' : `${count} drafts`) : count === 1 ? '1 chat' : `${count} chats`);
 
-/** What the notice says in full, for a screen reader. */
-export function undoSummary(notice: UndoNotice): string {
-  return `${notice.action} ${noun(notice.action, notice.count)}`;
-}
-
-/** What the notice shows beside the list: short enough to sit by the undo button. */
-export function undoShortSummary(notice: UndoNotice): string {
-  return notice.count === 1 ? `${notice.action},` : `${notice.action} ${notice.count},`;
-}
+/** What the notice says: "Settled 1 chat", or "Settled 3 done chats" for a space swept in one press. */
+export const undoSummary = (notice: UndoNotice): string => (notice.sweep ? `Settled ${notice.count} done chats` : `${notice.action} ${noun(notice.action, notice.count)}`);
 
 /** What a reader hears once the act is undone. */
 export function undoneSummary(action: UndoAction, count: number): string {
@@ -62,18 +59,22 @@ export class UndoStore {
   private refresh(): void {
     const latest = this.live.at(-1);
     let count = 0;
-    for (let i = this.live.length - 1; i >= 0 && latest && this.live[i]!.action === latest.action; i--) count += 1;
-    const next = latest ? { action: latest.action, count } : null;
-    if (next?.action === this.notice?.action && next?.count === this.notice?.count) return;
+    let sweep = true;
+    for (let i = this.live.length - 1; i >= 0 && latest && this.live[i]!.action === latest.action; i--) {
+      count += this.live[i]!.ids.length;
+      sweep &&= this.live[i]!.sweep;
+    }
+    const next = latest ? { action: latest.action, count, sweep } : null;
+    if (next?.action === this.notice?.action && next?.count === this.notice?.count && next?.sweep === this.notice?.sweep) return;
     this.notice = next;
     for (const l of this.listeners) l();
   }
 
   /** Offers to undo an act for a few seconds. An act on the same conversations before it drops it. */
-  show(action: UndoAction, ids: readonly string[], undo: () => Promise<void>): void {
+  show(action: UndoAction, ids: readonly string[], undo: () => Promise<void>, sweep = false): void {
     const touched = new Set(ids);
     this.live = this.live.filter((e) => !e.ids.some((id) => touched.has(id)));
-    this.live.push({ action, ids, undo });
+    this.live.push({ action, ids, undo, sweep });
     this.claimed = true;
     this.refresh();
     clearTimeout(this.expiry);
