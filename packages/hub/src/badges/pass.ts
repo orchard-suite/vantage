@@ -16,6 +16,7 @@ import { itemDeeds } from './item-model.ts';
 import { judge } from './judge.ts';
 import { HERE, want } from './people.ts';
 import { GROUPS } from './person-deeds.ts';
+import { firstOf } from './read.ts';
 import { refresh, type Waiting } from './refresh.ts';
 import { settle } from './settle.ts';
 
@@ -102,7 +103,9 @@ export async function badgePass(ctx: AppContext, log: Logger): Promise<boolean> 
     const earned = new Set<string>();
     for (const w of waiting) {
       try {
-        if ((await refresh(db, w, log)).length) earned.add(w.user_id);
+        const got = await refresh(db, w, log);
+        if (got.length) earned.add(w.user_id);
+        if (state === 'on') for (const a of got) ctx.metrics.badges.add(1, { look: firstOf.has(a.badge) ? 'first' : 'badge' });
       } catch (err) {
         log.warn('badges.person.failed', { userId: w.user_id, error: err as Error });
         await want(db, [{ user: w.user_id, groups: w.groups }]);
