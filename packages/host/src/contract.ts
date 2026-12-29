@@ -235,12 +235,28 @@ export type HostEvent =
   | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
   /** The model's usage limits for the credential the host spends, when they change. */
   | { readonly kind: 'limits'; readonly status: 'allowed' | 'allowed_warning' | 'rejected'; readonly window?: string; readonly used?: number; readonly resetsAt?: string }
+  /**
+   * A push the agent's shell made: the repository as `host/owner/name`, the branch it went to, and the commits
+   * the push published there first, oldest first and at most `PUSH_COMMITS` of them, the newest. Each is told
+   * whole, so the hub knows whose work it is before any forge says so.
+   */
+  | { readonly kind: 'pushed'; readonly repository: string; readonly branch: string; readonly commits: readonly PushedCommit[] }
   /** A steer's message: the agent read it in the turn (`taken`), or let it go unread, and the hub sends it as the next turn. */
   | { readonly kind: 'steered'; readonly message: string; readonly taken: boolean }
   /** The session's process is gone: a stop ended it, it rested too long, or it fell over. The next message needs a resume. */
   | { readonly kind: 'session.ended'; readonly why: 'stopped' | 'idle' | 'exited'; readonly error?: string };
 
 export type HostEventKind = HostEvent['kind'];
+
+/** One commit of a push: its whole hash, its message, and the files it changed. */
+export interface PushedCommit {
+  readonly sha: string;
+  readonly message: string;
+  readonly files: readonly string[];
+}
+
+/** The most commits one `pushed` names. */
+export const PUSH_COMMITS = 20;
 
 /** The limit that ended a turn. */
 export type LimitHit = 'cost' | 'steps';
@@ -372,6 +388,8 @@ const isAnswer = (v: unknown): boolean =>
 const isTokens = (v: unknown): boolean => isObject(v) && num(v, 'input') && num(v, 'output') && num(v, 'cacheRead') && num(v, 'cacheWrite');
 const isTodo = (v: unknown): boolean => isObject(v) && str(v, 'content') && str(v, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(v['status']));
 
+const isCommit = (v: unknown): boolean => isObject(v) && typeof v['sha'] === 'string' && /^[0-9a-f]{40,64}$/.test(v['sha']) && str(v, 'message') && Array.isArray(v['files']) && v['files'].every((x) => typeof x === 'string');
+
 function eventFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'turn.started':
@@ -401,6 +419,8 @@ function eventFits(o: Fields): boolean {
       return (o['trigger'] === 'manual' || o['trigger'] === 'auto') && count(o, 'before') && (o['after'] === undefined || count(o, 'after'));
     case 'limits':
       return ['allowed', 'allowed_warning', 'rejected'].includes(String(o['status'])) && optStr(o, 'window') && (o['used'] === undefined || num(o, 'used')) && optStr(o, 'resetsAt');
+    case 'pushed':
+      return filled(o, 'repository') && filled(o, 'branch') && Array.isArray(o['commits']) && o['commits'].length > 0 && o['commits'].length <= PUSH_COMMITS && o['commits'].every(isCommit);
     case 'steered':
       return filled(o, 'message') && typeof o['taken'] === 'boolean';
     case 'session.ended':
@@ -410,7 +430,7 @@ function eventFits(o: Fields): boolean {
   }
 }
 
-const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits']);
+const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits', 'pushed']);
 
 function replyFits(o: Fields): boolean {
   if (!str(o, 're')) return false;

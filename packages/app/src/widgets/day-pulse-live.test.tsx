@@ -38,7 +38,7 @@ class FakeSource {
   }
 }
 
-// Half past an hour: the minute before last and this one sit in the hour that holds now, where each minute has a bar's room.
+// Half past an hour: twenty minutes ago and this one sit in the hour that holds now, far enough apart for a bar each however narrow the hour is drawn.
 const now = Date.parse('2026-03-04T10:30:20Z');
 const NOW = minuteOf(now);
 const SOURCE = { id: 'run:a', title: 'Cache the prices', href: '/runs/a' };
@@ -55,7 +55,7 @@ const model: DayModel = {
   sees: ['run'],
   lanes: DAY_LANES,
   hidden: { bots: [], alerts: 0 },
-  pulse: { bins: [[NOW - 2, 3, [0]]], sources: [SOURCE] },
+  pulse: { bins: [[NOW - 20, 3, [0]]], sources: [SOURCE] },
 };
 
 let reads = 0;

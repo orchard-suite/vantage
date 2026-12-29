@@ -227,7 +227,7 @@ describe("a person's live session", () => {
     expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(0);
     await t.ctx.db.query("update live_sessions set opened_at = now() - interval '31 days'");
     expect((await t.json(`/api/v1/live/${open.id}`, { headers: reader })).body).toMatchObject({ open: false });
-    expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(2);
+    expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(4);
   });
 
   test("the hub's own tools that send out wait as a card for the person's Send; reading who holds a thing does not", async () => {

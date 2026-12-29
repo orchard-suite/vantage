@@ -460,7 +460,7 @@ async function asksAs(tx: Db, orgId: string, before: ItemState, to: readonly Own
 
 
 /** Whether a person may answer an item's question: one it asks, the item's owner, or one who writes its space. */
-export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to'>, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
+export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to'>, p: { readonly userId: string; readonly teamIds: readonly string[] }): boolean {
   const o = f.item.owner;
   const owns = o ? (o.kind === 'user' ? o.id === p.userId : p.teamIds.includes(o.id)) : false;
   return asks(q, p) || owns || f.caller.role === 'author';

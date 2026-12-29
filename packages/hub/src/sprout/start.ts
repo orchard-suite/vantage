@@ -9,12 +9,12 @@
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { Usable } from '../templates/usable.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { askedThing, chatOn, openingAsked } from './thing-chat.ts';
 import { changePlace } from './list.ts';
-import { onItem, stepChat } from './on-item.ts';
+import { onItem, onItems, stepChat } from './on-item.ts';
 import { PLAN_REFRESHED } from './plan-refresh.ts';
 import type { AboutRef, Effort, EventBody, PageRef } from './contract.ts';
 import { sendOwed } from './answer-back.ts';
@@ -218,7 +218,15 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   if (open.say) await mayRun(ctx, o, host);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, open.space?.id).catch((err: unknown) => {
+  const make = (db: Db) => createConversation(db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, open.space?.id);
+  // Two starts of one item at once (a press beside the check, or two checks) open one run: under the item's lock, the second finds the first's.
+  const opened = run && itemId ? await ctx.db.transaction(async (tx) => {
+    await tx.query('select 1 from item_rows where id = $1 for update', [itemId]);
+    const held = (await onItems(tx, o.orgId, [itemId])).get(itemId)?.find((c) => c.userId === o.userId && c.works === 'start');
+    return held ? { held: held.id } : { row: await make(tx) };
+  }) : undefined;
+  if (opened?.held) return { row: await ownConversation(ctx.db, o, opened.held), from: 'start', again: true };
+  const row = opened?.row ?? await make(ctx.db).catch((err: unknown) => {
     if (asked && (err as { code?: string }).code === '23505') return undefined;
     throw err;
   });
@@ -251,13 +259,21 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
  * left (carry-on.ts), and its host hears it now. The item
  * keeps its one run, so a start of work under way never opens a second.
  * A turn a limit cut goes on with it, so nothing asks its person to resume
- * that turn, and no reset resumes it a second time.
+ * that turn, and no reset resumes it a second time. Two starts at once wake
+ * it once: under the conversation's lock, one with a turn or a message
+ * already is left to it, and `woken` says so.
  */
-export async function carryOn(ctx: AppContext, o: Owner, id: string, item: ItemState): Promise<ConversationRow> {
-  const cut = await cutOf(ctx.db, id);
-  if (cut) await dropCut(ctx.db, id, cut.turn);
-  await enqueue(ctx.db, id, await carryOnWords(ctx, item), { scheduled: true });
+export async function carryOn(ctx: AppContext, o: Owner, id: string, item: ItemState): Promise<{ readonly row: ConversationRow; readonly woken: boolean }> {
+  const words = await carryOnWords(ctx, item);
+  const woken = await ctx.db.transaction(async (tx) => {
+    if (!(await maybe(tx, `select 1 as rests from sprout_conversations c where c.id = $1 and c.state in ('done', 'failed') for update`, [id]))) return false;
+    if (await maybe(tx, "select 1 as sent from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') limit 1", [id])) return false;
+    const cut = await cutOf(tx, id);
+    if (cut) await dropCut(tx, id, cut.turn);
+    await enqueue(tx, id, words, { scheduled: true });
+    return true;
+  });
   const row = await ownConversation(ctx.db, o, id);
-  await advance(ctx, id);
-  return row;
+  if (woken) await advance(ctx, id);
+  return { row, woken };
 }

@@ -7426,6 +7426,13 @@ same anchors the page draws).
   A run that finds a repository's head moved with no push heard since the
   read before reports a missed event (`forge.events.missed`, on the run's
   warnings). A repository that never heard a push reports nothing.
+- A conversation on the shared host tells its own pushes, as the host
+  contract's `pushed` event (`docs/host-contract.md`). The hub keeps the
+  commits as that conversation's run's in the transaction that takes the
+  event, then runs the same connectors a forge push does, so its commit
+  claims the item it names and is its proof with no word from the forge
+  (VAN-5035). The run is made at the conversation's first turn, and an
+  item's builder holds its item from then (VAN-5085).
 - A change in the estate reaches the event door as
   `vantage.things.changed`, data `{ things }`: the address of each thing
   that changed, as its own system names it, such as a secret's URL. It

@@ -21,7 +21,7 @@ import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { cardFactsOf, waysOf } from './card-facts.ts';
 import { startCardOf } from '../sprout/start-card.ts';
 import { askCard } from '../decisions/ask.ts';
-import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
+import { askedOf, asks, cardOf, mayAnswer, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
 import type { ReviewCard } from '../review/contract.ts';
@@ -223,6 +223,22 @@ export async function questionOf(ctx: AppContext, who: Principal | { readonly us
   // A Start card names the templates its reader may start the work on.
   const start = q.start && 'orgId' in who ? { start: await startCardOf(ctx, who, f, q.start) } : {};
   return { card: { ...cardOf(q), ...start, ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id, q.step ? who : undefined)) }, by, at: q.at };
+}
+
+/**
+ * Every open ask on the item, a card each, since any one of them holds the
+ * work: the reader's own first, newest first, their steps on one card, then
+ * the ones that ask someone else and that the reader may answer too.
+ */
+export async function questionsOf(ctx: AppContext, who: Principal | { readonly userId: string; readonly teamIds: readonly string[] }, f: Found): Promise<QuestionCard[]> {
+  const open = [...f.item.questions].reverse();
+  const mine = open.filter((q) => asks(q, who));
+  const steps = mine.filter((q) => q.step);
+  const others = open.filter((q) => !mine.includes(q) && !q.gate && (!mine.length || mayAnswer(f, q, who)));
+  const cards = [...mine.filter((q) => !q.step || q === steps[0]).map((q) => (q.step ? f.item.questions.filter((x) => steps.includes(x)) : [q])), ...others.map((q) => [q])];
+  // Only a start's yes is open, and it asks someone else: the card says that it waits.
+  if (!cards.length) return [(await questionOf(ctx, who, f)).card];
+  return Promise.all(cards.map(async (questions) => (await questionOf(ctx, who, { ...f, item: { ...f.item, questions } })).card));
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */

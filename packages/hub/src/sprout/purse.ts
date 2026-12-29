@@ -14,10 +14,10 @@ import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { addMonths, dayStart } from '../day.ts';
 import { HttpError } from '../http.ts';
-import { HOSTED_RUN } from '../auth/principal.ts';
 import { allowance, left, refusal, resetsAt } from '../revise/limits.ts';
 import { reachedText, standings, windowStart, type Standing } from '../tracking/budget.ts';
 import { SPROUT_AGENT } from './agent.ts';
+import { hostedRun, keepHostedRun } from './hosted-run.ts';
 import { sproutSettings } from './settings.ts';
 
 /** A conversation, as far as who pays for it goes. */
@@ -37,9 +37,6 @@ export interface Purse {
   /** When the limit that holds it back resets, where one does. */
   readonly resetsAt?: Date;
 }
-
-/** The run a builder on the shared host is, as the runtime names it on every call it makes. */
-export const builderRun = (conversationId: string): string => `${HOSTED_RUN}${conversationId}`;
 
 const DAY_MS = 86_400_000;
 
@@ -71,18 +68,13 @@ export async function purseOf(ctx: Pick<AppContext, 'config'>, db: Db, at: Payer
 
 /** Keeps a builder's spend so far as its run's own report, counted again from the turns the hub kept, once one of them ends. */
 export async function reportBuilder(tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }): Promise<void> {
-  const run = builderRun(at.id);
-  await tx.query(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events) select $1, $2, $3, $4, c.created_at, now(), 0 from sprout_conversation_rows c where c.id = $5
-       on conflict (org_id, id) do update set agent_id = coalesce(runs.agent_id, excluded.agent_id), last_at = greatest(runs.last_at, excluded.last_at)`,
-    [at.org_id, run, at.user_id, SPROUT_AGENT.id, at.id],
-  );
+  await keepHostedRun(tx, at);
   await tx.query(
     `insert into run_spend (org_id, run, at, usage, tokens, usd, paid)
      select $1, $2, clock_timestamp(), jsonb_agg(jsonb_build_object('model', m.model, 'input', m.input, 'cacheWrite', m.cache_write, 'cacheRead', m.cache_read, 'output', m.output)), sum(m.input + m.cache_write + m.cache_read + m.output), sum(m.usd), 'tokens'
        from (select model, sum(input_tokens) as input, sum(cache_write_tokens) as cache_write, sum(cache_read_tokens) as cache_read, sum(output_tokens) as output, sum(cost_usd) as usd
                from sprout_turn_rows where org_id = $1 and run = $2 group by model) m
      having count(*) > 0`,
-    [at.org_id, run],
+    [at.org_id, hostedRun(at.id)],
   );
 }

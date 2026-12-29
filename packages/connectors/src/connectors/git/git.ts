@@ -191,7 +191,7 @@ async function checkCommit(reader: RepositoryReader, repository: string, branch:
 export const gitConnector: Connector<GitConfig> = {
   id: 'git',
   configSchema: GitConfigSchema,
-  readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === repository),
+  readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}`.toLowerCase() === repository.toLowerCase()),
   repositories: (config) => config.repositories.map((r) => `${gitHost(config)}/${repositoryOf(r)}`),
   readsBranch: (config) => config.branch,
   checkCommits: (config, commits, verify = []) => {

@@ -13,7 +13,7 @@ import { abort } from './abort.ts';
 import { itemTransaction } from './feed.ts';
 import { buildersAtWork } from './fuse.ts';
 import { beat } from './liveness.ts';
-import { goPass } from './go-check.ts';
+import { goNet, goPass } from './go-check.ts';
 import { link } from './link-write.ts';
 import { listsFor } from './projects.ts';
 import { startAnswer, startItem } from './start.ts';
@@ -88,6 +88,35 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
       await append(tx, { orgId: w.p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: w.p.userId, how: 'rested' }, actor: HUB, key: undefined, answer: 'test', named: () => [] });
     });
     expect(startingWords((await w.at(w.one))!)).toBe(`Restarting on ${SEAT.machine}. It ended its turn before the work was done`);
+  });
+
+  test("two checks at once open one builder, wake one at rest with one message, and write each start once in the item's history", async () => {
+    const w = await pressed();
+    const db = w.t.ctx.db;
+    const { id } = (await findItem(w.t.ctx, w.p, w.one)).item;
+    const starts = async () => Number((await db.query<{ n: string }>("select count(*) as n from item_events where item_id = $1 and type = 'told'", [id]))[0]!.n);
+    const both = () => Promise.all([w.pass(), goNet(w.t.ctx, w.p.orgId), w.pass()]);
+    await w.press(w.one);
+    await both();
+    expect([(await w.chats(w.one)).length, await starts()]).toEqual([1, 1]);
+    const [chat] = await w.chats(w.one);
+    // Its builder ended its turn long enough ago that the check wakes it, and the five-minute check runs beside the one its news queued.
+    await db.query("update sprout_queue set state = 'dropped' where conversation_id = $1", [chat!.id]);
+    await appendEvents(db, chat!.id, [{ kind: 'turn.ended', turn: 't1', outcome: 'done', model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
+    await itemTransaction(db, async (tx) => append(tx, { orgId: w.p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: w.p.userId, how: 'rested' }, actor: HUB, key: undefined, answer: 'let go', named: () => [] }));
+    await db.query("update item_events set at = at - interval '1 hour' where item_id = $1", [id]);
+    await both();
+    expect(await db.query("select 1 from sprout_queue where conversation_id = $1 and state = 'queued'", [chat!.id])).toHaveLength(1);
+    expect([(await w.chats(w.one)).length, await starts()]).toEqual([1, 2]);
+  });
+
+  test('a start on an item with open asks says that each holds it, and no builder opens until they are answered', async () => {
+    const w = await pressed();
+    await ask(w.t.ctx, w.session, w.one, '**Open the shop account**\n\nMake it at the till.', 'a1', { header: 'Shop account', why: 'The till needs it.', words: true, asks: 'yours' });
+    await ask(w.t.ctx, w.p, w.one, 'Which prices go first?', 'a2', { header: 'Price order', why: 'It sets the work.', words: true });
+    expect((await w.press(w.one)).line).toBe(`${w.one} is started, and held: no builder opens until each of its 2 open asks is answered or withdrawn: the question "Shop account"; the question "Price order"`);
+    await w.pass();
+    expect(await w.chats(w.one)).toEqual([]);
   });
 
   test('a start whose builder fails to open says why, starts again only when its person presses Start, and a Stop on the way ends the builder for good', async () => {
