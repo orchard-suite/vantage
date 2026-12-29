@@ -47,6 +47,7 @@ button.scn-value:hover{background:var(--hover)}
 .scn-switch small{color:var(--muted);font-size:var(--fs-s)}
 .scn-num{display:flex;gap:8px;align-items:center}
 .scn-num>.field{width:120px}
+.scn-num>.field[placeholder^="$"]{width:200px}
 .scn-bar{display:grid;grid-template-columns:150px minmax(0,1fr) 96px;gap:10px;align-items:center;padding:5px 14px;font-size:var(--fs-m)}
 .scn-bar:last-child{padding-bottom:13px}
 .scn-lead+.scn-bar{padding-top:2px}

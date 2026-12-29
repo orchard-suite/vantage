@@ -1,5 +1,6 @@
 /** The Sprout room: the settings saved from a form into the same text, by an admin alone. */
 import { describe, expect, test } from 'bun:test';
+import { personLimits, setPersonLimits } from '../revise/limits.ts';
 import { pageModel, world } from '../testing.ts';
 
 /** An admin, a person with no role, and the Harbor team space. */
@@ -28,5 +29,24 @@ describe('the Sprout room', () => {
     expect(after.settings.text).toContain('grace@example.com');
     expect((await put(body)).status).toBe(409);
     expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from audit where what = 'sprout.settings.save'"))[0]!.n).toBeGreaterThanOrEqual(1);
+  });
+
+  test('one person\'s own limit leaves everyone\'s alone, never turns a person who is off back on, and is an admin\'s alone', async () => {
+    const t = await room();
+    const { ada, other } = t.made;
+    const at = '/api/v1/admin/sprout/limits/people';
+    const put = (body: unknown, headers = ada) => t.json(at, { method: 'PUT', headers, body: JSON.stringify(body) });
+    const [grace] = await t.ctx.db.query<{ id: string; org_id: string; email: string }>('select id, org_id, email from users where email like $1', ['grace%']);
+    const own = () => personLimits(t.ctx.db, grace!.org_id);
+    expect((await put({ who: grace!.email, daily: 100, monthly: null }, other)).status).toBe(403);
+    expect((await put({ who: grace!.email, daily: 100, monthly: null })).status).toBe(200);
+    expect(await own()).toMatchObject([{ userId: grace!.id, dailyUsd: 100, blocked: false }]);
+    expect((await t.json(`${at}/${grace!.id}`, { method: 'DELETE', headers: other })).status).toBe(403);
+    expect((await t.json(`${at}/${grace!.id}`, { method: 'DELETE', headers: ada })).status).toBe(200);
+    expect(await own()).toEqual([]);
+    await setPersonLimits(t.ctx.db, grace!.org_id, grace!.id, grace!.id, { blocked: true });
+    await put({ who: grace!.id, daily: 20, monthly: 200 });
+    await t.json(`${at}/${grace!.id}`, { method: 'DELETE', headers: ada });
+    expect(await own()).toMatchObject([{ blocked: true }]);
   });
 });

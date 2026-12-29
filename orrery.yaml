@@ -980,6 +980,8 @@ features:
     - POST /api/v1/admin/sprout/agents/:name/give
     - PUT /api/v1/admin/sprout/apps/:app
     - PUT /api/v1/admin/sprout/asks/:id
+    - PUT /api/v1/admin/sprout/limits/people
+    - DELETE /api/v1/admin/sprout/limits/people/:user
     - PUT /api/v1/admin/sprout/cards/:id
     - POST /api/v1/admin/sprout/changes/:id/undo
     - POST /api/v1/admin/sprout/checks
