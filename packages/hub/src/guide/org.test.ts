@@ -68,6 +68,10 @@ describe("the organization's pages", () => {
   test('a person who is no admin names the guide, or a restricted space becomes everyone\'s', async () => {
     const { t, ada, bob, cy, wsId } = await handbook();
     expect((await put(t, '/help/organization', bob.headers, { guide: null })).status).toBe(403);
+    expect((await put(t, '/help/organization', ada.headers, { guide: null })).status).toBe(200);
+    // With none named, an admin is offered the ones they may name.
+    expect((await pageModel(t, '/admin/organization/guide', ada.headers, 'admin-guide')).view.choices.map((x) => x.address)).toEqual(['shop-floor/how-we-work']);
+    expect((await put(t, '/help/organization', ada.headers, { guide: 'shop-floor/how-we-work' })).status).toBe(200);
     await t.ctx.db.query("update workspaces set level = 'restricted' where id = $1", [wsId]);
     expect((await pageModel(t, '/guide', cy.headers, 'guide')).view.org).toBeUndefined();
     expect((await put(t, '/help/organization', ada.headers, { guide: 'shop-floor/how-we-work' })).status).toBe(400);

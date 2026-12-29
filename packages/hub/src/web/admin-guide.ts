@@ -54,7 +54,7 @@ const day = (iso: string): string => new Intl.DateTimeFormat('en-US', { month: '
 
 /** Every guide in a space the admin may open that everyone may read. */
 async function guidesOpen(ctx: AppContext, p: Principal, but: string | undefined): Promise<AdminGuideModel['choices']> {
-  const spaces = new Map((await accessibleWorkspaces(ctx.dbRead, p)).filter((w) => w.level !== RESTRICTED && !w.disabled_at && !w.owner_user_id).map((w) => [w.id, w]));
+  const spaces = new Map((await accessibleWorkspaces(ctx.dbRead, p)).filter((w) => w.level !== RESTRICTED && !w.disabled_at && w.kind === 'team').map((w) => [w.id, w]));
   const rows = await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string }>("select id, slug, workspace_id from documents where workspace_id = any($1::text[]) and form = 'guide' order by name limit 50", [[...spaces.keys()]]);
   const shown = await Promise.all(rows.filter((r) => r.id !== but).map((r) => shownDocument(ctx.dbRead, p, r.workspace_id, r.slug)));
   return shown.flatMap((d) => (d ? [{ address: `${spaces.get(d.workspace_id)!.slug}/${d.slug}`, name: d.name, space: spaces.get(d.workspace_id)!.name }] : []));

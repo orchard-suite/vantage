@@ -82,7 +82,7 @@ export const GUIDE_USE_CSS = `
 .gp-art{height:128px;border-radius:var(--r-card);overflow:hidden}
 .gp .g-kick{margin:0 0 4px}
 .gx-look{border:1px solid var(--line2);border-radius:var(--r-card);overflow:hidden;background:var(--panel)}
-.gp .gx-look+*{margin-top:22px}
+.gp .g-film{margin-bottom:16px}.gp .gx-at+div>.g-film{margin-top:22px}
 .gx-pic{position:relative;overflow:hidden}
 .gx-pic img{display:block;width:100%;height:auto}
 .gx-pic a{display:block;cursor:zoom-in}
