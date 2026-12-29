@@ -55,6 +55,8 @@ export const YOURS = 'The next move is yours.';
 /** What a line says of an item no builder opened for, and of one that stopped with nothing gained. */
 export const couldNotStart = (why: string): string => `It could not start: ${why}.`;
 export const stoppedTimes = (n: number | string): string => `It stopped ${n} times with nothing gained.`;
+/** What a line says of an item whose runs spent all its person gave them. */
+export const spentAll = (usd: number): string => `It spent the $${usd} you gave it, and is not done.`;
 
 /** How a wake from before the go opened. */
 const ORDER_OPENING = 'Vantage: your order ';

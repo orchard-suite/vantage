@@ -30,6 +30,7 @@ import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { conversationSkills, spaceSkills, type SpaceSkill } from './skills/session.ts';
 import { pickModel } from './model-pick.ts';
+import { runRoom } from './run-budget.ts';
 import { purseOf } from './purse.ts';
 import { servedBy } from '../proving/org.ts';
 import { mayUse } from '../templates/access.ts';
@@ -64,7 +65,7 @@ export interface SharedBack {
   readonly person_name?: string;
   /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
   readonly open: boolean;
-  /** What it may still spend on the model (purse.ts), in US dollars; Graft holds the sandbox's agent to it at the gate. */
+  /** What it may still spend on the model (purse.ts), in US dollars, and no more than what is left of the budget its person gave the run; Graft holds the sandbox's agent to it at the gate. */
   readonly budget_usd: number;
   /** The fired job's run it is, with the install it runs for (ORC-0077 point 1); then budget_usd is what the install may still spend. */
   readonly job?: SharedJob;
@@ -113,7 +114,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   // One of the admins' own checks is asked as a person asks, by its author, under the trial it tries.
   const check = r.job_run ? await checkOf(ctx.db, r.org_id, r.job_run) : undefined;
   const job = r.job_run && !check ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : (await purseOf(ctx, ctx.db, r)).usd;
+  const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, r)).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}), ...(check ? { trials: check.trials } : {}) }) : undefined;

@@ -9,8 +9,8 @@ import { BUDGET } from '@vantage/mcp';
 import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { sproutForm } from '../../cards/form.ts';
-import { maybe } from '../../db/db.ts';
 import { requireRoom } from '../../roles.ts';
+import { orgName } from '../../scopes/org-name.ts';
 import { ESTATE, layerVersions } from '../../sprout/layers.ts';
 import { personStack } from '../../sprout/stack.ts';
 import { sproutThing } from '../../sprout/text.ts';
@@ -33,8 +33,8 @@ async function extra(ctx: AppContext, p: Principal, under: SproutUnder): Promise
     case 'apps/all': return { toolsPage: toolsPage(await toolsData(ctx, p)) };
     case 'agents/all': return { agentsPage: agentsPage(await agentsData(ctx, p)) };
     case 'voice/form': {
-      const [form, org] = await Promise.all([sproutForm(ctx.dbRead, p.orgId), maybe<{ name: string }>(ctx.dbRead, 'select name from orgs where id = $1', [p.orgId])]);
-      return { cards: { form, org: org?.name ?? 'your organization' } };
+      const [form, org] = await Promise.all([sproutForm(ctx.dbRead, p.orgId), orgName(ctx.dbRead, p.orgId)]);
+      return { cards: { form, org: org ?? 'your organization' } };
     }
     case 'voice/reads': {
       const stack = await personStack(ctx, p);

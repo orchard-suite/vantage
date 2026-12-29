@@ -33,6 +33,8 @@ export function foldCut(cut: CutTurn | undefined, e: ConversationEvent, placeOf:
     case 'turn.ended':
       return e.limit && e.resumable ? { turn: e.turn, limit: e.limit, seq: e.seq, ...(e.resetsAt ? { resetsAt: e.resetsAt } : {}) } : cut;
     case 'sent':
+      // The hub sent a run on with the budget its person gave it again.
+      if (cut?.limit === 'budget' && e.hub) return undefined;
       return cut && !e.hub && (e.fresh || e.resumes === cut.turn || saysGoOn(e.text)) ? undefined : cut;
     case 'rewound':
       return cut && (placeOf(e.message) ?? 0) < cut.seq ? undefined : cut;

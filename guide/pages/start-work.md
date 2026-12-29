@@ -125,6 +125,8 @@ Vantage starts it once more by itself. If it stops a second time with nothing ne
 - **Try it again** starts it fresh. Do this if you fixed what stopped it.
 - **Let it go** leaves the item open with nobody on it.
 
+Work you started from a conversation with Sprout can also stop because it spent what you gave it. Then **Try it again** lets it spend the same amount once more. See [Have something bigger made](view:sprout#bigger-work).
+
 Read the agent's last note before you choose. If it stopped at the same step twice, the item is often too large or unclear. Split it, or write what done means more plainly.
 
 ## Who can start work {#who-can-start}

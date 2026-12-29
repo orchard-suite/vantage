@@ -27,9 +27,11 @@ import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
+import { TRY_AGAIN } from './hub-questions.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
 import { answerStarts } from './answer-starts.ts';
+import { renewIfSpent } from '../sprout/run-budget.ts';
 import { answeredIn, chatThatAsked, sendAnswer, turnChat, type AnsweredData, type AskingChat } from '../sprout/answer-back.ts';
 import { landPictures, withPictures } from './answer-pictures.ts';
 import type { StepLook } from './step-checks.ts';
@@ -498,6 +500,8 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const chose = sentValues && send && !picked.length ? [send] : picked;
     if (chose.some((o) => !labels.includes(o))) throw badRequest(`${s.key}'s question offers ${labels.length ? labels.join(', ') : 'no choices to pick; answer it in words'}`);
     await mayTryAgain(tx, p, s, q, chose[0]);
+    // One whose runs spent their budget has the same again with its person's yes.
+    if (q.by === null && chose[0] === TRY_AGAIN) await renewIfSpent(tx, s.id);
     if (chose.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);
     let values: Record<string, string> | undefined;
     if (send && chose[0] === send) {

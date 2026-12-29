@@ -31,7 +31,7 @@ async function surface(): Promise<Record<string, unknown>> {
   const door = sproutDoor(t.ctx, me.principal, waitsAlone(), async () => 'held');
   const front = inProcess(door.server);
   const hub = inProcess(hubTools(t.ctx, me.principal));
-  const own = inProcess(sproutServer(true));
+  const own = inProcess(sproutServer(true, { makers: [{ name: 'deck-builder', title: 'Build a deck' }], offer: async () => '', gap: async () => '' }));
   const person = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
   const out = {
     // The kernel the runtime reads back as each conversation's `chat` (shared-back.ts), for a member, an admin, the web, and the day's conversation with the chief of staff skill that ships with Vantage (VAN-5042 point 17).

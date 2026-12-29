@@ -90,6 +90,7 @@ type RowBody =
   | { readonly kind: 'tool-card'; readonly id: string; readonly entries: readonly CardEntry[]; readonly outcome?: TurnOutcome }
   /** An act held for the person's Send: its card, where the turn made it. */
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
+  | { readonly kind: 'offer'; readonly id: string; readonly entry: EntryOf<'offer'> }
   /** A card of the person's Sprout that Sprout changed for them, with Undo (VAN-5096). */
   | { readonly kind: 'tuned'; readonly id: string; readonly entry: EntryOf<'tuned'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
@@ -228,6 +229,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         }
         case 'act':
           return { kind: 'act', id: entry.id, entry };
+        case 'offer':
+          return { kind: 'offer', id: entry.id, entry };
         case 'tuned':
           return { kind: 'tuned', id: entry.id, entry };
         case 'compacted':

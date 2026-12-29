@@ -14,6 +14,7 @@ import { MACHINE, NUDGE_MINUTES, START_LIVE, type Go } from './go.ts';
 import { standsOf, type Stand } from './go-stands.ts';
 import { asksOf } from './question-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
+import { budgetsSpent } from '../sprout/run-budget.ts';
 
 /** An open question on an item, as the check tells one from another: by its id, never by its words. */
 export interface OpenQuestion {
@@ -66,6 +67,8 @@ export interface Goal {
   readonly settling: boolean;
   /** How many times the check started it since the work last gained something (a line met, a link such as new code, an answer, a wait that ended, a move, or a new go), less each start its machine cut off by starting again. */
   readonly starts: number;
+  /** What its person let its runs spend, in US dollars, once a run spent it all: it goes on only when they say so. */
+  readonly spent?: number;
   /** The session that waited on it resumes it (ORC-1021): it is still its waiter, or a wake holds it for that session. */
   readonly resumes: boolean;
   /** Its parts, so a part that ships is news. */
@@ -100,7 +103,7 @@ export const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.
 /** Only the hub moves it now: it, or every item at the end of its waits, waits on proof the hub reads. A worker started on it would find nothing to do. */
 export const onProof = (g: Goal): boolean => !g.asked && g.stands.length > 0 && g.stands.every((s) => s.hub);
 
-type GoalRow = Omit<Goal, 'doneStates' | 'fused' | 'limit' | 'broke' | 'place' | 'stands'> & { readonly kind_id: string; readonly org_id: string; readonly broke: string | null; readonly plan_id: string | null };
+type GoalRow = Omit<Goal, 'doneStates' | 'fused' | 'limit' | 'broke' | 'place' | 'stands' | 'spent'> & { readonly kind_id: string; readonly org_id: string; readonly broke: string | null; readonly plan_id: string | null };
 
 /** SQL for the open questions of the item aliased `a`, in the few words the check reads: the one for the yes a start waits on is its start's own, never news to whoever started it. */
 const questionsOf = (a: string): string => `(select coalesce(jsonb_agg(jsonb_build_object('id', q ->> 'id', 'step', coalesce((q ->> 'step')::boolean, false)) order by n), '[]'::jsonb) from jsonb_array_elements(${a}.questions) with ordinality as x (q, n) where not (q ? 'gate'))`;
@@ -170,6 +173,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
   const defs = new Map<string, KindDef | undefined>();
   const places = rows.length ? await placesIn(db, rows[0]!.org_id, await streamKinds(db, rows[0]!.org_id), rows.map((r) => r.id)) : new Map<string, Place>();
   const stands = rows.length ? await standsOf(ctx, rows[0]!.org_id, person, rows.filter((r) => !closed(r)).map((r) => r.id)) : new Map<string, Stand[]>();
+  const spent = await budgetsSpent(db, rows.filter((r) => !closed(r)).map((r) => r.id));
   const goals: Goal[] = [];
   for (const r of rows) {
     if (!defs.has(r.kind_id)) defs.set(r.kind_id, (await kindById(db, r.kind_id))?.definition);
@@ -192,11 +196,12 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
       questions: r.questions,
       waits: r.waits && !r.go.past,
       run: r.run,
-      ordered: r.ordered && !failed.has(r.id),
+      ordered: r.ordered && !failed.has(r.id) && !spent.has(r.id),
       ...(broke ? { broke } : {}),
       lapsed: r.lapsed,
       settling: r.settling,
       starts: r.starts,
+      ...(spent.has(r.id) ? { spent: spent.get(r.id)! } : {}),
       resumes: r.resumes,
       parts: r.parts,
       doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [],

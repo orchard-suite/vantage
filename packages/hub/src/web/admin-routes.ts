@@ -6,7 +6,7 @@
  * Money, Jobs, the Sprout section (sprout-console/routes.ts), Health, Connectors and drift, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
-import { maybe } from '../db/db.ts';
+import { orgName } from '../scopes/org-name.ts';
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';

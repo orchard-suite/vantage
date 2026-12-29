@@ -15,12 +15,14 @@
  * press: it waits for a yes, and no conversation opens (VAN-2045).
  */
 import type { AppContext } from '../context.ts';
+import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { overrides } from '../roles.ts';
 import { badRequest, forbidden, type HttpError } from '../http.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { endConversation } from './end-conversation.ts';
 import { everRan, runOf } from './on-item.ts';
+import { renewIfSpent } from './run-budget.ts';
 import { placesFor, templateOf, type StartPick, type StartPlaces } from './start-places.ts';
 import { carryOn, startConversation } from './start.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
@@ -120,7 +122,8 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   await requireFree(ctx.db, p, f.item);
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const running = await runOf(ctx.db, o, f.item.id);
-  const rests = running?.state === 'done' || running?.state === 'failed';
+  // One with a message in line goes on by itself: the hub sends it no second.
+  const rests = (running?.state === 'done' || running?.state === 'failed') && !(await maybe(ctx.db, "select 1 from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') limit 1", [running.id]));
   // The check asks the right itself, over what it is about to start.
   if (!pick.checked && (!running || rests) && !(await mayStart(ctx.db, p.userId, f.item.workspaceId))) return askToStart(ctx, p, f, pick.template ?? (pick.host === undefined ? undefined : MACHINE));
   // A start that names another place moves the item there: the run that rests is ended, and a new one opens on the place named. With no pick, or a machine the check picked, it goes on where it is.
@@ -129,6 +132,8 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const now = running && (rests || fresh) ? await ownConversation(ctx.db, o, running.id) : undefined;
   const moves = now !== undefined && (pick.template !== undefined ? templateOf(now) !== pick.template : pick.host !== undefined && !pick.checked && now.host !== pick.host);
   if (running && !moves && !fresh) {
+    // The start is the person's word that it goes on, so a run that spent its budget has the same again.
+    if (rests) await renewIfSpent(ctx.db, f.item.id);
     const row = rests ? await carryOn(ctx, o, running.id, f.item) : await ownConversation(ctx.db, o, running.id);
     if (rests) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
     return { row, started: false, ...(rests ? { resumed: true as const } : {}), line: `${f.item.key} ${rests ? 'carries on' : 'runs already'} on ${templateOf(row) ?? row.host}, in ${row.title || row.id}` };

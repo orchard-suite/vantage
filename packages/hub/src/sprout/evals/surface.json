@@ -1,10 +1,10 @@
 {
   "kernel": {
-    "member": "d20ae1667ebe61cf",
-    "admin": "e9a8907af98fd4f3",
-    "web": "eaf092452a101f2e",
-    "named": "f61d2406a64cb770",
-    "chief": "02f2ad8122f1e788"
+    "member": "9e587f304239538d",
+    "admin": "ca6df04bcd298143",
+    "web": "4db7ccd45be2e639",
+    "named": "229ae14d66d1e4a3",
+    "chief": "cbf03a71b3f80666"
   },
   "web": [
     "WebSearch",
@@ -80,7 +80,9 @@
     "write_page": "38d933b8d5a73cfe"
   },
   "sprout": {
+    "count_gap": "77d8ff6d7ab49111",
     "html_render": "d13635f6623293c2",
+    "offer_work": "5367822c771f06df",
     "request_secret": "a9f23ac1b52e9cf5",
     "send_to_user": "e4e0da41e6fc4f25",
     "show_on_page": "d64434f1de4c73fc"

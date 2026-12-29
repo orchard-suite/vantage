@@ -80,8 +80,8 @@ export async function rewindTo(db: Db, conversationId: string, message: string):
   await append(db, conversationId, [{ kind: 'rewound', message, point }]);
 }
 
-/** Events a fork leaves behind: acts wait for the conversation that held them, and messages still waiting are its own. */
-const LEFT: ReadonlySet<string> = new Set(['act.held', 'act.settled', 'queued', 'queue.edited', 'queue.dropped', 'queue.ahead', 'queue.waiting', 'suggestion']);
+/** Events a fork leaves behind: acts and cards of work wait for the conversation that held them, and messages still waiting are its own. */
+const LEFT: ReadonlySet<string> = new Set(['act.held', 'act.settled', 'offer', 'offer.settled', 'queued', 'queue.edited', 'queue.dropped', 'queue.ahead', 'queue.waiting', 'suggestion']);
 
 /**
  * Copies a conversation up to the end of one of its turns into a new one of

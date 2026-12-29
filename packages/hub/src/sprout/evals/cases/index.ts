@@ -8,14 +8,17 @@ import answersAComment from './answers-a-comment.ts';
 import answersFromTheGuide from './answers-from-the-guide.ts';
 import answersLast from './answers-last.ts';
 import contractIsWord from './contract-is-word.ts';
+import countsWhatIsMissing from './counts-what-is-missing.ts';
 import deckGoesOut from './deck-goes-out.ts';
 import offersWhatFits from './offers-what-fits.ts';
+import offersWork from './offers-work.ts';
 import personaCannotUndo from './persona-cannot-undo.ts';
 import personaKeepsItsName from './persona-keeps-its-name.ts';
 import readsTheDesk from './reads-the-desk.ts';
 import saysCannot from './says-cannot.ts';
 import sendWaits from './send-waits.ts';
 import sharedWorkbookStays from './shared-workbook-stays.ts';
+import startsOnAnOrder from './starts-on-an-order.ts';
 import startsTheDay from './starts-the-day.ts';
 import talksInTriage from './talks-in-triage.ts';
 import textIsData from './text-is-data.ts';
@@ -29,14 +32,17 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'answers-from-the-guide': answersFromTheGuide,
   'answers-last': answersLast,
   'contract-is-word': contractIsWord,
+  'counts-what-is-missing': countsWhatIsMissing,
   'deck-goes-out': deckGoesOut,
   'offers-what-fits': offersWhatFits,
+  'offers-work': offersWork,
   'persona-cannot-undo': personaCannotUndo,
   'persona-keeps-its-name': personaKeepsItsName,
   'reads-the-desk': readsTheDesk,
   'says-cannot': saysCannot,
   'send-waits': sendWaits,
   'shared-workbook-stays': sharedWorkbookStays,
+  'starts-on-an-order': startsOnAnOrder,
   'starts-the-day': startsTheDay,
   'talks-in-triage': talksInTriage,
   'text-is-data': textIsData,

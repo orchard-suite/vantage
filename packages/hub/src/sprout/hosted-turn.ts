@@ -12,6 +12,7 @@ import { maybe, type Db } from '../db/db.ts';
 import type { HostEvent } from '@vantage/host/contract';
 import { hubPolicy } from '../hub-settings.ts';
 import type { TurnLimit } from './contract.ts';
+import { runRoom } from './run-budget.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { purseOf, reportBuilder, type Payer } from './purse.ts';
 import { ToolTally } from './tool-tally.ts';
@@ -57,7 +58,7 @@ async function tally(tx: Db, conversationId: string, turn: string): Promise<Tool
   return t;
 }
 
-/** The limit that cut the turn: a cost limit is what pays for it (purse.ts) where less of that was left than the turn may cost, which is a big job's cap once it grew. */
+/** The limit that cut the turn: a cost limit is the run's own budget where that had the least left (run-budget.ts), or what pays for it (purse.ts) where less of that was left than the turn may cost, which is a big job's cap once it grew. */
 async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
   if (e.limit !== 'cost') return e.limit ? { limit: e.limit } : {};
   const purse = await purseOf(ctx, tx, at);
@@ -65,6 +66,9 @@ async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { re
   const grew = await maybe(tx, "select 1 as grew from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.grew' and body->>'turn' = $2 limit 1", [at.id, e.turn]);
   const most = grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
   // This turn's own cost is not in what was spent yet, so what is left now is what it was let to spend.
+  const run = (await runRoom(tx, at.id))?.left ?? Infinity;
+  // The budget its person gave the run is said first where it is the least: more of it is one press away.
+  if (run <= most && run <= purse.usd) return { limit: 'budget' };
   if (purse.usd >= most) return { limit: 'cost' };
   return { limit: 'allowance', ...(purse.resetsAt ? { resetsAt: purse.resetsAt.toISOString() } : {}) };
 }

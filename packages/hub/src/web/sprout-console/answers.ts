@@ -1,5 +1,6 @@
 /** Whether what Sprout says is any good: thumbs and why, what became of its drafts, the organization's own checks, and notes people chose to send. */
-import { nearDay, shortDay } from '../../day.ts';
+import { nearDay, shortDay, timeZone } from '../../day.ts';
+import { gapsIn } from '../../sprout/gaps.ts';
 import { checksOf, type Check } from '../../sprout/watch/checks.ts';
 import { RATED_WORDS, sentNotes, type RatedWhy } from '../../sprout/watch/ratings.ts';
 import { sproutConfigured } from '../../sprout/credential.ts';
@@ -37,7 +38,7 @@ export const answersPage: Page = async (a) => {
   const month = a.period === 'month';
   const n = month ? 30 : 7;
   const span = lastDays(n);
-  const [now, was, drafts, checks, notes] = await Promise.all([countsIn(db, p.orgId, span), countsIn(db, p.orgId, lastDays(n, 1)), draftsIn(db, p.orgId, span), checksOf(db, p.orgId), sentNotes(db, p.orgId, FEW)]);
+  const [now, was, drafts, checks, notes, missing] = await Promise.all([countsIn(db, p.orgId, span), countsIn(db, p.orgId, lastDays(n, 1)), draftsIn(db, p.orgId, span), checksOf(db, p.orgId), sentNotes(db, p.orgId, FEW), gapsIn(db, p.orgId, span, timeZone())]);
   const up = now.n('rated', 'up');
   const why = now.all('rated').filter((t) => t.key.startsWith('down|')).map((t) => ({ label: RATED_WORDS[t.key.slice(5) as RatedWhy] ?? 'Something else', n: t.n })).filter((x) => x.n > 0);
   const down = why.reduce((t, x) => t + x.n, 0);
@@ -66,6 +67,8 @@ export const answersPage: Page = async (a) => {
       ...(a.acts ? { acts: [...when(ran.length, { kind: 'call' as const, label: 'Ask them now', method: 'POST' as const, url: `${API}/checks/ask`, done: 'Asking. Each answer shows here in a few minutes.' }), add] } : {}),
     }),
     section('notes', 'Notes people sent you', notes.length ? notes.map((x) => row(`"${x.note}"`, `${x.team ? `${x.team}, ` : ''}${shortDay(x.day)}. The note is all you get, never the chat.`, ...when<Act>(a.acts, { kind: 'form', label: 'Turn into a check', form: { method: 'POST', url: `${API}/notes/${x.id}/check`, fields: checkFields({ ask: '', must: '' }), save: 'Add the check' } }, { kind: 'call', label: 'Done', quiet: true, method: 'POST', url: `${API}/notes/${x.id}/done` }))) : none('No notes wait. A person may send one with a thumb down.')),
+    // What people wanted that no agent here makes, so an admin sees what is worth building next (ORC-0069 point 10).
+    ...when(missing.length, section('missing', 'Asked for, and nothing here makes it', missing.map((g) => bar(g.makes, g.times, missing[0]!.times, count(g.times))), { says: 'Counted by the kind of thing alone, never by who asked or their words.' })),
   ];
   return { title: 'Answers', says: 'Is what it says any good?', acts: [periods('answers', month ? 'month' : 'week', [['week', 'Week'], ['month', 'Month']])], blocks };
 };
