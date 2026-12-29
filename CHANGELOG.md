@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.44.1](https://github.com/orchard-suite/vantage/compare/v11.44.0...v11.44.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** start only work a builder takes ([50163f4](https://github.com/orchard-suite/vantage/commit/50163f46607f3a8a98868e256cd4f37b21792290))
+
 ## [11.44.0](https://github.com/orchard-suite/vantage/compare/v11.43.1...v11.44.0) (2026-12-29)
 
 ### Features
