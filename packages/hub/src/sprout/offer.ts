@@ -25,6 +25,7 @@ import { kindsFor } from '../tracking/read.ts';
 import { startAskOf } from '../tracking/start-ask.ts';
 import { startItem } from '../tracking/start.ts';
 import { put } from '../tracking/write.ts';
+import { keepTitles } from '../writing/title.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { openOnHost } from './hosts.ts';
 import { startOnItem } from './item-start.ts';
@@ -109,7 +110,9 @@ export interface Raised {
 /** Shows the card in the person's chat, or, on their order, starts the work and shows that it did. */
 export async function raiseOffer(ctx: AppContext, p: Principal, conversationId: string, input: OfferInput): Promise<Raised> {
   const facts = await offerFacts(ctx, p, conversationId);
-  const work = workOf(facts.makers, input);
+  const asked = workOf(facts.makers, input);
+  // Sprout's title is one a newcomer reads, as any agent's is: it hears of a fault here, before the person sees a card.
+  const work = { ...asked, title: (await keepTitles(ctx, p, [asked.title], 'change', bodyOf(asked))).titles[0] ?? asked.title };
   const now = await maybe<{ turn: string | null; hub: boolean | null }>(
     ctx.db,
     `select (select h.turn from sprout_hosted h where h.conversation_id = $1) as turn,
@@ -127,7 +130,13 @@ export async function raiseOffer(ctx: AppContext, p: Principal, conversationId: 
   await append(ctx.db, conversationId, [{ kind: 'offer', offer: id, turn: now?.turn ?? '', card }]);
   ctx.log.info('sprout.offer.raised', { conversationId, userId: p.userId, offer: id, template: work.template, ordered: input.ordered === true });
   if (!input.ordered) return { offer: id, card };
-  return { offer: id, card, end: await pressOffer(ctx, p, conversationId, id, { ...work, usd: facts.usd, place: facts.place }) };
+  try {
+    return { offer: id, card, end: await pressOffer(ctx, p, conversationId, id, { ...work, usd: facts.usd, place: facts.place }) };
+  } catch (err) {
+    // The person never pressed this card, so none is left for them: Sprout hears why, and its next try shows its own.
+    await settle(ctx, conversationId, p, id, { outcome: 'dropped', title: work.title, text: 'This one did not start, and nothing was written.' }, true);
+    throw err;
+  }
 }
 
 /** Takes a waiting card for one press, or answers why it takes none. */

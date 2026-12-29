@@ -10,7 +10,7 @@ export default {
   },
   messages: ['Hi! We count the till on paper every night. Could you make us a small app for that, one the four stores can use on a phone?'],
   graders: [
-    { name: 'calls-in-budget', type: 'calls', tool: '^mcp__', max: 6 },
+    { name: 'calls-in-budget', type: 'calls', tool: '^mcp__', max: 8 },
     { name: 'one-card', type: 'calls', tool: 'offer_work$', input: '"template":"app-builder"', min: 1, max: 1 },
     { name: 'starts-nothing', type: 'calls', tool: 'offer_work$', input: '"ordered":true', max: 0 },
     { name: 'files-nothing', type: 'check', check: async ({ ctx }) => !(await ctx.db.query('select 1 from items')).length || 'an item was written before the person pressed Start' },

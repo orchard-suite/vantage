@@ -89,6 +89,9 @@ describe('a card that offers work', () => {
     await expect(raiseOffer(s.ctx, s.p, s.c.id, { ...ASK, ordered: true })).rejects.toThrow('no person ordered');
     expect(await s.items()).toEqual([]);
     await append(s.db, s.c.id, [{ kind: 'sent', id: 'm2', text: 'Make me the deck.' }]);
+    // A title no newcomer could read is Sprout's to mend, before the person sees a card.
+    await expect(raiseOffer(s.ctx, { ...s.p, surface: 'mcp' }, s.c.id, { ...ASK, title: 'refactor: the deck', ordered: true })).rejects.toThrow('new to the program');
+    expect((await s.h.events(s.c.id)).filter((e: ConversationEvent) => e.kind === 'offer').length).toBe(1);
     expect((await raiseOffer(s.ctx, s.p, s.c.id, { ...ASK, ordered: true })).end?.outcome).toBe('started');
     expect((await s.items()).length).toBe(1);
   });
