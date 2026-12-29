@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.49.1](https://github.com/orchard-suite/vantage/compare/v11.49.0...v11.49.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** settle with a check, pin from the menu ([4c1e2bb](https://github.com/orchard-suite/vantage/commit/4c1e2bb36a5e9b350fa3ea26bc78dea6ad757a5b))
+
 ## [11.49.0](https://github.com/orchard-suite/vantage/compare/v11.48.0...v11.49.0) (2026-12-29)
 
 ### Features
