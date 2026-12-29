@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.43.0](https://github.com/orchard-suite/vantage/compare/v11.42.0...v11.43.0) (2026-12-29)
+
+### Features
+
+* **vantage:** a guide is one set of pages ([d6c2ca2](https://github.com/orchard-suite/vantage/commit/d6c2ca25e505ed1dfef48c5c296ac858e0dbbfcb))
+* **vantage:** end a page's basics with a rule ([9f59725](https://github.com/orchard-suite/vantage/commit/9f59725c093bf0e4d3d4881f355e5be342812c41))
+* **vantage:** number, box, and drag in a picture ([bec9057](https://github.com/orchard-suite/vantage/commit/bec905754e172e0d4d47637e63c4a1d51960f2bf))
+* **vantage:** serve one guide that goes deeper ([4d352f6](https://github.com/orchard-suite/vantage/commit/4d352f6d1da59f5c6379ba769bbec80391ce1bfe))
+* **vantage:** one guide with the basics marked ([1bc6533](https://github.com/orchard-suite/vantage/commit/1bc65331e02a40cff6672417148b62dbed413735))
+
+### Bug Fixes
+
+* **vantage:** keep a pick list inside its window ([ee37559](https://github.com/orchard-suite/vantage/commit/ee375595565b83bf1b6a08692b5974aca451dae9))
+* **vantage:** open the empty spots settings again ([9aaa55c](https://github.com/orchard-suite/vantage/commit/9aaa55c4670fb8389395b83ec89b99f78feeec83))
+* **vantage:** mark the basics' end as a section ([130d7ba](https://github.com/orchard-suite/vantage/commit/130d7ba3e70441c9bc77ed694060adf5e8dd8562))
+
 ## [11.42.0](https://github.com/orchard-suite/vantage/compare/v11.41.0...v11.42.0) (2026-12-29)
 
 ### Features
