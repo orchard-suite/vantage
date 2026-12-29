@@ -18,9 +18,9 @@ const form: SproutForm = {
   keepDays: 90,
   persona: 'default',
   personas: ['default', 'engineer'],
-  skills: { workspaces: [], chief: '', teams: [{ slug: 'harbor', name: 'Harbor' }], chiefs: ['harbor:morning'], shipped: 'You are their chief of staff.\n\nThe hub is the memory.' },
+  skills: { workspaces: [], chief: '', teams: [{ slug: 'harbor', name: 'Harbor' }], chiefs: ['estate:morning'], shipped: 'You are their chief of staff.\n\nThe hub is the memory.' },
   seat: { name: '', usdMonth: null, bought: null, notRenewed: null },
-  kept: ['No marketplace.', 'Conversations are private.'],
+  kept: ['Conversations are private.'],
 };
 
 describe("Sprout's settings form", () => {

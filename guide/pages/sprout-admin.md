@@ -61,6 +61,15 @@ A persona is a set of instructions with a name. A person picks one for a convers
 
 Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
 
+## Let a space teach Sprout a skill
+
+A skill is a short text that says how to do one job, such as how your team writes release notes. Most skills come with a person's tool packs. A space can also write its own.
+
+1. Open **Settings**. Under **Personas and skills**, turn on the space and press **Save**.
+2. The owner of the space asks Sprout: "Write a skill for this space that says how we write release notes."
+
+Everyone in that space has the skill from their next conversation. Nobody outside the space sees it. A skill is only words: it gives Sprout no new tool.
+
 ## Choose what people are asked
 
 [Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there.

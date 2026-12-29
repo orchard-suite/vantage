@@ -275,7 +275,7 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
             <GovTable
               head={['Skill', 'Where from', 'Last 30 days']}
               none={m.skills.none}
-              rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.refused ? <span key="w" className="st-over">Refused: {r.refused}</span> : r.line, r.uses])}
+              rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.line, r.uses])}
             />
           </AdmSec>
         </>
