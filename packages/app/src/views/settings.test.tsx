@@ -1,6 +1,6 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
-import { fireEvent } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { defaultPrefs, PREF_NAMES, type PrefName } from '../../../hub/src/prefs/model.ts';
 import type { PrefSource } from '../../../hub/src/prefs/repo.ts';
@@ -121,8 +121,9 @@ describe('Preferences', () => {
     expect((steps.querySelector('input[value=showAll]') as HTMLInputElement).checked).toBe(true);
     fireEvent.click(steps.querySelector('input[value=zen]')!);
     fireEvent.click(c.querySelector('#chat [aria-label="When a turn ends"] input[value=steps]')!);
+    fireEvent.click(within(c).getByRole('radiogroup', { name: 'What a screen reader hears' }).querySelector('input[value=messages]')!);
     await settle();
-    expect(sent.map((x) => x.body)).toEqual([{ 'sprout.tools': 'zen' }, { 'sprout.fold': 'steps' }]);
+    expect(sent.map((x) => x.body)).toEqual([{ 'sprout.tools': 'zen' }, { 'sprout.fold': 'steps' }, { 'sprout.aloud': 'messages' }]);
   });
 
 });

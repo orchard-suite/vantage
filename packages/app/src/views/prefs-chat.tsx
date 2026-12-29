@@ -1,10 +1,10 @@
 /**
- * How Sprout's chat draws a conversation: the steps it shows, and what a
- * finished turn folds. A person's own is on Your Sprout, under Engine and
+ * How Sprout's chat draws a conversation: the steps it shows, what a
+ * finished turn folds, and what a screen reader hears. A person's own is on Your Sprout, under Engine and
  * tools; an admin sets the default for everyone on General.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { CHAT_FOLDS_WORDS, CHAT_TOOLS_WORDS } from '../../../hub/src/sprout/chat-view.ts';
+import { CHAT_ALOUD_WORDS, CHAT_FOLDS_WORDS, CHAT_TOOLS_WORDS } from '../../../hub/src/sprout/chat-view.ts';
 import { Row, Sec } from '../kit/settings.tsx';
 import { Mark, Radios, type Choice, type Saver } from './prefs-kit.tsx';
 
@@ -23,6 +23,12 @@ const FOLD_CHOICES: readonly Choice[] = [
   ['off', CHAT_FOLDS_WORDS.off, 'The whole turn stays open.'],
 ];
 
+const ALOUD_CHOICES: readonly Choice[] = [
+  ['status', CHAT_ALOUD_WORDS.status, 'When Sprout starts, needs you, and ends: "Working", "Needs your input", "Done".'],
+  ['messages', CHAT_ALOUD_WORDS.messages, 'Also each message Sprout finishes on its way to the answer.'],
+  ['everything', CHAT_ALOUD_WORDS.everything, 'Also each step as Sprout takes it, such as a search or a read.'],
+];
+
 /** How Sprout's chat draws a conversation, in the dock and on Sprout's page. */
 export function Chat({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   return (
@@ -32,6 +38,9 @@ export function Chat({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
       </Row>
       <Row label="When a turn ends" small="What folds behind the line that says how long Sprout worked. One press opens it." mark={<Mark m={m} s={s} name="sprout.fold" />}>
         <Radios s={s} name="sprout.fold" label="When a turn ends" choices={FOLD_CHOICES} current={m.prefs['sprout.fold']} />
+      </Row>
+      <Row label="What a screen reader hears" small="How much is read aloud while Sprout works. The final answer is not read out: you find it in the conversation." mark={<Mark m={m} s={s} name="sprout.aloud" />}>
+        <Radios s={s} name="sprout.aloud" label="What a screen reader hears" choices={ALOUD_CHOICES} current={m.prefs['sprout.aloud']} />
       </Row>
     </Sec>
   );
