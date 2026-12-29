@@ -26,7 +26,7 @@ describe('an admin library holds only their own and shared spaces', () => {
     expect(await slugs('/api/v1/workspaces?all=true', grace)).toEqual([ws]);
     const hits = async (headers: Record<string, string>) => ((await t.json('/api/v1/search?q=Shoppers', { headers })).body['hits'] as unknown[]).length;
     expect([await hits(admin), await hits(grace)]).toEqual([0, 1]);
-    const visit = await pageModel(t, `/w/${ws}`, admin, 'room');
+    const visit = await pageModel(t, `/w/${ws}?tab=overview`, admin, 'room');
     expect([visit.place, visit.view.head.visiting]).toEqual([{ kind: 'admin' }, true]);
     expect((await pageModel(t, `/admin/w/${ws}`, admin, 'admin-workspace')).view.live).toBe(true);
     // Sharing brings it into the admin's library.

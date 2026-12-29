@@ -8,9 +8,8 @@
 import type { Db } from '../db/db.ts';
 import { BADGES, type Badge, type Measure } from './catalog.ts';
 import { FIRSTS } from './firsts.ts';
-import { deedsOf } from './hands-on.ts';
 import { isMetal, roundOf } from './ladder.ts';
-import { RECORD_DEEDS, steps, type Done, type Step } from './records.ts';
+import { deedsOf, RECORD_DEEDS, steps, type Done, type Step } from './records.ts';
 
 export interface Level {
   readonly badge: string;

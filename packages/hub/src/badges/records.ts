@@ -6,7 +6,7 @@
  * out, or asks for a day off to be worked.
  */
 import { addDays, isWeekday, mondayOf } from './days.ts';
-import type { RecordName } from './catalog.ts';
+import type { Measure, RecordName } from './catalog.ts';
 
 /** One deed as a record reads it. */
 export interface Done {
@@ -36,6 +36,9 @@ export const RECORD_DEEDS: Readonly<Record<RecordName, string>> = {
   true: 'true-week',
   'best-night': 'night',
 };
+
+/** The deeds a measure reads; a badge about other badges reads none. */
+export const deedsOf = (m: Measure): readonly string[] => ('count' in m ? [m.count] : 'first' in m ? [m.first, m.then] : 'holds' in m ? [m.holds] : 'record' in m ? [RECORD_DEEDS[m.record]] : []);
 
 /** Things finished in one week, for it to count toward Steady Hand. */
 const STEADY = 5;

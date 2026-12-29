@@ -8,10 +8,7 @@ import { shippedGuide, SHIPPED_KEY } from '../guide/shipped.ts';
 import { BADGES, type Measure } from './catalog.ts';
 import { FIRSTS } from './firsts.ts';
 import type { Kept } from './keep.ts';
-import { RECORD_DEEDS } from './records.ts';
-
-/** The deeds a measure reads; a badge about other badges reads none. */
-export const deedsOf = (m: Measure): readonly string[] => ('count' in m ? [m.count] : 'first' in m ? [m.first, m.then] : 'holds' in m ? [m.holds] : 'record' in m ? [RECORD_DEEDS[m.record]] : []);
+import { deedsOf } from './records.ts';
 
 /** The deeds of the firsts a badge counts; one that counts all of them teaches nothing in particular. */
 const firstsOf = (m: Measure): readonly string[] => ('firsts' in m && m.firsts !== 'all' ? FIRSTS.filter((f) => (typeof m.firsts === 'string' ? f.set === m.firsts : m.firsts.includes(f.id))).map((f) => f.deed) : []);

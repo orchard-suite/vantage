@@ -16,8 +16,9 @@ describe('space page', () => {
   test('opens to its members, and to nobody signed out or at a space that is not there', async () => {
     const t = await space();
     const { me, ws } = t.made;
-    expect(partOf((await pageModel(t, `/w/${ws}`, me, 'room')).view.board, 'space-docs').docs.map((d) => d.slug)).toEqual(['sample']);
+    expect(partOf((await pageModel(t, `/w/${ws}?tab=overview`, me, 'room')).view.board, 'space-docs').docs.map((d) => d.slug)).toEqual(['sample']);
     expect((await t.app.request(`/w/${ws}`)).status).toBe(401);
+    expect((await t.app.request(`/w/${ws}?tab=overview`)).status).toBe(401);
     expect((await t.app.request('/w/nope', { headers: me })).status).toBe(404);
   });
 

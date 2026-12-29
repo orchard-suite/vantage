@@ -4,16 +4,14 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { shippedCovered } from '../guide/coverage.ts';
 import { shippedGuide } from '../guide/shipped.ts';
-import { BADGES, NO_BADGE, type Measure } from './catalog.ts';
+import { BADGES, NO_BADGE } from './catalog.ts';
 import { FIRSTS, SET_PAGES } from './firsts.ts';
 import { ITEM_RULES } from './item-deeds.ts';
 import { earned, type Tally } from './judge.ts';
 import { hoursOf, nightOf } from './nights.ts';
 import { groupDeeds, GROUPS } from './person-deeds.ts';
 import { DOOR_DEEDS } from './did.ts';
-import { RECORD_DEEDS } from './records.ts';
-
-const deedsOf = (m: Measure): string[] => ('count' in m ? [m.count] : 'first' in m ? [m.first, m.then] : 'holds' in m ? [m.holds] : 'record' in m ? [RECORD_DEEDS[m.record]] : []);
+import { deedsOf } from './records.ts';
 
 /** What writes a deed down beside the rule lists: a talk read, a week or a night worked out, a question answered, an act noted where it happens. */
 const WRITERS = ['badges/talk-deeds.ts', 'badges/weeks.ts', 'badges/nights.ts', 'badges/refresh.ts', 'badges/hands-on.ts', 'badges/did.ts', 'badges/keep.ts', 'guide/quiz.ts', 'desk/feedback.ts', 'program/since.ts'];
