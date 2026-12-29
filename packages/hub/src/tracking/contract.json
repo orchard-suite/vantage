@@ -25,7 +25,8 @@
     "params": [],
     "query": [
       "space",
-      "mode"
+      "mode",
+      "of"
     ],
     "body": []
   },

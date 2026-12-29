@@ -1,6 +1,7 @@
 /** The Work tab's display (VAN-5017): an author sets the default for everyone, a viewer may not, and a reader's own wins over it. */
 import { describe, expect, test } from 'bun:test';
-import { bare, workPage } from '../testing.ts';
+import { bare, pageModel, workPage } from '../testing.ts';
+import { PAGE_HEADER } from './app-paths.ts';
 
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item }\nviews: []\n';
 
@@ -16,13 +17,21 @@ describe('the work display', () => {
     expect((await share(grace, 'SHOP', { view: 'board', display: { order: 'updated' } })).status).toBe(403);
     expect((await share(ada, 'NOPE', { view: 'board', display: {} })).status).toBe(400);
     expect((await share(ada, 'SHOP', { view: 'board', display: { order: 'updated' } })).status).toBe(200);
-    const view = async () => (await workPage(t, `/w/${ws}?tab=work&kind=SHOP`, grace.headers)).list?.display;
-    expect(await view()).toMatchObject({ view: 'board', order: 'updated' });
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: grace.headers, body: JSON.stringify({ 'display.view': { [`${ws}/shop-kind`]: 'list' } }) });
-    expect((await view())?.view).toBe('list');
+    const order = async () => (await workPage(t, `/w/${ws}?tab=work&view=board&kind=SHOP`, grace.headers)).list?.display.order;
+    const prefer = (prefs: unknown) => t.json('/api/v1/me/prefs', { method: 'PUT', headers: grace.headers, body: JSON.stringify(prefs) });
+    expect(await order()).toBe('updated');
+    await prefer({ 'display.board': { [`${ws}/shop-kind`]: { order: 'created' } } });
+    expect(await order()).toBe('created');
+    // The space's Work opens on the board where its author says so, and on the list for a reader who last had that open.
+    const opens = async () => ((await t.json(`/w/${ws}?tab=work`, { headers: { ...grace.headers, [PAGE_HEADER]: '1' } })).body['view'] as { kind: string }).kind;
+    expect(await opens()).toBe('space-work');
+    expect((await share(ada, 'all', { view: 'board', display: {} })).status).toBe(200);
+    expect(await opens()).toBe('work');
+    await prefer({ 'display.view': { [`${ws}/*`]: 'list' } });
+    expect(await opens()).toBe('space-work');
   });
 
-  test("a space's list grouped by a place lists its work, never its epics, and its tops again without one", async () => {
+  test("a space's list lists its work, each part with its epic, and never an epic as a row", async () => {
     const t = await bare();
     const ada = await t.bearer('ada');
     const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).body['slug'] as string;
@@ -32,16 +41,7 @@ describe('the work display', () => {
     const epic = await file('Checkout');
     await file('Price the basket', epic);
     await file('Fix the receipt');
-    const titles = async (group: string): Promise<string[]> => {
-      await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.list': { [`${ws}/*`]: { group } } }) });
-      return ((await workPage(t, `/w/${ws}?tab=work&view=list&query=`, ada.headers)).list?.source.rows ?? []).map((r) => r.title).sort();
-    };
-    expect(await titles('feature')).toEqual(['Fix the receipt', 'Price the basket']);
-    expect(await titles('epic')).toEqual(['Fix the receipt', 'Price the basket']);
-    // Each row says where it stands until its reader picks the fields, and its epic names the epic it sits in.
-    const byEpic = (await workPage(t, `/w/${ws}?tab=work&view=list&query=`, ada.headers)).list;
-    expect(byEpic?.display.props).toEqual(['l-type', 'plan', 'epic', 'owner', 'state']);
-    expect(byEpic?.source.rows.find((r) => r.title === 'Price the basket')?.cells['epic']).toMatchObject({ kind: 'key', key: epic });
-    expect(await titles('state')).toEqual(['Checkout', 'Fix the receipt']);
+    const page = (await pageModel(t, `/w/${ws}?tab=work`, ada.headers, 'space-work')).view.page;
+    expect((page.work?.rows ?? []).map((r) => [r.title, r.epic]).sort()).toEqual([['Fix the receipt', undefined], ['Price the basket', epic]]);
   });
 });

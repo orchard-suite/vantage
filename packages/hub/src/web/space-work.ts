@@ -21,7 +21,7 @@ import type { SchedulePlace } from '../tracking/schedule.ts';
 import { mapPlaces } from '../tracking/scope-map.ts';
 import { goalsOf } from '../tracking/zoom-read.ts';
 import { isMine, plural, spaceName } from './library.ts';
-import { plansOf } from './work-bulk.ts';
+import { filtersOf, plansOf } from './work-bulk.ts';
 import { planLines } from './orchestrate-plans.ts';
 import { firstAsk, keptAsk, savedViews, treeAbove, type PageAsk } from './orchestrate-page.ts';
 import type { Kept, OrchestratePage, PageLane } from './orchestrate-page-model.ts';
@@ -82,12 +82,13 @@ export async function opensOnBoard(ctx: AppContext, p: Principal, ws: Accessible
   return (mineAt(await readPrefs(ctx.dbRead, p.userId), place).view ?? sharedAt(ws.settings, place)?.view) === 'board';
 }
 
-/** The address an old link means now: a kind is a clause, a saved query is its view, the lineup is an order, and an empty query is everything. Nothing for one that stands as it is. */
+/** The address an old link means now: a kind, an owner, a holder, a scope, or a label is a clause, a saved query is its view, the lineup is an order, and an empty query is everything. Nothing for one that stands as it is. */
 export function movedWork(ws: Pick<AccessibleWorkspace, 'slug'>, q: Readonly<Record<string, string>>, kindAt: string | undefined): string | undefined {
-  const { kind, look, view, query, ...rest } = q;
+  const { kind, look, view, query: asked, owner, holder, scope, label, ...rest } = q;
+  const query = filtersOf(q).query ?? asked;
   if (view === 'board' || look === 'board' || look === 'roadmap') return look ? `${baseOf(ws)}?${new URLSearchParams({ ...rest, ...(kind ? { kind } : {}), ...(query ? { query } : {}), view: 'board' })}` : undefined;
   const named = /^saved: ?([a-z0-9][a-z0-9-]*)$/.exec(query?.trim() ?? '')?.[1];
-  const old = kind !== undefined || look !== undefined || query === '' || named !== undefined || (view !== undefined && isView(view) && view !== 'list');
+  const old = [owner, holder, scope, label].some((x) => x !== undefined) || kind !== undefined || look !== undefined || query === '' || named !== undefined || (view !== undefined && isView(view) && view !== 'list');
   if (!old) return undefined;
   const text = [...(kindAt ? [`kind: ${kindAt}`] : []), ...(named || !query ? [] : [query]), ...(kindAt && !query ? ['state: open'] : [])].join(' ');
   const to = new URLSearchParams({ ...rest, view: named ?? (query === '' && !kindAt ? 'all' : view && !isView(view) ? view : 'list'), ...(text ? { query: text } : {}), ...(look === 'lineup' ? { sort: 'lineup' } : {}) });
