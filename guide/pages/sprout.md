@@ -138,13 +138,14 @@ In each space, what needs you is at the top. The word at the end of the line say
 | **Working** or **Waiting** | Nothing. It goes on without you |
 | A time, such as **3h** | Nothing. That is how long ago it last moved |
 
-Point at a conversation to read its whole name, and to get three buttons. On a phone, hold your finger on it to read the name.
+Point at a conversation to read its whole name, and to get two buttons. On a phone, hold your finger on it to read the name.
 
-![The three buttons on a conversation](pictures/sprout-row.webp)
+![The two buttons on a conversation](pictures/sprout-row.webp)
 
-1. Keep it at the top of the list.
-2. Hide it until a day you choose.
-3. Put it away, because you are done with it.
+1. Hide it until a day you choose.
+2. Put it away, because you are done with it.
+
+To keep a conversation at the top of the list, right-click it and press **Pin**. The same menu can rename it, mark it unread, or delete it.
 
 To put away everything that is done in a space, point at the name of the space and press **Settle 2 done**. On a phone, hold your finger on the name first.
 
