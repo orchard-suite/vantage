@@ -14,7 +14,7 @@ import { laneRunOf } from '../floor/lane.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import { approvalCards } from '../desk/approval-card.ts';
-import { questionOf } from '../desk/stage.ts';
+import { questionsOf } from '../desk/stage.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { people } from '../tracking/read.ts';
@@ -29,8 +29,10 @@ export interface RunsPanel {
   readonly live: LiveRun | null;
   /** Whether the reader writes the item: notes and acts are theirs to make. */
   readonly author: boolean;
-  /** The question the item waits on, when the newest move asked one. */
+  /** The question the item waits on: the newest that asks the reader. */
   readonly question?: QuestionCard | undefined;
+  /** The other open asks on it, a card each: every one holds the work, so the page shows them all. */
+  readonly more?: readonly QuestionCard[] | undefined;
   /** The approvals that wait on the reader, each a card (VAN-0014 point 11); they lead the page, before any question. */
   readonly approvals?: readonly AskCard[] | undefined;
   /** The states those cards move the item to: the page offers these moves on the cards alone. */
@@ -69,7 +71,7 @@ async function delegationOf(ctx: AppContext, f: Found): Promise<DelegationBox | 
 
 /** Everything the item page shows of its agents, read for the reader. */
 export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author: boolean): Promise<ItemAgents> {
-  const question = f.item.questions.length ? (await questionOf(ctx, p, f)).card : undefined;
+  const [question, ...more] = f.item.questions.length ? await questionsOf(ctx, p, f) : [];
   const approvals = await approvalCards(ctx, p, f);
   const [rounds, floor, delegation] = await Promise.all([
     wholeHistory(ctx, f).then((history) => roundsOf(ctx, f, history ? { history } : {})),
@@ -79,7 +81,7 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
   const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
   const lane = laneOf(floor);
   return {
-    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}), ...(lane ? { lane } : {}) },
+    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(more.length ? { more } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}), ...(lane ? { lane } : {}) },
     ...(working ? { floor: working } : {}),
     ...(delegation ? { delegation } : {}),
   };

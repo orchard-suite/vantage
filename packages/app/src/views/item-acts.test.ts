@@ -113,6 +113,14 @@ describe('what a person can do with an item', () => {
     expect([works, asks].map((c) => [c.bar.filter(tone('primary')).map((b) => b.kind), c.bar.some((b) => b.kind === 'start'), c.menuStart])).toEqual([[['talk'], false, false], [['talk'], false, false]]);
   });
 
+  test('several open asks are each on the card, and its sentence counts them, never one as if it were all', () => {
+    const step = { ...question, id: 's1', header: 'Step', text: '**Shut the rack door**', step: true as const, steps: [{ id: 's1', text: '**Shut the rack door**' }, { id: 's2', text: '**Plug it in**' }] };
+    const m = item({ ...planned, ...runs({ question: step, more: [question] }) });
+    expect([m.card.pill.word, m.card.say, m.card.embed]).toEqual(['Needs you', 'It waits on an answer and two steps.', 'question']);
+    expect(m.card.todo).toContain('Cache life');
+    expect(m.card.todo).toContain('plug it in');
+  });
+
   test("an epic's card offers a start only while a part can start, and a part's question never hides that agents are at work (VAN-3181)", () => {
     const theirs = blockers({ ready: false, steps: [{ id: 'q:SW-9', html: 'Answer the question on SW-9.', dot: 'ask', key: 'SW-9', yours: true, open: { href: '/w/shop/work/SW-9', label: 'Answer' }, card: { ...question, api } }] });
     const paused = item({ builds: true, ...planned, ...theirs, ...split({ ready: 2, later: 1, yours: 1 }) }).card;
