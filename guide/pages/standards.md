@@ -44,7 +44,9 @@ When the record is accepted, the rule shows on the standard at once.
 
 You can also skip the form and say it all to Sprout or your agent:
 
-> Every service in Platform must keep its logs for 30 days. Make it a rule for systems.
+```prompt
+Every service in Platform must keep its logs for 30 days. Make it a rule for systems.
+```
 
 ---
 
@@ -87,7 +89,9 @@ If you cannot change the record, [challenge it](view:decisions#say-that-a-record
 
 Sometimes you cannot follow a rule yet. Ask for an **exception**. Tell Sprout or your agent three things:
 
-> We need an exception to PLT-3001 for Payments. Our tests need a machine we do not have until March. Until then, two people read each change. End it on March 31.
+```prompt
+We need an exception to PLT-3001 for Payments. Our tests need a machine we do not have until March. Until then, two people read each change. End it on March 31.
+```
 
 - **Why** you cannot follow the rule.
 - **What keeps it safe** until you can. This is the safeguard.

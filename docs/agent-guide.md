@@ -497,6 +497,44 @@ In the Markdown:
 | `SW-12` or `SHOP-2001`, written bare | on a hub, a key that names an item or a record the reader may open links to it; any other key, and anything in code or already a link, stays as written |
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same space: its slug, then `>`, then what you would write in that document |
 | `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
+| a fenced block whose language is `prompt`, with a name after it or none | a prompt a reader can run (below) |
+
+### A prompt a reader can run
+
+A fenced block whose language is `prompt` is a prompt for the reader's own
+Sprout. It is drawn as a block with the whole prompt in it, **Open in
+Sprout**, and buttons that copy its words or a link to it. The reader
+presses, reads it again, and picks a space; a new private chat starts there
+with the words sent.
+
+````markdown
+```prompt Find what fills the disk
+Look at the disk of the Comet store for the last 7 days.
+Tell me what grew the most and when it started.
+Do not delete anything.
+```
+````
+
+- It works in every Markdown a hub draws: a page, a guide, an item's text,
+  a note or a comment on it, a decision record, a journal day, and a Sprout
+  answer. The words after `prompt` are its name; leave them out and it reads
+  "Prompt for Sprout".
+- Use one where a reader would ask the same question again and again: a
+  runbook's check, a page about a machine, a step of a guide.
+- The words are literal. Nothing in them is Markdown, and `[[a-box]]` stays
+  as written, so name each thing as a person would say it.
+- It runs as the reader, never as its writer: it reaches only what the
+  reader can open. Say what to look at by name, what to answer with, and
+  what Sprout must not do.
+- Never put a secret in one. Everyone who reads the page reads it.
+- What a reader sees is what is sent. A character that does not show, such
+  as a zero-width space, is refused in a document (`doc-prompt-hidden`)
+  and never sent from anywhere. A document's prompt is also refused when
+  it is empty or longer than 20,000 characters (`doc-prompt-size`).
+- A slide, an export, an embed, and a guest's page show the words with no
+  button.
+- `?prompt=<name>` on a page's address brings that prompt into view and
+  lights it. It never sends it.
 
 ### Pages and decks across documents
 

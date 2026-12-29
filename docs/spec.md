@@ -3018,6 +3018,23 @@ export interface IndexTarget {
   button is the first door: on a message read it opens `/go/tell` for the
   message in the person's browser, from an unseen page at
   `/office/commands`.
+- A prompt for Sprout in any page (VAN-5099): a fenced block whose
+  language is `prompt`, its name after the word. `renderDoc` draws it in
+  every Markdown the hub shows, and the chat draws it in an answer
+  (`packages/render/src/doc-prompt.ts`). The app gives it **Open in
+  Sprout**, copy, and a link (`packages/app/src/frame/prompt-run.tsx`);
+  a slide, an export, an embed, a guest's page, and a hub with Sprout
+  off show the words alone. The button always opens the picker, which
+  shows the whole prompt as it will be sent and the reader's spaces, and
+  only the reader's pick sends it. `?prompt=<name>` brings one into view
+  and sends nothing. A document whose prompt holds characters nobody can
+  see is not saved, and no such character is ever sent.
+  `POST /api/sprout/conversations` takes `space` and `say` together: it
+  checks the person's reach to the space, their allowance, and their
+  host before it makes anything, so a refusal leaves nothing. The
+  conversation is the reader's own. `in_space` is a label: it picks the
+  space's instructions, tells Sprout the space once, and files the chat
+  under it; it opens the chat to nobody.
 - Word and Excel files as text (VAN-5028 point 2), in `packages/office`.
   A Word file reads as one line a paragraph: `#` marks for a heading's
   level, `- ` indented two spaces a level for a list item, one

@@ -34,6 +34,8 @@ import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
+import { PromptRuns, promptMode } from './frame/prompt-run.tsx';
+import { PromptsContext } from './frame/prompts-context.ts';
 import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
 import { bare as commentPageOf, useCommentLayer } from './frame/comments/model.ts';
 import { CommentMarks, usePlaced } from './frame/comments/marks.tsx';
@@ -321,8 +323,8 @@ export function App() {
   const recent = useRecent(frame.shell.recent, model?.recent);
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
-    <>
-      <div className={`shell${beside ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${(docks && docked.open) || guided ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
+    <PromptsContext value>
+      <div className={`shell${beside ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${(docks && docked.open) || guided ? ' dock-open' : ''}`} data-prompts={promptMode(frame)} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
         <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} spaces={{ open: shown, within: open !== undefined, toggle: togglePanel }} recent={recent} path={path} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main" ref={scrolls}>
@@ -354,6 +356,7 @@ export function App() {
         </div>
         {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
         <GuideDock view={model?.view} />
+        <PromptRuns frame={frame} page={pageAt} space={open} docks={docks} loading={loading} say={toast.say} />
         {docks ? <PageCite page={pageAt} /> : null}
         {docks && commentPage ? <CommentMarks placed={placed} /> : null}
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
@@ -368,6 +371,6 @@ export function App() {
       ) : null}
       <HoverCards />
       <Toast text={toast.text} />
-    </>
+    </PromptsContext>
   );
 }

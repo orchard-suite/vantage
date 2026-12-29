@@ -12,7 +12,7 @@ import { memo, useState, type ReactNode } from 'react';
 import { findRevealRef } from '../find/markdown-find-context.ts';
 import { commentsIn, personWords } from '../../../../hub/src/page-comments/contract.ts';
 import { SentComments } from '../../frame/comments/sent-message.tsx';
-import { collectQuotes } from '../../../../hub/src/sprout/quotes.ts';
+import { collectQuotes, quotesToPlainText } from '../../../../hub/src/sprout/quotes.ts';
 import { QuoteEmbed } from '../quote/quote-chip.tsx';
 import { AttachmentTiles } from '../composer/attachment-strip.tsx';
 import { Button } from '../ui/button.tsx';
@@ -21,10 +21,15 @@ import { MessageCopyButton } from './message-copy-button.tsx';
 import { EditFromHereButton } from './rewind-controls.tsx';
 import { MessageAuthorHeading, MessageTimestamp } from './row-parts.tsx';
 import type { Delivery, UserMessageRow as UserMessageRowData } from './rows.ts';
+import { promptFence, promptLeaf } from '../../../../render/src/doc-prompt.ts';
+import { usePromptsHere } from '../../frame/prompts-context.ts';
 import { useTallEnoughToFold } from './use-tall-enough-to-fold.ts';
 import { PointTiles } from '../hand-in/point-tiles.tsx';
 
 const ACTIONS_REVEAL = 'items-center text-s tabular-nums opacity-0 transition-opacity duration-(--d-2) pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100';
+
+/** Sprout's leaf, on the button that copies a message as a prompt. */
+const LEAF = <span className="grid" aria-hidden dangerouslySetInnerHTML={{ __html: promptLeaf(15) }} />;
 
 const DELIVERY_NOTE: Readonly<Record<Delivery, string | null>> = { sent: null, sending: 'Sending' };
 
@@ -78,6 +83,8 @@ export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly r
   const note = DELIVERY_NOTE[row.delivery];
   // Comments a person sent show as themselves, never as the text Sprout reads.
   const sent = commentsIn(row.text);
+  const promptsHere = usePromptsHere();
+  const words = quotesToPlainText(row.text).trim();
   // With another of the person's messages right under it and room at its side, the actions sit beside the bubble.
   const floatActions = row.groupedWithNext;
   const actions = (
@@ -85,6 +92,7 @@ export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly r
       {row.at === null ? null : <MessageTimestamp at={row.at} />}
       <div className={cn('flex items-center gap-0.5', floatActions && 'flex-wrap justify-end')}>
         <MessageCopyButton text={personWords(row.text)} variant="ghost" />
+        {promptsHere && words && !sent ? <MessageCopyButton text={promptFence(words)} label="Copy as a prompt for a page" variant="ghost" icon={LEAF} /> : null}
         {row.back && !sent ? <EditFromHereButton message={row.id} /> : null}
       </div>
     </div>

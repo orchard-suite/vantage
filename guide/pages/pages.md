@@ -63,6 +63,45 @@ Ask Sprout for any of these, or have your own agent write them.
 
 A list of work, a chart from live numbers, and a diagram draw again each time someone opens the page.
 
+## Put a prompt in a page {#put-a-prompt-in-a-page}
+
+A prompt is words for Sprout. Put one in a page, and everyone who reads the page can run it with one button. It is good for a question that people ask again and again, such as why a machine is slow.
+
+![A prompt in a page, with its button](pictures/prompt-block.webp)
+
+The easy way is to use one that worked:
+
+1. Ask Sprout your question, until you like the answer.
+2. Point at your message and press the green leaf. It copies your words as a prompt.
+
+   ![The green leaf under a message](pictures/prompt-copy.webp)
+
+3. Paste it where you write: a page, an item, a comment, a record, or your journal.
+
+You can also tell Sprout: "Put this in the runbook as a prompt, and call it Find what fills the disk."
+
+Or type it yourself. A prompt starts with three backticks and the word `prompt`, and ends with three backticks. The words after `prompt` are its name. You can leave the name out.
+
+````
+```prompt Find what fills the disk
+Look at the disk of the Comet store for the last 7 days.
+Tell me what grew the most and when it started.
+Do not delete anything.
+```
+````
+
+Three things make a prompt good:
+
+- It says what to look at by name. The reader's Sprout does not know what you were thinking of.
+- It says what to answer with.
+- It says what Sprout must not do.
+
+Each reader runs it with their own Sprout. It reaches what they can open, not what you can open.
+
+To send one prompt to someone, press the link button on it. The link opens the page and lights up the prompt. It does not run it.
+
+On slides, in a file you save, and for a person you gave a [guest link](view:share), a prompt shows its words without the buttons. [Run a prompt from a page](view:sprout#run-a-prompt) says what a reader sees.
+
 ## Link to work and to decisions
 
 Write a key, such as `BCN-10`, anywhere in a page. It becomes a link when the page is saved. Point at it to see the title and how far the work is.

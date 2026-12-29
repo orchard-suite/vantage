@@ -43,7 +43,9 @@ If you build something for Vantage, such as a new job, do not try it on real wor
 
 Your agent does this with the tool `vantage_proving`. Tell it what you want to see:
 
-> Open a proving space with the triage job. File a request as Bob. Then show me what the job did.
+```prompt
+Open a proving space with the triage job. File a request as Bob. Then show me what the job did.
+```
 
 In a proving space the agent can:
 

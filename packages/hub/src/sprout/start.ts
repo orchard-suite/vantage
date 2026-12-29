@@ -8,7 +8,9 @@
  */
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
+import { requireWorkspace } from '../authz.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
+import { allowance, refusal } from '../revise/limits.ts';
 import type { Db } from '../db/db.ts';
 import type { Usable } from '../templates/usable.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
@@ -16,7 +18,7 @@ import { askedThing, chatOn, openingAsked } from './thing-chat.ts';
 import { changePlace } from './list.ts';
 import { onItem, stepChat } from './on-item.ts';
 import { PLAN_REFRESHED } from './plan-refresh.ts';
-import type { AboutRef, Effort, EventBody } from './contract.ts';
+import type { AboutRef, Effort, EventBody, PageRef } from './contract.ts';
 import { sendOwed } from './answer-back.ts';
 import { stateById } from '../tracking/store.ts';
 import { advance } from './hosted.ts';
@@ -48,6 +50,10 @@ export interface Opening {
   readonly persona?: string | undefined;
   /** What the person said as they had a plan read again. */
   readonly says?: string | undefined;
+  /** The space the person started it in: one they may read, by its slug. */
+  readonly space?: string | undefined;
+  /** The words it starts with, sent as it is made: a prompt its person read on a page and pressed. */
+  readonly say?: { readonly text: string; readonly page?: PageRef | undefined } | undefined;
 }
 
 /**
@@ -65,7 +71,7 @@ export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: s
 /** A conversation just started, and where it came from, for the count of conversations opened. */
 export interface Started {
   readonly row: ConversationRow;
-  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'thing' | 'start' | 'refresh';
+  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'thing' | 'start' | 'refresh' | 'prompt';
   /** Asked for again: the person's conversation already on the step or the thing, and nothing made. */
   readonly again?: true;
 }
@@ -148,6 +154,15 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
   return { host: SHARED_HOST, template };
 }
 
+/** Holds a conversation's place to being one that runs a message now: its person is under every limit on the shared host, or the machine is still theirs. */
+export async function mayRun(ctx: AppContext, o: Owner, host: string): Promise<void> {
+  // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
+  if (host !== SHARED_HOST) return heldHost(ctx.db, { ...o, machine: host });
+  // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
+  const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
+  if (no) throw no;
+}
+
 /**
  * Starts a conversation for its person, on the host it belongs on, with
  * what it was opened from. A step's button pressed while its person has a
@@ -185,10 +200,14 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
       return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
     }
   }
+  // A space its person may not open is refused before anything is made. Their own space is no space: the chat is theirs already.
+  const space = open.space === undefined ? undefined : await requireWorkspace(ctx.db, p, open.space, 'viewer');
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
+  // Words that start it are sent whole or not at all, so what would stop them stops it here, and no empty chat is left behind.
+  if (open.say) await mayRun(ctx, o, host);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key).catch((err: unknown) => {
+  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, space && space.kind !== 'personal' ? space.id : undefined).catch((err: unknown) => {
     if (asked && (err as { code?: string }).code === '23505') return undefined;
     throw err;
   });
@@ -206,10 +225,12 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     // Its host hears it now, never on the next thing it says.
     await advance(ctx, row.id);
   }
-  const from = run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : step ? 'step' : 'item' in open.about ? 'item' : 'run' in open.about ? 'run' : 'thing';
+  // Its caller wakes the host, as it does for any message a person sends.
+  if (open.say) await enqueue(ctx.db, row.id, open.say.text, { page: open.say.page, ...(open.zone ? { zone: open.zone } : {}) });
+  const from = open.say ? 'prompt' : run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : step ? 'step' : 'item' in open.about ? 'item' : 'run' in open.about ? 'run' : 'thing';
   ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: asked?.key ?? itemId } : {}), ...(row.template ? { template: row.template } : {}), ...(works ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
-  return { row: about || picked.length ? await ownConversation(ctx.db, o, row.id) : row, from };
+  return { row: about || picked.length || open.say ? await ownConversation(ctx.db, o, row.id) : row, from };
 }
 
 /**
