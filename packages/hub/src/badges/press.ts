@@ -1,5 +1,5 @@
 /**
- * Pressing prestige (VAN-5101). The count never starts over, and the gold
+ * Pressing prestige (VAN-5102). The count never starts over, and the gold
  * stays in the badge's history: a press opens the next round, whose bronze
  * is the gold it was pressed on. Only the person presses it, by their own
  * hand (did.ts): the press is a row, so nothing presses twice.

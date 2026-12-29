@@ -1,5 +1,5 @@
 /**
- * The questions of a guide (VAN-5101; hub's guide/quiz.ts draws and checks
+ * The questions of a guide (VAN-5102; hub's guide/quiz.ts draws and checks
  * them): the ones a page asks at its end, and the quiz that ends a part.
  * Which answer is right is not here until the reader picks one. A wrong
  * pick costs nothing: it says why, and the question waits for another.

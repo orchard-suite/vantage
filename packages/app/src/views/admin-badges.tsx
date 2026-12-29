@@ -1,5 +1,5 @@
 /**
- * Badges for whoever runs the hub (VAN-5101): whether they are on, how many
+ * Badges for whoever runs the hub (VAN-5102): whether they are on, how many
  * people hold each one, never who, and Founding Member, which a Platform
  * admin gives by their own hand. A saved one waits here, where only the
  * admins who may give it read it.

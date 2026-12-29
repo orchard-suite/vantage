@@ -41,7 +41,7 @@ async function overview(t: TestApp, home: string): Promise<{ statements: number;
   let sent = 0;
   const counted = { ...db, query: ((text: string, params?: readonly unknown[]) => (sent++, db.query(text, params))) as typeof db.query };
   Object.assign(t.ctx, { db: counted, dbRead: counted });
-  const r = await t.app.request(`/w/${home}`, { headers: { ...ada.headers, 'x-vantage-page': '1' } });
+  const r = await t.app.request(`/w/${home}?tab=overview`, { headers: { ...ada.headers, 'x-vantage-page': '1' } });
   const page = await r.json();
   Object.assign(t.ctx, { db, dbRead: db });
   expect(r.status).toBe(200);

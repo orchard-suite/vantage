@@ -1,5 +1,5 @@
 /**
- * The one card that says a badge was earned (VAN-5101), in the bottom
+ * The one card that says a badge was earned (VAN-5102), in the bottom
  * corner. It waits until the person stops typing and is not showing a deck.
  * What came while they are here leaves by itself after a few seconds; what
  * came while they were away stays until they close it. A second badge joins

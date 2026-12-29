@@ -146,7 +146,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const show = PEOPLE_SHOWS.find((s) => s === c.req.query('show')) ?? 'all';
     return sendAdmin(ctx, c, p, 'people', 'People and agents', { kind: 'admin-people', ...peopleModel(await peopleFacts(ctx.dbRead, p.orgId), { tab, show }) });
   });
-  // Badges (VAN-5101): whether they are on, how many people hold each, and the founding badge.
+  // Badges (VAN-5102): whether they are on, how many people hold each, and the founding badge.
   app.get('/badges', async (c) => {
     const p = reads(c, 'people');
     return sendAdmin(ctx, c, p, 'people', 'Badges', { kind: 'admin-badges', ...(await adminBadgesModel(ctx, p)) }, [{ label: 'Badges' }]);

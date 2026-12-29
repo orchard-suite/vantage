@@ -1,5 +1,5 @@
 /**
- * The deeds read from items, kept in step with the feed (VAN-5101). It is
+ * The deeds read from items, kept in step with the feed (VAN-5102). It is
  * folded by the badge pass alone, on its own bookmark: reading years of
  * work the first time takes a while, and no page may wait on it.
  */

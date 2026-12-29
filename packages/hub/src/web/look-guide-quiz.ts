@@ -1,4 +1,4 @@
-/** The look of a guide's questions (VAN-5101): the panel at a page's end, the quiz that ends a part, and how it went. */
+/** The look of a guide's questions (VAN-5102): the panel at a page's end, the quiz that ends a part, and how it went. */
 export const GUIDE_QUIZ_CSS = `
 .gq{border-radius:var(--r-l);background:var(--sunken);padding:16px 18px 18px;margin:36px 0 10px}
 .gq header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 12px}

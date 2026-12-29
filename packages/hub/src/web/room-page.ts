@@ -36,7 +36,7 @@ export interface SpaceTab {
 export interface SpaceTabsModel {
   /** Its Overview, then each other dashboard it owns; a person's own space has only its Overview, as their dashboards sit beside Today. */
   readonly tabs: readonly SpaceTab[];
-  /** Over a person's own space: their page and its other tabs, in place of `tabs` (VAN-5101). */
+  /** Over a person's own space: their page and its other tabs, in place of `tabs` (VAN-5102). */
   readonly person?: readonly ViewTab[];
   /** Its boards, when it holds a kind of work. */
   readonly boards?: string;

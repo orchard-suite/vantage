@@ -2,7 +2,7 @@
  * Each person's manager, as the catalog relates them (VAN-3088, VAN-3094),
  * and each person's id in the time system, as the catalog carries it
  * (VAN-3097), and what they do and the team they do it in, for their
- * profile (VAN-5101).
+ * profile (VAN-5102).
  * The scope setting's `people` names the catalog's kind for people and the
  * relation from a person to their manager; each catalog fill reads every
  * present person of that kind, matches both ends to people in the hub by

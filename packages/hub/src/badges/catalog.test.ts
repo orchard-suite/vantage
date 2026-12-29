@@ -1,4 +1,4 @@
-/** The list of badges (VAN-5101): an entry that nothing could ever earn, or a feature the list forgot. */
+/** The list of badges (VAN-5102): an entry that nothing could ever earn, or a feature the list forgot. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';

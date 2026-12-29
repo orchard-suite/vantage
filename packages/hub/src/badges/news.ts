@@ -1,5 +1,5 @@
 /**
- * What a person has not been told yet about their badges (VAN-5101): what
+ * What a person has not been told yet about their badges (VAN-5102): what
  * they earned, what they were given, and good news about one they hold.
  * Each line says why. Told once, on whichever device showed it first; it
  * never sends a mail, never fills the Inbox, and never makes a sound.

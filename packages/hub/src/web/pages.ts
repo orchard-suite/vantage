@@ -190,7 +190,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendSpace(c, p, workspace, await memberWorkspaces(ctx.db, p), c.req.param('slug'));
   });
 
-  // A person's own space opens on their page (VAN-5101); its Overview is a tab there.
+  // A person's own space opens on their page (VAN-5102); its Overview is a tab there.
   app.route('/', profileRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {

@@ -124,7 +124,7 @@ export type Address =
   | { readonly kind: 'file'; readonly id: string; readonly part?: string }
   /** The Goals place (VAN-5054): `goals` the cut it opens on for the caller, `goals/mine`, `goals/<scope>`, `goals/everyone`; `#<year>` names a year. */
   | { readonly kind: 'goals'; readonly cut?: string; readonly part?: string }
-  /** A person's page (VAN-5101): `people/<address>`, or `people/@me` for the caller's own, with what is close and what to try. */
+  /** A person's page (VAN-5102): `people/<address>`, or `people/@me` for the caller's own, with what is close and what to try. */
   | { readonly kind: 'person'; readonly who: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }

@@ -1,5 +1,5 @@
 /**
- * How far one person is on every badge (VAN-5101): what the All badges page
+ * How far one person is on every badge (VAN-5102): what the All badges page
  * and the private half of their own page show. It is worked out for the
  * person themselves and for no one else, not their manager and not an admin
  * (VAN-3094), so nothing here takes a reader.

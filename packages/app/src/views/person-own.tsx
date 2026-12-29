@@ -1,5 +1,5 @@
 /**
- * What only its owner sees and does on their own page (VAN-5101): the
+ * What only its owner sees and does on their own page (VAN-5102): the
  * badges new since they last looked, what they say about themselves, which
  * badges stand first and which they keep to themselves, and the private
  * half: what is close, their year, and what they have tried. Nobody else
@@ -191,7 +191,7 @@ export function OwnPartView({ own }: { readonly own: NonNullable<PersonPage['own
     ['Items finished', y.finished, y.finished ? split(y.finished, y.byAgents) : 'With proof'],
     ['Pages written', y.pages, y.pages ? split(y.pages, y.pagesByAgents) : 'By you or your agents'],
     ['Decisions', y.decisions, 'In your own words'],
-    ['Agent runs', y.runs, y.atOnce ? `Most at one time: ${count(y.atOnce)}` : 'That finished work'],
+    ['Sent to agents', y.runs, y.atOnce ? `Most at one time: ${count(y.atOnce)}` : 'That finished work'],
     ['Guide pages read', y.read, `of ${y.readOf}`],
   ];
   return (

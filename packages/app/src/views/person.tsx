@@ -1,5 +1,5 @@
 /**
- * A person's page (VAN-5101): who they are, what they look after, what they
+ * A person's page (VAN-5102): who they are, what they look after, what they
  * did lately, and their badges. Everyone reads the same page, each with the
  * lines they may open; its owner sees one more part under it, for them
  * alone (person-own.tsx), and changes what the page says right on it.
@@ -10,7 +10,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { BadgeArt, Pin } from '../kit/badge.tsx';
 import { Chips, useLooked } from '../kit/badge-parts.tsx';
 import { Icon, type IconName } from '../kit/icon.tsx';
-import { PersonFace } from '../kit/marks.tsx';
+import { PageTitle, PersonFace } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { AboutForm, ChooseBadges, Fresh, OwnPartView } from './person-own.tsx';
 
@@ -166,7 +166,7 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
       <div className={showcase ? 'pf-top' : 'pf-top one'}>
         <div className="pf-who">
           <PersonFace who={m.who} size="lg" />
-          <h1>{p.name}</h1>
+          <PageTitle>{p.name}</PageTitle>
           {p.role || p.team ? <p className="pf-role">{[p.role, p.team].filter(Boolean).join(', ')}</p> : null}
           {p.left ? <p className="pf-left">No longer here</p> : null}
           {p.manager ? (

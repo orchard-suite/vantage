@@ -1,5 +1,5 @@
 /**
- * What pages do with badges (VAN-5101): the button that takes a person to
+ * What pages do with badges (VAN-5102): the button that takes a person to
  * where a badge begins, the card that offers prestige, the chips over a
  * list of badges, and the note that a person looked at their own.
  */

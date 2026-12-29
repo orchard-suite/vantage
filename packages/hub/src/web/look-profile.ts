@@ -1,4 +1,4 @@
-/** The look of a person's page, the page of every badge, and the badges page of the admin (VAN-5101). */
+/** The look of a person's page, the page of every badge, and the badges page of the admin (VAN-5102). */
 export const PROFILE_CSS = `
 .prof{width:100%;max-width:960px;margin:0 auto;display:grid;gap:26px}
 .prof ul{list-style:none;margin:0;padding:0}

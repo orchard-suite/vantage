@@ -1,6 +1,6 @@
 /**
  * Doing what a guide page teaches, after reading it and getting one of its
- * questions right (VAN-5101). A page teaches its features; the badges and
+ * questions right (VAN-5102). A page teaches its features; the badges and
  * firsts that cover those features name the deeds that show them done.
  */
 import type { Db } from '../db/db.ts';

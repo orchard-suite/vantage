@@ -1,4 +1,4 @@
-/** Whether badges keep up and are looked at, for each organization that has them on (VAN-5101): counts of people, and never who. */
+/** Whether badges keep up and are looked at, for each organization that has them on (VAN-5102): counts of people, and never who. */
 import type { Db } from '../db/db.ts';
 import { HERE } from './people.ts';
 

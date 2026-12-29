@@ -1,5 +1,5 @@
 /**
- * Every badge there is, and how far the reader is on each (VAN-5101): the
+ * Every badge there is, and how far the reader is on each (VAN-5102): the
  * second tab of their own page, for them alone. It opens with three firsts
  * to try, then the badges by the part of the guide that teaches them, then
  * the firsts, set by set. Each one says what to do and where to begin.
@@ -11,6 +11,7 @@ import { BadgeArt, Pin } from '../kit/badge.tsx';
 import { Chips, PrestigeCard, StartButton, useLooked } from '../kit/badge-parts.tsx';
 import { PART_KEY } from '../kit/badge-shapes.ts';
 import { Icon } from '../kit/icon.tsx';
+import { PageTitle } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { Head } from './person.tsx';
 
@@ -150,9 +151,9 @@ export function BadgesView({ view: m }: { readonly view: ViewOf<'badges'> }) {
         </span>
       </div>
       <header className="ab-head">
-        <h1>
+        <PageTitle>
           {n(all.held)} of {n(all.of)} badges
-        </h1>
+        </PageTitle>
         <p>
           {n(all.levels.held)} of {n(all.levels.of)} levels.{all.founder ? ' Founding Member sits apart, because it is given.' : ''}
         </p>

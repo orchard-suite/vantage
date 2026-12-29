@@ -16,5 +16,5 @@ export function peopleHref(o: { readonly tab?: PeopleTab | undefined; readonly s
   return `${PEOPLE_ROOM}${q.size ? `?${q}` : ''}`;
 }
 
-/** Badges, a tab beside the people who earn them (VAN-5101). */
+/** Badges, a tab beside the people who earn them (VAN-5102). */
 export const ADMIN_BADGES = '/admin/badges';

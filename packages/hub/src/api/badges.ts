@@ -1,4 +1,4 @@
-/** Badges and people's pages over HTTP (VAN-5101). */
+/** Badges and people's pages over HTTP (VAN-5102). */
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';

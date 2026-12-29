@@ -1,5 +1,5 @@
 /**
- * The badge pass (VAN-5101): what people did since the last pass, read from
+ * The badge pass (VAN-5102): what people did since the last pass, read from
  * the feed, the audit log, and their talks, then what it earned them. It
  * runs in the worker beside the other followers (worker/follow.ts), so no
  * act a person makes waits for it.

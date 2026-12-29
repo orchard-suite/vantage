@@ -1,4 +1,4 @@
--- Badges (VAN-5101). What each person did is kept as deeds, one row for each
+-- Badges (VAN-5102). What each person did is kept as deeds, one row for each
 -- thing a deed was done to, read from the work itself or noted at the door.
 -- What they earned is kept apart and only ever added to, so a rule that
 -- changes, or work undone, never takes a badge back.

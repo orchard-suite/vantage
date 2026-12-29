@@ -1,5 +1,5 @@
 /**
- * A person's page as text (VAN-5101), for an agent: `people/<address>`, and
+ * A person's page as text (VAN-5102), for an agent: `people/<address>`, and
  * `people/@me` for whoever asks. It holds what the page shows its reader,
  * line for line, so an agent learns nothing of a colleague that its person
  * could not read there. Its own person's also says what is close and what

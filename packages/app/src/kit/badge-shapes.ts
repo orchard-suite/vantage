@@ -1,5 +1,5 @@
 /**
- * The geometry of a badge (VAN-5101), on a 120 square: the outlines that
+ * The geometry of a badge (VAN-5102), on a 120 square: the outlines that
  * say how it was earned, and the contour lines each part of the guide has
  * its own of. Worked out once, from a seed, so a badge looks the same
  * everywhere and every time.
@@ -93,7 +93,7 @@ export const CREST = {
 export const contours = (): readonly { readonly key: string; readonly d: string }[] => ALL_PARTS.map((p, i) => ({ key: PART_KEY[p], d: contour(11 + 7 * i) }));
 
 /** How far a badge's contour lines are turned, so two of one part differ. */
-export const turnOf = (id: string): number => Math.round((([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 360) / 30) * 30;
+export const tiltOf = (id: string): number => Math.round((([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0) % 360) / 30) * 30;
 
 /** The points of a five-pointed star: the ones prestige gives. */
 export const starAt = (x: number, y: number, r: number): string => `M${Array.from({ length: 10 }, (_, i) => { const t = -Math.PI / 2 + (i * Math.PI) / 5; const k = i % 2 ? r * 0.42 : r; return `${(x + Math.cos(t) * k).toFixed(1)} ${(y + Math.sin(t) * k).toFixed(1)}`; }).join('L')}Z`;

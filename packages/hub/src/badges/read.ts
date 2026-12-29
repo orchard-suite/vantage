@@ -1,5 +1,5 @@
 /**
- * A person's badges, for whoever looks (VAN-5101). Others see them only
+ * A person's badges, for whoever looks (VAN-5102). Others see them only
  * once badges are on for the hub, and only after the person has seen them
  * first and kept back what they want to keep. Counts and progress are never
  * here: those are the person's alone (progress.ts, VAN-3094).

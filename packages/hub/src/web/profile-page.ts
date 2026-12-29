@@ -1,5 +1,5 @@
 /**
- * A person's page (VAN-5101): the front of their own space, which anyone in
+ * A person's page (VAN-5102): the front of their own space, which anyone in
  * the organization may open, and its second tab, every badge there is,
  * which only they do. Their space's own Overview is a tab beside them, for
  * whoever may open the space. Someone with no space yet has the same page

@@ -1,5 +1,5 @@
 /**
- * What admins see of badges (VAN-5101): whether they are on here, and how
+ * What admins see of badges (VAN-5102): whether they are on here, and how
  * many people hold each one. Never who, and never one person's counts: a
  * person's badges are on their own page, once they have seen them first.
  */

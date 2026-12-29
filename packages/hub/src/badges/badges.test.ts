@@ -1,4 +1,4 @@
-/** Badges on a hub (VAN-5101): what only a person's own hand earns, what others may see, and what is never lost. */
+/** Badges on a hub (VAN-5102): what only a person's own hand earns, what others may see, and what is never lost. */
 import { describe, expect, test } from 'bun:test';
 import { createLogger } from '../log.ts';
 import { shippedGuide } from '../guide/shipped.ts';

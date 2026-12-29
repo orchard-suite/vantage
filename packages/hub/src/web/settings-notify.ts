@@ -22,7 +22,7 @@ export interface NotifyModel {
   readonly groups: readonly { readonly start: Channel; readonly title: string; readonly line: string; readonly kinds: readonly NotifyKind[] }[];
   /** Where email goes, or none when the account has no address. */
   readonly email: string | null;
-  /** How the reader hears of new badges, while badges are on (VAN-5101). */
+  /** How the reader hears of new badges, while badges are on (VAN-5102). */
   readonly badges?: Prefs['badges.show'];
 }
 

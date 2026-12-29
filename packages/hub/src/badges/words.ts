@@ -1,5 +1,5 @@
 /**
- * What a badge says (VAN-5101). The catalog writes how to earn it, as a
+ * What a badge says (VAN-5102). The catalog writes how to earn it, as a
  * thing to do; whoever earned it reads the same words as a thing they did,
  * with the count they reached. So the two never say different things.
  */

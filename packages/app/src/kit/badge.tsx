@@ -1,5 +1,5 @@
 /**
- * A badge as it is drawn everywhere (VAN-5101): its shape says how it was
+ * A badge as it is drawn everywhere (VAN-5102): its shape says how it was
  * earned, its metal and dots how far, its color which part of the guide it
  * belongs to. One not earned is a dashed outline in the page's own ink. A
  * first is a small pin, and the founding badge a crest. The gradients and
@@ -8,7 +8,7 @@
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
 import type { BadgeArt as Art, ShownBadge } from '../../../hub/src/badges/shown.ts';
 import { PATHS } from '../../../hub/src/web/icons.ts';
-import { ALL_PARTS, contours, CREST, PART_KEY, SHAPES, starAt, turnOf } from './badge-shapes.ts';
+import { ALL_PARTS, contours, CREST, PART_KEY, SHAPES, starAt, tiltOf } from './badge-shapes.ts';
 import { isIcon } from './icon.tsx';
 
 /** From this size a disc or a seal names its part along its edge. */
@@ -125,7 +125,7 @@ function Body({ art, big }: { readonly art: Art; readonly big: boolean }) {
       <path d={s.ring} fill={`url(#bd-n${metal})`} />
       <path d={s.face} fill={`url(#bd-e-${key})`} />
       <g clipPath={`url(#bd-k-${look})`}>
-        <Lines part={key} turn={turnOf(art.id)} />
+        <Lines part={key} turn={tiltOf(art.id)} />
         <ellipse cx="60" cy={round ? 33 : 32} rx={round ? 42 : 44} ry={round ? 25 : 26} fill="url(#bd-gloss)" />
       </g>
       {big && (look === 'disc' || look === 'seal') ? (

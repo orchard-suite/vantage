@@ -207,6 +207,11 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
   }
 }
 
+/** A page's title alone, for a page about one person, whose title stands beside their face and their badges (VAN-5102). Every other page's is in its PageHeader. */
+export function PageTitle({ children }: { readonly children: ReactNode }) {
+  return <h1>{children}</h1>;
+}
+
 /**
  * A page's header (VAN-5067 point 2): its mark tile, its title at the one
  * title size, the facts under it set apart by gaps, and the page's controls

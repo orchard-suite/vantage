@@ -49,7 +49,7 @@ const TINT_ON = 'data-highlighted:bg-[color-mix(in_srgb,var(--leaf)_10%,transpar
 function ChiefCard({ chief, news, here, onOpen, onAsk }: { readonly chief: ConversationSummary | undefined; readonly news: ChiefNews | undefined; readonly here: boolean; readonly onOpen: () => void; readonly onAsk: (words: string) => void }) {
   const quiet = chief !== undefined && news !== undefined && news.lines.length === 0;
   const asks = !chief ? FIRST_ASKS : quiet ? CHIEF_ASKS : [];
-  // One thing they have not done with it yet (VAN-5101); none once they have done them all, or where badges are off.
+  // One thing they have not done with it yet (VAN-5102); none once they have done them all, or where badges are off.
   const { data } = useQuery({ queryKey: ['badge-try'], queryFn: ({ signal }) => get<{ try?: { art: BadgeArt; ask: string } }>('/api/v1/badges/try', signal), enabled: asks.length > 0, staleTime: 60_000, retry: false });
   const next = data?.try;
   return (

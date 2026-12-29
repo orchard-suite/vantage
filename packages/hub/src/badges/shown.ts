@@ -1,5 +1,5 @@
 /**
- * A badge as a page draws it (VAN-5101): its art, the marks it wears, and
+ * A badge as a page draws it (VAN-5102): its art, the marks it wears, and
  * the few words under it. The hub works all of it out, so every place that
  * shows a badge says the same of it. Pure but for its types, so the app
  * shares them.

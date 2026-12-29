@@ -1,5 +1,5 @@
 /**
- * What a person's deeds add up to (VAN-5101). Each badge reads one count,
+ * What a person's deeds add up to (VAN-5102). Each badge reads one count,
  * run, or set of other badges; each level it reaches is given once, with
  * the count it asked for and the moment that count was reached. Giving is
  * all this does: a level once given is never looked at again, so undone

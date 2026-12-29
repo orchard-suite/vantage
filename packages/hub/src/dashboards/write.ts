@@ -23,7 +23,7 @@ import { dashboardAt, deleteDashboard, freeSlug, insertDashboard, updateDashboar
 /** The version a change sends back: the moment it was last saved. */
 export const dashboardVersion = (row: Pick<DashboardRow, 'updated_at'>): string => String(row.updated_at.getTime());
 
-/** Its page: a space's on the space's page, its Overview the space's own address, or a tab of a person's page (VAN-5101); a person's own, and one a bundle shares with a reader outside its space, a tab beside Today. */
+/** Its page: a space's on the space's page, its Overview the space's own address, or a tab of a person's page (VAN-5102); a person's own, and one a bundle shares with a reader outside its space, a tab beside Today. */
 export function dashboardHref(ws: Pick<AccessibleWorkspace, 'slug' | 'kind' | 'through'>, slug: string): string {
   const at = encodeURIComponent(ws.slug);
   if (ws.through === 'bundle') return `/dashboard/${at}/${encodeURIComponent(slug)}`;

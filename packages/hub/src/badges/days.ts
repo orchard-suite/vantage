@@ -1,4 +1,4 @@
-/** Calendar days as badges count them (VAN-5101): a day is its name, `2026-03-02`, already told in the person's own zone. */
+/** Calendar days as badges count them (VAN-5102): a day is its name, `2026-03-02`, already told in the person's own zone. */
 const at = (day: string): Date => new Date(`${day}T12:00:00Z`);
 
 export function addDays(day: string, n: number): string {

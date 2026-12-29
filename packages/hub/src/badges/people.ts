@@ -1,4 +1,4 @@
-/** Whose badges wait to be worked out again (VAN-5101), and who counts as here. */
+/** Whose badges wait to be worked out again (VAN-5102), and who counts as here. */
 import type { Db } from '../db/db.ts';
 
 /** Someone signed in here, whose account is on: badges are theirs to earn, and every share is of them. `b` is their row, `u` their account. */

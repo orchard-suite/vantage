@@ -1,5 +1,5 @@
 /**
- * What the reader was not told yet about their badges (VAN-5101), held once
+ * What the reader was not told yet about their badges (VAN-5102), held once
  * for the page: the card in the corner reads it, and so does the dot on
  * their own face, which stays until they look at their page.
  */

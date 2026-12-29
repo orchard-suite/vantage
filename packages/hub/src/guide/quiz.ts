@@ -1,5 +1,5 @@
 /**
- * What a reader knows of a guide (VAN-5101): the questions on each page,
+ * What a reader knows of a guide (VAN-5102): the questions on each page,
  * and the quiz that ends each part. The hub draws the questions and checks
  * the answers; which one is right goes to a page only after the reader
  * picked. A wrong answer costs nothing, and every try draws anew. What was
@@ -108,7 +108,7 @@ export interface QuizEnd {
   readonly look: readonly { readonly ask: string; readonly page: string; readonly title: string; readonly href: string }[];
   /** The pages it is on, and how many of them they read. */
   readonly pages: { readonly read: number; readonly of: number };
-  /** The badge its part gives, drawn as earned once every page is read and the quiz passed (VAN-5101). */
+  /** The badge its part gives, drawn as earned once every page is read and the quiz passed (VAN-5102). */
   readonly badge?: BadgeArt;
 }
 export interface Answered {

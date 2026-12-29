@@ -1,5 +1,5 @@
 /**
- * The levels of a badge (VAN-5101). The first round is bronze, silver, and
+ * The levels of a badge (VAN-5102). The first round is bronze, silver, and
  * gold, as the catalog writes them. A badge that goes on has one more
  * round for each time its holder presses prestige: the count never starts
  * over, so a round opens at the gold it was pressed on, and ends at the

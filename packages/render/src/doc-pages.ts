@@ -247,7 +247,7 @@ function guideWords(model: Model, assets: AssetSource | undefined): Diagnostic[]
   }));
 }
 
-/** The questions of a guide's pages that cannot be read, or that explain a word the page does not teach (VAN-5101). */
+/** The questions of a guide's pages that cannot be read, or that explain a word the page does not teach (VAN-5102). */
 function quizFaults(model: Model, assets: AssetSource | undefined): Diagnostic[] {
   return model.views.flatMap((v): Diagnostic[] => {
     if (v.kind !== 'doc') return [];

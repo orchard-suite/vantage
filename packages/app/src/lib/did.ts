@@ -1,6 +1,6 @@
 /**
  * Tells the hub a person did something no other record shows, for their
- * badges (VAN-5101). It never holds up what they were doing: one that does
+ * badges (VAN-5102). It never holds up what they were doing: one that does
  * not reach the hub is noted the next time they do it.
  */
 import type { DoorDeed } from '../../../hub/src/badges/did.ts';

@@ -60,7 +60,7 @@ export interface GuidePageView {
   readonly check?: { readonly questions: readonly Asked[]; readonly right: readonly string[] };
   /** The quiz of its part, on the part's last page. */
   readonly quiz?: GuideQuiz;
-  /** The firsts it teaches, each with whether this reader has it (VAN-5101). */
+  /** The firsts it teaches, each with whether this reader has it (VAN-5102). */
   readonly firsts?: readonly FirstRow[];
 }
 

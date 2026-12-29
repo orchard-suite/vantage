@@ -1,5 +1,5 @@
 /**
- * Founding Member (VAN-5101): the one badge that is given, never earned.
+ * Founding Member (VAN-5102): the one badge that is given, never earned.
  * A Platform admin gives it, by their own hand and with a reason, and each
  * act is audited. One written for later shows only to the admins who may
  * give it. It is left out of every count and share, and an admin may close

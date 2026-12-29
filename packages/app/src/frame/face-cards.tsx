@@ -1,5 +1,5 @@
 /**
- * The card over a face, and the page a press on it opens (VAN-5101). Every
+ * The card over a face, and the page a press on it opens (VAN-5102). Every
  * face and name of a person says whose it is (kit/marks.tsx); one listener
  * for the whole page hears the pointer rest on one, and the press. A face
  * inside a button or a link keeps what that does.

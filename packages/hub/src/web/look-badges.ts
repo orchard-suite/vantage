@@ -1,4 +1,4 @@
-/** The look of badges wherever they show (VAN-5101): the marks a badge wears, the card in the corner, the card over a face, and the prestige card. */
+/** The look of badges wherever they show (VAN-5102): the marks a badge wears, the card in the corner, the card over a face, and the prestige card. */
 const ring = (level: 1 | 2 | 3): string => `.bd-rare-${level}{box-shadow:0 0 0 1.4px var(--bd-m${level}-3),0 0 0 3.4px var(--panel),0 0 0 4.2px var(--bd-m${level}-2)}`;
 
 export const BADGES_CSS = `
