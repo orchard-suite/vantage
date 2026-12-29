@@ -107,6 +107,11 @@ export const WORKLIST_CSS = `
 .wl-e .fr,.wl-after{color:var(--muted);font-size:var(--fs-s)}
 .wl-r .ls-after{display:block;line-height:22px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .wl-after{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+/* Short of room, what a row waits on takes two lines, so its title keeps the width. */
+.wl-grid.tight :is(.ls-after,.wl-after){max-width:112px;white-space:normal;line-height:17px}
+.wl-grid.tight .ls-after{padding-block:2px;border-radius:var(--r-m);text-align:center}
+.wl-grid.tight .ls-after a{display:inline;white-space:nowrap}
+.wl-grid.tight .ls-after span{white-space:nowrap}
 .wl-grid.loose .wl-r{min-height:56px}
 .wl-ask{padding:12px 14px 12px 58px;border-bottom:1px solid var(--line);background:var(--raise);max-width:100%;min-width:0}
 .wl-more{padding:10px 14px 12px 58px;border-bottom:1px solid var(--line)}

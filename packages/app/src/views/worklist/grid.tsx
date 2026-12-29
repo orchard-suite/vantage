@@ -89,7 +89,7 @@ export function Grid({ peek, open, picking, narrow, tight }: GridAt) {
   let place = 0;
 
   return (
-    <div className={`wl-grid${picking ? ' picking' : ''}${shape.rows === 'S' ? '' : ' loose'}`} {...(phone ? {} : { style: { gridTemplateColumns: tracks.join(' ') } as CSSProperties })} onDrop={drags ? drop : undefined} onDragOver={drags ? (e) => e.preventDefault() : undefined}>
+    <div className={`wl-grid${picking ? ' picking' : ''}${shape.rows === 'S' ? '' : ' loose'}${tight ? ' tight' : ''}`} {...(phone ? {} : { style: { gridTemplateColumns: tracks.join(' ') } as CSSProperties })} onDrop={drags ? drop : undefined} onDragOver={drags ? (e) => e.preventDefault() : undefined}>
       {phone ? null : (
         <div className="wl-h">
           <Box on={every} label="Pick every item in the list" disabled={!keys.length || p.work?.rest !== undefined} onPick={() => (every ? picks.clear() : picks.only([...on, ...keys]))} />
