@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.59.2](https://github.com/orchard-suite/vantage/compare/v11.59.1...v11.59.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep a builder stopped in its app ([0ed8662](https://github.com/orchard-suite/vantage/commit/0ed86620b9d26257d1fd2f2e97ea659b5edb5ae8))
+
 ## [11.59.1](https://github.com/orchard-suite/vantage/compare/v11.59.0...v11.59.1) (2026-12-29)
 
 ### Bug Fixes
