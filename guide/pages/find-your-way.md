@@ -52,6 +52,15 @@ Press the **?** button at the top of the page. This guide opens beside your work
 
 Some parts of a screen have a small **?** of their own. Press it to read about that part alone.
 
+## Open this guide {#open-the-guide}
+
+1. Press your face at the bottom left.
+2. Press **Vantage guide**.
+
+   ![The menu behind your face, with Vantage guide marked](pictures/guide-menu.webp)
+
+On a phone, press **More**, then **Vantage guide**.
+
 ---
 
 ## Search inside the text
@@ -106,4 +115,4 @@ Press **Hide Spaces** at the top of the list, or press the **[** key. The bar on
 
 ## On a phone
 
-The bar moves to the foot of the screen, with the places you use most. Press **More** for the rest: your goals, the Library, your spaces, and **New**.
+The bar moves to the foot of the screen, with the places you use most. Press **More** for the rest: your goals, the Library, your preferences, this guide, your spaces, and **New**.

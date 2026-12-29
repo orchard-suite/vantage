@@ -5,7 +5,7 @@
  * and at the foot the reader's face, whose menu opens Preferences and
  * Admin. On a phone the bottom bar takes its place, five equal places:
  * Today, Inbox, Orchestrate, Sprout, and More, which holds Goals, Library,
- * Admin, Preferences, the Spaces sheet, and New.
+ * Admin, Preferences, Vantage's guide, the Spaces sheet, and New.
  * Orchestrate and Goals show once they apply to the reader, unless the
  * reader chose otherwise (VAN-5066 point 2); on a phone Orchestrate moves
  * into More when it does not show, so every place stays a press away. Each
@@ -31,6 +31,9 @@ import { Recent, useMoreBelow } from './recent.tsx';
 
 /** Where each rail place opens. */
 export const RAIL = { today: '/', inbox: '/inbox', orchestrate: '/orchestrate', goals: '/goals', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
+
+/** Vantage's own guide, which every reader has. */
+const GUIDE_PAGE = '/guide';
 
 export type RailPlace = keyof typeof RAIL;
 
@@ -157,7 +160,7 @@ function AdminItem({ go }: { readonly go: () => void }) {
   );
 }
 
-/** The reader's face at the rail's foot and what opens from it: Preferences, Admin, their timesheet, tokens, the API, view as, the look, sign out, and the release. */
+/** The reader's face at the rail's foot and what opens from it: Preferences, Admin, their timesheet, tokens, Vantage's guide, view as, the look, sign out, and the release. */
 function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPlace | undefined }) {
   const u = frame.user;
   const [open, setOpen] = useState(false);
@@ -167,7 +170,7 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
   const go = (): void => setOpen(false);
   return (
     <div className="me-menu" ref={at}>
-      <button type="button" className="rb" aria-expanded={open} aria-haspopup="menu" aria-label={`${u.name}: preferences, admin, your account, and sign out`} {...(on === 'settings' || on === 'hub' ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(!open)}>
+      <button type="button" className="rb" aria-expanded={open} aria-haspopup="menu" aria-label={`${u.name}: preferences, admin, your account, the guide, and sign out`} {...(on === 'settings' || on === 'hub' ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(!open)}>
         <span className="ri">
           <PersonFace who={u.who} size="lg" />
         </span>
@@ -191,9 +194,9 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
             <Icon name="key" size={15} />
             Tokens and connections
           </a>
-          <a role="menuitem" href="/api" onClick={go}>
-            <Icon name="book" size={15} />
-            API
+          <a role="menuitem" href={GUIDE_PAGE} onClick={go}>
+            <Icon name="help" size={15} />
+            Vantage guide
           </a>
           {u.admin ? (
             <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
@@ -298,7 +301,7 @@ const tabBadge = (n: number) =>
     </span>
   ) : null;
 
-/** More on the phone's bar: Orchestrate when the bar does not hold it, Goals, Library, Admin for those who open it, and Preferences, then the Spaces sheet and New. */
+/** More on the phone's bar: Orchestrate when the bar does not hold it, Goals, Library, Admin for those who open it, Preferences, and Vantage's guide, then the Spaces sheet and New. */
 function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: boolean; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
@@ -328,6 +331,10 @@ function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: Rail
           {link('library', 'book', 'Library')}
           {hub ? link('hub', 'shield', 'Admin') : null}
           {link('settings', 'sliders', 'Preferences')}
+          <a role="menuitem" href={GUIDE_PAGE} onClick={() => setOpen(false)}>
+            <Icon name="help" size={18} />
+            Vantage guide
+          </a>
           <div role="separator" />
           <button type="button" role="menuitem" aria-controls="spaces" onClick={go(onPanel)}>
             <Icon name="spaces" size={18} />

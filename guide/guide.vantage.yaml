@@ -15,6 +15,8 @@ guide:
     - {name: 'Work with agents', line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
     - {name: 'Your account', line: 'How you sign in, and how Vantage looks for you.', pages: [profile, tokens]}
     - {name: 'For admins', line: 'Look after the hub that everyone uses.', pages: [people, organization, hub-settings, sprout-admin, health, connectors, feeds, search-index]}
+  reference:
+    - {name: API, line: 'Every call a script can make, and what it answers.', href: /api}
   paths:
     - {id: new, name: The whole guide}
     - id: jira

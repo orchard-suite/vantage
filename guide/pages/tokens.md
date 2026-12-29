@@ -28,7 +28,7 @@ Send it with each call, like this:
 Authorization: Bearer <your token>
 ```
 
-Every call that a script can make is listed on the API page. Press your face, then **API**.
+Every call that a script can make is listed on the [API page](/api). The first page of this guide links to it too, at the foot.
 
 ![The API page](pictures/api-page.webp)
 

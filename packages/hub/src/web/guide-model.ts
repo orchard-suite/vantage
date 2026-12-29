@@ -7,7 +7,7 @@
  * by the part made for it and the words between stay the page's own. A
  * picture stays among the words, so a step keeps the picture that shows it.
  */
-import { guidePages, guideRoute, guideRoutes, pagesOf, type KeyLinks, type ResolvedDocView } from '@vantage/model';
+import { guidePages, guideRoute, guideRoutes, pagesOf, type GuideReference, type KeyLinks, type ResolvedDocView } from '@vantage/model';
 import { figureOf, layoutView } from '@vantage/layout';
 import { docPage, drawDeck, renderSvg, stillOf, type DocPage } from '@vantage/render';
 import { guideHref, type GuideBook, type GuidePage } from '../guide/book.ts';
@@ -75,6 +75,8 @@ export interface GuideView {
   readonly parts: readonly GuidePartView[];
   /** The first page of the path whose basics the reader has not read. */
   readonly at?: string;
+  /** Pages to look things up on, at the foot of the home. */
+  readonly reference: readonly GuideReference[];
   /** Every page of the guide, for finding one by its name. */
   readonly all: readonly GuideLink[];
   readonly page?: GuidePageView;
@@ -102,7 +104,7 @@ export function guideTree(a: GuideAsk, page?: string): Omit<GuideView, 'page'> {
     return pages.length ? [{ name: part.name, ...(part.line ? { line: part.line } : {}), pages }] : [];
   });
   const at = parts.flatMap((p) => p.pages).find((p) => !p.read)?.id;
-  return { address: book.address, name: book.name, href: book.href, line: book.guide.line ?? '', paths: guideRoutes(book.guide).map((r) => ({ id: r.id, name: r.name })), path: route.id, parts, ...(at ? { at } : {}), all: guidePages(book.guide).flatMap(shown).map((p) => linkTo(book, p)) };
+  return { address: book.address, name: book.name, href: book.href, line: book.guide.line ?? '', paths: guideRoutes(book.guide).map((r) => ({ id: r.id, name: r.name })), path: route.id, parts, ...(at ? { at } : {}), reference: book.guide.reference ?? [], all: guidePages(book.guide).flatMap(shown).map((p) => linkTo(book, p)) };
 }
 
 const PICTURE = /<p>\s*<img class="v-file" src="([^"]*)" alt="([^"]*)" data-file="([^"]*)"[^>]*>\s*<\/p>/g;

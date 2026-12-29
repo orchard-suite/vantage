@@ -27,15 +27,26 @@ export const GuidePathSchema = z
   })
   .strict();
 
+/** A page to look things up on, which is not one a person learns from. */
+export const GuideReferenceSchema = z
+  .object({
+    name: z.string().min(1),
+    line: z.string().optional().describe('What it holds, and for whom, in one line'),
+    href: z.string().regex(/^(\/(?!\/)|https:\/\/)/, 'an address starts with / or https://').describe('Its address: /api on this hub, or https:// anywhere else'),
+  })
+  .strict();
+
 export const GuideSchema = z
   .object({
     program: z.string().min(1).optional().describe('The catalog key of the program the guide teaches. Without it, the program its space serves'),
     line: z.string().optional().describe('What the product is, in two or three sentences, at the top of the guide'),
     parts: z.array(GuidePartSchema).min(1).describe('Every page of the guide, in parts, in the order a reader takes them'),
     paths: z.array(GuidePathSchema).optional().describe('The ways through the guide, the first one the default'),
+    reference: z.array(GuideReferenceSchema).optional().describe('Pages to look things up on, at the foot of the home of the guide, such as the list of API calls'),
   })
   .strict();
 
 export type GuidePart = z.output<typeof GuidePartSchema>;
+export type GuideReference = z.output<typeof GuideReferenceSchema>;
 export type GuidePath = z.output<typeof GuidePathSchema>;
 export type GuideDefinition = z.output<typeof GuideSchema>;
