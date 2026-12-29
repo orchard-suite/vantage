@@ -1,0 +1,73 @@
+# The pictures of the first part: the words, the bar on the left, the spaces, and search.
+size: {width: 1100, height: 900}
+hide: ['.rail-recent']
+pictures:
+  - name: start-links
+    at: /w/beacon/work/BCN-48
+    of: css aside.oi-side
+    pad: 14
+    marks: [{after: 'text "Decisions"'}, {after: 'text "+ Add a link"'}]
+  - name: start-pieces
+    at: /w/beacon/work/BCN-38
+    of: css main
+    pad: 0
+    crop: {y: 14, height: 250}
+    marks: [{before: 'css .item-case > :first-child'}, {before: 'link "BCN-38" in css main'}, {after: 'text "Owner"'}]
+  - name: start-today-line
+    at: /
+    of: css main header.phead
+    pad: 12
+    crop: {width: 700}
+  - name: start-inbox-first
+    at: /inbox
+    of: css main
+    crop: {width: 640, height: 420}
+  - name: start-at-work
+    at: '/orchestrate?tab=plans'
+    of: css main
+    crop: {height: 420}
+  - name: start-board
+    at: '/w/beacon?tab=work&look=board'
+    of: css main
+    crop: {y: 90, height: 520}
+  - name: start-rail
+    at: /
+    size: {width: 1100, height: 640}
+    of: css nav.rail
+    pad: 34
+    marks:
+      - {after: 'css [data-rail=today] .lbl'}
+      - {after: 'css [data-rail=inbox] .lbl'}
+      - {after: 'css [data-rail=orchestrate] .lbl'}
+      - {after: 'css [data-rail=goals] .lbl'}
+      - {after: 'css [data-rail=library] .lbl'}
+      - {after: 'css nav.rail .rail-mid > :nth-child(1) .lbl'}
+      - {after: 'css [data-rail=sprout] .lbl'}
+      - {after: 'css nav.rail .me-menu'}
+  - name: start-spaces
+    at: /w/beacon
+    size: {width: 1300, height: 900}
+    of: ['text "All spaces"', 'text "Technology"', 'button "Hide Spaces"']
+    pad: 14
+    crop: {y: 180}
+    box: ['link "Overview"']
+  - name: start-star
+    at: /w/beacon
+    size: {width: 1300, height: 900}
+    steps: [{show: 'button "Star Payments"'}]
+    of: ['text "All spaces"', 'button "Star Payments"']
+    pad: 16
+    box: ['button "Star Payments"']
+  - name: start-search
+    at: /
+    steps: [{key: /}, {type: price, into: 'css dialog input'}]
+    of: css dialog
+  - name: start-search-page
+    at: '/search?q=price'
+    of: css main
+    crop: {width: 700, height: 400}
+  - name: start-help
+    at: /w/beacon
+    of: css header
+    crop: {x: 300, width: 476}
+    box: ['button "Guide to this page"']

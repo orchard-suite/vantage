@@ -183,7 +183,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
             <>
               <section aria-labelledby="rn-steps">
                 <h2 className="fl-h" id="rn-steps">
-                  Steps <span>{m.steps.length && m.steps.length < m.total ? `${m.steps[0]!.n} to ${m.steps[m.steps.length - 1]!.n} of ${m.total}` : `${m.total}, one line each`}</span> <GuideMark at="runs#what-it-did" />
+                  Steps <span>{m.steps.length && m.steps.length < m.total ? `${m.steps[0]!.n} to ${m.steps[m.steps.length - 1]!.n} of ${m.total}` : `${m.total}, one line each`}</span> <GuideMark at="give-an-agent-an-item#what-it-did" />
                 </h2>
                 {m.steps.length ? (
                   <>

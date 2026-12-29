@@ -1,0 +1,29 @@
+# The screens where people find, write, read, and share documents.
+size: {width: 1180, height: 700}
+of: css main
+hide: [.v-peers]
+pictures:
+  - {name: library, at: /library}
+  - {name: quick-search, at: /, of: css dialog.pal, steps: [{key: ControlOrMeta+k}, {type: label, into: css dialog.pal input}, {see: 'text "Records" in css dialog.pal'}]}
+  - {name: search, at: '/search?q=label'}
+  - {name: new-document, at: /w/beacon/beacon-handbook, of: 'css dialog[open]', steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}]}
+  - {name: page, at: /w/beacon/beacon-handbook}
+  - {name: deck, at: /w/beacon/how-a-price-change-reaches-a-shelf, size: {width: 1360, height: 780}}
+  - {name: new-diagram, at: /new, size: {width: 1400, height: 760}}
+  - {name: diagram, at: /w/beacon/how-an-order-is-paid, size: {width: 1360, height: 640}}
+  - {name: a-box, at: /w/beacon/beacon-map, size: {width: 1360, height: 640}, steps: [{press: 'text "Shop API"'}]}
+  - {name: editor, at: /w/beacon/beacon-map, size: {width: 1360, height: 720}, steps: [{press: css .v-edit-btn}]}
+  - {name: checks, at: /w/beacon/beacon-map, size: {width: 1360, height: 720}, of: css .v-edit, steps: [{press: css .v-edit-btn}]}
+  - {name: steer, at: /w/beacon/beacon-map, steps: [{press: css .v-dock-btn}, {press: 'text "Steer"'}]}
+  - {name: history, at: /w/beacon/beacon-handbook, steps: [{press: css .v-dock-btn}, {press: 'text "History"'}]}
+  - {name: export, at: /w/beacon/beacon-map, of: css .v-dlg, steps: [{press: css .v-export-btn}]}
+  - {name: share, at: /w/beacon/beacon-map, of: css .v-dlg, steps: [{press: css .v-share-btn}]}
+  - {name: import, at: /import/beacon}
+  - {name: comments, at: /w/beacon/beacon-map, size: {width: 1360, height: 640}, steps: [{press: css .v-dock-btn}]}
+  - {name: spaces, at: /w/beacon, of: css body, size: {width: 1280, height: 760}}
+  - {name: favorites, at: /w/beacon, of: css .spaces, size: {width: 1280, height: 500}}
+  - {name: space-docs, at: '/w/beacon?tab=documents', size: {width: 1360, height: 780}}
+  - {name: mention, at: /w/beacon/beacon-handbook, size: {width: 1360, height: 560}, steps: [{press: css .v-dock-btn}, {type: '@', into: css .v-dock textarea}]}
+  - {name: your-pages, at: '/w/ada?tab=documents', size: {width: 1300, height: 620}}
+  - {name: walkthrough, at: '/w/payments/follow-a-label#tour', size: {width: 1180, height: 600}}
+  - {name: style, at: /styles/payments/shop-style, size: {width: 1440, height: 860}}

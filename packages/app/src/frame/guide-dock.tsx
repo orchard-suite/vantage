@@ -1,9 +1,9 @@
 /**
  * The guide beside the page (VAN-5098): what the page the reader is on is
- * for, a film of it, the chapters that teach it, and each of its parts. It
- * takes the place of Sprout's dock, on every width, and Sprout can be asked
- * about the page from its foot. `GuideButton` opens it, and `GuideMark` is
- * the small question mark beside one part of a page.
+ * for, a film of it, and each of its sections. It takes the place of
+ * Sprout's dock, on every width, and Sprout can be asked about the page
+ * from its foot. `GuideButton` opens it, and `GuideMark` is the small
+ * question mark beside one part of a page.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -46,22 +46,10 @@ function Panel({ help: h }: { readonly help: GuideHelp }) {
             <div className="g-says">{`${h.film.says}${h.film.seconds ? `, ${Math.round(h.film.seconds)} seconds` : ''}`}</div>
           </>
         ) : null}
-        {h.learn.length ? (
-          <>
-            <h3>Learn it</h3>
-            {h.learn.map((l) => (
-              <a key={l.href} className="g-row" href={l.href}>
-                <Icon name="right" size={14} />
-                {l.title}
-                {l.no ? <small>{`Chapter ${l.no}`}</small> : null}
-              </a>
-            ))}
-          </>
-        ) : null}
         {h.parts.length ? (
           <>
             <h3>On this page</h3>
-            {h.parts.map((p) => (
+            {h.parts.filter((p) => !p.sub).map((p) => (
               <details key={p.id} className="g-part-of">
                 <summary className="g-row">
                   <Icon name="right" size={14} />

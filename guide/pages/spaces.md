@@ -1,0 +1,87 @@
+## Open a space
+
+A space is a home for one team, one program, or one person. Everything they write and everything they work on is in it.
+
+1. Press **Spaces** on the bar at the left, then the name of the space.
+2. Its menu opens under the name. Press a line to go there.
+
+   ![The menu of a space, open in the list of spaces](pictures/space-menu.webp)
+
+| Line | What it holds |
+|---|---|
+| Overview | How the space is doing, and what to do first |
+| Work | Its items, as a list, a board, or a timeline |
+| Orchestrate | What agents are working on for it |
+| Goals | What it wants to reach |
+| Records | Its [decisions](view:decisions) |
+| Docs | Its pages, slides, and diagrams |
+| More | The rest, such as its jobs and its settings |
+
+A number beside a line is how much is in it.
+
+## Read the Overview
+
+![The Overview of a space](pictures/space-overview.webp)
+
+The colored word at the top says how the space is doing. The large card under it is the one thing that helps most right now. Press its button to do it.
+
+Below that are things that are stuck, things to decide, and things to tidy up. The numbers on the right count the last two weeks.
+
+## Make a space
+
+1. At the foot of the list of spaces, press **New team space**.
+2. Type a name and press **Make it**.
+
+   ![A new team space, with its name typed](pictures/space-new.webp)
+
+3. The page to invite people opens. Add your team. [Who can open a space](view:who-can-open) explains each choice.
+
+You own the space you make. If the line is not there, only admins can make spaces in your organization.
+
+## Your own space
+
+**Your space**, at the top of the list, is yours. Use it for notes, first drafts, and your [journal](view:journal). No one else can open it.
+
+---
+
+## Change how a space is set up
+
+Open **More**, then **Settings**. Only the owner can change these.
+
+![The first settings of a space](pictures/space-general.webp)
+
+| Setting | What it does |
+|---|---|
+| Name | The name everyone sees |
+| Key code | The letters at the start of every key, such as BCN in `BCN-10` |
+| Owner | Hands the space to someone else. You keep it as an editor. |
+| Part of | Its place in the organization. This decides who can see it. |
+| Serves | The program it does work for, if that is a different one |
+| Level | How closed it is. See [Who can open a space](view:who-can-open). |
+| Versions kept | How many old copies of each document to keep |
+
+A new key code renames every item at once. The old keys keep working, so no link breaks.
+
+## Change the Overview
+
+Press **Customize** at the top. You can add, move, resize, and remove its panels, the same way as on a [dashboard](view:dashboards). Everyone who opens the space sees your change.
+
+To go back, press **Customize**, then the button that gives you the first layout again.
+
+## Move or close a space
+
+- To move a space under another part of the organization, change **Part of**. Everything in it moves with it.
+- **Make read-only** stops all changes. People can still find it and read it.
+- **Archive** hides it from every list and from search. Nothing is deleted. An admin can bring it back.
+
+![The settings that make a space read-only or archive it](pictures/access-close.webp)
+
+## Set up what a team does the same way each time
+
+A space's owner, and the people the owner names as leads, also choose:
+
+- the [kinds of work](view:kinds) it has, and the stages each one goes through
+- who does each step: an agent, or a person
+- the saved [boards](view:lists) that everyone sees
+
+Anyone else who can edit the space can suggest a change to these. It then waits for a lead to say yes.

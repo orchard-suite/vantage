@@ -1,0 +1,74 @@
+## Let someone in
+
+1. Open the space. In its menu press **More**, then **Settings**, then **Members**.
+2. Type the person's email address.
+3. Pick what they may do, and press **Invite**.
+
+   ![The members of a space, with the box to invite someone](pictures/members-list.webp)
+
+If they have used Vantage before, they can open the space now. If not, they can open it the first time they sign in with that address.
+
+## Pick what they may do
+
+| Choice | What the person can do |
+|---|---|
+| Can view | Read everything and comment |
+| Can edit | Also write pages, decisions, and work |
+| Can file requests | Only send the team a [request](view:requests), and follow their own |
+
+Give the smallest one that lets the person do their work. You can change it later from the same row.
+
+## Take someone out
+
+Press **Remove** at the end of their row. What they wrote stays. They lose the space at once.
+
+---
+
+## Let in a whole team
+
+Type the team's name in place of an email address, and pick it from the list. When someone joins or leaves that team, they gain or lose the space by themselves.
+
+The row **Everyone in the organization** does the same for all people. In most spaces it is set to **Can file requests**, so anyone can ask the team for something.
+
+## Why someone is in the list who was not invited
+
+People can see a space because of where it sits in the organization. A department's people can see the spaces under it. The column **How they are in** says which it is:
+
+| It says | Why they are in |
+|---|---|
+| Owner | They own the space |
+| Named here | Someone invited them |
+| A team or a department | They are in that group |
+
+To check one person, press **Share** on any document, then **People**, then **See who has access**.
+
+## Make a space more closed, or more open
+
+Under **Settings**, **Level** has three choices.
+
+| Level | Who can see it |
+|---|---|
+| General | Everyone in the organization |
+| Internal | Its owner, its department, and the people of its program |
+| Restricted | Only the people you name |
+
+## Let someone start agents
+
+**Can start builders** is a switch on each row. With it on, the person can start an agent on this space's work. Without it, they ask first, and you get the question in your [Inbox](view:inbox).
+
+Only someone who can edit may have it. The owner always does.
+
+## Keep one part closed
+
+A space can hold an area that only some of its members can open, such as **Legal** or **Security**.
+
+1. The owner asks Sprout or another agent: "Add a Legal area to this space, and let these two people in."
+2. To put a page or an item in it, ask: "Move this into Legal."
+
+A person who is not let in sees no sign that the thing exists. Being an editor of the space does not open it. Each area has one person who can take things out again.
+
+Use an area only for what must be hidden, such as a contract or a security problem. Most work is easier to do when the team can see it.
+
+## Who may delete
+
+Under the list of members, the owner picks who may delete a document: anyone who can edit, only the person who made it, or only the owner. An admin always can.

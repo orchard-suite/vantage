@@ -14,7 +14,7 @@ import { requireWorkspace } from '../authz.ts';
 import { notFound, badRequest } from '../http.ts';
 import { coveredFeatures, healthOf, pageOf } from '../guide/coverage.ts';
 import { askDraft } from '../guide/draft.ts';
-import { guideFile } from '../guide/book.ts';
+import { guideFile, pageNamed } from '../guide/book.ts';
 import { guideAt, spaceGuide } from '../guide/of.ts';
 import { guideAsk } from '../guide/read.ts';
 import { keepPlace, markPage } from '../guide/seen.ts';
@@ -42,7 +42,7 @@ export function helpRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return mediaResponse(path, bytes, c.req.header('range'), 'private, max-age=31536000, immutable');
   });
 
-  reg.add({ method: 'put', path: '/help/place', summary: "Keep where the caller is in a guide: the path they take through it, a chapter they read to its end, and whether they starred it", tag, body: { guide: `${SHIPPED_KEY} (Vantage's own, the default), or space/document`, path: 'optional: one of the guide\'s paths', read: 'optional: a chapter, by its id' }, responses: { '200': '{ path, read: [chapter] }' } });
+  reg.add({ method: 'put', path: '/help/place', summary: "Keep where the caller is in a guide: the path they take through it, a page whose basics they read, and whether they starred it", tag, body: { guide: `${SHIPPED_KEY} (Vantage's own, the default), or space/document`, path: 'optional: one of the guide\'s paths', read: 'optional: a page, by its id' }, responses: { '200': '{ path, read: [page] }' } });
   app.put('/help/place', async (c) => {
     const p = principal(c);
     const input = await body(c, PlaceBody);
@@ -73,11 +73,11 @@ export function helpRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json(await askDraft(ctx, p, ws, book, { page: input.page, why, features: features ?? [] }));
   });
 
-  reg.add({ method: 'get', path: '/help/:page', summary: "What the help beside a page says: a page of the guide in short, with its line, its film, the chapters that teach it, and each of its parts with its first paragraph. guide names another program's guide as space/document", tag, params: ['page'], query: ['guide'], responses: { '200': '{ title, line, href, film?, learn: [{ title, href, no? }], parts: [{ id, title, href, says }] }' } });
+  reg.add({ method: 'get', path: '/help/:page', summary: "What the help beside a page says: a page of the guide in short, with its line, its film, and each of its parts with its first paragraph. guide names another program's guide as space/document", tag, params: ['page'], query: ['guide'], responses: { '200': '{ title, line, href, film?, parts: [{ id, title, href, says }] }' } });
   app.get('/help/:page', async (c) => {
     const p = principal(c);
     const book = await guideAt(ctx, p, c.req.query('guide') ?? SHIPPED_KEY);
-    const help = guideHelp(await guideAsk(ctx, p, book), c.req.param('page'));
+    const help = guideHelp(await guideAsk(ctx, p, book), pageNamed(book, c.req.param('page'))?.id ?? '');
     if (!help) throw notFound(`page ${c.req.param('page')} of ${book.name}`);
     return c.json(help);
   });

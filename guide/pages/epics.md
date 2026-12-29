@@ -1,0 +1,73 @@
+![The product and the work](view:slides-epics-and-domains)
+
+## Tell an epic from a domain
+
+Ask: will this ever be finished?
+
+- **Yes.** It is an epic. "Ship with the new postal service" is finished the day it works.
+- **No.** It is a domain. "Shipping" is there as long as the shop is.
+
+People often keep an epic called "Shipping improvements" open for years. It never ends, so it tells you nothing. "Shipping" is the domain. Open an epic for each thing you want to finish in it.
+
+## Read an epic
+
+![An epic: how far its parts are, and which ones are being worked on](pictures/epic-page.webp)
+
+Each small square is one part, which is an item of its own. The colors say how each one is doing. Under them, the parts are listed in the order they will be done.
+
+Nobody types how far an epic is. It is counted from its parts.
+
+## Split a large piece of work
+
+An item that needs more than six hours is too large. Give it parts, and it becomes an epic.
+
+1. [Make an item](view:items) for each part.
+2. Open the large one and press **+ Add a part**.
+
+   ![Adding a part to an epic by its key](pictures/epic-add.webp)
+
+3. Type the key of the part and press **Add part**.
+
+It is quicker to ask Sprout: "Split this into parts, and show me before you make them."
+
+---
+
+## Split it well
+
+- Each part should be useful by itself when it is done.
+- If one part has to come first, link the others to it with **Blocked by**.
+- Do not make a part for "testing" or "cleaning up". Those belong in each part's **Done when**.
+- An epic can touch more than one domain. That is normal.
+
+## Take a part out
+
+Press the three dots beside the part, then **Detach**. The part stays as an item. It only stops being counted here.
+
+## Join work to a feature
+
+A feature is one thing a person can do in your product, such as "Reprint a label". When items name the feature they change, you can see every open bug in it at once.
+
+1. Open the item and press **More details**.
+2. Press **Name its feature** and pick one or more.
+
+   ![Picking the feature that an item changes](pictures/epic-feature.webp)
+
+3. If no feature fits, press the name of a domain under the list.
+
+The list of domains and features comes from your code. The people who build the product keep it in a file beside the code. When a feature is taken out of the product, it leaves the list too.
+
+An epic names no feature. Its domains are read from its parts.
+
+## Set a date that many things work toward
+
+A **milestone** is a day that matters, such as the start of the holiday sale.
+
+![A milestone, with the work that has to be done for it](pictures/milestone-page.webp)
+
+Items and epics can work toward it. They are listed at the right. If one of them will be too late, the milestone is marked at risk, and you are told early.
+
+To make one, ask Sprout: "Make a milestone called Holiday sale for November 20, and link the label work to it." The space's [Overview](view:spaces) shows the milestones that are at risk.
+
+## Start the same work again
+
+If you do the same set of steps each time, such as opening a store, open the finished epic, press the three dots, and press **Start one like this**. You get a copy with all of its parts, as new work.

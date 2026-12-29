@@ -1,0 +1,99 @@
+## Ask a team for something
+
+1. Open the link the team sent you. If you are in the team's space, press **Work**. The link is under the list.
+
+   ![The form for asking a team for something](pictures/request-form.webp)
+
+2. Say what you need in one short sentence.
+3. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
+4. Press **File the request**.
+
+You do not need to be a member of the space. By default, everyone in the organization can ask.
+
+## Follow your request
+
+Open the request to see where it stands. You are also told when it moves.
+
+| It says | What it means |
+|---|---|
+| **Incoming** | Nobody has looked at it yet |
+| **With the triage agent** | An agent is reading it |
+| **Triaged** | It has been looked at. A person decides next |
+| **Under way** | The team said yes. The page shows the work and how far it is |
+| **Resolved** | You have what you asked for |
+| **Declined** | The team said no. The reason is on the page |
+
+If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
+
+When your request is done, the page shows your words beside what was made. If it is not what you meant, say so there, and it opens again.
+
+## Answer a request
+
+1. Open your space and press **Work**, then **Incoming**.
+
+   ![New requests in a space](pictures/request-list.webp)
+
+2. Open the oldest one.
+
+   ![One request, with the choices for answering it](pictures/request-page.webp)
+
+3. Choose one of three answers.
+
+| Your answer | How to give it |
+|---|---|
+| Yes | Press the three dots, then **Accept by hand**. Make an item for the work, or name the item that already covers it |
+| It is a duplicate | Press **It is a duplicate** and name the first one. Now you can see how many people want it |
+| No | Press the three dots, then **Decline**, and say why |
+
+The person who asked is told each time. Clear the list every few days. No answer is the worst answer.
+
+---
+
+## Look for the problem under the request
+
+People often ask for a fix, such as "add a button here". Find out what problem they have. Two other people may have the same one and have asked for something different.
+
+![One ask, one answer](view:slides-take-in-requests)
+
+Sorting requests like this is called **triage**. Ask yourself:
+
+1. What goes wrong today, and for whom?
+2. Is it our program's problem, or another team's?
+3. Is there work planned that already fixes it?
+4. Does it go against something we decided?
+
+## Let an agent read it first
+
+Press **Align it with Sprout** on the request. An agent checks what the person says, looks for others with the same problem, and compares it with your program's decisions and plans. It writes what it found under **Alignment**, and says if the request fits.
+
+It decides nothing. You still accept or decline.
+
+A request from someone outside the space has to be checked like this before you can accept it. A question or a problem report does not.
+
+A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
+
+## What happens after you accept
+
+- The request takes its state from the work. While the work is being built, the request says **Building**.
+- Many requests can point at one item. The item shows everyone who asked.
+- When the work ships, every request on it is resolved, and everyone who asked is told.
+- If the work is dropped, you are asked what to do with the request.
+
+If a request needs no work, such as a question you answered, press **Resolve** and write the answer.
+
+## Choose who can ask
+
+1. Open the space's **Settings**, then **Members**.
+2. The whole organization is on the list as **Can file requests**. Remove that line to close the form to everyone but members.
+3. To let in only some people, add them and give them that role.
+
+A person with that role can send requests and see their own. They cannot open anything else in the space.
+
+## Requests from other apps {#from-other-apps}
+
+Another app in your organization can send requests too, such as a **Send feedback** button in the shop's own software.
+
+1. An admin opens **Admin**, then **Keys and secrets**, and adds the app.
+2. They choose which kinds of item it may make, and which space they go to.
+
+Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.

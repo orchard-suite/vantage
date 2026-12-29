@@ -55,6 +55,8 @@ const DO = [
   z.object({ see: Thing, within: z.number().positive().max(120).optional() }).strict(),
   /** Moves the hand to a thing, and scrolls to it, without pressing it. */
   z.object({ show: Thing }).strict(),
+  /** Takes hold of a thing and moves it onto another. A picture may keep it in the hand, with `drop: false`. */
+  z.object({ drag: Thing, to: Thing, drop: z.literal(false).optional() }).strict(),
   /** Selects the words of a thing, as a person drags over them. */
   z.object({ select: Thing }).strict(),
   /** Holds the picture for a reader to look at, in seconds. */
@@ -74,7 +76,7 @@ const Step = z.union([
 ]);
 export type Step = z.output<typeof Step>;
 
-const Size = z.object({ width: z.number().int().min(320).max(1920), height: z.number().int().min(480).max(1200) }).strict();
+const Size = z.object({ width: z.number().int().min(320).max(1920), height: z.number().int().min(480).max(2400) }).strict();
 
 export const Walk = z
   .object({
@@ -95,6 +97,10 @@ export const PICTURES_SUFFIX = '.pictures.yaml';
 /** The parts of the page a picture keeps, together; the whole window where it names none. */
 const Kept = z.union([Thing.transform((t) => [t]), z.array(Thing).min(1)]);
 
+/** Where a number sits beside what it counts: on its top left corner, or beside or over its first words. */
+export const SIDES = ['corner', 'before', 'after', 'above'] as const;
+const Mark = z.union([Thing.transform((of) => ({ of, side: 'corner' as const })), ...SIDES.map((side) => z.object({ [side]: Thing }).strict().transform((m) => ({ of: m[side] as Target, side })))]);
+
 const Picture = z
   .object({
     /** `pictures/<name>.webp`, as a page shows it. */
@@ -103,7 +109,13 @@ const Picture = z
     size: Size.optional(),
     of: Kept.optional(),
     /** Room left around what it keeps, in CSS pixels. */
-    pad: z.number().int().min(0).max(60).default(0),
+    pad: z.number().int().min(0).max(400).default(0),
+    /** Only this much of what it keeps, counted from its top left corner, in CSS pixels. */
+    crop: z.object({ x: z.number().int().min(0).default(0), y: z.number().int().min(0).default(0), width: z.number().int().min(40).optional(), height: z.number().int().min(40).optional() }).strict().optional(),
+    /** What a step tells its reader to press: each gets a line drawn round it. */
+    box: z.array(Thing).default([]),
+    /** What the list under the picture explains: each gets its number, in order. */
+    marks: z.array(Mark).default([]),
     steps: z.array(DoStep).default([]),
   })
   .strict();
@@ -124,13 +136,16 @@ export interface Picture {
   readonly size: z.output<typeof Size>;
   readonly of?: readonly Target[];
   readonly pad: number;
+  readonly crop?: { readonly x: number; readonly y: number; readonly width?: number | undefined; readonly height?: number | undefined };
+  readonly box: readonly Target[];
+  readonly marks: readonly { readonly of: Target; readonly side: (typeof SIDES)[number] }[];
   readonly hide: readonly string[];
   readonly steps: readonly DoStep[];
 }
 
 export function readPictures(yaml: string, name: string): Picture[] {
   const { size, of, hide, pictures } = read(PictureList, yaml, name);
-  return pictures.map((p) => ({ name: p.name, at: p.at, size: p.size ?? size, steps: p.steps, pad: p.pad, hide, ...(p.of ?? of ? { of: p.of ?? of! } : {}) }));
+  return pictures.map((p) => ({ name: p.name, at: p.at, size: p.size ?? size, steps: p.steps, pad: p.pad, box: p.box, marks: p.marks, hide, ...(p.crop ? { crop: p.crop } : {}), ...(p.of ?? of ? { of: p.of ?? of! } : {}) }));
 }
 
 export const readWalk = (yaml: string, name: string): Walk => read(Walk, yaml, name);
@@ -141,7 +156,8 @@ function read<T extends z.ZodType>(shape: T, yaml: string, name: string): z.outp
   throw new Error(`${name}: ${got.error.issues.map((i) => `${i.path.join('.') || 'the file'}: ${i.message}`).join('; ')}`);
 }
 
-const said = (t: Target): string => `${t.by === 'role' ? `${t.role} "${t.name}"` : t.by === 'text' ? `"${t.text}"` : t.css}${t.in ? ` in ${said(t.in)}` : ''}`;
+/** A thing in words. */
+export const said = (t: Target): string => `${t.by === 'role' ? `${t.role} "${t.name}"` : t.by === 'text' ? `"${t.text}"` : t.css}${t.in ? ` in ${said(t.in)}` : ''}`;
 /** A step in words, for what a walk that stopped says. */
 export function stepWords(s: Step): string {
   if ('press' in s) return `press ${said(s.press)}`;
@@ -149,6 +165,7 @@ export function stepWords(s: Step): string {
   if ('key' in s) return `press the key ${s.key}`;
   if ('see' in s) return `see ${said(s.see)}`;
   if ('show' in s) return `find ${said(s.show)}`;
+  if ('drag' in s) return `drag ${said(s.drag)} onto ${said(s.to)}`;
   if ('select' in s) return `select ${said(s.select)}`;
   if ('open' in s) return `open ${s.open}`;
   return 'hold' in s ? 'hold the picture' : 'start' in s ? 'start the film' : 'take the still';

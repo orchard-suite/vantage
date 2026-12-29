@@ -1,7 +1,7 @@
 /**
  * How a program's guide covers its features (VAN-5098), on the space's
  * Guide tab: the counts, then the pages that may be out of date, the
- * chapters to look at, the features with no page, and the pages that are up
+ * features with no page, and the pages that are up
  * to date. A press has a page written, or says it is still right.
  */
 import { useState } from 'react';
@@ -119,7 +119,6 @@ export function GuideCoverView({ view: v }: { readonly view: ViewOf<'guide-cover
           </div>
         </dl>
         <List title="May be out of date" tone="warn" rows={c.outOfDate} {...s} />
-        <List title="Chapters to look at" tone="warn" rows={c.chapters} {...s} />
         <List title="No page" tone="bad" rows={c.noPage} {...s} />
         {c.upToDate.length ? (
           <details>

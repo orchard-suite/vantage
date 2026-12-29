@@ -1,0 +1,76 @@
+## Where to find them
+
+An **insight** is one thing Vantage noticed, with the proof and something to do about it. They come to the person who owns the thing they are about.
+
+1. Press **Inbox**, then **Upkeep**.
+2. Press one of the lines to open it.
+
+![An insight in the Inbox, with what Vantage saw and two buttons](pictures/insight-inbox.webp)
+
+A program's insights are also in the list on its [Overview](view:programs).
+
+## Read one
+
+| Part | What it tells you |
+|---|---|
+| The first line | What was noticed |
+| The line under it | What to do about it |
+| **What it is about** | The item, plan, or program |
+| **What Vantage saw** | The facts it is based on |
+
+Check the facts before you act. Press **Read it all** to open the thing it is about.
+
+## Do one of two things
+
+- **Follow up.** The insight is put on the item it is about, so whoever works on that item sees it. Then fix it there.
+- **Nothing to do.** It is closed, and the same facts never raise it again.
+
+Pick one for each insight. A list of fifty old ones tells you nothing.
+
+---
+
+## Tell Vantage why it is fine
+
+If the thing is as it should be, press **Why it is fine** and say why in one sentence. The insight closes with your reason. The next person who looks into the same thing can read it.
+
+If the facts change later, it can come back. For example, "Labels take twice as long" can return if they take three times as long.
+
+## What Vantage looks for {#kinds}
+
+| It noticed | What to do |
+|---|---|
+| Agents tried one item three times and got nowhere | Read what the last agent wrote. Then split the item, or answer what it asked |
+| Items of one size keep taking more than one sitting | Split items of that size before you start them |
+| Work came back after it was finished | Find out what the check missed |
+| Agents cost much more than usual this week | Look for one item that is running in circles |
+| People take twice as long to answer as last month | Look at who has the questions |
+| Items have waited more than 14 days for a ticket in another tool | Chase the ticket, or take the wait off |
+| A milestone will probably be late | Open it and [shorten the path](view:forecasts) |
+| An item is planned after items that wait for it | Move it earlier |
+| Two items wait for each other | Take one of the links off |
+| A decision still points at an older one | Bring it up to date |
+| A program names a steward who is not in Vantage | Name someone who is |
+| A space has boards or stages nobody has used in 90 days | Tidy them away |
+| Someone's questions to people are often unclear | Read a few, and change how that agent asks |
+
+## Clear many at once
+
+Insights that say the same thing sit on one line in **Upkeep**, such as "6 things Vantage noticed". Press **Dismiss all** to close them together. Read the first two or three before you do.
+
+## An insight as an item
+
+An insight is also an item, so it has a page, an owner, and a history.
+
+![The page of one insight](pictures/insight-page.webp)
+
+You can assign it to someone, add a note, or [start an agent](view:start-work) on it. If it becomes a piece of work, link the two. The insight then closes by itself as acted on.
+
+## Turn a kind off
+
+A kind that people keep closing is turned off by itself. This happens after 10 answers in 30 days, when fewer than 1 in 5 led to anything. The people who had one open are told.
+
+An admin can also do it by hand:
+
+1. Open **Admin**, then [Friction](view:friction).
+2. Find the kind in the list of what makes cards.
+3. Press the button beside it to turn it off, or on again.

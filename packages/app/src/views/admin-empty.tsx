@@ -5,13 +5,14 @@
  * they are keeps following the hub's, and only what differs is saved.
  */
 import { useState } from 'react';
-import { EMPTY_SPOTS, emptyWords, type EmptyChanges, type EmptySpot, type EmptyWords } from '../../../hub/src/widgets/empty.ts';
-import { WIDGETS, type WidgetKind } from '../../../hub/src/widgets/kinds.ts';
+import { EMPTY_SPOTS, emptyWords, type EmptyChanges, type EmptySpot, type EmptyWords, type Home } from '../../../hub/src/widgets/empty.ts';
+import { WIDGETS } from '../../../hub/src/widgets/kinds.ts';
 import { CallButton, Sec, useCall } from '../kit/settings.tsx';
 
-const HOME_NAME: Readonly<Record<string, string>> = { inbox: 'Inbox', mine: "Orchestrate's Work tab", 'goals-page': 'Goals page', orchestrate: 'Orchestrate', 'agents-page': 'Agents page', library: 'Library' };
-const nameOf = (s: EmptySpot): string => HOME_NAME[s] ?? WIDGETS[s as WidgetKind].name;
-const isHome = (s: EmptySpot): boolean => s in HOME_NAME;
+/** Each home's name, a full record over the homes: one added with no name does not build. */
+const HOME_NAME: Readonly<Record<Home, string>> = { inbox: 'Inbox', mine: "Orchestrate's Work tab", 'goals-page': 'Goals page', orchestrate: 'Orchestrate', 'agents-page': 'Agents page', library: 'Library', files: "The Library's Files tab" };
+const isHome = (s: EmptySpot): s is Home => s in HOME_NAME;
+const nameOf = (s: EmptySpot): string => (isHome(s) ? HOME_NAME[s] : WIDGETS[s].name);
 
 type Field = 'what' | 'start' | 'failed' | 'label' | 'ask';
 const FIELDS: readonly (readonly [Field, string])[] = [

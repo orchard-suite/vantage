@@ -120,7 +120,7 @@ export function SpaceJobsView({
       <Sec
         id="add"
         title="Add a job"
-        guide="jobs#what-sets-it-off"
+        guide="agents-alone#what-sets-it-off"
         lead={m.admin ? 'It works on this space, at the times or events you pick.' : 'A System admin adds a job here. Ask one for the job you want.'}
         {...(m.admin
           ? {

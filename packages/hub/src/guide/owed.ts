@@ -1,17 +1,16 @@
 /**
  * What a guide owes, for an agent: its coverage as text at `<guide>/stale`,
- * the chapter a feature with no page would sit nearest, and the pages the
+ * the part a feature with no page would go in, and the pages the
  * draft job is handed. The job is handed a page once for each time it falls
  * behind, so a proposal nobody has read yet is never written twice.
  */
-import { bookChapters } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import { timeZone } from '../day.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { workspaceById } from '../workspace-by-id.ts';
-import { chapterNumber, type GuideBook, type GuidePage } from './book.ts';
+import type { GuideBook } from './book.ts';
 import { coveredFeatures, healthOf, type GuideHealth, type PageHealth } from './coverage.ts';
 import { spaceGuide } from './of.ts';
 import type { CoveredFeature } from './seen.ts';
@@ -19,29 +18,25 @@ import type { CoveredFeature } from './seen.ts';
 /** The most pages one run of the draft job is handed. */
 export const OWED_AT_ONCE = 3;
 
-/** The chapter that teaches the most of a feature's domain, where a line on the feature would go; none when no chapter touches it. */
-export function nearestChapter(b: Pick<GuideBook, 'guide' | 'pages'>, feature: CoveredFeature, features: readonly CoveredFeature[]): GuidePage | undefined {
-  const near = new Set(features.filter((f) => f.domain && f.domain === feature.domain).map((f) => f.id));
-  let best: { readonly page: GuidePage; readonly n: number } | undefined;
-  for (const id of bookChapters(b.guide)) {
-    const page = b.pages.get(id);
-    const n = new Set((page?.chapter?.uses ?? []).flatMap((u) => b.pages.get(u)?.features ?? []).filter((f) => near.has(f))).size;
-    if (page && n > (best?.n ?? 0)) best = { page, n };
-  }
-  return best?.page;
-}
-
-/** One line on where a feature with no page would go in the book. */
+/** One line on where a feature with no page would go: the page that holds the most of its domain, which may take it, and else its part. */
 export function placeLine(b: Pick<GuideBook, 'guide' | 'pages'>, feature: CoveredFeature, features: readonly CoveredFeature[]): string | undefined {
-  const c = nearestChapter(b, feature, features);
-  return c && `Chapter ${chapterNumber(b, c.id)}, ${c.title}, teaches the most of ${feature.domain}: say there what it is for, or say why no chapter needs it.`;
+  const near = new Set(features.filter((f) => f.domain && f.domain === feature.domain).map((f) => f.id));
+  let best: { readonly part: string; readonly title: string; readonly n: number } | undefined;
+  for (const part of b.guide.parts) {
+    for (const id of part.pages) {
+      const page = b.pages.get(id);
+      const n = page?.features.filter((f) => near.has(f)).length ?? 0;
+      if (page && n > (best?.n ?? 0)) best = { part: part.name, title: page.title, n };
+    }
+  }
+  return best && `${best.title}, in ${best.part}, holds the most of ${feature.domain}: a small feature gets a section there, and a large one a page after it.`;
 }
 
 /** A guide's coverage as text: each page that may be out of date and why, and each feature with no page. */
 export function coverageText(b: GuideBook, h: GuideHealth, features: readonly CoveredFeature[]): string {
-  const behind = [...h.chapters.filter((c) => c.state === 'maybe'), ...h.maybe];
+  const behind = h.maybe;
   const draft = (x: { readonly draft?: string }): string => (x.draft ? ` ${x.draft} has its draft.` : '');
-  const row = (x: PageHealth): string => `- ${b.address}/${x.page}  ${x.chapter ? `${x.chapter}. ` : ''}${x.title}${x.part ? `, under "${x.part}"` : ''}: ${x.says ?? ''}${draft(x)}`;
+  const row = (x: PageHealth): string => `- ${b.address}/${x.page}  ${x.no}. ${x.title}: ${x.says ?? ''}${draft(x)}`;
   return [
     `${b.name}: ${h.right.length} of ${h.features} features have a page that is right, ${behind.length} ${behind.length === 1 ? 'page' : 'pages'} may be out of date, and ${h.none.length} have no page.`,
     ...(behind.length ? ['', '## May be out of date', '', ...behind.map(row)] : []),
@@ -66,9 +61,9 @@ export interface OwedPage {
   readonly mark: string;
 }
 
-/** Every page a guide owes that no item has a draft of, chapters first: more people read those. */
+/** Every page a guide owes that no item has a draft of. */
 export function owedPages(h: GuideHealth): OwedPage[] {
-  const behind = [...h.chapters, ...h.maybe].filter((x) => x.state === 'maybe' && !x.draft);
+  const behind = h.maybe.filter((x) => !x.draft);
   return [
     ...behind.map((x) => ({ page: x.page, title: x.title, says: x.says ?? '', mark: `${x.page}@${x.since ?? ''}` })),
     ...h.none.filter((x) => !x.draft).map(({ feature: f }) => ({ page: `feature:${f.id}`, title: f.title, says: `${f.title} has no page.`, mark: `feature:${f.id}` })),

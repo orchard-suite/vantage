@@ -1,0 +1,95 @@
+## Read a diagram
+
+![A diagram with three boxes and the arrows between them](pictures/diagram-read.webp)
+
+A box is a thing, such as an app or a group of people. An arrow says what one does with the other. Read the first one as "Shoppers buy from the Shop API".
+
+The question at the top left is what this picture answers.
+
+## Look at one box
+
+Press a box. A panel opens with what it is and everything it is joined to.
+
+![One box, pressed, with its details beside it](pictures/diagram-box.webp)
+
+Press a line under **Connections** to go to that box. Press Esc to close the panel.
+
+## Move around
+
+- Drag the picture to move it. Scroll to zoom in and out.
+- Press **F** to see all of it again.
+- Press **/** and type a name to find a box.
+- If the diagram has more than one picture, they are listed along the top left. Press **V** to show the list with names.
+
+## Make one
+
+You never drag boxes. You say what there is and what talks to what, and Vantage places it.
+
+1. Press **Sprout** on the bar at the left.
+2. Describe the system in plain words: "Shoppers buy from the shop. The shop writes orders to a database and sends the money to the bank."
+3. Open the link in the answer, and say what is missing.
+
+---
+
+## Write a diagram yourself
+
+If you like to write it out, use the editor.
+
+1. Press **New**, then **Diagram**, then **Open the full editor**.
+
+   ![The editor for a new diagram: the text on the left, the picture on the right](pictures/diagram-new.webp)
+
+2. Pick an example at the top, or start from **Blank**.
+3. Write each box under `nodes`, and each arrow under `relations`. The picture redraws as you type.
+4. Pick a space under **Save to**, and press **Create diagram**.
+
+To change one later, press the button with the two angle brackets at the top right. Write a few words in **What changed** and press **Save**.
+
+![A diagram open for editing, with its text beside it](pictures/diagram-edit.webp)
+
+## Read the score
+
+The number beside **Score** is how clear the picture is, out of 100. It goes down when lines cross, words touch, or a line runs through a box. The note under the text says what to try.
+
+If the score is low, the picture usually holds too much. Split it into two pictures that each answer one question.
+
+An error is different. It means the text cannot be read, such as an arrow to a box that does not exist. The editor marks the line and says how to fix it.
+
+## Change the layout without changing the text
+
+1. Press the first button at the top right, then **Steer**.
+
+   ![Steer, open beside a diagram](pictures/diagram-steer.webp)
+
+2. Press a box to put it first, fold it, hide it, or keep it beside another one.
+3. Or change the whole picture: its question, the note under it, and which way it runs.
+
+## Walk through it step by step
+
+Some diagrams have a path through them. The card at the foot of the picture shows one step at a time, and the boxes for that step light up.
+
+![A walkthrough at its first step](pictures/diagram-story.webp)
+
+Press the arrow on the card, or the right arrow key, for the next step.
+
+You can record your voice over it:
+
+1. Press **Record** on the card and allow the microphone.
+2. Talk, and move through the steps as you do.
+3. Stop. Anyone who can open the diagram can now press **Play**. The picture moves along with your voice.
+
+If the diagram changes later, steps whose boxes are gone are skipped.
+
+## Say if a box is right
+
+Press a box, then the thumb, **Looks wrong**, or the question mark. Add a sentence if you can. The owner sees the boxes with the most marks first.
+
+## Use your own icons
+
+Vantage has icons for common things and for the large cloud companies. To add your own, give the picture file to Sprout or your agent and ask it to add the icon to the space. Diagrams in that space can then use it by name. If you replace an icon, every diagram that uses it changes.
+
+## Light, dark, and full screen
+
+The moon at the foot of the picture switches between light and dark for this picture. Press **P** to fill the screen, and **?** to see every key.
+
+A box can also follow a real system, such as a server or an app, and show when it no longer matches. [Connect your systems](view:connectors) explains how.

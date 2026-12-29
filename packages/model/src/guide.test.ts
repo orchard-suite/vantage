@@ -1,15 +1,15 @@
-/** The book's one promise to a reader: no chapter uses a word before one taught it, on any path. */
+/** The book's one promise to a reader: the basics of no page use a word before one taught it, on any path. */
 import { expect, test } from 'bun:test';
 import { earlyWords } from './guide.ts';
 
-const chapter = (text: string, ...teaches: string[]) => ({ text, teaches });
+const page = (text: string, ...teaches: string[]) => ({ text, teaches });
 
-test('a word used before it is taught, on the one path that skips its chapter; a linked word and code are not uses', () => {
-  const g = { parts: [{ name: 'All', chapters: ['a', 'b', 'c'] }], paths: [{ id: 'all', name: 'Everything' }, { id: 'short', name: 'In a hurry', parts: [{ name: 'All', chapters: ['a', 'c'] }] }] };
-  const chapters = new Map([
-    ['a', chapter('An [epic](view:epics) is big. Write `epic: SW-1`.', 'item')],
-    ['b', chapter('An epic holds items.', 'epic')],
-    ['c', chapter('Pick two epics.')],
+test('a word used before it is taught, on the one path that skips its page; a linked word, code, and the detail are not uses', () => {
+  const g = { parts: [{ name: 'All', pages: ['a', 'b', 'c'] }], paths: [{ id: 'all', name: 'Everything' }, { id: 'short', name: 'In a hurry', parts: [{ name: 'All', pages: ['a', 'c'] }] }] };
+  const pages = new Map([
+    ['a', page('An [epic](view:epics) is big. Write `epic: SW-1`.')],
+    ['b', page('An epic holds items.', 'epic', 'item')],
+    ['c', page('Pick two epics.\n\n---\n\nAn item is in one.')],
   ]);
-  expect(earlyWords(g, chapters)).toEqual([{ chapter: 'c', word: 'epic', path: 'In a hurry' }]);
+  expect(earlyWords(g, pages)).toEqual([{ page: 'c', word: 'epic', path: 'In a hurry' }]);
 });

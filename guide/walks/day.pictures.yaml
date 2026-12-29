@@ -1,13 +1,200 @@
-# The screens of a person's own day: Today, the Inbox, the timesheet, the journal, and dashboards.
-size: {width: 1440, height: 860}
-of: css main
+# The pictures of a person's own day: Today, the Inbox, notifications, the time sheet, dashboards, and the journal.
+size: {width: 1100, height: 1000}
+hide: ['.rail-recent']
 pictures:
-  - {name: today, at: /}
-  - {name: inbox, at: /inbox}
-  - {name: inbox-card, at: /inbox, of: 'css #desk-stage'}
-  - {name: updates, at: '/inbox?tab=mentioned'}
-  - {name: timesheet, at: /time}
-  - {name: dashboard, at: /w/platform/dashboards/service-health}
-  - {name: dashboard-actions, at: /w/platform/dashboards/platform-ops}
-  - {name: journal, at: '/w/ada?tab=journal'}
-  - {name: friction, at: /friction}
+  - name: today-line
+    at: /
+    of: css main header.phead
+    pad: 12
+    box: ['css header.phead .psub > span']
+    crop: {width: 720}
+  - name: today-day
+    at: /
+    of: css section#day
+    pad: 6
+    crop: {width: 790, x: 206}
+  - name: today-now
+    at: /
+    of: css section#day header
+    pad: 6
+    crop: {width: 720, x: 280}
+  - name: today-asks
+    at: /
+    size: {width: 1100, height: 1400}
+    of: css section#asks
+    crop: {height: 400}
+    pad: 8
+    marks: [{after: 'css .ak-next a:has-text("Review")'}, {before: 'css .ak-next summary'}, {after: 'css .ak-queue button:has-text("Do")'}]
+  - name: today-customize
+    at: /
+    size: {width: 1100, height: 1400}
+    steps: [{press: 'button "Customize"'}]
+    of: css section#asks
+    crop: {height: 260}
+    pad: 12
+    box: ['css section#asks .wg-ed']
+  - name: today-lane
+    at: /
+    size: {width: 1100, height: 900}
+    steps: [{press: 'css section#day button[aria-label^="What Calendar"]'}]
+    of: ['css section#day button[aria-label^="What Calendar"]', 'css .lf-pop']
+    pad: 14
+    box: ['css section#day button[aria-label^="What Calendar"]']
+  - name: today-sprint
+    at: /
+    of: css main .spl
+    pad: 10
+    crop: {width: 640}
+  - name: today-panels
+    at: /
+    size: {width: 1100, height: 2300}
+    of: css .td-foot
+    pad: 8
+  - name: today-full-day
+    at: /
+    size: {width: 1100, height: 900}
+    steps: [{press: 'button "Full day"'}]
+    of: css dialog
+    crop: {height: 560}
+  - name: today-menu
+    at: /
+    steps: [{press: 'css header.phead .selbtn'}]
+    of: css main
+    crop: {height: 390, width: 560, y: 10}
+  - name: inbox-list
+    at: /inbox
+    of: css .ib-split
+    crop: {width: 460, height: 500}
+    marks: [{before: 'css .ib-tabs a >> nth=1'}, {after: 'css .ib-list h2.dq-gh .dq-gc'}, {after: 'css .ib-list .dq-hold >> nth=0'}]
+  - name: inbox-approve
+    at: /inbox
+    size: {width: 1300, height: 1200}
+    of: 'css #desk-stage article'
+    crop: {height: 690}
+    pad: 6
+  - name: inbox-answer
+    at: /inbox
+    size: {width: 1300, height: 1400}
+    steps: [{press: 'text "Keep the old lines?"'}]
+    of: ['css #desk-stage .sg-head', 'css #desk-stage .iq']
+    pad: 14
+  - name: inbox-do
+    at: /inbox
+    size: {width: 1300, height: 1400}
+    steps: [{press: 'text "Upload the screen app and sign in"'}]
+    of: ['css #desk-stage .sg-head', 'css #desk-stage .sg-foot']
+    pad: 14
+  - name: inbox-snooze
+    at: /inbox
+    size: {width: 1100, height: 700}
+    steps: [{press: 'css #desk-stage summary'}]
+    of: ['css #desk-stage .sg-head', 'css #desk-stage .snooze .menu']
+    pad: 12
+    box: ['css #desk-stage summary']
+  - name: inbox-frees
+    at: /inbox
+    size: {width: 1300, height: 2000}
+    steps: [{press: 'text "Keep the old lines?"'}, {press: 'text "What it frees" in css #desk-stage'}]
+    of: 'css #desk-stage .sg-folds'
+    pad: 10
+  - name: inbox-upkeep
+    at: '/inbox?tab=upkeep'
+    of: css .ib-list
+    crop: {height: 330}
+    box: ['button "Give it back" in css .ib-list']
+  - name: inbox-updates
+    at: '/inbox?tab=mentioned'
+    of: css .ib-split
+    crop: {height: 560}
+  - name: notify-choices
+    at: /settings/notifications
+    size: {width: 1100, height: 1300}
+    of: css main
+    crop: {x: 262, height: 560}
+  - name: notify-mention
+    at: /w/beacon/beacon-handbook
+    size: {width: 1100, height: 800}
+    steps: [{press: css .v-dock-btn}, {type: '@', into: css .v-dock textarea}]
+    of: css .v-dock
+    crop: {height: 400}
+  - name: time-week
+    at: /time
+    size: {width: 1100, height: 1200}
+    of: ['css .ts .phead', 'css .ts-box']
+    pad: 10
+    marks: [{after: 'text "Meetings on beacon" in css .ts-grid'}, {after: 'text "Logged" in css .ts-grid'}, {before: 'button "Submit week"'}]
+  - name: time-suggested
+    at: /time
+    size: {width: 1100, height: 1200}
+    of: css .ts > section:has(.ts-sug)
+    pad: 10
+    box: ['button "Confirm all"']
+  - name: time-add
+    at: /time
+    size: {width: 1100, height: 1200}
+    of: css .ts > section:has(input[name=note])
+    pad: 10
+  - name: dash-board
+    at: /w/platform/dashboards/service-health
+    size: {width: 1100, height: 1000}
+    of: css main
+  - name: dash-new
+    at: /
+    steps: [{press: 'css header.phead .selbtn'}]
+    of: css main
+    crop: {height: 390, width: 560, y: 10}
+    box: ['text "New dashboard"']
+  - name: dash-gallery
+    at: /dashboard/ada/scratch
+    size: {width: 1100, height: 900}
+    steps: [{press: 'button "Customize"'}, {press: 'button "Add a widget"'}]
+    of: css main
+    crop: {height: 560}
+  - name: dash-source
+    at: /dashboard/ada/scratch
+    size: {width: 1100, height: 900}
+    steps: [{press: 'button "Customize"'}, {press: 'button "Add a widget"'}, {press: 'text "Any source, drawn as a chart, a grid, a table, or a number"'}]
+    of: css main
+    crop: {height: 560}
+  - name: dash-customize
+    at: /dashboard/ada/launch-week
+    size: {width: 1100, height: 900}
+    steps: [{press: 'button "Customize"'}]
+    of: css main
+    crop: {height: 520}
+  - name: dash-share
+    at: /w/platform/dashboards/service-health
+    steps: [{press: 'text "Share"'}]
+    of: css main
+    crop: {height: 250}
+  - name: journal-day
+    at: '/w/ada?tab=journal'
+    size: {width: 1100, height: 1300}
+    of: css .jr
+    pad: 8
+  - name: journal-month
+    at: '/w/ada?tab=journal'
+    size: {width: 1100, height: 1300}
+    of: css .jr-month
+    pad: 12
+  - name: journal-restricted
+    at: '/w/ada?tab=journal'
+    size: {width: 1100, height: 1300}
+    of: css .jr-area
+    pad: 14
+  - name: journal-history
+    at: '/w/ada?tab=journal'
+    size: {width: 1100, height: 1300}
+    steps: [{press: 'css .jr-tabs button >> nth=1'}]
+    of: css .jr-side
+    pad: 10
+  - name: journal-pages
+    at: '/w/ada?tab=documents'
+    of: css main
+    crop: {height: 460}
+  - name: inbox-delivered
+    at: '/inbox?tab=mentioned'
+    steps: [{press: 'text "Delivered"'}, {press: 'text "classifier" in css #desk-side'}, {see: 'text "Undo what it did"'}]
+    of: css .ib-split > :last-child
+    crop: {height: 480}
+    box: ['text "Undo what it did" in css #desk-side']

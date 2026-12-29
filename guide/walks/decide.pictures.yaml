@@ -1,8 +1,33 @@
-# The screens of decisions: a record, a registry, the standards, and who may rule.
-size: {width: 1440, height: 860}
+# The screens of deciding: a decision record, a space's records, ruling, conflicts, standards, and exceptions.
+size: {width: 1300, height: 900}
 of: css main
+hide: ['.rail-recent']
 pictures:
-  - {name: record, at: /w/beacon/decisions/BEA-3002}
-  - {name: records, at: /w/beacon/records}
-  - {name: standard, at: /standards/beacon}
-  - {name: governance, at: /admin/governance}
+  # Decision records
+  - {name: records-open, at: /w/beacon, of: css .spaces, crop: {y: 520, height: 260}, box: ["css nav a:has-text('Records')"]}
+  - {name: records-list, at: /w/beacon/records, crop: {x: 12, y: 12, height: 700}}
+  - {name: record-top, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 54, width: 760, height: 330}, marks: [{after: css .psub}, {after: 'css .rc-says > .caps'}, {after: css .rc-rule .caps}]}
+  - {name: record-body, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 404, width: 572, height: 440}}
+  - {name: record-costs, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 824, width: 572, height: 480}}
+  - {name: record-side, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, of: css aside.rc-side, pad: 14}
+  - {name: record-owes, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rc-owes, pad: 14, crop: {width: 640}}
+  - {name: record-new, at: /w/beacon/records, of: 'css dialog#create form', pad: 14, steps: [{press: 'button "New record"'}]}
+  - {name: record-challenges, at: /w/beacon/decisions/BEA-3014, size: {width: 1300, height: 2200}, of: 'css section:has(> h2:has-text("Challenges"))', pad: 14}
+  - {name: records-filter, at: /w/beacon/records, crop: {x: 12, y: 12, height: 460}, box: ['css .rc-bar .seg'], steps: [{press: css .rc-bar .select button}]}
+  # Ruling
+  - {name: rule-list, at: '/inbox?tab=approve', of: css .ib-list, crop: {height: 560}}
+  - {name: rule-record, at: /w/beacon/decisions/BEA-3002, crop: {x: 12, y: 54, width: 950, height: 390}, marks: [{after: css .psub}, {before: 'css .rc-ask button:has-text("Yes, show it")'}, {after: 'css .rc-ask :text("Two budgets ran over") >> nth=0'}, {corner: css .rc-ask textarea}]}
+  - {name: rule-row, at: /w/beacon/records, size: {width: 1300, height: 1200}, of: "css section:has(> h2:has-text('Needs your approval')), .rc-wait", pad: 12, crop: {width: 760}}
+  - {name: rule-revision, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rc-ask, pad: 14, box: ['css .rc-ask button:has-text("Accept")']}
+  - {name: rule-effect, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rc-says section.cs-card, pad: 14, crop: {width: 700}}
+  - {name: rule-better, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-page, pad: 12, crop: {height: 440}}
+  - {name: rule-better-acts, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-dock, pad: 12}
+  - {name: rule-policy, at: /admin/governance, size: {width: 1100, height: 1200}, crop: {height: 640}}
+  # Standards
+  - {name: standard-open, at: /w/platform, of: css .spaces, crop: {y: 500, height: 260}, box: ["css nav a:has-text('Standard')"]}
+  - {name: standard-page, at: /w/platform/standard, crop: {x: 12, y: 12, width: 620, height: 380}}
+  - {name: standard-line, at: /w/platform/standard, of: css li#line-1, pad: 10, marks: [{corner: 'css li#line-1 :text-is("MUST")'}, {after: 'css li#line-1 :text-is("Platform")'}, {after: 'css li#line-1 :text("Applies to systems")'}]}
+  - {name: standards-all, at: /standards/beacon, size: {width: 1300, height: 1100}, crop: {x: 12, y: 12, height: 860}}
+  - {name: standard-propose, at: /w/platform/standard, of: 'css dialog#create form', pad: 14, steps: [{press: 'button "Propose a rule"'}]}
+  - {name: standard-versions, at: '/w/platform/standard?edition=3&compare=1', crop: {x: 12, y: 12, height: 420}}
+  - {name: exception-page, at: /w/platform/standard/exceptions/1, size: {width: 1100, height: 1500}, crop: {width: 1032, height: 520}}

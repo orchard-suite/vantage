@@ -14,7 +14,7 @@ import { PAGE_TYPE } from '../documents/files.ts';
 import { parseRange } from '../recordings.ts';
 import { fileTypeOf, isFilm, isHtmlSlide } from '@vantage/render';
 import type { GuideBook } from '../guide/book.ts';
-import { guideHref, SHIPPED_HREF } from '../guide/book.ts';
+import { guideHref, pageNamed, SHIPPED_HREF } from '../guide/book.ts';
 import { coveredFeatures, healthOf, type GuideHealth } from '../guide/coverage.ts';
 import { noGuide } from '../guide/draft.ts';
 import { spaceGuide } from '../guide/of.ts';
@@ -44,6 +44,9 @@ export const guideActs = (ctx: AppContext, book: GuideBook, page: string | undef
 
 /** Sends a guide's home or one of its pages, in the frame its own place gives it. */
 export async function sendGuide(ctx: AppContext, c: Context<HubEnv>, p: Principal, book: GuideBook, page: string | undefined, at: { readonly place: FramePlace; readonly node?: FrameNode; readonly crumbs: readonly Crumb[]; readonly actions?: readonly PageAction[] }): Promise<Response> {
+  // A page's old name opens it at the address it has now.
+  const now = page === undefined ? undefined : pageNamed(book, page)?.id;
+  if (now !== undefined && now !== page) return c.redirect(guideHref(book, now));
   const view = await guideView(ctx, p, book, page, c.req.query('path'));
   if (!view) throw notFound(`page ${page} of ${book.name}`);
   const crumbs: Crumb[] = [...at.crumbs, ...(view.page ? [{ label: book.name, href: book.href }, { label: view.page.title }] : [{ label: book.name }])];
@@ -94,7 +97,6 @@ export interface GuideCover {
   readonly maybe: number;
   readonly none: number;
   readonly outOfDate: readonly GuideRow[];
-  readonly chapters: readonly GuideRow[];
   readonly noPage: readonly GuideRow[];
   readonly upToDate: readonly GuideRow[];
   /** No catalog answered, so nothing here is counted. */
@@ -109,7 +111,7 @@ function coverOf(ws: AccessibleWorkspace, book: GuideBook | undefined, h: GuideH
   // A page of no feature is a topic of its own: it is read, and it covers nothing.
   const right = h.right.filter((x) => book?.pages.get(x.page)?.features.length);
   const draft = (key: string | undefined): Pick<GuideRow, 'draft'> => (key ? { draft: { key, href: itemUrl(ws.slug, key) } } : {});
-  const row = (x: GuideHealth['maybe'][number]): GuideRow => ({ page: x.page, title: x.chapter ? `Chapter ${x.chapter}: ${x.title}` : x.title, ...(book ? { href: guideHref(book, x.page) } : {}), place: x.place, says: x.says ?? '', ...draft(x.draft), ...(x.why === 'gone' ? { gone: true as const } : {}) });
+  const row = (x: GuideHealth['maybe'][number]): GuideRow => ({ page: x.page, title: x.title, ...(book ? { href: guideHref(book, x.page) } : {}), place: x.place, says: x.says ?? '', ...draft(x.draft), ...(x.why === 'gone' ? { gone: true as const } : {}) });
   return {
     ...(book ? { guide: { address: book.address, name: book.name, href: book.href } } : {}),
     features: h.features,
@@ -117,7 +119,6 @@ function coverOf(ws: AccessibleWorkspace, book: GuideBook | undefined, h: GuideH
     maybe: h.maybe.length,
     none: h.none.length,
     outOfDate: h.maybe.map(row),
-    chapters: h.chapters.filter((x) => x.state === 'maybe').map(row),
     noPage: h.none.map((n) => ({ page: `feature:${n.feature.id}`, title: n.feature.title, place: n.feature.domain, says: n.feature.since ? `Released ${dayOf(n.feature.since) ?? `in ${n.feature.since}`}.` : 'Released.', ...draft(n.draft) })),
     upToDate: right.map(row),
     may: ws.role === 'author',
@@ -136,8 +137,8 @@ async function noneYet(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, l
 /** How a program's guide covers its features. Where no catalog answers what they are, it says only which guide the program has. */
 export async function guideCover(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<GuideCover> {
   const [features, book] = await Promise.all([coveredFeatures(ctx, p, ws), spaceGuide(ctx, p, ws)]);
-  if (!features) return { ...coverOf(ws, book, { features: 0, right: [], maybe: [], chapters: [], none: [] }), unread: true };
+  if (!features) return { ...coverOf(ws, book, { features: 0, right: [], maybe: [], none: [] }), unread: true };
   const live = features.filter((f) => f.status === 'released' || f.status === 'preview');
-  const h: GuideHealth = book ? await healthOf(ctx, p, book, features, timeZone()) : { features: live.length, right: [], maybe: [], chapters: [], none: await noneYet(ctx, p, ws, live) };
+  const h: GuideHealth = book ? await healthOf(ctx, p, book, features, timeZone()) : { features: live.length, right: [], maybe: [], none: await noneYet(ctx, p, ws, live) };
   return coverOf(ws, book, h);
 }

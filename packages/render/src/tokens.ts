@@ -230,6 +230,9 @@ export const BRAND = {
 export const EASE = 'cubic-bezier(.2,.7,.2,1)';
 /** The hand a filmed walk moves: a ring that closes as it presses. */
 export const HAND = { rest: `width:26px;height:26px;border-radius:50%;background:${LIGHT.accent}38;border:2px solid ${LIGHT.accent};transition:transform .12s ease,background .12s ease`, press: { transform: 'scale(.62)', background: `${LIGHT.accent}8c` } } as const;
+/** What marks a guide's picture: a line round what its step presses, and the numbers its list explains. A picture is taken in light, so it is one fixed color. */
+const PEN_INK = '#c2410c';
+export const PEN = { ink: PEN_INK, on: '#fff', room: 5, dot: 22, box: `z-index:2147483646;border:2px solid ${PEN_INK};border-radius:10px`, mark: `z-index:2147483647;width:22px;height:22px;border-radius:50%;background:${PEN_INK};color:#fff;font:600 12px/22px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff` } as const;
 /** How long the camera glides to a new frame, in milliseconds. */
 export const GLIDE_MS = 450;
 /** How long a rail button waits under the pointer before its label shows, in milliseconds; its neighbors then show at once. */

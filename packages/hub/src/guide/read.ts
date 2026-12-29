@@ -1,6 +1,6 @@
 /**
  * A guide as one reader sees it: the pages that are not put away, their
- * path and the chapters they read, and whether the page they are on may be
+ * path and the pages they read, and whether the page they are on may be
  * out of date. The page, the help beside it, and the API all read through
  * here.
  */
@@ -12,7 +12,7 @@ import { linksFor } from '../text/links.ts';
 import type { KeyLinks } from '@vantage/model';
 import { keysOf } from '../web/decisions-page.ts';
 import { guidePageView, guideTree, type GuideAsk, type GuideView } from '../web/guide-model.ts';
-import type { GuideBook } from './book.ts';
+import { pageNamed, type GuideBook } from './book.ts';
 import { coveredFeatures, healthOf, pageOf, shippedCovered } from './coverage.ts';
 import { SHIPPED_KEY } from './shipped.ts';
 import { awayPages, readerPlace, type CoveredFeature } from './seen.ts';
@@ -36,11 +36,12 @@ async function linksIn(ctx: AppContext, p: Principal, text: string): Promise<Key
 }
 
 /** The guide's home, or one of its pages; undefined for a page it does not have. */
-export async function guideView(ctx: AppContext, p: Principal, book: GuideBook, page?: string, path?: string): Promise<GuideView | undefined> {
+export async function guideView(ctx: AppContext, p: Principal, book: GuideBook, name?: string, path?: string): Promise<GuideView | undefined> {
   const ask = await guideAsk(ctx, p, book, path);
-  const tree = guideTree(ask);
-  if (page === undefined) return tree;
-  if (!book.pages.has(page) || ask.away.has(page)) return undefined;
+  if (name === undefined) return guideTree(ask);
+  const page = pageNamed(book, name)?.id;
+  if (!page || ask.away.has(page)) return undefined;
+  const tree = guideTree(ask, page);
   const [features, links] = await Promise.all([guideFeatures(ctx, p, book), linksIn(ctx, p, book.pages.get(page)!.text)]);
   const health = features ? pageOf(await healthOf(ctx, p, book, features, timeZone()), page) : undefined;
   const view = guidePageView(ask, tree, page, health, links);

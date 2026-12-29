@@ -8,11 +8,12 @@ import type { ReactNode } from 'react';
 import type { WorkHeadModel } from '../../../hub/src/web/work-head.ts';
 import type { ViewTab } from '../../../hub/src/web/view-tabs.ts';
 import { Icon } from '../kit/icon.tsx';
+import { BarTitle } from '../kit/marks.tsx';
 
 export function WorkLine({ title, words, label, tabs }: { readonly title: string; readonly words: ReactNode; readonly label: string; readonly tabs: readonly ViewTab[] }) {
   return (
     <header className="wl-line">
-      <h1>{title}</h1>
+      <BarTitle title={title} />
       <span className="q">{words}</span>
       <span className="sp" />
       {tabs.length > 1 ? (

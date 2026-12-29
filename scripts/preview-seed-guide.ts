@@ -52,30 +52,29 @@ export function guideEndpoint(next: typeof fetch): typeof fetch {
   );
 }
 
-const look = (title: string): string => `## What each part does\n\n| Part | |\n|---|---|\n| **The list** | Newest first. |\n| **The button at the top** | Starts a new one. |\n\n## Who can use it\n\nEvery clerk in the store.\n`;
-const CHAPTERS: readonly { readonly title: string; readonly before: string; readonly after: string; readonly uses: readonly string[]; readonly text: string }[] = [
-  { title: 'What Beacon is', before: 'Nothing. Start here.', after: 'Say what Beacon is for.', uses: [], text: 'Beacon runs a store from the till to the shelf.' },
-  { title: 'Your first day', before: 'What Beacon is.', after: 'Find your shift and your store.', uses: ['Clock in', 'Floor map'], text: '## Start\n\nOpen [Clock in](view:clock-in) and press **Start**.' },
-  { title: 'Find a price', before: 'Your first day.', after: 'Answer a shopper who asks what a thing costs.', uses: ['Price list'], text: '## Look it up\n\nThe [Price list](view:price-list) holds every price.' },
-  { title: 'Take an order', before: 'Find a price.', after: 'Take an order and find it again.', uses: ['New order', 'Order filters'], text: '## Take it\n\nPress **New order** in [New order](view:new-order).\n\n## Find it again\n\n[Order filters](view:order-filters) narrow the list to one shopper.' },
+const look = (title: string): string => `## Read the list\n\nThe newest is first. Press one to open it.\n\n---\n\n## Who can use it\n\nEvery clerk in the store.\n`;
+const FIRST: readonly { readonly title: string; readonly line: string; readonly text: string }[] = [
+  { title: 'What Beacon is', line: 'Say what Beacon is for.', text: 'Beacon runs a store from the till to the shelf.' },
+  { title: 'Your first day', line: 'Find your shift and your store.', text: '## Start\n\nOpen [Clock in](view:clock-in) and press **Start**.' },
+  { title: 'Find a price', line: 'Answer a shopper who asks what a thing costs.', text: '## Look it up\n\nThe [Price list](view:price-list) holds every price.' },
+  { title: 'Take an order', line: 'Take an order and find it again.', text: '## Take it\n\nPress **New order** in [New order](view:new-order).\n\n## Find it again\n\n[Order filters](view:order-filters) narrow the list to one shopper.' },
 ];
 
 function guide(): { readonly yaml: string; readonly files: Record<string, string> } {
   const pages = [...Object.values(DOMAINS).flat(), GONE];
-  const files = Object.fromEntries([...CHAPTERS.map((c) => [`pages/learn/${slug(c.title)}.md`, `${c.text}\n`]), ...pages.map((p) => [`pages/look/${slug(p)}.md`, look(p)])] as [string, string][]);
+  const files = Object.fromEntries([...FIRST.map((c) => [`pages/${slug(c.title)}.md`, `${c.text}\n`]), ...pages.map((p) => [`pages/${slug(p)}.md`, look(p)])] as [string, string][]);
   const yaml = [
     'title: How to use Beacon',
     'description: How to run a store with Beacon.',
     'guide:',
     '  line: Beacon runs a store from the till to the shelf. Start at the top.',
     '  parts:',
-    `    - {name: 'Start', line: 'What it is, and your first day.', chapters: [${CHAPTERS.slice(0, 2).map((c) => slug(c.title)).join(', ')}]}`,
-    `    - {name: 'At the till', line: 'Prices and orders.', chapters: [${CHAPTERS.slice(2).map((c) => slug(c.title)).join(', ')}]}`,
-    '  shelf:',
+    `    - {name: 'Start', line: 'What it is, and your first day.', pages: [${FIRST.slice(0, 2).map((c) => slug(c.title)).join(', ')}]}`,
+    `    - {name: 'At the till', line: 'Prices and orders.', pages: [${FIRST.slice(2).map((c) => slug(c.title)).join(', ')}]}`,
     ...Object.entries(DOMAINS).map(([d, list]) => `    - {name: '${d}', pages: [${[...list, ...(d === 'Pricing' ? [GONE] : [])].map(slug).join(', ')}]}`),
     'views:',
-    ...CHAPTERS.map((c) => `  - {id: ${slug(c.title)}, title: '${c.title}', kind: doc, file: pages/learn/${slug(c.title)}.md, line: '${c.after}', chapter: {before: '${c.before}', after: '${c.after}'${c.uses.length ? `, uses: [${c.uses.map(slug).join(', ')}]` : ''}}}`),
-    ...pages.map((p) => `  - {id: ${slug(p)}, title: '${p}', line: '${p} on one page, for a clerk who needs it in a hurry.', kind: doc, file: pages/look/${slug(p)}.md, features: [${slug(p)}]}`),
+    ...FIRST.map((c) => `  - {id: ${slug(c.title)}, title: '${c.title}', kind: doc, file: pages/${slug(c.title)}.md, line: '${c.line}'}`),
+    ...pages.map((p) => `  - {id: ${slug(p)}, title: '${p}', line: '${p} on one page, for a clerk who needs it in a hurry.', kind: doc, file: pages/${slug(p)}.md, features: [${slug(p)}]}`),
   ].join('\n');
   return { yaml: `${yaml}\n`, files };
 }

@@ -213,15 +213,15 @@ function elsewhere(model: Model): Diagnostic[] {
     .map((v) => ({ severity: 'warning' as const, code: 'doc-elsewhere', message: `page ${v.id} sits in a diagram's document, and a document holds one form`, path: `views.${v.id}`, hint: 'Move the page to a document of its own: name this document\'s boxes as [[document>box]] and keep a picture beside it with beside: document>view' }));
 }
 
-/** A chapter of a guide that uses a word no chapter before it taught, on any path a reader may take. */
+/** A page of a guide whose basics use a word no page before it taught, on any path a reader may take. */
 function guideWords(model: Model, assets: AssetSource | undefined): Diagnostic[] {
   if (!model.guide) return [];
-  const chapters = new Map(model.views.flatMap((v) => (v.kind === 'doc' && v.chapter ? [[v.id, { text: `${v.line ?? ''}\n\n${docText(v, assets) ?? ''}`, teaches: v.chapter.teaches ?? [] }] as const] : [])));
-  return earlyWords(model.guide, chapters).map((e) => ({
+  const pages = new Map(model.views.flatMap((v) => (v.kind === 'doc' ? [[v.id, { text: `${v.line ?? ''}\n\n${docText(v, assets) ?? ''}`, teaches: v.teaches ?? [] }] as const] : [])));
+  return earlyWords(model.guide, pages).map((e) => ({
     severity: 'error',
     code: 'guide-early-word',
-    message: `chapter ${e.chapter} uses "${e.word}" before the reader of "${e.path}" was taught it${e.taughtIn ? `; ${e.taughtIn} teaches it later` : ', and no chapter of that path teaches it'}`,
-    path: `views.${e.chapter}`,
+    message: `page ${e.page} uses "${e.word}" in its basics before the reader of "${e.path}" was taught it${e.taughtIn ? `; ${e.taughtIn} teaches it later` : ', and no page of that path teaches it'}`,
+    path: `views.${e.page}`,
     hint: 'Say it in words the reader knows by then, link the words to the page that explains them, or teach the word earlier',
   }));
 }

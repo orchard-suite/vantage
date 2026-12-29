@@ -20,16 +20,25 @@ const book = shippedGuide();
 const held = new Set([...book.pages.values()].flatMap((p) => p.features));
 
 /** Pages for what works out of sight, or on another app's screen: they have nothing of Vantage's to show. */
-const NO_SCREEN = new Set(['addresses', 'catalog-feed', 'event-feed', 'files', 'icons', 'mappings', 'nightly-review', 'proving', 'push', 'sprout-office', 'tracker-mirror', 'work-imports']);
-/** Each chapter and look-up page as its file has it, with every film and picture it names. */
-const pages = (): { id: string; media: string[] }[] =>
-  [...new Glob('guide/pages/{learn,look}/*.md').scanSync(ROOT)].map((f) => ({
-    id: basename(f, '.md'),
-    media: [...readFileSync(join(ROOT, f), 'utf8').matchAll(/\]\(((?:films|pictures)\/[^)\s]+)\)/g)].map((m) => m[1]!),
-  }));
+const NO_SCREEN = new Set(['move-work-in', 'search-index']);
+/** Each page as its file has it, with every film and picture it names. */
+const pages = (): { id: string; text: string; media: string[] }[] =>
+  [...new Glob('guide/pages/*.md').scanSync(ROOT)].map((f) => {
+    const text = readFileSync(join(ROOT, f), 'utf8');
+    return { id: basename(f, '.md'), text, media: [...text.matchAll(/\]\(((?:films|pictures)\/[^)\s]+)\)/g)].map((m) => m[1]!) };
+  });
+/** How many lines the numbered list right under a picture has: the key to the numbers drawn on it. */
+const keyUnder = (text: string, picture: string): number => {
+  // A picture inside a step belongs to that step, and the steps after it go on.
+  if (new RegExp(`^ {3,}!\\[[^\\]]*\\]\\(${picture}\\)`, 'm').test(text)) return 0;
+  const after = text.slice(text.indexOf(`](${picture})`)).split('\n').slice(1);
+  const from = after.findIndex((l) => l.trim());
+  const till = after.findIndex((l, i) => i >= from && !/^\s*(\d+\. .*)?$/.test(l) && !/^\s{3,}\S/.test(l));
+  return after.slice(from, till < 0 ? undefined : till).filter((l) => /^\d+\. /.test(l)).length;
+};
 
 describe("Vantage's own guide", () => {
-  test('a chapter that uses a word before it is taught, or a link in a page to nothing', () => {
+  test('a page whose basics use a word before it is taught, or a link in a page to nothing', () => {
     expect(docDiagnostics(book.model, { assets: book.assets }).filter((d) => d.severity === 'error').map((d) => d.message)).toEqual([]);
   });
 
@@ -58,7 +67,7 @@ describe("Vantage's own guide", () => {
 
   test('a question typed in search that no longer finds its page', () => {
     const first = (q: string): string | undefined => guideHits(q, 1)[0]?.title;
-    expect([first('how do I make a plan'), first('customize sprout'), first('comment on a slide'), first('BCN-10')]).toEqual(['Plans', 'Your Sprout', 'Comments', undefined]);
+    expect([first('how do I make a plan'), first('customize sprout'), first('comment on a slide'), first('BCN-10')]).toEqual(['Plans and sprints', 'Set up your Sprout', 'Comments', undefined]);
   });
 
   test('a film or a picture a page names that Vantage has no way to make', () => {
@@ -68,6 +77,16 @@ describe("Vantage's own guide", () => {
     const pictures = new Set(picturesIn(walks).map((p) => `pictures/${p.name}.webp`));
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((m) => !pictures.has(m) && !existsSync(join(walks, m.replace(/^films\/(.+)\.mp4$/, '$1.walk.yaml'))))).toEqual([]);
+    // One no page shows is taken on every release for nobody.
+    const shown = new Set(named);
+    expect([...pictures].filter((p) => !shown.has(p))).toEqual([]);
+  });
+
+  test('a picture whose numbers no list under it explains, or a list numbered like a picture that has none', () => {
+    const all = pages();
+    const off = picturesIn(join(ROOT, 'guide/walks')).flatMap((p) => all.filter((x) => x.media.includes(`pictures/${p.name}.webp`)).map((x) => ({ at: `${x.id}: ${p.name}`, marks: p.marks.length, key: keyUnder(x.text, `pictures/${p.name}.webp`) })));
+    expect(off.length).toBeGreaterThan(0);
+    expect(off.filter((o) => o.marks !== o.key)).toEqual([]);
   });
 
   test('a page about a screen that shows no picture of it', () => {

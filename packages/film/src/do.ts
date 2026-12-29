@@ -72,6 +72,20 @@ export class Hand {
     await this.page.waitForTimeout(90);
     await this.page.mouse.up();
   }
+  /** Takes hold of a thing near its top and moves it to the top of another, and lets go unless `held`. */
+  async carry(l: Locator, onto: Locator, held: boolean): Promise<void> {
+    await this.to(l);
+    const [a, b] = [await l.boundingBox(), await onto.boundingBox()];
+    if (!a || !b) throw new Error('it has no place on the screen');
+    const x = a.x + Math.min(a.width / 2, 90);
+    const y = a.y + Math.min(a.height / 2, 30);
+    await this.move(x, y);
+    await this.page.mouse.down();
+    // A list takes hold only once the thing has moved a little.
+    await this.move(x, y - 14);
+    await this.move(b.x + Math.min(b.width / 2, 90), b.y + 8);
+    if (!held) await this.page.mouse.up();
+  }
   /** Drags over a thing's words. */
   async over(l: Locator): Promise<void> {
     await l.waitFor({ state: 'visible', timeout: SEE_MS });
@@ -106,6 +120,7 @@ export async function doStep(page: Page, mouse: Hand, base: string, s: DoStep, a
   } else if ('key' in s) await page.keyboard.press(s.key);
   else if ('see' in s) await find(page, s.see).waitFor({ state: 'visible', timeout: (s.within ?? SEE_MS / 1000) * 1000 });
   else if ('show' in s) await mouse.to(find(page, s.show));
+  else if ('drag' in s) await mouse.carry(find(page, s.drag), find(page, s.to), s.drop === false);
   else if ('select' in s) await mouse.over(find(page, s.select));
   else if ('open' in s) await page.goto(new URL(s.open, base).toString(), { waitUntil: 'load' });
   else return page.waitForTimeout(s.hold * 1000);
