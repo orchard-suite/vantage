@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.49.0](https://github.com/orchard-suite/vantage/compare/v11.48.0...v11.49.0) (2026-12-29)
+
+### Features
+
+* **vantage:** read a day's turns again to rewrite it ([c36860a](https://github.com/orchard-suite/vantage/commit/c36860a0ec6ac7f58aa6dedd5ea341dc3515bebc))
+
 ## [11.48.0](https://github.com/orchard-suite/vantage/compare/v11.47.3...v11.48.0) (2026-12-29)
 
 ### Features
