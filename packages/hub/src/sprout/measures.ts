@@ -12,7 +12,8 @@ import { noProving } from '../proving/org.ts';
 
 const DAY_MS = 86_400_000;
 
-export type ActCount = 'held' | 'sent' | 'cancelled' | 'failed';
+/** `changed` is a draft sent after an earlier one of the same kind was dropped for it, and `replaced` is each one dropped. */
+export type ActCount = 'held' | 'sent' | 'cancelled' | 'failed' | 'changed' | 'replaced';
 
 /** Keeps that an act was held for a person's Send, or how it ended, apart from its conversation. */
 export async function countAct(db: Db, a: { readonly orgId: string; readonly userId: string; readonly via: 'hub' | 'gate' | 'host'; readonly outcome: ActCount }): Promise<void> {

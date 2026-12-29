@@ -4,7 +4,7 @@
 -- what a person asked or Sprout said. A turn on a person's own machine is
 -- kept here too, at no cost to the hub, so everyone who uses Sprout counts;
 -- ai_use stays what the hub pays for.
--- locks: orgs, users, teams, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers
+-- locks: orgs, users, teams, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers, sprout_act_counts
 alter table sprout_turn_rows
   add column turn text,
   -- 'own' is a turn on the person's own machine.
@@ -129,12 +129,93 @@ create table sprout_trials (
 create unique index sprout_trials_on on sprout_trials (org_id, kind, name) where state = 'on';
 create index sprout_trials_org on sprout_trials (org_id, started_at desc);
 
+-- What a person said of an answer: a thumb, one reason when it was down, and
+-- a note they chose to send. An admin reads the note, never the answer.
+create table sprout_ratings (
+  id text primary key,
+  org_id text not null references orgs(id),
+  conversation_id text references sprout_conversation_rows(id) on delete set null,
+  turn text not null,
+  user_id text not null references users(id),
+  up boolean not null,
+  why text check (why in ('wrong', 'unfinished', 'long', 'tool', 'other')),
+  note text,
+  model text,
+  trials text[] not null default '{}',
+  at timestamptz not null default now(),
+  -- An admin made a check of the note, or put it away.
+  done_at timestamptz
+);
+create unique index sprout_ratings_turn on sprout_ratings (conversation_id, turn);
+create index sprout_ratings_notes on sprout_ratings (org_id, at) where note is not null and done_at is null;
+
+-- Questions an admin knows the answer to. Sprout is asked each one at
+-- night, as the person who added it, and a model holds the answer against
+-- what it must say.
+create table sprout_checks (
+  id text primary key,
+  org_id text not null references orgs(id),
+  ask text not null,
+  must text not null,
+  user_id text not null references users(id),
+  created_at timestamptz not null default now(),
+  gone_at timestamptz,
+  -- An admin asked for it to be asked again now.
+  due boolean not null default false
+);
+create index sprout_checks_org on sprout_checks (org_id) where gone_at is null;
+create table sprout_check_runs (
+  id text primary key,
+  org_id text not null references orgs(id),
+  check_id text not null references sprout_checks(id) on delete cascade,
+  day date not null,
+  -- The trial whose new version answered; empty is what everyone has.
+  trial text not null default '',
+  conversation_id text references sprout_conversation_rows(id) on delete set null,
+  -- 'none' is one the machinery stopped: no word on the answer.
+  state text not null default 'asked' check (state in ('asked', 'passed', 'failed', 'none')),
+  says text,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  unique (check_id, day, trial)
+);
+create index sprout_check_runs_org on sprout_check_runs (org_id, day);
+create index sprout_check_runs_asked on sprout_check_runs (started_at) where state = 'asked';
+
+-- A stretch of trouble: a goal missed, an app in trouble, people who wait
+-- for a place, or the month's money near its end. Open until it is over.
+create table sprout_incidents (
+  id text primary key,
+  org_id text not null references orgs(id),
+  kind text not null check (kind in ('goal', 'app', 'waiting', 'budget')),
+  what text not null,
+  says text not null,
+  began_at timestamptz not null default now(),
+  ended_at timestamptz
+);
+create unique index sprout_incidents_open on sprout_incidents (org_id, kind, what) where ended_at is null;
+create index sprout_incidents_org on sprout_incidents (org_id, began_at desc);
+
+-- A person at a limit who asked the admins for more.
+create table sprout_limit_asks (
+  id text primary key,
+  org_id text not null references orgs(id),
+  user_id text not null references users(id),
+  at timestamptz not null default now(),
+  state text not null default 'open' check (state in ('open', 'given', 'no')),
+  ended_by text references users(id),
+  ended_at timestamptz
+);
+create unique index sprout_limit_asks_open on sprout_limit_asks (org_id, user_id) where state = 'open';
+
 -- What the organization answered on its Sprout cards (cards/org.ts), kept
 -- with its instructions: one version holds both.
 alter table sprout_layers add column cards jsonb not null default '{}';
 
 -- Conversations whose turns were never described in their rows, or have
 -- none: the worker reads each one's events once and takes its line away.
+alter table sprout_act_counts drop constraint sprout_act_counts_outcome_check;
+alter table sprout_act_counts add constraint sprout_act_counts_outcome_check check (outcome in ('held', 'sent', 'cancelled', 'failed', 'changed', 'replaced'));
 create table sprout_undescribed (conversation_id text primary key references sprout_conversation_rows(id) on delete cascade);
 insert into sprout_undescribed (conversation_id) select id from sprout_conversation_rows;
 

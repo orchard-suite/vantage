@@ -20,7 +20,8 @@ import { allowance, left } from '../revise/limits.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
-import { templatesFor } from './watch/trials.ts';
+import { checkOf } from './watch/check-run.ts';
+import { templatesFor, type Trial } from './watch/trials.ts';
 import { personStack } from './stack.ts';
 import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
@@ -80,8 +81,8 @@ export interface SharedBack {
 }
 
 /** The copy of a conversation's template that runs. A job runs what an admin installed; a person's own conversation asks again whether they may use it. */
-async function templateBack(ctx: AppContext, orgId: string, name: string, person: Principal | undefined): Promise<Served | undefined> {
-  const told = person ? await templatesFor(ctx.db, person) : await agentTemplates(ctx.db, orgId);
+async function templateBack(ctx: AppContext, orgId: string, name: string, person: Principal | undefined, trials: readonly Trial[] | undefined): Promise<Served | undefined> {
+  const told = person ? await templatesFor(ctx.db, person, trials) : await agentTemplates(ctx.db, orgId);
   if (!told.length) return undefined;
   if (person && !(await mayUse(ctx.db, person))(name)) return { name, version: 0, mark: '', why: `${name} is not an agent its person may use now; an admin of the hub gives it` };
   return served(told.find((t) => t.name === name), name, person);
@@ -95,17 +96,19 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
   const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; in_space: string | null }>(ctx.db, `select org_id, user_id, host, job_run, model, effort, template, persona, day, (select w.slug from workspaces w where w.id = in_space) as in_space from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
-  const job = r.job_run ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
+  // One of the admins' own checks is asked as a person asks, by its author, under the trial it tries.
+  const check = r.job_run ? await checkOf(ctx.db, r.org_id, r.job_run) : undefined;
+  const job = r.job_run && !check ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
   const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, r.org_id, r.user_id));
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
-  const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}) }) : undefined;
+  const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}), ...(check ? { trials: check.trials } : {}) }) : undefined;
   const web = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
   const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
-  const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
-  const template = r.template ? await templateBack(ctx, r.org_id, r.template, person) : undefined;
+  const model = person && !check ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
+  const template = r.template ? await templateBack(ctx, r.org_id, r.template, person, check?.trials) : undefined;
   return {
     id,
     person: await personOf(ctx.db, r.user_id),

@@ -32,6 +32,9 @@ async function teamsOf(db: Db, userId: string): Promise<ReadonlySet<string>> {
   return once(`person-teams\n${userId}`, ['team_members'], async () => new Set((await db.query<{ id: string }>('select team_id as id from team_members where user_id = $1', [userId])).map((r) => r.id)));
 }
 
+/** The wave that holds a person: one that names them, before one that holds a team of theirs. */
+const waveFor = (waves: readonly Wave[], userId: string, teams: ReadonlySet<string>): Wave | undefined => waves.find((w) => w.who.some((m) => m.kind === 'user' && m.id === userId)) ?? waves.find((w) => holds(w.who, userId, teams));
+
 const holds = (who: readonly Member[], userId: string, teams: ReadonlySet<string>): boolean => who.some((m) => (m.kind === 'user' ? m.id === userId : teams.has(m.id)));
 
 /** Whether a person is among those named: themselves, or by a team of theirs. */
@@ -39,11 +42,11 @@ export async function among(db: Db, who: readonly Member[], userId: string): Pro
   return who.length > 0 && holds(who, userId, who.some((m) => m.kind === 'team') ? await teamsOf(db, userId) : new Set());
 }
 
-/** The wave a person is in: the first that holds them. */
+/** The wave a person is in: the one that names them, else the first that holds a team of theirs. */
 export async function waveOf(db: Db, s: Pick<SproutConfig, 'waves'>, userId: string): Promise<Wave | undefined> {
   if (!s.waves.length) return undefined;
   const teams = await teamsOf(db, userId);
-  return s.waves.find((w) => holds(w.who, userId, teams));
+  return waveFor(s.waves, userId, teams);
 }
 
 /** Whether a start has come: a day in the hub's zone, on or before today. */
@@ -73,5 +76,5 @@ export async function peopleByWave(db: Db, orgId: string, s: Pick<SproutConfig, 
       where u.org_id = $1 and u.disabled_at is null group by u.id`,
     [orgId],
   );
-  return new Map(people.map((u) => [u.id, s.waves.find((w) => holds(w.who, u.id, new Set(u.teams)))?.name ?? '']));
+  return new Map(people.map((u) => [u.id, waveFor(s.waves, u.id, new Set(u.teams))?.name ?? '']));
 }

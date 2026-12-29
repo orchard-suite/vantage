@@ -13,7 +13,7 @@
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { sproutSettings } from './settings.ts';
+import { sproutSettings, type PersonModel, type SproutConfig } from './settings.ts';
 import { trialsOf } from './watch/trials.ts';
 
 /** The model a conversation takes, and whether an admin locked it. */
@@ -22,14 +22,22 @@ export interface ModelPick {
   readonly locked: boolean;
 }
 
+/** The model set for a team the person is in, the first by the settings' order. */
+async function teamModel(db: AppContext['db'], s: Pick<SproutConfig, 'people'>, userId: string): Promise<PersonModel | undefined> {
+  const teams = [...s.people.values()].filter((m) => m.person.startsWith('team:'));
+  if (!teams.length) return undefined;
+  const mine = new Set((await db.query<{ slug: string }>('select t.slug from team_members m join teams t on t.id = m.team_id where m.user_id = $1', [userId])).map((t) => `team:${t.slug}`));
+  return teams.find((t) => mine.has(t.person));
+}
+
 /** The model a conversation of p's takes: `pick` is the one picked in it, and `template` names the agent template it runs on. */
 export async function pickModel(ctx: Pick<AppContext, 'db'>, p: { readonly orgId: string; readonly userId: string }, o: { readonly pick?: string | undefined; readonly template?: string | undefined } = {}): Promise<ModelPick> {
   const [settings, prefs, who] = await Promise.all([sproutSettings(ctx.db, p.orgId), readPrefs(ctx.db, p.userId), maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [p.userId])]);
-  const admin = who?.email ? settings.people.get(who.email.toLowerCase()) : undefined;
+  const admin = (who?.email ? settings.people.get(who.email.toLowerCase()) : undefined) ?? (await teamModel(ctx.db, settings, p.userId));
   if (admin?.lock) return { model: admin.model, locked: true };
   // The pilot tries a new default before everyone has it.
   const start = (await trialsOf(ctx.db, p.orgId, p.userId)).find((t) => t.kind === 'model')?.new.model ?? settings.model;
   const allowed = (m: string | undefined): string | undefined => (m && !settings.modelsOff.has(m) ? m : undefined);
-  const model = allowed(o.pick) || allowed(prefs['sprout.model']) || prefs['sprout.model'] || admin?.model || (o.template !== undefined && o.template !== settings.hostTemplate ? '' : start);
+  const model = allowed(o.pick) || allowed(prefs['sprout.model']) || admin?.model || (o.template !== undefined && o.template !== settings.hostTemplate ? '' : start);
   return { model, locked: false };
 }

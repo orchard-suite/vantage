@@ -41,6 +41,10 @@ interface TurnRow {
 export type What =
   | 'turn' | 'dead' | 'limit' | 'usd' | 'model' | 'from' | 'again' | 'place' | 'did' | 'tokens'
   | 'act' | 'job-act' | 'job-turn'
+  /** A person's thumb: `up`, or `down` with its reason; and the thumbs of each model. */
+  | 'rated' | 'rated-model'
+  /** The most at once in the day: chats open, and people waiting for a place. */
+  | 'peak'
   | 'ms-first' | 'ms-place' | 'ms-machine' | 'ms-setup' | 'ms-think' | 'ms-model';
 
 interface Tally {

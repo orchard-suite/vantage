@@ -32,6 +32,7 @@ import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } fr
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
+import { keepPeak } from './watch/peaks.ts';
 import { sessionStart } from './rewind.ts';
 import { goesOn } from './resume.ts';
 import { lanesOf } from './hosted-lanes.ts';
@@ -419,6 +420,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
         // What the hub noted it wrote while the step ran is the step's, however its answer came back (made.ts).
         const made = e.kind === 'tool.ended' ? [...(await takeMade(tx, at.id)), ...(await noteSaved(ctx, tx, at, e, (call) => bodies.flatMap((b) => (b.kind === 'tool.started' && b.call === call ? [b.name] : []))[0]))] : [];
         bodies.push(bodyOf(at.id, e, made));
+        if (e.kind === 'limits' && e.used !== undefined) await keepPeak(tx, at.org_id, 'model-limit', Math.round(e.used * 100));
         // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
         const asks = askOfCall(e);
         if ((asks.length || e.kind === 'tool.ended') && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks, ...(await closedAsk(tx, at.id, e, bodies)));

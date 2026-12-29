@@ -21,7 +21,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { sha256 } from '../crypto.ts';
-import { badRequest, forbidden } from '../http.ts';
+import { badRequest, conflict, forbidden } from '../http.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { reservedName } from './skills/names.ts';
@@ -124,7 +124,7 @@ export const SproutSettingsSchema = z
       .array(
         z
           .object({
-            person: z.string().trim().toLowerCase().email().describe('The person, by sign-in address'),
+            person: z.string().trim().toLowerCase().refine((s) => /^team:[a-z0-9][a-z0-9-]*$/.test(s) || /^[^\s@]+@[^\s@]+$/.test(s), 'a sign-in address, or team:<slug>').describe('The person, by sign-in address, or a team, as team:<slug>; a person\'s own row wins over their team\'s'),
             model: z.string().trim().min(1).max(100).describe('Their default Sprout model'),
             lock: z.boolean().default(false).describe('Hold every conversation of theirs to it: their own default and the composer\'s pick give way, and the pick is hidden'),
           })
@@ -210,6 +210,24 @@ export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfi
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
   const m = s.skills?.marketplace;
   return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, model: s.model ?? SPROUT_MODEL, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false, ...(s.hosts?.shared && s.hosts.template ? { hostTemplate: s.hosts.template } : {}), people: new Map((s.people ?? []).map((m) => [m.person, m])), ...rolloutConfig(s) };
+}
+
+/** Has chats start on a model from now on, for whoever picked none. */
+export async function keepModel(ctx: Pick<AppContext, 'db'>, orgId: string, model: string): Promise<void> {
+  await setOrgSetting(ctx.db, orgId, KEY, { ...(((await orgSetting(ctx.db, orgId, KEY)) ?? {}) as Stored), model });
+  await ctx.db.notify(SPROUT_SETTINGS_CHANNEL, orgId);
+}
+
+/** Puts some of the settings back as they were stored, for an admin who undoes a change. */
+export async function restoreSettings(ctx: AppContext, p: Principal, before: Record<string, unknown>, after: Record<string, unknown>): Promise<void> {
+  const now = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Record<string, unknown>;
+  const moved = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => !isDeepStrictEqual(before[k], after[k]));
+  if (moved.includes('records') && !overrides(p)) throw forbidden('only a Platform admin changes how conversations are kept');
+  if (moved.some((k) => !isDeepStrictEqual(now[k], after[k]))) throw conflict('That was changed again since, so it cannot be undone from here.');
+  const next = Object.fromEntries(Object.entries({ ...now, ...Object.fromEntries(moved.map((k) => [k, before[k]])) }).filter(([, v]) => v !== undefined));
+  await setOrgSetting(ctx.db, p.orgId, KEY, next);
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.settings.save', surface: p.surface, target: SPROUT, details: { before: now, after: next, undo: true } });
+  await ctx.db.notify(SPROUT_SETTINGS_CHANNEL, p.orgId);
 }
 
 export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;

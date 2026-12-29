@@ -104,8 +104,26 @@ async function settled(ctx: AppContext, row: ActRow, outcome: ActOutcome, text: 
   await append(ctx.db, row.conversation_id, [{ kind: 'act.settled', act: row.id, outcome, text: result }, ...(idle ? [{ kind: 'state', state: 'done' } as const] : [])]);
   ctx.metrics.sproutActs.add(1, { outcome, via: row.via });
   await countAct(ctx.db, { orgId: row.org_id, userId: row.user_id, via: row.via, outcome });
+  for (const o of await rewritten(ctx.db, row, outcome)) await countAct(ctx.db, { orgId: row.org_id, userId: row.user_id, via: row.via, outcome: o });
   ctx.log.info('sprout.act.settled', { conversationId: row.conversation_id, userId: row.user_id, act: row.id, tool: row.tool, via: row.via, outcome, ms: Math.round(performance.now() - started) });
   return { outcome, text: result };
+}
+
+/** Drafts of one kind in a conversation are one draft written again: the person sent one, and dropped the others for it, before or after. */
+async function rewritten(db: Db, row: ActRow, outcome: ActOutcome): Promise<('changed' | 'replaced')[]> {
+  if (outcome === 'sent') {
+    const r = await maybe<{ n: number }>(
+      db,
+      `select count(*)::int as n from sprout_acts a where a.conversation_id = $1 and a.tool = $2 and a.id <> $3 and a.state = 'cancelled'
+          and a.settled_at > coalesce((select max(s.settled_at) from sprout_acts s where s.conversation_id = $1 and s.tool = $2 and s.id <> $3 and s.state = 'sent'), '-infinity')`,
+      [row.conversation_id, row.tool, row.id],
+    );
+    return r?.n ? ['changed', ...Array.from({ length: r.n }, () => 'replaced' as const)] : [];
+  }
+  if (outcome !== 'cancelled') return [];
+  // Dropped after the one written in its place already went.
+  const later = await maybe(db, "select 1 as x from sprout_acts a join sprout_acts mine on mine.id = $3 where a.conversation_id = $1 and a.tool = $2 and a.state = 'sent' and a.created_at > mine.created_at limit 1", [row.conversation_id, row.tool, row.id]);
+  return later ? ['changed', 'replaced'] : [];
 }
 
 /** Whether a conversation waits on its cards alone: it reads waiting, and no turn runs. */

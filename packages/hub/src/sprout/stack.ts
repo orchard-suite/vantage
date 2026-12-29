@@ -34,7 +34,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { STANDING_MAX, type Fact } from '../prefs/model.ts';
 import { domainWords, spaceDomains } from './domains.ts';
 import { liveLayer, workspaceLayer } from './layers.ts';
-import { estateFor } from './watch/trials.ts';
+import { estateFor, type Trial } from './watch/trials.ts';
 import { followedPersona } from './persona-follow.ts';
 
 export type StackLayer = 'estate' | 'domain' | 'program' | 'person';
@@ -112,8 +112,8 @@ async function spacePart(ctx: AppContext, orgId: string, layer: 'program', ws: {
  * the person may read, else for every team space they belong to. `persona`
  * is the one the conversation names, when it names one.
  */
-export async function personStack(ctx: AppContext, p: Principal, o: { readonly space?: string; readonly persona?: string | null } = {}): Promise<Stack> {
-  const estate = await estateFor(ctx.db, p.orgId, p.userId);
+export async function personStack(ctx: AppContext, p: Principal, o: { readonly space?: string; readonly persona?: string | null; /** The trials a check answers under, in place of the person's own. */ readonly trials?: readonly Trial[] } = {}): Promise<Stack> {
+  const estate = await estateFor(ctx.db, p.orgId, p.userId, o.trials);
   const parts: StackPart[] = estate.told ? [{ layer: 'estate', name: 'estate', version: String(estate.version), text: estate.told }] : [];
   const mine = (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind !== 'personal');
   const named = o.space ? await maybe<{ id: string; slug: string; kind: string; settings: Record<string, unknown> }>(ctx.db, 'select id, slug, kind, settings from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, o.space]) : undefined;

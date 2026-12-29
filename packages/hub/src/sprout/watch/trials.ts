@@ -89,15 +89,15 @@ export async function endTrial(db: Db, orgId: string, id: string, state: 'given'
   throw notFound(`trial ${id}`);
 }
 
-/** The organization's own instructions as a person's sessions read them: the version on trial for the pilot, else the live one. */
-export async function estateFor(db: Db, orgId: string, userId: string): Promise<EstateLayer> {
-  const trial = (await trialsOf(db, orgId, userId)).find((t) => t.kind === 'rules');
+/** The organization's own instructions as a person's sessions read them: the version on trial for the pilot, else the live one. `trials` are those a check answers under, in place of the person's own. */
+export async function estateFor(db: Db, orgId: string, userId: string, trials?: readonly Trial[]): Promise<EstateLayer> {
+  const trial = (trials ?? (await trialsOf(db, orgId, userId))).find((t) => t.kind === 'rules');
   return estateLayer(db, orgId, trial?.new.version);
 }
 
 /** The runtime's templates as a person runs them: a copy on trial serves the pilot in place of the one approved. */
-export async function templatesFor(db: Db, p: { readonly orgId: string; readonly userId: string }): Promise<AgentTemplate[]> {
-  const [all, trials] = await Promise.all([agentTemplates(db, p.orgId), trialsOf(db, p.orgId, p.userId)]);
+export async function templatesFor(db: Db, p: { readonly orgId: string; readonly userId: string }, under?: readonly Trial[]): Promise<AgentTemplate[]> {
+  const [all, trials] = await Promise.all([agentTemplates(db, p.orgId), under ?? trialsOf(db, p.orgId, p.userId)]);
   const tried = new Map(trials.flatMap((t) => (t.kind === 'agent' && t.new.copy ? [[t.name, t] as const] : [])));
   return tried.size ? all.map((t) => { const on = tried.get(t.name); return on ? { ...t, approved: { ...on.new.copy!, by: null, at: on.startedAt.toISOString() } } : t; }) : all;
 }

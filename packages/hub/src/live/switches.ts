@@ -225,7 +225,7 @@ export async function switchNet(ctx: AppContext, orgId: string): Promise<NetPass
   let told = 0;
   if (behind.length) {
     const admins = await ctx.db.query<{ id: string }>("select id from users where org_id = $1 and disabled_at is null and pending_since is null and system_role in ('admin', 'platform') order by id", [orgId]);
-    const link = `${ctx.config.PUBLIC_URL}${sproutHref('tools')}`;
+    const link = `${ctx.config.PUBLIC_URL}${sproutHref('apps')}`;
     for (const b of behind) {
       const title = `Version ${b.offers} of ${b.title} serves nobody until you turn it on`;
       const body = `The runtime now runs version ${b.offers} of ${b.title}; version ${b.version} is the one switched on. Until an admin reads the new version and turns it on, nobody has its tools: Sprout cannot use them, and Today shows nothing they read.`;
