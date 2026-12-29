@@ -18,7 +18,7 @@ import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { cannotAt, holdsAt, openOnHost, personOf, SHARED_HOST, type Line } from './hosts.ts';
+import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
 import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
@@ -33,6 +33,7 @@ import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } fr
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
+import { full, tellFull } from './hosted-full.ts';
 import { keepPeak } from './watch/peaks.ts';
 import { sessionStart } from './rewind.ts';
 import { goesOn } from './resume.ts';
@@ -62,29 +63,6 @@ interface Waiting extends Handed {
 const sentOf = (m: Waiting) => ({ kind: 'sent' as const, id: m.id, text: m.text, ...(m.points ? { points: m.points } : {}), ...(m.scheduled ? { hub: true as const } : {}), ...(m.news ? { news: m.news } : {}) });
 
 const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q`;
-
-/**
- * Whether the conversation must wait to open on the shared host: its person
- * holds as many open there as one may (ORC-0077 point 15). A quiet one holds
- * no sandbox and counts for nothing, and a job's is held to its install's
- * budget instead. The person's line is held until the transaction ends, so
- * two that open at once cannot both take the last place.
- */
-async function full(tx: Db, at: Hosted): Promise<boolean> {
-  if (at.host !== SHARED_HOST || at.job_run !== null) return false;
-  await tx.query("select pg_advisory_xact_lock(hashtext('vantage.sprout.hosted'), hashtext($1))", [at.user_id]);
-  return (await openOnHost(tx, at.org_id, at.user_id, at.id)) >= at.cap;
-}
-
-/** Says once, on the message that waits, that the person's other conversations on the shared host hold every place. */
-async function tellFull(tx: Db, at: Hosted): Promise<void> {
-  const m = await maybe<{ id: string }>(
-    tx,
-    "update sprout_queue set told_at = now() where id = (select id from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') order by created_at limit 1) and told_at is null returning id",
-    [at.id],
-  );
-  if (m) await appendIn(tx, at.id, [{ kind: 'queue.waiting', id: m.id, why: 'hosted' }]);
-}
 
 /** What the hub puts on a command it sends: the context the words and the limits need. */
 interface Sending {
