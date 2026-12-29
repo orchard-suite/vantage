@@ -21,6 +21,8 @@ import { dashboardsIn } from '../dashboards/repo.ts';
 import { dashboardHref, hubOverviewRow, mayChangeDashboards, spaceHolds } from '../dashboards/write.ts';
 import { seedSpace } from '../widgets/space.ts';
 import { readBoard, widgetEnv } from './dashboard.ts';
+import { personTabs } from './profile-page.ts';
+import type { ViewTab } from './view-tabs.ts';
 import { programKey } from '../catalog/features.ts';
 import { guideCover, type GuideCover } from './guide-routes.ts';
 
@@ -34,6 +36,8 @@ export interface SpaceTab {
 export interface SpaceTabsModel {
   /** Its Overview, then each other dashboard it owns; a person's own space has only its Overview, as their dashboards sit beside Today. */
   readonly tabs: readonly SpaceTab[];
+  /** Over a person's own space: their page and its other tabs, in place of `tabs` (VAN-5102). */
+  readonly person?: readonly ViewTab[];
   /** Its boards, when it holds a kind of work. */
   readonly boards?: string;
   /** How its program's guide covers its features, when it serves a program. */
@@ -51,6 +55,8 @@ export interface RoomView extends SpaceTabsModel {
 
 /** A space that holds nothing yet: what it can hold, and who is in it. */
 export interface EmptySpaceView {
+  /** Over a person's own space: their page and its other tabs. */
+  readonly person?: readonly ViewTab[];
   readonly head: SpaceHead;
   readonly members: readonly Pick<Member, 'kind' | 'name' | 'role' | 'who'>[];
 }
@@ -62,17 +68,18 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
   const [b, rows] = await Promise.all([spaceBasics(ctx, p, ws), dashboardsIn(ctx.db, [ws.id])]);
   const { source, scope, program } = b;
   const head = spaceHead({ ws, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
+  const person = ws.kind === 'personal' ? await personTabs(ctx, p, ws, OVERVIEW, true) : undefined;
   // A space that holds nothing yet, and copies no tracker, opens on what it can hold.
   if (slug === OVERVIEW && !rows.length && !source.mirror && !source.sister && !source.mirrors.length && spaceEmpty(b.documents.length, b.kinds.length, b.registries.length)) {
     const members = ws.role === 'author' && ws.kind !== 'area' ? await workspaceMembers(ctx.db, ws) : [];
-    return { empty: true, view: { head, members: members.map((m) => ({ kind: m.kind, name: m.name, role: m.role, ...(m.who ? { who: m.who } : {}) })) } };
+    return { empty: true, view: { head, ...(person ? { person } : {}), members: members.map((m) => ({ kind: m.kind, name: m.name, role: m.role, ...(m.who ? { who: m.who } : {}) })) } };
   }
   const row = rows.find((r) => r.slug === slug) ?? (slug === OVERVIEW ? hubOverviewRow(ws, b.kinds, b.holdsItems) : undefined);
   if (!row) throw new HttpError(404, `no dashboard ${ws.slug}/${DASHBOARDS}/${slug}; ${ws.slug}/${DASHBOARDS} lists them`);
   const env = widgetEnv(ctx, p, workspaces, ws.slug);
   seedSpace(env, ws, b, workspaces);
   const board = await readBoard(ctx, p, { ws, row, hub: !row.id }, env, query);
-  return { empty: false, view: { head, ...spaceTabs(p, ws, b.kinds, rows, visiting), board, hidden } };
+  return { empty: false, view: { head, ...spaceTabs(p, ws, b.kinds, rows, visiting), ...(person ? { person } : {}), board, hidden } };
 }
 
 /** The tabs over a space's own pages, the same on each of them. */

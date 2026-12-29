@@ -124,3 +124,36 @@ Press **Hide Spaces** at the top of the list, or press the **[** key. The bar on
 ## On a phone
 
 The bar moves to the foot of the screen, with the places you use most. Press **More** for the rest: your goals, the Library, your preferences, this guide, your spaces, and **New**.
+
+```quiz
+- word: Library
+  means: 'The list of every page, set of slides, and diagram you can open'
+- ask: 'What opens the search box from any page?'
+  right: 'The / key'
+  wrong:
+    - 'The S key'
+    - 'The Esc key'
+  why: 'Ctrl+K, or ⌘K on a Mac, opens it too.'
+  part: 'Find something by its name or number'
+- ask: 'You want help about the very screen you are on. What do you press?'
+  right: 'The ? at the top of the page'
+  wrong:
+    - 'Your picture, then sign out'
+    - 'The star beside the title'
+  why: 'The guide opens beside your work, at the page about that screen.'
+  part: 'Get help on the page you are on'
+- ask: 'A teammate has a space in their list, and you do not. Why?'
+  right: 'You cannot open that space yet'
+  wrong:
+    - 'You have too many spaces'
+    - 'They made up the name'
+  why: 'You see only the spaces you can open. Ask its owner to let you in.'
+  part: 'Open a space'
+- ask: 'You hide a space you never use. What changes for other people?'
+  right: 'Nothing'
+  wrong:
+    - 'They lose it too'
+    - 'They get a message'
+  why: 'Hiding a space tidies your own list. Show hidden brings it back.'
+  part: 'Hide a space you never use'
+```

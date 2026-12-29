@@ -72,3 +72,34 @@ Your item now says it is blocked, and nobody starts it by mistake. To answer the
 ## Who can answer
 
 Only the person who was asked. Others can read the question. If you will be away, name someone to [answer for you](view:ruling).
+
+```quiz
+- ask: 'An item says Needs your answer. What happens to the work until you give one?'
+  right: 'It waits'
+  wrong:
+    - 'It goes on with the recommended answer'
+    - 'It is dropped after a day'
+  why: 'One press sends your answer, and the work goes on.'
+  part: 'Answer a question'
+- ask: 'A step asks for a key. Where do you type it?'
+  right: 'In the box for a secret on that card'
+  wrong:
+    - 'In a comment'
+    - 'In the answer to another question'
+  why: 'It goes straight to a safe store, and Vantage cannot read it back.'
+  part: 'When it asks for a password or a key'
+- ask: 'A step has no "I did it" button. Why?'
+  right: 'Vantage can see by itself when it is done'
+  wrong:
+    - 'You are not allowed to do it'
+    - 'The card is broken'
+  why: 'Do the step. The card goes away, or press Check again.'
+  part: 'When there is no button to press'
+- ask: 'Your own item cannot go on until someone decides. What do you add?'
+  right: 'A question that blocks it'
+  wrong:
+    - 'A tag'
+    - 'A second owner'
+  why: 'Make the person who has to answer the owner of that question.'
+  part: 'Ask a question yourself'
+```

@@ -18,6 +18,7 @@ import { guideFile, pageNamed } from '../guide/book.ts';
 import { guideAt, spaceGuide } from '../guide/of.ts';
 import { guideAsk } from '../guide/read.ts';
 import { keepPlace, markPage } from '../guide/seen.ts';
+import { noteLearned } from '../guide/quiz.ts';
 import { SHIPPED_KEY } from '../guide/shipped.ts';
 import { nameOrgGuide } from '../guide/org.ts';
 import { requireRoom } from '../roles.ts';
@@ -52,7 +53,9 @@ export function helpRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const input = await body(c, PlaceBody);
     const book = await guideAt(ctx, p, input.guide);
     if (input.path !== undefined && !routesOf(book.guide).some((r) => r.id === input.path)) throw badRequest(`${book.name} has no path ${input.path}: ${routesOf(book.guide).map((r) => r.id).join(', ')}`);
-    return c.json(await keepPlace(ctx.db, p, book, input));
+    const place = await keepPlace(ctx.db, p, book, input);
+    if (input.read !== undefined) await noteLearned(ctx.db, p, book);
+    return c.json(place);
   });
 
   reg.add({ method: 'post', path: '/help/marks', summary: "Say of a page of a program's guide that it is still right (right), that it goes because its feature is gone (away), or that it stays (keep)", tag, body: { space: "the program's space", page: 'the page, by its id', act: 'right | away | keep' }, auth: 'author', responses: { '200': '{ page, act }' } });

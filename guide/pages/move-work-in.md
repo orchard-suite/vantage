@@ -55,3 +55,34 @@ When the team is ready, open the settings of the mirrored space and end the mirr
 ## What to leave behind
 
 Most old backlogs are full of tickets that nobody will ever do. Bring in what was touched in the last few months. The rest stays in Jira, and you can search for it there.
+
+```quiz
+- ask: 'Your team stops using Jira for a project. What do you ask for?'
+  right: 'Move the tickets in'
+  wrong:
+    - 'A copy that follows Jira'
+    - 'A dashboard of Jira'
+  why: 'A mirror is for a team that keeps working in Jira.'
+  part: 'Bring in a Jira project'
+- ask: 'You bring in ten tickets to try, then the whole project. What happens to the ten?'
+  right: 'They are not made twice'
+  wrong:
+    - 'You get two of each'
+    - 'They must be deleted first'
+  why: 'You can bring in the same project again.'
+  part: 'Run it more than once'
+- ask: 'What can you change in a mirror?'
+  right: 'Nothing here. It changes when Jira does'
+  wrong:
+    - 'Anything'
+    - 'Only the titles'
+  why: 'To start new work, make a second space beside it.'
+  part: 'Keep a copy that follows Jira'
+- ask: 'What is best to do with a backlog that is years old?'
+  right: 'Bring in what was touched in the last few months'
+  wrong:
+    - 'Bring in all of it'
+    - 'Type it again by hand'
+  why: 'The rest stays in Jira, and you can search for it there.'
+  part: 'What to leave behind'
+```

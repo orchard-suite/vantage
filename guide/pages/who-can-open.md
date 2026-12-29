@@ -76,3 +76,34 @@ Use an area only for what must be hidden, such as a contract or a security probl
 ## Who may delete
 
 Under the list of members, the owner picks who may delete a document: anyone who can edit, only the person who made it, or only the owner. An admin always can.
+
+```quiz
+- ask: 'A person only needs to ask your team for things. What do you give them?'
+  right: 'Can file requests'
+  wrong:
+    - 'Can edit'
+    - 'Can view'
+  why: 'Give the smallest choice that lets a person do their work.'
+  part: 'Pick what they may do'
+- ask: 'Someone is in the list, and nobody invited them. How can that be?'
+  right: 'The space sits under their department'
+  wrong:
+    - 'They guessed the address'
+    - 'It is a mistake you should report'
+  why: 'The column How they are in says which group lets them in.'
+  part: 'Why someone is in the list who was not invited'
+- ask: 'You remove someone from a space. What happens to what they wrote?'
+  right: 'It stays'
+  wrong:
+    - 'It is deleted'
+    - 'It moves to their own space'
+  why: 'They lose the space at once, and their work stays.'
+  part: 'Take someone out'
+- ask: 'A closed area holds a page. What does an editor see who is not let in?'
+  right: 'Nothing. There is no sign that it exists'
+  wrong:
+    - 'The title, and nothing more'
+    - 'A lock they can open'
+  why: 'Being an editor of the space does not open a closed area.'
+  part: 'Keep one part closed'
+```

@@ -5,8 +5,8 @@
  * are one shape, so every page, answer, and count here serves both.
  */
 import type { GuideDefinition, Model } from '@vantage/model';
-import { guidePages } from '@vantage/model';
-import { docText, isHtmlSlide, MapAssetSource, slidePage, type AssetSource } from '@vantage/render';
+import { guidePages, quizOf, type QuizQuestion, type QuizWord } from '@vantage/model';
+import { docText, isHtmlSlide, MapAssetSource, rawText, slidePage, type AssetSource } from '@vantage/render';
 import { loadStored } from '../documents/model.ts';
 
 export interface GuidePage {
@@ -16,6 +16,10 @@ export interface GuidePage {
   readonly line: string;
   readonly text: string;
   readonly features: readonly string[];
+  /** The questions it asks, with their answers: never part of what a reader is sent. */
+  readonly questions: readonly QuizQuestion[];
+  /** The words it teaches, and what each means. */
+  readonly words: readonly QuizWord[];
 }
 
 export interface GuideBook {
@@ -56,7 +60,8 @@ export function guideBook(s: GuideSource): GuideBook | undefined {
   const was = new Map<string, string>();
   for (const v of model.views) {
     if (v.kind !== 'doc') continue;
-    pages.set(v.id, { id: v.id, title: v.title, line: v.line ?? '', text: docText(v, assets) ?? '', features: v.features ?? [] });
+    const { questions, words } = quizOf(rawText(v, assets) ?? '');
+    pages.set(v.id, { id: v.id, title: v.title, line: v.line ?? '', text: docText(v, assets) ?? '', features: v.features ?? [], questions, words });
     for (const old of v.was ?? []) was.set(old, v.id);
   }
   return { key: s.key, address: s.address, href: s.href, name: model.title, version: s.version, guide: model.guide, pages, was, model, yaml: s.yaml, assets };

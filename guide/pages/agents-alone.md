@@ -148,3 +148,36 @@ Every Monday at 8, look for bugs that nobody has touched for a month. Propose wh
 It can start at a time, when an item moves, or when you hand it an item. To change it or stop it, ask the same agent. It is listed on the page of its delegation, with each time it ran.
 
 If a whole team needs the same thing, ask an admin about a job.
+
+```quiz
+- word: delegation
+  means: 'What one agent may do without asking, where, and until when'
+- ask: 'You turn on a job. Where do you try it without waiting?'
+  right: 'Press Run now'
+  wrong:
+    - 'Turn it off and on'
+    - 'Change its budget'
+  why: 'It runs once, whatever the time.'
+  part: 'jobs'
+- ask: 'You let an agent work alone for the first time. What is a good start?'
+  right: 'Keeps the board, for two weeks'
+  wrong:
+    - 'Runs the work, for a year'
+    - 'Alone, for everything'
+  why: 'Give it more when you have seen what it does.'
+  part: 'Let an agent work alone'
+- ask: 'Can any choice let an agent approve work for you?'
+  right: 'No'
+  wrong:
+    - 'Yes, Runs the work'
+    - 'Yes, if you pick Alone on every line'
+  why: 'Approving, and answering what was asked to you, stay with a person.'
+  part: 'what it never does'
+- ask: 'The last day of a delegation has passed. What does the agent do?'
+  right: 'It asks you again'
+  wrong:
+    - 'It goes on as before'
+    - 'It disconnects'
+  why: 'Press Edit to pick a later day.'
+  part: 'when it ends'
+```

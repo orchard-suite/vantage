@@ -276,6 +276,10 @@ features:
     - GET /api/v1/help/:page
     - POST /api/v1/help/drafts
     - POST /api/v1/help/marks
+    - POST /api/v1/help/answers
+    - POST /api/v1/help/quizzes
+    - POST /api/v1/help/quizzes/:id/answers
+    - POST /api/v1/help/quizzes/:id/again
     - PUT /api/v1/help/place
     - PUT /api/v1/help/organization
     - GET /api/v1/help/mark
@@ -1393,6 +1397,27 @@ features:
     - POST /api/v1/me/prefs/:name/versions/:version/restore
     - PUT /api/v1/me/theme
     pages: [/account, /settings, /settings/preferences]
+- id: badges
+  title: Profiles and badges
+  domain: account
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/people/:who/card
+    - POST /api/v1/badges/did
+    - GET /api/v1/badges/news
+    - GET /api/v1/badges/try
+    - POST /api/v1/badges/told
+    - POST /api/v1/badges/looked
+    - PUT /api/v1/badges/picks
+    - POST /api/v1/badges/:id/prestige
+    - GET /api/v1/admin/badges
+    - PUT /api/v1/admin/badges
+    - POST /api/v1/admin/badges/founders
+    - POST /api/v1/admin/badges/founders/give
+    - POST /api/v1/admin/badges/founders/close
+    - DELETE /api/v1/admin/badges/founders/:id
+    pages: ["/people/:who", /admin/badges]
 - id: notifications
   title: Notifications
   domain: account

@@ -20,3 +20,11 @@ practices:
       - {press: 'button "Dark" in css .me-pop', say: 'Press Dark.'}
     after:
       - {press: 'button "Auto" in css .me-pop'}
+  - name: put-a-badge-first
+    title: Put a badge first
+    at: /w/ada
+    done: It stands first now. On your own profile, press Save to keep it.
+    yours: {label: Open your profile, href: /people/me}
+    steps:
+      - {press: 'button "Choose badges"', say: 'Press Choose badges.'}
+      - {press: 'css .pf-choose .pf-wall >> nth=0 >> css=button >> nth=4', say: 'Press the badge you want first.'}

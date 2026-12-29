@@ -8,12 +8,14 @@
  * they picked.
  */
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { GuidePageView, GuidePartView, GuideView as Guide } from '../../../hub/src/web/guide-model.ts';
+import type { GuidePageView, GuidePartView, GuideQuiz, GuideView as Guide } from '../../../hub/src/web/guide-model.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { GuideArt } from '../kit/guide-art.tsx';
 import { Practice } from '../kit/guide-do.tsx';
 import { Blocks } from '../kit/guide-media.tsx';
+import { PageFirsts } from '../kit/badge-parts.tsx';
+import { PageCheck, QuizLink, QuizPage } from '../kit/guide-quiz.tsx';
 import { OrgBand, OrgFoot, OrgGroup, OrgHead, OrgList, OrgNote } from './guide-org.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { BarTitle } from '../kit/marks.tsx';
@@ -49,7 +51,7 @@ function keepDone(guide: string, practice: string): void {
   send('PUT', '/api/v1/help/place', { guide, done: practice }).catch(() => said.delete(key));
 }
 
-function HomePart({ part, at }: { readonly part: GuidePartView; readonly at: string | undefined }) {
+function HomePart({ part, at, quiz }: { readonly part: GuidePartView; readonly at: string | undefined; readonly quiz: GuideQuiz | undefined }) {
   const [open, setOpen] = useState(() => part.pages.some((c) => c.id === at));
   const read = part.pages.filter((c) => c.read).length;
   const id = useId();
@@ -78,6 +80,7 @@ function HomePart({ part, at }: { readonly part: GuidePartView; readonly at: str
             </li>
           ))}
         </ol>
+        {open && quiz ? <QuizLink quiz={quiz} /> : null}
       </div>
       {read ? (
         <span className="gh-got">
@@ -136,6 +139,9 @@ function Next({ m }: { readonly m: Guide }) {
   );
 }
 
+/** The quizzes that end no part: the words of the guide, and a program's one quiz of its whole guide. */
+const LOOSE: ReadonlySet<string> = new Set(['words', 'all']);
+
 function Home({ m }: { readonly m: Guide }) {
   const setPath = usePath(m);
   const about = / guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name;
@@ -161,9 +167,16 @@ function Home({ m }: { readonly m: Guide }) {
       {m.org ? <OrgBand org={m.org} /> : null}
       <div className="gh-parts">
         {m.parts.map((p) => (
-          <HomePart key={p.name} part={p} at={m.at} />
+          <HomePart key={p.name} part={p} at={m.at} quiz={m.quizzes.find((q) => q.title === p.name)} />
         ))}
       </div>
+      {m.quizzes.some((q) => LOOSE.has(q.id)) ? (
+        <div className="gh-words">
+          {m.quizzes.filter((q) => LOOSE.has(q.id)).map((q) => (
+            <QuizLink key={q.id} quiz={q} />
+          ))}
+        </div>
+      ) : null}
       {m.reference.length ? (
         <div className="gh-ref">
           {m.reference.map((x) => (
@@ -385,6 +398,9 @@ function Words({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
         </div>
       </header>
       <Blocks blocks={p.blocks} basics={<BasicsEnd m={m} p={p} />} note={(html) => (m.org ? <OrgNote org={m.org} html={html} /> : null)} onDone={(name) => keepDone(m.address, name)} />
+      {p.check ? <PageCheck guide={m.address} page={p.id} check={p.check} /> : null}
+      {p.quiz ? <QuizLink quiz={p.quiz} /> : null}
+      {p.firsts ? <PageFirsts list={p.firsts} /> : null}
       <Foot m={m} p={p} />
     </article>
   );
@@ -419,5 +435,5 @@ function Page({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
 }
 
 export function GuideView({ view: m }: { readonly view: ViewOf<'guide'> }) {
-  return <div className="g-guide">{m.page ? <Page key={m.page.id} m={m} p={m.page} /> : <Home m={m} />}</div>;
+  return <div className="g-guide">{m.page ? <Page key={m.page.id} m={m} p={m.page} /> : m.quiz ? <QuizPage key={m.quiz.id} guide={m.address} home={m.href} quiz={m.quiz} /> : <Home m={m} />}</div>;
 }

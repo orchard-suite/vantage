@@ -107,3 +107,34 @@ Ask Sprout: "Make a style with our logo, and use it for our guide." Give it the 
 ## See what an area costs
 
 The number under **Spend** is what agents cost in that area this month. Press the area to see it by job and by space. The limits are on another page: [Sprout for everyone](view:sprout-admin#limits).
+
+```quiz
+- ask: 'In the table of who can open what, a cell says V. What does it mean?'
+  right: 'They can read it'
+  wrong:
+    - 'They can edit it'
+    - 'They cannot open it'
+  why: 'A means that they can edit, and a dash that they cannot open it.'
+  part: 'See who can open what'
+- ask: 'You move a team in the tree. What else may change?'
+  right: 'Which spaces people can open'
+  wrong:
+    - 'Their passwords'
+    - 'The numbers of their items'
+  why: 'A person can often open a space because of their place in the tree.'
+  part: 'See who can open what'
+- ask: 'You take an area out of the tree. What happens to its spaces?'
+  right: 'They stay, and belong to the whole organization for now'
+  wrong:
+    - 'They are deleted'
+    - 'They are archived'
+  why: 'Put them in another area when you are ready.'
+  part: 'Change the tree'
+- ask: 'You choose a guide of your own. Who can read its pages?'
+  right: 'Everyone who can sign in'
+  wrong:
+    - 'Only those who can open its space'
+    - 'Only admins'
+  why: 'For that reason it cannot be in a restricted space.'
+  part: 'guide'
+```

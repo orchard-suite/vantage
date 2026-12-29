@@ -80,6 +80,7 @@ import { useFrame } from '../../lib/frame.ts';
 import { useNewChatSpace } from '../start/use-new-chat-space.ts';
 import { chatAbout } from '../../frame/thing-chat.ts';
 import { AgentNameCtx, agentName } from '../state/agent-name.ts';
+import { didIt } from '../../lib/did.ts';
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -294,7 +295,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     if (handIn && ask === handInAsk(handIn)) {
       const said = handInAnswer(handIn, given);
       onHandedIn?.(handIn.id);
-      if (said.send) send(said.say, false, 'foreground', handIn.points);
+      if (said.send) {
+        if (handIn.points?.mail) didIt('mail-to-work');
+        send(said.say, false, 'foreground', handIn.points);
+      }
       return Promise.resolve();
     }
     return shown === null ? Promise.resolve() : api.send(shown, { type: 'answer', ask, answer: given }).catch((error: unknown) => toastManager.add({ type: 'error', title: `${agent} did not get the answer`, description: words(error) }));

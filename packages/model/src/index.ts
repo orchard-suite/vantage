@@ -16,6 +16,7 @@ export * from './schema-open.ts';
 export * from './schema-docs.ts';
 export * from './schema-guide.ts';
 export * from './guide.ts';
+export * from './guide-quiz.ts';
 export * from './practice.ts';
 export { staleTies, staleMarkdown, pathMatches, type Commit, type CommitFile, type StaleScope, type StaleTie } from './evidence.ts';
 export { migrateDocument, CURRENT_VERSION, MIGRATIONS, type Migration } from './migrate.ts';

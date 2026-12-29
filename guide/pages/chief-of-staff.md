@@ -97,3 +97,36 @@ The conversation is put away at the end of the day. You find it under **Settled*
 | Clear many small cards | The [Inbox](view:inbox). It is faster |
 | Start one item you are looking at | The **Start** button on it |
 | Have something done every week by itself | [A job](view:agents-alone#jobs) |
+
+```quiz
+- word: chief of staff
+  means: 'The conversation with Sprout that knows all of your work'
+- ask: 'What is a good way to start the day with it?'
+  right: 'Ask what is next, and what waits for you'
+  wrong:
+    - 'Paste in yesterday''s notes'
+    - 'Open each program first'
+  why: 'It shows what needs you as cards, right in the conversation.'
+  part: 'Start the day with it'
+- ask: 'You say "start the plan". What does it do?'
+  right: 'It says what is in the plan, and waits for your yes'
+  wrong:
+    - 'It starts everything'
+    - 'It says no'
+  why: 'It does not start work you did not name.'
+  part: 'What it will not do without you'
+- ask: 'One of your chats tells another that you approved something. What must it show?'
+  right: 'A link to the place where you said it'
+  wrong:
+    - 'Nothing. Chats trust each other'
+    - 'A copy of its own words'
+  why: 'Vantage puts your real words under the message.'
+  part: 'Your chats can talk to each other'
+- ask: 'You tell it something you decided. What happens?'
+  right: 'It writes the decision down, and changes the work that follows'
+  wrong:
+    - 'It keeps it until the end of the day'
+    - 'It sends it to your team'
+  why: 'What matters is saved in its own place when you say it.'
+  part: 'Say what you want done'
+```

@@ -70,3 +70,34 @@ On **Health**, **Where the time goes** has a bar for each hour. Press a bar to s
 ## See the changes of one space
 
 If you own a space, you do not have to be an admin. Open its **Settings** and go to **Activity**.
+
+```quiz
+- ask: 'A check is red. What do you read first?'
+  right: 'The worst line under Needs a look'
+  wrong:
+    - 'Every number on the page'
+    - 'The list of changes'
+  why: 'It says what is wrong, why that costs, and what you can do.'
+  part: 'See if Vantage is well'
+- ask: 'An agent changed something. What does the list of changes show?'
+  right: 'The change, and the person the agent worked for'
+  wrong:
+    - 'Nothing. Agents are left out'
+    - 'Only the name of the agent'
+  why: 'Nobody can change this list or take a line out of it.'
+  part: 'changes'
+- ask: 'You are not sure if a space is still needed. What is the safe choice?'
+  right: 'Archive it'
+  wrong:
+    - 'Delete it'
+    - 'Rename it'
+  why: 'An archived space can always come back. A deleted one can come back only until its purge date.'
+  part: 'Know the difference between archived and deleted'
+- ask: 'Someone needs last week''s version of one page. Who can bring it back?'
+  right: 'Anyone who can edit the page'
+  wrong:
+    - 'Only an admin'
+    - 'Nobody, after a day'
+  why: 'Open the page and go back to an older version.'
+  part: 'Bring back one page or one item'
+```

@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { headingSlug } from '@vantage/model';
 import { docDiagnostics } from '@vantage/render';
 import { GUIDE_PAGES } from '../packages/app/src/frame/page-guide.ts';
 import { picturesIn, practicesIn } from '../packages/film/src/index.ts';
@@ -19,6 +20,8 @@ const ROOT = join(import.meta.dir, '..');
 const book = shippedGuide();
 const held = new Set([...book.pages.values()].flatMap((p) => p.features));
 
+/** How many questions each page ends with: its part's quiz draws ten of them, and new ones at each try. */
+const QUESTIONS = 4;
 /** Pages for what works out of sight, or on another app's screen: they have nothing of Vantage's to show. */
 const NO_SCREEN = new Set(['move-work-in', 'search-index']);
 /** Each page as its file has it, with every film and picture it names. */
@@ -88,6 +91,16 @@ describe("Vantage's own guide", () => {
     const off = picturesIn(join(ROOT, 'guide/walks')).flatMap((p) => all.filter((x) => x.media.includes(`pictures/${p.name}.webp`)).map((x) => ({ at: `${x.id}: ${p.name}`, marks: p.marks.length, key: keyUnder(x.text, `pictures/${p.name}.webp`) })));
     expect(off.length).toBeGreaterThan(0);
     expect(off.filter((o) => o.marks !== o.key)).toEqual([]);
+  });
+
+  test('a page with no questions on it, or a question that sends its reader to a part the page does not have', () => {
+    const off = pages().flatMap(({ id, text }) => {
+      const parts = new Set([...text.matchAll(/^#{2,3} (.+?)(?: \{#([\w-]+)\})?$/gm)].map((m) => m[2] ?? headingSlug(m[1]!)));
+      const { questions } = book.pages.get(id)!;
+      const lost = questions.filter((q) => q.part !== undefined && !parts.has(headingSlug(q.part))).map((q) => `${id}: ${q.part}`);
+      return questions.length === QUESTIONS ? lost : [`${id} has ${questions.length} questions`, ...lost];
+    });
+    expect(off).toEqual([]);
   });
 
   test('a page about a screen that shows no picture of it', () => {

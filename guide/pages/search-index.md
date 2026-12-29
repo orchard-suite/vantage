@@ -56,3 +56,34 @@ In a proving space the agent can:
 | Move the clock forward | You can test what happens after a week |
 
 Nothing in it reaches a real person. It sends no mail, and it is in nobody's Inbox. Close it when you are done. If you forget, Vantage takes it away when nobody has used it for six hours.
+
+```quiz
+- ask: 'Someone loses access to a space. What about its pages in the company search?'
+  right: 'They leave that person''s search too'
+  wrong:
+    - 'They stay until someone deletes them'
+    - 'They show, but cannot be opened'
+  why: 'People find only what they can open in Vantage.'
+  part: 'Let people find Vantage pages in your company search'
+- ask: 'One person finds nothing in the company search. What do you check first?'
+  right: 'Their address'
+  wrong:
+    - 'Their browser'
+    - 'The size of the index'
+  why: 'Vantage finds a person in the directory by their email.'
+  part: 'Check that nothing is missing'
+- ask: 'You built a new job. Where do you try it?'
+  right: 'In a proving space'
+  wrong:
+    - 'On one real item'
+    - 'In your own space, at night'
+  why: 'It has made-up people and made-up work.'
+  part: 'proving'
+- ask: 'What reaches a real person from a proving space?'
+  right: 'Nothing'
+  wrong:
+    - 'Only mail'
+    - 'Only cards in the Inbox'
+  why: 'Close it when you are done. If you forget, it goes away by itself.'
+  part: 'proving'
+```

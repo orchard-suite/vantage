@@ -29,12 +29,16 @@ import { staysIn } from '../areas/area.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../http.ts';
 
 const DOC = '/documents/:id';
-const FORMATS = ['png', 'svg', 'pdf', 'html', 'drawio', 'vsdx'] as const;
+const FORMATS = ['png', 'svg', 'pdf', 'pptx', 'html', 'drawio', 'vsdx'] as const;
 /** A drawing bigger than this is refused before it is parsed. */
 export const MAX_DRAWING_BYTES = 25 * 1024 * 1024;
 
+/** Formats already compressed, which a zip only holds. */
+const PACKED: ReadonlySet<string> = new Set(['png', 'pdf', 'pptx', 'vsdx']);
+
 const ExportQuery = z.object({
   format: z.enum(FORMATS),
+  slide: z.string().optional(),
   views: z.string().optional(),
   theme: z.enum(['light', 'dark', 'print', 'colorblind']).optional(),
   titleBlock: z.enum(['true', 'false']).optional(),
@@ -80,7 +84,7 @@ export type DrawingReport = ReturnType<typeof drawingReport>;
 export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: `${DOC}/export`, summary: 'Download the head version as png, svg, pdf, html, drawio or vsdx; several files come as a zip', tag: 'export', params: ['id'], query: ['format', 'views', 'theme', 'titleBlock'], auth: 'viewer' });
+  reg.add({ method: 'get', path: `${DOC}/export`, summary: 'Download the head version as png, svg, pdf, pptx, html, drawio or vsdx; slide names one slide of a deck; several files come as a zip', tag: 'export', params: ['id'], query: ['format', 'views', 'slide', 'theme', 'titleBlock'], auth: 'viewer' });
   app.get(`${DOC}/export`, async (c) => {
     const { p, workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
     staysIn(workspace, 'an export');
@@ -94,15 +98,15 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const stamp = { title: document.name, version: version.id, publishedAt: new Date().toISOString() };
     let artifacts: readonly Artifact[];
     try {
-      artifacts = await hubProducer(ctx, { document, version, stamp, reader: p, onWarning: (m) => warnings.push(m) })({ publication, stamp });
+      artifacts = await hubProducer(ctx, { document, version, stamp, reader: p, slide: q.data.slide, onWarning: (m) => warnings.push(m) })({ publication, stamp });
     } catch (err) {
       throw new HttpError(422, (err as Error).message);
     }
     if (!artifacts.length) throw badRequest(warnings[0] ?? 'nothing to export');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'document.export', surface: p.surface, target: `document:${document.id}`, details: { format: q.data.format, views: views ?? null, files: artifacts.length } });
-    if (warnings.length) c.header('x-vantage-warnings', warnings.join('; '));
+    if (warnings.length) c.header('x-vantage-warnings', encodeURIComponent(warnings.join('; ')));
     if (artifacts.length === 1) return download(c, artifacts[0]!.filename, artifacts[0]!.contentType, artifacts[0]!.bytes);
-    const zip = zipSync(Object.fromEntries(artifacts.map((a) => [a.filename, a.bytes])), { level: 6 });
+    const zip = zipSync(Object.fromEntries(artifacts.map((a) => [a.filename, a.bytes])), { level: PACKED.has(q.data.format) ? 0 : 6 });
     return download(c, `${document.slug}.${q.data.format}.zip`, 'application/zip', zip);
   });
 

@@ -73,3 +73,34 @@ Short films and the copies a reader presses work the same way, from a list of st
 ## Check your diagrams every night
 
 Vantage also looks at every diagram once a night. It checks if the picture is still clear, and if each box still matches the real system behind it. When it finds something, one line comes to your [Inbox](view:inbox), under **Updates**, with a link to each problem. It never changes a diagram by itself. An admin sets the time in [Hub settings](view:hub-settings).
+
+```quiz
+- ask: 'You read a page marked out of date, and nothing in it is wrong. What do you press?'
+  right: 'Still right'
+  wrong:
+    - 'Put it away'
+    - 'See the draft'
+  why: 'Put it away is for a page whose feature was removed.'
+  part: 'Fix a page that may be out of date'
+- ask: 'What marks a page as maybe out of date?'
+  right: 'The code or the screen of its feature changed'
+  wrong:
+    - 'It is a year old'
+    - 'Too few people read it'
+  why: 'Each page names the features it covers, and Vantage watches those.'
+  part: 'How Vantage knows a page is out of date'
+- ask: 'How many pages should one feature have?'
+  right: 'One, with the basics first'
+  wrong:
+    - 'One for each kind of reader'
+    - 'As many as it needs'
+  why: 'Every detail comes further down the same page.'
+  part: 'How to build a good page'
+- ask: 'The app changed, and a picture in the guide shows the old screen. Who takes a new one?'
+  right: 'Vantage does'
+  wrong:
+    - 'The person who wrote the page'
+    - 'The next reader'
+  why: 'The writer lists what to open and what to press. Vantage takes the picture from the running app.'
+  part: 'Pictures that take themselves'
+```

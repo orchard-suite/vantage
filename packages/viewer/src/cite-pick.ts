@@ -8,7 +8,7 @@
 import { PARTS_PER_COMMENT, type Region, type SlideAnchor } from '../../hub/src/page-comments/contract.ts';
 import type { BundleView } from './bundle.ts';
 import { anchorOf, partAt, partsUnder, type Part } from './cite-parts.ts';
-import { frame } from './deck-frame.ts';
+import { cutOf } from './deck-frame.ts';
 import { h } from './dom.ts';
 
 /** A drag shorter than this, in pixels, is a click. */
@@ -36,20 +36,17 @@ export interface PickInput {
   readonly ground: DOMRect;
   readonly parts: Promise<Part[]>;
   /** What is picked changed. */
-  picked(anchor: SlideAnchor, rect: DOMRect, crops: readonly SVGSVGElement[]): void;
+  picked(anchor: SlideAnchor, rect: DOMRect, crops: readonly HTMLElement[]): void;
 }
 
 /** A small picture of a region of a slide, drawn from the slide itself. */
-export function cropOf(source: string, view: BundleView, slide: number, r: Region, size: { readonly w: number; readonly h: number }): SVGSVGElement {
+export function cropOf(source: string, view: BundleView, slide: number, r: Region, size: { readonly w: number; readonly h: number }): HTMLElement {
   const W = view.width, H = view.deck!.slideHeight;
   const z = size.w / Math.max(1, r.w * W);
   const height = Math.min(size.h, Math.max(CROP_LEAST, r.h * H * z));
-  const svg = frame(source, view, slide);
-  svg.setAttribute('viewBox', `${r.x * W} ${r.y * H} ${r.w * W} ${height / z}`);
-  svg.setAttribute('width', String(size.w));
-  svg.setAttribute('height', String(height));
-  svg.setAttribute('class', 'v-cite-crop');
-  return svg;
+  const el = cutOf(source, view, slide, { x: r.x * W, y: r.y * H }, z, { w: size.w, h: height });
+  el.classList.add('v-cite-crop');
+  return el;
 }
 
 export function pickOnSlide(o: PickInput): Picking {

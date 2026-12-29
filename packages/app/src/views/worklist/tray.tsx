@@ -15,6 +15,7 @@ import { newPlanOf, pickedOf } from '../orchestrate-picks.ts';
 import { SET_WORD, useSets, type SetAsk, type SetBy, type SetList } from '../orchestrate-sets.tsx';
 import { picks, usePicks } from '../orchestrate-visit.ts';
 import { Opt, useWorkList, type PopId } from './kit.tsx';
+import { didIt } from '../../lib/did.ts';
 
 /** What is picked, and what a plan would take of it. */
 export function usePicked() {
@@ -115,7 +116,7 @@ export function SetMenu() {
         <Opt key={s.id} text={SET_WORD[s.id]} more onPick={() => setAt(s.id)} />
       ))}
       <hr />
-      <AskChief className="wl-opt" ask={aboutThese([...on])} before={shut} />
+      <AskChief className="wl-opt" ask={aboutThese([...on])} before={() => (shut(), on.size > 1 && didIt('whole-handful'))} />
     </>
   );
 }

@@ -164,3 +164,34 @@ It appears under **Yours**. A view you show in **Plans** offers its next items t
 **Set aside** holds work a person put down on purpose. It is not ready until someone picks it up again. **Found by machines** holds things automatic checks noticed that nobody has looked at. Neither counts in the other views.
 
 To see finished work, press **Everything, with finished**.
+
+```quiz
+- ask: 'The end of a row says Start. What does that tell you?'
+  right: 'Nothing is in its way'
+  wrong:
+    - 'Someone is on it now'
+    - 'It is late'
+  why: 'The end of a row says what you can do with it now, or what it waits for.'
+  part: 'Open the list'
+- ask: 'You tick two choices in one filter. Which items do you see?'
+  right: 'Those that match either of them'
+  wrong:
+    - 'Only those that match both'
+    - 'None'
+  why: 'An item has to match every filter you add, and any one of the choices in it.'
+  part: 'filters'
+- ask: 'How do you tick a whole run of items?'
+  right: 'Tick the first, hold Shift, and tick the last'
+  wrong:
+    - 'Press the name of the group twice'
+    - 'Drag the bar at the foot'
+  why: 'Then use the bar to act on all of them.'
+  part: 'many'
+- ask: 'The view "Started, nobody on it" is not empty. What is in it?'
+  right: 'Work someone began and nobody is doing now'
+  wrong:
+    - 'Work that has no owner yet'
+    - 'Work that waits for an answer'
+  why: 'It is a good list to read when something has gone quiet.'
+  part: 'views'
+```

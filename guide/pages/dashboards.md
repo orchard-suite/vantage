@@ -97,3 +97,34 @@ They can open this one dashboard and nothing else in the space.
 ## Why two people see different numbers
 
 A panel counts only what its reader can open. If a teammate cannot open one of the spaces, their number is smaller than yours.
+
+```quiz
+- ask: 'You make a dashboard from Today. Who can see it?'
+  right: 'Only you'
+  wrong:
+    - 'Your whole team'
+    - 'Everyone in the organization'
+  why: 'To make one for a team, open its space and press Dashboard at the top.'
+  part: 'Make one'
+- ask: 'Two people open the same panel and see different numbers. Why?'
+  right: 'Each sees only what they can open'
+  wrong:
+    - 'One of the numbers is a day old'
+    - 'The panel is broken'
+  why: 'If a teammate cannot open one of the spaces, their number is smaller.'
+  part: 'Why two people see different numbers'
+- ask: 'You remove a panel from a dashboard. What happens to the numbers behind it?'
+  right: 'Nothing'
+  wrong:
+    - 'They are deleted'
+    - 'They move to another panel'
+  why: 'A panel only shows numbers. It does not keep them.'
+  part: 'Move, resize, and remove a panel'
+- ask: 'A panel is marked Now, and you pick Last 30 days. What does that panel do?'
+  right: 'It stays the same'
+  wrong:
+    - 'It shows the last 30 days'
+    - 'It goes away'
+  why: 'A panel marked Now always shows this moment.'
+  part: 'Look at another span of time'
+```

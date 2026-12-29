@@ -22,6 +22,7 @@ import { shippedState } from './panel.ts';
 import { itemHref } from '../web/item-href.ts';
 import { workspaceSlug } from '../text/links.ts';
 import { outcomeOf, partsOutcome } from './other-end.ts';
+import { noteDeed, ownHand } from '../badges/did.ts';
 import { PROBLEMS, wayOf, type FeedbackPlan, type FeedbackSent, type Problem } from './feedback-words.ts';
 
 /** One problem as the person sent it. */
@@ -90,6 +91,7 @@ export async function sendFeedback(ctx: AppContext, p: Principal, ref: string, r
   const f = await shippedItem(ctx, p, ref);
   const back = await reopenMove(ctx, f);
   const slug = await workspaceSlug(ctx, f.item.workspaceId);
+  if (ownHand(p)) await noteDeed(ctx.db, p.userId, 'feedback', idem);
   if (back && wayOf(true, rows.length) === 'reopen') {
     const row = rows[0]!;
     await move(ctx, p, f.item.key, { to: back.to, note: rowText(row) }, `${idem}:move`);

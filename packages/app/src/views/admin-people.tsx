@@ -10,6 +10,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { AgentLine, PeopleModel, PersonLine, TeamLine } from '../../../hub/src/web/people-room.ts';
 import { PageHeader } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
+import { ADMIN_BADGES } from '../../../hub/src/web/people-paths.ts';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { AdmSec, AdminAct, Pill } from '../kit/admin.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -279,7 +280,7 @@ export function AdminPeople({ view: m }: { readonly view: ViewOf<'admin-people'>
   return (
     <div className="adm pa">
       <PageHeader tile={{ form: 'icon', icon: 'users' }} title="People and agents" sub={[m.sum]} />
-      <ViewTabs label="People and agents" tabs={m.tabs} />
+      <ViewTabs label="People and agents" tabs={[...m.tabs, { label: 'Badges', href: ADMIN_BADGES }]} />
       {m.people ? <People m={m.people} /> : null}
       {m.agents ? <Agents m={m.agents} /> : null}
       {m.teams ? <Teams m={m.teams} /> : null}

@@ -13,8 +13,8 @@ export function wireDocumentActions(app: App, hub: BundleHub, title: string): vo
   let exporter: ExportDialog | undefined;
   let sharer: ShareDialog | undefined;
   let deleter: DeleteDialog | undefined;
-  const exportBtn = iconButton('export', 'Export: PNG, SVG, PDF, an interactive page, draw.io or Visio', () => {
-    exporter ??= new ExportDialog(client, current, () => app.views, title);
+  const exportBtn = iconButton('export', 'Export: PNG, SVG, PDF, PowerPoint, an interactive page, draw.io or Visio', () => {
+    exporter ??= new ExportDialog(client, current, () => app.views, () => app.slides.index, title);
     exporter.open();
   }, 'v-btn v-export-btn', 'Export');
   const shareBtn = iconButton('share', 'Share: guest links, embed, who has access', () => {
