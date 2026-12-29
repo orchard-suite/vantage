@@ -12,13 +12,14 @@
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
+import { channelName, type Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { addDays } from '../tracking/due.ts';
 import { DATE_WAIT } from '../tracking/facts.ts';
 import { findItem } from '../tracking/access.ts';
 import { requirePerson } from '../tracking/apps.ts';
+import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { once } from '../load/loader.ts';
 import { clockOf, dayOf, instantOf } from '../day.ts';
 import type { ItemNoticeKind } from '../tracking/notice-kinds.ts';
@@ -112,6 +113,9 @@ export interface SnoozeAnswer {
   readonly line: string;
 }
 
+/** Tells the person's other open pages that what waits on them changed, so a snooze shows the same on each. */
+const tellPages = (ctx: AppContext, p: Principal): Promise<unknown> => ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, p.userId!), '{"items":true}');
+
 /** Takes the item off the caller's Desk and lists until `when`: a choice of its workspace's, a day, or a minute. */
 export async function snooze(ctx: AppContext, p: Principal, ref: string, when: string): Promise<SnoozeAnswer> {
   requirePerson(p, 'snoozing an item');
@@ -124,6 +128,7 @@ export async function snooze(ctx: AppContext, p: Principal, ref: string, when: s
      on conflict (user_id, item_id) do update set until = excluded.until, awake = false, at = now()`,
     [p.userId, f.item.id, p.orgId, until],
   );
+  await tellPages(ctx, p);
   ctx.log.info('item.snoozed', { item: f.item.key, until: until.toISOString() });
   return { status: 'done', key: f.item.key, line: `${f.item.key} is snoozed until ${clockOf(until)}; a question, a task, a mention, a stopped run, or going overdue brings it back sooner` };
 }
@@ -138,6 +143,7 @@ export async function unsnooze(ctx: AppContext, p: Principal, ref: string): Prom
   const auto = self?.until ?? (self?.follows ? new Date(Date.now() + KEPT_DAYS * 86_400_000).toISOString() : undefined);
   if (auto) await ctx.db.query(`insert into item_snoozes (user_id, item_id, org_id, until, awake) values ($1, $2, $3, $4, true) on conflict (user_id, item_id) do update set until = excluded.until, awake = true, at = now()`, [p.userId, f.item.id, p.orgId, auto]);
   if (!gone.length && !auto) return { status: 'unchanged', key: f.item.key, line: `unchanged: ${f.item.key} is not snoozed` };
+  await tellPages(ctx, p);
   ctx.log.info('item.unsnoozed', { item: f.item.key, auto: !!auto });
   return { status: 'done', key: f.item.key, line: `${f.item.key} is back in your Inbox` };
 }

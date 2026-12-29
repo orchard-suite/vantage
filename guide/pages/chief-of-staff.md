@@ -39,6 +39,17 @@ It never has to guess which item you mean. If it is not sure, it asks.
 - **It does not answer for you.** A question that was asked to you stays yours.
 - **It does not approve anything.** It can show you what to look at first.
 
+## Put a question off
+
+1. Press **Snooze** at the top of the card.
+2. Pick **Later today**, **Tomorrow**, **Next week**, or a day and a time.
+
+![The Snooze menu open on a card in the conversation](pictures/chief-snooze.webp)
+
+The card folds to one line that says when it comes back. It leaves your Inbox and Today too. To have it back now, press **Unsnooze** on that line.
+
+If you keep typing and leave a question open, it waits above the message box. You can press **Snooze** there too.
+
 ## Use it beside your work
 
 You do not have to leave the page you are on. Press **Sprout**, then the name at the top of the panel.

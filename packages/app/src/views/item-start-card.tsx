@@ -6,17 +6,18 @@
  * card sits on wait on it, and starts it, in one press. Not now files
  * nothing, and the agent goes on without it.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { AskCard, StartCard } from '../../../hub/src/tracking/questions.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { CardTop } from './item-card-top.tsx';
 
 /** The two choices the hub writes on every Start card. */
 const START = 'Start';
 const NOT_NOW = 'Not now';
 
-export function ItemStartCard({ card, start, onDone }: { readonly card: AskCard; readonly start: StartCard; readonly onDone?: ((said: string) => void) | undefined }) {
+export function ItemStartCard({ card, start, onDone, act }: { readonly card: AskCard; readonly start: StartCard; readonly onDone?: ((said: string) => void) | undefined; readonly act?: ReactNode }) {
   const w = useWrite({ once: true });
   const [title, setTitle] = useState(start.title);
   const [done, setDone] = useState(start.done.join('\n'));
@@ -36,7 +37,9 @@ export function ItemStartCard({ card, start, onDone }: { readonly card: AskCard;
   return (
     <div className="iq">
       <div className="iq-text">
-        <b>{card.header}</b>
+        <CardTop act={act}>
+          <b>{card.header}</b>
+        </CardTop>
         <ChatMarkdown text={card.text} lineBreaks />
       </div>
       {card.why ? (

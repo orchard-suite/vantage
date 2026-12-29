@@ -9,6 +9,7 @@
  */
 import { useState } from 'react';
 import { ItemQuestion } from '../../views/item-question.tsx';
+import { SnoozeAsk } from './snooze-ask.tsx';
 import { useAskedAgain } from './use-asked.ts';
 import type { TimelineRowOf } from './rows.ts';
 
@@ -18,12 +19,12 @@ const ASKS_SHOWN = 3;
 export function TurnAsksRow({ row }: { readonly row: TimelineRowOf<'turn-asks'> }) {
   const again = useAskedAgain();
   const [all, setAll] = useState(false);
-  const cards = row.questions.flatMap((q) => (q.card ? [q.card] : []));
+  const cards = row.questions.flatMap((q) => (q.card ? [{ q, card: q.card }] : []));
   const more = all ? 0 : Math.max(0, cards.length - ASKS_SHOWN);
   return (
     <div className="flex flex-col gap-2 [&>.iq]:mt-1.5 [&>.iq]:mb-1" data-row="turn-asks">
-      {cards.slice(0, all ? cards.length : ASKS_SHOWN).map((card) => (
-        <ItemQuestion key={card.api} card={card} onDone={again} />
+      {cards.slice(0, all ? cards.length : ASKS_SHOWN).map(({ q, card }) => (
+        <ItemQuestion key={card.api} card={card} onDone={again} act={q.snooze ? <SnoozeAsk question={q} /> : undefined} />
       ))}
       {more > 0 ? (
         <button type="button" className="self-start text-muted text-xs hover:underline" onClick={() => setAll(true)}>
