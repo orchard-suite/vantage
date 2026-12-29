@@ -36,9 +36,9 @@ A card in your [Inbox](view:inbox) can be hard to understand if you were not the
 
 ## Use Sprout in Outlook
 
-If your organization added it, there is a **Sprout** button on every email.
+If your organization added it, there is a **Vantage** button in Outlook. It is on every email, and above your list of mail. It has two choices: **Sprout** and **Send to Chief of Staff**.
 
-1. Open an email and press **Sprout**. A panel opens beside it.
+1. Press **Vantage**, then **Sprout**. A panel opens beside your mail.
 2. Pick one of the ideas in the panel, or type your own.
 
 | The idea | What you get |
@@ -50,15 +50,17 @@ If your organization added it, there is a **Sprout** button on every email.
 
 A link or an **Open** button in the panel opens in your browser, so your chat stays where it is. This is the same in Word, Excel, PowerPoint, and Teams.
 
-With no email open, the ideas are about your day, such as **What waits on me?** and **Get me ready for my next meeting**.
+The panel is about the email you have open, or the one you picked in the list. When you pick another, the panel follows. With no email picked, the ideas are about your day, such as **What waits on me?** and **Get me ready for my next meeting**.
 
-**Send to Vantage** is a second button. It opens Vantage with the email already in the message box, and asks if you want to send it.
+**Send to Chief of Staff** hands one email to your chief of staff. Open the email, or pick it in the list, and press the button. Vantage opens in your browser and asks if you want to send it. Nothing is sent until you say yes.
+
+In Outlook on the web and the new Outlook for Windows, Microsoft shows these buttons only on an email, so pick one first.
 
 Sprout drafts a mail. You press Send.
 
 ## Use Sprout in Word, Excel, and PowerPoint
 
-Press **Sprout** in the ribbon. The panel knows which file you have open.
+On the **Home** tab, find **Vantage** and press **Sprout**. The panel knows which file you have open.
 
 - In Word, it can read the document and change the parts you ask about. The rest of the document stays as it was.
 - In Excel, it can read and change cells. Your formulas are worked out again when the file opens.
