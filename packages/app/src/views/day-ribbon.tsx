@@ -31,8 +31,8 @@ import { LaneButton, LanePop } from './day-lanes.tsx';
 import { usePhotos } from './day-photos.ts';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
-/** Each stretch's width on a desk and on a phone, in pixels. */
-const WIDE: Widths = { least: 120, most: 480, open: 120, fold: 26, cap: 64 };
+/** Each stretch's width on a desk and on a phone, in pixels. A desk's least hour is narrow enough that a whole day of busy hours fits the page. */
+const WIDE: Widths = { least: 48, most: 480, open: 120, fold: 26, cap: 64 };
 const NARROW: Widths = { least: 120, most: 240, open: 88, fold: 24, cap: 72 };
 /** The least width an hour says its time in. */
 const HOUR_ROOM = 48;
