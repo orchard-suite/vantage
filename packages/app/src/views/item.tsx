@@ -25,6 +25,7 @@ import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
 import { EpicAbout, EpicMark } from './item-epic.tsx';
 import { Runs } from './item-runs.tsx';
+import { MyChats } from './item-chats.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
 import { Files } from './item-files.tsx';
 import { GoalSection } from './item-goal.tsx';
@@ -158,7 +159,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
                 </Fold>
               ) : null}
               {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
-              <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity}>
+              <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity} lead={<MyChats itemKey={m.key} />}>
                 {runs ? <Runs p={runs} /> : null}
                 <Timeline t={m.timeline} api={m.api} notes={!!m.notes} reach={m.noteReach} />
               </Fold>

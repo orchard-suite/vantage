@@ -41,8 +41,9 @@ function columns(change: ConversationChange, now: Date): { sql: string[]; params
   if (change.pinned === false) sql.push('pinned_at = null', 'pin_key = null');
   if (change.pinKey !== undefined) set((n) => `pin_key = $${n}`, change.pinKey);
   if (change.activeKey !== undefined) set((n) => `active_key = $${n}`, change.activeKey);
-  if (change.settled === true) sql.push('settled_at = now()', 'settled_why = null');
-  if (change.settled === false) sql.push('unsettled_at = case when settled_at is null then unsettled_at else now() end', 'settled_at = null', 'settled_why = null');
+  if (change.settled === true) sql.push('settled_at = now()', 'settled_why = null', 'brought_back_at = null');
+  // Brought back by hand, it is its person's: the end of its work never puts it away again (VAN-5087).
+  if (change.settled === false) sql.push('brought_back_at = case when settled_at is null then brought_back_at else now() end', 'unsettled_at = case when settled_at is null then unsettled_at else now() end', 'settled_at = null', 'settled_why = null');
   if (change.snoozedUntil === null) sql.push('snoozed_until = null', 'snoozed_at = null');
   else if (change.snoozedUntil !== undefined) {
     if (Date.parse(change.snoozedUntil) <= now.getTime()) throw new HttpError(400, 'that time has passed: snooze until a time ahead');

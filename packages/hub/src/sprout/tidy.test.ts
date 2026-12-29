@@ -35,35 +35,62 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
       await append(db, row.id, [{ kind: 'sent', id: 'msg_1', text: 'Shape it.' }, { kind: 'state', state: 'done' }]);
       return { id: row.id, item: item!.id };
     };
-    const moved = (item: string) => db.query("update item_rows set state_since = now() + interval '1 second' where id = $1", [item]);
+    /** The item leaves the step it was shaped in, or goes back to it. */
+    const moved = (item: string, state = 'building') => db.query('update item_rows set state = $2, state_since = now() where id = $1', [item, state]);
     const age = (id: string, hours: number) => db.query("update sprout_conversation_rows set updated_at = now() - make_interval(hours => $2), sent_at = now() - make_interval(hours => $2), created_at = now() - make_interval(hours => $2) where id = $1", [id, hours]);
     const row = async (id: string) => (await db.query<{ settled_at: Date | null; hidden_at: Date | null; settled_why: string | null }>('select settled_at, hidden_at, settled_why from sprout_conversation_rows where id = $1', [id]))[0];
     return { t, db, owner, shaped, moved, age, row };
   }
 
-  test("a step's conversation is settled once its step ends and gone a day on; a kept one stays a record; one written to after the step ended is its person's", async () => {
-    const { t, db, shaped, moved, age, row } = await shop();
+  test("a step's conversation is put away once its item leaves the step and gone a day on, a kept one stays a record, and one whose step is open or whose person took it back stays", async () => {
+    const { t, db, owner, shaped, moved, age, row } = await shop();
     const done = await shaped(1);
     const kept = await shaped(2);
     const again = await shaped(3);
     const open = await shaped(4);
+    const waits = await shaped(5);
     await db.query('update sprout_conversation_rows set kept = true where id = $1', [kept.id]);
-    for (const c of [done, kept, again]) await moved(c.item);
-    await append(db, again.id, [{ kind: 'sent', id: 'msg_2', text: 'Shape it again.' }]);
-    await db.query("update item_rows set state_since = now() - interval '1 hour' where id = $1", [again.item]);
+    // A turn that ended, and days of quiet, say nothing about the step.
+    await age(open.id, SETTLE_AFTER_DAYS * 24 + 1);
+    expect(await tidyConversations(t.ctx)).toEqual({ settled: [], removed: [], hidden: [] });
+    for (const c of [done, kept, again, waits]) await moved(c.item);
+    await append(db, waits.id, [{ kind: 'state', state: 'waiting' }]);
     const first = await tidyConversations(t.ctx);
-    expect(first.settled.sort()).toEqual([done.id, kept.id].sort());
+    expect(first.settled.sort()).toEqual([done.id, kept.id, again.id].sort());
     expect(first.removed).toEqual([]);
     expect((await row(done.id))?.settled_why).toBe('finished');
-    // Its person may still read the last answer for a day.
+    // A message brings it back, and it is put away again once Sprout answered.
+    await append(db, again.id, [{ kind: 'sent', id: 'msg_2', text: 'One more thing.' }, { kind: 'state', state: 'working' }]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([]);
+    await append(db, again.id, [{ kind: 'state', state: 'done' }]);
+    expect((await tidyConversations(t.ctx)).settled).toEqual([again.id]);
+    // Brought back by hand, it is its person's, whatever they then write.
+    await changePlace(db, owner, again.id, { settled: false });
+    await append(db, again.id, [{ kind: 'sent', id: 'msg_3', text: 'Keep this one.' }, { kind: 'state', state: 'done' }]);
     expect(await tidyConversations(t.ctx)).toEqual({ settled: [], removed: [], hidden: [] });
+    // Its person may still read the last answer for a day, from when it was put away.
     for (const c of [done, kept]) await age(c.id, FINISHED_KEPT_HOURS + 1);
-    await db.query("update item_rows set state_since = now() where id = any($1::text[])", [[done.item, kept.item]]);
-    const later = await tidyConversations(t.ctx);
-    expect(later).toEqual({ settled: [], removed: [done.id], hidden: [kept.id] });
+    expect((await tidyConversations(t.ctx)).removed).toEqual([]);
+    await db.query("update sprout_conversation_rows set settled_at = now() - interval '2 days' where id = any($1::text[])", [[done.id, kept.id]]);
+    await db.query("update item_rows set state_since = now() - interval '2 days' where id = any($1::text[])", [[done.item, kept.item]]);
+    expect(await tidyConversations(t.ctx)).toEqual({ settled: [], removed: [done.id], hidden: [kept.id] });
     expect(await row(done.id)).toBeUndefined();
     expect((await row(kept.id))?.hidden_at).toBeInstanceOf(Date);
-    for (const c of [again, open]) expect((await row(c.id))?.settled_at).toBeNull();
+    for (const c of [again, open, waits]) expect((await row(c.id))?.settled_at).toBeNull();
+  });
+
+  test('an item sent back to its step brings the conversation the hub put away back, and one its person put away stays put away', async () => {
+    const { t, db, owner, shaped, moved, row } = await shop();
+    const hub = await shaped(1);
+    const hand = await shaped(2);
+    const step = (await db.query<{ state: string }>('select state from item_rows where id = $1', [hub.item]))[0]!.state;
+    for (const c of [hub, hand]) await moved(c.item);
+    await tidyConversations(t.ctx);
+    await changePlace(db, owner, hand.id, { settled: true });
+    for (const c of [hub, hand]) await moved(c.item, step);
+    await tidyConversations(t.ctx);
+    expect((await row(hub.id))?.settled_at).toBeNull();
+    expect((await row(hand.id))?.settled_at).toBeInstanceOf(Date);
   });
 
   test("a chief of staff's conversation is settled once its day ends where its person is; one at work or waiting stays until its turn ends, and one brought back stays", async () => {
@@ -89,21 +116,24 @@ describe("a person's list is kept to what they use (VAN-5087)", () => {
   });
 
   test('a conversation nobody touched for days is settled as quiet, unless it is pinned or snoozed to come back, and a message or bringing it back keeps it', async () => {
-    const { t, db, owner, shaped, age, row } = await shop();
-    const quiet = await shaped(1);
-    const pinned = await shaped(2);
-    const snoozed = await shaped(3);
-    const fresh = await shaped(4);
+    const { t, db, owner, age, row } = await shop();
+    const chat = async (n: number) => {
+      const c = await createConversation(db, owner, 'harbor-large', SHARED_HOST);
+      await append(db, c.id, [{ kind: 'sent', id: `msg_${n}`, text: 'How are sales?' }, { kind: 'state', state: 'done' }]);
+      return c;
+    };
+    const quiet = await chat(1);
+    const pinned = await chat(2);
+    const snoozed = await chat(3);
+    const fresh = await chat(4);
     for (const c of [quiet, pinned, snoozed]) await age(c.id, SETTLE_AFTER_DAYS * 24 + 1);
-    // Their items have not moved since the conversations began, so only the quiet rule applies.
-    await db.query("update item_rows set state_since = now() - interval '30 days' where id = any($1::text[])", [[quiet.item, pinned.item, snoozed.item]]);
     await db.query('update sprout_conversation_rows set pinned_at = now() where id = $1', [pinned.id]);
     await db.query("update sprout_conversation_rows set snoozed_until = now() + interval '1 day' where id = $1", [snoozed.id]);
     expect((await tidyConversations(t.ctx)).settled).toEqual([quiet.id]);
     for (const c of [pinned, snoozed, fresh]) expect((await row(c.id))?.settled_at).toBeNull();
     // Its list says the hub put it away, until a message brings it back.
     expect((await row(quiet.id))?.settled_why).toBe('quiet');
-    await append(db, quiet.id, [{ kind: 'sent', id: 'msg_3', text: 'Back to this.' }]);
+    await append(db, quiet.id, [{ kind: 'sent', id: 'msg_9', text: 'Back to this.' }]);
     expect(await row(quiet.id)).toMatchObject({ settled_at: null, settled_why: null });
     // Brought back by hand, it is not put away again on the next pass.
     await age(quiet.id, SETTLE_AFTER_DAYS * 24 + 1);

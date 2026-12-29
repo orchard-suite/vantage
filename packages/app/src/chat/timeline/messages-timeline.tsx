@@ -203,7 +203,7 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
     case 'event':
       return <EventTimelineRow row={row} />;
     case 'about':
-      return <AboutRow row={row} />;
+      return <AboutRow row={row} conversationId={conversationId} />;
     case 'working':
       return <WorkingRow row={row} />;
     case 'thinking':

@@ -2,13 +2,15 @@
 /**
  * What a row of the conversation list says of its conversation, from T3's
  * status pill: waiting on the person, at work, failed since the person last
- * looked, or done since then. A conversation the person has seen as it
+ * looked, or done since then. A step's conversation at rest says whose turn
+ * it is, from its item (VAN-5087): an answer or a yes the person owes, or
+ * nothing new while it is paused. A conversation the person has seen as it
  * stands says nothing. The dot never pulses: nothing on a hub page moves
  * without end.
  */
-import type { ConversationState } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatMark, ConversationState } from '../../../../hub/src/sprout/contract.ts';
 
-export type StatusKind = 'waiting' | 'working' | 'failed' | 'completed';
+export type StatusKind = 'waiting' | 'approval' | 'working' | 'failed' | 'completed';
 
 export interface StatusPill {
   readonly kind: StatusKind;
@@ -23,6 +25,7 @@ export interface StatusInput {
   readonly stateAt?: string | undefined;
   readonly endedAt?: string | undefined;
   readonly visitedAt?: string | undefined;
+  readonly mark?: ChatMark | undefined;
 }
 
 const after = (at: string | undefined, seen: string | undefined): boolean => {
@@ -49,8 +52,11 @@ export function isUnread(c: StatusInput): boolean {
 }
 
 export function resolveStatusPill(c: StatusInput): StatusPill | null {
-  if (c.state === 'waiting') return { kind: 'waiting', label: 'Needs your answer', colorClass: 'text-warn-ink', dotClass: 'bg-warn-ink' };
+  const stand = c.mark?.stand?.kind;
+  if (c.state === 'waiting' || stand === 'answer') return { kind: 'waiting', label: 'Needs your answer', colorClass: 'text-warn-ink', dotClass: 'bg-warn-ink' };
   if (c.state === 'working') return { kind: 'working', label: 'Working', colorClass: 'text-accent-ink', dotClass: 'bg-accent' };
+  if (stand === 'approval') return { kind: 'approval', label: 'Needs your approval', colorClass: 'text-warn-ink', dotClass: 'bg-warn-ink' };
+  if (stand === 'paused') return null;
   if (hasUnseenFailure(c)) return { kind: 'failed', label: 'Failed', colorClass: 'text-bad-ink', dotClass: 'bg-bad-ink' };
   if (hasUnseenCompletion(c)) return { kind: 'completed', label: 'Completed', colorClass: 'text-ok-ink', dotClass: 'bg-ok-ink' };
   return null;

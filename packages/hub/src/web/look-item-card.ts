@@ -113,6 +113,11 @@ export const ITEM_CARD_CSS = `
 .oi-bar>i{display:block;height:100%;background:var(--path-emerald)}
 .oi-n{color:var(--muted);font-size:13px}
 .oi-link{padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px;cursor:pointer}
+.item-chats{list-style:none;margin:0;padding:0 0 6px}
+.item-chats li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;font-size:var(--fs-m);color:var(--ink)}
+.item-chats time{color:var(--muted)}
+.item-chats button{padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;cursor:pointer}
+.item-chats button:hover{text-decoration:underline}
 .oi-link:hover{color:var(--ink);text-decoration-color:currentColor}
 .oi-end{margin-left:auto}
 .oi-sec>.oi-link{margin:0 0 13px}

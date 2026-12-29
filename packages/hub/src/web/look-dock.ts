@@ -18,10 +18,14 @@ export const DOCK_CSS = `
 .sdock-grip:hover::after,.sdock-grip:active::after{background:var(--accent)}
 .sdock-head{display:flex;align-items:center;gap:6px;min-height:48px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line)}
 .sdock-face{display:inline-grid;place-items:center;flex:none}
-.sdock-title{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:4px 6px;margin-left:-2px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:inherit;cursor:pointer}
+.sdock-title{display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;padding:4px 6px;margin-left:-2px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:inherit;cursor:pointer}
 .sdock-title b{color:var(--ink);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdock-name{display:flex;align-items:center;gap:4px;max-width:100%;min-width:0}
+.sdock-name>svg{flex:none}
+.sdock-mark{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;max-width:100%;margin-top:1px;font-size:var(--fs-s);line-height:17px;white-space:nowrap}
+.sdock-head .btn.sm{padding-inline:9px}
 .sdock-title:hover{background:var(--hover)}
-.sdock-acts{margin-left:auto;display:flex;gap:2px;flex:none}
+.sdock-acts{margin-left:auto;display:flex;align-items:center;gap:2px;flex:none}
 .sdock-acts .chief{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:28px;padding:0 6px;color:var(--leaf)}
 .chief-n{min-width:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--warn-fill);color:light-dark(var(--ink),var(--bg));font-size:var(--fs-s);font-weight:var(--w-strong);line-height:16px;text-align:center}
 .chief-new{position:absolute;top:calc(50% - 10px);left:calc(50% + 4px);width:8px;height:8px;border:1.5px solid var(--panel);border-radius:var(--r-pill);background:var(--leaf)}
@@ -65,6 +69,7 @@ body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:var(--rai
 @media (max-width:640px){
 .shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:minmax(0,1fr)}
 .sdock{left:0;right:0;width:auto;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));height:min(78dvh,calc(100dvh - 120px));border-left:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0;--dock-inset:0px}
+.sdock-head{gap:2px}
 .sdock-head .ib{width:40px;height:44px}
 .sdock-head .chief{width:auto;min-width:40px}
 }
