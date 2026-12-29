@@ -74,16 +74,24 @@ function patchList(client: QueryClient, edit: (list: readonly ConversationSummar
   client.setQueryData<ConversationList>(LIST_KEY, (held) => (held ? { ...held, conversations: edit(held.conversations) } : held));
 }
 
+/** What offers to undo an act: its name, and what puts each conversation back from how it was. */
+export interface ActUndo {
+  readonly action: UndoAction;
+  readonly back: (c: ConversationSummary) => ConversationChange;
+  /** Everything done in a space, settled in one press. */
+  readonly sweep?: boolean;
+}
+
 export interface ListActions {
   /** Changes conversations at once on screen and on the hub; with an undo action, offers to undo it. Answers whether the hub took every change. */
-  change(changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: { readonly action: UndoAction; readonly back: (c: ConversationSummary) => ConversationChange }): Promise<boolean>;
+  change(changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: ActUndo): Promise<boolean>;
   remove(ids: readonly string[]): Promise<void>;
 }
 
 export function useListActions(): ListActions {
   const client = useQueryClient();
 
-  const change = useStableCallback(async (changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: { readonly action: UndoAction; readonly back: (c: ConversationSummary) => ConversationChange }): Promise<boolean> => {
+  const change = useStableCallback(async (changes: ReadonlyArray<{ readonly id: string; readonly change: ConversationChange }>, undo?: ActUndo): Promise<boolean> => {
     if (changes.length === 0) return true;
     const before = new Map((client.getQueryData<ConversationList>(LIST_KEY)?.conversations ?? []).map((c) => [c.id, c]));
     const now = new Date().toISOString();
@@ -92,10 +100,15 @@ export function useListActions(): ListActions {
     if (undo) {
       const ids = changes.map((c) => c.id);
       const backs = ids.flatMap((id) => (before.has(id) ? [{ id, change: undo.back(before.get(id)!) }] : []));
-      undoStore.show(undo.action, ids, async () => {
-        await change(backs);
-        toastManager.add({ type: 'info', title: undoneSummary(undo.action, backs.length) });
-      });
+      undoStore.show(
+        undo.action,
+        ids,
+        async () => {
+          await change(backs);
+          toastManager.add({ type: 'info', title: undoneSummary(undo.action, backs.length) });
+        },
+        undo.sweep,
+      );
     } else undoStore.forget(changes.map((c) => c.id));
     const results = await Promise.allSettled(changes.map((c) => changeConversation(c.id, c.change)));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
@@ -123,7 +136,7 @@ export function useListActions(): ListActions {
 
 /** What undoes each act, from the conversation as it was. */
 export const UNDO_BACK = {
-  settle: (c: ConversationSummary): ConversationChange => ({ settled: false, ...(c.activeKey ? { activeKey: c.activeKey } : {}), ...(c.pinnedAt ? { pinned: true, ...(c.pinKey ? { pinKey: c.pinKey } : {}) } : {}), ...(c.snoozedUntil ? { snoozedUntil: c.snoozedUntil } : {}) }),
+  settle: (c: ConversationSummary): ConversationChange => ({ settled: false, ...(c.pinnedAt ? { pinned: true, ...(c.pinKey ? { pinKey: c.pinKey } : {}) } : {}), ...(c.snoozedUntil ? { snoozedUntil: c.snoozedUntil } : {}) }),
   snooze: (c: ConversationSummary): ConversationChange => ({ snoozedUntil: c.snoozedUntil ?? null }),
   unpin: (c: ConversationSummary): ConversationChange => ({ pinned: true, ...(c.pinKey ? { pinKey: c.pinKey } : {}) }),
 } as const;

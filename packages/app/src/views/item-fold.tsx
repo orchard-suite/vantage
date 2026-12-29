@@ -6,35 +6,22 @@
  * item and every device, until they shut it: the open ones are kept with
  * their settings.
  */
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { send } from '../lib/api.ts';
-import { useFrame } from '../lib/frame.ts';
-
-/** The folds open now, once the page has read them from the person's settings. */
-let held: readonly string[] | undefined;
-const heard = new Set<() => void>();
-const listen = (f: () => void): (() => void) => {
-  heard.add(f);
-  return () => heard.delete(f);
-};
+import { useEffect, useState, type ReactNode } from 'react';
+import { usePref } from '../lib/pref.ts';
 
 /** How many open folds a person's settings keep; the oldest gives way. */
 const KEPT = 40;
 
-/** Opens or shuts a fold, and keeps it. A save that fails costs only the memory of it. */
-function keep(id: string, on: boolean): void {
-  const rest = (held ?? []).filter((x) => x !== id);
-  held = on ? [...rest, id].slice(-KEPT) : rest;
-  for (const f of heard) f();
-  send('PUT', '/api/v1/me/prefs', { 'item.folds': held }).catch(() => undefined);
-}
-
 /** Which folds are open, and the press that opens or shuts one. */
 export function useFolds(): { readonly open: (id: string) => boolean; readonly set: (id: string, on: boolean) => void } {
-  const saved = useFrame().shell.prefs['item.folds'];
-  held ??= saved;
-  const now = useSyncExternalStore(listen, () => held ?? saved);
-  return { open: (id) => now.includes(id), set: keep };
+  const [now, save] = usePref('item.folds');
+  return {
+    open: (id) => now.includes(id),
+    set: (id, on) => {
+      const rest = now.filter((x) => x !== id);
+      save(on ? [...rest, id].slice(-KEPT) : rest);
+    },
+  };
 }
 
 /** Whether the address names this part of the page, as a link to it does. */

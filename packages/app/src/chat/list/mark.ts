@@ -7,36 +7,17 @@ import type { ChatMark, ConversationSummary } from '../../../../hub/src/sprout/c
 import { atText, dayOf, minuteText, nearDay } from '../../../../hub/src/day.ts';
 import { SETTLED_WHY_LABEL } from './put-away.tsx';
 
-/** A chief of staff's title as the hub gives it: the row says the day under it, so the title is what is left. A renamed one keeps its name. */
-const CHIEF_TITLE = /^Chief of staff, .+$/s;
 export const CHIEF = 'Chief of staff';
-/** The item's key in front of a conversation opened on it. The hover card and a search still say it. */
+/** The item's key in front of a conversation opened on it. Its card and a search still say it. */
 const ITEM_KEY = /^[A-Z][A-Z0-9]*-\d+: (?=\S)/;
 
-/** What a row calls its conversation: a search shows the whole title, since it may have found the key, unless its mark says the key under it. */
-export function rowTitle(c: Pick<ConversationSummary, 'title' | 'day' | 'mark'>, searching: boolean): string {
-  if (!c.title) return 'New conversation';
-  if (searching && !c.mark) return c.title;
-  return c.day ? c.title.replace(CHIEF_TITLE, CHIEF) : c.title.replace(ITEM_KEY, '');
-}
+/** What a row calls its conversation: a search shows the whole title, since it may have found the key. */
+export const rowTitle = (c: Pick<ConversationSummary, 'title'>, searching: boolean): string => (!c.title ? 'New conversation' : searching ? c.title : c.title.replace(ITEM_KEY, ''));
 
 const JUST_NOW_MS = 60_000;
 
 /** When it was put away: just now, its minute today, else its day and minute. */
 const settledTime = (at: string, now: string): string => (Date.parse(now) - Date.parse(at) < JUST_NOW_MS ? 'just now' : dayOf(at) === dayOf(now) ? minuteText(at) : atText(at, dayOf(now)));
-
-/** Why and when a settled row went: Finished 7:12 AM, or Quiet for 3 days. The shelf's day stands above it. None when its person settled it. */
-export function settledWords(c: ConversationSummary, now: string): string | null {
-  if (!c.settledAt || !c.settledWhy) return null;
-  if (c.settledWhy !== 'finished') return SETTLED_WHY_LABEL[c.settledWhy];
-  return `Finished ${Date.parse(now) - Date.parse(c.settledAt) < JUST_NOW_MS ? 'just now' : minuteText(c.settledAt)}`;
-}
-
-/** What a paused step's row says: what the item still needs, where the hub can say it. */
-export function pausedWords(mark: ChatMark | undefined): string | null {
-  if (mark?.stand?.kind !== 'paused') return null;
-  return mark.stand.needs ? `Paused, needs ${mark.stand.needs}` : 'Paused';
-}
 
 /** A step as the thing a person finishes: "shaping", or "this step" for one whose name is no act. */
 const act = (mark: ChatMark): string => (mark.tag && /ing$/i.test(mark.tag) ? mark.tag.toLowerCase() : 'this step');
@@ -47,19 +28,6 @@ export function settlesWhen(c: Pick<ConversationSummary, 'mark' | 'settledAt'>):
   if (!m?.works || (m.finished && !c.settledAt)) return null;
   if (m.works === 'start') return 'This chat settles itself when the item closes.';
   return `This chat settles itself when ${m.approves ? `the ${m.approves} is approved` : `${m.tag ?? 'this step'} ends`}.`;
-}
-
-/** What a settled row's card says of the work: when it finished, where the item stands, and when the conversation goes. */
-export function finishedLines(c: ConversationSummary, now: string): readonly string[] | null {
-  const m = c.mark;
-  if (!m?.finished || !c.settledAt) return null;
-  const today = dayOf(now);
-  const time = (at: string): string => (dayOf(at) === today ? minuteText(at) : atText(at, today));
-  return [
-    `Started ${time(c.createdAt)}`,
-    `${m.tag ?? 'The work'} finished ${time(m.finished.at)}. The item is ${m.finished.now}.`,
-    ...(m.goesAt ? [`Goes away ${atText(m.goesAt, today)}`] : []),
-  ];
 }
 
 /** The chat's last line while nothing runs: what it waits for and the one act that goes on with it, or that it is settled. */

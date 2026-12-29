@@ -15,7 +15,7 @@ import { useEffect, useMemo, type MouseEvent } from 'react';
 import { panelCommands, PanelToggle, RightPanel } from '../chat/panel/right-panel.tsx';
 import { rightPanelStore, useRightPanel } from '../chat/panel/panel-store.ts';
 import { useSideChat } from '../chat/panel/side-chat.ts';
-import { usePanelWidth } from '../chat/panel/use-panel-width.ts';
+import { LIST_WIDTH, useEdgeWidth, usePanelWidth } from '../chat/panel/use-panel-width.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { SPROUT_PAGE, type ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -66,6 +66,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   const sideChat = useSideChat({ conversationId: id, side: summary?.side === true, conversation: held?.conversation });
   const panel = useRightPanel(id);
   const size = usePanelWidth();
+  const listSize = useEdgeWidth(LIST_WIDTH);
   const openForked = (made: ConversationSummary) => navigate(addressOf(made.id));
 
   // A side chat shows as a tab of its conversation, never on its own.
@@ -97,11 +98,30 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
       <ToastProvider active={id}>
         <div ref={size.rowRef} className="flex min-h-0 flex-1">
           {/* Hidden, never unmounted: the list's keys work while it is out of sight. */}
-          <aside {...workspaceAreaProps('sidebar', 0, 'Conversations')} hidden={!shell.listOpen} className={cn('hidden w-72 shrink-0 outline-none', shell.listOpen && 'md:flex')}>
+          <aside {...workspaceAreaProps('sidebar', 0, 'Conversations')} hidden={!shell.listOpen} className={cn('relative hidden shrink-0 outline-none', shell.listOpen && 'md:flex')} style={{ width: listSize.width }}>
             <ConversationList openId={id} onOpen={(open) => navigate(open ? addressOf(open) : SPROUT_PAGE)} onNew={() => navigate(SPROUT_PAGE)} onToday={() => navigate(TODAY_PAGE)} atToday={forToday} />
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="Resize the list"
+              aria-valuenow={listSize.width}
+              aria-valuemin={LIST_WIDTH.min}
+              aria-valuemax={listSize.max}
+              title="Drag to resize. Double-click for the usual width."
+              className="absolute inset-y-0 -right-1.25 z-3 w-2.25 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:inset-x-0.75 hover:after:bg-accent focus-visible:after:bg-accent active:after:bg-accent"
+              onDoubleClick={() => listSize.set()}
+              onKeyDown={(e) => {
+                const step = e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0;
+                if (!step) return;
+                e.preventDefault();
+                listSize.set(listSize.width + step);
+              }}
+              {...listSize.handle}
+            />
           </aside>
           {/* Hidden, never unmounted, while the panel fills the page. */}
-          <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
+          <div ref={listSize.rowRef} className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
             <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} about={thing} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><TuneButton /><PanelToggle conversationId={id} /><DockButton /></>} />
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />

@@ -4,9 +4,8 @@
  */
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, beforeEach, expect } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
 import { SPROUT_API, SPROUT_SEARCH_API, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { drawIn } from '../../testing/frame.tsx';
 import { settle, withWire, wire, type Sent } from '../../testing/wire.ts';
 import { page } from '../testing/page.ts';
 import { ConversationList } from './conversation-list.tsx';
@@ -49,12 +48,7 @@ export function withList(): void {
 }
 
 export async function draw(openId: string | null = 'shop') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <ConversationList openId={openId} onOpen={(id) => seen.opened.push(id)} onNew={() => seen.opened.push(null)} onToday={() => seen.opened.push('today')} />
-    </QueryClientProvider>,
-  );
+  drawIn(<ConversationList openId={openId} onOpen={(id) => seen.opened.push(id)} onNew={() => seen.opened.push(null)} onToday={() => seen.opened.push('today')} />);
   await waitFor(() => expect(page().getByText('Shop opening hours')).toBeTruthy());
 }
 

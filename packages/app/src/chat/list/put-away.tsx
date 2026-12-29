@@ -7,7 +7,8 @@
  */
 import { useSyncExternalStore } from 'react';
 import { SETTLE_AFTER_DAYS, type ConversationSummary, type SettledWhy } from '../../../../hub/src/sprout/contract.ts';
-import { CloseIcon, InboxIcon, UndoIcon } from '../ui/icons.tsx';
+import { CloseIcon, UndoIcon } from '../ui/icons.tsx';
+import { NOTICE_ACT, NoticeLine } from './undo-notice.tsx';
 
 export const PUT_AWAY_SEEN_KEY = 'sprout.putAway.seenAt';
 
@@ -62,27 +63,24 @@ export function PutAwayNotice({ settled, onBringBack }: { readonly settled: read
   if (put.length === 0) return null;
   // Seen up to the newest one shown, so one the hub puts away after this shows again.
   const newest = put.reduce((a, c) => (c.settledAt! > a ? c.settledAt! : a), put[0]!.settledAt!);
-  const words = putAwayWords(put.length);
   return (
-    <div role="status" className="flex h-7 shrink-0 items-center gap-1 border-line border-t px-3 text-muted text-xs">
-      <InboxIcon className="size-3 shrink-0 text-accent-ink" />
-      <span className="min-w-0 flex-1 truncate" title={words}>
-        {words}
-      </span>
-      <button
-        type="button"
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-sans text-accent-ink text-xs hover:underline"
-        onClick={() => {
-          onBringBack(put.map((c) => c.id));
-          markSeen(newest);
-        }}
-      >
-        <UndoIcon className="size-3" />
-        Undo
-      </button>
-      <button type="button" aria-label="Dismiss" className="inline-flex shrink-0 cursor-pointer border-0 bg-transparent p-0 text-muted hover:text-ink" onClick={() => markSeen(newest)}>
-        <CloseIcon className="size-3" />
-      </button>
+    <div role="status">
+      <NoticeLine words={putAwayWords(put.length)}>
+        <button
+          type="button"
+          className={NOTICE_ACT}
+          onClick={() => {
+            onBringBack(put.map((c) => c.id));
+            markSeen(newest);
+          }}
+        >
+          <UndoIcon className="size-3" />
+          Undo
+        </button>
+        <button type="button" aria-label="Dismiss" className={NOTICE_ACT} onClick={() => markSeen(newest)}>
+          <CloseIcon className="size-3" />
+        </button>
+      </NoticeLine>
     </div>
   );
 }

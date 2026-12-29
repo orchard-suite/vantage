@@ -2924,25 +2924,36 @@ export interface IndexTarget {
   they are, unless its turn is at work or waits on them; any other
   conversation untouched for three days is settled, and a new message or
   bringing it back by hand keeps it. A conversation opened on an item
-  carries a mark wherever it is named (the list, the dock's header and
-  menu, search): its job, which is the step's own name or Building, and
-  the item's key; one that only asks about the item carries the key. Beside
-  the mark it says how the step stands (needs your answer, paused and what
-  the item still needs, needs your approval, finished and when), and the
-  chat's last line says the same with the one act that goes on. The dock's
-  menu folds what was settled today under the recent ones, the Settled
-  shelf goes by day, and the item's activity holds its person's own line
-  back to the conversation while it is kept.
+  shows its kind as an emoji on its row (a builder, a shaping chat, or a
+  Sprout chat) and whose move it is as a sign and a word. Its job, which
+  is the step's own name or Building, the item's key, what a paused step
+  still needs, and why a settled one was put away stand on the row's hover
+  card, which a finger held on the row opens on a phone; the dock's header
+  and the chat's last line say them too, the last with the one act that
+  goes on. The item's activity holds its person's own line back to the
+  conversation while it is kept.
   Pinned, snoozed, working, and claim-holding conversations are left
   alone. Each settle the hub makes says why (quiet, its work done, or its
   day ended), so
   the list says once, in one line under the conversations, how many quiet
   ones it put away, with Undo to bring them all back and a close, and each
-  settled row it put away says why. The list shows whole titles under the
-  day the person last wrote, with a dot on what is new; a row dragged to
-  another place holds it until its person writes in it again. The chief of
-  staff's conversation for today stands above them with a briefcase in
-  front, there to open before its first message. An organization may keep
+  settled row it put away says why on its card. The page's list and the
+  dock's menu draw one line a conversation, under the space it was opened
+  on; the ones of no space come last. In each space what needs the person
+  is first (approve, answer, failed, or back from a snooze), the longest
+  wait on top, then what is paused, what is done and ready to settle, and
+  the quiet, newest first. What works by itself or waits on someone else
+  is last and dimmed, and two or more of those fold into one line. A space
+  shows six rows, then the rest under one press; its header folds it, says
+  how many need the person even then, and settles everything done in it in
+  one press, with Undo. Spaces stand where the person drags them, and the
+  folds and the order follow them to every device (`sprout.spaces`). Rows
+  hold their place while the pointer is on the list. A pinned conversation
+  keeps its place above the spaces; the snoozed and the settled fold at the
+  foot, each row led by its space's tile. The page's list drags from 240 to
+  520 pixels wide and leaves the chat 480. The chief of staff's
+  conversation for today stands above them all, there to open before its
+  first message. An organization may keep
   conversations as records instead (VAN-5029): a floor on how long each is
   kept whatever its person deletes, holds that stop the clean-up, and
   compliance readers it names, who search and read kept conversations at
