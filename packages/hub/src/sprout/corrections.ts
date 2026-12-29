@@ -27,7 +27,7 @@ import { SPROUT_AGENT } from './principal.ts';
 import { quotesToPlainText } from './quotes.ts';
 import { append } from './store.ts';
 
-/** How often a copy looks for messages to read. */
+/** How often a pass looks for messages to read. */
 const EVERY_MS = 10 * 60_000;
 /** How far back a pass looks, so a day with no pass loses no message. */
 const BACK_DAYS = 7;
