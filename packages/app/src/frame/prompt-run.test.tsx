@@ -35,7 +35,7 @@ test('a page sends no prompt by itself: a link to one, the press that opens it, 
   // A refusal says why and keeps the words, and the next pick tries again.
   fireEvent.click(harbor);
   await settle();
-  expect(screen.getByRole('alert').textContent).toBe('Sprout did not start: every seat is busy. Nothing was sent. Pick a space to try again.');
+  expect(screen.getByText('Sprout did not start: every seat is busy. Nothing was sent. Pick a space to try again.')).toBeDefined();
   up = true;
   act(() => {
     fireEvent.click(harbor);

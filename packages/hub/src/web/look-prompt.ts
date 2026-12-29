@@ -15,12 +15,12 @@ export const PROMPT_LOOK_CSS = `${PROMPT_CSS}
 .sprun .leaf{display:grid}
 .sprun .top button{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer}
 .sprun .top button:hover{background:var(--hover);color:var(--ink)}
-.sprun .top,.sprun .say,.sprun .why,.sprun .pin,.sprun .bad{flex:none}
+.sprun .top,.sprun .say,.sprun .why,.sprun .pin,.sprun>[aria-live]{flex:none}
 .sprun .say{margin:8px 16px 0;border-radius:var(--r-m);background:var(--sunken);border:1px solid var(--line);padding:10px 12px;max-height:190px;overflow:auto}
 .sprun .say b{display:block;font:590 var(--fs-m)/1.35 var(--font);color:var(--ink);margin-bottom:3px}
 .sprun .say p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 var(--fs-m)/1.55 var(--font);color:var(--ink2)}
 .sprun .why{margin:10px 16px 12px;font-size:var(--fs-s);line-height:1.5;color:var(--muted)}
-.sprun .bad{margin:0 16px 12px;color:var(--bad-ink);font-size:var(--fs-m);line-height:1.45}
+.sprun .f-error{display:block;margin:0 16px 12px;font-size:var(--fs-m);line-height:1.45}
 .sprun .pin{border-top:1px solid var(--line);padding:9px 16px}
 .sprun .pin input{font-size:var(--fs-l)}
 .sprun .res:focus-visible{box-shadow:none}

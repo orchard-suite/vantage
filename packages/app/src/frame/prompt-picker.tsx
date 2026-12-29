@@ -112,7 +112,7 @@ export function PromptPicker({ prompt, frame, space, onClose, onStarted }: { rea
     undefined,
     all.count ? 'Sprout can use every space you can open' : 'You are in no space yet. Sprout still answers you here.',
   );
-  const controls = { role: 'combobox', 'aria-expanded': true, 'aria-controls': 'prompt-spaces', 'aria-activedescendant': `prompt-space-${at}` } as const;
+  const controls = { role: 'combobox', 'aria-expanded': true, 'aria-controls': 'prompt-spaces', 'aria-activedescendant': `prompt-space-${at}`, ...(bad ? { 'aria-describedby': 'prompt-space-bad' } : {}) } as const;
   return (
     <dialog ref={dialog} className="pal sprun" aria-label="Open in Sprout" onClose={onClose} onKeyDown={keys} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
       <div className="top">
@@ -127,11 +127,9 @@ export function PromptPicker({ prompt, frame, space, onClose, onStarted }: { rea
         <p>{prompt.words}</p>
       </div>
       <p className="why">Pick a space to send it. Sprout starts a new chat there and runs as you, so it can only reach what you can reach.</p>
-      {bad ? (
-        <p className="bad" role="alert">
-          {bad}
-        </p>
-      ) : null}
+      <div id="prompt-space-bad" aria-live="assertive">
+        {bad ? <p className="f-error">{bad}</p> : null}
+      </div>
       {searches ? (
         <div className="pin">
           <Icon name="search" size={16} />
