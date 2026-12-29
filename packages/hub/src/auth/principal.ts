@@ -132,7 +132,7 @@ export function runOf(p: Pick<Principal, 'run' | 'session' | 'agent' | 'userId'>
 }
 
 /** What the runtime names the run of a person's conversation on the shared host with, before the conversation's own id. */
-const HOSTED_RUN = 'conversation:';
+export const HOSTED_RUN = 'conversation:';
 /** The conversation on the shared host a run is, by its name; none for any other run. */
 export const hostedConversation = (run: string | undefined): string | undefined => (run?.startsWith(HOSTED_RUN) ? run.slice(HOSTED_RUN.length) || undefined : undefined);
 

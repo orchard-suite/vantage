@@ -19,10 +19,10 @@ Vantage saves each box when you leave it.
 
 Vantage knows which items you worked on, and for how long.
 
-![Suggested hours, with the button Confirm all marked](pictures/time-suggested.webp)
-
 1. Change any number that is wrong.
 2. Press **Confirm** on a line, or **Confirm all**.
+
+![Suggested hours, with the button Confirm all marked](pictures/time-suggested.webp)
 
 A suggestion counts for nothing until you confirm it.
 
@@ -34,11 +34,11 @@ Press **Submit week**. The week goes to your organization's time system. The lin
 
 ## Add a line that is not there
 
-![The row that adds time: a day, what it was, hours, and a note](pictures/time-add.webp)
-
 1. Pick the day.
 2. Pick **An item** and type its key, such as `BCN-37`. For time that is not on an item, pick a kind, such as meetings, administration, or leave.
 3. Type the hours, a note if you want one, and press **Add**.
+
+![The row that adds time: a day, what it was, hours, and a note](pictures/time-add.webp)
 
 ## Copy an earlier week
 

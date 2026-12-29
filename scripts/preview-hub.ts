@@ -37,7 +37,8 @@ import { seedStops } from './preview-seed-stops.ts';
 import { seedPictures } from './preview-seed-pictures.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
-import { seedChats } from './preview-seed-chats.ts';
+import { seedStepChats } from './preview-seed-chats.ts';
+import { seedChats } from './preview-seed-guide-chats.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { seedYourSprout } from './preview-seed-your-sprout.ts';
 import { seedWakes } from './preview-seed-wakes.ts';
@@ -431,6 +432,8 @@ async function seed(t: TestApp): Promise<Stage> {
   const sprout = await agentFor(t, ada.id, 'sprout', 'the runtime');
   const stage: Stage = { t, admin: ada.principal, call: (m, path, b) => call(t, sprout('run-stage'), m, path, b), decks: beacon.slug };
   await seedStage(stage);
+  // Last: the items it files take numbers, and the guide's pictures name items by theirs.
+  await seedStepChats(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   return stage;
 }
 

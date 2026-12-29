@@ -113,7 +113,7 @@ The full page has a list of your conversations on the left.
 
 ![The list of conversations](pictures/sprout-list.webp)
 
-A dot shows that something happened since you last looked. **Needs your answer** means that Sprout is waiting for you.
+A dot shows that something happened since you last looked.
 
 Point at a conversation to get three buttons.
 
@@ -124,6 +124,23 @@ Point at a conversation to get three buttons.
 3. Put it away, because you are done with it.
 
 Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back.
+
+## Conversations about an item {#about-an-item}
+
+Some conversations start on an [item](view:items). In your list they have a small tag, such as **Shaping**, and the key of the item. The line under the name tells you what to do.
+
+![Conversations about items, each with its tag and what it waits for](pictures/sprout-about.webp)
+
+| It says | What it means |
+|---|---|
+| **Needs your answer** | Sprout asked you something. Press **Answer** |
+| **Paused**, with a reason | Something is missing, such as a size. Press **Continue**, and Sprout goes on |
+| **Needs your approval** | Sprout has done its part. Approve it on the item |
+| **Finished** | The item has moved on. The conversation puts itself away |
+
+You can still write in one that is finished. It comes back to the list. Press **Un-settle** if you want it to stay there.
+
+A day later it is no longer in the list. What you decided is on the item. The activity of the item has a line that opens the conversation, and only you can see that line.
 
 ## Rename or delete a conversation
 

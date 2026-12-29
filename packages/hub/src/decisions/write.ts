@@ -57,6 +57,7 @@ import { queueStalePass } from '../jobs/stale-queue.ts';
 import { closeReplaced } from '../conflicts/replaced.ts';
 import { recordFields } from './citations.ts';
 import { codeTaken } from '../tracking/codes.ts';
+import { conversationOfRun, tellProposer } from '../sprout/answer-back.ts';
 import { recordRuled } from '../tracking/record-waits.ts';
 import { wakePass } from '../tracking/wake.ts';
 import {
@@ -161,7 +162,8 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   const row = (await placedById(tx, p.orgId, rowId))!;
   await resolvePending(tx, p.orgId, refOf(row), rowId);
   const snapshot = (await present({ ...ctx, db: tx }, p, [row], undefined, true))[0]!;
-  await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface, agent: p.agent?.label ?? null });
+  const conversation = p.conversation ?? (p.agent && p.run ? (await conversationOfRun(tx, p.orgId, p.run))?.id : undefined);
+  await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface, agent: p.agent?.label ?? null, conversation });
   await noteMade(tx, p, { verb: what === 'decision.create' ? 'created' : 'saved', address: snapshot.ref, title: snapshot.title, link: recordLink(ctx, snapshot.workspace, snapshot.ref) });
   await audit(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), what, surface: p.surface, target: `decision:${rowId}`, details: { ref: refOf(row), message, ...details } });
   // An acceptance and the edition it changes land together (VAN-3018).
@@ -417,7 +419,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
   await settleHeld(ctx, p, held, status === 'accepted', `${refOf(row)} (${fields.title}) was ${status === 'accepted' ? 'accepted' : status}`);
   // Work that waited on a proposed record hears the ruling that took it out of proposed (VAN-3156).
-  for (const r of [row, replaces, link?.old]) if (r?.status === 'proposed') await recordRuled(ctx, p.orgId, r.id, r === row ? v.message : undefined);
+  for (const r of [row, replaces, link?.old]) if (r?.status === 'proposed') (await tellProposer(ctx, p, r.id, r === row ? v.message : undefined)), await recordRuled(ctx, p.orgId, r.id, r === row ? v.message : undefined);
   await queueDetectors(ctx, p.orgId);
   await wakeSteps(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
@@ -535,7 +537,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   });
   if (closed.length) await wakePass(ctx, p.orgId);
   if (shaken.length) await applyMarks(ctx, p, shaken, touches, grounds, `${refOf(old)} is superseded`);
-  if (old.status === 'proposed') await recordRuled(ctx, p.orgId, old.id);
+  if (old.status === 'proposed') (await tellProposer(ctx, p, old.id)), await recordRuled(ctx, p.orgId, old.id);
   await queueDetectors(ctx, p.orgId);
   await wakeSteps(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);

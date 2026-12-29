@@ -52,6 +52,8 @@ Under **Color by**, choose what the color tells you.
 
 Point at a color's name to read what it means.
 
+The bar at the bottom of a tile is all its open work. Green is the part that somebody builds now. Blue is the part that is in a plan but has not started. The rest has no color.
+
 ## Look at part of it
 
 | To see | Do this |

@@ -21,11 +21,11 @@ For all of these, lower is better.
 
 Scroll down to **Friction points**.
 
-![The table of friction points](pictures/friction-points.webp)
-
 1. Look at **A day, last 7 days**. The largest number costs you the most.
 2. Look at **Trend**. It says if it gets better or worse.
 3. Decide on one to fix.
+
+![The table of friction points](pictures/friction-points.webp)
 
 "Missing" means that nothing was counted. It does not mean zero.
 

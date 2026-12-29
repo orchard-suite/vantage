@@ -9,7 +9,8 @@
  * settling or snoozing the one on screen moves on to the next.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
+import { dayOf } from '../../../../hub/src/day.ts';
 import { SPROUT_PAGE, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { searchConversations } from '../state/api.ts';
 import { Button } from '../ui/button.tsx';
@@ -22,7 +23,7 @@ import { DraftBlock, useDraftKeys } from './draft-block.tsx';
 import { dayDrop, dropChanges, insertAt, planDrop, type DropSection } from './drag.ts';
 import { DeleteDialog, ListMenu, type MenuTarget } from './list-menu.tsx';
 import { ChiefNotStarted, ListRow, type RowAct } from './list-row.tsx';
-import { adjacentAfterRemoval, deriveShelves, groupByDay, partitionList, SETTLED_INITIAL_COUNT, SETTLED_PAGE_COUNT, type DayGroup, type ListSection } from './sections.ts';
+import { adjacentAfterRemoval, deriveShelves, groupByDay, partitionList, settledByDay, SETTLED_INITIAL_COUNT, SETTLED_PAGE_COUNT, type DayGroup, type ListSection } from './sections.ts';
 import { searchList } from './search.ts';
 import { selection, useSelection } from './selection.ts';
 import { CustomSnoozeDialog } from './snooze-menu.tsx';
@@ -334,9 +335,14 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
               {list.settled.length > 0 ? (
                 <>
                   <SectionHeader label="Settled" count={list.settled.length} open={settledOpen} onToggle={() => setSettledOpen((o) => !o)} />
-                  <ul className={cn(ZONE, 'min-h-4')} aria-label="Settled" {...dropZone({ to: 'settled', rows: shelves.visibleSettled })}>
-                    {rows(placed(shelves.visibleSettled, 'settled'))}
-                  </ul>
+                  <section className={cn(ZONE, 'min-h-4')} aria-label="Settled" {...dropZone({ to: 'settled', rows: shelves.visibleSettled })}>
+                    {settledByDay(shelves.visibleSettled, dayOf(now)).map((group) => (
+                      <Fragment key={group.day}>
+                        {settledOpen ? <SectionHeader label={group.label} /> : null}
+                        <ul className="m-0 flex flex-col p-0" aria-label={`Settled, ${group.label}`}>{rows(placed(group.conversations, 'settled'))}</ul>
+                      </Fragment>
+                    ))}
+                  </section>
                   {shelves.hiddenSettledCount > 0 ? (
                     <Button variant="ghost-muted" size="xs" className="mx-2 mt-1" onClick={() => setSettledLimit((n) => n + SETTLED_PAGE_COUNT)}>
                       Show {Math.min(SETTLED_PAGE_COUNT, shelves.hiddenSettledCount)} more

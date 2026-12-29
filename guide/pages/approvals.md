@@ -2,11 +2,11 @@
 
 An approval is something that waits for your yes. It is in your [Inbox](view:inbox), under **Approve**.
 
-![A card that asks for a yes to a change in the plan of work](pictures/approve-card.webp)
-
 1. Read what will change. If there is a list with boxes, untick what you do not want.
 2. Read **Why it asks**.
 3. Press **Approve**. It happens at once.
+
+![A card that asks for a yes to a change in the plan of work](pictures/approve-card.webp)
 
 If the answer is no, press **Send back with a note** and say why. The one who asked gets your words.
 

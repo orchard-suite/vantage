@@ -2,12 +2,12 @@
 
 Press **Admin**, then **Sprout**. Go through the tabs from left to right.
 
-![How Sprout is doing](pictures/sa-overview.webp)
-
 1. **Settings.** Set how much a person may spend. See below.
 2. **Instructions.** Write what every conversation should know about your organization.
 3. **Tools and skills.** Turn on mail, calendar, or files.
 4. **Agents.** Choose who may use which kind of Sprout.
+
+![How Sprout is doing](pictures/sa-overview.webp)
 
 Then open Sprout yourself and try it, before you tell anyone.
 
@@ -32,10 +32,10 @@ Press **Change** beside a line. You can give one person a lower limit than the o
 
 ## Turn on tools
 
-![The switch that turns on mail for everyone](pictures/sa-tools.webp)
-
 1. Press **Check as me**. Sprout tries the tool with your own account.
 2. If it works, turn on the switch.
+
+![The switch that turns on mail for everyone](pictures/sa-tools.webp)
 
 Everyone has the tool from their next conversation. It always uses the person's own account, so nobody can read somebody else's mail.
 

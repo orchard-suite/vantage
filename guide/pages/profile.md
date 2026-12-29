@@ -24,8 +24,7 @@ You can do this right in the menu. **Auto** follows your computer.
 
 ## Choose the page you start on
 
-1. Under **Where you start**, press a page.
-2. That is all. It is saved at once.
+Under **Where you start**, press a page. It is saved at once.
 
 ![Four pages to start on](pictures/prefs-start.webp)
 

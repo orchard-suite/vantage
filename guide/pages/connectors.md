@@ -54,11 +54,11 @@ Ask Sprout to fix the simple ones: "Fix the drift on this diagram, and show me b
 
 An admin sees every connector in one place. Each square is one of them.
 
-![Every connector, with the one that failed open](pictures/conn-all.webp)
-
 1. Press a red square.
 2. Read the last line under **Recent reads**.
 3. Fix the cause, and press **Read now**.
+
+![Every connector, with the one that failed open](pictures/conn-all.webp)
 
 | It says | What usually helps |
 |---|---|

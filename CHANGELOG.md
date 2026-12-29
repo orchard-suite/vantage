@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.41.0](https://github.com/orchard-suite/vantage/compare/v11.40.6...v11.41.0) (2026-12-29)
+
+### Features
+
+* **vantage:** settle a step's chat when it ends ([c933cd9](https://github.com/orchard-suite/vantage/commit/c933cd9287c141d40da70cd32b0c236e4ef69fb9))
+
+## [11.40.6](https://github.com/orchard-suite/vantage/compare/v11.40.5...v11.40.6) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** count each item once in a tile's bar ([b91c243](https://github.com/orchard-suite/vantage/commit/b91c24358bfb521b39a7272dac791863686fac4e))
+
+## [11.40.5](https://github.com/orchard-suite/vantage/compare/v11.40.4...v11.40.5) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep room for a list's titles ([7f896e4](https://github.com/orchard-suite/vantage/commit/7f896e48bd26d1ca883e6fc8c0c353725d48098e))
+
+## [11.40.4](https://github.com/orchard-suite/vantage/compare/v11.40.3...v11.40.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** send answers back to the sprout chat ([b73d770](https://github.com/orchard-suite/vantage/commit/b73d7705b0b4ae28a81debb4199e2e184f43f45b))
+
+## [11.40.3](https://github.com/orchard-suite/vantage/compare/v11.40.2...v11.40.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** color a type badge by its word ([a644788](https://github.com/orchard-suite/vantage/commit/a6447882069ddacaf82593f07cde45d84f3d03db))
+
 ## [11.40.2](https://github.com/orchard-suite/vantage/compare/v11.40.1...v11.40.2) (2026-12-29)
 
 ### Bug Fixes

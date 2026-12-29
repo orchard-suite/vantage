@@ -19,30 +19,30 @@ The first row of each group frees the most work. Press a row to open its card.
 
 ## Approve or turn down
 
-![A card that asks for approval, with its buttons](pictures/inbox-approve.webp)
-
 1. Read the top box. It lists exactly what will change. Clear a tick to leave that change out.
 2. Read **Why it asks**.
 3. Press **Approve**, or press **Send back with a note** and say what is wrong.
+
+![A card that asks for approval, with its buttons](pictures/inbox-approve.webp)
 
 Under each button are a few words that say what happens to the work.
 
 ## Answer a question
 
-![A question with three answers to pick from](pictures/inbox-answer.webp)
-
 1. Read **What led here** and **Why now**.
 2. Press an answer. **Recommended** marks the one the asker would pick, and the green line says why.
 3. If none fits, write your own in the box and press **Send**. You can add a picture.
+
+![A question with three answers to pick from](pictures/inbox-answer.webp)
 
 Your answer goes to the one who asked, and stays with the work.
 
 ## Do a step that only you can do
 
-![A step for you, with I did it, I cannot, and Not needed](pictures/inbox-do.webp)
-
 1. Do what the box says.
 2. Press **I did it**.
+
+![A step for you, with I did it, I cannot, and Not needed](pictures/inbox-do.webp)
 
 If you cannot do it, write why and press **I cannot**. If it no longer matters, press **Not needed**.
 

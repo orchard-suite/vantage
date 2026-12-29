@@ -69,13 +69,13 @@ A slide can hold a chart, a list of work, or a diagram that is always current. A
 
 A style is a set of colors, fonts, and layouts. Every deck that follows it changes when the style does.
 
-![A style: its colors on the left, and each kind of slide on the right](pictures/style-colors.webp)
-
 1. Open the style from the [Library](view:library).
 2. Change a color. The number beside it says how easy it is to read. Red means people will struggle to read it.
 3. Look at the samples on the right. They redraw as you change things.
 4. Press **Save draft**. No deck has changed yet.
 5. Read **Decks that follow this style**. It lists the slides that would no longer fit.
 6. Press **Publish edition**. Every deck that follows the style changes now.
+
+![A style: its colors on the left, and each kind of slide on the right](pictures/style-colors.webp)
 
 People can pick a style only after its first edition is published. The owner of an area can make one the default for new decks. Only people who can edit the space that keeps a style can change it.

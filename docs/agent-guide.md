@@ -4726,7 +4726,10 @@ its proof:
   The page has one way in: while the reader has a conversation on the
   item, its Sprout button says Continue in Sprout and opens it, in any
   state, and a press of the step's button through the API answers that
-  conversation and makes none.
+  conversation and makes none, one the person settled while the step went
+  on included: it comes back to their list. When it asked something on the item and
+  has not heard the answer, the press sends it the answer first, and the
+  card says so: You chose "Hold them". Sprout has not picked it up yet.
 - The first step, where a type opens on work not yet taken on
   (`triage`), only talks (VAN-5084): whether the work is taken
   on or dropped is the person's own press, on the item's page. Its
@@ -6396,7 +6399,11 @@ note you may change has Edit or retract under it.
   Stopped, with your newest note beside it, so say in a note what failed
   before you let go. The answer comes back to you (VAN-3146): your run
   hears it while it holds the item; once you let go, the answer wakes
-  the session that asked. When that session is gone, the answer of the
+  the session that asked. A Sprout conversation that asked, from a
+  step's button or in a chat, needs no claim: the answer is its next
+  message, whatever else the item waits on, and with several questions
+  open it comes once the last is answered, with every answer in it. So
+  does the ruling on a record it proposed, with the ruling's note. When that session is gone, the answer of the
   item's owner to a step, or to a question a run that had claimed the
   item asked, starts a new session on it, the way their Start would,
   and it begins with the answer. Where nothing can start one, or

@@ -2,10 +2,10 @@
 
 When work cannot go on without you, the item says **Needs your answer**. The same question is in your [Inbox](view:inbox).
 
-![A question on an item, with three answers to pick from](pictures/question-card.webp)
-
 1. Read the question and the line under it, which says why it came up.
 2. Press an answer. That one press sends it, and the work goes on.
+
+![A question on an item, with three answers to pick from](pictures/question-card.webp)
 
 One answer may say **Recommended**. It is what the one who asked would do.
 
@@ -23,10 +23,10 @@ If you still do not understand it, press **Explain**. The question is then writt
 
 Sometimes the work needs your hands, your phone, or your sign-in. The item then says **Needs your step**.
 
-![A step for a person, with the buttons that end it](pictures/question-step.webp)
-
 1. Do what the card says.
 2. Come back and press **I did it**.
+
+![A step for a person, with the buttons that end it](pictures/question-step.webp)
 
 If you cannot, write why in the box and press **I cannot**. If it does not have to be done, press **Not needed**. The work goes on either way.
 
@@ -41,6 +41,12 @@ Vantage can check many steps by itself. The card then has no **I did it**. Do th
 Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note.
 
 Never type a secret into an ordinary answer or a comment.
+
+## See what happens after you answer {#after}
+
+If Sprout asked, your answer goes to the conversation that asked, and Sprout goes on by itself. If it asked several things, it goes on after the last one.
+
+The item shows what you chose, and what Sprout is doing with it. If it says that Sprout has not picked it up yet, press **Continue in Sprout**. That sends your answer and opens the conversation.
 
 ## Change your answer
 

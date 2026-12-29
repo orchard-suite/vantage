@@ -8,7 +8,7 @@ You need a token only for a script or a program that you write. To let a coding 
 4. Pick when it ends.
 5. Press **Make the token**.
 
-![Making a token](pictures/token-make.webp)
+   ![Making a token](pictures/token-make.webp)
 
 6. Copy it now and put it in a safe place. Vantage shows it only once.
 

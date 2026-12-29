@@ -57,11 +57,11 @@ To tick a whole run of items, tick the first, hold Shift, and tick the last.
 
 ## Change one thing on many items
 
-![The Set menu, with the states it can set](pictures/work-set.webp)
-
 1. Tick the items and press **Set**.
 2. Choose what to change: **State**, **Type**, **Priority**, **Size**, **Tag**, **Assign to**, **Hand to agents**, **Set aside**, or **Lineup**.
 3. Choose the new value.
+
+![The Set menu, with the states it can set](pictures/work-set.webp)
 
 Vantage changes the items it can and tells you which it could not, and why. For example, it does not close an item whose proof is missing.
 

@@ -6,6 +6,7 @@ import { mine } from '../tracking/mine.ts';
 import { ASK, RECORD, grant, seeded } from './test-kit.ts';
 import { createDecision } from './write.ts';
 import { ruleDecision } from './rule.ts';
+import { createConversation } from '../sprout/store.ts';
 import type { Decision } from './types.ts';
 
 async function hub() {
@@ -59,6 +60,27 @@ describe('proposed records in the Inbox', () => {
 
     expect(((await rule(two.ref, { accept: true })).body['decision'] as Decision).status).toBe('accepted');
     expect(await waitingRefs(s, s.bob.principal)).toEqual([]);
+  });
+
+  test('a record proposed from a Sprout chat, on the shared host or on a machine, tells that chat how it was ruled, with the reason', async () => {
+    const s = await hub();
+    const { db } = s.t.ctx;
+    const me = s.me.principal;
+    const chat = async (host: string) => (await createConversation(db, me, 'm', host)).id;
+    const [shared, machine] = [await chat('shared'), await chat('box-1')];
+    await db.query("insert into sprout_hosted (conversation_id, session) values ($1, 'ses_1') on conflict (conversation_id) do update set session = 'ses_1'", [machine]);
+    await db.query(`insert into runs (org_id, id, user_id, started_at, last_at, seat) values ($1, 'run-1', $2, now(), now(), '{"session":"ses_1"}')`, [me.orgId, me.userId]);
+    const laptop = await createAgent(db, { orgId: me.orgId, userId: me.userId, name: 'runner', client: 'runner', host: 'box-1' });
+    const proposes = (as: Partial<Principal>) => createDecision(s.t.ctx, { ...me, surface: 'mcp', agent: { id: laptop.id, label: 'runner on box-1' }, ...as }, 'SHOP', { ...RECORD, deciders: ['Bob Example'], status: 'proposed' });
+    const one = await proposes({ conversation: shared });
+    const two = await proposes({ run: 'run-1' });
+    const heard = async (id: string) => (await db.query<{ text: string }>('select text from sprout_queue where conversation_id = $1', [id])).map((r) => r.text);
+    await ruleDecision(s.t.ctx, s.bob.principal, one.ref, { decline: 'The old rule still holds.' });
+    expect(await heard(shared)).toEqual([`Vantage: ${one.ref} (${one.title}), which you proposed, was ruled: it is declined now. The ruling's note: The old rule still holds.\nGo on where you stopped.`]);
+    expect(await heard(machine)).toEqual([]);
+    await ruleDecision(s.t.ctx, s.bob.principal, two.ref, { accept: true });
+    expect(await heard(machine)).toHaveLength(1);
+    expect(await heard(shared)).toHaveLength(1);
   });
 
   test('a choice of its ask rules it: the deciding one accepts and keeps the question and answer as said, another declines with it as the reason; an agent may not propose without an ask, or ask in words that stop its person', async () => {

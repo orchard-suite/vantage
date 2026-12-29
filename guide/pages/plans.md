@@ -36,11 +36,11 @@ To take an item out, press the cross at the end of its row. The item stays. It g
 
 ## Check it, then start it
 
-![A plan that has not started, with Refresh and Start anyway marked](pictures/plan-draft.webp)
-
 1. Press **Refresh**. An agent reads every item and looks for work that is already done, work that is really one item, and work in the wrong order.
 2. It lists the changes it would make. Tick the ones you agree with and press **Apply**.
 3. Press **Start**. Until you have refreshed the plan, this button says **Start anyway**.
+
+![A plan that has not started, with Refresh and Start anyway marked](pictures/plan-draft.webp)
 
 Each item starts by itself as soon as nothing is in its way. You do not have to start them one at a time.
 
@@ -129,21 +129,21 @@ The order only decides which ready item starts first when there are more items t
 
 ## Stop a plan
 
-![Stop asks first, and says what will happen](pictures/plan-stop.webp)
-
 1. Press **Stop**. It says how many agents will stop.
 2. Press **Stop it**. Work they saved is kept, and the plan goes back to **Ready to start**.
+
+![Stop asks first, and says what will happen](pictures/plan-stop.webp)
 
 ## Review a sprint that ended
 
 When a plan is finished, it asks you to look at what shipped.
 
-![The review of a sprint, with a screen that does not match its drawing](pictures/plan-review.webp)
-
 1. Start with **Does not match**. It shows screens that differ from the drawing they were made from, side by side. Press **Ask for the fix** to make an item for one.
 2. Go through the pictures of what changed. Press a picture, or drag over a part of it, to comment.
 3. Read **How the sprint went** at the end: what was in it at the start, what was added, what shipped, and where the time went.
 4. Press **Finish review**. Each comment becomes an item in your next plan that has not started.
+
+![The review of a sprint, with a screen that does not match its drawing](pictures/plan-review.webp)
 
 **Skip it** closes the review with no comments. The next sprint does not wait for either.
 

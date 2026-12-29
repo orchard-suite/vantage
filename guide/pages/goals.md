@@ -100,12 +100,12 @@ In the heat map, each row is a team and each column is a month. Green is ahead, 
 
 When a review is near, a task comes to your [Inbox](view:inbox). It opens a page with every field your review system asks for.
 
-![A year-end review, with each goal's fields filled in](pictures/goal-pack.webp)
-
 1. Look for a goal with an old number, and update it first.
 2. Read each comment. Vantage writes a draft from your notes and numbers. Press **Change** to put it in your own words.
 3. Press **Copy** beside a field and paste it into the review system. Vantage does not send anything there.
 4. When every field is across, press **Mark it sent**. The page keeps what you sent, word for word.
+
+![A year-end review, with each goal's fields filled in](pictures/goal-pack.webp)
 
 Only you and your manager can read this page.
 

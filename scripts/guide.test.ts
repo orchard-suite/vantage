@@ -29,6 +29,8 @@ const pages = (): { id: string; text: string; media: string[] }[] =>
   });
 /** How many lines the numbered list right under a picture has: the key to the numbers drawn on it. */
 const keyUnder = (text: string, picture: string): number => {
+  // A picture inside a step belongs to that step, and the steps after it go on.
+  if (new RegExp(`^ {3,}!\\[[^\\]]*\\]\\(${picture}\\)`, 'm').test(text)) return 0;
   const after = text.slice(text.indexOf(`](${picture})`)).split('\n').slice(1);
   const from = after.findIndex((l) => l.trim());
   const till = after.findIndex((l, i) => i >= from && !/^\s*(\d+\. .*)?$/.test(l) && !/^\s{3,}\S/.test(l));
@@ -80,11 +82,10 @@ describe("Vantage's own guide", () => {
     expect([...pictures].filter((p) => !shown.has(p))).toEqual([]);
   });
 
-  test('a picture with numbers on it and no list under it that says what each number is', () => {
-    const marked = picturesIn(join(ROOT, 'guide/walks')).filter((p) => p.marks?.length);
-    expect(marked.length).toBeGreaterThan(0);
+  test('a picture whose numbers no list under it explains, or a list numbered like a picture that has none', () => {
     const all = pages();
-    const off = marked.flatMap((p) => all.filter((x) => x.media.includes(`pictures/${p.name}.webp`)).map((x) => ({ at: `${x.id}: ${p.name}`, marks: p.marks!.length, key: keyUnder(x.text, `pictures/${p.name}.webp`) })));
+    const off = picturesIn(join(ROOT, 'guide/walks')).flatMap((p) => all.filter((x) => x.media.includes(`pictures/${p.name}.webp`)).map((x) => ({ at: `${x.id}: ${p.name}`, marks: p.marks.length, key: keyUnder(x.text, `pictures/${p.name}.webp`) })));
+    expect(off.length).toBeGreaterThan(0);
     expect(off.filter((o) => o.marks !== o.key)).toEqual([]);
   });
 

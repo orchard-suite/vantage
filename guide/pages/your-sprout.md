@@ -29,12 +29,12 @@ Press **About me**.
 
 Press **How to talk to me**. You see two answers that say the same thing.
 
-![Two answers to choose from](pictures/tune-talk.webp)
-
 1. Read both and press the one you would rather get.
 2. Do this for all six pairs.
 3. Press **Save**.
 4. Press **Your Sprout** on the left, then **Try it**, and ask something real.
+
+![Two answers to choose from](pictures/tune-talk.webp)
 
 ---
 
@@ -59,11 +59,11 @@ The box under the switches shows a sample. It changes as you press. If a line sa
 
 When Sprout writes a mail for you, it should sound like you. Press **My writing voice**.
 
-![What Sprout noticed about how somebody writes](pictures/tune-voice.webp)
-
 1. Press **Study my writing**. Sprout reads mail and chats you have sent. This works only if your mail is connected.
 2. Each thing it noticed becomes a suggestion, with the number of times it saw you do it.
 3. Press **Accept** if it is right. Press **No, keep mine** if it is not. **Tell Sprout why not** helps it guess better next time.
+
+![What Sprout noticed about how somebody writes](pictures/tune-voice.webp)
 
 Vantage keeps what it learned about your style. It does not keep your messages.
 

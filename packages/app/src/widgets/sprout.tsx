@@ -11,7 +11,7 @@ import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import type { ChiefLine, ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { todayOf } from '../chat/list/sections.ts';
-import { CHIEF } from '../chat/list/list-row.tsx';
+import { CHIEF } from '../chat/list/mark.ts';
 import { useConversationList } from '../chat/list/use-list.ts';
 import { ChiefHead, NewsLines, OpenPill } from '../frame/chief-news.tsx';
 import { dock } from '../frame/dock-store.ts';

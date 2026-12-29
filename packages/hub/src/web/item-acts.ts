@@ -128,6 +128,19 @@ export interface OneCard {
 /** What the fold reads: the item's page, less the answer itself. */
 export type ItemFacts = Omit<ItemModel, 'card'>;
 
+/** Where the shaping stands with Sprout, in a sentence or two: what it does, or what the reader does next. */
+function shapes(open: NonNullable<ItemFacts['sprout']>['open']): string {
+  const then = 'Once the design is written, you approve it to build.';
+  if (!open) return 'Sprout drafts the design with you. Then you approve it to build.';
+  const a = open.answered;
+  const got = a?.pick ? `You chose "${a.pick}". ` : a ? 'Its question is answered. ' : '';
+  if (a && !a.heard) return `${got}Sprout has not picked it up yet: press Continue in Sprout.`;
+  if (open.state === 'working') return `${got}Sprout is working on it now. ${then}`;
+  if (open.state === 'waiting') return 'Sprout waits on your reply in the chat.';
+  if (open.state === 'failed') return 'Sprout stopped on an error. Continue in Sprout to go on.';
+  return `Sprout has stopped, and the chat waits for you. ${then}`;
+}
+
 /** The reader's own Start run of the item with Sprout, while it is the item's run. */
 const startRun = (m: ItemFacts): NonNullable<NonNullable<ItemFacts['sprout']>['open']> | undefined => (m.sprout?.open?.works === 'start' ? m.sprout.open : undefined);
 
@@ -385,7 +398,7 @@ export function oneCard(m: ItemFacts): OneCard {
     if (sh) {
       const approve = moves.find((o) => o.to === sh.to);
       const filed = m.asker ? `Filed by ${you(m.asker)}, ${m.filed}. ` : '';
-      if (!sh.ready) return { at: 'shaping', pill: [m.state.text, 'plain'], say: 'It needs a design before it can be built.', say2: `${filed}It still needs ${sh.missing}.${m.sprout ? ' Sprout drafts the design with you. Then you approve it to build.' : ''}`, bar: [sprout('primary'), mv(approve, m.sprout ? 'plain' : 'primary', 'Approve to build')], ends: byClass };
+      if (!sh.ready) return { at: 'shaping', pill: [m.state.text, 'plain'], say: 'It needs a design before it can be built.', say2: `${filed}It still needs ${sh.missing}.${m.sprout ? ` ${shapes(m.sprout.open)}` : ''}`, bar: [sprout('primary'), mv(approve, m.sprout ? 'plain' : 'primary', 'Approve to build')], ends: byClass };
       const lines = m.criteria?.rows.length ?? 0;
       const size = `${sh.by ? `Written by ${sh.by}. ` : ''}${lines ? `It has ${plural(lines, 'Done when line')}.` : ''}`.trim();
       if (approve) return { at: 'approve', pill: ['Needs your approval', 'ask'], say: 'The design is written. Approve it to build?', ...(size ? { say2: size } : {}), bar: [mv(approve, 'primary', 'Approve to build'), m.sendBack ? { kind: 'send-back', label: 'Send back' } : mv(backMv, 'plain'), sprout('ghost')], ends: byClass };

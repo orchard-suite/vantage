@@ -18,7 +18,7 @@ import { ownerKey, ownerLabels } from './owner.ts';
 import type { ItemState } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
 import { HUB_QUEUE, type Mover } from './mover.ts';
-import type { OnWorks } from '../sprout/on-item.ts';
+import type { Heard, OnWorks } from '../sprout/on-item.ts';
 import type { ConversationState } from '../sprout/contract.ts';
 
 /** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
@@ -93,6 +93,8 @@ export interface Talking {
   readonly since: string;
   /** When its last turn ended, once one has. */
   readonly ended?: string;
+  /** The newest answer to what it asked here, and whether it has heard it. */
+  readonly answered?: Heard;
 }
 
 /** An item's next turn, with the parts the card shows beside it. */
@@ -117,7 +119,7 @@ async function talkingOf(item: ItemState, r: TurnReads): Promise<{ talking?: Tal
   const on = await r.talking(item);
   if (!on.length) return {};
   const who = await r.people(on.map((c) => c.userId));
-  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since, ...(c.ended ? { ended: c.ended } : {}) })) };
+  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since, ...(c.ended ? { ended: c.ended } : {}), ...(c.answered ? { answered: c.answered } : {}) })) };
 }
 
 /** The conversations that work the item, in one line: each person, how, and since when. */

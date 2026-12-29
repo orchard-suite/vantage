@@ -51,6 +51,7 @@ import type { Found } from './access.ts';
 import type { EventData, ItemState, Question } from './state.ts';
 import { append, HUB, stateById } from './store.ts';
 import { rework, tellReworked } from './worked.ts';
+import { answeredIn, chatThatAsked, sendAnswer, turnAnswered, type AnsweredData } from '../sprout/answer-back.ts';
 
 /** A connector that ran this lately is not run again because a card opened: opening a card twice runs it once. */
 export const RUN_FRESH_MS = 60_000;
@@ -215,7 +216,10 @@ async function keepLook(tx: Db, orgId: string, before: ItemState, q: Checked, lo
   const looked = await append(tx, { orgId, itemId: before.id, before, data: seen, actor: HUB, key: undefined, answer: `${before.key}: looked at a step`, named });
   if (!look.pass) return looked;
   const via: StepVia = by === BY_HUB ? 'hub' : by === BY_CATALOG ? 'catalog' : 'connector';
-  const data: EventData = { type: 'answered', asked: q.id, answer: STEP_FOUND, text: q.check.found, via, when };
+  // Found as it was asked, the ask's own answer said so; found later, the conversation that asked hears it.
+  const chat = when === 'asked' ? undefined : await chatThatAsked(tx, looked, q);
+  const data: AnsweredData = { type: 'answered', asked: q.id, answer: STEP_FOUND, text: q.check.found, via, when, ...(chat ? answeredIn(chat) : {}) };
+  if (chat) await sendAnswer(tx, looked, q, chat, data);
   const after = await append(tx, { orgId, itemId: looked.id, before: looked, data, actor: HUB, key: undefined, answer: `${looked.key}: found a step done`, named });
   told.push({ before: looked, after, data, actor: HUB });
   return after;
@@ -375,5 +379,6 @@ export async function lookAtSteps(ctx: AppContext, f: Pick<Found, 'item' | 'kind
     return done;
   });
   await tellReworked(ctx, told);
+  await turnAnswered(ctx, told);
   return { found, queued };
 }

@@ -1,8 +1,8 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * One conversation in the list: a dot when something in it is new, its
- * whole title with a search's words marked, how it stands when that needs
- * words, and, on hover, pin, snooze or wake, and settle. A conversation for
+ * whole title with a search's words marked, the job and the item it was
+ * opened for, how it stands when that needs words, and, on hover, pin, snooze or wake, and settle. A conversation for
  * a day, where Sprout is the chief of staff, has a briefcase in front. A
  * double click renames it in place. A conversation that woke from a snooze says so
  * until the person looks. The row drags to another place or section.
@@ -14,13 +14,13 @@ import { cn } from '../ui/cn.ts';
 import { BriefcaseIcon, ClockIcon, CloseIcon, InboxIcon, PinIcon, SquarePenIcon, UndoIcon } from '../ui/icons.tsx';
 import { Menu, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
-import { ConversationHoverCard, HighlightedText, HoverCardTrigger, SearchMatchExcerpt, StatusDot } from './row-parts.tsx';
+import { ConversationHoverCard, HighlightedText, HoverCardTrigger, Mark, MARK_LINE, SearchMatchExcerpt, StatusDot } from './row-parts.tsx';
 import { longDay, type ListSection } from './sections.ts';
 import { resolveSnoozePresets, SnoozeMenuItems } from './snooze-menu.tsx';
 import { isIndefiniteSnooze, isWokeUnseen, snoozeWakeLabel, wokeAt } from './snooze.ts';
 import { findSearchTokenRanges } from './search.ts';
 import { resolveStatusPill, type StatusKind } from './status.ts';
-import { SETTLED_WHY_LABEL } from './put-away.tsx';
+import { CHIEF, pausedWords, rowTitle, settledWords } from './mark.ts';
 
 /** What a row asks of the list. */
 export type RowAct =
@@ -111,21 +111,8 @@ function RenameField({ title, onDone }: { readonly title: string; readonly onDon
   );
 }
 
-/** A chief of staff's title as the hub gives it: the row says the day under it, so the title is what is left. A renamed one keeps its name. */
-const CHIEF_TITLE = /^Chief of staff, .+$/s;
-export const CHIEF = 'Chief of staff';
-/** The item's key in front of a conversation opened on it. The hover card and a search still say it. */
-const ITEM_KEY = /^[A-Z][A-Z0-9]*-\d+: (?=\S)/;
-
-/** What a row calls its conversation: a search shows the whole title, since it may have found the key. */
-export function rowTitle(c: Pick<ConversationSummary, 'title' | 'day'>, searching: boolean): string {
-  if (!c.title) return 'New conversation';
-  if (searching) return c.title;
-  return c.day ? c.title.replace(CHIEF_TITLE, CHIEF) : c.title.replace(ITEM_KEY, '');
-}
-
 /** The states a row says in words; a new answer is only a dot. */
-const SAID: ReadonlySet<StatusKind> = new Set(['waiting', 'working', 'failed']);
+const SAID: ReadonlySet<StatusKind> = new Set(['waiting', 'approval', 'working', 'failed']);
 
 /** The row's place at its front: a dot when something is new, or the chief of staff's briefcase. */
 function Gutter({ className, silent, children }: { readonly className?: string; readonly silent?: boolean; readonly children?: React.ReactNode }) {
@@ -143,7 +130,8 @@ export const ListRow = memo(function ListRow(props: RowProps) {
   const settled = section === 'settled';
   const said = pill && SAID.has(pill.kind) ? <span className={pill.colorClass}>{pill.label}</span> : null;
   const day = c.day && !chief ? longDay(c.day, dayOf(now)) : null;
-  const why = settled && c.settledWhy && !c.day ? SETTLED_WHY_LABEL[c.settledWhy] : null;
+  const why = settled && !c.day ? settledWords(c, now) : null;
+  const paused = pausedWords(c.mark);
   return (
     <li className={cn('relative mx-1 list-none rounded-m [--row:var(--hover)]', open && '[--row:var(--raise)]')} data-conversation={c.id} data-section={section}>
       <HoverCardTrigger
@@ -188,9 +176,11 @@ export const ListRow = memo(function ListRow(props: RowProps) {
               <HighlightedText text={title} ranges={findSearchTokenRanges(title, query)} />
             </span>
           )}
-          {!chief && (said || day || why) ? (
-            <span className="mt-px flex gap-2 text-muted text-xs leading-4">
+          {!chief && (c.mark || said || day || why) ? (
+            <span className={MARK_LINE}>
+              {c.mark ? <Mark mark={c.mark} query={query} /> : null}
               {said}
+              {paused && !said ? <span>{paused}</span> : null}
               {day ? <span>{day}</span> : null}
               {why ? <span>{why}</span> : null}
             </span>

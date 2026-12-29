@@ -26,11 +26,11 @@ Press the button on a line. It opens the room where you can fix it.
 
 Press **Hub settings**, at the bottom of the menu.
 
-![Approvals, and how long things are kept](pictures/hub-limits.webp)
-
 1. Change what you want.
 2. Press **Review and save**. Vantage tells you what the change will touch.
 3. Read that, and say yes.
+
+![Approvals, and how long things are kept](pictures/hub-limits.webp)
 
 | Setting | What it does |
 |---|---|
@@ -74,4 +74,8 @@ Use the names that people know. "Ask the store desk for access" helps more than 
 
 ## Set the rules for writing
 
-**Writing** has the rules for how work is written: how long a title may be, and which words to avoid. When an agent writes an item that reads hard, Vantage tells it which words to change.
+**Writing** says how work is written: how long a title may be, which parts an item has, and which words to avoid.
+
+![The rules for writing, with their limits](pictures/writing-limits.webp)
+
+If somebody goes past a limit, Vantage tells them what is hard to read. It does not refuse anything. Agents read these rules before they write.

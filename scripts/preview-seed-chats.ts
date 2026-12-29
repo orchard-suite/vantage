@@ -1,61 +1,65 @@
 /**
- * Two conversations the guide shows: one where Sprout made a page and
- * offers to send word of it, and one where it asks its person to choose.
+ * The preview hub's chats opened on items (VAN-5087), one at each stop: one
+ * that asked Ada something, one that stopped partway, one whose design
+ * waits on her yes, two whose items moved on, one that builds, and one
+ * that only asks. Each says its job and its item wherever it is named.
  */
-import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
+import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import { append, createConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
-import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
+import { tidyConversations } from '../packages/hub/src/sprout/tidy.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 
-const DECK = 'beacon/how-a-price-change-reaches-a-shelf';
-const LINK = `/w/${DECK}`;
+type Call = (method: string, path: string, body?: unknown) => Promise<unknown>;
 
-const start = (turn: string, text: string): EventBody[] => [{ kind: 'sent', id: `msg_${turn}`, text }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn, model: 'claude-sonnet' }];
+const DONE_WHEN = '## Done when\n\n- [ ] The build stops while a setting is missing.\n- [ ] The release waits until the setting is there.\n';
 
-const tool = (turn: string, call: string, name: string, input: unknown, output: string): EventBody[] => [
-  { kind: 'tool.started', turn, call, name, input },
-  { kind: 'tool.ended', call, output, error: false },
+interface Seeded {
+  readonly title: string;
+  readonly works?: 'step' | 'start';
+  readonly body?: string;
+  readonly size?: string;
+  readonly says: string;
+  readonly state: 'done' | 'waiting' | 'working';
+  /** Its item leaves the step, this many hours ago. */
+  readonly left?: number;
+  readonly minutes: number;
+}
+
+const CHATS: readonly Seeded[] = [
+  { title: 'A breaking release gets its settings before it deploys', works: 'step', body: DONE_WHEN, size: 'S', says: 'The design is on the item, with a size and two Done when lines. Approve it on the page when it looks right to you.', state: 'done', minutes: 4 },
+  { title: 'The nightly report says which stores it skipped', works: 'step', says: 'Should a store that is closed for the day count as skipped?', state: 'waiting', minutes: 9 },
+  { title: 'A planned resize applies on the first try', works: 'step', body: DONE_WHEN, says: 'I read how a resize runs today, and wrote what done means on the item.', state: 'done', minutes: 16 },
+  { title: 'Every cloud setup is seen and run from one place', works: 'start', body: DONE_WHEN, size: 'M', says: 'I am reading how each setup is run today.', state: 'working', minutes: 31 },
+  { title: 'New tills join their group without a hand', says: 'It adds each new till to its group the first time the till signs in.', state: 'done', minutes: 48 },
+  { title: 'The price page shows when a price last moved', works: 'step', body: DONE_WHEN, size: 'S', says: 'The design is on the item. Approve it when it looks right to you.', state: 'done', left: 0, minutes: 62 },
+  { title: 'A refund shows on the same day it is made', works: 'step', body: DONE_WHEN, size: 'S', says: 'The design is on the item. Approve it when it looks right to you.', state: 'done', left: 20, minutes: 75 },
 ];
 
-const end = (turn: string, ms: number): EventBody => ({ kind: 'turn.ended', turn, outcome: 'done', model: 'claude-sonnet', tokens: { input: 2600, output: 210, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.05, ms });
-
-const MADE = ['I made two slides for the store managers:', '', '1. A price changes once, in the Shop API.', '2. Every shelf label shows it within a minute.', '', 'The second slide says who to call when a label stays wrong.'].join('\n');
-
-export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
+export async function seedStepChats(t: TestApp, call: Call, owner: Owner, space: string): Promise<void> {
   const { ctx } = t;
-  const chat = async (title: string): Promise<string> => {
-    const c = await createConversation(ctx.db, owner, '', SHARED_HOST);
-    await ctx.db.query('update sprout_conversation_rows set title = $2 where id = $1', [c.id, title]);
-    return c.id;
-  };
-
-  const made = await chat('Slides for the store managers');
-  await append(ctx.db, made, [
-    ...start('trn_slides_1', 'Make two slides that show store managers how a price change reaches a shelf.'),
-    ...tool('trn_slides_1', 'slides-1', 'mcp__vantage__vantage_find', { query: 'price change shelf label', in: 'beacon' }, `[Beacon handbook](${ctx.config.PUBLIC_URL ?? ''}/w/beacon/beacon-handbook)\n  4: Beacon shows a reader what waits on them.`),
-    ...tool('trn_slides_1', 'slides-2', 'mcp__vantage__vantage_read', { addresses: ['beacon/beacon-handbook'] }, 'A price changes in the Shop API.'),
-    { kind: 'tool.started', turn: 'trn_slides_1', call: 'slides-3', name: 'mcp__vantage__vantage_write', input: { address: DECK } },
-    { kind: 'tool.ended', call: 'slides-3', output: 'saved', error: false, made: [{ verb: 'created', address: DECK, title: 'How a price change reaches a shelf', link: LINK }] },
-    { kind: 'text', turn: 'trn_slides_1', block: 1, delta: MADE },
-    end('trn_slides_1', 48_000),
-    { kind: 'state', state: 'done' },
-  ]);
-  await keepTurnThings(ctx, { userId: owner.userId, conversationId: made, turn: 'trn_slides_1' });
-  await append(ctx.db, made, [
-    ...start('trn_slides_2', 'Tell Sam they are ready.'),
-    { kind: 'text', turn: 'trn_slides_2', block: 1, delta: 'Here is the mail. It goes out when you press Send.' },
-    { kind: 'act.held', act: 'act_slides', turn: 'trn_slides_2', tool: 'mcp__mail__send', body: { title: 'Send an email', to: ['Sam Sample'], lines: ['Subject: Slides for the store managers', 'Hi Sam, the two slides on price changes are ready. They show the change in the Shop API and on the shelf. Want anything different before Friday?'] } },
-    end('trn_slides_2', 6_000),
-    { kind: 'state', state: 'waiting' },
-  ]);
-
-  const choice = await chat('A plan for the label bugs');
-  await append(ctx.db, choice, [
-    ...start('trn_labels_1', 'Find every open bug about shelf labels and put them in one plan.'),
-    ...tool('trn_labels_1', 'labels-1', 'mcp__vantage__vantage_find', { query: 'shelf label', state: 'open' }, 'BCN-9\nBCN-31\nBCN-34'),
-    { kind: 'text', turn: 'trn_labels_1', block: 1, delta: 'I found three open bugs about shelf labels. One of them is already in Sprint 3.' },
-    { kind: 'ask', ask: 'ask_labels', turn: 'trn_labels_1', body: { kind: 'question', questions: [{ question: 'One of the three is already in Sprint 3. What should I do with it?', header: 'The bug in Sprint 3', multiSelect: false, options: [{ label: 'Leave it in Sprint 3', description: 'The new plan gets the other two. Nothing that runs now changes.' }, { label: 'Move it to the new plan', description: 'All three are in one place. Sprint 3 gets smaller.' }] }] } },
-    { kind: 'state', state: 'waiting' },
-  ]);
+  await call('POST', `/workspaces/${space}/documents`, { name: 'Beacon build kind', yaml: 'title: Beacon build\nkind: { prefix: BCB, name: Beacon build, base: agentic-work }\nviews: []\n' });
+  for (const [n, s] of CHATS.entries()) {
+    const { key } = (await call('PUT', '/items', { kind: 'BCB', title: s.title, owner: 'me', ...(s.body ? { body: s.body } : {}), ...(s.size ? { labels: { size: s.size } } : {}) })) as { key: string };
+    const [item] = await ctx.db.query<{ id: string }>('select id from item_rows where key = $1', [key]);
+    const c = await createConversation(ctx.db, owner, '', SHARED_HOST, undefined, undefined, { id: item!.id, ...(s.works ? { works: s.works } : {}) });
+    const turn = `trn_step_${n}`;
+    const ended: EventBody[] = s.state === 'working' ? [] : [{ kind: 'turn.ended', turn, outcome: 'done', model: 'claude-sonnet', tokens: { input: 900, output: 60, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, ms: 1800 }, { kind: 'state', state: s.state }];
+    await append(ctx.db, c.id, [
+      { kind: 'about', about: { href: `/w/${space}/work/${key}`, title: `${key}: ${s.title}`, text: `# ${key}: ${s.title}\n\nWhat the item says.`, ...(s.works ? { works: true as const } : {}) } },
+      { kind: 'titled', title: `${key}: ${s.title}` },
+      { kind: 'state', state: 'working' },
+      { kind: 'turn.started', turn, model: 'claude-sonnet' },
+      { kind: 'text', turn, block: 0, delta: s.says },
+      ...ended,
+    ]);
+    if (s.left !== undefined) await call('POST', `/items/${key}/move`, { to: 'ready' });
+    await ctx.db.query("update sprout_conversation_rows set created_at = created_at - make_interval(mins => $2 + 25), updated_at = updated_at - make_interval(mins => $2), visited_at = case when $3 then now() end where id = $1", [c.id, s.minutes, s.works !== undefined]);
+    await tidyConversations(ctx);
+    if (s.left) {
+      await ctx.db.query('update sprout_conversation_rows set settled_at = settled_at - make_interval(hours => $2), created_at = created_at - make_interval(hours => $2), updated_at = updated_at - make_interval(hours => $2) where id = $1', [c.id, s.left]);
+      await ctx.db.query("update item_events set at = at - make_interval(hours => $2) where item_id = $1 and type = 'moved'", [item!.id, s.left]);
+      await ctx.db.query('update item_rows set state_since = state_since - make_interval(hours => $2) where id = $1', [item!.id, s.left]);
+    }
+  }
 }

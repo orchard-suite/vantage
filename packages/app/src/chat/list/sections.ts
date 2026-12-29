@@ -111,6 +111,17 @@ export function groupByDay<T extends ConversationSummary>(active: readonly T[], 
   });
 }
 
+/** The settled under the day each was put away, in the order they stand, for the shelf. */
+export function settledByDay<T extends ConversationSummary>(settled: readonly T[], today: string): readonly { readonly day: string; readonly label: string; readonly conversations: readonly T[] }[] {
+  const byDay = new Map<string, T[]>();
+  for (const c of settled) {
+    const at = dayOf(c.settledAt ?? c.updatedAt);
+    const day = at > today ? today : at;
+    byDay.set(day, [...(byDay.get(day) ?? []), c]);
+  }
+  return [...byDay].map(([day, conversations]) => ({ day, label: dayLabel(day, today), conversations }));
+}
+
 export interface ShelvesInput<T> {
   readonly snoozed: readonly T[];
   readonly settled: readonly T[];

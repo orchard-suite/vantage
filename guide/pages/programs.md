@@ -19,10 +19,10 @@ You do not set the health. It is read from the work itself.
 
 The large card is the one act that helps the program most today.
 
-![The first card, which says one milestone is at risk](pictures/program-first.webp)
-
 1. Read the sentence. It says what is wrong.
 2. Press its button to go to the work it is about.
+
+![The first card, which says one milestone is at risk](pictures/program-first.webp)
 
 When you have dealt with it, the next most useful act takes its place.
 
@@ -78,12 +78,12 @@ A status is a dated note for people who follow the program but do not work in it
 
 Vantage fills in the facts: what finished, what started, what slipped, what is at risk, and what was decided since the last status. You write what they mean.
 
-![The next status, with its facts filled in](pictures/program-status.webp)
-
 1. Ask Sprout: "Draft the status for this program."
 2. Read the draft at `/status/` and the program's name. The facts are already checked. Look at the words.
 3. Tell Sprout what to change.
 4. When it is right, say "Publish it." Only a person can publish.
+
+![The next status, with its facts filled in](pictures/program-status.webp)
 
 The people who watch the status are told once, when you publish. To be told, ask Sprout to add you to its readers.
 

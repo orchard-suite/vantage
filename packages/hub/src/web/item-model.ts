@@ -166,7 +166,7 @@ export interface ItemModel {
   /** Its work type is a task: one act, started and done. */
   readonly task?: true;
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
-  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start'; /** When its last turn ended. */ readonly ended?: string } };
+  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start'; /** When its last turn ended. */ readonly ended?: string; /** The newest answer to what it asked: the reader's pick, and whether it heard. */ readonly answered?: { readonly pick?: string; readonly heard: boolean } } };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
   readonly sendBack?: string;
   /** The road it is on: its work type's states that lead to done, in order, with none marked now when it stands aside of them (parked); absent when the type has one state. */
@@ -337,10 +337,10 @@ function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string
 const TALK_STANDS: Readonly<Record<ConversationState, string>> = { working: 'Sprout is at work now.', waiting: 'Sprout waits on your reply.', done: 'Sprout answered: your turn.', failed: 'Its last turn failed.' };
 
 /** The reader's own conversation on the item now (VAN-5085): the one on its step, else the one working it. One button opens it, whatever opened it. */
-function openOf(c: Card, reader: string | undefined): { open?: { id: string; state: ConversationState; works: 'step' | 'start'; ended?: string } } {
+function openOf(c: Card, reader: string | undefined): Pick<NonNullable<ItemModel['sprout']>, 'open'> {
   const mine = c.talking?.filter((x) => x.userId === reader) ?? [];
   const t = mine.find((x) => x.works === 'step') ?? mine[0];
-  return t ? { open: { id: t.id, state: t.state, works: t.works, ...(t.ended ? { ended: t.ended } : {}) } } : {};
+  return t ? { open: { id: t.id, state: t.state, works: t.works, ...(t.ended ? { ended: t.ended } : {}), ...(t.answered ? { answered: { heard: t.answered.heard, ...(t.answered.pick && t.answered.by === reader ? { pick: t.answered.pick } : {}) } } : {}) } } : {};
 }
 
 /** The button that continues the reader's conversation on an item with no step of Sprout's. */
