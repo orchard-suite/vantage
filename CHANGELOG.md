@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.73.2](https://github.com/orchard-suite/vantage/compare/v11.73.1...v11.73.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** press where a moving thing rests ([a5f2428](https://github.com/orchard-suite/vantage/commit/a5f2428fb8cdd2b7d82ef4dff8b576e16ad98423))
+* **vantage:** keep badge news off guide tasks ([d5da7fa](https://github.com/orchard-suite/vantage/commit/d5da7fac8aaabfe6075fbd7d9cc9d78185841306))
+
 ## [11.73.1](https://github.com/orchard-suite/vantage/compare/v11.73.0...v11.73.1) (2026-12-29)
 
 ### Bug Fixes
