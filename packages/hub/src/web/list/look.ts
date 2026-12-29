@@ -27,7 +27,7 @@ export const LIST_CSS = `
 .bd-over{box-shadow:inset 0 0 0 1px var(--bad-line)}
 .ls{min-width:0}
 .ls-at{container:ls/inline-size;min-width:0}
-.ls-list{display:grid;grid-template-columns:[pick] auto [mark] auto [key] max-content [type] auto [title] minmax(0,1fr) [flag] auto var(--ls-props,);border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:clip}
+.ls-list{display:grid;grid-template-columns:[pick] auto [mark] auto [key] max-content [type] auto [title] minmax(min(100%,280px),1fr) [flag] fit-content(276px) var(--ls-props,);border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:clip}
 .ls-group,.ls-rows{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
 .ls-group+.ls-group{border-top:1px solid var(--line)}
 .ls-gh{grid-column:1/-1;position:sticky;top:var(--topbar);z-index:2;display:flex;flex-direction:column;gap:3px;padding:10px 14px 9px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s)}
@@ -88,7 +88,7 @@ export const LIST_CSS = `
 .ls-ty.story{background:var(--accent-soft);color:var(--accent-ink)}
 .ls-ty.feature{background:color-mix(in srgb,var(--path-lime) 16%,transparent);color:var(--path-lime)}
 .ls-ty.bug{background:var(--bad-bg);color:var(--bad-ink)}
-.ls-fl{display:inline-block;max-width:min(260px,100%);height:20px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-xs);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-fl{display:inline-block;max-width:100%;height:20px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-xs);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ls-fl.epic{background:color-mix(in srgb,var(--path-violet) 16%,transparent);color:var(--path-violet)}
 .ls-fl.planned{background:var(--warn-bg);color:var(--warn-ink)}
 .ls-fl.busy{background:var(--accent-soft);color:var(--accent-ink)}
@@ -135,6 +135,8 @@ export const LIST_CSS = `
 .ls-list.has-end .ls-kp{display:none}
 .ls-list.has-end .ls-props:not(:has(.ls-p:not(:empty),.ls-fl)){display:none}
 .ls-list.has-end .ls-end{padding-left:12px}
+/* What a blocked row comes after sits under its title: beside it, the longest one would take the title's room in every row. */
+.ls-list.has-end .ls-row:has(.ls-after) .ls-end{grid-column:title/-1;grid-row:3;justify-content:flex-start;margin-top:6px;padding-left:0}
 }
 @container ls (max-width:640px){
 .ls-list.has-end{grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr) [end] auto}
@@ -151,8 +153,8 @@ export const LIST_CSS = `
 .ls-list.has-end :is(.ls-pick,.ls-mark,.ls-title,.ls-end){grid-row:2}
 .ls-list.has-end .ls-props{grid-row:3;grid-column:title/-1}
 .ls-list.has-end .ls-frees{display:none}
-.ls-list.has-end .ls-row:has(.ls-next>a.btn) .ls-end{grid-column:title/-1;grid-row:3;justify-content:flex-start;margin-top:6px;padding-left:0}
-.ls-list.has-end .ls-row:has(.ls-next>a.btn) .ls-props{grid-row:4}
+.ls-list.has-end .ls-row:has(.ls-next>:is(a.btn,.ls-after)) .ls-end{grid-column:title/-1;grid-row:3;justify-content:flex-start;margin-top:6px;padding-left:0}
+.ls-list.has-end .ls-row:has(.ls-next>:is(a.btn,.ls-after)) .ls-props{grid-row:4}
 .ls-fold{min-height:44px}
 .ls-start{min-height:44px;padding:0 14px}
 }
