@@ -3985,7 +3985,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   own, colored by state, days since a part shipped, the share that waits,
   friction (the snags of the last 30 days the worker keeps per item each
   day), or when its plan is likely done. A press on a tile opens a card
-  that says what it holds and offers acts; nothing moves on a press. An
+  that says what it holds and offers acts; nothing moves on a press.
+  Pointing at a tile draws the whole line of what its work waits on and
+  what it frees, item by item, and fades every other tile; a tile says how
+  many others it holds up. An
   epic may span programs (VAN-3211): each program draws a tile for its own
   part of it, and only work in no epic anywhere reads as in no epic.
   Every piece of work stands in one of five groups on every page: it

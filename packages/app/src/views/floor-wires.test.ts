@@ -1,13 +1,6 @@
-/** The wires on the day of runs follow one line of waits, never work beside it. */
+/** The wires on the day of runs reach their bars. */
 import { expect, test } from 'bun:test';
-import { waitsThrough, wire, type Wait } from './floor-wires.tsx';
-
-test('a line shows all it waits on and all it frees, not what else those wait on or free, and a loop ends', () => {
-  const waits: readonly Wait[] = [['SW-1', 'SW-2'], ['SW-2', 'SW-3'], ['SW-3', 'SW-4'], ['SW-1', 'SW-5'], ['SW-6', 'SW-4']];
-  expect(waitsThrough(waits, ['SW-3']).map(([a, b]) => `${a} ${b}`).sort()).toEqual(['SW-1 SW-2', 'SW-2 SW-3', 'SW-3 SW-4']);
-  expect(waitsThrough(waits, ['SW-1'])).toHaveLength(4);
-  expect(waitsThrough([['SW-1', 'SW-2'], ['SW-2', 'SW-1']], ['SW-1'])).toHaveLength(2);
-});
+import { wire } from './floor-wires.tsx';
 
 test('a wire reaches a bar above it, and one that starts with no room to its left', () => {
   const a = { left: 0, right: 100, top: 100, bottom: 112 };

@@ -5,6 +5,8 @@
 | Part | |
 |---|---|
 | **Tiles** | One for each epic, inside its program. Press one to see what is in it. |
+| **Lines** | Point at a tile. Red lines come from what it waits on. Blue lines go to what it frees. On a phone, press the tile. |
+| **Holds up** | How many other tiles wait on this one. |
 | **Color by** | What the color means: State, Sitting, Blocked, Friction, or Done by. |
 | **Sitting** | How long since anything in it shipped. |
 | **Blocked** | How much of it waits on other work. |
