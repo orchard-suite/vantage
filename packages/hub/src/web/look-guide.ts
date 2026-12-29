@@ -81,7 +81,7 @@ export const GUIDE_CSS = `
 .g-words ol>li::before{content:counter(s);position:absolute;left:0;top:-1px;width:26px;height:26px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center;font-size:13px;font-weight:var(--w-strong)}
 .g-words ol>li>p{margin:0}
 .g-words ol>li>p+p{margin-top:8px}
-.g-words .g-pic+ol>li::before{background:${PEN.ink};color:#fff}
+.g-words .g-pic+ol>li::before{background:${PEN.ink};color:${PEN.on}}
 .g-half{display:flex;gap:12px;align-items:flex-start;border:1px solid color-mix(in srgb,var(--path-violet) 55%,transparent);border-left:5px solid var(--path-violet);border-radius:var(--r-l);background:color-mix(in srgb,var(--path-violet) 16%,var(--panel));color:var(--ink);padding:16px 18px;margin:36px 0 10px;font-size:15.5px}
 .g-half svg{flex:none;margin-top:3px;color:var(--path-violet)}
 .g-half p{margin:0}
