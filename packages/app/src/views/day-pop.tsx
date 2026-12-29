@@ -21,7 +21,7 @@ import { initials } from '../lib/people.ts';
 import { photoOf } from './day-photos.ts';
 import { activityOf, isTalk } from './day-plot.ts';
 import { pulseMark } from './day-pulse.tsx';
-import { ItemRow, KIND, MADE, People, SHOW, TalkActs, TalkState, calWord, clockOf, lengthOf, minutesWord, plural, spanOf, talkName } from './day-bits.tsx';
+import { ItemRow, KIND, MADE, People, SHOW, TalkActs, TalkState, calWord, clockOf, lengthOf, madeCount, minutesWord, plural, spanOf, talkName } from './day-bits.tsx';
 
 /** The gap between a mark and its card, and the least room the card keeps from the box's edge, in pixels. */
 const GAP = 10;
@@ -270,7 +270,20 @@ function Plain({ a, now, clock, span }: { readonly a: Activity; readonly now: st
         <Head k="made" icon={made.icon} word={made.word} at={clock(a.at)} />
         <h3 className="rb-pt">{a.title}</h3>
         {a.by ? <p className="rb-pm">By {a.by}</p> : null}
-        {a.href ? <div className="rb-pa"><a className="btn primary" href={a.href} {...(outside(a.href) ? out : {})}>Read it</a></div> : null}
+        {a.pages ? (
+          <ul className="dd-list">
+            {a.pages.map((g) => (
+              <li key={g.href} className="dd-row dk-made">
+                <span className="dd-rt">{g.times > 1 ? `${g.times}×` : ''}</span>
+                <Icon name={made.icon} size={14} />
+                <span className="dd-rl">
+                  <a href={g.href}>{g.title}</a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {a.href && !a.pages ? <div className="rb-pa"><a className="btn primary" href={a.href} {...(outside(a.href) ? out : {})}>Read it</a></div> : null}
       </>
     );
   }
@@ -285,6 +298,13 @@ function Plain({ a, now, clock, span }: { readonly a: Activity; readonly now: st
       {a.href ? <div className="rb-pa"><a className="btn" href={a.href}>Open the agent's work</a></div> : null}
     </>
   );
+}
+
+/** How many things a card lists, in words. */
+function manyWord(items: readonly Activity[]): string {
+  const { kind, made } = items[0]!;
+  if (kind === 'made') return `${madeCount(items)} ${MADE[made ?? 'delivery'].many}`;
+  return `${items.length} ${kind === 'mail-in' ? 'mails came in' : KIND[kind].many}`;
 }
 
 /** What a card says: one thing in full, or a column of mail as rows. */
@@ -312,7 +332,7 @@ function Body({ p, m, now, read, all }: { readonly p: Picked; readonly m: DayMod
     const k = p.items[0]!.kind;
     return (
       <>
-        <Head k={k} icon={KIND[k].icon} word={`${p.items.length} ${k === 'mail-in' ? 'mails came in' : KIND[k].many}, ${clock(p.items[0]!.at)} to ${clock(p.items.at(-1)!.at)}`} />
+        <Head k={k} icon={KIND[k].icon} word={`${manyWord(p.items)}, ${clock(p.items[0]!.at)} to ${clock(p.items.at(-1)!.at)}`} />
         <ul className="dd-list">
           {p.items.map((a) => (
             <ItemRow key={a.id} a={a} clock={clockOf(m.zone)} />
@@ -349,7 +369,7 @@ export function Pop({ box, p, m, now, read, all, close, tick }: { readonly box: 
     setAt({ left, top: up ? above : below, up, ax: Math.max(14, Math.min(w - 26, cx - left - 6)) });
   }, [box, p, tick]);
   const a = p.items[0]!;
-  const label = pulseMark(p.id) ? 'Agents at work' : p.items.length > 1 ? `${p.items.length} ${KIND[a.kind].many}` : talkName(a);
+  const label = pulseMark(p.id) ? 'Agents at work' : p.items.length > 1 ? manyWord(p.items) : talkName(a);
   return (
     <div ref={ref} className={`rb-pop dk-${a.kind}${at?.up ? ' up' : ''}`} role="dialog" aria-label={label} style={{ left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden', '--ax': `${at?.ax ?? 40}px` } as CSSProperties}>
       <button type="button" className="td-x rb-px" aria-label="Close" onClick={close}>

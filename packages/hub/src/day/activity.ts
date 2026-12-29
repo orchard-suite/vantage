@@ -112,6 +112,9 @@ export interface Activity {
   /** What was made for the person, and who made it. */
   readonly made?: MadeKind;
   readonly by?: string;
+  /** A stretch of the journal's writing: how many times it was written, and each day's page when it wrote more than one. */
+  readonly times?: number;
+  readonly pages?: readonly { readonly title: string; readonly href: string; readonly times: number }[];
 }
 
 /** The instants a day runs between, in the estate's calendar, and the day it is. */

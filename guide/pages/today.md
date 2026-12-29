@@ -28,6 +28,8 @@ Press a meeting to open it.
 
 Under that, your day is drawn from left to right. The blue line is the time now. Work on the left of it has happened. Meetings on the right are still to come.
 
+Hours with nothing in them fold up, so the hours you used get the room. Press a folded part to open it. Press **Fold** to close it again.
+
 ![A part of the day, drawn by the hour](pictures/today-day.webp)
 
 Each row is one kind of thing:
@@ -40,7 +42,7 @@ Each row is one kind of thing:
 | Made for you | Pages and reports your agents wrote |
 | Agents | When your agents worked |
 
-Point at a mark to see what it is. Press it to read it. Press **Key** to see what each shape and color means.
+A number on a mark says how many things it holds, such as 10 journal entries in one hour. Point at a mark to see what it is. Press it to read it. Press **Key** to see what each shape and color means.
 
 ## Answer what waits, without leaving the page
 
