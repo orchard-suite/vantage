@@ -25,7 +25,7 @@ export const GAPS = {
   video: 'A video',
   audio: 'A sound recording',
   message: 'A message or a campaign',
-  booking: 'A booking or an order',
+  booking: 'A booking or a purchase',
   other: 'Something else',
 } as const;
 export type Gap = keyof typeof GAPS;
