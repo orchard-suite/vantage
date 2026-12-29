@@ -1,6 +1,7 @@
 /**
- * Two conversations the guide shows: one where Sprout made a page and
- * offers to send word of it, and one where it asks its person to choose.
+ * Three conversations the guide shows: one another chat sent a message to,
+ * one where Sprout made a page and offers to send word of it, and one where
+ * it asks its person to choose.
  */
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
@@ -30,6 +31,26 @@ export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
     return c.id;
   };
 
+  const choice = await chat('A plan for the label bugs');
+  const prices = await chat('The winter price list');
+  const news = 'The winter prices have a new column for the label size. Your label plan reads that list, so use the new column.';
+  await append(ctx.db, prices, [
+    ...start('trn_prices_1', 'Put the winter price list in place, and tell the label chat when its shape changes.'),
+    { kind: 'tool.started', turn: 'trn_prices_1', call: 'prices-1', name: 'mcp__vantage__vantage_write', input: { address: `chats/${choice}` } },
+    { kind: 'tool.ended', call: 'prices-1', output: 'saved', error: false, made: [{ verb: 'created', address: `chats/${choice}`, title: 'A plan for the label bugs', link: `/sprout/${choice}`, says: news }] },
+    { kind: 'text', turn: 'trn_prices_1', block: 1, delta: 'The winter price list is in place. It has one new column, the label size, and I told the label chat about it.' },
+    end('trn_prices_1', 31_000),
+    { kind: 'state', state: 'done' },
+    { kind: 'sent', id: 'msg_trn_prices_2', text: 'Vantage: a message from another chat.', hub: true, news: [{ what: 'chat', key: choice, title: 'A plan for the label bugs', says: 'Does an old label with no size keep its old price?', step: 1 }] },
+    { kind: 'state', state: 'working' },
+    { kind: 'turn.started', turn: 'trn_prices_2', model: 'claude-sonnet' },
+    { kind: 'tool.started', turn: 'trn_prices_2', call: 'prices-2', name: 'mcp__vantage__vantage_write', input: { address: `chats/${choice}` } },
+    { kind: 'tool.ended', call: 'prices-2', output: 'saved', error: false, made: [{ verb: 'created', address: `chats/${choice}`, title: 'A plan for the label bugs', link: `/sprout/${choice}`, says: 'Yes. An empty size means the price stays as it was.' }] },
+    { kind: 'text', turn: 'trn_prices_2', block: 1, delta: 'Answered: an old label keeps its price.' },
+    end('trn_prices_2', 9_000),
+    { kind: 'state', state: 'done' },
+  ]);
+
   const made = await chat('Slides for the store managers');
   await append(ctx.db, made, [
     ...start('trn_slides_1', 'Make two slides that show store managers how a price change reaches a shelf.'),
@@ -50,7 +71,6 @@ export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
     { kind: 'state', state: 'waiting' },
   ]);
 
-  const choice = await chat('A plan for the label bugs');
   await append(ctx.db, choice, [
     ...start('trn_labels_1', 'Find every open bug about shelf labels and put them in one plan.'),
     ...tool('trn_labels_1', 'labels-1', 'mcp__vantage__vantage_find', { query: 'shelf label', state: 'open' }, 'BCN-9\nBCN-31\nBCN-34'),

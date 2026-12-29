@@ -8,23 +8,31 @@ import type { GoNews } from './go.ts';
 
 /** One thing a wake is about, as the chat shows it to the person: what happened, and to which item. */
 export interface NewsLine {
-  /** An item shipped, its work stopped for good, it asks the person a question, or it needs a step or a move from them. */
-  readonly what: 'shipped' | 'stopped' | 'asks' | 'needs';
+  /** An item shipped, its work stopped for good, it asks the person a question, or it needs a step or a move from them; `chat`: another of the person's chats sent a message (sprout/chat-send.ts). */
+  readonly what: 'shipped' | 'stopped' | 'asks' | 'needs' | 'chat';
+  /** The item, or for a message the chat that sent it, by its id. */
   readonly key: string;
   readonly title: string;
   /** The question on the item, by its id: its card shows under the line. */
   readonly question?: string;
-  /** A few more words: why the work stopped, or what a part is a part of. */
+  /** A few more words: why the work stopped, or what a part is a part of; for a message, what it says. */
   readonly says?: string;
+  /** For a message: which one of its exchange it is, from 1. */
+  readonly step?: number;
 }
 
-const WHATS: ReadonlySet<unknown> = new Set<NewsLine['what']>(['shipped', 'stopped', 'asks', 'needs']);
+/** Whether a message to a chat came from another of its person's chats. */
+export const isChatNews = (news: readonly NewsLine[] | null | undefined): boolean => news?.some((l) => l.what === 'chat') ?? false;
+/** Which message of an exchange between chats the news is; 0 for any other news, and for none. */
+export const chatHop = (news: readonly NewsLine[] | undefined): number => news?.find((l) => l.what === 'chat')?.step ?? 0;
+
+const WHATS: ReadonlySet<unknown> = new Set<NewsLine['what']>(['shipped', 'stopped', 'asks', 'needs', 'chat']);
 /** Whether a value is the lines of a wake, whole. */
 export const isNews = (v: unknown): v is readonly NewsLine[] =>
   Array.isArray(v) && v.every((l: unknown) => {
     if (typeof l !== 'object' || l === null) return false;
     const o = l as Record<string, unknown>;
-    return WHATS.has(o['what']) && typeof o['key'] === 'string' && typeof o['title'] === 'string' && (o['question'] === undefined || typeof o['question'] === 'string') && (o['says'] === undefined || typeof o['says'] === 'string');
+    return WHATS.has(o['what']) && typeof o['key'] === 'string' && typeof o['title'] === 'string' && (o['question'] === undefined || typeof o['question'] === 'string') && (o['says'] === undefined || typeof o['says'] === 'string') && (o['step'] === undefined || typeof o['step'] === 'number');
   });
 
 /** How a hub wake's words open: a turn that opens so was not typed by its person (VAN-3196). */

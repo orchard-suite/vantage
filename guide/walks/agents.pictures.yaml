@@ -48,6 +48,7 @@ pictures:
   - {name: chief-chat, at: /sprout, crop: {x: 644, y: 42, height: 818}, steps: [{press: 'text "Chief of staff"'}]}
   - {name: chief-snooze, at: /sprout, crop: {x: 644, y: 42, height: 818}, box: ['css [data-snooze-ask] >> nth=1'], steps: [{press: 'text "Chief of staff"'}, {press: 'css [data-snooze-ask] >> nth=1'}]}
   - {name: chief-dock, at: /w/beacon/beacon-handbook, crop: {x: 910, y: 0, width: 390, height: 560}, steps: [{press: 'css [data-rail=sprout]'}, {press: 'css button:has-text("Chief of staff")'}]}
+  - {name: chat-message, at: /sprout, crop: {x: 644, y: 42, height: 620}, steps: [{press: 'text "The winter price list"'}]}
   # Let agents work alone
   - {name: alone-where, at: /agents, size: {width: 1100, height: 1700}, of: css main, crop: {height: 480}, steps: [{press: 'css main a:has-text("studio-mac")'}, {press: 'css main a:has-text("Let it work alone")'}]}
   - {name: alone-what, at: /agents, size: {width: 1100, height: 1800}, of: css main, crop: {y: 590, width: 660, height: 800}, steps: [{press: 'css main a:has-text("studio-mac")'}, {press: 'css main a:has-text("Let it work alone")'}]}

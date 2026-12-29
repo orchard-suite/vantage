@@ -36,10 +36,21 @@ export function openInBrowser(office: { readonly context: { readonly requirement
   else window.open(href, '_blank', 'noopener');
 }
 
+/** The same, with no press of the person's behind it: whether the window opened, since a browser may block one. */
+export function openedInBrowser(office: Parameters<typeof openInBrowser>[0], href: string): boolean {
+  if (office.context.requirements?.isSetSupported('OpenBrowserWindowApi', '1.1')) {
+    office.context.ui.openBrowserWindow(href);
+    return true;
+  }
+  const opened = window.open(href, '_blank');
+  if (opened) opened.opener = null;
+  return opened !== null;
+}
+
 export interface OfficeApi {
   onReady(): Promise<{ readonly host: string | null }>;
-  readonly context: { readonly mailbox?: Mailbox; readonly requirements?: Requirements; readonly ui: BrowserWindow & { displayDialogAsync(url: string, options: { readonly height: number; readonly width: number; readonly promptBeforeOpen?: boolean }, done: (r: AsyncResult<OfficeDialog>) => void): void } };
-  readonly EventType: { readonly DialogMessageReceived: string; readonly DialogEventReceived: string };
+  readonly context: { readonly mailbox?: Mailbox; readonly requirements?: Requirements; readonly ui: BrowserWindow & { closeContainer?(): void; displayDialogAsync(url: string, options: { readonly height: number; readonly width: number; readonly promptBeforeOpen?: boolean }, done: (r: AsyncResult<OfficeDialog>) => void): void } };
+  readonly EventType: { readonly DialogMessageReceived: string; readonly DialogEventReceived: string; readonly ItemChanged?: string; readonly SelectedItemsChanged?: string };
 }
 
 /** Office's script, once its page has loaded it; none in a plain browser tab. */

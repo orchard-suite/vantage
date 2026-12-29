@@ -37,13 +37,15 @@ export interface MadeThing {
   readonly title?: string;
   /** The thing's page on the hub. */
   readonly link: string;
+  /** The words of a message sent to another chat (chat-send.ts), whose address is `chats/<id>`. */
+  readonly says?: string;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Whether a value is a whole made thing. */
 export const isMadeThing = (v: unknown): v is MadeThing =>
-  isObject(v) && (v['verb'] === 'created' || v['verb'] === 'saved') && typeof v['address'] === 'string' && typeof v['link'] === 'string' && (v['version'] === undefined || typeof v['version'] === 'string') && (v['title'] === undefined || typeof v['title'] === 'string');
+  isObject(v) && (v['verb'] === 'created' || v['verb'] === 'saved') && typeof v['address'] === 'string' && typeof v['link'] === 'string' && (v['version'] === undefined || typeof v['version'] === 'string') && (v['title'] === undefined || typeof v['title'] === 'string') && (v['says'] === undefined || typeof v['says'] === 'string');
 
 /** Whether a `turn.things` event's body is whole. */
 export function isTurnThings(o: Record<string, unknown>): boolean {

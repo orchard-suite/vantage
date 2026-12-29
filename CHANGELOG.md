@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.54.1](https://github.com/orchard-suite/vantage/compare/v11.54.0...v11.54.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep No space in sight in the picker ([c53319b](https://github.com/orchard-suite/vantage/commit/c53319b966f54dd9702b025bf2008e0fa76ecd4e))
+
+## [11.54.0](https://github.com/orchard-suite/vantage/compare/v11.53.1...v11.54.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a person's chats message each other ([e8c3608](https://github.com/orchard-suite/vantage/commit/e8c3608d7f6222d184b6947e95aad3ba73c330db))
+
+### Bug Fixes
+
+* **vantage:** say a quiet chat in plain words ([4c43e33](https://github.com/orchard-suite/vantage/commit/4c43e33fb7f0ad15bae576a4f396ddd164d88a56))
+
 ## [11.53.1](https://github.com/orchard-suite/vantage/compare/v11.53.0...v11.53.1) (2026-12-29)
 
 ### Bug Fixes

@@ -110,7 +110,7 @@ async function marksOf(ctx: AppContext, p: Principal, conversations: readonly Co
 }
 
 /** The spaces of these conversations, by conversation: only one the reader may open is named. */
-async function spacesOf(ctx: AppContext, p: Principal, conversations: readonly ConversationRow[]): Promise<Map<string, NonNullable<ConversationSummary['space']>>> {
+export async function spacesOf(ctx: AppContext, p: Principal, conversations: readonly ConversationRow[]): Promise<Map<string, NonNullable<ConversationSummary['space']>>> {
   const ids = conversations.filter((c) => c.item_id ?? c.about_key ?? c.space_id ?? c.in_space).map((c) => c.id);
   if (!ids.length) return new Map();
   const [rows, open] = await Promise.all([ctx.db.query<SpaceRow>(SPACES, [ids]), accessibleWorkspaces(ctx.db, p)]);

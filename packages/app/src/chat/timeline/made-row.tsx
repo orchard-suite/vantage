@@ -23,6 +23,7 @@ import { mentionSource } from '../composer/menu-items.ts';
 import { Button } from '../ui/button.tsx';
 import { DiagramIcon, FileIcon, OpenIcon, RecordIcon, UndoIcon } from '../ui/icons.tsx';
 import type { TimelineRowOf } from './rows.ts';
+import { ToldRow } from './update-rows.tsx';
 
 /** How a card opens its thing: the page moves to it and the chat stays beside it. The full-screen chat moves into the dock first. */
 export const OpenThingCtx = createContext<(href: string) => void>((href) => navigate(href));
@@ -63,7 +64,12 @@ async function undoable(address: string): Promise<Undoable | null> {
 
 type Undo = { readonly state: 'ready'; readonly to: string } | { readonly state: 'moved' | 'busy' | 'undone' } | { readonly state: 'refused'; readonly why: string };
 
+/** What a step made, as its card; a message sent to another chat, as its line. */
 export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
+  return row.thing.says === undefined ? <MadeCard row={row} /> : <ToldRow at={row.at} title={row.thing.title ?? 'Another chat'} says={row.thing.says} href={row.href} />;
+}
+
+function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
   const open = use(OpenThingCtx);
   const { thing } = row;
   const at = documentAt(thing.address);
