@@ -20,14 +20,24 @@ Sprout can open only what you can open, and change only what you can change. It 
 
 ## Make it yours
 
+The more Sprout knows about your work, the less you have to explain. Open **Preferences**, then **Your Sprout**, and start with the cards that help you most:
+
+- **About me**: what you do and who you work with, so it skips what you already know.
+- **Mail and people**: who always matters, and what is noise.
+- **My work**: where the work you owe is kept, and who gets your status.
+- **My week**: when you are at home, at the office, or away.
+- **My writing voice**: how mail and chats that go out as you should sound.
+
+Then pick how it talks to you:
+
 1. Open **Preferences**, then **Your Sprout**, then **How to talk to me**.
 2. You see the same answer written two ways. Press the one you would rather get. Do it a few times.
 3. Press **Try it** and ask something real.
 
-It learns whether you want it short or full, and whether to give the answer first. Under **About me** you can say what you do, so it stops explaining what you already know.
+It learns whether you want it short or full, and whether to give the answer first.
 
 New settings start with your next conversation.
 
 ## Try it
 
-Tell Sprout one thing about how you like to be answered. Then ask it something, and see the difference.
+Fill in **About me**. Then start a new conversation, ask "What should I do first?", and see the difference.
