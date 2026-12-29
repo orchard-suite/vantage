@@ -29,7 +29,7 @@ export function photoIds(asked: string | undefined): string[] {
 
 /** Each person's photo as a data URL, or null when they have none or it cannot be read. */
 export async function readPhotos(ctx: AppContext, p: Principal, ids: readonly string[]): Promise<Record<string, string | null>> {
-  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
+  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId, conversationId: p.conversation });
   if (!opened) throw new HttpError(409, 'no tools of yours read the directory');
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
   try {

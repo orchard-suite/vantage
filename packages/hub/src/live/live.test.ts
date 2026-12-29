@@ -204,6 +204,14 @@ describe("a person's live session", () => {
     expect((await t.json(`/api/v1/live/${open.id}`, { headers: bob.headers })).status).toBe(403);
     expect((await t.json('/api/v1/live/live_none', { headers: reader })).status).toBe(404);
 
+    // An admin holds Bob's Sprout back in mail and turned the ledger off there: a session of a chat says so, and a page he works in is his whole.
+    for (const [app, rule] of [['mail', { may: 'read' }], ['ledger', { on: false }]] as const) expect((await t.json(`/api/v1/admin/sprout/apps/${app}`, { method: 'PUT', headers: ada.headers, body: JSON.stringify(rule) })).status).toBe(200);
+    const chat = (await openLive(t.ctx, { ...who(bob), conversationId: (await createConversation(t.ctx.db, who(bob), '', SHARED_HOST)).id })) as { open: LiveOpen };
+    const page = (await openLive(t.ctx, who(bob))) as { open: LiveOpen };
+    const held = async (id: string) => (await t.json(`/api/v1/live/${id}`, { headers: reader })).body as { grants: { template: string }[]; apps?: unknown };
+    expect([(await held(chat.open.id)).grants.map((g) => g.template), (await held(chat.open.id)).apps]).toEqual([['mail'], { mail: 'read', ledger: 'none' }]);
+    expect([(await held(page.open.id)).grants.length, (await held(page.open.id)).apps]).toEqual([2, undefined]);
+
     // A workspace whose owner stopped its jobs gives no tools; the open session keeps the set it opened with.
     await t.json('/api/v1/workspaces/shop-floor/jobs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ stopped: true }) });
     expect(await setFor(t.ctx, bob.principal.orgId, bob.principal.userId)).toEqual([{ template: 'mail', version: 3 }]);

@@ -26,6 +26,7 @@ import { hubDeclared, type HubDeclared } from './hub-tools.ts';
 import { switchesFor } from './switches.ts';
 import { overrides } from '../roles.ts';
 import { homeOf } from '../proving/org.ts';
+import { limitsIn, type AppLimits } from '../sprout/app-rules.ts';
 
 /** One template the hub gives a person in a session. A workspace template names the install that covers them; a personal one is named alone. */
 export interface LiveGrant {
@@ -44,10 +45,11 @@ export const LIVE_KEPT_DAYS = 30;
 /**
  * A person's whole set: their personal templates, then each live template
  * on in a workspace they belong to, once each. A workspace whose owner
- * stopped its jobs gives none.
+ * stopped its jobs gives none, and with `apps`, the limits on their Sprout,
+ * neither does an app an admin turned off there.
  */
-export async function setFor(ctx: Pick<AppContext, 'db'>, orgId: string, userId: string): Promise<LiveGrant[]> {
-  const personal = (await switchesFor(ctx.db, orgId, userId)).map((s): LiveGrant => ({ template: s.template, version: s.version }));
+export async function setFor(ctx: Pick<AppContext, 'db'>, orgId: string, userId: string, apps: AppLimits = {}): Promise<LiveGrant[]> {
+  const personal = (await switchesFor(ctx.db, orgId, userId, apps)).map((s): LiveGrant => ({ template: s.template, version: s.version }));
   const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.mode === 'live' && isOn(i));
   if (!installs.length) return personal;
   const mine = new Map((await memberOf(ctx.db, orgId, userId)).map((w) => [w.id, w.slug]));
@@ -55,7 +57,7 @@ export async function setFor(ctx: Pick<AppContext, 'db'>, orgId: string, userId:
   const out = [...personal];
   for (const i of installs) {
     const slug = mine.get(i.workspaceId);
-    if (slug === undefined || stopped.has(i.workspaceId) || out.some((g) => g.template === i.template)) continue;
+    if (slug === undefined || stopped.has(i.workspaceId) || apps[i.template] === 'none' || out.some((g) => g.template === i.template)) continue;
     out.push({ template: i.template, version: 0, install: i.id, workspace: slug });
   }
   return out;
@@ -118,13 +120,15 @@ export const eventsAt = (runner: JobRunner, path: string): string => new URL(pat
 
 /**
  * Opens a person's live session, when the hub has a runtime with a gate
- * and the person's set holds anything. A runtime that refuses or does not
+ * and the person's set holds anything. One opened for a conversation is
+ * Sprout's, held to what an admin lets Sprout do; one with none is a page
+ * the person reads or works in, and theirs whole. A runtime that refuses or does not
  * answer leaves the conversation its hub tools and says why.
  */
-export async function openLive(ctx: AppContext, who: { readonly orgId: string; readonly userId: string; readonly conversationId?: string; readonly scheduled?: boolean }): Promise<LiveResult> {
+export async function openLive(ctx: AppContext, who: { readonly orgId: string; readonly userId: string; readonly conversationId?: string | undefined; readonly scheduled?: boolean }): Promise<LiveResult> {
   const runner = jobRunner(ctx.config);
   if (!runner?.gate) return undefined;
-  const grants = await setFor(ctx, who.orgId, who.userId);
+  const grants = await setFor(ctx, who.orgId, who.userId, await limitsIn(ctx.db, who.orgId, who.userId, who.conversationId));
   if (!grants.length) return undefined;
   const person = (await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1 and org_id = $2', [who.userId, who.orgId]))?.email;
   if (!person) return undefined;
@@ -204,16 +208,19 @@ export interface LiveBack {
   readonly scheduled: boolean;
   readonly grants: readonly LiveGrant[];
   readonly hub: HubDeclared;
+  /** The apps an admin holds the person's Sprout back in, for a session Sprout works in; the runtime holds each tool within them. */
+  readonly apps?: AppLimits;
 }
 
 /** One session, read back. Only the runtime's own agent or a Platform admin reads one: it names a person and what they hold. */
 export async function liveBack(ctx: AppContext, p: Principal, id: string): Promise<LiveBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a live session back");
-  const r = await maybe<{ id: string; user_id: string; scheduled: boolean; grants: LiveGrant[]; hub: HubDeclared; opened_at: Date; ended_at: Date | null }>(ctx.db, 'select id, user_id, scheduled, grants, hub, opened_at, ended_at from live_sessions where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ id: string; user_id: string; conversation_id: string | null; scheduled: boolean; grants: LiveGrant[]; hub: HubDeclared; opened_at: Date; ended_at: Date | null }>(ctx.db, 'select id, user_id, conversation_id, scheduled, grants, hub, opened_at, ended_at from live_sessions where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`live session ${id}`);
   const person = (await addressesOf(ctx, [r.user_id])).get(r.user_id) ?? '';
   const open = r.ended_at === null && Date.now() - new Date(r.opened_at).getTime() < LIVE_HOURS * 3_600_000;
-  return { id: r.id, person, open, scheduled: r.scheduled, grants: r.grants, hub: r.hub };
+  const apps = await limitsIn(ctx.db, p.orgId, r.user_id, r.conversation_id);
+  return { id: r.id, person, open, scheduled: r.scheduled, grants: r.grants, hub: r.hub, ...(Object.keys(apps).length ? { apps } : {}) };
 }
 
 /** Deletes the session rows past what the hub keeps; answers how many. */

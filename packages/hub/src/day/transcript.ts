@@ -56,7 +56,7 @@ export function refParts(ref: string): { meeting: string; transcript: string } {
 /** Reads one transcript as the person; refused when their tools cannot read meetings. */
 export async function readTranscript(ctx: AppContext, p: Principal, ref: string): Promise<Transcript> {
   const { meeting, transcript } = refParts(ref);
-  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
+  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId, conversationId: p.conversation });
   if (!opened) throw new HttpError(409, 'no tools of yours read meetings: an admin switches on a personal template with Microsoft 365 tools in Sprout\'s tools');
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
   const live = opened.open;

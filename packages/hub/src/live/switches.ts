@@ -30,7 +30,7 @@ import { can } from '../roles.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { agentTemplates, servedSwitch, type Copy, type Served } from '../templates/store.ts';
-import { appFor } from '../sprout/app-rules.ts';
+import type { AppLimits } from '../sprout/app-rules.ts';
 import { keepGiven, trialsOf } from '../sprout/watch/trials.ts';
 import { sproutHref } from '../web/sprout-paths.ts';
 
@@ -65,10 +65,10 @@ export async function switches(db: Db, orgId: string): Promise<Switch[]> {
   return (await db.query<Row>(`select ${COLUMNS} from tool_switches where org_id = $1 order by template`, [orgId])).map(fromRow);
 }
 
-/** The switches that are on for one person: each in the version they get, the one on trial for the pilot, and none an admin keeps from them (app-rules.ts). */
-export async function switchesFor(db: Db, orgId: string, userId: string): Promise<{ readonly template: string; readonly version: number }[]> {
-  const [on, trials, may] = await Promise.all([switches(db, orgId).then((all) => all.filter((s) => s.on)), trialsOf(db, orgId, userId), appFor(db, orgId, userId)]);
-  return on.filter((s) => may(s.template) !== 'none').map((s) => ({ template: s.template, version: trials.find((t) => t.kind === 'tools' && t.name === s.template)?.new.copy?.version ?? s.version }));
+/** The switches that are on for one person: each in the version they get, the one on trial for the pilot. With `apps`, the limits on their Sprout (app-rules.ts), none an admin turned off there. */
+export async function switchesFor(db: Db, orgId: string, userId: string, apps: AppLimits = {}): Promise<{ readonly template: string; readonly version: number }[]> {
+  const [on, trials] = await Promise.all([switches(db, orgId).then((all) => all.filter((s) => s.on)), trialsOf(db, orgId, userId)]);
+  return on.filter((s) => apps[s.template] !== 'none').map((s) => ({ template: s.template, version: trials.find((t) => t.kind === 'tools' && t.name === s.template)?.new.copy?.version ?? s.version }));
 }
 
 /** Has a switch name another copy of its template, as an admin gives a trial or goes back. */
@@ -185,7 +185,7 @@ export interface SwitchBack {
   readonly on: boolean;
   /** Who set it, by address. */
   readonly by: string;
-  /** Whether the person is one of the organization's, and an admin keeps the tools from none of them: the switch covers them. */
+  /** Whether the person is one of the organization's: the switch covers them. */
   readonly covers: boolean;
   /** The copy of the template that serves at this version, or why none does (ORC-2008); absent while the runtime has told the hub of no templates. */
   readonly serves?: Served;
@@ -202,10 +202,10 @@ export async function switchBack(ctx: AppContext, p: Principal, template: string
   if (!r) throw notFound(`switch ${template}`);
   const want = address?.trim().toLowerCase();
   const person = want ? await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = $2 and disabled_at is null and pending_since is null', [p.orgId, want]) : undefined;
-  const [who, told, trials, may] = await Promise.all([addressesOf(ctx, [r.set_by]), agentTemplates(ctx.db, p.orgId), person ? trialsOf(ctx.db, p.orgId, person.id) : [], person ? appFor(ctx.db, p.orgId, person.id) : undefined]);
+  const [who, told, trials] = await Promise.all([addressesOf(ctx, [r.set_by]), agentTemplates(ctx.db, p.orgId), person ? trialsOf(ctx.db, p.orgId, person.id) : []]);
   const copy = trials.find((t) => t.kind === 'tools' && t.name === template)?.new.copy ?? r.copy;
   const version = copy?.version ?? r.version;
-  return { template: r.template, version, on: r.is_on, by: who.get(r.set_by) ?? r.set_by, covers: may !== undefined && may(template) !== 'none', ...(told.length ? { serves: servedSwitch(told.find((t) => t.name === template), template, version, copy ?? undefined) } : {}) };
+  return { template: r.template, version, on: r.is_on, by: who.get(r.set_by) ?? r.set_by, covers: person !== undefined, ...(told.length ? { serves: servedSwitch(told.find((t) => t.name === template), template, version, copy ?? undefined) } : {}) };
 }
 
 /** A switch's history, oldest first. */

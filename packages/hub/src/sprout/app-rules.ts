@@ -6,15 +6,17 @@
  * the conversation and narrows what its session holds, so its gate refuses
  * the rest.
  */
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { AppRule } from './rollout-settings.ts';
 import { among, waveOf, type Member } from './rollout.ts';
 import { sproutSettings } from './settings.ts';
 
 export type AppMay = 'none' | AppRule['may'];
+/** The apps an admin holds one person's Sprout back in, by name, and the most it may do in each. */
+export type AppLimits = Readonly<Record<string, AppMay>>;
 
 /** Each app an admin holds Sprout back in for a person, by its name, and the most it may do there; one left out has no limit. */
-export async function appLimits(db: Db, orgId: string, userId: string): Promise<Readonly<Record<string, AppMay>>> {
+export async function appLimits(db: Db, orgId: string, userId: string): Promise<AppLimits> {
   const s = await sproutSettings(db, orgId);
   const rules = Object.entries(s.apps);
   if (!rules.length) return {};
@@ -28,8 +30,8 @@ export async function appLimits(db: Db, orgId: string, userId: string): Promise<
   return out;
 }
 
-/** What Sprout may do for a person in an app by its name. */
-export async function appFor(db: Db, orgId: string, userId: string): Promise<(app: string) => AppMay> {
-  const limits = await appLimits(db, orgId, userId);
-  return (app) => limits[app] ?? 'reach';
+/** The limits on what opens in a conversation: a person's chat is held to theirs, a job's and a page the person works in to none. */
+export async function limitsIn(db: Db, orgId: string, userId: string, conversationId: string | null | undefined): Promise<AppLimits> {
+  if (!conversationId || !(await maybe(db, 'select 1 as ok from sprout_conversations where id = $1 and job_run is null', [conversationId]))) return {};
+  return appLimits(db, orgId, userId);
 }

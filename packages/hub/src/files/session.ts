@@ -1,7 +1,7 @@
 /**
  * The way to a person's file store: a live session at the runtime's gate
  * (VAN-5028), as the person. Opening one costs two trips, so a process
- * keeps one for each person for as long as they keep asking, a little
+ * keeps one for each person, and for each chat of theirs, for as long as they keep asking, a little
  * while past the last ask, and ends it after the answer has gone. A
  * session whose secret stopped working, because it ended or a switch of
  * the person's tools went off, is opened again once.
@@ -80,11 +80,11 @@ async function close(ctx: AppContext, orgId: string, s: Shared): Promise<void> {
 
 function borrow(ctx: AppContext, p: Principal): { readonly s: Shared; readonly done: () => void } {
   const pool = poolOf(ctx);
-  const key = `${p.orgId}:${p.userId}`;
+  const key = `${p.orgId}:${p.userId}:${p.conversation ?? ''}`;
   let s = pool.get(key);
   if (!s || s.stale || Date.now() - s.born > AGE_MS) {
     if (s) s.stale = true;
-    s = { opening: openLive(ctx, { orgId: p.orgId, userId: p.userId }), born: Date.now(), users: 0, stale: false };
+    s = { opening: openLive(ctx, { orgId: p.orgId, userId: p.userId, conversationId: p.conversation }), born: Date.now(), users: 0, stale: false };
     pool.set(key, s);
   }
   const mine = s;

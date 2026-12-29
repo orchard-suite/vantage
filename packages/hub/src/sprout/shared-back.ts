@@ -20,7 +20,7 @@ import { isRunner } from '../jobs/runner.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
-import { appLimits, type AppMay } from './app-rules.ts';
+import { appLimits, type AppLimits } from './app-rules.ts';
 import { WEB_APP } from './watch/act-name.ts';
 import { checkOf } from './watch/check-run.ts';
 import { templatesFor, type Trial } from './watch/trials.ts';
@@ -82,7 +82,7 @@ export interface SharedBack {
   /** The web as the estate turned it on for Sprout: Graft's gate fetches a page only while it is on, and only on a site the lists let through. None for a job, whose template says. */
   readonly web?: WebSettings;
   /** Each app an admin holds Sprout back in for its person, by its tool's name on the runtime's shelf, and the most it may do there: nothing, read, or change what stays the person's own (app-rules.ts). Graft narrows the session's tools to it. None for a job, whose install says. */
-  readonly apps?: Readonly<Record<string, AppMay>>;
+  readonly apps?: AppLimits;
   /** The skills its person's spaces write, at the versions it began with (VAN-5042 point 16); the runtime loads them beside what the person's packs hold. Absent with none, and for a job. */
   readonly skills?: readonly SpaceSkill[];
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
@@ -98,7 +98,7 @@ async function templateBack(ctx: AppContext, orgId: string, name: string, person
 }
 
 /** What Sprout is told of the apps it is held back in, so it says so when someone asks. */
-function heldWords(apps: Readonly<Record<string, AppMay>>): string {
+function heldWords(apps: AppLimits): string {
   const lines = Object.entries(apps).map(([app, may]) => `- ${app}: ${may === 'none' ? 'off' : may === 'read' ? 'read only' : "read, and change only what stays the person's own"}`);
   return lines.length ? `\n\nAn admin here holds you back in these apps, whatever tools you see for them. When someone asks for more, say an admin turned it off, and do not look for a way around it:\n${lines.join('\n')}` : '';
 }

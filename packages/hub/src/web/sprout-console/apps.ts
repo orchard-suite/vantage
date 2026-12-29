@@ -99,7 +99,7 @@ export async function appRows(a: At): Promise<readonly AppRow[]> {
 function flip(a: At, r: AppRow): Act {
   if (r.id === WEB_APP) return toggle(r.name, 'web.on', r.on, { fixed: !a.acts });
   const url = `${API}/apps/${encodeURIComponent(r.id)}`;
-  return { kind: 'switch', label: r.name, on: r.on, method: 'PUT', url, bodyOn: { on: true, ...(r.version === undefined ? {} : { version: r.version }) }, bodyOff: { on: false }, ...(r.on ? { confirm: `Turn ${r.name} off in Sprout for everyone? Their next message no longer reaches it.` } : {}), ...(a.acts ? {} : { fixed: true }) };
+  return { kind: 'switch', label: r.name, on: r.on, method: 'PUT', url, bodyOn: { on: true, ...(r.version === undefined ? {} : { version: r.version }) }, bodyOff: { on: false }, ...(r.on ? { confirm: `Turn ${r.name} off in Sprout for everyone? A chat in use now keeps it until it has been quiet for about two minutes.` } : {}), ...(a.acts ? {} : { fixed: true }) };
 }
 
 /** A newer version of people's own tools that nobody has yet. */
