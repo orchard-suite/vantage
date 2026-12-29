@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.49.3](https://github.com/orchard-suite/vantage/compare/v11.49.2...v11.49.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** start items on their kind's agent ([993b424](https://github.com/orchard-suite/vantage/commit/993b4242f5c218eb15f35513819d2c8333b5b006))
+
 ## [11.49.2](https://github.com/orchard-suite/vantage/compare/v11.49.1...v11.49.2) (2026-12-29)
 
 ### Bug Fixes
