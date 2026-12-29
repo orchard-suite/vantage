@@ -10,11 +10,12 @@
  * model could not write at the write wait for the upkeep here.
  */
 import type { AppContext } from '../context.ts';
+import { judgePass, type JudgePass } from '../writing/judge-pass.ts';
 import { jsonAsk, writingModel } from '../writing/title-judge.ts';
 
 /** How long a write waits on the writer before it leaves the words to the upkeep. */
 const WRITE_WAIT_MS = 20_000;
-/** How often a copy looks for records whose words fall behind. */
+/** How often a pass looks for records whose words fall behind. */
 const EVERY_MS = 30_000;
 /** Records one pass writes. */
 const BATCH = 10;
@@ -120,25 +121,8 @@ async function wordsPass(ctx: AppContext, tries: Map<string, number>): Promise<v
   if (rows.length) ctx.log.info('record.words.pass', { read: rows.length });
 }
 
-/** The upkeep that writes what records' people decided, on a copy that holds the hub's model credential. */
-export function saidWords(ctx: AppContext): { start(): Promise<void>; stop(): Promise<void> } {
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let busy: Promise<unknown> | undefined;
+/** The upkeep that writes what records' people decided. */
+export function saidWords(ctx: AppContext): JudgePass {
   const tries = new Map<string, number>();
-  const tick = (): void => {
-    if (busy || !jsonAsk(ctx)) return;
-    busy = ctx.load
-      .loop('record words', () => wordsPass(ctx, tries), { apart: true })
-      .catch((err: unknown) => ctx.log.error('record.words.failed', { error: err }))
-      .finally(() => (busy = undefined));
-  };
-  return {
-    async start() {
-      timer = setInterval(tick, EVERY_MS);
-    },
-    async stop() {
-      if (timer) clearInterval(timer);
-      await busy;
-    },
-  };
+  return judgePass(ctx, 'record words', EVERY_MS, () => wordsPass(ctx, tries));
 }
