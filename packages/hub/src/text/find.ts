@@ -38,6 +38,7 @@ import { kindsIn } from '../tracking/kinds.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { findHead } from './read-lines.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
+import { dayNotes, notesText } from '../journal/notes.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
 
 /** Where a thing stands in an answer across many: records first, then tracked items, then documents and their pages, then the caller's own personal ones. */
@@ -205,7 +206,12 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const ws = await journalWorkspace(ctx, p, a.workspace, 'viewer');
       const days = await journalDays(ctx, ws.id, rangeOf(a.part), JOURNAL_SCAN);
       const hays: Hay[] = [];
-      for (const d of days) hays.push(hay(`${ws.slug}/${JOURNAL}/${d.day}`, (await dayText(ctx, ws, d.day)).text, { link: dayLink(ctx, ws.slug, d.day) }));
+      for (const d of days) {
+        const at = `${ws.slug}/${JOURNAL}/${d.day}`;
+        hays.push(hay(at, (await dayText(ctx, ws, d.day)).text, { link: dayLink(ctx, ws.slug, d.day) }));
+        const notes = await dayNotes(ctx.db, ws.id, d.day);
+        if (notes.length) hays.push(hay(`${at}#notes`, notesText(at, notes), { link: dayLink(ctx, ws.slug, d.day) }));
+      }
       return { hays, ...(days.length === JOURNAL_SCAN ? { picked: `the newest ${JOURNAL_SCAN} days; name a range (${ws.slug}/${JOURNAL}#2026-11) for older ones` } : {}) };
     }
     case 'workspace': {

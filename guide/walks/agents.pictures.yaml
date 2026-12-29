@@ -58,6 +58,8 @@ pictures:
   # Instructions
   - {name: words-yours, at: /settings/sprout/words, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 420}}
   - {name: words-space, at: '/settings/spaces/beacon', size: {width: 1100, height: 2400}, of: 'css section:has(> h2:has-text("Sprout in this space")), #sp-sprout', pad: 12}
+  # What the journal keeps for agents. It turns the notes on for good, so the pictures of a day hide them.
+  - {name: journal-notes, at: '/w/ada?tab=journal', size: {width: 1100, height: 1300}, steps: [{press: 'css .jr-notes-switch button'}, {see: 'css .jr-notes >> nth=0'}], of: css main, crop: {height: 700}, box: ['css .jr-notes-switch']}
   # Friction
   - {name: friction-top, at: /friction, size: {width: 1100, height: 1300}, of: css main, crop: {height: 560}}
   - {name: friction-points, at: /friction, size: {width: 1100, height: 2400}, of: css main, crop: {y: 610, height: 560}}

@@ -85,6 +85,10 @@ export async function rewriteKeyText(ctx: AppContext, p: Principal, code: string
     else if (done) documents++;
   }
   const records = await recordText(ctx, p, re, r, message);
+  for (const x of await ctx.db.query<{ id: string; text: string }>('select id, text from journal_notes where org_id = $1', [p.orgId])) {
+    const next = r(x.text);
+    if (next !== x.text) await ctx.db.query('update journal_notes set text = $2 where id = $1', [x.id, next]);
+  }
   let days = 0;
   for (const d of await ctx.db.query<{ workspace_id: string; day: string }>('select workspace_id, day from journal_days where org_id = $1 order by workspace_id, day', [p.orgId])) {
     const ws = await maybe<Omit<JournalHome, 'role'>>(ctx.db, 'select id, org_id, slug, kind, owner_user_id, settings, area_of from workspaces where id = $1', [d.workspace_id]);

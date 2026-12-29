@@ -186,6 +186,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   work_facts: none('history'),
   work_fact_marks: none('history'),
   journal_days: none('personal'),
+  journal_notes: none('personal'),
   journal_turns: none('personal'),
   journal_versions: none('personal'),
   person_prefs: none('personal'),

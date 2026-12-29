@@ -107,18 +107,18 @@ export async function queueJobPass(tx: Db, orgId: string): Promise<void> {
   if (rows.length) await wakeWorkers(tx);
 }
 
-/** Queues one check of an install for a person, at `runAt`; with `later`, a check already queued moves to `runAt`, so a burst waits for its quiet spell. */
-async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown>, key: string, runAt: Date, later: boolean): Promise<void> {
+/** Queues one check of an install for a person, at `runAt`. One already queued for the same thing runs `later` of the two, `then` when this one asks, or stays as it was `kept`. */
+async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown>, key: string, runAt: Date, again: 'later' | 'then' | 'kept'): Promise<void> {
   const rows = await db.query<{ id: string }>(
     `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key) values ($1, $2, 'job-check', $3, $4, 3, $5)
-     on conflict (dedupe_key) where state = 'queued' do ${later ? 'update set run_at = greatest(jobs.run_at, excluded.run_at), updated_at = now()' : 'nothing'} returning id`,
+     on conflict (dedupe_key) where state = 'queued' do ${again === 'kept' ? 'nothing' : `update set run_at = ${again === 'then' ? 'excluded.run_at' : 'greatest(jobs.run_at, excluded.run_at)'}, updated_at = now()`} returning id`,
     [randomId(), orgId, JSON.stringify(payload), runAt, key],
   );
   if (rows.length) await wakeWorkers(db);
 }
 
 /** Has a space job look again now for the work that waits on it: its last run was stopped with some of it undone. */
-export const recheckInstall = (db: Db, orgId: string, install: string): Promise<void> => queueCheck(db, orgId, { install, person: null, items: true }, `job-check:${install}:workspace:items`, new Date(), false);
+export const recheckInstall = (db: Db, orgId: string, install: string): Promise<void> => queueCheck(db, orgId, { install, person: null, items: true }, `job-check:${install}:workspace:items`, new Date(), 'kept');
 
 /** A journal day saved by a person: each personal job on for them that starts on their journal checks once the day is quiet. */
 export async function journalSaved(ctx: AppContext, orgId: string, userId: string, day: string, now = new Date()): Promise<number> {
@@ -127,7 +127,7 @@ export async function journalSaved(ctx: AppContext, orgId: string, userId: strin
   for (const i of installs) {
     // The day fires once: a fire already kept for it needs no check.
     if (await maybe(ctx.db, 'select 1 as x from job_fires where key = $1', [journalKey(i.id, userId, day)])) continue;
-    await queueCheck(ctx.db, orgId, { install: i.id, person: userId, journal: day }, `job-check:${i.id}:${userId}:${day}`, new Date(now.getTime() + JOURNAL_QUIET_MINUTES * 60_000), true);
+    await queueCheck(ctx.db, orgId, { install: i.id, person: userId, journal: day }, `job-check:${i.id}:${userId}:${day}`, new Date(now.getTime() + JOURNAL_QUIET_MINUTES * 60_000), 'later');
   }
   return installs.length;
 }
@@ -148,10 +148,12 @@ export async function turnsSaved(ctx: AppContext, orgId: string, userId: string,
   if (!jobRunner(ctx.config)) return 0;
   const installs = (await installsNaming(ctx.db, orgId, userId)).filter((i) => i.trigger.on === 'turns' && isOn(i, userId));
   if (!installs.length) return 0;
-  const oldest = await maybe<{ at: Date | null }>(ctx.db, "select min(received_at) as at from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, userId]);
-  if (!oldest?.at) return 0;
-  const runAt = new Date(Math.min(now.getTime() + TURNS_QUIET_MINUTES * 60_000, new Date(oldest.at).getTime() + TURNS_MOST_MINUTES * 60_000));
-  for (const i of installs) await queueCheck(ctx.db, orgId, { install: i.id, person: userId, turns: true }, `job-check:${i.id}:${userId}:turns`, runAt, true);
+  const waits = await maybe<{ at: Date | null; still: boolean | null }>(ctx.db, "select min(received_at) as at, bool_and(open) as still from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, userId]);
+  if (!waits?.at) return 0;
+  const most = new Date(waits.at).getTime() + TURNS_MOST_MINUTES * 60_000;
+  // A turn whose agent still has work running is quiet, not over: while only such turns wait, they wait their most, so the day hears how each came out.
+  const runAt = new Date(waits.still ? most : Math.min(now.getTime() + TURNS_QUIET_MINUTES * 60_000, most));
+  for (const i of installs) await queueCheck(ctx.db, orgId, { install: i.id, person: userId, turns: true }, `job-check:${i.id}:${userId}:turns`, runAt, 'then');
   return installs.length;
 }
 
@@ -190,7 +192,7 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
       const hits = i.trigger.on === 'triage' ? await triageHits(ctx, orgId, i, mine, defOf) : mine.filter((e) => matchesItem(i.trigger, e.type, e.kind_id, wanted));
       const people = i.mode === 'workspace' ? (hits.length && isOn(i) ? [null] : []) : [...new Set(hits.map((e) => e.actor_id).filter((u): u is string => !!u && isOn(i, u)))];
       for (const person of people) {
-        await queueCheck(ctx.db, orgId, { install: i.id, person, items: true }, `job-check:${i.id}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), false);
+        await queueCheck(ctx.db, orgId, { install: i.id, person, items: true }, `job-check:${i.id}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), 'kept');
         checks++;
       }
     }

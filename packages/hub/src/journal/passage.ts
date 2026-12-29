@@ -17,6 +17,7 @@ import { maybe } from '../db/db.ts';
 import { journalWorkspace } from './text.ts';
 import { dayText, isDay, writeDay } from './store.ts';
 import { rewriteVersions } from './strike.ts';
+import { moveNotes, subjectAt } from './notes.ts';
 import { randomId } from '../crypto.ts';
 
 /** What puts a moved passage back. */
@@ -71,6 +72,9 @@ export async function movePassage(ctx: AppContext, p: Principal, from: string, d
   // The area takes it first: a failure after that leaves the passage in both places, never in neither.
   await write(ctx, p, area, day, block(there.text, passage), there.revision, p.surface, 'a passage moved in');
   await write(ctx, p, home, day, cut(now.text, at, passage.length), now.revision, p.surface, 'a passage moved to the restricted area');
+  // The notes under its subject say the same thing in the job's words, so they leave the open day with it.
+  const subject = subjectAt(now.text, at, passage);
+  const notes = subject ? await moveNotes(ctx.db, home.id, area.id, day, subject) : 0;
   const anchor = now.text.slice(Math.max(0, at - ANCHOR), at).trimEnd();
   await ctx.db.query('insert into area_passages (id, org_id, area_id, day, text, anchor) values ($1, $2, $3, $4, $5, $6)', [randomId(), area.org_id, area.id, day, passage.trim(), anchor]);
   // No version of the open journal keeps it (VAN-2025).
@@ -79,7 +83,7 @@ export async function movePassage(ctx: AppContext, p: Principal, from: string, d
     for (let at = out.indexOf(passage); at >= 0; at = out.indexOf(passage)) out = cut(out, at, passage.length);
     return out;
   });
-  ctx.log.info('journal.passage.moved', { from: home.id, to: area.id, day, chars: passage.length, scrubbed });
+  ctx.log.info('journal.passage.moved', { from: home.id, to: area.id, day, chars: passage.length, scrubbed, notes });
   return { area, back: { from: home.id, day, text: passage, anchor } };
 }
 
@@ -97,6 +101,7 @@ export async function passageBack(ctx: AppContext, p: Principal, areaId: string,
   await write(ctx, p, home, b.day, back, now.revision, p.surface, 'a passage moved back from the restricted area');
   const rest = `${there.text.slice(0, at).trimEnd()}${there.text.slice(0, at).trim() && there.text.slice(at + b.text.trim().length).trim() ? '\n\n' : ''}${there.text.slice(at + b.text.trim().length).trimStart()}`;
   await write(ctx, p, area, b.day, rest.trim() ? `${rest.trimEnd()}\n` : '', there.revision, p.surface, 'a passage moved back out');
+  // Its notes stay in the area: some may be the area's own, and the passage itself says what the day needs.
   await ctx.db.query('delete from area_passages where area_id = $1 and day = $2 and text = $3', [area.id, b.day, b.text.trim()]);
   ctx.log.info('journal.passage.back', { from: area.id, to: home.id, day: b.day });
   return home;

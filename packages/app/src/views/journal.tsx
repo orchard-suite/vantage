@@ -20,6 +20,7 @@ import { useFrame } from '../lib/frame.ts';
 import { SpaceAbove } from './space-head.tsx';
 import { DayPulse, MonthRibbon } from './journal-pulse.tsx';
 import { DeliveredInDay } from './journal-delivered.tsx';
+import { NotesInDay, NotesSwitch } from './journal-notes.tsx';
 import { JournalSide, Rollback, journalApi, useWrite } from './journal-side.tsx';
 
 type Journal = ViewOf<'journal'>;
@@ -123,6 +124,7 @@ function DayBody({ v, h24 }: { readonly v: JournalModel; readonly h24: boolean }
       {b.parts.length ? b.parts.map((x, i) => (x.restricted && b.area ? <Restricted key={i} html={x.html} area={b.area} day={v.day} /> : <Text key={i} html={x.html} />)) : <p className="none-here">Nothing written on this day{v.writable && v.day >= v.today ? ' yet' : ''}.</p>}
       {b.rest && b.area ? <Restricted html={b.rest} area={b.area} day={v.day} /> : null}
       <DeliveredInDay v={v} h24={h24} />
+      <NotesInDay v={v} />
       <div className="jr-end">
         {v.last ? (
           <p className="jr-meta">
@@ -205,6 +207,7 @@ export function JournalView({ view: v }: { readonly view: Journal }) {
           sub={facts(v, h24)}
           actions={
             <>
+              <NotesSwitch v={v} />
               <a className="btn sm icon" href={journalHref(v.slug, { day: shiftDay(v.day, -1) })} aria-label="The day before">
                 <Icon name="left" size={14} />
               </a>

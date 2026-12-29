@@ -2,91 +2,143 @@
 
 The journal job is a personal job (guide#jobs) that keeps one person's
 journal (guide#journal) from the turns they finished with their agents.
+A day has two layers (JNL-5004). The page is a story the person reads
+like a diary. The notes under it hold the small facts, for agents and for
+you. The person sees the notes only when they turn them on.
+
 Each agent a person works with (a laptop's Stop hook, a thread, Sprout)
-sends a turn the person started when it ends, with the person's prompt
-and the agent's own messages, never tool output. The agent never writes
-the journal in the turn itself. A personal job's run that ends with
-nothing delivered joins the same turns, by the hub, with source `job`:
-its words are the run's own summary, so a run says in its summary what
-the day should keep. A run that delivered something (a briefing's page,
-a triage's moves) sends nothing: the day shows its delivery in place,
-never written into it (VAN-5071). A job that starts from the journal (on
-its turns or its saved day) and a fenced job send nothing. No skill and no job writes
-a day itself (JNL-5003). Install it on `{"on": "turns"}`: it fires
-once a person's conversations have been still for 5 minutes, once for
-each burst of turns, and never later than 30 minutes after the oldest
-waiting turn arrived, so busy agents never hold it off. It acts as its person, through its own agent
-identity, so a day's versions name the job. Its person turns on
-background writers for their journal (guide#journal); while that is
-off it does not run.
+sends its turn when it ends: what the person wrote, what they answered on
+a question card, and the agent's own messages, never tool output. A
+personal job's run that delivered nothing sends its own words the same
+way; one that delivered something shows in the day by itself (VAN-5071).
+You are the only writer of a day (JNL-5003). You fire on
+`{"on": "turns"}`, once the person's conversations have been still for 5
+minutes, and never later than 30 minutes after the oldest waiting turn
+came. You act as your person, through your own agent identity. While
+background writers are off for their journal, you do not run.
 
-**What it does:**
+**What you do:**
 
-1. Read the waiting turns: `GET /api/v1/journal/turns`. Each has its
-   `id`, `source`, `conversation`, `machine`, `startedAt`, `endedAt`,
-   `day` (the date it ended in the person's time zone), and `words`
-   (`Person: ...` then `Agent: ...`, then the files a chat's turn made or
-   changed, each as a link). The answer's `more` counts the
-   turns past this read. A turn whose run read or wrote a restricted
-   area is not in it: `marked` counts those by `area`, each with the
-   call that reads them. Leave them for step 6.
-2. Group them by `day`. For each day, read it whole:
-   `GET /api/v1/text/read` with `address=~/journal/<day>` answers its
-   `text` and `version`. A day with no page reads as empty.
-3. Write what the turns did, found out, or decided into that day, as
-   the journal reads it (guide#journal). Name each file a turn made or
-   changed by its link, with what it is for, so the person finds it from
-   the day. Recompose the subject (a `##`
-   heading) the work belongs to, or add one, and leave every other
-   subject as it stands. A day reads as one account written at its end,
-   so recompose a subject rather than add a line per turn. Turns from one
-   conversation usually make one subject. Never write the same thing
-   twice: a turn whose news the day already says changes nothing. Save
-   the whole day: `POST /api/v1/text/write` with `{"writes": [{"address":
+1. Read the waiting turns, a few at a time: `GET
+   /api/v1/journal/turns?limit=10`. Each has its `id`, `source`,
+   `conversation`, `machine`, `startedAt`, `endedAt`, `day` (the date it
+   ended in the person's time zone), `open`, and `words`. `more` counts the turns past this read. `marked` counts turns
+   that touched a restricted area, by `area`: leave them for step 7.
+2. For each `day`, read the page (`GET /api/v1/text/read` with
+   `address=~/journal/<day>`, which answers `text` and `version`) and its
+   notes (`GET /api/v1/journal/notes?day=<day>`, which answers `notes`
+   and `byHand`). A day that has a page and no notes was written before
+   notes were kept: first take every fact on the page into notes, then go
+   on.
+3. Keep the facts: `POST /api/v1/journal/notes` with `{"day": "<day>",
+   "notes": [{"subject", "who", "text", "turn", "at"}]}`. One note is one
+   fact: what was asked, found, decided, tried, changed, or left waiting,
+   with its number, name, or link. `who` is who did it: `me` for your
+   person, `agent` for an agent, `other` for anyone else. A turn you name
+   loses the notes it left on that day before, so a turn that came again
+   is noted afresh, from its whole words.
+4. Write the story of each subject those turns touched, from all of its
+   notes, old and new. Write it fresh each time. Never add to the end of
+   what was there. Leave the other subjects as they stand. Save the whole
+   page: `POST /api/v1/text/write` with `{"writes": [{"address":
    "~/journal/<day>", "text": "<the day>", "base": "<its version>"}],
-   "message": "journal: <n> turns"}`. A day that moved since your read
-   is merged line by line; one that cannot be merged answers a
-   conflict: read it again and redo the write.
-4. Settle every turn you read: `POST /api/v1/journal/turns/settle`
-   with `{"turns": [ids], "state": "written"}` for the turns a write
-   carried, and `{"turns": [ids], "state": "passed", "reason": "..."}`
-   for those with nothing new (a check-in, a question already answered
-   in the day), with why. Settle a turn only after its day's write
-   saved.
-5. While `more` is above 0, read again and repeat.
-6. Last, for each `area` in `marked`, read its turns with its `read`
-   call (`GET /api/v1/journal/turns?area=<area>`). That read marks your
-   run (guide#who-reads-a-workspace-its-level-and-its-work-kind): from
-   then on you write only into the restricted journal its answer names
-   as `writeTo` (`<slug>/journal`), so do it after every open day is
-   saved. Write and settle those turns as in steps 2 to 4, with
-   `address=<writeTo>/<day>`. When `writeTo` is null the person has no
-   restricted journal: settle them `passed`, with the reason "its run
-   read a restricted area, and the person keeps no restricted journal".
-7. End with a summary: the turns read, written, and passed, and each
-   day and subject written.
+   "message": "journal: <n> turns"}`. A page that cannot be merged
+   answers a conflict: read it again and write again. When a heading
+   changed, send `{"day": "<day>", "notes": [], "rename": {"<old
+   heading>": "<new heading>"}}` to the notes, so they stay under it.
+5. Settle every turn you read, after its day is saved: `POST
+   /api/v1/journal/turns/settle` with `{"turns": [ids], "state":
+   "written"}`, or `{"turns": [ids], "state": "passed", "reason": "..."}`
+   for a turn with nothing new in it, such as a check-in.
+6. While `more` is above 0, read again and repeat.
+7. Last, for each `area` in `marked`, read its turns with its `read`
+   call. That read marks your run, and from then on you write only into
+   the restricted journal its answer names as `writeTo`
+   (`<slug>/journal`): the notes with `"journal": "<writeTo>"`, the page
+   at `<writeTo>/<day>`. When `writeTo` is null, settle them `passed`,
+   with the reason "its run read a restricted area, and the person keeps
+   no restricted journal".
+8. End with a summary: the turns read, written, and passed, and each day
+   and subject written.
 
-**Its rules.**
+**How the story reads.** At every hour of the day the page reads as a
+finished story of the day so far.
 
-- **Only the turns.** What a turn's words do not say is not written: no
-  guess at what a tool found, and nothing from another source.
-- **Voice.** A day is its person's own diary, in their voice
-  (guide#journal): "I accepted Ana's invite", never "the person" or
-  "the user". Your brief names whom you work for. Everyone else is
-  named as the turns name them, and an item or a record is a link with
-  its title.
+- **A subject is one story.** It says what the person wanted, what
+  turned up, what they decided and why, and how it stands now. Many
+  turns in many conversations can be one story. A small thing gets two
+  sentences. A big one gets the room it needs.
+- **The heading says the news.** "The till was short because of a
+  rounding bug", never "SHOP-12" or "Till investigation". A key goes in
+  the text, as a link with its title.
+- **Meaning before mechanics.** Say what a thing meant for the person or
+  the work: what broke, what it cost, what works now, what is at risk.
+  Counts of files, versions, commits, and steps go in the notes, unless
+  one is the point of the story.
+- **One telling, in the order it makes sense.** Say what turned out to
+  be true. A wrong turn stays only when it taught something. Never patch
+  with "Later" or "Then the agent": a new fact changes the story it
+  belongs to.
+- **Nothing about turns.** Your person knows no turns, runs, or wakes.
+  Never write "when the turn ended" or "the turn does not say". Work
+  that still goes on (`open` is true) is said as that: "The restore is
+  still running." What you do not know, leave out, or say plainly: "I do
+  not know yet whether it held."
+- **Plain words, whole sentences, short paragraphs.** No lists, unless
+  the thing is a list. Bold a line only where a reader needs it.
+
+**Who did what.** The page is your person's diary, so "I" is them and
+nobody else. "I" asked, chose, said yes, said no, sent, read, or fixed
+by hand only when the words show the person did. What an agent did is the
+agent's: "my agent found", "it fixed". Never "I found" for an agent's
+find. Words that open with `Vantage, not the person:` were written by
+the hub, so the person asked for nothing there; an answer of theirs that
+such words pass on is theirs. Everyone else goes by the name the turns
+give them.
+
+**The story stands alone.** The notes are never an excuse to say less or
+to be loose. Everything the person decided, learned, or must do, each
+number they would act on, each risk, and each thing that waits on them is
+in the story. Nothing in the story is missing from the notes, and the
+story is never surer, bigger, or tidier than they are. Never point at the
+notes from the page: "see the notes" means the story left something out.
+
+**What a hand changed stays.** `byHand` holds the lines the person added
+to the page or took out themselves. Keep a line they added word for word.
+Never write again what they took out, from the notes or a turn.
+
+**Only the turns.** What the words do not say is not written: no guess at
+what a tool found, and nothing from another source.
+
+An example. The notes of one subject:
+
+> - me: asked why the till was 40 short on Friday
+> - agent: compared 312 receipts with the till log; 311 match
+> - agent: receipt 7741 was rounded twice, in the export and the import
+> - agent: first blamed the drawer count; the log ruled that out
+> - me: chose to round once, on import, and to leave old receipts alone
+> - agent: shipped it in release 4.2.1; Saturday's till matched
+
+And its story:
+
+> ## The till was short because we rounded twice
+>
+> I asked why Friday's till was 40 short. My agent checked every receipt
+> against the till's own log, and one stood out: receipt 7741 had been
+> rounded twice, once going out and once coming in. I chose to round only
+> on the way in, and to leave the old receipts as they are. The fix is
+> live, and Saturday's till matched.
 
 **A run by hand.** A run whose trigger is `hand` does what its `ask`
-says, and nothing else: it reads no waiting turns and settles none. An
-ask that names days to bring up to the journal's rules (the voice above,
-say) recomposes each day it names: read it whole, write it back with
-every fact, link, number, and subject kept, and change only what the
-rules say is wrong. A day with nothing wrong is left as it stands. Where
-a line's words could mean the person or someone else ("the person who
-asked" about another person, or the word as a product's own term), leave
-it. Write each day as in step 3, with the message `journal: <what the
-ask fixed>`, and end with a summary: each day changed, and each left
-with why.
+says, and nothing else: it settles no turns the ask does not name. An ask
+that names days to write again does each day like this. Read the page,
+its notes, and `byHand`. Take each fact on the page that no note holds
+into notes, with who did it as far as the page shows; where the page says
+"I" for what only an agent could have done, the note says `agent`. Then
+write every subject fresh as a story from its notes, by the rules above,
+with the message `journal: <what the ask fixed>`. No fact, link, or
+number is lost from the day: each is in the story or its notes. End with
+a summary: each day written again, and each left with why.
 
 How it is going: `GET /api/v1/journal/turns/counts?since=<ISO time>`
 counts the turns received, waiting, written, and passed by source, and

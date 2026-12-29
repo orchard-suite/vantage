@@ -1,6 +1,6 @@
 # The pictures of a person's own day: Today, the Inbox, notifications, the time sheet, dashboards, and the journal.
 size: {width: 1100, height: 1000}
-hide: ['.rail-recent']
+hide: ['.rail-recent', '.jr-notes']
 pictures:
   - name: today-line
     at: /

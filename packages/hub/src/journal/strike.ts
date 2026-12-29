@@ -17,6 +17,7 @@ import { whoOf } from '../decisions/write.ts';
 import { STRUCK } from '../decisions/strike.ts';
 import { journalWorkspace } from './text.ts';
 import { dayText, isDay, journalRevision } from './store.ts';
+import { dayNotes, strikeNotes } from './notes.ts';
 
 /**
  * Applies `change` to the text of every version of a day and stores what changed. Answers the versions
@@ -48,9 +49,11 @@ export async function rewriteVersions(ctx: AppContext, home: Pick<AccessibleWork
 
 export interface DayStrike {
   readonly address: string;
-  /** How many versions held each passage, in the order sent. */
+  /** How many versions and notes held each passage, in the order sent. */
   readonly found: readonly number[];
   readonly versions: number;
+  /** How many of the day's notes held one. */
+  readonly notes: number;
 }
 
 /** Strikes passages from every saved version of a journal day that its author may write, once the day no longer holds them. */
@@ -72,12 +75,17 @@ export async function strikeDay(ctx: AppContext, p: Principal, slug: string, day
       if (text.includes(t)) found[i]!++;
     });
   }
+  const inNotes = await dayNotes(ctx.db, home.id, day);
+  passages.forEach((t, i) => {
+    found[i]! += inNotes.filter((x) => x.text.includes(t) || x.subject.includes(t)).length;
+  });
   const missing = found.flatMap((n, i) => (n ? [] : [`text[${i}]`]));
-  if (missing.length) throw badRequest(`no saved version of ${address} holds ${missing.join(', ')}: copy each passage exactly as an old version reads (vantage_history, then vantage_read with the version)`);
+  if (missing.length) throw badRequest(`no saved version or note of ${address} holds ${missing.join(', ')}: copy each passage exactly as an old version reads (vantage_history, then vantage_read with the version) or as a note does (vantage_read ${address}#notes)`);
   const versions = await rewriteVersions(ctx, home, day, (text) => passages.reduce((s, t) => s.split(t).join(STRUCK), text));
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'journal.strike', surface: p.surface, target: `journal:${home.id}/${day}`, details: { day, passages: passages.length, versions } });
-  return { address, found, versions };
+  const notes = await strikeNotes(ctx.db, home.id, day, passages);
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'journal.strike', surface: p.surface, target: `journal:${home.id}/${day}`, details: { day, passages: passages.length, versions, notes } });
+  return { address, found, versions, notes };
 }
 
 export const dayStrikeText = (r: DayStrike): string =>
-  `Struck ${r.found.length} passage${r.found.length === 1 ? '' : 's'} from ${r.versions} saved version${r.versions === 1 ? '' : 's'} of ${r.address}; each reads ${STRUCK} now.`;
+  `Struck ${r.found.length} passage${r.found.length === 1 ? '' : 's'} from ${r.versions} saved version${r.versions === 1 ? '' : 's'} and ${r.notes} note${r.notes === 1 ? '' : 's'} of ${r.address}; each reads ${STRUCK} now.`;

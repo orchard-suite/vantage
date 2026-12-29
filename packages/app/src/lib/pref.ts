@@ -2,7 +2,8 @@
  * One of the person's settings that a page changes as they use it, such as
  * which folds are open: read from the frame, changed at once on screen, and
  * saved so it follows them to every device. A save that fails costs only
- * the memory of it.
+ * the memory of it. A page whose hub draws by the setting waits for the save,
+ * then reads itself again.
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import type { PagePrefs } from '../../../hub/src/prefs/model.ts';
@@ -17,14 +18,17 @@ const listen = (f: () => void): (() => void) => {
   return () => heard.delete(f);
 };
 
-export function usePref<K extends keyof PagePrefs>(name: K): readonly [PagePrefs[K], (next: PagePrefs[K]) => void] {
+export function usePref<K extends keyof PagePrefs>(name: K): readonly [PagePrefs[K], (next: PagePrefs[K]) => Promise<void>] {
   const saved = useFrame().shell.prefs[name];
   const now = useSyncExternalStore(listen, () => (held.has(name) ? (held.get(name) as PagePrefs[K]) : saved));
   const save = useCallback(
-    (next: PagePrefs[K]): void => {
+    (next: PagePrefs[K]): Promise<void> => {
       held.set(name, next);
       for (const f of heard) f();
-      send('PUT', '/api/v1/me/prefs', { [name]: next }).catch(() => undefined);
+      return send('PUT', '/api/v1/me/prefs', { [name]: next }).then(
+        () => undefined,
+        () => undefined,
+      );
     },
     [name],
   );

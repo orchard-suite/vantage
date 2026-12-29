@@ -106,7 +106,8 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
 export async function settleHostedTurn(ctx: AppContext, end: HostedEnd): Promise<void> {
   if (end.use) {
     countTurn(ctx, end.use);
-    if (end.use.outcome === 'done' && end.message) await journalSproutTurn(ctx, { orgId: end.use.orgId, userId: end.userId, conversationId: end.conversationId, turn: end.turn, message: end.message });
+    // A turn that was stopped or failed still holds what its person asked and what was done by then.
+    if (end.message) await journalSproutTurn(ctx, { orgId: end.use.orgId, userId: end.userId, conversationId: end.conversationId, turn: end.turn, message: end.message });
   }
   await keepTurnThings(ctx, { userId: end.userId, conversationId: end.conversationId, turn: end.turn });
 }
