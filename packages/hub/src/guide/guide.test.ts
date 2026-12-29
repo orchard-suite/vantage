@@ -14,11 +14,10 @@ import { markPage, seePages, type CoveredFeature, type SeenPage } from './seen.t
 const YAML = `title: Shop guide
 guide:
   parts:
-    - { name: Start, chapters: [take-an-order] }
-  shelf:
+    - { name: Start, pages: [take-an-order] }
     - { name: Orders, pages: [orders, refunds, old-notes] }
 views:
-  - { id: take-an-order, title: Take an order, kind: doc, file: pages/take.md, line: Take one and find it again., chapter: { before: Nothing., after: Take an order., uses: [orders] } }
+  - { id: take-an-order, title: Take an order, kind: doc, file: pages/take.md, line: Take one and find it again. }
   - { id: orders, title: Order list, kind: doc, file: pages/orders.md, line: Every order., features: [orders] }
   - { id: refunds, title: Refunds, kind: doc, file: pages/refunds.md, line: Give money back., features: [refunds] }
   - { id: old-notes, title: Old notes, kind: doc, file: pages/old.md, line: What a clerk wrote., features: [old-notes] }
@@ -38,16 +37,15 @@ describe('whether a page may be out of date', () => {
   const input = (more: Partial<CoverageInput> = {}): CoverageInput => ({ book, features: [feature('orders'), feature('refunds'), feature('tips')], seen: new Map(['take-an-order', 'orders', 'refunds', 'old-notes'].map((p) => seen(p))), marks: new Map(), work: [], ties: new Map(), zone: 'America/Chicago', ...more });
   const shipped = (at: string, began: string) => ({ key: 'SW-1', features: ['beacon/orders'], at, began });
 
-  test('finished work marks its page and the chapter that teaches it, a removed feature marks its page, and a feature with no page is listed', () => {
+  test('finished work marks its page, a removed feature marks its page, and a feature with no page is listed', () => {
     const h = judge(input({ work: [shipped('2026-11-09T00:00:00.000Z', '2026-11-05T00:00:00.000Z')] }));
     expect(h.maybe.map((x) => [x.page, x.why])).toEqual([['orders', 'work'], ['old-notes', 'gone']]);
-    expect(h.chapters).toMatchObject([{ page: 'take-an-order', state: 'maybe', why: 'work', part: 'Find it again' }]);
     expect(h.none.map((x) => x.feature.id)).toEqual(['tips']);
   });
 
   test('work that shipped with the words never marks them', () => {
     const h = judge(input({ work: [shipped('2026-11-01T06:00:00.000Z', '2026-10-28T00:00:00.000Z')] }));
-    expect(h.right.map((x) => x.page)).toEqual(['orders', 'refunds']);
+    expect(h.right.map((x) => x.page)).toEqual(['take-an-order', 'orders', 'refunds']);
   });
 });
 

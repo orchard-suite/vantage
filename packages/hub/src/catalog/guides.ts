@@ -8,7 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { DocumentRow } from '../documents/repo.ts';
 import { headVersion } from '../documents/repo.ts';
-import { chapterNumber, guideHref, type GuideBook } from '../guide/book.ts';
+import { guideHref, pageNumber, type GuideBook } from '../guide/book.ts';
 import { documentGuide } from '../guide/of.ts';
 import { shippedFeatureKey, shippedFeatures, shippedGuide } from '../guide/shipped.ts';
 import { featureKeysOf, lastPart, programKey } from './features.ts';
@@ -24,7 +24,7 @@ interface GuideDocument extends DocumentRow {
 /** One guide's pages. `keyOf` answers a feature's key in the catalog from the id a page names it by. */
 function pagesOf(w: Where, b: GuideBook, at: { readonly key: string; readonly program?: string; readonly document?: string }, fk: FeatureKinds | undefined, keyOf: (id: string) => readonly string[]): Row[] {
   return [...b.pages.values()].map((p) => {
-    const chapter = chapterNumber(b, p.id);
+    const chapter = pageNumber(b, p.id);
     const entity: Entity = {
       blueprint: `${PREFIX}guide_page`,
       key: w.k('guide', at.key, p.id),

@@ -17,17 +17,19 @@ time it falls behind, so do every one.
 
 1. Read the page (`vantage_read <space>/<guide>/<page>`, or `help/<page>`
    for Vantage's own guide), and `read` for the reason and, for a feature
-   with no page, the chapter it sits nearest.
+   with no page, the page it sits nearest: it may belong there as a part
+   and need no page of its own.
 2. Read what changed. For finished work, find it with
    `vantage_outline "?label: feature=<program>/<feature> class: done"` and read each item
    finished since. For a feature that is gone, the page should go too.
    For a screen that looks different or code that changed, read what the
    finished items say of it.
 3. Write the page as it should read. Change only what the change made
-   wrong. Write in the guide's own voice: everyday words, short
-   sentences, what a person sees and does. Never write what you did not
-   read. Where the page has a film, say whether the film still shows the
-   truth.
+   wrong. Keep the page's shape (guide#a-guide): the basics first, then
+   the line that ends them, then every detail. Teach, never sell: everyday
+   words, short sentences, numbered steps, what a person sees and does.
+   Never write what you did not read. Where the page has pictures or a
+   film, name each one the change made untrue, and what it must show.
 4. Hand it over as one proposal in `<space>/work/proposals`
    (guide#delegations-and-proposals), one for each page, titled with what
    is true once it is accepted, such as "The guide says how to sort
