@@ -47,7 +47,7 @@ export interface BuilderLimitsData {
   readonly now: Date;
 }
 
-const monthName = (now: Date): string => now.toLocaleDateString('en-US', { timeZone: timeZone(), month: 'long' });
+export const monthName = (now: Date): string => now.toLocaleDateString('en-US', { timeZone: timeZone(), month: 'long' });
 
 /** When a month's limit resets: `January 1`. */
 function nextMonth(now: Date): string {

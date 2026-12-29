@@ -74,8 +74,9 @@ pictures:
   - {name: insight-inbox, at: '/inbox?tab=upkeep', size: {width: 1440, height: 900}, crop: {x: 470, height: 720}}
   # Analytics
   - {name: numbers-top, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {height: 460}}
-  - {name: numbers-charts, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {y: 460, height: 420}}
-  - {name: numbers-tables, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {y: 836, height: 500}}
+  - {name: numbers-cost, at: '/w/payments?tab=analytics', size: {width: 1300, height: 2300}, of: css .an-cost, pad: 14}
+  - {name: numbers-charts, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, of: css .an-grid, pad: 14}
+  - {name: numbers-tables, at: '/w/beacon?tab=analytics', size: {width: 1300, height: 2300}, crop: {y: 800, height: 500}}
   # Requests
   - {name: request-form, at: /request/beacon, crop: {height: 420}, steps: [{type: I need two labels for a large parcel, into: 'css #rq-title'}, {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body'}]}
   - {name: request-list, at: '/w/beacon?tab=work&view=requests', crop: {height: 560}}

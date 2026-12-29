@@ -12,10 +12,11 @@ import type { TableDef } from './tables.ts';
 /** What stands on no workspace, as `f.workspace_id` reads it here. */
 export const NO_SPACE = '';
 
-/** SQL: what was spent in the shape every table's condition reads, on the estate's days. */
-const facts = (): string => `(select s.org_id, s.user_id, s.kind, s.usd, s.run, s.by_token, 'spend' as fact, coalesce(s.workspace_id, '${NO_SPACE}') as workspace_id, w.name as space,
+/** SQL: what was spent in the shape every table's condition reads, on the estate's days, kept to the days from `from` to before `to` before they are joined. */
+export const spendFacts = (from: string, to: string): string => `(select s.org_id, s.user_id, s.kind, s.usd, s.run, s.by_token, 'spend' as fact, coalesce(s.workspace_id, '${NO_SPACE}') as workspace_id, w.name as space,
     (s.at at time zone '${timeZone().replaceAll("'", "''")}')::date as day, coalesce(w.scope, (select r.id from scopes r where r.org_id = s.org_id and r.parent is null order by r.id limit 1)) as scope
-  from ${AI_SPEND} s left join workspaces w on w.id = s.workspace_id) f`;
+  from ${AI_SPEND} s left join workspaces w on w.id = s.workspace_id
+  where s.at >= ${from}::date - 1 and s.at < ${to}::date + 2) f`;
 
 const usd = (when = ''): string => `coalesce(round(sum(f.usd)${when ? ` filter (where ${when})` : ''}, 2), 0)`;
 
@@ -37,7 +38,7 @@ export const SPEND_TABLES: readonly TableDef[] = [
     ],
     sql: (where, person) => `select to_char(date_trunc('week', f.day::timestamp), 'YYYY-MM-DD') as week, f.kind, coalesce(f.space, case when f.kind = 'building' then 'In no space' else 'Talking' end) as space,
         case when ${person} then coalesce(u.email, u.display_name, u.subject) end as person, ${usd()} as usd, ${usd("f.by_token")} as usd_by_token, count(distinct f.run) as runs
-      from ${facts()} left join users u on u.id = f.user_id
+      from ${spendFacts('$1', '$2')} left join users u on u.id = f.user_id
       where f.day >= $1::date and f.day < $2::date and ${where} group by 1, 2, 3, 4 having sum(f.usd) > 0 order by 1 desc, 5 desc, 3, 4`,
   },
   {
@@ -52,6 +53,6 @@ export const SPEND_TABLES: readonly TableDef[] = [
       { id: 'usd', title: 'US dollars', type: 'number' },
     ],
     sql: (where) => `select to_char(f.day, 'YYYY-MM-DD') as day, ${usd("f.kind = 'building'")} as building, ${usd("f.kind = 'talking'")} as talking, ${usd()} as usd
-      from ${facts()} where f.day >= $1::date and f.day < $2::date and ${where} group by 1 order by 1 desc`,
+      from ${spendFacts('$1', '$2')} where f.day >= $1::date and f.day < $2::date and ${where} group by 1 order by 1 desc`,
   },
 ];
