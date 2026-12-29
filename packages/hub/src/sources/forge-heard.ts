@@ -22,10 +22,22 @@ export const FORGE_EVENT = 'vantage.forge.pushed';
 
 const named = (repository: string): string => repository.trim().replace(/\.git$/i, '').toLowerCase();
 
-/** Keeps that the repository heard a push, and queues a run of each git connector of the organization that reads it, on that branch when both name one; answers how many were queued. */
+/** Keeps that the forge told of a push to the repository, and has it read (`readPushed`). */
 export async function hearPush(ctx: AppContext, orgId: string, repository: string, branch: string | undefined): Promise<{ connectors: number }> {
   const repo = named(repository);
   await ctx.db.query('insert into forge_heard (org_id, repository) values ($1, $2) on conflict (org_id, repository) do update set heard_at = now()', [orgId, repo]);
+  return readPushed(ctx, orgId, repository, branch);
+}
+
+/**
+ * Queues a run of each git connector of the organization that reads the
+ * repository, on that branch when both name one; answers how many were
+ * queued. A push the hub hears of from the conversation that made it
+ * (sprout/hosted-pushed.ts) comes here and is not kept as the forge's word:
+ * a forge that tells nothing has missed nothing.
+ */
+export async function readPushed(ctx: AppContext, orgId: string, repository: string, branch: string | undefined): Promise<{ connectors: number }> {
+  const repo = named(repository);
   let connectors = 0;
   for (const s of await orgSources(ctx.db, orgId)) {
     const kind = ctx.connectors.get(s.connector);

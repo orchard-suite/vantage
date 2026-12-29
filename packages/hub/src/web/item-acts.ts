@@ -22,7 +22,7 @@
 import { whenText } from '../day.ts';
 import { runHref } from '../floor/words.ts';
 import { sentenceOf } from '../tracking/card-box.ts';
-import type { AskCard } from '../tracking/questions.ts';
+import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
 import { named } from './marks.ts';
@@ -207,6 +207,13 @@ const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.pause
 /** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. */
 const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
 
+/** What several open asks come to: the answers they need, and the steps. */
+function asksOf(cards: readonly QuestionCard[]): string {
+  const steps = cards.reduce((n, q) => n + (q.step ? (q.steps?.length ?? 1) : 0), 0);
+  const answers = cards.filter((q) => !q.step).length;
+  return [...(answers ? [answers === 1 ? 'an answer' : `${num(answers).toLowerCase()} answers`] : []), ...(steps ? [steps === 1 ? 'a step' : `${num(steps).toLowerCase()} steps`] : [])].join(' and ');
+}
+
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
   const runs = m.agents?.runs;
@@ -261,6 +268,7 @@ export function oneCard(m: ItemFacts): OneCard {
     const retry: readonly (CardBtn | undefined)[] = needs && m.ahead?.ask ? [start('Try again', q ? 'plain' : 'primary'), { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : needs ? [live.retry === false ? undefined : { kind: 'run', act: 'retry', label: 'Try again', tone: q ? 'plain' : 'primary' }, { kind: 'run', act: 'refine', label: 'Change and try again', tone: !q && live.retry === false ? 'primary' : 'plain' }, { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : [];
     if (q) {
       const asked = live?.outcome === 'waiting';
+      if (runs?.more?.length) return { at: 'answer', pill: ['Needs you', 'ask'], say: `It waits on ${asksOf([q, ...runs.more])}.`, say2: `${asked ? 'The agent building it stopped to ask. ' : ''}It goes on when each one is done.`, embed: 'question', bar: retry, ends: 'none' };
       const title = q.header && q.header !== 'Question' && q.header !== 'Step' ? q.header : undefined;
       // The question is the card's sentence when it is one plain line; else its few words are, and it is read whole under them.
       const ask = q.step ? undefined : sentenceOf(q.text);

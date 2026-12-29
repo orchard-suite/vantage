@@ -14,12 +14,13 @@ import { findItem } from './access.ts';
 import { put } from './write.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
-import { answerQuestion } from './questions.ts';
+import { answerQuestion, ask } from './questions.ts';
 import { asksToCheck } from '@vantage/mcp';
 import { criteriaOf } from './criteria.ts';
 import { eventWhat } from './event-text.ts';
 import type { EventData } from './state.ts';
 import { fileStep } from './step-ask.ts';
+import { itemAgents } from '../web/item-runs-data.ts';
 import { steps } from './step-wake.ts';
 import { actionFor } from './step-paths.ts';
 
@@ -83,6 +84,19 @@ describe('a step is only for a presence', () => {
     expect(said).toContain('{"catalog":"machine/shop-hosts-prod/build-1","read":"$.fields.state","pass":["Connected"]');
     expect((await send({ title: 'Shut the rack door', blocks: 2 })).status).toBe('done');
     expect((await send({ unseen: 'The catalog keeps the machine, and not whether its script ran.' })).status).toBe('done');
+  });
+
+  test("an item's page shows every open ask on it, a question beside the steps, whichever came last", async () => {
+    const { t, ada, session } = await seeded();
+    const page = async () => {
+      const { question, more } = (await itemAgents(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'), true)).runs;
+      return [question, ...(more ?? [])].map((q) => q?.steps?.map((s) => s.text.split('\n')[0]) ?? q?.text);
+    };
+    await ask(t.ctx, session, 'ADA-1', 'Which rack takes it?', 'a1', { header: 'The rack', why: 'The host goes in it.', words: true, asks: 'yours' });
+    await ask(t.ctx, session, 'ADA-1', 'Which power feed?', 'a2', { header: 'The feed', why: 'The host runs on it.', words: true, asks: 'yours' });
+    expect(await page()).toEqual(['Which power feed?', 'Which rack takes it?']);
+    for (const title of ['Plug the build host in', 'Shut the rack door']) await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title, blocks: 1, ...BODY }] }, title);
+    expect(await page()).toEqual([['**Plug the build host in**', '**Shut the rack door**'], 'Which power feed?', 'Which rack takes it?']);
   });
 
   test('a step blocks an open Done when line: none named, none there, or one met already is refused with the open lines', async () => {
