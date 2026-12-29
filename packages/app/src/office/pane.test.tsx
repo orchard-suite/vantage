@@ -10,7 +10,9 @@ import { composerDrafts } from '../chat/composer/draft-store.ts';
 import { officeDoor, type DoorHost } from './door-host.ts';
 import type { DialogArg, OfficeApi } from './office-host.ts';
 import { navigate, openOutside } from '../lib/router.ts';
+import { followMail, type Mailbox, type MailOffice } from './mail.ts';
 import { Pane } from './pane.tsx';
+import { SendPage } from './send-page.tsx';
 import { keptSession } from './sign-in.ts';
 import { readFileSync } from 'node:fs';
 
@@ -175,5 +177,64 @@ describe("Sprout's Office pane", () => {
     expect(none.getAllByRole('button', { name: /\?/ }).map((b) => b.firstChild?.textContent)).toEqual(['What waits on me?', 'Where does a project stand?']);
     expect(none.queryByText('Moved shelf dates')).toBeNull();
     expect(none.container.textContent).not.toContain('meetings');
+  });
+
+  test('with the Reading Pane hidden, the send button takes the one email selected in the list and no other, a blocked window waits for a press, and the pane follows the selection', async () => {
+    const heard: (() => void)[] = [];
+    let selected: { internetMessageId: string; subject: string }[] = [];
+    const mailbox: Mailbox = { item: null, getSelectedItemsAsync: (done) => done({ status: 'succeeded', value: selected }), addHandlerAsync: (_e, h) => void heard.push(h) };
+    const outlook: MailOffice = { context: { mailbox, requirements: { isSetSupported: () => true } }, EventType: { SelectedItemsChanged: 'selected' } };
+    const pick = async (...all: typeof selected) => {
+      selected = all;
+      await act(async () => heard.forEach((h) => h()));
+    };
+    const plum = { internetMessageId: '<plum@example.com>', subject: 'Plums' };
+    const fig = { internetMessageId: '<fig@example.com>', subject: 'Figs' };
+    const opened: string[] = [];
+    let blocked = false;
+    let left = 0;
+    const open = async () => {
+      const v = render(<SendPage door={{ follow: followMail(outlook), open: (href) => !blocked && opened.push(href) > 0, leave: () => void left++ }} origin="https://hub.example.com" />);
+      await settle();
+      return v;
+    };
+
+    selected = [plum];
+    (await open()).unmount();
+    expect(opened.splice(0)).toEqual(['https://hub.example.com/go/tell?mail=%3Cplum%40example.com%3E&subject=Plums']);
+    expect(left).toBe(1);
+
+    selected = [plum, fig];
+    const v = await open();
+    v.getByText('You picked more than one email. Pick just one.');
+    await pick();
+    v.getByText('Pick an email in the list first.');
+    await pick(fig);
+    expect(opened).toEqual([]);
+    fireEvent.click(v.getByRole('button', { name: 'Send' }));
+    expect(opened.splice(0)).toHaveLength(1);
+    v.unmount();
+
+    blocked = true;
+    left = 0;
+    const b = await open();
+    expect(left).toBe(0);
+    b.getByRole('button', { name: 'Send' });
+    b.unmount();
+
+    const storage = memory();
+    storage.setItem('vantage.pane.session', JSON.stringify({ session: 's', csrf: 'c' }));
+    wire((url) => (url.includes('/api/office/reads') ? { mail: true, files: false } : hub(() => true)(url)));
+    const o = office('', []);
+    selected = [plum];
+    const p = draw(officeDoor({ ...o, EventType: { ...o.EventType, SelectedItemsChanged: 'selected' }, context: { ...o.context, mailbox } }, 'Outlook'), storage);
+    await settle();
+    await settle();
+    p.getByText('Plums');
+    await pick(fig);
+    p.getByText('Figs');
+    await pick();
+    expect(p.queryByText('Figs')).toBeNull();
+    p.unmount();
   });
 });
