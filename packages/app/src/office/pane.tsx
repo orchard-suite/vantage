@@ -12,6 +12,7 @@ import { FRAME_KEY, fetchFrame } from '../lib/frame.ts';
 import { leadLinks } from '../lib/router.ts';
 import { DockStore } from '../frame/dock-store.ts';
 import { conversationAt } from '../frame/sprout-address.ts';
+import { SpacePicker } from '../chat/start/space-picker.tsx';
 import { SproutDock } from '../frame/dock.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import type { DoorHost } from './door-host.ts';
@@ -96,6 +97,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
     return (
       <div className="spane">
         <SproutDock configured={state.configured} page={undefined} from={paneDock} inPane pointsNow={pointsNow} starters={starters} />
+        <SpacePicker />
       </div>
     );
   return (

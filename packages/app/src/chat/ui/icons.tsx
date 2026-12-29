@@ -69,6 +69,7 @@ export const RecordIcon = glyph('record');
 export const FileIcon = glyph('page');
 export const PaperclipIcon = glyph('clip');
 export const BotIcon = glyph('bot');
+export const ComputerIcon = glyph('monitor');
 export const BriefcaseIcon = glyph('briefcase');
 export const ExpandIcon = glyph('expand');
 export const MinusIcon = glyph('minus');

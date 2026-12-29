@@ -22,6 +22,17 @@ describe('the draft store', () => {
     expect([...drafts.keys()].sort()).toEqual(['', 'cnv_a']);
   });
 
+  test("a new chat's space stays under its words and across a reload, and goes when the draft is sent", () => {
+    const storage = memory();
+    const drafts = createDraftStore({ storage });
+    drafts.setSpace('', 'harbor');
+    drafts.setPrompt('', 'count the stock');
+    drafts.flush();
+    expect(createDraftStore({ storage }).read('')).toEqual({ prompt: 'count the stock', space: 'harbor' });
+    drafts.clear('');
+    expect(drafts.read('')).toEqual({ prompt: '' });
+  });
+
   test('tells its readers when a draft changes, and not when the same words are set again', () => {
     const drafts = createDraftStore();
     let told = 0;

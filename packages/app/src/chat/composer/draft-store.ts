@@ -6,6 +6,8 @@
  * at once when the page is hidden. Two tabs share the drafts; where both
  * wrote the same one, the later writing stands. A sent draft stays a day as
  * an empty mark, so a tab that still holds its words learns they were sent.
+ * The new chat's draft also says which space its conversation will be kept
+ * in, so the page, the dock, and a reload all start it in the same one.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -18,11 +20,12 @@ const CLEARED_MARK_MS = 24 * 60 * 60 * 1000;
 
 export interface ComposerDraft {
   readonly prompt: string;
+  /** The space a new chat's conversation will be kept in, by its slug; none keeps it in no space. */
+  readonly space?: string;
 }
 
-/** One draft as it is kept: its words and when they were last written. An empty one says the draft was cleared then. */
-interface Kept {
-  readonly prompt: string;
+/** One draft as it is kept: its words, its space, and when they were last written. An empty one says the draft was cleared then. */
+interface Kept extends ComposerDraft {
   readonly at: number;
 }
 
@@ -42,10 +45,13 @@ export function composerDraftHasUserContent(draft: ComposerDraft | null | undefi
   return draft !== null && draft !== undefined && draft.prompt.trim().length > 0;
 }
 
+/** Whether two drafts hold the same words and the same space, whenever each was written. */
+const same = (a: ComposerDraft | undefined, b: ComposerDraft): boolean => (a?.prompt ?? '') === b.prompt && a?.space === b.space;
+
 function isKept(value: unknown): value is Kept {
   if (typeof value !== 'object' || value === null) return false;
-  const kept = value as { prompt?: unknown; at?: unknown };
-  return typeof kept.prompt === 'string' && typeof kept.at === 'number' && Number.isFinite(kept.at);
+  const kept = value as { prompt?: unknown; space?: unknown; at?: unknown };
+  return typeof kept.prompt === 'string' && (kept.space === undefined || typeof kept.space === 'string') && typeof kept.at === 'number' && Number.isFinite(kept.at);
 }
 
 /** What storage holds, when it is this version's and whole; anything else reads as nothing kept. */
@@ -78,6 +84,9 @@ export function mergeKeptDrafts(mine: KeptDrafts, theirs: KeptDrafts): KeptDraft
 export interface DraftStore {
   read(key: string): ComposerDraft;
   setPrompt(key: string, prompt: string): void;
+  /** Keeps the draft's conversation in a space, by its slug; none in no space. Its words stay. */
+  setSpace(key: string, space: string | null): void;
+  /** Empties a draft: its words and its space. */
   clear(key: string): void;
   /** The conversations that hold words not sent yet. */
   keys(): readonly string[];
@@ -124,9 +133,9 @@ export function createDraftStore(options: DraftStoreOptions = {}): DraftStore {
     }
   };
 
-  const write = (key: string, prompt: string): void => {
-    if ((kept[key]?.prompt ?? '') === prompt) return;
-    kept = { ...kept, [key]: { prompt, at: now() } };
+  const write = (key: string, prompt: string, space: string | undefined): void => {
+    if (same(kept[key], { prompt, ...(space ? { space } : {}) })) return;
+    kept = { ...kept, [key]: { prompt, ...(space ? { space } : {}), at: now() } };
     changed();
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(flush, debounceMs);
@@ -136,14 +145,15 @@ export function createDraftStore(options: DraftStoreOptions = {}): DraftStore {
     read(key) {
       let view = views.get(key);
       if (!view) {
-        const prompt = kept[key]?.prompt ?? '';
-        view = prompt ? { prompt } : EMPTY;
+        const { prompt = '', space } = kept[key] ?? {};
+        view = prompt || space ? { prompt, ...(space ? { space } : {}) } : EMPTY;
         views.set(key, view);
       }
       return view;
     },
-    setPrompt: write,
-    clear: (key) => write(key, ''),
+    setPrompt: (key, prompt) => write(key, prompt, kept[key]?.space),
+    setSpace: (key, space) => write(key, kept[key]?.prompt ?? '', space ?? undefined),
+    clear: (key) => write(key, '', undefined),
     keys: () => Object.keys(kept).filter((key) => composerDraftHasUserContent(kept[key])),
     subscribe(listener) {
       listeners.add(listener);
@@ -152,9 +162,9 @@ export function createDraftStore(options: DraftStoreOptions = {}): DraftStore {
     flush,
     sync() {
       const next = mergeKeptDrafts(kept, load());
-      const same = Object.entries(next).every(([key, draft]) => (kept[key]?.prompt ?? '') === draft.prompt);
+      const unmoved = Object.entries(next).every(([key, draft]) => same(kept[key], draft));
       kept = next;
-      if (!same) changed();
+      if (!unmoved) changed();
     },
   };
 }

@@ -32,7 +32,7 @@ import { filterHref, listFilter, phraseClause } from './list-filter.ts';
 import { useItemCommands, type ItemCall, type ItemCommand } from './palette-item.ts';
 
 export type CreateForm = 'item' | 'record' | 'diagram' | 'page';
-export type PaletteAct = 'theme' | 'panel' | `create:${CreateForm}`;
+export type PaletteAct = 'theme' | 'panel' | 'chat' | `create:${CreateForm}`;
 
 interface Command {
   readonly label: string;
@@ -56,6 +56,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Open analytics across my spaces', icon: 'chart', href: '/analytics/~' },
   { label: 'Open my friction score', icon: 'chart', href: '/friction' },
   { label: 'Open the showcases of finished work', icon: 'book', href: '/showcases' },
+  { label: 'Start a conversation with Sprout', icon: 'chat', act: 'chat' },
   { label: 'Create an item', icon: 'plus', act: 'create:item' },
   { label: 'Write a record', icon: 'record', act: 'create:record' },
   { label: 'Start a diagram', icon: 'diagram', act: 'create:diagram' },

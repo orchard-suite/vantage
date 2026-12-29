@@ -120,6 +120,10 @@ describe("a conversation's place in the list", () => {
     expect(side.forkedFrom).toBe(c.id);
     expect(side.side).toBe(true);
     expect(side.title).toBe('Side chat');
+    // A copy stands in the space its source does.
+    const slug = (await h.call<{ workspaces: { slug: string }[] }>(ANA, '/api/v1/workspaces')).body.workspaces[0]!.slug;
+    await h.change(ANA, c.id, { space: slug });
+    expect((await h.call<ConversationSummary>(ANA, forkPath(c.id), 'POST', { turn: 't1' })).body.space?.slug).toBe(slug);
     // Deleting the source leaves its forks, with no link.
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}`, 'DELETE')).status).toBe(200);
     expect((await h.call<ConversationSummary>(ANA, `${SPROUT_API}/${fork.id}`)).body.forkedFrom).toBeUndefined();

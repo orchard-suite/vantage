@@ -13,6 +13,7 @@ import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { Move, MoveAct, MoveLine } from '../../../hub/src/web/space-moves.ts';
 import { LANES, type Lane } from '../../../hub/src/web/space-moves.ts';
 import { isUnread, type WidgetData } from '../../../hub/src/web/today-model.ts';
+import { composerDrafts, NEW_CHAT_DRAFT_KEY } from '../chat/composer/draft-store.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { dock, NEW_CHAT } from '../frame/dock-store.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -91,7 +92,7 @@ function Act({ act, slug, ghost, lead }: { readonly act: MoveAct; readonly slug:
       );
     case 'sprout':
       return (
-        <button type="button" className={cls} title={HANDS} onClick={() => dock.handOver(act.ask, NEW_CHAT)}>
+        <button type="button" className={cls} title={HANDS} onClick={() => { composerDrafts.setSpace(NEW_CHAT_DRAFT_KEY, slug); dock.handOver(act.ask, NEW_CHAT); }}>
           <Icon name="chat" size={13} />
           {act.label}
         </button>
