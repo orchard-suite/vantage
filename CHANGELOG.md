@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.65.0](https://github.com/orchard-suite/vantage/compare/v11.64.6...v11.65.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let the reference host rest a chat ([6e178da](https://github.com/orchard-suite/vantage/commit/6e178da62a772177e0424d0d1e98a5866c4d729a))
+
+### Bug Fixes
+
+* **vantage:** press a thing once it stands still ([f568127](https://github.com/orchard-suite/vantage/commit/f568127c8dda0b54bfc6a11af07340761162b221))
+* **vantage:** give each guide task a free chat ([ce36753](https://github.com/orchard-suite/vantage/commit/ce3675369e8e72d32177b63d7e4cd1467c491410))
+
 ## [11.64.6](https://github.com/orchard-suite/vantage/compare/v11.64.5...v11.64.6) (2026-12-29)
 
 ### Bug Fixes
