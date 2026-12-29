@@ -19,7 +19,7 @@ You can also fill it yourself. Under **Or start from**, pick one:
 | Start from | What goes in the plan |
 |---|---|
 | **A view** | The next items from a list you saved |
-| **An epic** | The epic's open items that are in no other plan |
+| **An epic** | All of [one epic's open items](#from-an-epic) that are in no other plan |
 | **Work I pick** | The items you tick in [the work list](view:work-list) |
 | **Empty** | Nothing. You add items one at a time |
 
