@@ -1,8 +1,13 @@
 /**
  * The frames a deck's slides show in (VAN-3033). Each shows one slide of
- * the stacked picture by reference to it, its inner viewport the slide, so
- * the deck's pictures load once however many frames show them. An HTML
- * slide shows its own page live over its picture.
+ * the stacked picture by reference to it, its viewport the slide, so the
+ * deck's pictures load once however many frames show them. An HTML slide
+ * shows its own page live over its picture.
+ *
+ * A frame is plain HTML: a plane at the slide's own size, holding the
+ * picture and the pages, scaled whole to the room it has. A page inside an
+ * SVG is never scaled with it on every browser: WebKit draws it at full
+ * size, wherever it likes.
  *
  * The stage keeps one frame and turns it: the picture's window moves, and
  * a slide's page, once loaded, stays loaded beside the others. The page
@@ -10,6 +15,7 @@
  * side load ahead, so a turn never shows an empty frame.
  */
 import type { BundleView, LiveSlide } from './bundle.ts';
+import { h } from './dom.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -19,111 +25,150 @@ const liveOf = (view: BundleView, i: number): LiveSlide | undefined => {
   return live && /^(\/|https?:)/.test(live.src) ? live : undefined;
 };
 
-/** The frame's outer picture and its window on the stacked one, aimed at slide `i`. */
-function shell(source: string, view: BundleView, i: number): SVGSVGElement {
-  const w = String(view.width), hgt = String(view.deck!.slideHeight);
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.setAttribute('role', 'img');
-  const slide = document.createElementNS(SVG, 'svg');
-  slide.setAttribute('width', w);
-  slide.setAttribute('height', hgt);
-  const use = document.createElementNS(SVG, 'use');
-  use.setAttribute('href', `#${source}`);
-  slide.appendChild(use);
-  svg.appendChild(slide);
-  return aim(svg, view, i);
-}
-
-function aim(svg: SVGSVGElement, view: BundleView, i: number): SVGSVGElement {
-  svg.setAttribute('aria-label', view.deck!.slides[i]!.title);
-  svg.firstElementChild!.setAttribute('viewBox', slideBox(view, i));
-  return svg;
-}
-
 /** The part of the stacked picture one slide takes, as a viewBox. */
 export function slideBox(view: BundleView, i: number): string {
   return `0 ${view.deck!.slides[i]!.top} ${view.width} ${view.deck!.slideHeight}`;
 }
 
-/** A frame that shows one slide and never turns: a thumbnail. */
-export function frame(source: string, view: BundleView, i: number): SVGSVGElement {
-  const svg = shell(source, view, i);
+/** A frame's window, the plane in it at the slide's own size, and the picture on the plane. */
+interface Shell {
+  readonly el: HTMLElement;
+  readonly plane: HTMLElement;
+  readonly picture: SVGSVGElement;
+}
+
+function shell(source: string, view: BundleView, i: number): Shell {
+  const el = h('div', 'v-slide-frame');
+  el.setAttribute('role', 'img');
+  const plane = h('div', 'v-slide-plane');
+  plane.style.width = `${view.width}px`;
+  plane.style.height = `${view.deck!.slideHeight}px`;
+  const picture = document.createElementNS(SVG, 'svg');
+  const use = document.createElementNS(SVG, 'use');
+  use.setAttribute('href', `#${source}`);
+  picture.appendChild(use);
+  plane.appendChild(picture);
+  el.appendChild(plane);
+  const made = { el, plane, picture };
+  aim(made, view, i);
+  return made;
+}
+
+function aim(s: Shell, view: BundleView, i: number): void {
+  s.el.setAttribute('aria-label', view.deck!.slides[i]!.title);
+  s.picture.setAttribute('viewBox', slideBox(view, i));
+}
+
+/** Fits each frame's slide whole in the room the frame has, and keeps it fitted as the room changes. */
+let fitter: ResizeObserver | undefined;
+const fits = new WeakMap<Element, (w: number, h: number) => void>();
+function fit(s: Shell, view: BundleView, placed?: (box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }) => void): void {
+  const W = view.width, H = view.deck!.slideHeight;
+  fits.set(s.el, (w, hgt) => {
+    if (!w || !hgt) return;
+    const k = Math.min(w / W, hgt / H);
+    const x = (w - W * k) / 2, y = (hgt - H * k) / 2;
+    s.plane.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+    placed?.({ x, y, w: W * k, h: H * k });
+  });
+  fitter ??= new ResizeObserver((entries) => {
+    for (const e of entries) fits.get(e.target)?.(e.contentRect.width, e.contentRect.height);
+  });
+  fitter.observe(s.el);
+}
+
+function still(source: string, view: BundleView, i: number): Shell {
+  const s = shell(source, view, i);
   const live = liveOf(view, i);
-  if (live) svg.appendChild(liveSlide(live, view.deck!.slides[i]!.title, view.width, view.deck!.slideHeight));
-  return svg;
+  if (live) s.plane.appendChild(livePage(live, view.deck!.slides[i]!.title, view));
+  return s;
+}
+
+/** A frame that shows one slide and never turns: a thumbnail. */
+export function frame(source: string, view: BundleView, i: number): HTMLElement {
+  const s = still(source, view, i);
+  fit(s, view);
+  return s.el;
+}
+
+/** A small picture of part of a slide, `size` pixels large, its top left corner at `at` on the slide and `scale` pixels to each of the slide's. */
+export function cutOf(source: string, view: BundleView, i: number, at: { readonly x: number; readonly y: number }, scale: number, size: { readonly w: number; readonly h: number }): HTMLElement {
+  const s = still(source, view, i);
+  s.el.style.width = `${size.w}px`;
+  s.el.style.height = `${size.h}px`;
+  s.plane.style.transform = `scale(${scale}) translate(${-at.x}px,${-at.y}px)`;
+  return s.el;
 }
 
 /** A frame that turns from slide to slide, keeping each page it loaded. */
 export class SlideFrame {
-  readonly el: SVGSVGElement;
-  private readonly pages = new Map<number, SVGForeignObjectElement>();
+  readonly el: HTMLElement;
+  /** Lies over the slide exactly, in the slide's own units: what is drawn over a slide (a comment's region) goes here. */
+  readonly over: SVGSVGElement;
+  private readonly shell: Shell;
+  private readonly pages = new Map<number, HTMLIFrameElement>();
   private readonly loaded = new Set<number>();
   private at = 0;
 
   constructor(source: string, private readonly view: BundleView) {
-    this.el = shell(source, view, 0);
+    this.shell = shell(source, view, 0);
+    this.el = this.shell.el;
+    this.over = document.createElementNS(SVG, 'svg');
+    this.over.setAttribute('class', 'v-slide-over');
+    this.over.setAttribute('viewBox', `0 0 ${view.width} ${view.deck!.slideHeight}`);
+    this.el.appendChild(this.over);
+    fit(this.shell, view, (b) => Object.assign(this.over.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` }));
   }
 
   /** Shows slide `i`; `ahead` loads the slides on either side too. */
-  turn(i: number, ahead: boolean): SVGSVGElement {
+  turn(i: number, ahead: boolean): HTMLElement {
     this.at = i;
-    aim(this.el, this.view, i);
+    aim(this.shell, this.view, i);
     for (const k of ahead ? [i, i + 1, i - 1] : [i]) this.page(k);
     this.reveal();
     return this.el;
   }
 
-  /** The slide's page, loading once; undefined for a slide with none. */
-  private page(i: number): SVGForeignObjectElement | undefined {
+  /** Loads the slide's page, once; a slide with none has only its picture. */
+  private page(i: number): void {
     const live = liveOf(this.view, i);
-    if (!live) return undefined;
-    let fo = this.pages.get(i);
-    if (!fo) {
-      fo = liveSlide(live, this.view.deck!.slides[i]!.title, this.view.width, this.view.deck!.slideHeight);
-      fo.setAttribute('visibility', 'hidden');
-      const done = (): void => {
-        this.loaded.add(i);
-        if (i === this.at) this.reveal();
-      };
-      fo.firstElementChild!.addEventListener('load', done, { once: true });
-      fo.firstElementChild!.addEventListener('error', done, { once: true });
-      this.pages.set(i, fo);
-      this.el.appendChild(fo);
-    }
-    return fo;
+    if (!live || this.pages.has(i)) return;
+    const page = livePage(live, this.view.deck!.slides[i]!.title, this.view);
+    page.style.visibility = 'hidden';
+    const done = (): void => {
+      this.loaded.add(i);
+      if (i === this.at) this.reveal();
+    };
+    page.addEventListener('load', done, { once: true });
+    page.addEventListener('error', done, { once: true });
+    this.pages.set(i, page);
+    this.shell.plane.appendChild(page);
   }
 
   /** Shows the slide's page once it has loaded; until then the page shown stays, over a picture already turned. */
   private reveal(): void {
-    const has = this.pages.has(this.at);
-    if (has && !this.loaded.has(this.at)) return;
-    for (const [k, fo] of this.pages) fo.setAttribute('visibility', k === this.at ? 'visible' : 'hidden');
+    if (this.pages.has(this.at) && !this.loaded.has(this.at)) return;
+    for (const [k, page] of this.pages) page.style.visibility = k === this.at ? 'visible' : 'hidden';
   }
 }
 
 /**
  * An HTML slide's own page over its picture (VAN-3033): in a frame that
- * runs nothing, holds no access of the reader's, and takes no pointer, at
- * the slide's own size and scaled with the frame, so what is drawn over
- * it (a comment's region) still shows. The picture under it shows until
- * the page loads, and wherever the page cannot.
+ * runs nothing, holds no access of the reader's, and takes no pointer. It
+ * is written at the slide's own size, in CSS pixels, and scaled to the part
+ * of the slide it fills. The picture under it shows until the page loads,
+ * and wherever the page cannot.
  */
-function liveSlide(live: LiveSlide, title: string, width: number, height: number): SVGForeignObjectElement {
-  const fo = document.createElementNS(SVG, 'foreignObject');
-  for (const [k, v] of [['x', live.x], ['y', live.y], ['width', live.w], ['height', live.h]] as const) fo.setAttribute(k, String(v));
-  const frame = document.createElement('iframe');
-  frame.className = 'v-slide-live';
-  frame.setAttribute('sandbox', '');
-  frame.setAttribute('referrerpolicy', 'no-referrer');
-  frame.setAttribute('tabindex', '-1');
-  frame.title = title;
-  // An HTML slide is written at the slide's own size, in CSS pixels.
-  frame.style.width = `${width}px`;
-  frame.style.height = `${height}px`;
-  frame.style.transform = `scale(${live.w / width})`;
-  frame.src = live.src;
-  fo.appendChild(frame);
-  return fo;
+function livePage(live: LiveSlide, title: string, view: BundleView): HTMLIFrameElement {
+  const page = document.createElement('iframe');
+  page.className = 'v-slide-live';
+  page.setAttribute('sandbox', '');
+  page.setAttribute('referrerpolicy', 'no-referrer');
+  page.setAttribute('tabindex', '-1');
+  page.title = title;
+  page.style.width = `${view.width}px`;
+  page.style.height = `${view.deck!.slideHeight}px`;
+  page.style.transform = `translate(${live.x}px,${live.y}px) scale(${live.w / view.width})`;
+  page.src = live.src;
+  return page;
 }

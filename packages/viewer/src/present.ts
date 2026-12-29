@@ -1,5 +1,5 @@
 /**
- * Present mode: full screen, one view per slide in picker order. Right
+ * Present mode: the whole screen, one view per slide in picker order. Right
  * advances through the slide's steps and then to the next slide; Left goes
  * back the same way; Escape leaves.
  */
@@ -42,8 +42,7 @@ export class Presenter {
   enter(): void {
     this.on = true;
     this.host.root.classList.add('v-present');
-    const req = this.host.root.requestFullscreen?.bind(this.host.root);
-    if (req) req().catch(() => undefined);
+    void this.cover();
     const first = this.host.slides()[0];
     if (!this.host.currentId() && first) this.host.goTo(first);
     this.host.onToggle(true);
@@ -55,8 +54,22 @@ export class Presenter {
     this.on = false;
     this.host.root.classList.remove('v-present');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    this.uncover();
     this.host.onToggle(false);
     this.update();
+  }
+
+  /** Takes the whole screen. A browser that gives no element the screen (an iPhone) shows the viewer over the whole page instead. */
+  private async cover(): Promise<void> {
+    const { root } = this.host;
+    const full = root.requestFullscreen ? await root.requestFullscreen().then(() => true, () => false) : false;
+    if (full || !this.on || !root.showPopover || root.popover) return;
+    root.popover = 'manual';
+    root.showPopover();
+  }
+
+  private uncover(): void {
+    this.host.root.popover = null;
   }
 
   toggle(): void {

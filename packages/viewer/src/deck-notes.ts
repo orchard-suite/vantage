@@ -48,7 +48,7 @@ export class SpeakerPanel {
   }
 
   /** Shows a slide's notes and the next slide's picture; `next` is undefined on the last slide. */
-  show(notes: string | undefined, next: SVGSVGElement | undefined, nextTitle: string | undefined): void {
+  show(notes: string | undefined, next: HTMLElement | undefined, nextTitle: string | undefined): void {
     this.notes.textContent = notes?.trim() || 'No notes on this slide.';
     this.notes.classList.toggle('none', !notes?.trim());
     if (next) {
