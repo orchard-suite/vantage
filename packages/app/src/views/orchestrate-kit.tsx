@@ -8,7 +8,6 @@ import type { MoveOption } from '../../../hub/src/tracking/gate.ts';
 import { pageHref, type OrchestratePage, type PageAt } from '../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { splitOf, startedWords } from '../../../hub/src/web/start-words.ts';
-import type { MapModel } from '../../../hub/src/web/map-page.ts';
 import { get, send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
@@ -23,13 +22,19 @@ const enc = encodeURIComponent;
 export const item = (key: string): string => `/api/v1/items/${enc(key)}`;
 export const put = <T = { key: string }>(body: Readonly<Record<string, unknown>>): Promise<T> => send<T>('PUT', '/api/v1/items', body);
 
-type Change = { readonly [K in keyof PageAt]?: PageAt[K] | undefined };
+/** The view a list opens on. */
+const DEFAULT_VIEW = 'start';
+
+export type Change = { readonly [K in keyof PageAt]?: PageAt[K] | undefined };
 
 /** The address of the page with some of what it names changed. A tile or a plan in view stays only when named, and the epic a map is inside only on the map. */
 export function hrefOf(p: OrchestratePage, change: Change): string {
-  const { tab, in: inside, program, view, query, lens, sort, group, cols } = p;
-  const kept: Change = { tab, ...(tab === 'map' && !change.tab ? { in: inside } : {}), program, view, query, ...(lens !== 'state' ? { lens } : {}), sort, group, cols };
-  const to = Object.fromEntries(Object.entries({ ...kept, ...change }).filter(([, v]) => v !== undefined && v !== '')) as PageAt;
+  const { tab, in: inside, program, view, query, lens, sort, group, cols, rows } = p;
+  const kept: Change = { tab, ...(tab === 'map' && !change.tab ? { in: inside } : {}), program, view, query, ...(lens !== 'state' ? { lens } : {}), sort, group, cols, rows };
+  const asks = { ...kept, ...change };
+  // A list that opens on its board is told apart from it by the view its address names.
+  const at = asks.view === DEFAULT_VIEW || !asks.view ? (p.of?.board ? DEFAULT_VIEW : undefined) : asks.view;
+  const to = Object.fromEntries(Object.entries({ ...asks, view: at }).filter(([, v]) => v !== undefined && v !== '')) as PageAt;
   return pageHref(p.base, p.mode, to);
 }
 
@@ -40,7 +45,6 @@ export interface Told {
 }
 
 export interface Oz {
-  readonly m: MapModel;
   readonly p: OrchestratePage;
   readonly v: InView;
   readonly n: Names;

@@ -16,7 +16,7 @@ import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
-import { openCounts, openFirst, openRows, wordsOf, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
+import { openCounts, openFirst, openRows, wordsOf, type Roots, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
 import { pressIn } from '../tracking/start-asks.ts';
 import { startingAny } from '../tracking/starting.ts';
@@ -25,7 +25,9 @@ import { startedText, type Started } from './go-words.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
 import { TOP_DAYS } from '../friction/tops.ts';
 import { sizeTimesIn, SIZE_SAMPLE } from '../tracking/sizes.ts';
-import { people, spaces as spacesOf } from '../shared/facts.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { addDays, dueDay } from '../tracking/due.ts';
+import { people, spaces as spacesOf, teams } from '../shared/facts.ts';
 import { mapPlaces } from '../tracking/scope-map.ts';
 import { factsOf } from '../widgets/applies.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -33,11 +35,13 @@ import { isMine } from './library.ts';
 import { calendarDay, dayOf } from '../day.ts';
 import { itemHref } from './item-href.ts';
 import { bulkBar } from './work-bulk.ts';
-import { foundBy } from './orchestrate-found.ts';
+import { APART_ALL, APART_ROWS, foundBy, heldIn } from './orchestrate-found.ts';
 import { machinesIn } from '../tracking/zoom-read.ts';
 import { plansNamed } from './orchestrate-plans.ts';
 import { OPEN } from './orchestrate-filter.ts';
 import { REST_FROM, restOf } from './orchestrate-rest.ts';
+import { OUTLINED, WIDE, type Shape } from './worklist-model.ts';
+import { siteOf, sitesOf, wideOf } from './worklist-facts.ts';
 import { REVIEW, type CountedRow, type OrchestrateWork, type WorkEpic, type WorkRow } from './orchestrate-work-model.ts';
 
 /** Snags since the first day the map adds up: each item's own, and each epic's with everything under it. */
@@ -79,13 +83,13 @@ async function builtBy(ctx: AppContext, requests: readonly OutlineRow[]): Promis
   return new Map(rows.map((r) => [r.request, r.keys]));
 }
 
-/** Who asked for some of the rows: each name, and the address a filter names them by. */
-async function askersOf(ctx: AppContext, orgId: string, ids: ReadonlySet<string>): Promise<Map<string, { readonly name: string; readonly address: string }>> {
+/** Everyone the rows may name, by id: each name, and the address a filter names them by. */
+async function namesOf(ctx: AppContext, orgId: string): Promise<(id: string | null) => { readonly name: string; readonly address: string } | undefined> {
   const { byId } = await people(ctx.dbRead, orgId);
-  return new Map([...ids].flatMap((id) => {
-    const u = byId.get(id);
-    return u?.email ? [[id, { name: u.displayName?.trim() || u.email, address: u.email }] as const] : [];
-  }));
+  return (id) => {
+    const u = id ? byId.get(id) : undefined;
+    return u?.email ? { name: u.displayName?.trim() || u.email, address: u.email } : undefined;
+  };
 }
 
 /** Minutes of agent time a finished item of each kind and size took, where enough of them were timed. */
@@ -103,7 +107,11 @@ export interface WorkAsk {
   /** Each plan's day comes along: the map colors by it. */
   readonly days?: boolean;
   /** What the page is narrowed to, and whether it draws the list: over much open work only its first rows come, and the rest as counts. Without it every row does. */
-  readonly first?: { readonly view?: string; readonly program?: string; readonly list: boolean };
+  readonly first?: { readonly view?: string; readonly program?: string; readonly shape?: Shape };
+  /** A space's own list holds its people's tasks and risks too. */
+  readonly roots?: Roots;
+  /** Everything the filter found, past the first screens of what is no open row. */
+  readonly all?: boolean;
 }
 
 /** The place a thing falls in, by id. */
@@ -158,9 +166,10 @@ const spacesIn = (places: readonly SchedulePlace[]): string[] => [...new Set(pla
 /** The rows, the epics, and the one count of what waits on the reader. */
 export async function workOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], ask: WorkAsk): Promise<OrchestrateWork> {
   const spaces = spacesIn(places);
+  const roots = ask.roots ?? 'work';
   // Everything that can be asked before the rows are known goes with them, in one trip.
   const [first, { desk, mine }, { kinds, minutes }, held, snags, startedBy, startingBy, machines, press] = await Promise.all([
-    ask.first ? openFirst(ctx, p, spaces, REST_FROM) : openRows(ctx, p, spaces).then((whole) => ({ rows: whole, whole })),
+    ask.first ? openFirst(ctx, p, spaces, REST_FROM, roots) : openRows(ctx, p, spaces, roots).then((whole) => ({ rows: whole, whole })),
     deskOf(ctx, p, (s) => s),
     kindsIn(ctx.dbRead, p.orgId, spaces).then(async (all) => ({ kinds: all, minutes: await minutesOf(ctx, p, all) })),
     spacesOf(ctx.dbRead, p.orgId),
@@ -176,7 +185,8 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const yours = new Set(askBy.keys());
   const freed = new Set(desk.rows.filter((r) => r.form === 'freed').map((r) => r.key));
   const stopped = new Set(mine.stopped.rows.map((r) => r.key));
-  const due = new Map(mine.due.rows.map((r) => [r.key, r.due?.overdue ? ('late' as const) : ('soon' as const)]));
+  const today = dayOf();
+  const soon = addDays(today, ctx.config.DUE_SOON_DAYS);
   const byKind = new Map(kinds.map((k) => [k.id, k]));
 
   const laneOf = laneIn(places);
@@ -184,9 +194,10 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const isRequest = (i: OutlineRow): boolean => rootOf(byKind.get(i.kind_id)?.definition ?? {}) === 'request';
   /** The builds of some requests; a page with every row in hand reads them now, and one over many rows only for those it sends. */
   const builds = (of: readonly OutlineRow[]) => builtBy(ctx, of.filter(isRequest));
-  const [builtNow, askers, starts, shipped] = await Promise.all([
+  const [builtNow, person, grouped, starts, shipped] = await Promise.all([
     first.whole ? builds(leaves.map(({ i }) => i)) : undefined,
-    askersOf(ctx, p.orgId, new Set(leaves.flatMap(({ i }) => i.asker ?? []))),
+    namesOf(ctx, p.orgId),
+    teams(ctx.dbRead, p.orgId),
     startingBy(leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)),
     shippedAt(ctx, [...tops.values()].map((t) => t.i)),
   ]);
@@ -206,8 +217,15 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(kind ? { kind: kind.address } : {}),
       ...(epic ? { epic } : {}),
       state: aside ? 'aside' : group,
+      ready: i.ready,
+      ...(i.type ? { type: i.type } : {}),
       ...(i.ref ? { ref: i.ref } : {}),
+      ...(person(i.asker) ? { asker: person(i.asker)!.name } : {}),
+      ...(i.holds ? { holds: true as const } : {}),
+      ...(freed.has(i.key) && !starting ? { freed: true as const } : {}),
+      ...(i.frees ? { frees: i.frees } : {}),
       created: dayOf(i.created_at),
+      changed: Math.floor(+i.updated_at / 1000),
       ...(isRequest(i) ? { request: true as const } : {}),
       ...(starting || i.class === 'in-progress' ? { started: true as const } : {}),
       ...(i.plan ? { plan: i.plan } : {}),
@@ -223,16 +241,23 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     const says = aside ? (w.until && w.until !== 'owner' ? `Back ${/^\d{4}-/.test(w.until) ? `on ${calendarDay(w.until, dayOf())}` : `when ${w.until} is done`}` : undefined) : starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (stateText ?? 'Shaping') : group === 'waiting' && !row.waits ? 'waits on an answer' : undefined;
     const frees = Math.max(i.frees, a?.row.weight.frees ?? 0);
     const at = press.get(i.workspace_id);
+    const owner = w.owner_kind === 'team' ? grouped.byId.get(w.owner_id ?? '')?.name : person(w.owner_id)?.name;
+    const holder = w.agent ? (agents.get(w.agent) ?? 'An agent') : person(w.holder)?.name;
+    const dueOn = w.placed ? dueDay(w.placed) : undefined;
+    const site = w.placed ? siteOf(w.placed) : undefined;
     return {
       ...row,
       title: w.title,
       ...(w.short ? { short: w.short } : {}),
       href: itemHref(i.workspace, i.key),
-      ready: w.ready,
-      ...(w.type ? { type: w.type } : {}),
       ...(w.priority ? { priority: w.priority } : {}),
       ...(w.tags.length ? { tags: w.tags } : {}),
-      ...(i.asker && askers.has(i.asker) ? { asker: askers.get(i.asker)!.name } : {}),
+      ...(owner ? { owner } : {}),
+      ...(w.owner_kind === 'user' && w.owner_id === p.userId ? { owns: true as const } : {}),
+      ...(holder ? { holder } : {}),
+      ...(site ? { site } : {}),
+      ...(w.since ? { since: dayOf(new Date(w.since)) } : {}),
+      ...(dueOn ? { dueOn } : {}),
       ...(aside && w.back ? { back: w.back } : {}),
       ...(built ? { built } : {}),
       ...(go ? { go: startedText(go) } : {}),
@@ -242,9 +267,8 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(frees ? { frees } : {}),
       ...(a ? { ask: a.row.lane, rank: a.rank } : {}),
       moved: dayOf(i.updated_at),
-      ...(freed.has(i.key) && !starting ? { freed: true as const } : {}),
       ...(stopped.has(i.key) ? { stopped: true as const } : {}),
-      ...(due.has(i.key) ? { due: due.get(i.key)! } : {}),
+      ...(dueOn && dueOn <= soon ? { due: dueOn < today ? ('late' as const) : ('soon' as const) } : {}),
       ...(i.class === 'in-progress' && !i.claim_run && REVIEW.test(i.state) ? { review: true as const } : {}),
       // Its owner may ask for its start in a space they only read.
       ...(at && (!at.reads || i.mine) ? { yes: at.who } : {}),
@@ -268,14 +292,15 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const off = asks.flatMap(offRow);
   const all: CountedRow[] = [...counted.map((c) => c.row), ...off];
   const query = ask.query ?? OPEN;
-  const found = query === OPEN ? undefined : await foundBy(ctx, p, { spaces, query, drawn: new Set(all.map((r) => r.key)), tops: new Set(tops.keys()), kinds: byKind, laneOf, today: dayOf() });
-  const named = new Set([...all.filter((r) => !r.off).map((r) => r.key), ...tops.keys()]);
-  const under = Object.fromEntries(all.flatMap((r) => r.waits ?? []).flatMap((k) => (named.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
+  const found = query === OPEN ? undefined : await foundBy(ctx, p, { spaces, query, drawn: new Set(all.map((r) => r.key)), tops: new Set(tops.keys()), kinds: byKind, laneOf, today, roots, most: ask.all ? APART_ALL : APART_ROWS });
+  const inView = new Set([...all.filter((r) => !r.off).map((r) => r.key), ...tops.keys()]);
+  const under = Object.fromEntries(all.flatMap((r) => r.waits ?? []).flatMap((k) => (inView.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
   const used = new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.kind ?? []));
   const drawnKinds = kinds.filter((k) => used.has(k.address));
   // Two reads of the same work have the same mark, so a page never asks again for rows it holds.
   const stamp = (): string => `${items.length}.${items.reduce((t, i) => Math.max(t, +i.updated_at), 0)}`;
-  const opened = ask.first && all.length > REST_FROM ? restOf(all, { ...ask.first, query }, found?.keys ? new Set(found.keys) : undefined, dayOf(), stamp()) : { rows: all };
+  const { shape, ...narrow } = ask.first ?? {};
+  const opened = ask.first && all.length > REST_FROM ? restOf(all, { ...narrow, query, ...(shape && OUTLINED(shape) ? { shape } : {}) }, found?.keys ? new Set(found.keys) : undefined, today, stamp()) : { rows: all };
   const sent = new Set(opened.rows);
   const drawing = counted.filter((c) => sent.has(c.row));
   const [words, built, plans] = await Promise.all([
@@ -284,6 +309,15 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     plansNamed(ctx, p, [...new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.plan ?? []))], ask.days === true),
   ]);
   const gos = startedBy(drawing.map((c) => c.i.key));
+  const shown = drawing.flatMap((c) => words.get(c.i.id) ?? []);
+  const wide = WIDE.filter((c) => shape?.cols.includes(c));
+  const [agents, { sites, everything }, far] = await Promise.all([
+    agentLabels(ctx.dbRead, shown.map((w) => w.agent)),
+    // A space says how much it holds, so its places are read for all of that and not for the rows alone.
+    (roots === 'listed' ? heldIn(ctx, p, spaces, roots) : Promise.resolve(undefined)).then(async (all) => ({ everything: all?.n, sites: await sitesOf(ctx, p, all?.named ?? shown.flatMap((w) => (w.placed ? [w.placed] : []))) })),
+    wide.length ? wideOf(ctx, p, [...drawing.map((c) => c.i.key), ...(found?.extra ?? []).map((r) => r.key)], wide) : undefined,
+  ]);
+  const named = [...counted.map((c) => c.i.asker), ...shown.flatMap((w) => [w.holder, w.owner_kind === 'user' ? w.owner_id : null])].flatMap((id) => person(id) ?? []);
   // An item that went between the two reads has no words, and is not drawn.
   const rows: WorkRow[] = [
     ...drawing.flatMap((c) => {
@@ -304,13 +338,17 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     rows,
     epics,
     ...(Object.keys(under).length ? { under } : {}),
-    kinds: Object.fromEntries(drawnKinds.map((k) => { const { states, labels, numeric, types } = bulkBar(k); return [k.address, { states, labels, numeric, ...(types ? { types } : {}) }]; })),
+    kinds: Object.fromEntries(drawnKinds.map((k) => { const { states, labels, numeric, types } = bulkBar(k); return [k.address, { name: k.name, states, labels, numeric, ...(types ? { types } : {}) }]; })),
     asks: ask.person ? desk.counts.all : all.filter((r) => r.state === 'you').length,
     days: TOP_DAYS,
     ...(ask.yours ? { yours: true as const } : {}),
     filter: { query, ...(found ?? {}) },
     plans,
-    askers: Object.fromEntries([...askers.values()].map((a) => [a.name, a.address])),
+    askers: Object.fromEntries(named.map((a) => [a.name, a.address])),
+    ...(person(p.userId) ? { me: person(p.userId)!.name } : {}),
+    sites,
+    ...(far ? { wide: far } : {}),
+    ...(everything === undefined ? {} : { everything }),
     minutes: Object.fromEntries(drawnKinds.map((k) => [k.address, minutes[k.address] ?? {}])),
     machines,
   };

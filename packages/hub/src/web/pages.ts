@@ -46,11 +46,10 @@ import { starter } from './starters.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
-import { kindAmong, kindsIn } from '../tracking/kinds.ts';
-import { isRequest } from '../tracking/risk.ts';
-import { declinesByLine } from '../tracking/align.ts';
+import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
+import { movedWork, opensOnBoard, spaceWorkView } from './space-work.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { mapRoutes } from './map-page.ts';
 import { flowRoutes } from './flow-routes.ts';
@@ -236,13 +235,15 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     // A space's plan is Orchestrate's, cut to the space (VAN-3180 point 1): an old link to a plan look in Work opens it there.
     if (PLAN_LOOK.has(c.req.query('view') ?? '') || PLAN_LOOK.has(c.req.query('look') ?? '')) return c.redirect(orchestrateOf(workspace).href);
-    const tab0 = await workTabModel(ctx, p, kinds, c.req.query(), { ws: workspace });
-    // A request kind's owner sees which lines its declines quote (VAN-3149).
-    const declines = tab0.current && isRequest(tab0.current.definition) && workspace.role === 'author' ? await declinesByLine(ctx.dbRead, [workspace.id], tab0.current.id) : [];
-    const work = declines.length ? { ...tab0, declines } : tab0;
-    const kind = work.current;
-    // The head's tabs name the look, so the crumbs stop at Work in every look.
-    return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, undefined)], view: { kind: 'work', head, work: workView(workspace, work) } });
+    const typed = c.req.query();
+    const kindAt = typed['kind'] ? ((await kindAmong(ctx.dbRead, p.orgId, kinds, typed['kind'], workspace.slug)) ?? (await kindNamed(ctx.dbRead, p.orgId, typed['kind'], workspace.slug)))?.address : undefined;
+    // An address made before the list and Orchestrate's Work tab were one opens what it named (VAN-5073).
+    const older = movedWork(workspace, typed, kindAt);
+    if (older) return c.redirect(older);
+    // The title line names the look, so the crumbs stop at Work in every look.
+    const drawn = { ...partBase, node: 'work' as const, crumbs: [...spaceCrumbs, ...workCrumbs(workspace, undefined)] };
+    if (await opensOnBoard(ctx, p, workspace, typed['view'])) return sendPage(ctx, c, { ...drawn, view: { kind: 'work', head, work: workView(workspace, await workTabModel(ctx, p, kinds, { ...typed, view: 'board' }, { ws: workspace })) } });
+    return sendPage(ctx, c, { ...drawn, view: { kind: 'space-work', ...(await spaceWorkView(ctx, p, workspace, kinds, head, typed)) } });
   });
 
   // A permanent link opens the thing wherever it is now (VAN-3045).

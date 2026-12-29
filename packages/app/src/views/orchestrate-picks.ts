@@ -9,7 +9,9 @@
 import type { OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { splitOf, type StartSplit } from '../../../hub/src/web/start-words.ts';
-import { and, count, filterName, hours, PRIORITIES, type InView, type Names } from './orchestrate-model.ts';
+import { PRIORITIES } from '../../../hub/src/web/worklist-model.ts';
+import { and, count, hours, isNarrowed, todayHere, type InView, type Names } from './orchestrate-model.ts';
+import { filterName } from './worklist/fields.ts';
 
 /** A pick that is a place's work in no epic, by its lane. */
 const LOOSE = 'loose:';
@@ -97,11 +99,11 @@ export function minutes(p: OrchestratePage, r: WorkRow): number | undefined {
 }
 
 /** What a new plan of the picks is called, and where it says it came from: the one epic picked, or the filter in force. */
-export function newPlanOf(p: OrchestratePage, v: Pick<InView, 'view' | 'query'>, n: Names, keys: ReadonlySet<string>): { readonly title: string; readonly from: string; readonly named: boolean } {
+export function newPlanOf(p: OrchestratePage, v: Pick<InView, 'view' | 'query' | 'added'>, n: Names, keys: ReadonlySet<string>): { readonly title: string; readonly from: string; readonly named: boolean } {
   const [one] = keys;
   if (keys.size === 1 && n.epic.has(one!)) return { title: n.epic.get(one!)!, from: `epic:${one}`, named: true };
   const inside = p.tab === 'map' && p.in && n.epic.has(p.in) ? p.in : undefined;
   if (inside) return { title: n.epic.get(inside)!, from: `epic:${inside}`, named: true };
-  const name = filterName(p, v);
-  return { title: name ?? 'New plan', from: v.view ? `view:${v.view}` : `query:${v.query}`, named: name !== undefined };
+  const name = filterName(p, v, todayHere());
+  return { title: name ?? 'New plan', from: isNarrowed(v) ? `query:${v.query}` : `view:${v.view}`, named: name !== undefined };
 }

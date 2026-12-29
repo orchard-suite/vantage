@@ -87,7 +87,7 @@ test("a list never tells one reader that another person's move is theirs: each s
   expect((await atWorkNow(ctx, p, [], [here])).you.rows.find((r) => r.key === two)).toMatchObject({ asks: 'A question', plan: 'Price week' });
   expect((await atWorkNow(ctx, bob, [], [here])).waiting.plans.map((x) => x.n)).toEqual([1]);
   // A row a filter reads apart, such as an epic, says it too.
-  const found = await foundBy(ctx, bob, { spaces: [here], query: 'state:open', drawn: new Set(), tops: new Set(), kinds: new Map(), laneOf: () => undefined, today: '2026-01-02' });
+  const found = await foundBy(ctx, bob, { spaces: [here], query: 'state:open', drawn: new Set(), tops: new Set(), kinds: new Map(), laneOf: () => undefined, roots: 'work', most: 200, today: '2026-01-02' });
   expect(found.extra?.find((r) => r.key === one)?.go).toBe(`Started by ${name}, waits on ${name}'s machine`);
   // A builder at it now is the move, before the check's next pass writes so.
   const agent = await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });

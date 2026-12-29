@@ -2,14 +2,14 @@
  * Orchestrate (VAN-3126, VAN-3180, VAN-0032, VAN-5044 point 4): find work,
  * put it in a plan, start it, and see it through, on one page of three
  * tabs. Plans holds the plans and who is at work, Work every open thing in
- * one table, and Map the same work as a picture. One bar on top says whose
+ * the one work list (worklist/list.tsx), and Map the same work as a picture. One bar on top says whose
  * work and which programs, for all three; what is in view lives in the
  * address. A person who leads no program and has no agent reads their own
  * work alone.
  */
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { TAB_WORD, TABS, type Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { TAB_WORD, TABS, type OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { dock } from '../frame/dock-store.ts';
 import { useDismiss } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -23,37 +23,51 @@ import { MapTab } from './orchestrate-map.tsx';
 import { NewPlan } from './orchestrate-new.tsx';
 import { PlansTab } from './orchestrate-plans.tsx';
 import { useWhole } from './orchestrate-whole.ts';
-import { WorkTab } from './orchestrate-work.tsx';
+import { picks } from './orchestrate-visit.ts';
+import { WorkList } from './worklist/list.tsx';
 
-const BODY: Readonly<Record<Tab, () => React.ReactNode>> = { plans: PlansTab, work: WorkTab, map: MapTab };
-
-export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
+/** The page as its address asks for it, with the acts on it: what Orchestrate and a space's Work both draw from. */
+export function useWorkPage(page: OrchestratePage): { readonly oz: Oz; readonly touch: () => void; readonly toast: ReactNode } {
   const here = useHere();
   const today = todayHere();
-  const { page: p, touch } = useWhole(useMemo(() => pageAt(view.page, here), [view.page, here]));
+  const { page: p, touch } = useWhole(useMemo(() => pageAt(page, here), [page, here]));
   const v = useMemo(() => inView(p, today), [p, today]);
   const n = useMemo(() => namesOf(p), [p]);
   const { busy, told, tell, run, hush } = useRuns();
   const at = useRef(p);
   at.current = p;
-  const oz: Oz = useMemo(() => ({ m: view, p, v, n, today, busy, tell, run, go: (change, replace) => navigate(hrefOf(at.current, change), replace ? { replace } : undefined) }), [view, p, v, n, today, busy]);
-  const Body = BODY[p.tab];
+  const oz: Oz = useMemo(() => ({ p, v, n, today, busy, tell, run, go: (change, replace) => navigate(hrefOf(at.current, change), replace ? { replace } : undefined) }), [p, v, n, today, busy]);
+  useLayoutEffect(() => picks.on(p.base), [p.base]);
+  return { oz, touch, toast: <Toast told={told} hush={hush} run={run} /> };
+}
+
+export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
+  const { oz, touch, toast } = useWorkPage(view.page);
+  const { tab } = oz.p;
   return (
     <OzContext.Provider value={oz}>
-      <div className="oz fills" onPointerMove={touch} onPointerDown={touch} onKeyDown={touch}>
-        <Top />
-        <div className={`oz-body t-${p.tab}`}>
-          <Body />
+      {tab === 'work' ? (
+        <div className="wl-page fills" onPointerMove={touch} onPointerDown={touch} onKeyDown={touch}>
+          <div className="oz">
+            <Top m={view} />
+          </div>
+          <WorkList />
+          {toast}
         </div>
-        <Toast told={told} hush={hush} run={run} />
-      </div>
+      ) : (
+        <div className="oz fills" onPointerMove={touch} onPointerDown={touch} onKeyDown={touch}>
+          <Top m={view} />
+          <div className={`oz-body t-${tab}`}>{tab === 'plans' ? <PlansTab /> : <MapTab />}</div>
+          {toast}
+        </div>
+      )}
     </OzContext.Provider>
   );
 }
 
 /** The one bar: the tabs, whose work, which programs, a search, and New plan. */
-function Top() {
-  const { m, p } = useOz();
+function Top({ m }: { readonly m: ViewOf<'map'> }) {
+  const { p } = useOz();
   const lane = p.lanes.find((l) => l.id === p.program);
   const mode = m.modes.find((x) => x.id === p.mode);
   const stay = p.tab === 'plans' && p.at ? { at: p.at } : {};

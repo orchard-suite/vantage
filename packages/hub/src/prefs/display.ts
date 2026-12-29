@@ -28,13 +28,16 @@ export type ViewDisplay = z.output<typeof ViewDisplaySchema>;
 
 /**
  * Where a display is kept: a space's slug and the list in it, `<space>/<kind's slug there>`, or `<space>/*` for all its work, or `goals` for the Goals place.
- * A view of a list that has a shape of its own keeps its choices apart, after an `@`: `<space>/*@start` (VAN-5084).
+ * Each view of the work list keeps its choices apart, after an `@` (VAN-5084): `<space>/*@bugs` on a space's Work page, `orchestrate@bugs` on Orchestrate's.
  * A place kept under a kind's old prefix still reads, and no list answers to it.
  */
-export const PlaceSchema = z.string().regex(/^(goals|[a-z0-9][a-z0-9-]{0,79}\/(\*|[A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]{0,79})(@[a-z][a-z0-9-]{0,39})?)$/);
+export const PlaceSchema = z.string().regex(/^(goals|(orchestrate|[a-z0-9][a-z0-9-]{0,79}\/(\*|[A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]{0,79}))(@[a-z0-9][a-z0-9-]{0,79})?)$/);
 
 /** The place key of the Goals place (VAN-5054), which is in no space. */
 export const GOALS_PLACE = 'goals';
+
+/** The place key of Orchestrate's Work, which is a person's own list wherever they open it. */
+export const ORCHESTRATE_PLACE = 'orchestrate';
 
 /** The place key of a space's list: a kind by its address, or all the space's work. */
 export const placeOf = (space: string, kind: string | undefined): string => `${space}/${kind ? kind.slice(kind.indexOf('/') + 1) : '*'}`;
@@ -74,6 +77,12 @@ export function mineAt(prefs: Readonly<Record<string, unknown>>, place: string):
   return { ...(view ? { view } : {}), ...(Object.keys(views).length ? { views } : {}) };
 }
 
+/** What a person kept of each view of a list, by the view's id, from the places that begin with the list's own. */
+export function viewsKept(displays: unknown, place: string): Readonly<Record<string, ViewDisplay>> {
+  const at = `${place}@`;
+  return Object.fromEntries(Object.entries((displays as Readonly<Record<string, ViewDisplay>> | undefined) ?? {}).flatMap(([k, d]) => (k.startsWith(at) ? [[k.slice(at.length), d]] : [])));
+}
+
 /** A space's defaults for everyone, by place, as its settings keep them. */
 export const SpaceDisplaysSchema = z.record(PlaceSchema, PlaceDisplaySchema);
 
@@ -81,4 +90,10 @@ export const SpaceDisplaysSchema = z.record(PlaceSchema, PlaceDisplaySchema);
 export function sharedAt(settings: Readonly<Record<string, unknown>>, place: string): PlaceDisplay | undefined {
   const parsed = SpaceDisplaysSchema.safeParse(settings['displays'] ?? {});
   return parsed.success ? parsed.data[place] : undefined;
+}
+
+/** What a space set for everyone of each view of a list, by the view's id. */
+export function viewsShared(settings: Readonly<Record<string, unknown>>, place: string): Readonly<Record<string, ViewDisplay>> {
+  const parsed = SpaceDisplaysSchema.safeParse(settings['displays'] ?? {});
+  return parsed.success ? viewsKept(Object.fromEntries(Object.entries(parsed.data).flatMap(([k, d]) => (d.views?.list ? [[k, d.views.list]] : []))), place) : {};
 }

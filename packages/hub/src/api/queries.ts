@@ -13,6 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { badRequest, notFound } from '../http.ts';
+import { requireWorkspace } from '../authz.ts';
 import { runCommand } from '../tracking/command.ts';
 import { listSaved, savedLink, savedQuery, writeSaved } from '../tracking/saved-query.ts';
 import { QUERY_MAX } from '../tracking/query.ts';
@@ -22,6 +23,7 @@ import { kindPlace, mapModeOf, mapPlaces } from '../tracking/scope-map.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { findItem } from '../tracking/access.ts';
 import { orchestrateRows } from '../web/orchestrate-page.ts';
+import { spaceRows } from '../web/space-work.ts';
 
 const CommandBody = z.object({ command: z.string().min(1).max(QUERY_MAX) }).strict();
 const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX), space: z.string().trim().min(1).max(64).optional(), plans: z.boolean().optional() }).strict();
@@ -46,10 +48,11 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title') }));
   });
 
-  reg.add({ method: 'get', path: '/orchestrate/work', summary: "Every open row of an Orchestrate, as its Work and Map draw them. Over much open work the page itself opens on the first rows and counts the rest; this is the rest. space and mode (mine, ours, or everything) are Orchestrate's own. For a few items, ask GET /items?query=", tag: 'items', query: ['space', 'mode'], auth: 'user' });
+  reg.add({ method: 'get', path: '/orchestrate/work', summary: "Every open row of an Orchestrate, as its Work and Map draw them. Over much open work the page itself opens on the first rows and counts the rest; this is the rest. space and mode (mine, ours, or everything) are Orchestrate's own; of=work reads the space's own Work page, its people's tasks and risks with it. For a few items, ask GET /items?query=", tag: 'items', query: ['space', 'mode', 'of'], auth: 'user' });
   app.get('/orchestrate/work', async (c) => {
     const space = c.req.query('space')?.trim();
     if (!space) throw badRequest('it names the space whose Orchestrate it is: /orchestrate/work?space=shop');
+    if (c.req.query('of') === 'work') return c.json(await spaceRows(ctx, principal(c), await requireWorkspace(ctx.db, principal(c), space, 'viewer')));
     return c.json(await orchestrateRows(ctx, principal(c), space, mapModeOf(c.req.query('mode'))));
   });
 

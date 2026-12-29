@@ -78,7 +78,7 @@ const SCOPE_DEPTH = 64;
  * its Lineup look shows (its owner scope when that steers, else the nearest
  * steering scope above it).
  */
-async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Promise<{ dept?: string; steer?: string }> {
+export async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Promise<{ dept?: string; steer?: string }> {
   const r = await ctx.dbRead.query<{ dept: string | null; steer: string | null }>(
     `with recursive up (id, parent, depth) as (
        select s.id, s.parent, 0 from scopes s join workspaces w on w.org_id = s.org_id and w.scope = s.id where w.org_id = $1 and w.slug = $2

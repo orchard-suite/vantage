@@ -1,39 +1,51 @@
 /**
- * The filters of Orchestrate's Work and Map (VAN-3180): a person picks
- * them from lists and never types one. The item query (VAN-3042) stays
- * the stored form, so a saved view reads the same here, on a space's Work
- * tab, and to an agent: a chip is one clause, and several picks in one
- * list are one clause with commas. The page judges a row by the clauses it
- * can read off the row at once, and the hub's own answer follows. Pure, so
- * the app and the hub share it.
+ * The filters of the work list and of Orchestrate's Map (VAN-3180,
+ * VAN-5073): a person picks them from lists, and may type one. The item
+ * query (VAN-3042) stays the stored form, so a saved view reads the same
+ * on every list and to an agent: a chip is one clause, and several picks
+ * in one list are one clause with commas. A view that ships is a query
+ * with a shape; what a person adds goes beside its clauses, and comes off
+ * without them. The page judges a row by the clauses it can read off the
+ * row at once, and the hub's own answer follows. Pure, so the app and the
+ * hub share it.
  */
 import { dateRange, parseQuery, queryText, type Clause, type ParsedQuery } from '../tracking/query.ts';
 import type { CountedRow } from './orchestrate-work-model.ts';
+import type { GroupBy, SortBy } from './worklist-model.ts';
 
-/** A view that ships: a name and what it holds, as a query, or a rule the page reads off the rows. */
+/** A view that ships: a name, what it holds, as a query or a rule the page reads off the rows, and how it opens. */
 export interface ShippedView {
   readonly id: string;
   readonly name: string;
   readonly query: string;
   /** What no query says: what waits on the reader, and work someone started and left. */
   readonly only?: 'you' | 'resting';
+  /** How it is grouped and ordered as it opens; else by what can start, the last changed first. */
+  readonly group?: GroupBy;
+  readonly sort?: SortBy;
+  /** A space's list has it, and Orchestrate, which is the reader's own work already, does not. */
+  readonly space?: true;
 }
 
 export const OPEN = 'state: open';
 export const VIEWS: readonly ShippedView[] = [
-  { id: 'open', name: 'Everything open', query: OPEN },
+  { id: 'start', name: 'What can start', query: OPEN },
   { id: 'you', name: 'Needs you', query: OPEN, only: 'you' },
   { id: 'freed', name: 'Just came free', query: 'is: freed' },
   { id: 'resting', name: 'Started, nobody on it', query: OPEN, only: 'resting' },
+  { id: 'incoming', name: 'Incoming', query: `created: -7d ${OPEN}`, group: 'day', sort: 'created' },
+  { id: 'mine', name: 'Mine', query: 'holder: me', space: true },
   { id: 'loose', name: 'In no plan', query: `plan: none ${OPEN}` },
-  { id: 'bugs', name: 'Bugs', query: `type: bug ${OPEN}` },
+  { id: 'bugs', name: 'Bugs', query: `type: bug,problem ${OPEN}` },
   { id: 'untyped', name: 'No type yet', query: `type: none ${OPEN}` },
   { id: 'requests', name: 'Requests', query: `base: request ${OPEN}` },
+  { id: 'open', name: 'Everything open', query: OPEN, group: 'none', sort: 'created' },
+  { id: 'all', name: 'Everything, with finished', query: '', group: 'none' },
 ];
 /** Work that is out of the way until someone asks for it. */
 export const APART: readonly ShippedView[] = [
-  { id: 'aside', name: 'Set aside', query: 'start: aside' },
-  { id: 'machines', name: 'Found by machines', query: `base: insight ${OPEN}` },
+  { id: 'aside', name: 'Set aside', query: 'start: aside', group: 'none' },
+  { id: 'machines', name: 'Found by machines', query: `base: insight ${OPEN}`, group: 'none', sort: 'created' },
 ];
 export const viewNamed = (id: string | undefined): ShippedView | undefined => [...VIEWS, ...APART].find((v) => v.id === id);
 
@@ -65,29 +77,83 @@ export function withOrder(query: string, sort: string | undefined, limit: number
   return [queryText(rest), ...(sort ? [`sort: ${sort}`] : []), ...(limit ? [`limit: ${limit}`] : [])].filter(Boolean).join(' ');
 }
 
-/** What the page is narrowed by: the view in force, if a rule of its own is on, and the query. */
-export interface Narrowed {
-  readonly view?: string;
+/** A view a person saved, as far as the filter reads it. */
+export interface Saved {
+  readonly slug: string;
   readonly query: string;
 }
 
-/** The view and the query an address asks for: a query wins over the view's own, and a view's rule stays on beside it. */
-export function narrowedBy(view: string | undefined, query: string | undefined): Narrowed {
-  const v = viewNamed(view);
-  const text = query?.trim() || v?.query || OPEN;
-  const on = v?.only ? v.id : [...VIEWS, ...APART].find((x) => !x.only && x.query === text)?.id;
-  return { ...(on ? { view: on } : {}), query: text };
+/** What the page is narrowed by: the view it stands in, by its id, the whole query, and what of the query a person added to the view; nothing added is told where the query does not read. */
+export interface Narrowed {
+  readonly view: string;
+  readonly query: string;
+  readonly added?: ParsedQuery;
+}
+
+/** The view and the query an address asks for: a query with no view stands in the view it says all of, and a view stays on while the query still holds it. */
+export function narrowedBy(view: string | undefined, query: string | undefined, saved: readonly Saved[] = []): Narrowed {
+  const own = saved.map((s) => ({ id: s.slug, query: s.query }));
+  const named = viewNamed(view) ?? own.find((s) => s.id === view);
+  const text = query?.trim() || (named?.query ?? OPEN);
+  const on = standsIn(named, text, own);
+  const added = addedTo(on.query, text);
+  return { view: on.id, query: text, ...(added ? { added } : {}) };
+}
+
+const said = (c: Clause): string => `${c.not ? '-' : ''}${c.field}:${c.value.toLowerCase()}`;
+
+/** What a query adds to a view's own, or nothing when it does not hold all the view asks. A query that says where open work stands is inside open work. */
+function addedTo(own: string, query: string): ParsedQuery | undefined {
+  const [base, whole] = [readQuery(own), readQuery(query)];
+  if (!base || !whole) return undefined;
+  const left = [...whole.clauses];
+  for (const c of base.clauses) {
+    const at = left.findIndex((x) => said(x) === said(c));
+    if (at >= 0) left.splice(at, 1);
+    else if (said(c) !== 'state:open' || !left.some((x) => x.field === 'start' && !x.not && !x.value.includes('done'))) return undefined;
+  }
+  return { ...whole, clauses: left };
+}
+
+/** A view's own query with what a person added after it. */
+export const withAdded = (own: string, added: ParsedQuery): string => {
+  const base = readQuery(own);
+  return base ? queryText({ ...added, clauses: [...base.clauses, ...added.clauses], words: added.words }) : queryText(added);
+};
+
+type ViewQuery = Pick<ShippedView, 'id' | 'query'>;
+
+/** The view a list stands in: the one its address names while the query still holds it, else the one that is this very query, else all open work, or everything. */
+function standsIn(view: ViewQuery | undefined, query: string, own: readonly ViewQuery[]): ViewQuery {
+  if (view && addedTo(view.query, query)) return view;
+  return [...VIEWS.filter((v) => !v.only), ...APART, ...own].find((x) => x.query === query) ?? viewNamed(addedTo(OPEN, query) ? 'start' : 'all')!;
 }
 
 const list = (v: string): string[] => v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 const SIZES: Readonly<Record<string, string>> = { s: 's', small: 's', m: 'm', medium: 'm', l: 'l', large: 'l', xl: 'xl' };
 const sizeOf = (v: string): string => SIZES[v.toLowerCase()] ?? v.toLowerCase();
 
+/** The address each person the rows name is filtered by, by their name. */
+export type Addresses = Readonly<Record<string, string>>;
+
 /** Whether a row has what a clause asks; undefined when only the hub can say. */
-function clause(r: CountedRow, c: Clause, today: string): boolean | undefined {
+function clause(r: CountedRow, c: Clause, today: string, who?: Addresses): boolean | undefined {
   const v = c.value;
   const oneOf = (have: string | undefined): boolean => (v === '*' ? !!have : v.toLowerCase() === 'none' ? !have : !!have && list(v).includes(have.toLowerCase()));
+  const person = (name: string | undefined): boolean | undefined => (v.toLowerCase() === 'none' ? !name : !name ? false : who?.[name] === undefined ? undefined : who[name] === v);
   switch (c.field) {
+    case 'is':
+      return v === 'freed' ? r.freed === true : undefined;
+    case 'holder':
+      return v === 'me' ? r.holds === true : person(r.holder);
+    case 'owner':
+      return v === 'me' ? r.owns === true : person(r.owner);
+    case 'asker':
+      return v === 'me' ? undefined : person(r.asker);
+    case 'kind':
+      return r.kind === undefined ? undefined : r.kind.toLowerCase() === v.toLowerCase() || undefined;
+    case 'due':
+      return v === 'overdue' ? r.due === 'late' : v === 'soon' ? r.due === 'soon' : undefined;
     case 'state':
       return v === 'open' ? !r.closed : undefined;
     case 'start':
@@ -113,6 +179,7 @@ function clause(r: CountedRow, c: Clause, today: string): boolean | undefined {
       return v === '*' ? have.length > 0 : v.toLowerCase() === 'none' ? !have.length : list(v).some((t) => have.includes(t));
     }
     case 'label':
+      if (/^(feature|domain)=/.test(v)) return v === 'feature=' ? !r.site || r.site.startsWith('domain:') : r.site === (v.startsWith('domain=') ? `domain:${v.slice(7)}` : v.slice(8)) || undefined;
       return v.startsWith('size=') ? (v === 'size=*' ? !!r.size : v === 'size=' ? !r.size : !!r.size && list(v.slice(5)).map(sizeOf).includes(sizeOf(r.size))) : undefined;
     case 'created':
     case 'updated': {
@@ -126,10 +193,10 @@ function clause(r: CountedRow, c: Clause, today: string): boolean | undefined {
 }
 
 /** Whether a row is in a query; undefined when a part of it is the hub's to say. */
-export function judged(r: CountedRow, q: ParsedQuery, today: string): boolean | undefined {
+export function judged(r: CountedRow, q: ParsedQuery, today: string, who?: Addresses): boolean | undefined {
   let sure = true;
   for (const c of q.clauses) {
-    const at = clause(r, c, today);
+    const at = clause(r, c, today, who);
     if (at === undefined) sure = false;
     else if (at === c.not) return false;
   }
@@ -149,14 +216,27 @@ export function readQuery(text: string): ParsedQuery | undefined {
 /** Whether a query asks for open work and says no more of where it stands: work set aside is then kept out of the way, until a filter or its own view asks for it. */
 export const leavesAside = (q: ParsedQuery | undefined): boolean => !!q && q.clauses.some((c) => c.field === 'state' && c.value === 'open' && !c.not) && !q.clauses.some((c) => c.field === 'start');
 
-/** The clause on a field, by the picker's own name for it: size is a label. */
-const isOn = (field: string) => (c: Clause): boolean => (field === 'size' ? c.field === 'label' && c.value.startsWith('size=') : c.field === field);
+/** A clause as the picker names it: size, and the place in the product, are labels; a request is a kind of work. A value that is empty asks for the rows with nothing there. */
+function named(c: Clause): { readonly field: string; readonly value: string } {
+  const label = c.field === 'label' ? /^(size|feature|domain)=(.*)$/.exec(c.value) : null;
+  if (label) return { field: label[1] === 'size' ? 'size' : 'site', value: label[2] ? (label[1] === 'domain' ? `domain:${label[2]}` : label[2]) : 'none' };
+  if (c.field === 'base') return { field: 'kind', value: c.value };
+  return c.field === 'ref' && c.value === '*' && c.not ? { field: 'ref', value: 'none' } : { field: c.field, value: c.value };
+}
+
+/** One of the picker's picks as a clause. */
+function clauseOf(field: string, value: string): Clause {
+  if (field === 'size') return { field: 'label', value: `size=${value === 'none' ? '' : value}`, not: false };
+  if (field === 'site') return { field: 'label', value: value === 'none' ? 'feature=' : value.startsWith('domain:') ? `domain=${value.slice(7)}` : `feature=${value}`, not: false };
+  if (field === 'kind' && (value === 'request' || value === 'insight')) return { field: 'base', value, not: false };
+  if (field === 'ref' && value === 'none') return { field: 'ref', value: '*', not: true };
+  return { field: field as Clause['field'], value, not: false };
+}
 
 /** What is ticked in one of the picker's lists. */
 export function ticked(query: string, field: string): readonly string[] {
-  const c = readQuery(query)?.clauses.find((x) => isOn(field)(x) && !x.not);
-  const v = field === 'size' ? c?.value.slice(5) : c?.value;
-  return v === undefined ? [] : v === '' ? ['none'] : v.split(',').map((x) => x.trim()).filter(Boolean);
+  const c = readQuery(query)?.clauses.find((x) => named(x).field === field && (!x.not || named(x).value === 'none'));
+  return c ? named(c).value.split(',').map((x) => x.trim()).filter(Boolean) : [];
 }
 
 const PLACES = ['state', 'start'];
@@ -166,9 +246,9 @@ export function picked(query: string, field: string, values: readonly string[]):
   const q = readQuery(query);
   if (!q) return query;
   const place = PLACES.includes(field);
-  const rest = q.clauses.filter((c) => !(isOn(field)(c) || (place && PLACES.includes(c.field))));
+  const rest = q.clauses.filter((c) => !(named(c).field === field || (place && PLACES.includes(c.field))));
   const next = values.join(',');
-  const made: Clause[] = next ? [field === 'size' ? { field: 'label', value: `size=${next === 'none' ? '' : next}`, not: false } : { field: field as Clause['field'], value: next, not: false }] : [];
+  const made: Clause[] = next ? [clauseOf(field, next)] : [];
   return queryText({ ...q, clauses: [...rest, ...made] });
 }
 
@@ -186,8 +266,42 @@ export function chipsIn(query: string): readonly Chip[] {
   if (!q) return query.trim() ? [{ field: '', value: query, rest: '' }] : [];
   const without = (over: Partial<ParsedQuery>): string => queryText({ ...q, ...over });
   return [
-    ...q.clauses.map((c, i): Chip => ({ field: c.field === 'label' && c.value.startsWith('size=') ? 'size' : c.field, value: c.field === 'label' && c.value.startsWith('size=') ? c.value.slice(5) || 'none' : c.value, ...(c.not ? { not: true as const } : {}), rest: without({ clauses: q.clauses.filter((_, j) => j !== i) }) })),
+    ...q.clauses.map((c, i): Chip => ({ ...named(c), ...(c.not && named(c).value !== 'none' ? { not: true as const } : {}), rest: without({ clauses: q.clauses.filter((_, j) => j !== i) }) })),
     ...q.words.map((w, i): Chip => ({ field: '', value: w, rest: without({ words: q.words.filter((_, j) => j !== i) }) })),
     ...(q.any ?? []).map((a, i): Chip => ({ field: '', value: queryText({ clauses: [], words: [], any: [a], columns: [] }), rest: without({ any: q.any!.filter((_, j) => j !== i) }) })),
   ];
+}
+
+/* The rows a filter keeps. */
+
+/** Someone started it, and nobody is on it now. */
+export const resting = (r: CountedRow): boolean => r.started === true && r.state !== 'building' && r.state !== 'you' && r.state !== 'aside' && !r.off;
+
+/** What narrows the page: a view with a rule of its own, a query, and one program. */
+export interface Narrow {
+  readonly view?: string;
+  readonly query: string;
+  readonly program?: string;
+  /** The address of each person the rows name, so a filter by a person reads off the rows. */
+  readonly who?: Addresses;
+}
+
+/** The open rows a page keeps. `keys` is the hub's own answer to the query; without it a row is judged by what it says of itself. */
+export function rowsIn<R extends CountedRow>(rows: readonly R[], at: Narrow, keys: ReadonlySet<string> | undefined, today: string): readonly R[] {
+  const rule = viewNamed(at.view)?.only;
+  const parsed = readQuery(at.query);
+  const plain = at.query === OPEN;
+  const words = parsed?.words.map((w) => w.toLowerCase()) ?? [];
+  const leaves = rule !== 'you' && leavesAside(parsed);
+  return rows.filter((r) => {
+    if (at.program && r.lane !== at.program) return false;
+    if (rule === 'you' ? r.state !== 'you' : r.off) return false;
+    if (rule === 'resting' && !resting(r)) return false;
+    if (leaves && r.state === 'aside') return false;
+    if (plain) return true;
+    if (keys) return keys.has(r.key) || (r.off === true && rule === 'you');
+    // Words are the hub's to find in the whole item: until it answers, the ones a title or a key holds show.
+    const text = words.length ? `${r.key} ${'title' in r ? String(r.title) : ''}`.toLowerCase() : '';
+    return !parsed || (judged(r, parsed, today, at.who) !== false && words.every((w) => text.includes(w)));
+  });
 }

@@ -8,6 +8,7 @@ import type { OpenGroup } from '@vantage/layout/groups';
 import type { Lane } from '../desk/words.ts';
 import type { Readiness } from '../tracking/facts.ts';
 import type { BulkBar } from './work-bulk.ts';
+import type { Head, Shape, Tally, Wide } from './worklist-model.ts';
 
 /** Where the reader's own open work lives: Orchestrate's Work tab. */
 export const WORK_LIST = '/orchestrate?tab=work';
@@ -35,6 +36,17 @@ export interface WorkRow {
   readonly state: WorkState;
   /** Where it stands by the rule every list reads (VAN-5084): what a State filter picks by. */
   readonly ready?: Readiness;
+  /** The reader holds it, and the reader owns it. */
+  readonly holds?: true;
+  readonly owns?: true;
+  /** Who holds it, a person or the agent at work on it, and who owns it, by name. */
+  readonly holder?: string;
+  readonly owner?: string;
+  /** The first feature it names, by key, or the domain alone as `domain:<key>`. */
+  readonly site?: string;
+  /** The day it is due, and the day it came to the state it is in. */
+  readonly dueOn?: string;
+  readonly since?: string;
   /** Its story, bug, or task; a request's question, problem, or change. */
   readonly type?: string;
   readonly priority?: string;
@@ -70,8 +82,9 @@ export interface WorkRow {
   /** What it asks of the reader, and its place in their Inbox. */
   readonly ask?: Lane;
   readonly rank?: number;
-  /** The day it last changed. */
+  /** The day it last changed, and that moment in seconds, so the rows of one day keep their order. */
   readonly moved?: string;
+  readonly changed?: number;
   /** Snags on it in the last WORK_SNAG_DAYS. */
   readonly snags?: number;
   /** An ask that is no open item of its own (a ruling, an approval, an epic's question): listed, and never counted as open work. */
@@ -126,15 +139,35 @@ export interface WorkTile {
   readonly sum: WorkSum;
 }
 
+/** A feature the rows name, or a domain where they name it alone, as the catalog says it. */
+export interface WorkSite {
+  /** Domain › Feature. */
+  readonly name: string;
+  /** Its page in the catalog. */
+  readonly href?: string;
+  /** Where the feature stands: planned, preview, released, or retiring. */
+  readonly status?: string;
+  readonly tone?: '' | 'info' | 'ok' | 'warn';
+}
+
 export interface OrchestrateWork {
   readonly rows: readonly WorkRow[];
   /** Over a great deal of open work the page sends only its first rows (orchestrate-rest.ts): what they were narrowed by, how many rows that leaves in all, the map's tiles as counts, and the mark of the work they were read from. */
-  readonly rest?: { readonly stamp: string; readonly view?: string; readonly query: string; readonly program?: string; readonly n: number; readonly aside: number; readonly tiles: readonly WorkTile[] };
+  readonly rest?: {
+    readonly stamp: string;
+    readonly view?: string;
+    readonly query: string;
+    readonly program?: string;
+    readonly n: number;
+    readonly tiles: readonly WorkTile[];
+    /** The list's groups and order the first rows were cut for, each group's head, how all of it stands, and how many each view holds; absent where the list is not drawn. */
+    readonly list?: { readonly shape: Pick<Shape, 'group' | 'sort' | 'turned'>; readonly heads: readonly Head[]; readonly tally: Tally; readonly counts: Readonly<Record<string, number>> };
+  };
   readonly epics: readonly WorkEpic[];
   /** The epic of each thing waited on that is no row and no epic here: a part with open parts of its own, or one the filter hides. */
   readonly under?: Readonly<Record<string, string>>;
   /** What the picked rows of one kind may take: its states and its labels, by its address. */
-  readonly kinds: Readonly<Record<string, Pick<BulkBar, 'states' | 'labels' | 'numeric' | 'types'>>>;
+  readonly kinds: Readonly<Record<string, Pick<BulkBar, 'states' | 'labels' | 'numeric' | 'types'> & { readonly name: string }>>;
   /** What waits on the reader, as the Inbox and its badge count it. */
   readonly asks: number;
   /** How many days of snags a tile adds up. */
@@ -145,12 +178,20 @@ export interface OrchestrateWork {
   readonly filter: { readonly query: string; readonly keys?: readonly string[]; readonly extra?: readonly WorkRow[]; readonly more?: number; readonly error?: string };
   /** The plans its rows are in, by key: the name, and the day each ends or is likely done where the page asks. */
   readonly plans: Readonly<Record<string, { readonly title: string; readonly by?: string }>>;
-  /** Who asked for some of it, by name, and the address a filter names them by. */
+  /** Who asked for, owns, or holds some of it, by name, and the address a filter names them by. */
   readonly askers: Readonly<Record<string, string>>;
+  /** The reader's own name, as those rows say it. */
+  readonly me?: string;
+  /** What each feature and domain the rows name is, by the id a row names it by. */
+  readonly sites: Readonly<Record<string, WorkSite>>;
+  /** What the columns read apart say of each row, by its key, while one is shown. */
+  readonly wide?: Readonly<Record<string, Readonly<Partial<Record<Wide, string>>>>>;
   /** Minutes of agent time the finished work of each kind took, by the kind's address and the size, where enough was measured. */
   readonly minutes: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** Open cards the machines raised, which no list holds until it is asked. */
   readonly machines: number;
+  /** Everything here, finished work too. */
+  readonly everything?: number;
 }
 
 /** A state a person reads as waiting on a review. */

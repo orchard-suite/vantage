@@ -19,6 +19,7 @@ import type { AnalyticsModel } from './analytics-page.ts';
 import type { WorkHeadModel } from './work-head.ts';
 import type { ItemModel } from './item-model.ts';
 import type { WorkView } from './work-page.ts';
+import type { SpaceWorkView } from './space-work.ts';
 import type { TextPageModel } from './text-page.ts';
 import type { QueryPage } from './query-page.ts';
 import type { RequestModel } from './request-model.ts';
@@ -94,6 +95,7 @@ export type View =
   | { readonly kind: 'analytics'; readonly head?: SpaceHead; readonly work?: WorkHeadModel; readonly title?: string; readonly analytics?: AnalyticsModel }
   | { readonly kind: 'item'; readonly item: ItemModel }
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }
+  | ({ readonly kind: 'space-work' } & SpaceWorkView)
   | ({ readonly kind: 'text' } & TextPageModel)
   | ({ readonly kind: 'query' } & QueryPage)
   | ({ readonly kind: 'request' } & RequestModel)
