@@ -28,7 +28,7 @@ const loaded = (r: SkillRow): LoadedSkill => ({ id: r.id, namespace: r.namespace
 export async function skillsFor(ctx: AppContext, p: Principal): Promise<SkillRow[]> {
   const [rows, settings, mine] = await Promise.all([liveSkills(ctx.db, p.orgId), sproutSettings(ctx.db, p.orgId), memberWorkspaces(ctx.db, p)]);
   const teams = new Set(mine.filter((w) => w.kind === 'team' && settings.workspaces.has(w.id)).map((w) => w.id));
-  return rows.filter((r) => !r.refused && (r.workspace_id === null || teams.has(r.workspace_id)));
+  return rows.filter((r) => !r.refused && !settings.skillsOff.has(`${r.namespace}:${r.name}`) && (r.workspace_id === null || teams.has(r.workspace_id)));
 }
 
 /** The skills a conversation loads: those it began with, or, at its first session, the newest, which it keeps. */

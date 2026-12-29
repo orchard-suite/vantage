@@ -80,7 +80,7 @@ export interface AgentsPage {
 const REACH: readonly (readonly [string, keyof Facts])[] = [['Tools', 'tools'], ['Sites', 'reach'], ['Repositories', 'repositories'], ['Limits', 'fence'], ['Signs in as', 'identity']];
 const fact = (c: Copy, k: keyof Facts): string => String(c.facts[k]) || 'None';
 
-function reachOf(now: Copy, was: Copy | null): ReachRow[] {
+export function reachOf(now: Copy, was: Copy | null): ReachRow[] {
   const rows = REACH.map(([label, k]) => ({ label, now: fact(now, k), ...(was && fact(was, k) !== fact(now, k) ? { was: fact(was, k) } : {}) }));
   const shown = rows.filter((r) => r.was !== undefined || r.now !== 'None');
   if (was && was.reaches !== now.reaches && !shown.some((r) => r.was !== undefined)) return [...shown, { label: 'Changed', now: 'What it is built from, which these lines do not name' }];
@@ -114,7 +114,7 @@ function otherAgent(t: AgentTemplate): OtherAgent {
     name: t.name,
     title: t.title,
     line: `${live ? (own ? "A person's own tools" : "A space's tools") : t.now!.facts.runs === 'personal' ? 'A job for one person' : 'A job for a space'} · ${own ? `Version ${t.now!.version}` : inUse(t)}`,
-    href: live ? sproutHref('tools') : jobsHref('add'),
+    href: live ? sproutHref('apps/all') : jobsHref('add'),
     where: live ? 'Turned on at Tools' : 'Installed at Jobs',
   };
 }

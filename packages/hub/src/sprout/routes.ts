@@ -45,7 +45,7 @@ import { keepingLine, recordsSettings } from './records.ts';
 import { today } from './day.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutChats } from './chats.ts';
-import { claudeModels, keptModels, type ListModels } from './models.ts';
+import { readModels, type ListModels } from './models.ts';
 import { markedSummaries, markedSummary } from './marks.ts';
 import { keptIn, moveTo } from './space.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type Owner } from './store.ts';
@@ -154,9 +154,9 @@ function person(c: Context<HubEnv>): Principal {
   return p;
 }
 
-export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations: Live, lists: Live, list: ListModels = claudeModels(ctx)): Hono<HubEnv> {
+export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations: Live, lists: Live, list?: ListModels): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  const models = keptModels(ctx, list);
+  const models = readModels(ctx, list);
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void chats.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
   // Sprout opens over the app: beneath it is what the conversation is about, or the Desk.

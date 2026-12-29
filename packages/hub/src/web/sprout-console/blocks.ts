@@ -19,17 +19,16 @@ export type Field =
   | { readonly kind: 'switch'; readonly id: string; readonly label: string; readonly value: boolean; readonly says?: string }
   /** Lines of text, one to a line, kept as a list. */
   | { readonly kind: 'lines'; readonly id: string; readonly label: string; readonly value: readonly string[]; readonly rows?: number; readonly hint?: string }
-  /** Teams, people, and waves, picked from a list. */
-  | { readonly kind: 'who'; readonly id: string; readonly label: string; readonly value: readonly Who[]; readonly from: readonly WhoGroup[]; readonly none: string };
+  /** Teams, people, and waves, picked from the page's own list of them. */
+  | { readonly kind: 'who'; readonly id: string; readonly label: string; readonly value: readonly Who[]; readonly from: readonly WhoKind[]; /** What it says while nobody is picked. */ readonly none: string };
 
 export interface Who {
   readonly ref: string;
   readonly name: string;
 }
-export interface WhoGroup {
-  readonly label: string;
-  readonly who: readonly Who[];
-}
+export type WhoKind = 'wave' | 'team' | 'person';
+/** Everyone a page's forms may pick, once for the page. */
+export type Roster = Partial<Readonly<Record<WhoKind, readonly Who[]>>>;
 
 /** A short form that opens under the part whose button it is, and makes one call. */
 export interface Form {
@@ -131,7 +130,7 @@ export type Block =
   | { readonly kind: 'pair'; readonly parts: readonly [Section, Section] }
   | { readonly kind: 'cards'; readonly cards: readonly Card[] }
   | { readonly kind: 'person'; readonly name: string; readonly says: string; readonly pill?: { readonly text: string; readonly tone: Tone } }
-  | { readonly kind: 'find'; readonly label: string; readonly value: string; readonly from: readonly Who[]; readonly href: string }
+  | { readonly kind: 'find'; readonly label: string; readonly value: string; readonly from: readonly Who[]; /** Where a person's page is, before their id. */ readonly href: string }
   | { readonly kind: 'orgcard'; readonly card: OrgCard; readonly answers: Answers; readonly version: number; /** There is a pilot to try it on first. */ readonly pilot: boolean; readonly url: string; readonly back: string }
   | { readonly kind: 'note'; readonly text: string; readonly tone?: 'warn' | 'bad' };
 
@@ -142,6 +141,7 @@ export interface ConsolePage {
   readonly leaf?: true;
   readonly acts: readonly Act[];
   readonly blocks: readonly Block[];
+  readonly roster?: Roster;
 }
 
 export const row = (title: string, says?: string, ...acts: readonly Act[]): Part => ({ kind: 'row', title, ...(says ? { says } : {}), ...(acts.length ? { acts } : {}) });
