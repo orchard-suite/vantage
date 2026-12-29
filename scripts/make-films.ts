@@ -14,7 +14,7 @@
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { programs } from '../packages/hub/src/db/test-server.ts';
+import { blankDatabase, leaveServer } from '../packages/hub/src/db/test-server.ts';
 import { film } from '../packages/film/src/index.ts';
 import { filmed } from '../packages/cli/src/film.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
@@ -26,8 +26,11 @@ const MOMENT = Date.parse('2026-12-16T16:20:00Z');
 const faketime = process.env['CI'] && process.platform === 'linux' ? [...new Glob('usr/lib/*/faketime/libfaketime.so.1').scanSync({ cwd: '/', absolute: true })][0] : undefined;
 if (process.env['CI'] && !faketime) throw new Error('no libfaketime here, so every picture would change with the time of day');
 const clock = faketime ? Math.round((MOMENT - Date.now()) / 1000) : 0;
-// Fetched on the true clock: on a moved one, no site's certificate is good.
-await programs();
+// The database is fetched and made on the true clock, then stopped: on a moved one no site's certificate is good, and making one hangs. The hub starts it again on its own clock.
+if (faketime) {
+  await (await blankDatabase()).close();
+  await leaveServer();
+}
 const free = Bun.serve({ port: 0, fetch: () => new Response() });
 const port = free.port!;
 await free.stop(true);

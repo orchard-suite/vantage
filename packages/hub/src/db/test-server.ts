@@ -90,7 +90,7 @@ function serves(dir: string): boolean {
 }
 
 /** The server's programs, fetched once for a machine and checked against the hash above. */
-export async function programs(): Promise<string> {
+async function programs(): Promise<string> {
   const dir = join(HOME, VERSION);
   if (existsSync(dir)) return dir;
   const platform = `${process.platform}-${process.arch}`;
