@@ -6,7 +6,7 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, framesOf, glossaryProblems, isPractice, parseGlossary, practiceOf, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { PROMPT_MAX_CHARS, type DocPrompt } from './doc-prompt.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
@@ -90,12 +90,14 @@ export function documentFiles(model: Model, assets: AssetSource | undefined): st
     for (const path of docPage(v, assets)?.files ?? []) {
       refs.add(docFileRef(v, path));
       if (isFilm(path)) refs.add(docFileRef(v, stillOf(path)));
+      const practice = isPractice(path) ? practiceOf(assets?.read(docFileRef(v, path))) : undefined;
+      if (practice) for (const f of framesOf(docFileRef(v, path), practice)) refs.add(f);
     }
   }
   for (const path of deckFiles(model, { ...(assets ? { assets } : {}) })) refs.add(path);
-  // A style keeps its faces, its logo, and its cover picture.
+  // A style keeps its faces, its logos, and its cover picture.
   const st = model.style;
-  for (const path of [st?.font?.regular, st?.font?.medium, st?.font?.semibold, st?.logo?.file, st?.components?.cover?.picture?.file]) if (path !== undefined) refs.add(path);
+  for (const path of [st?.font?.regular, st?.font?.medium, st?.font?.semibold, st?.logo?.file, st?.logo?.dark, st?.logo?.mark, st?.logo?.markDark, st?.components?.cover?.picture?.file]) if (path !== undefined) refs.add(path);
   return [...refs].sort();
 }
 
@@ -168,11 +170,11 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     const unmade: string[] = [];
     const view = views.get(id) as DocView;
     for (const f of page.files) {
-      if (!mimeOf(f) && !isFilm(f)) found.push(`file ${f} (not a picture or a film; use svg, png, jpg, gif, webp, or mp4)`);
-      // A guide's films and pictures are made after its words, from the walks beside them, and a page stands without one until then.
+      if (!mimeOf(f) && !isFilm(f) && !isPractice(f)) found.push(`file ${f} (not a picture, a film, or a practice; use svg, png, jpg, gif, webp, mp4, or practices/<name>.json)`);
+      // A guide's films, pictures, and practices are made after its words, from the walks beside them, and a page stands without one until then.
       else if (assets?.read(docFileRef(view, f)) === undefined) (model.guide && (isFilm(f) || f.startsWith('pictures/')) ? unmade : found).push(`file ${f}`);
     }
-    if (unmade.length) out.push({ severity: 'info', code: 'guide-film-unmade', message: `page ${id} shows a film or a picture that is not made yet: ${unmade.join(', ')}`, path: `views.${id}`, hint: 'The page is read without it. Make it with vantage film' });
+    if (unmade.length) out.push({ severity: 'info', code: 'guide-film-unmade', message: `page ${id} shows a film, a picture, or a practice that is not made yet: ${unmade.join(', ')}`, path: `views.${id}`, hint: 'The page is read without it. Make it with vantage film' });
     if (page.refused.length) {
       out.push({ severity: 'error', code: 'doc-file-outside', message: `page ${id} reads pictures outside its document: ${page.refused.slice(0, LISTED).join(', ')}${page.refused.length > LISTED ? ` and ${page.refused.length - LISTED} more` : ''}`, hint: 'A page embeds a web address or a file attached to its document, by a path inside the document folder (assets/screen.png); no `..`, no leading `/`' });
     }

@@ -11,6 +11,10 @@ Point at a chart to read one number. Press the link at the top of a panel, such 
 
 ## Make one
 
+Do it here first. Then do it for real.
+
+![Make a dashboard](pictures/practices/make-a-dashboard.json)
+
 1. Go to **Today** and press the word **Today** at the top left.
 2. Press **New dashboard**, and give it a name.
 

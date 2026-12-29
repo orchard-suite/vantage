@@ -2,6 +2,10 @@ An instruction is a sentence that an agent reads before it starts. "Write in sho
 
 ## Write your own
 
+Do it here first. Then do it for real.
+
+![Tell Sprout one thing about you](pictures/practices/say-it-in-your-words.json)
+
 1. Open [Your Sprout](view:your-sprout) and press **In my own words**.
 
    ![The box for your own instructions](pictures/words-yours.webp)

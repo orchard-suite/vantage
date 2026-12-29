@@ -8,6 +8,10 @@ The four numbers at the top say how many features the program has, and how many 
 
 ## Fix a page that may be out of date
 
+Do it here first. Then do it in your own space.
+
+![Say that a page is still right](pictures/practices/say-a-page-is-right.json)
+
 1. Read the reason. It says what changed, such as "Its code changed on Dec 23."
 2. Press **See the draft**. An agent wrote new words for the page. Read them, change what you want, and save.
 3. If nothing in the page is wrong, press **Still right**.
@@ -29,6 +33,12 @@ Write a guide for this program in its space. List the features people use, put t
 ```
 
 The guide is one document in the program's space. It has parts, and each part has pages in an order. A new person can read them from the first to the last.
+
+## Let readers do a task on the page {#practices}
+
+People remember what they did. A page can open with a copy of the screen that the reader presses for themselves, as the pages of this guide do. Nothing they press changes real work.
+
+The writer lists the task: the page to open, each thing to press, and what to say to the reader. Vantage makes the copy from the running app. The home of the guide can open with up to three of them.
 
 ## How to build a good page
 
@@ -58,7 +68,7 @@ A page says **Up to date** or **May be out of date** at the top, for every reade
 
 The writer lists each picture: the page to open, what to press, and which part to keep. Vantage then takes them from the running app, with made-up people and work. When the app changes, they are taken again. No one has to crop anything.
 
-Short films work the same way, from a list of steps.
+Short films and the copies a reader presses work the same way, from a list of steps.
 
 ## Check your diagrams every night
 

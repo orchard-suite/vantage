@@ -59,6 +59,25 @@ describe('the chat page', () => {
     expect(h.calls.at(-1)).toBe('stop c1');
   });
 
+  test('a new pick of what a screen reader hears takes hold mid-turn, and replays nothing already written', async () => {
+    const { f, prefer } = mount({ id: 'c1', summary: summary({ state: 'working' }) });
+    const heard = (): string => document.querySelector('[data-chat-announce=detail]')?.textContent ?? '';
+    const text = (block: number, delta: string) => ({ kind: 'text', turn: 't1', block, delta }) as const;
+    const reads = (call: string) => ({ kind: 'tool.started', turn: 't1', call, name: 'mcp__vantage__vantage_read', input: { addresses: ['shop/till'] } }) as const;
+    f.last().opens();
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
+    await nextFrame();
+    f.last().sends(...events([text(0, 'I will read the till first.'), reads('r1')], 4));
+    await nextFrame();
+    expect(heard()).toBe('');
+    act(() => prefer({ 'sprout.aloud': 'messages' }));
+    await nextFrame();
+    expect(heard()).toBe('');
+    f.last().sends(...events([text(2, 'The till has two drawers.'), reads('r2')], 6));
+    await nextFrame();
+    expect(heard()).toBe('Sprout: The till has two drawers.');
+  });
+
   test("in the dock, each message names the page it was written on, so Sprout knows where the person is", async () => {
     const { h } = mount({ embedded: true, page: { href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights' } });
     await type('What is left here?');

@@ -67,7 +67,7 @@ export const GUIDE_CSS = `
 .g-art .lede{font-size:16.5px;margin:0 0 18px}
 .g-kick{font-size:13px;color:var(--muted);margin:0 0 6px}
 .g-words a{color:var(--accent-ink)}
-.g-words a:hover,.g-nx a:hover,.g-tip>a:hover{text-decoration:underline}
+.g-words a:hover,.g-tip>a:hover{text-decoration:underline}
 .g-words :is(b,strong){color:var(--ink);font-weight:var(--w-strong)}
 .g-words p{margin:0 0 12px}
 .g-words h2{font-size:19px;line-height:1.3;color:var(--ink);margin:26px 0 6px;font-weight:var(--w-strong);scroll-margin-top:calc(var(--topbar,56px) + 12px)}
@@ -98,9 +98,6 @@ export const GUIDE_CSS = `
 .g-words tr{scroll-margin-top:calc(var(--topbar,56px) + 12px)}
 .g-words td:first-child{color:var(--ink);white-space:nowrap}
 .g-words tr:target td{background:var(--accent-soft)}
-.g-nx{display:flex;justify-content:space-between;gap:20px;border-top:1px solid var(--line);padding-top:16px;margin-top:26px;font-size:14px}
-.g-nx a{color:var(--accent-ink)}
-.g-nx a:last-child{text-align:right;margin-left:auto}
 .g-toc{border-left:1px solid var(--line);padding:34px 16px;font-size:13px;line-height:1.45;position:sticky;top:var(--topbar,56px);align-self:start;max-height:calc(100dvh - var(--topbar,56px));min-height:calc(100dvh - var(--topbar,56px));overflow:auto}
 .g-toc h2{font-size:var(--fs-s);color:var(--muted);font-weight:var(--w-medium);margin:0 0 8px;letter-spacing:0}
 .g-toc nav+nav{margin-top:20px}
@@ -111,26 +108,6 @@ export const GUIDE_CSS = `
 .g-toc .f span{display:flex;gap:6px;align-items:center;color:var(--ok-ink)}
 .g-toc .f .maybe{color:var(--warn-ink)}
 .g-here{display:none}
-.g-home{max-width:1120px;margin:0 auto;padding:40px 40px 60px}
-.g-home h1{font-size:34px;line-height:1.15;margin:0 0 8px;color:var(--ink);font-weight:var(--w-strong);letter-spacing:-.015em}
-.g-home .lede{font-size:17px;line-height:1.5;color:var(--ink2);margin:0 0 24px;max-width:62ch}
-.g-who{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px}
-.g-who button{border:1px solid var(--line2);border-radius:var(--r-m);padding:9px 14px;font:inherit;font-size:14px;line-height:20px;color:var(--ink2);background:var(--panel);cursor:pointer}
-.g-who button:hover{background:var(--hover)}
-.g-who .on,.g-who .on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:var(--w-medium)}
-.g-part{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;border-top:1px solid var(--line);padding:14px 0 12px}
-.g-part h2{margin:0;color:var(--ink);font-size:15px;line-height:1.5;font-weight:var(--w-strong);letter-spacing:0}
-.g-part h2 small{display:block;color:var(--muted);font-size:13px;font-weight:var(--w-text,400);margin-top:2px;line-height:1.4}
-.g-part ol,.g-part ul{list-style:none;margin:0;padding:0}
-.g-part a{display:flex;gap:10px;padding:4px 6px;margin:0 -6px;border-radius:var(--r-s);font-size:14.5px;line-height:1.5;color:var(--ink2)}
-.g-part a:hover{background:var(--hover)}
-.g-part a i{font-style:normal;width:20px;text-align:right;color:var(--faint);flex:none}
-.g-part a i svg{vertical-align:-2px}
-.g-part a.dn i{color:var(--ok-ink)}
-.g-part a.at,.g-part a.at i{color:var(--accent-ink);font-weight:var(--w-medium)}
-.g-part .g-on{margin-left:auto;white-space:nowrap}
-.g-ref a{flex-wrap:wrap;column-gap:14px;align-items:baseline;padding-left:36px}
-.g-ref a small{color:var(--muted);font-size:13px}
 .g-hb{display:inline-grid;flex:none;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--r-m);border:0;background:none;color:var(--muted);cursor:pointer}
 .g-hb:hover{background:var(--hover);color:var(--ink)}
 .g-hb.on{background:var(--accent-soft);color:var(--accent-ink)}
@@ -199,12 +176,7 @@ export const GUIDE_CSS = `
 .g-here{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 18px;border:0;border-bottom:1px solid var(--line);font:inherit;font-size:14px;color:var(--ink2);background:var(--bg);cursor:pointer}
 .g-here[aria-expanded=true] svg{transform:rotate(180deg)}
 .g-art{padding:22px 18px 90px}
-.g-art h1,.g-home h1{font-size:27px}
-.g-home{padding:24px 18px 90px}
-.g-part{grid-template-columns:minmax(0,1fr);gap:6px}
-.g-part a,.g-tree a:not(.t),.g-tree section>button{min-height:40px;align-items:center}
-.g-who{display:grid;grid-template-columns:1fr 1fr}
-.g-who button{text-align:center;padding:9px 6px}
+.g-art h1{font-size:27px}
 .g-words td:first-child{white-space:normal}
 .g-sum{display:grid;grid-template-columns:1fr 1fr}
 .g-sum div:nth-child(2){border-right:0}

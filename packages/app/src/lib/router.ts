@@ -112,6 +112,13 @@ export function settle(href: string): void {
   tell();
 }
 
+/** Whether the address asks, after its #, for this to be done on the page it opens. It is asked for once: the address no longer says so. */
+export function takeAsk(what: string): boolean {
+  if (location.hash !== `#${what}`) return false;
+  history.replaceState(null, '', `${location.pathname}${location.search}`);
+  return true;
+}
+
 /** The part of a click a link is read from: the browser's own event, or React's. */
 type LinkClick = Pick<MouseEvent, 'defaultPrevented' | 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'target'>;
 

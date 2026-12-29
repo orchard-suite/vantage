@@ -32,6 +32,8 @@ To see why a rule is there, press its number. The record opens.
 
 You never write on the standard itself. You make a decision, and the rule comes from it.
 
+![Propose a rule](pictures/practices/propose-a-rule.json)
+
 1. Press **Propose a rule** on the standard's page.
 
    ![The form that proposes a rule](pictures/standard-propose.webp)

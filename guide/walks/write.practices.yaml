@@ -1,0 +1,99 @@
+# Spaces, and everything people write in them.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: make-a-space
+    title: Make a space for a team
+    at: /w/beacon
+    done: The space is there. Now invite the team.
+    yours: {label: See your spaces, href: /library}
+    steps:
+      - {press: 'button "Spaces"'}
+      - {press: 'text "New team space"', say: 'Press New team space.'}
+      - {type: 'Store openings', into: 'css #new-ws-name', say: 'Press the name. We type one for you.'}
+      - {press: 'button "Make it"', say: 'Press Make it.'}
+  - name: let-someone-in
+    title: Let someone into a space
+    at: /settings/spaces/beacon#members
+    done: They can open the space now.
+    yours: {label: See your spaces, href: /library}
+    steps:
+      - {type: 'gus@example.com', into: 'css #inv-email', say: 'Press the address box. We type an address for you.'}
+      - {press: 'button "Invite"', say: 'Press Invite.'}
+      - {show: 'text "gus@example.com"'}
+  - name: star-a-document
+    title: Star what you open often
+    at: /library
+    done: It has a star, so it stands at the top of your Library.
+    yours: {label: Open your Library, href: /library}
+    steps:
+      - {press: 'button "Star How a price change reaches a shelf"', say: 'Point at the line, and press its star.'}
+  - name: comment-on-a-page
+    title: Have a sentence changed
+    at: /w/beacon/beacon-handbook
+    done: Sprout has your comment, and changes the page.
+    yours: {label: Pick a page of yours, href: /library}
+    steps:
+      - {select: 'text "The Platform team owns Beacon. Ask in its channel first."'}
+      - {key: c}
+      - {type: 'Name the channel.', into: 'css textarea:focus', say: 'A sentence is picked, and you pressed C. Press the box to say what is wrong.'}
+      - {key: Enter}
+      - {press: 'button "1 comment not sent"', say: 'Press the count at the top.'}
+      - {press: 'button "Send the comment to Sprout"', say: 'Press Send.'}
+  - name: present-a-deck
+    title: Present a deck
+    at: /w/beacon/how-a-price-change-reaches-a-shelf
+    done: The slides fill the screen. Press Escape when you are done.
+    yours: {label: Find a deck of yours, href: '/library?kind=deck'}
+    steps:
+      - {press: 'button "Next slide"', say: 'Press the arrow for the next slide.'}
+      - {press: css .v-present-btn, say: 'Press Present.'}
+  - name: open-a-box
+    title: See what a box is
+    at: /w/beacon/beacon-map
+    done: The panel says what it is, and what it is joined to.
+    yours: {label: Find a diagram of yours, href: /library}
+    steps:
+      - {press: 'text "Shop API"', say: 'Press the box named Shop API.'}
+  - name: comment-on-a-diagram
+    title: Leave a comment
+    at: /w/beacon/beacon-map
+    done: Everyone who opens this can read it, and answer.
+    yours: {label: Find a document of yours, href: /library}
+    steps:
+      - {press: css .v-dock-btn, say: 'Press the first button at the top right.'}
+      - {type: 'Does this one still talk to the till?', into: css .v-dock textarea, say: 'Press the box. We type a question for you.'}
+      - {press: 'button "Add this comment"', say: 'Press Comment.'}
+  - name: see-the-history
+    title: See who changed what
+    at: /w/beacon/beacon-handbook
+    done: Every save is here, with who made it and why.
+    yours: {label: Find a document of yours, href: /library}
+    steps:
+      - {press: css .v-dock-btn, say: 'Press the first button at the top right.'}
+      - {press: 'tab "History"', say: 'Press History.'}
+  - name: share-by-a-link
+    title: Show it to someone with no account
+    at: /w/beacon/beacon-map
+    done: Anyone with this link can see the picture for one day.
+    yours: {label: Find a document of yours, href: /library}
+    steps:
+      - {press: css .v-share-btn, say: 'Press Share.'}
+      - {press: 'button "1 day"', say: 'They need it today only. Press 1 day.'}
+      - {press: 'button "Create link"', say: 'Press Create link.'}
+  - name: save-as-a-file
+    title: Save a diagram for PowerPoint
+    at: /w/beacon/beacon-map
+    done: Download saves every view, sharp at any size.
+    yours: {label: Find a diagram of yours, href: /library}
+    steps:
+      - {press: css .v-export-btn, say: 'Press Export.'}
+      - {press: 'css .v-dlg [role=radio]:has-text("SVG")', say: 'You want it sharp at any size. Press SVG.'}
+      - {press: 'button "Every view"', say: 'Press Every view.'}
+  - name: say-a-page-is-right
+    title: Say that a page is still right
+    at: '/w/beacon?tab=guide'
+    done: The page counts as right again, until its code changes.
+    yours: {label: Pick a program, href: /library}
+    steps:
+      - {press: 'button "Still right"', say: 'You read it, and nothing in it is wrong. Press Still right.'}

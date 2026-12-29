@@ -4,7 +4,8 @@
  * task can be done: a step whose thing is not on the screen stops the walk
  * and names itself. A thing is named as a person sees it, by what it is
  * and what it says, so a walk breaks when the screen changed for people
- * and holds when only its markup did.
+ * and holds when only its markup did. The same steps make a guide's
+ * pictures, and its practices, which a reader does on a copy of the screen.
  */
 import { parse } from 'yaml';
 import { z } from 'zod';
@@ -49,6 +50,8 @@ const DO = [
   z.object({ press: Thing, holding: z.string().optional(), at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).optional(), maybe: z.literal(true).optional() }).strict(),
   /** Types into a field, as a person would. */
   z.object({ type: z.string(), into: Thing }).strict(),
+  /** Picks a choice of a list that opens, by the words it shows. */
+  z.object({ pick: z.string().min(1), from: Thing }).strict(),
   /** Presses a key: Escape, Enter, or a combination such as ControlOrMeta+Enter. */
   z.object({ key: z.string() }).strict(),
   /** Waits until a thing is on the screen, for as many seconds as given. */
@@ -148,6 +151,58 @@ export function readPictures(yaml: string, name: string): Picture[] {
   return pictures.map((p) => ({ name: p.name, at: p.at, size: p.size ?? size, steps: p.steps, pad: p.pad, box: p.box, marks: p.marks, hide, ...(p.crop ? { crop: p.crop } : {}), ...(p.of ?? of ? { of: p.of ?? of! } : {}) }));
 }
 
+/** Practices are listed in `<any name>.practices.yaml` files in the same folder. */
+export const PRACTICES_SUFFIX = '.practices.yaml';
+
+/** A step of a practice: what `walk` steps do, and with `say`, a press or some typing the reader is asked for in those words. A step with none only sets the screen. */
+const PracticeStep = z.looseObject({ say: z.string().min(1).optional() }).transform((o, c): { readonly step: DoStep; readonly say?: string } => {
+  const { say, ...does } = o;
+  const got = DoStep.safeParse(does);
+  if (!got.success) c.addIssue({ code: 'custom', message: got.error.issues.map((i) => i.message).join('; ') });
+  else if (say && !('press' in got.data || 'type' in got.data || 'pick' in got.data)) c.addIssue({ code: 'custom', message: 'a step that says something is one a reader does: a press, some typing, or a pick' });
+  else return { step: got.data, ...(say ? { say } : {}) };
+  return z.NEVER;
+});
+
+const PracticeShape = z
+  .object({
+    /** `pictures/practices/<name>.json`, as a page names it. */
+    name: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a name is lowercase words joined by dashes'),
+    /** The task, as its reader would ask for it: Make an item. */
+    title: z.string().min(1),
+    at: z.string().startsWith('/'),
+    steps: z.array(PracticeStep).min(1),
+    /** Puts back what the steps changed for whoever comes next, such as a dark screen, once the last picture is taken. */
+    after: z.array(DoStep).default([]),
+    /** What the reader did, once it is done: You made an item. */
+    done: z.string().min(1),
+    /** Where the reader does it for real, and the words of the button that goes there. */
+    yours: z.object({ label: z.string().min(1), href: z.string().startsWith('/') }).strict().optional(),
+  })
+  .strict()
+  .refine((p) => p.steps.some((s) => s.say), 'a practice asks for one press at the least: give a step its `say`');
+const PracticeList = z.object({
+  hide: z.array(z.string().min(1)).default([]),
+  /** Sets the screen before each practice of the list, such as a panel put away. */
+  first: z.array(DoStep).default([]),
+  practices: z.array(PracticeShape).min(1),
+}).strict();
+/** One task a reader does on a copy of the screen: a picture of it before each press, and the place of the thing to press. */
+export interface Practice {
+  readonly name: string;
+  readonly title: string;
+  readonly at: string;
+  readonly steps: readonly { readonly step: DoStep; readonly say?: string }[];
+  readonly after: readonly DoStep[];
+  readonly done: string;
+  readonly yours?: { readonly label: string; readonly href: string } | undefined;
+  readonly hide: readonly string[];
+}
+export function readPractices(yaml: string, name: string): Practice[] {
+  const { hide, first, practices } = read(PracticeList, yaml, name);
+  return practices.map((p) => ({ ...p, steps: [...first.map((step) => ({ step })), ...p.steps], hide }));
+}
+
 export const readWalk = (yaml: string, name: string): Walk => read(Walk, yaml, name);
 
 function read<T extends z.ZodType>(shape: T, yaml: string, name: string): z.output<T> {
@@ -162,6 +217,7 @@ export const said = (t: Target): string => `${t.by === 'role' ? `${t.role} "${t.
 export function stepWords(s: Step): string {
   if ('press' in s) return `press ${said(s.press)}`;
   if ('type' in s) return `type into ${said(s.into)}`;
+  if ('pick' in s) return `pick ${s.pick} from ${said(s.from)}`;
   if ('key' in s) return `press the key ${s.key}`;
   if ('see' in s) return `see ${said(s.see)}`;
   if ('show' in s) return `find ${said(s.show)}`;

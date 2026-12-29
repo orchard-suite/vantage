@@ -1,5 +1,9 @@
 ## Start one item
 
+Do it here first. Then do it in your own space.
+
+![Start an item](pictures/practices/start-an-item.json)
+
 1. Open the item.
 2. Press **Start**. An agent takes it and begins.
 

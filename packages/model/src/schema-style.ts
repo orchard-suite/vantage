@@ -111,6 +111,9 @@ export const DeckStyleSchema = z
     logo: z
       .object({
         file: z.string().describe('A picture beside the style: svg or png'),
+        dark: z.string().optional().describe('The logo for a dark page, where the first one cannot be read on it'),
+        mark: z.string().optional().describe("The logo as a square sign, for a small place such as the organization's part of the guide: svg or png"),
+        markDark: z.string().optional().describe('The square sign for a dark page'),
         place: z.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right']).default('top-right'),
         height: z.number().int().min(24).max(64).default(40).describe('Its height on a 1920 by 1080 slide'),
         cover: z.boolean().default(true).describe('Whether the cover carries it too'),
@@ -178,12 +181,12 @@ export function checkStyle(style: DeckStyle, bag: DiagnosticBag): void {
       if (p && paletteColor(p.fill, c).toLowerCase() === c.canvas.toLowerCase()) bag.error('style-contrast', `components.${part}.fill is the canvas in ${key}, so the ${part} does not show`, { path: `style.components.${part}.fill`, hint: `Give ${key} a fill, or paint the ${part} in a color of its own` });
     }
   }
-  const files: [string, string | undefined][] = [['font.regular', style.font?.regular], ['font.medium', style.font?.medium], ['font.semibold', style.font?.semibold], ['logo.file', style.logo?.file], ['components.cover.picture.file', style.components?.cover?.picture?.file]];
+  const files: [string, string | undefined][] = [['font.regular', style.font?.regular], ['font.medium', style.font?.medium], ['font.semibold', style.font?.semibold], ['logo.file', style.logo?.file], ['logo.dark', style.logo?.dark], ['logo.mark', style.logo?.mark], ['logo.markDark', style.logo?.markDark], ['components.cover.picture.file', style.components?.cover?.picture?.file]];
   for (const [path, f] of files) {
     if (f === undefined) continue;
     if (!isDocumentPath(f)) bag.error('style-file', `${path} names ${f}, which is not a path inside the style's folder`, { path: `style.${path}`, hint: 'Keep the file beside the style, such as fonts/Brand-Regular.ttf or assets/logo.svg' });
     else if (path.startsWith('font') && !/\.ttf$/i.test(f)) bag.error('style-file', `${path} names ${f}; a face is a .ttf file the hub can measure`, { path: `style.${path}` });
-    else if (path === 'logo.file' && !/\.(svg|png)$/i.test(f)) bag.error('style-file', `the logo is ${f}; a logo is an svg or a png`, { path: 'style.logo.file' });
+    else if (path.startsWith('logo') && !/\.(svg|png)$/i.test(f)) bag.error('style-file', `the logo is ${f}; a logo is an svg or a png`, { path: `style.${path}` });
     else if (path.startsWith('components') && !/\.(svg|png|jpe?g)$/i.test(f)) bag.error('style-file', `the cover picture is ${f}; a picture is an svg, a png, or a jpg`, { path: `style.${path}` });
   }
   if (style.extends !== undefined && style.open !== undefined) bag.error('style-open', 'a variant cannot open parts of its own; only the style it extends opens them', { path: 'style.open' });

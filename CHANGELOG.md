@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.58.0](https://github.com/orchard-suite/vantage/compare/v11.57.0...v11.58.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a guide hold practices ([1d6c961](https://github.com/orchard-suite/vantage/commit/1d6c9615b1f9278f0cb3a6186c57662b9894e157))
+* **vantage:** learn the guide by using it ([52ce0cf](https://github.com/orchard-suite/vantage/commit/52ce0cf362fcc2334afae67f2cbe77a807028e6a))
+
+### Bug Fixes
+
+* **vantage:** start a view as someone on their page ([ea4cd3a](https://github.com/orchard-suite/vantage/commit/ea4cd3aeb4f1fc1dcb1a4c199e826ddd4eb5a214))
+* **vantage:** keep restricted pages out of guides ([1b57304](https://github.com/orchard-suite/vantage/commit/1b57304564022f1bddfb6e62ddf34098dbbc52f8))
+* **vantage:** offer an admin the guides they may name ([0848f24](https://github.com/orchard-suite/vantage/commit/0848f24b364fb64eee5ed203a3a881a8242b2efd))
+* **vantage:** follow the new chat's space in the guide's tasks ([76fdf85](https://github.com/orchard-suite/vantage/commit/76fdf8548e410d0e2f2d4b859b5163b27ee3494a))
+
+## [11.57.0](https://github.com/orchard-suite/vantage/compare/v11.56.1...v11.57.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a person pick what is read aloud ([22da58b](https://github.com/orchard-suite/vantage/commit/22da58b1c9765cb604108e6b2cf0384aa2451756))
+
 ## [11.56.1](https://github.com/orchard-suite/vantage/compare/v11.56.0...v11.56.1) (2026-12-29)
 
 ### Bug Fixes

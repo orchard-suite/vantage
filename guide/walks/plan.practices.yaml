@@ -1,0 +1,72 @@
+# Many pieces of work, in an order, with a date.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: find-one-size
+    title: Find the work of one size
+    at: /orchestrate?tab=work
+    done: Only the medium items are left.
+    yours: {label: Open your work list, href: '/orchestrate?tab=work'}
+    steps:
+      - {press: 'button "Filter"', say: 'Press Filter.'}
+      - {press: 'button "Size..."', say: 'Press Size.'}
+      - {press: 'checkbox "Medium..."', say: 'Press Medium.'}
+  - name: add-to-a-plan
+    title: Add work to a plan
+    at: '/orchestrate?tab=plans&at=BCN-85'
+    done: It is in the plan, and in its right place in the order.
+    yours: {label: Open your plans, href: '/orchestrate?tab=plans'}
+    steps:
+      - {press: 'css .oz-work button:has-text("Add work")', say: 'Press Add work.'}
+      - {type: 'BCN-106', into: 'textbox "Add work"', say: 'You know its key. Press the box and we type it.'}
+      - {press: 'css .oz-work button:text-is("Add")', say: 'Press Add.'}
+  - name: start-an-item
+    title: Start an item
+    at: /w/beacon/work/BCN-108
+    done: An agent has it now. A question of its own comes to your Inbox.
+    yours: {label: Find one to start, href: '/orchestrate?tab=work'}
+    steps:
+      - {press: 'css .nw-acts button:has-text("Start") >> nth=0', say: 'It is ready. Press Start.'}
+      - {see: 'text "Sprout is building it for you."', within: 20}
+  - name: move-later-to-next
+    title: Move work from Later to Next
+    at: /orchestrate?tab=work
+    done: It is in a plan now, so the roadmap shows it under Next.
+    yours: {label: Open your work list, href: '/orchestrate?tab=work'}
+    steps:
+      - {press: "css .wl-r:has-text('BCN-105') .wl-box button", say: 'Press the box at the left of BCN-105.'}
+      - {press: "css .wl-tray button:has-text('Add to a plan')", say: 'A bar opened at the foot. Press Add to a plan.'}
+      - {press: "css .wl-pop button:has-text('Ready to start, ')", say: 'Press the plan that is ready to start.'}
+  - name: put-an-epic-first
+    title: Put an epic first
+    at: /orchestrate?tab=map
+    done: Its work goes ahead of the rest. Undo takes it back.
+    yours: {label: Open your map, href: '/orchestrate?tab=map'}
+    steps:
+      - {press: 'css .otl:has-text("A return refunds itself")', say: 'Press the tile about returns.'}
+      - {press: 'css button:has-text("Put this first")', say: 'Press Put this first.'}
+  - name: see-goals-as-a-table
+    title: See every goal in one table
+    at: /goals
+    done: Each goal has a line, with its number and how sure its owner is.
+    yours: {label: Open your goals, href: /goals}
+    steps:
+      - {press: 'link "Table"', say: 'Press Table.'}
+  - name: settle-an-insight
+    title: Deal with what Vantage noticed
+    at: '/inbox?tab=upkeep'
+    done: It is off the list, and it will not come up again.
+    yours: {label: Open Upkeep, href: '/inbox?tab=upkeep'}
+    steps:
+      - {press: 'button "Nothing to do..."', say: 'You read it, and it is fine. Press Nothing to do.'}
+      - {type: 'We keep it this way on purpose.', into: 'textbox "Why? (needed)"', say: 'Say why, so nobody asks again. Press the box and we type it.'}
+      - {press: 'button "Nothing to do"', say: 'Press Nothing to do.'}
+  - name: file-a-request
+    title: Ask a team for something
+    at: /request/beacon
+    done: The team has it. You hear what they decide.
+    yours: {label: See your open work, href: '/orchestrate?tab=work'}
+    steps:
+      - {type: 'I need two labels for a large parcel', into: 'css #rq-title', say: 'Say what you need. Press the box and we type it.'}
+      - {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body', say: 'Now say why. Press the next box.'}
+      - {press: 'button "File the request"', say: 'Press File the request.'}

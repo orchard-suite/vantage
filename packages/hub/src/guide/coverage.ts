@@ -13,7 +13,11 @@ import type { Db } from '../db/db.ts';
 import { keysOf, lastPart, programFeatures, programKey } from '../catalog/features.ts';
 import { movedTies } from '../text/stale.ts';
 import { pageNumber, type GuideBook } from './book.ts';
+import { can } from '../roles.ts';
 import { isShipped } from './of.ts';
+import { orgGuideKey } from './org.ts';
+import { movedSays } from './subject-words.ts';
+import { isAgent, isGroup, isSubject, orgSubjects } from './subjects.ts';
 import { draftItems, marksOf, seePages, type CoveredFeature, type Mark, type SeenPage } from './seen.ts';
 import { shippedFeatureKey, shippedFeatures } from './shipped.ts';
 
@@ -48,6 +52,8 @@ export interface PageHealth {
   readonly draft?: string;
   /** When it was last right. */
   readonly since?: string;
+  /** The version of its agent or tool it was last right of. */
+  readonly version?: number;
 }
 
 export interface NoPage {
@@ -94,10 +100,10 @@ export function judge(i: CoverageInput): GuideHealth {
   const held = new Set<string>();
   const right: PageHealth[] = [];
   const maybe: PageHealth[] = [];
-  const draftOf = (page: string): { draft?: string; since?: string } => {
+  const draftOf = (page: string): { draft?: string; since?: string; version?: number } => {
     const m = i.marks.get(page);
     const s = i.seen.get(page);
-    return { ...(m?.act === 'draft' && m.item ? { draft: m.item } : {}), ...(s ? { since: s.since } : {}) };
+    return { ...(m?.act === 'draft' && m.item ? { draft: m.item } : {}), ...(s ? { since: s.since, ...(s.version !== undefined ? { version: s.version } : {}) } : {}) };
   };
   const movedOf = (page: string, features: readonly string[]): { why: Why; says: string } | undefined => {
     const s = i.seen.get(page);
@@ -108,7 +114,8 @@ export function judge(i: CoverageInput): GuideHealth {
     if (s.picturesMoved) return { why: 'screen', says: s.broke ? BROKE : 'Its screen no longer looks as it did when this page was last right.' };
     const tie = i.ties.get(page);
     const code = s.doorsMoved ?? (tie && Date.parse(tie) > Date.parse(s.since) ? tie : undefined);
-    if (code) return { why: 'code', says: `Its code changed on ${day(code, i.zone)}.` };
+    const subject = features.find((f) => isSubject(f) && !isGroup(f));
+    if (code) return { why: 'code', says: subject ? `Its ${isAgent(subject) ? 'agent' : 'tool'} changed on ${day(code, i.zone)}. ${movedSays(s.change)}`.trim() : `Its code changed on ${day(code, i.zone)}.` };
     return undefined;
   };
   const kept = (page: string): boolean => i.marks.get(page)?.act === 'keep';
@@ -117,16 +124,17 @@ export function judge(i: CoverageInput): GuideHealth {
   for (const page of i.book.pages.values()) {
     if (i.seen.get(page.id)?.away) continue;
     for (const f of page.features) held.add(f);
-    const live = page.features.flatMap((f) => (byId.has(f) ? [byId.get(f)!] : []));
+    const about = page.features.filter((f) => !isGroup(f));
+    const live = about.flatMap((f) => (byId.has(f) ? [byId.get(f)!] : []));
     const base = { page: page.id, title: page.title, no: pageNumber(i.book, page.id) ?? 0, place: live[0]?.domain || (parts.get(page.id) ?? ''), ...draftOf(page.id) };
     // A page of no feature is a topic of its own, and nothing it names can move under it.
-    if (page.features.length && (!live.length || live.every((f) => f.status === 'retiring')) && !kept(page.id)) {
+    if (about.length && (!live.length || live.every((f) => f.status === 'retiring')) && !kept(page.id)) {
       // Its doors went the day the hub first saw it gone.
       const gone = i.seen.get(page.id)?.doorsMoved;
-      maybe.push({ ...base, state: 'maybe', why: 'gone', says: live.length ? 'The feature is being retired. The page should go too.' : `The feature was removed${gone ? ` on ${day(gone, i.zone)}` : ''}. The page should go too.` });
+      maybe.push({ ...base, state: 'maybe', why: 'gone', says: live.length ? 'The feature is being retired. The page should go too.' : isSubject(about[0]!) ? `Nobody has this ${isAgent(about[0]!) ? 'agent' : 'tool'} any more. The page should go too.` : `The feature was removed${gone ? ` on ${day(gone, i.zone)}` : ''}. The page should go too.` });
       continue;
     }
-    const m = movedOf(page.id, page.features);
+    const m = movedOf(page.id, about);
     if (m) maybe.push({ ...base, state: 'maybe', ...m });
     else right.push({ ...base, state: 'right' });
   }
@@ -136,8 +144,10 @@ export function judge(i: CoverageInput): GuideHealth {
   return { features: live.length, right, maybe, none };
 }
 
-/** The features of the program a space serves, from the release for Vantage itself, else from the catalog as the reader may see it. */
-export async function coveredFeatures(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<CoveredFeature[] | undefined> {
+/** The features a guide is read against: the agents and tools people have for the organization's own, else those of the program its space serves, from the release for Vantage itself, else from the catalog as the reader may see it. */
+export async function coveredFeatures(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, book?: Pick<GuideBook, 'key'>): Promise<CoveredFeature[] | undefined> {
+  // Which agents people have is told whole to who writes the pages, never to every reader of the space.
+  if (book && book.key === (await orgGuideKey(ctx.dbRead, p.orgId))) return ws.role === 'author' || can(p, 'organization', 'read') ? orgSubjects(ctx, p.orgId) : undefined;
   if (isShipped(ws)) return shippedCovered();
   const program = programKey(ws);
   const got = program ? await programFeatures(ctx, p, program) : undefined;
@@ -173,8 +183,15 @@ export async function finishedWork(db: Db, orgId: string, features: readonly Cov
   });
 }
 
-/** Reads a guide's coverage as it stands now, against the features given. */
+/** Reads a guide's coverage as it stands now, against the features given: of every page, and answered for the ones its reader may read. */
 export async function healthOf(ctx: AppContext, p: Principal, book: GuideBook, features: readonly CoveredFeature[], zone: string): Promise<GuideHealth> {
+  const h = await wholeHealth(ctx, p, book.whole ?? book, features, zone);
+  if (!book.whole) return h;
+  const mine = (rows: readonly PageHealth[]): PageHealth[] => rows.filter((x) => book.pages.has(x.page));
+  return { ...h, right: mine(h.right), maybe: mine(h.maybe) };
+}
+
+async function wholeHealth(ctx: AppContext, p: Principal, book: GuideBook, features: readonly CoveredFeature[], zone: string): Promise<GuideHealth> {
   const seen = await seePages(ctx.db, p.orgId, book, new Map(features.map((f) => [f.id, f])));
   const oldest = [...seen.values()].reduce((a, s) => (s.since < a ? s.since : a), new Date().toISOString());
   const [marks, but, ties] = await Promise.all([marksOf(ctx.db, p.orgId, book.key), draftItems(ctx.db, p.orgId, book.key), movedTies(ctx, p.orgId, book.yaml)]);

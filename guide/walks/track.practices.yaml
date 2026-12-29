@@ -1,0 +1,59 @@
+# The pages about one piece of work.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: make-an-item
+    title: Make an item
+    at: /w/beacon
+    done: You made an item.
+    yours: {label: Make one in your own space, href: /#create}
+    steps:
+      - {press: 'button "New, C"', say: 'Press New.'}
+      - {press: 'text "Item" in css dialog[open]', say: 'You want an item. Press Item.'}
+      - {type: 'The queue shows every order', into: 'css dialog[open] textarea >> nth=0', say: 'Press the title. We type one for you.'}
+      - {type: 'Clerks miss orders that wait on a second page.', into: 'css dialog[open] textarea >> nth=1', say: 'Now say why. Press the line under it.'}
+      - {press: 'button "Create..." in css dialog[open]', say: 'Press Create.'}
+      - {see: css .nw-road, within: 20}
+  - name: tick-a-line
+    title: Tick a line of Done when
+    at: /w/payments/work/PAY-100#done-when
+    done: The line is met, and your proof stands beside it.
+    yours: {label: See your open items, href: '/orchestrate?tab=work'}
+    steps:
+      - {press: 'button "Mark a line met"', say: 'Press Mark a line met.'}
+      - {pick: 'Note', from: 'combobox "Proof"', say: 'You checked it by hand. Press Proof, and pick Note.'}
+      - {type: 'Packed a parcel twice in the store, and its label stayed.', into: 'textbox "The evidence..."', say: 'Say how you know. Press the box and we type it.'}
+      - {press: 'button "Met"', say: 'Press Met.'}
+  - name: answer-a-question
+    title: Answer a question
+    at: /w/beacon/work/BCN-25
+    done: That one press sent it, and the work goes on.
+    yours: {label: See what asks you, href: /inbox}
+    steps:
+      - {press: 'button "Keep them..."', say: 'Read the question. Then press the answer you would give.'}
+  - name: add-a-part
+    title: Add a part to an epic
+    at: /w/beacon/work/BCN-14
+    done: The epic has one more part, and counts it.
+    yours: {label: See your epics, href: '/orchestrate?tab=map'}
+    steps:
+      - {press: 'button "+ Add a part"', say: 'Press Add a part.'}
+      - {type: 'BCN-87', into: 'textbox "Add a part by key"', say: 'You know the key of the part. Press the box and we type it.'}
+      - {press: 'button "Add part"', say: 'Press Add part.'}
+  - name: see-one-persons-work
+    title: See the work of one person
+    at: '/w/beacon?tab=work&view=start'
+    done: "Only that person's work is left on the list."
+    yours: {label: Open your work list, href: '/orchestrate?tab=work'}
+    steps:
+      - {press: 'css main button[data-filter]', say: 'Press Filter.'}
+      - {press: 'css .wl-pop button:has-text("Owner") >> nth=0', say: 'Press Owner.'}
+      - {press: 'css .wl-pop [role=checkbox]:has-text("Bob")', say: 'You want the work Bob owns. Press the name.'}
+  - name: approve-a-change
+    title: Approve a change
+    at: '/inbox?tab=approve'
+    done: It happens at once, and the asker is told.
+    yours: {label: See what asks you, href: '/inbox?tab=approve'}
+    steps:
+      - {press: 'link "Move BCN-10..."', say: 'Press the line about BCN-10.'}
+      - {press: 'button "Approve..." in css #desk-stage', say: 'Read what will change. Then press Approve.'}

@@ -1,6 +1,8 @@
 /** The Organization room's address, its tabs, and its tree's filters, for the hub and the app alike. */
 
 export const ORGANIZATION = '/admin/organization';
+/** The organization's own pages in the guide, a page of the room. */
+export const ORG_GUIDE_ROOM = `${ORGANIZATION}/guide`;
 
 export const ORG_TABS = ['scope', 'rules', 'move', 'access'] as const;
 export type OrgTab = (typeof ORG_TABS)[number];

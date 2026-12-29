@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { docDiagnostics } from '@vantage/render';
 import { GUIDE_PAGES } from '../packages/app/src/frame/page-guide.ts';
-import { picturesIn } from '../packages/film/src/index.ts';
+import { picturesIn, practicesIn } from '../packages/film/src/index.ts';
 import { shippedCovered } from '../packages/hub/src/guide/coverage.ts';
 import { guideHits } from '../packages/hub/src/guide/hits.ts';
 import { shippedGuide } from '../packages/hub/src/guide/shipped.ts';
@@ -74,12 +74,13 @@ describe("Vantage's own guide", () => {
     // Read from the files: what is not made yet is cut from the page the hub shows.
     const named = pages().flatMap((p) => p.media);
     const walks = join(ROOT, 'guide/walks');
-    const pictures = new Set(picturesIn(walks).map((p) => `pictures/${p.name}.webp`));
+    const pictures = new Set([...picturesIn(walks).map((p) => `pictures/${p.name}.webp`), ...practicesIn(walks).map((p) => `pictures/practices/${p.name}.json`)]);
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((m) => !pictures.has(m) && !existsSync(join(walks, m.replace(/^films\/(.+)\.mp4$/, '$1.walk.yaml'))))).toEqual([]);
     // One no page shows is taken on every release for nobody.
     const shown = new Set(named);
     expect([...pictures].filter((p) => !shown.has(p))).toEqual([]);
+    expect((book.guide.try ?? []).filter((x) => !shown.has(`pictures/practices/${x}.json`))).toEqual([]);
   });
 
   test('a picture whose numbers no list under it explains, or a list numbered like a picture that has none', () => {

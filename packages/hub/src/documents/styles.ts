@@ -17,7 +17,8 @@ import { loadStored, type ImportMap } from './model.ts';
 import { checkDocument } from './check.ts';
 import type { Attachment } from './assets.ts';
 import { readAttachments } from './assets.ts';
-import type { ShippedStyle } from '../render/resources.ts';
+import { resolveStyle, type StyleLogo } from '@vantage/render';
+import { styleSource, type ShippedStyle } from '../render/resources.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 
@@ -75,6 +76,14 @@ export async function publishStyle(ctx: AppContext, p: Principal, ref: string, n
 
 /** The style a deck names, at the edition it pins or the newest one; undefined when there is no such style or it was never published. */
 async function shipped(ctx: AppContext, orgId: string, ref: string): Promise<ShippedStyle | undefined> {
+  const row = await publishedAt(ctx, orgId, ref);
+  const version = row ? await versionById(ctx.db, row.version_id) : undefined;
+  if (!row || !version) return undefined;
+  return { yaml: version.yaml, files: await readAttachments(ctx, orgId, version.attachments), edition: row.edition };
+}
+
+/** Which edition of a style a name means now, and the version it is; none for one never published. */
+async function publishedAt(ctx: AppContext, orgId: string, ref: string): Promise<{ readonly edition: number; readonly version_id: string } | undefined> {
   const at = styleAddress(ref);
   if (!at) return undefined;
   const ws = await workspaceBySlug(ctx.db, orgId, at.workspace);
@@ -84,10 +93,28 @@ async function shipped(ctx: AppContext, orgId: string, ref: string): Promise<Shi
     at.edition !== undefined ? 'select edition, version_id from style_editions where document_id = $1 and edition = $2' : 'select edition, version_id from style_editions where document_id = $1 order by edition desc limit 1',
     at.edition !== undefined ? [doc.id, at.edition] : [doc.id],
   );
-  const row = rows[0];
-  const version = row ? await versionById(ctx.db, row.version_id) : undefined;
-  if (!row || !version) return undefined;
-  return { yaml: version.yaml, files: await readAttachments(ctx, orgId, version.attachments), edition: row.edition };
+  return rows[0];
+}
+
+/** Each logo read lately, with the edition of every style it was resolved from. */
+const logos = new Map<string, { readonly from: Readonly<Record<string, number>>; readonly logo: StyleLogo | undefined }>();
+const LOGOS_MAX = 40;
+
+/** The logo of the style named, else of the one a space wears, else of the organization's own, with a key that moves when it may have. Its files are read again only when a style it comes from is published. */
+export async function logoFor(ctx: AppContext, orgId: string, workspaceSlug: string | undefined, named?: string): Promise<{ readonly logo: StyleLogo; readonly key: string } | undefined> {
+  const ref = named ?? (workspaceSlug === undefined ? undefined : await defaultStyle(ctx, orgId, workspaceSlug)) ?? (await organizationStyle(ctx, orgId));
+  if (ref === undefined) return undefined;
+  const at = `${orgId}|${ref}`;
+  let held = logos.get(at);
+  const now = held ? await Promise.all(Object.keys(held.from).map(async (x) => (await publishedAt(ctx, orgId, x))?.edition)) : [];
+  if (!held || Object.values(held.from).some((edition, i) => now[i] !== edition)) {
+    const styles = await shipStyles(ctx, orgId, [ref]);
+    held = { from: Object.fromEntries(Object.entries(styles).map(([x, s]) => [x, s.edition])), logo: resolveStyle(ref, styleSource({ files: {}, icons: {}, key: '', styles })).style?.logo };
+    if (logos.size >= LOGOS_MAX) logos.delete(logos.keys().next().value!);
+    // A style never published is asked for again each time.
+    if (Object.keys(styles).length) logos.set(at, held);
+  }
+  return held.logo && { logo: held.logo, key: Object.entries(held.from).map(([x, edition]) => `${x}@${edition}`).join(',') };
 }
 
 /** The style refs a document's decks name: each deck view's `style:` value. */
@@ -111,6 +138,12 @@ export async function defaultStyle(ctx: AppContext, orgId: string, workspaceSlug
     id = s?.parent;
   }
   return undefined;
+}
+
+/** The organization's own style: the one its top scope's profile carries. */
+async function organizationStyle(ctx: AppContext, orgId: string): Promise<string | undefined> {
+  const setting = await scopeSetting(ctx.db, orgId);
+  return (await listScopes(ctx.db, orgId, setting.source)).find((s) => !s.parent && s.profile['style'])?.profile['style'];
 }
 
 /** The styles named, each at its edition, with the styles they extend. */
