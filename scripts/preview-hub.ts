@@ -396,7 +396,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await t.ctx.db.query("update item_rows set created_at = now() - make_interval(mins => 5 + (abs(hashtext(key || 'busy')) % 400)) where class = 'not-started' and abs(hashtext(key || 'busy')) % 3 = 0");
   await t.ctx.db.query('update item_rows set state_since = greatest(state_since, created_at)');
   // Filed by several people, one of them often, so the day sentences and Filed by read as a real team's do.
-  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(key || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
+  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(key || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where key not like 'EMB-%' and asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
   await t.ctx.db.query("update item_rows set updated_at = greatest(created_at, state_since, now() - make_interval(days => (abs(hashtext(key || 'touched')) % 6)))");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
