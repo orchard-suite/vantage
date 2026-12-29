@@ -23,6 +23,8 @@ export interface ReferenceOptions {
   readonly laterMs?: number;
   /** The scripted agent's pause between two pieces of a long answer, in milliseconds: a bench sets a model's pace. */
   readonly pieceMs?: number;
+  /** How long a conversation rests after a turn until the host lets it go as idle, in milliseconds; it holds every one until it is stopped when absent. */
+  readonly idleMs?: number;
   /** A long answer goes on until it is steered or stopped, for a test of either: however slow the machine, the turn is still under way when the steer or the stop comes. */
   readonly endless?: boolean;
   /** What the agent does with each message in place of the scripted asks, one act at a time: a preview or a film plays its part with it. */
@@ -109,6 +111,18 @@ export class ReferenceHost {
       emit(conversation, at, { kind: 'turn.ended', turn, outcome: 'done', model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: 0 });
     };
 
+    /** Lets a conversation go once no turn has run in it since this one ended; its session stays, for the next resume. */
+    const letGo = (conversation: string, at: Open): void => {
+      const turns = at.took.size;
+      if (this.o.idleMs === undefined) return;
+      later(this.o.idleMs, () => {
+        if (!at.live || at.halt || at.took.size !== turns) return;
+        at.live = false;
+        emit(conversation, at, { kind: 'session.ended', why: 'idle' });
+        open.delete(conversation);
+      });
+    };
+
     const run = (c: Extract<Command, { do: 'send' }>, at: Open): void => {
       const started = Date.now();
       // The turn's own flag: a step that wakes after its turn ended does nothing, whatever turn runs by then.
@@ -120,6 +134,7 @@ export class ReferenceHost {
         at.halt = at.turn = at.steer = at.asking = undefined;
         if (steered) emit(c.conversation, at, { kind: 'steered', message: steered.message, taken: false });
         emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started, ...(running && this.o.can?.includes('hold') ? { running: true as const } : {}) });
+        if (!running) letGo(c.conversation, at);
       };
       const say = (words: string): void => {
         const half = Math.ceil(words.length / 2);
