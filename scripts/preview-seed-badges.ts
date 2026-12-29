@@ -2,9 +2,10 @@
  * The preview hub's badges (preview-hub.ts calls it, last): a season of what
  * Ada, Sam, Bob, and Cy did, as the badge pass keeps it, then the pass
  * itself, so every badge, share, and first here is worked out as a real
- * hub's is. Ada has seen all of hers, so no page of the guide's pictures has
- * a card of news over it. Sam and Bob looked some days ago, and what they
- * earned since is new to them. Cy has not looked yet.
+ * hub's is. Ada has seen all of hers and takes news of the next on her own
+ * page, so no task or picture of the guide has a card of news over it,
+ * whatever she earns while they are made. Sam and Bob looked some days ago,
+ * and what they earned since is new to them. Cy has not looked yet.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { badgePass } from '../packages/hub/src/badges/pass.ts';
@@ -13,6 +14,7 @@ import { settle } from '../packages/hub/src/badges/settle.ts';
 import { noteLooked, noteTold } from '../packages/hub/src/badges/news.ts';
 import { FIRSTS } from '../packages/hub/src/badges/firsts.ts';
 import { createLogger } from '../packages/hub/src/log.ts';
+import { writePrefs } from '../packages/hub/src/prefs/repo.ts';
 
 type Counts = Readonly<Record<string, number>>;
 const DAY = 86_400_000;
@@ -63,6 +65,7 @@ export async function seedBadges(t: TestApp, orgId: string, people: { readonly a
   await settle(db, orgId, false);
   await noteTold(db, people.ada, new Date());
   await noteLooked(db, people.ada, new Date());
+  await writePrefs(db, people.ada, { 'badges.show': 'page' });
   const place = [[people.ada, 'Head of store software', 'Store systems'], [people.sam, 'Service designer', 'Store systems'], [people.bob, 'Engineer', 'Payments'], [people.cy, 'Store planner', 'Field']] as const;
   for (const [id, role, team] of place) await db.query('insert into person_roles (org_id, user_id, role, team) values ($1, $2, $3, $4) on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team', [orgId, id, role, team]);
 }
