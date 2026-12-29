@@ -515,14 +515,26 @@ Do not delete anything.
 ```
 ````
 
+- **Blanks.** Where the words change from one run to the next, leave a
+  blank and the reader is asked for it before the prompt goes:
+  `{{Project}}` is a field, `{{Project: its name or number}}` a field with
+  that hint, `{{Period: last week | last month}}` a button for each choice,
+  and `{{Person: person}}` a field that offers the people the hub knows
+  and sends the name with the address. Every blank must be filled in, so
+  make one only for what the prompt cannot run without. A name used twice
+  is asked once: write how to ask the first time, and `{{Person}}` after.
+  A name starts with a letter and holds letters, digits, spaces, `_`, `-`,
+  and `'`. Other braces, such as `{{ .Values.image }}`, stay as written,
+  and `\{{Name}}` writes a blank's braces out. Never write a stand-in
+  such as `<name>` or `[person]`: it is sent as it stands.
 - It works in every Markdown a hub draws: a page, a guide, an item's text,
   a note or a comment on it, a decision record, a journal day, and a Sprout
   answer. The words after `prompt` are its name; leave them out and it reads
   "Prompt for Sprout".
 - Use one where a reader would ask the same question again and again: a
   runbook's check, a page about a machine, a step of a guide.
-- The words are literal. Nothing in them is Markdown, and `[[a-box]]` stays
-  as written, so name each thing as a person would say it.
+- The other words are literal. Nothing in them is Markdown, and `[[a-box]]`
+  stays as written, so name each thing as a person would say it.
 - It runs as the reader, never as its writer: it reaches only what the
   reader can open. Say what to look at by name, what to answer with, and
   what Sprout must not do.
@@ -532,7 +544,7 @@ Do not delete anything.
   and never sent from anywhere. A document's prompt is also refused when
   it is empty or longer than 20,000 characters (`doc-prompt-size`).
 - A slide, an export, an embed, and a guest's page show the words with no
-  button.
+  button, and each blank by its name.
 - `?prompt=<name>` on a page's address brings that prompt into view and
   lights it. It never sends it.
 

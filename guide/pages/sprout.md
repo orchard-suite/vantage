@@ -154,6 +154,23 @@ Some pages have a prompt in them: words that someone wrote for Sprout, ready to 
 
    ![The list of spaces to send a prompt to](pictures/prompt-pick.webp)
 
+### Fill in a prompt that has blanks {#fill-in-a-prompt}
+
+Some prompts work for any person, project, or week. They have blanks in them. In the page, a blank is a green word, such as **Person**.
+
+1. Press **Open in Sprout**. You see a field for each blank.
+2. Fill in each one. The prompt at the top changes as you type, so you can read what Sprout gets.
+
+   ![A prompt with a field for each blank](pictures/prompt-fill.webp)
+
+3. Pick a space, and it goes.
+
+Some fields give you buttons to choose from. A field for a person shows people as you type. You can also type a name that is not in the list.
+
+You cannot send a prompt while a blank is empty. If you pick a space too soon, nothing goes, and the empty field is marked.
+
+### What happens next {#after-a-prompt}
+
 The conversation opens beside the page. It is yours, and only you can read it, as with any other.
 
 A page never sends a prompt by itself. Nothing goes until you pick a space. Close the list if you change your mind.

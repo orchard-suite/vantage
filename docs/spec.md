@@ -3065,7 +3065,12 @@ export interface IndexTarget {
   a slide, an export, an embed, a guest's page, and a hub with Sprout
   off show the words alone. The button always opens the picker, which
   shows the whole prompt as it will be sent and the reader's spaces, and
-  only the reader's pick sends it. `?prompt=<name>` brings one into view
+  only the reader's pick sends it. A blank in a prompt, `{{Person}}`, is a
+  field the picker asks for: words, words with a hint, a choice, or a
+  person (`packages/render/src/prompt-blanks.ts` reads the form,
+  `packages/app/src/frame/prompt-form.tsx` asks). The prompt shown fills in
+  as the reader types, and a pick with a blank empty sends nothing.
+  `?prompt=<name>` brings one into view
   and sends nothing. A document whose prompt holds characters nobody can
   see is not saved, and no such character is ever sent.
   `POST /api/sprout/conversations` takes `space` and `say` together: it

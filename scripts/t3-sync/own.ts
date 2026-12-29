@@ -28,7 +28,7 @@ const NO_RECORD = 'No record decides it yet; the owner chooses whether Sprout bu
 
 export const OWN: readonly OwnFeature[] = [
   { id: 'own.starters', name: 'Prompts to start from in an empty chat, for the work a person runs', record: 'VAN-5095', ours: ['packages/app/src/chat/thread/starters.tsx', 'packages/app/src/office/starters.ts'] },
-  { id: 'own.prompt-block', name: 'A prompt written in a page or an answer has a button that starts a chat with it in a space the reader picks, and a message of theirs copies as one', record: 'VAN-5099', ours: ['packages/render/src/doc-prompt.ts', 'packages/app/src/frame/prompt-run.tsx', 'packages/app/src/frame/prompt-picker.tsx', 'packages/app/src/frame/prompt-spaces.ts', 'packages/app/src/chat/timeline/user-message-row.tsx'] },
+  { id: 'own.prompt-block', name: 'A prompt written in a page or an answer has a button that starts a chat with it in a space the reader picks, once the reader has filled in its blanks, and a message of theirs copies as one', record: 'VAN-5099', ours: ['packages/render/src/doc-prompt.ts', 'packages/render/src/prompt-blanks.ts', 'packages/app/src/frame/prompt-run.tsx', 'packages/app/src/frame/prompt-picker.tsx', 'packages/app/src/frame/prompt-form.tsx', 'packages/app/src/frame/prompt-spaces.ts', 'packages/app/src/chat/timeline/user-message-row.tsx'] },
   { id: 'own.sources', name: 'An answer names what it rests on, each as a link', record: 'VAN-5031', ours: ['packages/hub/src/sprout/instructions.ts'] },
   { id: 'own.share-answer', name: 'Share one answer with someone, without the conversation', undecided: NO_RECORD, ours: [] },
   { id: 'own.file-card', name: 'An office file Sprout opened or saved shows as a card, opens beside the chat, and undoes', record: 'VAN-5028', ours: [] },
