@@ -32,6 +32,7 @@ import { defaultValues, periodsOf, timesOf, type Option, type Values } from './f
 import { installRoom } from './room.ts';
 import { expectedOn, timeSetting } from '../time/settings.ts';
 import { feedBehind } from './feed.ts';
+import { nightsOwed } from './nights.ts';
 import { owedTo, type OwedPage } from '../guide/owed.ts';
 import { feedBound } from '../tracking/feed.ts';
 import { stateById } from '../tracking/store.ts';
@@ -325,7 +326,13 @@ export async function scheduleDue(ctx: AppContext, orgId: string, installId: str
   // A night is each person's own: it checks for them at their clock time, for their day.
   if (i.trigger.on === 'nightly') {
     const out: Fired[] = [];
-    for (const n of await nightsDue(ctx.db, i, new Date(`${minute}:00.000Z`))) out.push(await check(ctx, { install: i.id, person: n.person, schedule: minute, night: n.day }, orgId));
+    for (const n of await nightsDue(ctx.db, i, new Date(`${minute}:00.000Z`))) {
+      const tonight = await check(ctx, { install: i.id, person: n.person, schedule: minute, night: n.day }, orgId);
+      out.push(tonight);
+      // What holds tonight back would hold the nights before it too.
+      if (!i.trigger.each || !tonight.run || tonight.held) continue;
+      for (const day of await nightsOwed(ctx.db, i, n.person, n.day, await zoneOf(ctx.db, n.person))) out.push(await fireInstall(ctx, i, n.person, { night: day, minute }, `night:${i.id}:${n.person}:${day}:on:${n.day}`));
+    }
     return out;
   }
   if (i.trigger.on !== 'schedule') return [];
@@ -384,11 +391,12 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
     return fireInstall(ctx, i, person, { turns: { waiting: Number(w.n), newest: w.newest } }, `turns:${i.id}:${person}:${w.newest}`);
   }
   if (typeof payload['journal'] === 'string') return fireInstall(ctx, i, person, { journal: payload['journal'] }, journalKey(i.id, person ?? '', payload['journal']));
-  // A night fires once for its day, and only when the person's journal changed since the last run: a quiet night spends nothing.
+  // A night fires once for its day. Unless its job runs every night, it fires only when the person's journal changed since the last run: a quiet night spends nothing.
   if (typeof payload['night'] === 'string') {
+    const every = i.trigger.on === 'nightly' && i.trigger.each === true;
     const from = await since(ctx.db, i, person);
     const { journal } = await workSince(ctx, i, person, from);
-    if (!journal) {
+    if (!every && !journal) {
       ctx.log.info('jobs.check.idle', { install: i.id, person, night: payload['night'], since: from.toISOString() });
       return { install: i.id, person, skipped: `their journal did not change since ${from.toISOString()}` };
     }

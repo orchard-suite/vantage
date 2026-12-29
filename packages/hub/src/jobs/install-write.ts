@@ -44,7 +44,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('turns') }).strict(),
   z.object({ on: z.literal('item'), events: z.array(z.enum(JOB_EVENTS as [string, ...string[]])).min(1).optional(), kinds: z.array(z.string().min(1).max(20)).max(20).optional() }).strict(),
   z.object({ on: z.literal('schedule'), cron: z.string().min(1) }).strict(),
-  z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
+  z.object({ on: z.literal('nightly'), at: z.string(), each: z.boolean().optional() }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
   z.object({ on: z.literal('plan') }).strict(),
   z.object({ on: z.literal('released') }).strict(),
@@ -122,7 +122,7 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   if (t.on === 'nightly') {
     if (mode !== 'personal') throw badRequest("a night starts only a personal job: it is one person's night, read in their own time zone");
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.at)) throw badRequest(`at: ${t.at} is not a clock time; a night is HH:MM in each person's own time zone, such as 21:00`);
-    return t;
+    return { on: 'nightly', at: t.at, ...((t.each ?? template.each) ? { each: true } : {}) };
   }
   if (t.on === 'stale') {
     if (mode !== 'workspace') throw badRequest("stale work starts only a space job: a change is judged once for the space, never once for each person");
@@ -321,7 +321,7 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
       ...(model !== undefined && model !== at.model ? { model } : {}),
       ...(input.budget !== undefined && JSON.stringify(input.budget) !== JSON.stringify(at.budget) ? { budget: input.budget } : {}),
       ...(input.guidance !== undefined && input.guidance !== at.guidance ? { guidance: input.guidance } : {}),
-      ...(input.trigger !== undefined ? { trigger: triggerOf(input.trigger, { name: at.template, mode: at.mode, options: at.options, each: false }) } : {}),
+      ...(input.trigger !== undefined ? { trigger: triggerOf(input.trigger, { name: at.template, mode: at.mode, options: at.options, each: 'each' in at.trigger && at.trigger.each === true }) } : {}),
       ...(input.outside !== undefined && input.outside !== at.outside ? { outside: input.outside } : {}),
     };
     outsideFits(input.outside, terms.trigger ?? at.trigger, at.template);
