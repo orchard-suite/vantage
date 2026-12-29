@@ -34,6 +34,8 @@ describe('Your day on the ribbon', () => {
     expect(late.segs).toEqual(['cap 0-8', 'full 8-9', 'full 9-10', 'full 10-11', 'fold 11-12', 'full 12-13', 'full 13-14', 'full 14-14.75', 'open 14.75-15', 'open 15-16', 'cap 16-24']);
     expect(late.x(15 * 60) - late.x(14 * 60 + 45)).toBe(25);
     expect(late.x(16 * 60) - late.x(15 * 60)).toBe(80);
+    // A room too short for the empty hours at their own width still holds the day.
+    expect(shape({ now: 14 * 60 + 45, points, widths: { ...widths, least: 50 }, room: 560 }).width).toBe(560);
   });
 
   test('a meeting or an entry still to come keeps its hour open, and only the hours around it fold', () => {

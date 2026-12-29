@@ -145,6 +145,12 @@ export function axisOf(i: AxisInput): Axis {
     parts = next;
   }
   const shares = sum(parts, (p) => p.share);
+  // An empty hour is never drawn wider than one that held something: where the room is short, it takes the day's scale too.
+  if (shares && (room - sum(parts, (p) => p.w)) / shares < widths.open) {
+    const empty = sum(parts, (p) => (p.kind === 'open' ? p.w / widths.open : 0));
+    const fair = Math.max(widths.least, Math.min(widths.open, (room - sum(parts, (p) => (p.kind === 'open' ? 0 : p.w))) / (shares + empty)));
+    parts = parts.map((p) => (p.kind === 'open' ? { ...p, w: (p.w / widths.open) * fair } : p));
+  }
   const scale = shares ? Math.max(widths.least, Math.min(most, (room - sum(parts, (p) => p.w)) / shares)) : 0;
   // What the hours at their widest leave goes to the hours ahead, each by its own width.
   const over = Math.max(0, room - drawnAt(parts, scale));

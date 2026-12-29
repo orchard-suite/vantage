@@ -1,10 +1,10 @@
 {
   "kernel": {
-    "member": "9e587f304239538d",
-    "admin": "ca6df04bcd298143",
-    "web": "4db7ccd45be2e639",
-    "named": "229ae14d66d1e4a3",
-    "chief": "cbf03a71b3f80666"
+    "member": "4d572d7888d2312d",
+    "admin": "d05be35111c9d655",
+    "web": "650b259c0b96e136",
+    "named": "14824fc007b77ac9",
+    "chief": "077bfd25c976ca7f"
   },
   "web": [
     "WebSearch",

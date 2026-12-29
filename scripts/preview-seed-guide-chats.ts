@@ -1,13 +1,15 @@
 /**
  * The conversations the guide shows: one another chat sent a message to, one
  * where Sprout made a page and offers to send word of it, one where it asks
- * its person to choose, and one whose card starts work with an agent of its own.
+ * its person to choose, one whose card starts work with an agent of its own,
+ * and one whose run is at work and stopped to ask.
  */
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
 import { personPrincipal } from '../packages/hub/src/models/desk.ts';
 import { countGap } from '../packages/hub/src/sprout/gaps.ts';
-import { raiseOffer } from '../packages/hub/src/sprout/offer.ts';
+import { pressOffer, raiseOffer } from '../packages/hub/src/sprout/offer.ts';
+import { tick } from '../packages/hub/src/tracking/tick.ts';
 import { append, createConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -95,5 +97,35 @@ export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
     end('trn_till_1', 11_000),
     { kind: 'state', state: 'done' },
   ]);
+  await startedRun(t, owner, await chat('Labels a store prints itself'));
   for (const makes of ['video', 'video', 'video', 'image', 'image'] as const) await countGap(ctx.db, owner.orgId, makes);
+}
+
+/** A chat whose person pressed Start: its run proved one line, and stopped on a question of its own. */
+async function startedRun(t: TestApp, owner: Owner, chat: string): Promise<void> {
+  const { ctx } = t;
+  const p = (await personPrincipal(ctx.db, owner.userId))!;
+  await append(ctx.db, chat, start('trn_print_1', 'Can the stores print their own shelf labels? They wait two days for them now.'));
+  const { offer, card } = await raiseOffer(ctx, p, chat, {
+    title: 'A page where a store prints its own shelf labels',
+    done: ['A store picks its products and sees each label before it prints', 'A label shows the price of today', 'It prints on the label printer the stores have'],
+    template: 'app-builder',
+  });
+  await append(ctx.db, chat, [
+    { kind: 'text', turn: 'trn_print_1', block: 1, delta: 'Yes. An agent of its own would build that page. I wrote down what you would get.' },
+    end('trn_print_1', 9_000),
+    { kind: 'state', state: 'done' },
+  ]);
+  const { href } = await pressOffer(ctx, p, chat, offer, { ...card.work, usd: card.facts.usd, place: card.facts.place });
+  const key = decodeURIComponent(href!.split('/').at(-1)!);
+  const [run] = await ctx.db.query<{ id: string }>("select c.id from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 and c.works = 'start'", [key]);
+  if (!run) return;
+  await ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [run.id]);
+  await tick(ctx, p, key, { criterion: 1, check: 'The page test' }, `tick-${key}`);
+  await append(ctx.db, run.id, [
+    { kind: 'state', state: 'working' },
+    { kind: 'turn.started', turn: 'trn_print_run', model: 'claude-sonnet' },
+    { kind: 'ask', ask: 'ask_print', turn: 'trn_print_run', body: { kind: 'question', questions: [{ question: 'Which label size do the stores use?', header: 'Label size', multiSelect: false, options: [{ label: 'Small', description: 'Six on a sheet, as on the shelves today.' }, { label: 'Large', description: 'Two on a sheet, easier to read from the aisle.' }] }] } },
+    { kind: 'state', state: 'waiting' },
+  ]);
 }
