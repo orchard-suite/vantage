@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.59.1](https://github.com/orchard-suite/vantage/compare/v11.59.0...v11.59.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** settle and snooze from the dock's menu ([a71c5ae](https://github.com/orchard-suite/vantage/commit/a71c5ae50dfe0b9369402b95ce4dca293c9e30a0))
+
 ## [11.59.0](https://github.com/orchard-suite/vantage/compare/v11.58.0...v11.59.0) (2026-12-29)
 
 ### Features
