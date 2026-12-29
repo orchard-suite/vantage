@@ -445,6 +445,22 @@ export function parseFromHost(line: string): FromHost | undefined {
   return undefined;
 }
 
+/**
+ * Reads one frame a host sent, as the hub does: an event of a known kind
+ * that does not fit keeps its place and nothing else, as one of a kind this
+ * side does not know. A place left out reads as a gap the host can never
+ * fill, and nothing behind it is heard. A session that ended has ended
+ * whatever else its frame says. The bench holds a host to `parseFromHost`.
+ */
+export function frameFromHost(line: string): FromHost | undefined {
+  const fits = parseFromHost(line);
+  if (fits) return fits;
+  const o = json(line);
+  if (!o || !filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event']) || !filled(o['event'], 'kind')) return undefined;
+  const [n, from, kind] = [o['n'] as number, o['from'], String(o['event']['kind'])];
+  return { conversation: String(o['conversation']), n, ...(typeof from === 'number' && from >= 1 && from <= n ? { from } : {}), event: kind === 'session.ended' ? { kind, why: 'exited' } : { kind: 'passed', was: kind } };
+}
+
 export const isHello = (f: FromHost): f is Hello => 'hello' in f;
 export const isReply = (f: FromHost): f is Reply => 're' in f;
 export const isEvent = (f: FromHost): f is EventFrame => 'n' in f;

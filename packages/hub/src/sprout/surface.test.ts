@@ -39,6 +39,7 @@ async function surface(): Promise<Record<string, unknown>> {
       member: hash(sproutKernel(person)),
       admin: hash(sproutKernel({ ...person, admin: true })),
       web: hash(sproutKernel({ ...person, web: true })),
+      named: hash(sproutKernel({ ...person, called: 'Juniper' })),
       chief: hash(sproutKernel({ ...person, chief: CHIEF_OF_STAFF })),
     },
     // The web, where an estate turns it on (VAN-5042 point 18).

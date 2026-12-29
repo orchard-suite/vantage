@@ -14,6 +14,7 @@ import { cn } from '../ui/cn.ts';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
 import { ForkIcon, PencilIcon } from '../ui/icons.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
+import { useAgentName } from '../state/agent-name.ts';
 
 /** What the conversation's host does when the person goes back or forks. */
 export interface TimelineRewind {
@@ -26,6 +27,7 @@ export interface TimelineRewind {
 export const TimelineRewindCtx = createContext<TimelineRewind | null>(null);
 
 export function EditFromHereButton({ message }: { readonly message: string }) {
+  const agent = useAgentName();
   const rewind = use(TimelineRewindCtx);
   const [asking, setAsking] = useState(false);
   if (!rewind) return null;
@@ -38,7 +40,7 @@ export function EditFromHereButton({ message }: { readonly message: string }) {
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>Edit from here?</AlertDialogTitle>
-            <AlertDialogDescription>Rewind the conversation to before this message. Sprout forgets what came after it, and your words and files return to the box.</AlertDialogDescription>
+            <AlertDialogDescription>Rewind the conversation to before this message. {agent} forgets what came after it, and your words and files return to the box.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>

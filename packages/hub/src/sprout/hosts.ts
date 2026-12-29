@@ -128,20 +128,22 @@ export interface Machine {
   readonly host: boolean;
   /** A host whose line the hub reaches now. */
   readonly here: boolean;
+  /** Why it takes no conversation, where its line says so: its runner is behind the hub, and could not be updated. */
+  readonly behind?: string;
 }
 
 /** The machines a person may name as hosts, and those they named; none where the estate does not let them. */
 export async function machinesOf(db: Db, owner: Owner): Promise<Machine[] | undefined> {
   if (!(await ownMachines(db, owner.orgId))) return undefined;
-  const rows = await db.query<{ machine: string; heard: Date | null; host: boolean; here: boolean }>(
+  const rows = await db.query<{ machine: string; heard: Date | null; host: boolean; here: boolean; behind: string | null }>(
     `select coalesce(l.machine, h.machine) as machine, l.seen_at as heard, h.machine is not null as host,
-            coalesce(h.seen_at >= now() - make_interval(secs => $3::double precision / 1000), false) as here
+            coalesce(h.seen_at >= now() - make_interval(secs => $3::double precision / 1000), false) as here, h.behind
        from (select machine, seen_at from listeners where org_id = $1 and user_id = $2) l
-       full join (select machine, seen_at from sprout_hosts where org_id = $1 and user_id = $2) h on h.machine = l.machine
+       full join (select machine, seen_at, behind from sprout_hosts where org_id = $1 and user_id = $2) h on h.machine = l.machine
       order by 1`,
     [owner.orgId, owner.userId, HOST_AWAY_MS],
   );
-  return rows.map((r) => ({ machine: r.machine, ...(r.heard ? { heard: r.heard } : {}), host: r.host, here: r.here }));
+  return rows.map((r) => ({ machine: r.machine, ...(r.heard ? { heard: r.heard } : {}), host: r.host, here: r.here, ...(r.behind ? { behind: r.behind } : {}) }));
 }
 
 /** Holds a machine to being one its person named, where the estate still lets them. */

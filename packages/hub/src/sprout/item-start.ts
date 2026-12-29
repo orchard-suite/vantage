@@ -21,7 +21,7 @@ import { overrides } from '../roles.ts';
 import { badRequest, forbidden, type HttpError } from '../http.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { endConversation } from './end-conversation.ts';
-import { runOf } from './on-item.ts';
+import { everRan, runOf } from './on-item.ts';
 import { renewIfSpent } from './run-budget.ts';
 import { placesFor, templateOf, type StartPick, type StartPlaces } from './start-places.ts';
 import { carryOn, startConversation } from './start.ts';
@@ -111,10 +111,11 @@ export interface ItemStarted {
  * item has one run: one whose turn runs, or that waits on its person's
  * reply, is answered as it stands, and one that rests between turns is
  * woken where it is, unless the start names another place: then that run is
- * ended and the item's run opens there. So a start is never a second run
- * and never nothing.
+ * ended and the item's run opens there. One that never ran a turn has
+ * nothing to go on with, so its person's press (`press`) ends it and opens a
+ * fresh run where it was; any other start leaves it to open. So a start is never a second run and never nothing.
  */
-export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined; readonly checked?: true }): Promise<ItemStarted> {
+export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined; readonly checked?: true; readonly press?: true }): Promise<ItemStarted> {
   const f = await findItem(ctx, p, ref);
   const why = await barred(ctx, p, f);
   if (why) throw why;
@@ -126,9 +127,11 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   // The check asks the right itself, over what it is about to start.
   if (!pick.checked && (!running || rests) && !(await mayStart(ctx.db, p.userId, f.item.workspaceId))) return askToStart(ctx, p, f, pick.template ?? (pick.host === undefined ? undefined : MACHINE));
   // A start that names another place moves the item there: the run that rests is ended, and a new one opens on the place named. With no pick, or a machine the check picked, it goes on where it is.
-  const now = running && rests ? await ownConversation(ctx.db, o, running.id) : undefined;
+  // One that never ran a turn is ended for a fresh one, on a press of Start alone: the hub's own starts come by themselves, and would end a run that still opens.
+  const fresh = running !== undefined && pick.press === true && !(await everRan(ctx.db, running.id));
+  const now = running && (rests || fresh) ? await ownConversation(ctx.db, o, running.id) : undefined;
   const moves = now !== undefined && (pick.template !== undefined ? templateOf(now) !== pick.template : pick.host !== undefined && !pick.checked && now.host !== pick.host);
-  if (running && !moves) {
+  if (running && !moves && !fresh) {
     // The start is the person's word that it goes on, so a run that spent its budget has the same again.
     if (rests) await renewIfSpent(ctx.db, f.item.id);
     const row = rests ? await carryOn(ctx, o, running.id, f.item) : await ownConversation(ctx.db, o, running.id);
@@ -137,14 +140,14 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   }
   const offer = await picksFor(ctx, p, f);
   const asked = pick.host !== undefined || pick.template !== undefined;
-  const at = asked ? offer.picks.find((x) => (pick.template !== undefined ? x.template === pick.template : x.host === pick.host && x.template === undefined) && (pick.host === undefined || x.host === pick.host)) : offer.default;
+  const at = asked ? offer.picks.find((x) => (pick.template !== undefined ? x.template === pick.template : x.host === pick.host && x.template === undefined) && (pick.host === undefined || x.host === pick.host)) : (now && offer.picks.find((x) => x.host === now.host && x.template === templateOf(now))) ?? offer.default;
   if (!at) {
     const open = offer.picks.map((x) => x.template ?? x.host).join(', ');
     throw badRequest(asked ? `${pick.template ?? pick.host} is not a place ${f.item.key} may run for you; ${open ? `it may run on ${open}` : offer.says ?? 'it may run nowhere'}` : (offer.says ?? `${f.item.key} may run nowhere for you`));
   }
   if (now) {
     await endConversation(ctx, o.orgId, { id: now.id, user_id: o.userId, turn: null });
-    ctx.log.info('sprout.item.moved', { item: f.item.key, conversationId: now.id, from: templateOf(now) ?? now.host, to: at.template ?? at.host });
+    ctx.log.info(fresh ? 'sprout.item.fresh' : 'sprout.item.moved', { item: f.item.key, conversationId: now.id, from: templateOf(now) ?? now.host, to: at.template ?? at.host });
   }
   const template = offer.held.find((t) => t.name === at.template);
   const { row } = await startConversation(ctx, p, o, { about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });

@@ -32,7 +32,7 @@ describe('acts on the conversation shown', () => {
     const { sent, api } = hub(async () => {
       if (refuse) throw new Error('the hub is away');
     });
-    const { result } = renderHook(() => useConversationActs({ shown: 'c1', conversation: cut, api, newChat }));
+    const { result } = renderHook(() => useConversationActs({ agent: 'Sprout', shown: 'c1', conversation: cut, api, newChat }));
     await act(async () => result.current.changeModel('harbor-small'));
     refuse = false;
     await act(async () => result.current.changeModel('harbor-small'));
@@ -42,7 +42,7 @@ describe('acts on the conversation shown', () => {
   test('a Resume goes on in the conversation it was pressed in, after the view moves to another', async () => {
     let settle = (): void => undefined;
     const { sent, api } = hub(() => new Promise<void>((resolve) => (settle = resolve)));
-    const { result, rerender } = renderHook(({ shown }) => useConversationActs({ shown, conversation: cut, api, newChat }), { initialProps: { shown: 'c1' } });
+    const { result, rerender } = renderHook(({ shown }) => useConversationActs({ agent: 'Sprout', shown, conversation: cut, api, newChat }), { initialProps: { shown: 'c1' } });
     expect(result.current.resumable).toBe(true);
     act(() => result.current.resume());
     expect(result.current.resumable).toBe(false);
@@ -54,7 +54,7 @@ describe('acts on the conversation shown', () => {
   test('a persona pick goes to the conversation shown, or to the new chat before its first message', async () => {
     const { sent, api } = hub(async () => undefined);
     const chosen: string[] = [];
-    const { result, rerender } = renderHook(({ shown }) => useConversationActs({ shown, conversation: cut, api, newChat: { ...newChat, setPersona: (p) => void chosen.push(p) } }), { initialProps: { shown: 'c1' as string | null } });
+    const { result, rerender } = renderHook(({ shown }) => useConversationActs({ agent: 'Sprout', shown, conversation: cut, api, newChat: { ...newChat, setPersona: (p) => void chosen.push(p) } }), { initialProps: { shown: 'c1' as string | null } });
     await act(async () => result.current.changePersona('engineer'));
     rerender({ shown: null });
     await act(async () => result.current.changePersona('support'));

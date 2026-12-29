@@ -29,8 +29,8 @@ export interface NewChatChoices {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function useConversationActs(input: { readonly shown: string | null; readonly conversation: Conversation | undefined; readonly api: ActsApi; readonly newChat: NewChatChoices }) {
-  const { shown, api, newChat } = input;
+export function useConversationActs(input: { readonly shown: string | null; readonly conversation: Conversation | undefined; readonly api: ActsApi; readonly newChat: NewChatChoices; readonly agent: string }) {
+  const { shown, api, newChat, agent } = input;
   const tell = (title: string) => (error: unknown) => toastManager.add({ type: 'error', title, description: words(error) });
   const on = <T>(what: (id: string) => Promise<T>): Promise<T | undefined> => (shown === null ? Promise.resolve(undefined) : what(shown));
 
@@ -88,7 +88,7 @@ export function useConversationActs(input: { readonly shown: string | null; read
   const resume = useStableCallback((): void => resumeTurn());
 
   // What the person does about the turn a limit cut short (limit-card.tsx).
-  const resumeLater = useStableCallback((turn: string, on: boolean): void => void tried((id) => api.send(id, { type: 'resume.later', turn, on }), on ? 'Sprout will not resume by itself' : 'Sprout still resumes by itself'));
+  const resumeLater = useStableCallback((turn: string, on: boolean): void => void tried((id) => api.send(id, { type: 'resume.later', turn, on }), on ? `${agent} will not resume by itself` : `${agent} still resumes by itself`));
   const dropCut = useStableCallback((turn: string): void => void tried((id) => api.send(id, { type: 'resume.drop', turn }), 'The turn was not put away'));
   const snooze = useStableCallback((until: string): void => {
     void tried(async (id) => {

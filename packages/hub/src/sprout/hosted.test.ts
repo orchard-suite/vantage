@@ -259,12 +259,12 @@ describe('a host of another release (ORC-0077, "How the contract grows")', () =>
     // A newer host's event of a kind this hub does not know keeps its place, so the next one is no gap.
     expect((await post([{ conversation: c.id, n: at + 1, event: { kind: 'weather', sky: 'clear' } }])).status).toBe(200);
     expect(await n()).toBe(at + 1);
-    // A picture crosses by its path at the hub, never its bytes: a frame that carries them is no frame, and the hub's place stays.
+    // A picture crosses by its path at the hub, never its bytes: of a frame that carries them the hub keeps its place and nothing else.
     const picture = { name: 'shot.png', type: 'image/png', size: 3, path: `/api/sprout/conversations/${c.id}/attachments/att_1` };
     await post([{ conversation: c.id, n: at + 2, event: { kind: 'tool.ended', call: 'call_1', output: '', error: false, pictures: [{ ...picture, data: 'AAAA' }] } }]);
-    expect(await n()).toBe(at + 1);
-    await post([{ conversation: c.id, n: at + 2, event: { kind: 'tool.ended', call: 'call_1', output: '', error: false, pictures: [picture] } }]);
-    expect(await n()).toBe(at + 2);
+    expect([await n(), JSON.stringify(await h.events(c.id)).includes('call_1')]).toEqual([at + 2, false]);
+    await post([{ conversation: c.id, n: at + 3, event: { kind: 'tool.ended', call: 'call_1', output: '', error: false, pictures: [picture] } }]);
+    expect(await n()).toBe(at + 3);
     // A hello of another number, with names this hub does not know, is taken: the hub keeps what it knows of them.
     await line.close();
     const hello = { hello: 2, agent: 'newer', person: 'ana@example.com', can: ['model', 'persona', 'files', 'dreams'], cannot: ['steer', 'fly'] };

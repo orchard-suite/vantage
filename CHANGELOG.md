@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.2](https://github.com/orchard-suite/vantage/compare/v11.61.1...v11.61.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** update a stale runner and end lost turns ([25a2593](https://github.com/orchard-suite/vantage/commit/25a2593b9562407f1ffa9465b215605f35980b9c))
+
+## [11.61.1](https://github.com/orchard-suite/vantage/compare/v11.61.0...v11.61.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** quote a page the catalog refused ([dd527d4](https://github.com/orchard-suite/vantage/commit/dd527d40fa9eaca76eae9751057bebbabc7d346e))
+
+## [11.61.0](https://github.com/orchard-suite/vantage/compare/v11.60.0...v11.61.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a persona name sprout ([68764b9](https://github.com/orchard-suite/vantage/commit/68764b94ac7583ded520488fe1e94c452b9492a2))
+
 ## [11.60.0](https://github.com/orchard-suite/vantage/compare/v11.59.2...v11.60.0) (2026-12-29)
 
 ### Features

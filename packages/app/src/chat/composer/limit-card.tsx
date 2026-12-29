@@ -44,15 +44,17 @@ interface LimitCardInput {
   /** The limit it reached has not reset yet. */
   readonly holds: boolean;
   readonly acts: LimitActs;
+  /** What the agent goes by here. */
+  readonly agent: string;
 }
 
 /** What the card tells the person to do, after the message it names. */
-function limitWords({ cut, busy, holds }: Pick<LimitCardInput, 'cut' | 'busy' | 'holds'>): string {
-  if (cut.resumesAt && holds) return `The limit resets ${whenText(cut.resumesAt)}. Sprout goes on by itself then.`;
-  if (cut.resetsAt && holds) return `It resets ${whenText(cut.resetsAt)}. Resume it then, or have Sprout go on by itself.`;
+function limitWords({ cut, busy, holds, agent }: Pick<LimitCardInput, 'cut' | 'busy' | 'holds' | 'agent'>): string {
+  if (cut.resumesAt && holds) return `The limit resets ${whenText(cut.resumesAt)}. ${agent} goes on by itself then.`;
+  if (cut.resetsAt && holds) return `It resets ${whenText(cut.resetsAt)}. Resume it then, or have ${agent} go on by itself.`;
   if (cut.limit === 'budget') return 'It is not done. Press Resume to let it spend the same again, or put it away.';
-  if (busy) return 'You can resume it once Sprout is done here.';
-  return 'Press Resume, or tell Sprout to keep going.';
+  if (busy) return `You can resume it once ${agent} is done here.`;
+  return `Press Resume, or tell ${agent} to keep going.`;
 }
 
 /** Whether a time is still ahead, true until it passes while the page stands open. */
@@ -104,13 +106,13 @@ export interface CutActs {
 }
 
 /** The card of the conversation's cut turn; none while no turn waits. */
-export function useLimitCard(conversation: Conversation | undefined, { resuming, resumeTurn, resumeLater, dropCut, snooze }: CutActs): ComposerBannerStackItem | undefined {
+export function useLimitCard(conversation: Conversation | undefined, { resuming, resumeTurn, resumeLater, dropCut, snooze }: CutActs, agent: string): ComposerBannerStackItem | undefined {
   const cut = conversation?.cut;
   const holds = useAhead(cut?.resetsAt);
   const said = conversation && cutAsk(conversation);
   const ask = said && short(said);
   const busy = conversation !== undefined && !rests(conversation);
-  return useMemo(() => (cut ? limitCardItem({ cut, ask, busy, resuming, holds, acts: { resume: () => resumeTurn(cut.turn), later: (on) => resumeLater(cut.turn, on), drop: () => dropCut(cut.turn), snooze } }) : undefined), [cut, ask, busy, resuming, holds, resumeTurn, resumeLater, dropCut, snooze]);
+  return useMemo(() => (cut ? limitCardItem({ cut, ask, busy, resuming, holds, agent, acts: { resume: () => resumeTurn(cut.turn), later: (on) => resumeLater(cut.turn, on), drop: () => dropCut(cut.turn), snooze } }) : undefined), [cut, ask, busy, resuming, holds, agent, resumeTurn, resumeLater, dropCut, snooze]);
 }
 
 function LimitActions({ cut, busy, resuming, holds, acts }: LimitCardInput) {

@@ -33,6 +33,8 @@ export interface LayerVersion {
   readonly at: Date;
   readonly by: string | null;
   readonly text: string;
+  /** What a persona's version calls Sprout; empty is Sprout. */
+  readonly called: string;
 }
 
 /** A persona as the admin page keeps it (VAN-5046 point 4). */
@@ -44,7 +46,7 @@ export interface PersonaAdmin {
   readonly versions: readonly LayerVersion[];
 }
 
-const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, text: l.text });
+const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, text: l.text, called: l.called });
 
 /** One line of a split: who or what, its turns, tokens, and money. */
 export interface UseLine {

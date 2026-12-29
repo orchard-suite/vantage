@@ -134,6 +134,11 @@ same pass.
   (`packages/connectors/src/connector.ts`, `packages/publish/src/target.ts`).
   A new source or destination is one file plus fixture tests; never a special
   case in the hub.
+- `packages/host/src/runner.json` pins the runner (`graft-runner`) the hub
+  needs on a person's machine; whoever holds the machine's line brings an
+  older one up to it. A change that leans on something only a newer runner
+  does moves the pin in the same landing (`bun scripts/runner-pin.ts
+  <version>`). A new release of the runner alone never moves it.
 - A secret a person types on a step card goes to a store outside the hub
   (VAN-2044): `packages/hub/src/drop/drop.ts` is the interface, and a new
   store is one file beside it. The hub writes a value in and can take it

@@ -18,6 +18,9 @@ describe('what the conversation is doing now', () => {
     expect(deriveThreadNow(queued).line).toBeNull();
     const asleep = conversationOf([{ kind: 'host', machine: 'studio-mac', waits: true }], queued);
     expect(deriveThreadNow(asleep).line).toEqual({ id: 'line:host', title: 'Waiting on studio-mac', description: 'This conversation runs there. It goes on when the machine is awake and online.' });
+    // One that is awake and takes nothing says why.
+    const behind = conversationOf([{ kind: 'host', machine: 'studio-mac', waits: true, why: 'its runner is 1.0.0 and the hub needs 1.2.0; it could not be downloaded' }], asleep);
+    expect(deriveThreadNow(behind).line?.description).toBe('Its runner is 1.0.0 and the hub needs 1.2.0; it could not be downloaded.');
     const back = conversationOf([{ kind: 'host', machine: 'studio-mac', waits: false }], asleep);
     expect(deriveThreadNow(back).line).toBeNull();
   });

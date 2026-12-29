@@ -1,0 +1,9 @@
+{
+  "version": "22.28.0",
+  "sha256": {
+    "darwin-arm64": "b21ae7c8d3bf9b5c37fe3458360fb7a300da8e56748b532311ce724d82152962",
+    "darwin-amd64": "3d096ff4ec5724fa11303ced180305d894d76032e4483b85239939481fbe3e66",
+    "linux-arm64": "d749e8dd7c7902597a0288679e764f83ae6f3c86ddcca0681ecf168c30ef3ecf",
+    "linux-amd64": "f40a199c36c05f6f898336087ff622ffd6a2d08af5dfafd41c5acd6556831ca0"
+  }
+}

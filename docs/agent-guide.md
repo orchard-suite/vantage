@@ -7324,7 +7324,12 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   Anyone reads it; only an admin writes it, and writing a new name makes
   one. Its text is live as saved, like the estate's. Its header's `on`
   and `teams` (team spaces by slug; none is everyone) change no
-  text. A hub starts with one empty
+  text. Its header's `called` is what Sprout goes by in a conversation
+  that follows it: up to 40 letters, digits, spaces, and `.'-`. It is
+  saved with the text as one version, and a write that leaves it out
+  keeps it; empty is Sprout. A `restore` brings back the old text and the
+  old name. The name is words only: the mark, the face, and `@Sprout` in
+  a comment stay the same. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
   person's own default (their `sprout.persona` preference) when it is on
@@ -8488,7 +8493,9 @@ hub sends the run its first message, so it starts work at once. An item has one 
 turn runs, or while it waits on its person's reply, answers that run, with
 `started: false`. A press while it rests between turns wakes it with the
 hub's own message, with `started: false` and `resumed: true`, and never
-opens a second run. A start that names another template or machine moves a
+opens a second run. A run that never ran a turn has nothing to go on with:
+a press ends it and opens a fresh one where it was, with `started: true`.
+A start that names another template or machine moves a
 run that rests: the hub ends that conversation and opens the item's run on
 the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
 Paused, with when its last turn ended, and Resume is that press. A run its
@@ -11068,7 +11075,9 @@ and the broker carries it as `vantage.item.woke`.
   Your machines on Tokens and connections, which lists each machine their
   listener runs on; `vantage host on` and `off` do the same from a
   checkout. The machine runs the host contract's runner, `graft-runner`,
-  where its installer puts it.
+  where its installer puts it. The listener updates a runner older than
+  the hub needs before it takes a conversation. One it could not update
+  takes none, and Your machines says why.
 
 #### Whether a wake landed
 

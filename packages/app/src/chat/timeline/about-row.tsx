@@ -9,8 +9,10 @@ import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { useConversationList } from '../list/use-list.ts';
 import { settlesWhen } from '../list/mark.ts';
 import type { TimelineRowOf } from './rows.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 export function AboutRow({ row, conversationId }: { readonly row: TimelineRowOf<'about'>; readonly conversationId: string | null }) {
+  const agent = useAgentName();
   const a = row.entry.about;
   // The list's own stream keeps the mark; this row reads what it holds.
   const { conversations } = useConversationList(false);
@@ -26,7 +28,7 @@ export function AboutRow({ row, conversationId }: { readonly row: TimelineRowOf<
         {settles ? `. ${settles}` : c?.mark?.tag ? '.' : a.works ? '. This conversation works it.' : '. Asking moves nothing and wakes nothing.'}
       </p>
       <details className="mt-1">
-        <summary className="cursor-pointer text-muted">What the card showed, which Sprout read first</summary>
+        <summary className="cursor-pointer text-muted">What the card showed, which {agent} read first</summary>
         <ChatMarkdown text={a.text} />
       </details>
     </section>

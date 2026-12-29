@@ -1,9 +1,10 @@
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import type { SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
+import type { SproutAttachment, SproutHosts, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle, nextFrame } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
+import { agentName } from '../state/agent-name.ts';
 import { events } from '../testing/stream.ts';
 import { isMac } from '../composer/dispatch.ts';
 import { mount, summary } from './chat-view.testing.tsx';
@@ -368,6 +369,22 @@ describe('the chat page', () => {
     await settle();
     expect(page().queryByRole('button', { name: /^Model:/ })).toBeNull();
     expect(page().getByRole('button', { name: 'Persona: shopkeeper' })).toBeTruthy();
+  });
+
+  test("a persona's name stands in for Sprout in its conversation, and only there", async () => {
+    const personas = { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper', called: { clerk: 'Juniper' } };
+    const hosts: SproutHosts = { hosts: [], default: { host: 'sandbox' }, shared: { can: ['persona'] } };
+    mount({ personas, hosts });
+    await settle();
+    expect(page().getByRole('textbox', { name: 'Message Sprout' })).toBeTruthy();
+    fireEvent.click(page().getByRole('button', { name: 'Persona: shopkeeper' }));
+    await settle();
+    fireEvent.click(page().getByRole('menuitemradio', { name: 'clerk' }));
+    await settle();
+    expect(page().getByRole('textbox', { name: 'Message Juniper' })).toBeTruthy();
+    expect(page().queryByText(/Sprout/)).toBeNull();
+    // A machine of the person's own runs its own agent, which no persona names.
+    expect(['sandbox', 'laptop'].map((host) => agentName(personas, { host, persona: 'clerk' }))).toEqual(['Juniper', 'Sprout']);
   });
 
   test('with more than one place, the line under the box picks where a new chat runs; with one it is not there', async () => {

@@ -8,11 +8,13 @@ import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { HtmlPageFrame } from '../media/html-page-frame.tsx';
 import { MessageAuthorHeading } from './row-parts.tsx';
 import type { TimelineRowOf } from './rows.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 export function SentMessageTimelineRow({ row, conversationId }: { readonly row: TimelineRowOf<'sent-message'>; readonly conversationId: string | null }) {
+  const agent = useAgentName();
   return (
     <div className="min-w-0 px-1 py-0.5" data-sent-message="true">
-      <MessageAuthorHeading>Sprout</MessageAuthorHeading>
+      <MessageAuthorHeading>{agent}</MessageAuthorHeading>
       <div className="text-ink outline-none" data-thread-find-text="true" data-assistant-message-text="true" tabIndex={-1} data-assistant-citation-source={row.id} data-assistant-citation-conversation={conversationId ?? undefined}>
         <ChatMarkdown text={row.text} previewMarkdownFences />
       </div>

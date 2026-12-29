@@ -149,7 +149,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
       </div>
       {match ? (
         <div className="pointer-events-none relative pr-2 pb-1.5 pl-14.5">
-          <SearchMatchExcerpt match={match} query={query} />
+          <SearchMatchExcerpt at={c} match={match} query={query} />
         </div>
       ) : null}
       {props.renaming ? null : (

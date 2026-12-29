@@ -13,7 +13,7 @@ import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, ty
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import type { ShownFile } from '../composer/attachment-strip.tsx';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
-import { ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
+import { SPROUT_NAME, ATTACHMENT_IMAGE_TYPES, attachmentPath, type SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
 import { compactionLine, type CompactionLine } from './compaction.ts';
 import { movedLabel } from './moved.ts';
 import { deriveTurnFolds, groupEntriesByTurn, keptReplyIds, terminalReplyIndex, type TurnFold, type TurnGroup } from './turn-folds.ts';
@@ -144,6 +144,8 @@ export interface TimelineRowsInput {
   readonly chief?: boolean;
   /** Find is open, and reads every word. */
   readonly finding?: boolean;
+  /** What the agent goes by in the conversation. */
+  readonly agent?: string;
 }
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
@@ -178,7 +180,7 @@ function tunedUnder({ turns }: Conversation, entries: readonly Entry[]): readonl
   return out;
 }
 
-export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups, view = DEFAULT_CHAT_VIEW, asked, chief = false, finding }: TimelineRowsInput): TimelineRow[] {
+export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups, view = DEFAULT_CHAT_VIEW, asked, chief = false, finding, agent = SPROUT_NAME }: TimelineRowsInput): TimelineRow[] {
   const rows: MarkedRow[] = [];
   if (conversation) {
     // A subagent's steps are its own: its card opens them.
@@ -234,7 +236,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':
-          return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'moved', label: movedLabel(entry.why) } };
+          return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'moved', label: movedLabel(entry.why, agent) } };
         case 'about':
           return { kind: 'about', id: entry.id, entry };
         case 'forked':
@@ -338,7 +340,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (!(last?.kind === 'ask' && last.answer === undefined)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID, ...(preview ? { label: preview } : {}) });
     } else if (active && !showsActivity && !activityShows(last, active.id)) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID });
 
-    const failure = lastFailure(conversation);
+    const failure = lastFailure(conversation, agent);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files, send.points));

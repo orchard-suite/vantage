@@ -15,6 +15,7 @@ import { addMonths, monthKey, parseMonth } from '../day.ts';
 import { plural } from './library.ts';
 import { sproutForm, type SproutForm } from './sprout-form.ts';
 import { CHIEF_OF_STAFF } from '../sprout/instructions.ts';
+import { SPROUT_NAME } from '../sprout/contract.ts';
 import { SPROUT_TABS, sproutHref, type SproutTab } from './sprout-paths.ts';
 import type { AgentsPage } from './admin-agents.ts';
 import type { ToolsPage } from './tools.ts';
@@ -65,6 +66,8 @@ export interface LayerHistoryRow {
   readonly at: string;
   readonly by: string;
   readonly live: boolean;
+  /** What Sprout goes by under this version of a persona. */
+  readonly called: string;
 }
 
 /** A persona on the admin page (VAN-5046 point 4). */
@@ -76,6 +79,8 @@ export interface PersonaRowModel {
   readonly open: string;
   readonly live: string;
   readonly isDefault: boolean;
+  /** The name it gives Sprout; empty is Sprout. */
+  readonly called: string;
   /** Its live text at its address. */
   readonly text: SproutText;
   readonly history: readonly LayerHistoryRow[];
@@ -269,7 +274,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
   const monthMax = Math.max(0.01, ...d.months.map((x) => x.usd));
   const skillMax = Math.max(1, ...d.bySkill.map((s) => s.uses));
   const live = d.layers.estate.find((l) => l.state === 'live')?.version;
-  const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live' }));
+  const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live', called: l.called || SPROUT_NAME }));
   const teamName = new Map(d.personas.teams.map((t) => [t.slug, t.name]));
   return {
     tab,
@@ -295,6 +300,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
           open: p.teams.length ? p.teams.map((t) => teamName.get(t) ?? t).join(', ') : 'everyone',
           live: on ? `Version ${on.version}` : 'No text yet',
           isDefault: p.name === d.personas.default,
+          called: on?.called ?? '',
           text: { address: `instructions/persona/${p.name}`, version: String(on?.version ?? 0), text: on?.text ?? '' },
           history: history(p.versions),
         };

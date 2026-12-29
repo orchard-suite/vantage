@@ -8,3 +8,12 @@ test('a door in the code that no feature lists, or a feature that names a door t
   const listed = Bun.YAML.parse(readFileSync(join(import.meta.dir, '..', 'orrery.yaml'), 'utf8')) as Parameters<typeof doorFaults>[1];
   expect(doorFaults(await codeDoors(), listed)).toEqual([]);
 });
+
+test('a door with a ? or a brace in a [list] is quoted, or the catalog refuses the whole file', () => {
+  const lines = readFileSync(join(import.meta.dir, '..', 'orrery.yaml'), 'utf8').split('\n');
+  const bare = lines.flatMap((line, i) => {
+    const list = line.match(/^\s*(?:- )?[\w-]+: (\[.*\])/)?.[1]?.replace(/"[^"]*"|'[^']*'/g, '');
+    return list && /[?{}]/.test(list) ? [`${i + 1}: ${line.trim()}`] : [];
+  });
+  expect(bare).toEqual([]);
+});

@@ -55,6 +55,7 @@ import { createWorkGroupViewState, WorkLogCtx, type WorkGroupViewState, type Wor
 import { ViewedImagesTimelineRow } from './viewed-images-row.tsx';
 import { WorkLogBlock } from './work-log.tsx';
 import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/chat-view.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 /** What the page around the timeline asks of it: the way back to its end, a frame for a message just sent, and the page keys of the message box. */
 export type MessagesTimelineHandle = Pick<TimelineFollower, 'scrollToEnd' | 'anchorNewTurn' | 'onPageScrollKeyDown' | 'onPageScrollKeyUp' | 'onPageScrollRelease'>;
@@ -236,15 +237,16 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   }
   const { turns: expandedTurns, groups: expandedWorkGroups, workGroupState } = opened;
 
+  const agent = useAgentName();
   const kept = useRef<ReadonlyMap<string, TimelineRow>>(new Map());
   // Find reads every reply, so while its bar is open answers only shows the replies and hides the steps.
   const tools = find !== null && view.tools === 'zen' ? 'hideAll' : view.tools;
   const rows = useMemo(() => {
-    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups, view: { tools, fold: view.fold }, asked, chief, finding: find !== null }));
+    const next = keepUnchangedRows(kept.current, deriveTimelineRows({ conversation, conversationId, pending, expandedTurns, expandedWorkGroups, view: { tools, fold: view.fold }, asked, chief, finding: find !== null, agent }));
     kept.current = new Map(next.map((row) => [row.id, row]));
     return next;
-  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups, tools, view.fold, asked, chief, find !== null]);
-  const now = useMemo(() => deriveThreadNow(conversation), [conversation]);
+  }, [conversation, conversationId, pending, expandedTurns, expandedWorkGroups, tools, view.fold, asked, chief, find !== null, agent]);
+  const now = useMemo(() => deriveThreadNow(conversation, agent), [conversation, agent]);
   const run = useMemo(() => timelineRun(conversation), [conversation]);
   const disclosures = useMemo<TimelineDisclosures>(() => ({ turns: expandedTurns, workGroups: expandedWorkGroups, workGroupState }), [expandedTurns, expandedWorkGroups, workGroupState]);
 

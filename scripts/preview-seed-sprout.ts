@@ -143,5 +143,5 @@ export async function seedPersonas(t: TestApp, orgId: string, author: string, te
   await keepPersona(db, orgId, { name: 'support', active: true, teams: [] });
   await saveLayer(db, orgId, personaLayer('engineer'), 'Speak as to an engineer. Name the file and the line.', author);
   await saveLayer(db, orgId, personaLayer('engineer'), 'Speak as to an engineer. Name the file, the line, and the test.', author);
-  await saveLayer(db, orgId, personaLayer('support'), 'Answer as to a customer: plain words, one step at a time.', author);
+  await saveLayer(db, orgId, personaLayer('support'), 'Answer as to a customer: plain words, one step at a time.', author, 'Juniper');
 }
