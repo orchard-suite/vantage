@@ -101,6 +101,19 @@ describe('a narrowing left where it stands keeps a thing to its readers', () => 
     expect(await a.call('vantage_read', { addresses: [`${doc}/pages/plans.md`] })).toContain('second store');
   });
 
+  test('a page or a section of a guide restricted from a reader shows in the guide', async () => {
+    const { t, ada, bo } = await shop();
+    const yaml = 'title: Shop guide\nguide:\n  parts:\n    - { name: All, pages: [guide, plans] }\nviews:\n  - { id: guide, kind: doc, title: Guide, file: pages/guide.md }\n  - { id: plans, kind: doc, title: Plans, file: pages/plans.md }\n';
+    expect((await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Manual', yaml, pages: { 'pages/guide.md': GUIDE, 'pages/plans.md': PLANS } }) })).status).toBe(201);
+    await narrow(t.ctx, ada.principal, 'shop/manual/pages/plans.md', ['ada@example.com']);
+    await narrow(t.ctx, ada.principal, 'shop/manual/pages/guide.md#prices', ['ada@example.com']);
+    const read = async (page: string, headers: Record<string, string>) => t.json(`/api/v1/help/${page}?guide=shop/manual`, { headers });
+    expect((await read('plans', ada.headers)).status).toBe(200);
+    expect((await read('plans', bo.headers)).status).toBe(404);
+    expect(JSON.stringify((await read('guide', ada.headers)).body)).toContain('Prices');
+    expect(JSON.stringify((await read('guide', bo.headers)).body)).toMatch(/^(?!.*(Prices|forty)).*Returns/);
+  });
+
   test('a restricted section is cut from its page, heading and all, and the page holds against a narrowed writer', async () => {
     const { t, ada, a, b, doc } = await shop();
     await narrow(t.ctx, ada.principal, `${doc}/pages/guide.md#prices`, ['ada@example.com']);
