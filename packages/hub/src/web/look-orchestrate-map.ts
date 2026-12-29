@@ -21,6 +21,11 @@ export const ORCHESTRATE_MAP_CSS = `
 .oz .otl .n{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);text-align:left}
 .oz .otl small{display:block;font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--muted) 70%,var(--ink));margin-top:2px}
 .oz .otl .holds{color:var(--accent-ink)}
+.oz .otl.first{box-shadow:inset 0 0 0 2px var(--accent)}
+.oz .otl.first.none{background:var(--accent)}
+.oz .otl.first.none :is(.n,small){color:var(--on-accent)}
+.oz .bandh{position:absolute;display:flex;gap:7px;align-items:baseline;margin:0;padding:4px 2px 8px;font:var(--w-strong) var(--fs-m)/18px var(--font);white-space:nowrap;overflow:hidden}
+.oz .bandh span{color:var(--muted);font-weight:400;font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis}
 .oz .otl .bar{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;background:transparent;height:3px}
 .oz .otl .ck{position:absolute;right:6px;top:4px;opacity:0;background:var(--raise)}
 .oz .otl .ck.on{background:var(--accent)}

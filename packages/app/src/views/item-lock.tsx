@@ -47,6 +47,7 @@ export function LockNote({ m }: { readonly m: ItemModel }) {
           ) : null}
         </section>
       ) : null}
+      {start.ask}
       <WriteError text={w.error ?? start.error} />
     </>
   );

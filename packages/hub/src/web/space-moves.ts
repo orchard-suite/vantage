@@ -137,24 +137,31 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
     const href = part(p);
     return href ? [{ kind: 'link', label, href }] : [];
   };
-  const paused = f.next.filter((s) => !s.running && s.next).map((s) => s.next!);
+  // What a person starts is the whole epic (VAN-3164 point 3); one that needs other work first still names the item that can start.
+  const paused = f.next.flatMap((s): { readonly at: ItemLine; readonly whole?: NonNullable<typeof s.start> }[] => {
+    if (s.running || !s.next) return [];
+    return s.top && s.start && !s.start.needs.length ? [{ at: { ...s.start.first, key: s.top, title: s.stream.slice(s.top.length + 1) }, whole: s.start }] : [{ at: s.next }];
+  });
   if (paused.length) {
-    const away = elsewhere(paused, m.slug);
+    const rows = paused.map((x) => x.at);
+    const [one] = paused as [(typeof paused)[number]];
+    const away = elsewhere(rows, m.slug);
     const building = f.next.filter((s) => s.running).length;
+    const first = one.whole ? `${one.whole.behind ? `${plural(one.whole.behind, 'part')} ${are(one.whole.behind, 'waits', 'wait')} behind it. ` : ''}${one.whole.parts > 1 ? `It begins with ${one.whole.first.key}.` : 'Nothing is in its way.'}` : 'It is first in line in its epic.';
     out.push(
       make({
         id: 'paused',
         lane: 'do',
         weight: 100 + paused.length,
-        title: paused.length === 1 ? `Start ${paused[0]!.key}, next in its epic` : `Start the next item in ${paused.length} paused epics`,
-        why: `${building ? `${plural(building, 'epic')} ${are(building)} building. ` : 'Nothing is building now. '}${paused.length === 1 ? 'It is' : 'Each is'} first in line in ${paused.length === 1 ? 'its epic' : 'its own epic'}.`,
+        title: paused.length > 1 ? `Start ${paused.length} paused epics` : one.whole ? `Start ${one.at.key}, ${plural(one.whole.parts, 'part')}` : `Start ${one.at.key}, next in its epic`,
+        why: `${building ? `${plural(building, 'epic')} ${are(building)} building. ` : 'Nothing is building now. '}${paused.length === 1 ? first : 'Each is first in line in its own program.'}`,
         kick: 'it moves the most',
         story: building ? `${plural(paused.length, 'epic')} ${are(paused.length)} paused` : 'nothing is building now',
-        lines: linesOf(paused),
+        lines: linesOf(rows),
         total: paused.length,
         acts: away || m.press?.reads
-          ? [{ kind: 'chief', label: 'Ask its lead', ask: `Ask the people who lead the work in ${keysText(paused.map((r) => r.key))} to start it, and tell me what keeps it from moving.`, primary: true }]
-          : [{ kind: 'start', label: `${m.press ? 'Ask to start' : 'Start'} ${paused.length === 1 ? paused[0]!.key : `all ${paused.length}`}`, keys: paused.map((r) => r.key), primary: true }, { kind: 'link', label: 'Pick which', href: '/orchestrate' }],
+          ? [{ kind: 'chief', label: 'Ask its lead', ask: `Ask the people who lead the work in ${keysText(rows.map((r) => r.key))} to start it, and tell me what keeps it from moving.`, primary: true }]
+          : [{ kind: 'start', label: `${m.press ? 'Ask to start' : 'Start'} ${rows.length === 1 ? one.at.key : `all ${rows.length}`}`, keys: rows.map((r) => r.key), primary: true }, { kind: 'link', label: 'Pick which', href: '/orchestrate' }],
       }),
     );
   }

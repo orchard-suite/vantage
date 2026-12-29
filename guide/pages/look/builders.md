@@ -6,6 +6,7 @@
 |---|---|
 | **The row** | The item, who started it, and how long it has taken so far. |
 | **The line of now** | What the agent is doing at this moment. |
+| **Builders are free** | Shows when some have nothing to do. It names the first plan that is ready, and an epic in no plan you can start. Today shows it too when nothing is building. |
 | **Walk-ins** | Builders on work that was started outside a plan. |
 | **Needs you** | Work that stopped until you act. No builder is on it. Press Answer. |
 | **Waiting** | Started work that waits on something else, and what that is. |

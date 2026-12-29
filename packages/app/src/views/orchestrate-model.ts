@@ -255,8 +255,8 @@ export interface RowGroup {
 /** The state a group stands for, whatever a row's own words say. */
 const stateGroup = (r: WorkRow): string => (r.closed ? 'Closed' : stateWord({ ...r, says: undefined } as unknown as WorkRow));
 
-/** The table's groups, each in the order its rows came in: a set of steps in their order, any other the biggest first with the rest last. */
-export function grouped(rows: readonly WorkRow[], by: GroupBy, n: Names): readonly RowGroup[] {
+/** The table's groups, each in the order its rows came in: a set of steps in their order, epics in the order they start in where `starts` holds it, any other the biggest first with the rest last. */
+export function grouped(rows: readonly WorkRow[], by: GroupBy, n: Names, starts?: readonly { readonly epic: string }[]): readonly RowGroup[] {
   if (by === 'none') return [{ id: '', name: '', rows }];
   const name = (r: WorkRow): string | undefined => {
     if (by === 'program') return r.lane && n.lane.get(r.lane);
@@ -271,7 +271,7 @@ export function grouped(rows: readonly WorkRow[], by: GroupBy, n: Names): readon
     const k = name(r) ?? none;
     (out.get(k) ?? out.set(k, []).get(k)!).push(r);
   }
-  const steps = by === 'when' ? WHEN_ORDER : by === 'state' ? STATE_ORDER : undefined;
+  const steps = by === 'when' ? WHEN_ORDER : by === 'state' ? STATE_ORDER : by === 'epic' && starts ? starts.map((s) => n.epic.get(s.epic) ?? s.epic) : undefined;
   const place = (k: string): number => (steps ? (steps.indexOf(k) + steps.length + 1) % (steps.length + 1) : k === none ? 1 : 0);
   return [...out].map(([k, l]) => ({ id: k, name: k, rows: l })).sort((a, b) => place(a.name) - place(b.name) || (steps ? 0 : b.rows.length - a.rows.length || byName(a.name, b.name)));
 }

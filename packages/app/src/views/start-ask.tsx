@@ -8,12 +8,15 @@
  * (tracking/start.ts).
  */
 import type { StartAhead, StartAnswer, StartFix, StartWarning } from '../../../hub/src/tracking/start.ts';
+import type { StartFirst } from '../../../hub/src/tracking/start-first.ts';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useActs } from '../lib/acts.tsx';
 import { readStart, useStarted } from '../lib/started.ts';
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { useChain } from './item-run.tsx';
+import { NeedSheet } from './need-sheet.tsx';
 
 export { readStart };
 
@@ -27,7 +30,7 @@ export async function runFix(w: Write, f: StartFix, after?: () => Promise<void>)
 }
 
 /** Whether a start says something first, so a row asks. */
-export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.queue || !!a.ask;
+export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.first || !!a.queue || !!a.ask;
 
 const why = (e: unknown): string => (e instanceof Error ? e.message : 'The start could not be read.');
 const cannot = (a: StartAnswer): string => `${a.not ?? `${a.item} cannot start now`}.`;
@@ -42,6 +45,7 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
   const fixes = a.warnings.flatMap((x) => x.fixes);
   return (
     <div className="pr-ask" role="group" aria-label={`Start ${a.item}`} onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && close()}>
+      {a.first ? <NeedsFirst f={a.first} go={a.go} act={act} close={close} busy={w.busy} /> : null}
       {a.ask ? <p>You do not start builders in {a.ask.space}. {a.ask.who} can say yes, and it starts then.</p> : null}
       {a.queue ? <p>{a.queue.why}</p> : null}
       {a.warnings.map((x) => (
@@ -50,10 +54,12 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
         </p>
       ))}
       <div className="pr-acts">
-        <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void act(a.go)}>
-          <Icon name="play" size={12} />
-          {a.go.label}
-        </button>
+        {a.first ? null : (
+          <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void act(a.go)}>
+            <Icon name="play" size={12} />
+            {a.go.label}
+          </button>
+        )}
         {a.after ? (
           <button type="button" className="btn sm" disabled={w.busy} onClick={() => void act(a.after!)}>
             {a.after.label}
@@ -72,6 +78,27 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
       </div>
       <WriteError text={w.error} />
     </div>
+  );
+}
+
+/** An epic that needs other work first: what, and the press that starts all of it in order beside the one that starts only its own. */
+function NeedsFirst({ f, go, act, close, busy }: { readonly f: StartFirst; readonly go: StartFix; readonly act: (f: StartFix) => Promise<void>; readonly close: () => void; readonly busy: boolean }) {
+  const all = useChain();
+  const { goals } = f;
+  const n = f.parts + f.own;
+  return (
+    <>
+      <NeedSheet
+        need={{ parts: f.parts, epics: f.epics, loose: f.loose, ...(f.begins ? { begins: f.begins } : {}) }}
+        own={f.own}
+        free={f.free}
+        busy={busy || all.busy}
+        {...(goals ? { all: { label: `Start all ${n}, in order`, go: () => void all.start(goals).then((ok) => (ok ? close() : undefined)) } } : {})}
+        only={{ go: () => void act(go) }}
+        play
+      />
+      <WriteError text={all.error} />
+    </>
   );
 }
 
@@ -115,15 +142,18 @@ export const unsaid = (a: StartAhead, said: StartAhead | undefined): StartWarnin
  * A start from an item's own page, whose card says what to know first. A
  * press starts it. Something new since the page was read is put on the
  * card and said, and the next press starts past it. `later` starts it
- * after the builders beside it, or at once when they are done by now.
+ * after the builders beside it, or at once when they are done by now. An
+ * epic that needs other work first opens the ask, and a second press shuts it.
  */
-export function useCardStart(item: string, said: StartAhead | undefined, plain?: () => void): { readonly press: (later?: boolean) => Promise<void>; readonly busy: boolean; readonly error: string | null } {
+export function useCardStart(item: string, said: StartAhead | undefined, plain?: () => void): { readonly press: (later?: boolean) => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly ask: ReactNode } {
   const w = useWrite();
   const started = useStarted();
   const { refresh } = useActs();
+  const [asked, setAsked] = useState<StartAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const press = async (later = false): Promise<void> => {
     setError(null);
+    if (asked) return setAsked(null);
     try {
       const a = await readStart(item);
       if (!a) return plain?.();
@@ -133,10 +163,11 @@ export function useCardStart(item: string, said: StartAhead | undefined, plain?:
         setError(`It has not started. ${news.why} Press Start to start it anyway.`);
         return void (await refresh());
       }
+      if (a.first) return setAsked(a);
       await runFix(w, later && a.after ? a.after : a.go, () => started(item));
     } catch (e) {
       setError(why(e));
     }
   };
-  return { press, busy: w.busy, error: error ?? w.error };
+  return { press, busy: w.busy, error: error ?? w.error, ask: asked ? <StartAsk a={asked} close={() => setAsked(null)} cancel /> : null };
 }

@@ -7,8 +7,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Icon } from '../kit/icon.tsx';
 import { count, sizeWord } from './orchestrate-model.ts';
-import { Dot, hrefOf, openItem, useOz, usePlans } from './orchestrate-kit.tsx';
+import { Dot, hrefOf, openItem, useOz, usePlans, waitsOn } from './orchestrate-kit.tsx';
 import { PlanMenu } from './orchestrate-dock.tsx';
+import { epicsIn, heldBehind } from './orchestrate-starts.ts';
 import { cardOf, itemLine, type Tile } from './orchestrate-tiles.ts';
 import { newPlanOf, pickedOf } from './orchestrate-picks.ts';
 
@@ -31,7 +32,7 @@ function useBeside(card: RefObject<HTMLDivElement | null>, frame: RefObject<HTML
 }
 
 export function Card({ t, frame, close }: { readonly t: Tile; /** The map it opens in, beside its tile; none draws it at the foot of a phone. */ readonly frame?: RefObject<HTMLDivElement | null>; readonly close: () => void }) {
-  const { p, v, n, go, busy } = useOz();
+  const { p, v, n, go, busy, run } = useOz();
   const plans = usePlans();
   const ref = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
@@ -46,6 +47,15 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
   const free = c.free - t.rows.filter((r) => r.reads && !(r.plan && n.plan[r.plan])).length;
   // The rows behind its counts may still be on their way.
   const wait = busy !== undefined || !t.rows.length;
+  const epic = t.href && !p.work?.rest ? epicsIn(p, t.lane).find((e) => e.epic === t.key) : undefined;
+  const behind = epic && heldBehind(p, epic);
+  const first = (): void =>
+    void run('Putting it first', async () => {
+      const { changed, refused } = await waitsOn(behind!.keys, t.key);
+      const no = refused.length ? ` Not held: ${refused.join('; ')}` : '';
+      if (!changed.length) return `Nothing changed.${no}`;
+      return { text: `${count(changed.length, 'part')} now ${changed.length === 1 ? 'waits' : 'wait'} for ${t.key}.${no}`, undo: async () => void (await waitsOn(changed, t.key, true)) };
+    });
   const add = menu ? (
     <div className="sub">
       <PlanMenu keys={take.go} from={from} close={() => setMenu(false)} />
@@ -153,6 +163,14 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
         {t.item && t.item.state !== 'building' && (t.item.yes || !t.item.reads) ? (
           <button type="button" disabled={busy !== undefined} onClick={() => plans.start([t.item!.key])}>
             <b>{t.item.yes ? `Ask ${t.item.yes} to start it` : 'Start it now'}</b>
+          </button>
+        ) : null}
+        {behind?.keys.length ? (
+          <button type="button" disabled={wait} onClick={first}>
+            <b>Put this first</b>
+            <small>
+              {count(behind.keys.length, 'part')} in {count(behind.epics, 'other epic')} would wait for it{behind.keys.length > 1 ? ', and the rest wait on those' : ''}
+            </small>
           </button>
         ) : null}
         {t.item || t.href ? (
