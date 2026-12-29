@@ -119,6 +119,7 @@ Press **Engine and tools**. Nothing on this card is sent to Sprout. It changes h
 | **Default persona** | A ready-made way of behaving that your organization wrote |
 | **Steps in the chat** | How much of its work you see. **Answers only** shows the least |
 | **When a turn ends** | What folds away when it is done |
+| **What a screen reader hears** | How much is read aloud while Sprout works: how it stands, its messages too, or every step |
 
 ## Read what Sprout reads
 

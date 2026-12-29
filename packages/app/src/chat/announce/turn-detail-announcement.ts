@@ -3,14 +3,12 @@
  * What a screen reader can be told about the latest turn beyond its status:
  * the messages Sprout wrote on the way, and the step it is on.
  */
+import type { ChatAloud } from '../../../../hub/src/sprout/chat-view.ts';
 import type { Conversation } from '../state/conversation.ts';
 import type { WorkLogEntry } from '../work-log/entry.ts';
 import { workEntryOf } from '../work-log/entry.ts';
 import { liveWorkEntryLabel } from '../work-log/presentation.ts';
 import { markdownPlainText } from './markdown-plain-text.ts';
-
-/** How much of a turn is read aloud: its status, the messages on the way too, or every step. */
-export type ScreenReaderAnnouncements = 'status' | 'messages' | 'everything';
 
 export interface TurnMessage {
   readonly id: string;
@@ -111,7 +109,7 @@ export function turnDetail(conversation: Pick<Conversation, 'entries' | 'turns'>
 }
 
 export interface TurnDetailSnapshot extends TurnDetail {
-  readonly level: ScreenReaderAnnouncements;
+  readonly level: ChatAloud;
   readonly status: 'working' | 'approval' | 'input' | 'idle';
 }
 
