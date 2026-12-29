@@ -13,6 +13,7 @@ import { zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
 import { CARD } from './cards.ts';
 import { personRows } from '../models/person-events.ts';
+import { TURNED_BACK } from '../sprout/corrections-read.ts';
 
 /** How many days of score the hub keeps. */
 export const KEPT_DAYS = 90;
@@ -43,6 +44,9 @@ export const MEASURE = {
   run: 'run',
   /** Waits linked late (VAN-3218): a wait between two items one conversation filed, linked only after the person had spoken in it again. What had to be done first was not on the hub when the agent's turn ended. */
   lateWait: 'late-wait',
+  /** Answers Sprout gave the person, and of them the ones they turned back, by a thumb or in what they wrote next (ORC-4024). */
+  answered: 'answered',
+  corrected: 'corrected',
   /** Each friction point counted from item history or by the judge, by its slug: the count, or the cards the judge said yes to. */
   point: 'point',
   /** Each judged point, by its slug: the cards the judge read. */
@@ -148,6 +152,8 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
       group by 1`,
     args,
   );
+  const answered = await db.query<{ day: string; n: number }>(`select ${DAY('created_at')} as day, count(*)::int as n from sprout_turns where org_id = $1 and user_id = $2 and created_at >= $4 and outcome = 'done' group by 1`, args);
+  const corrected = await db.query<{ day: string; n: number }>(`select ${DAY('k.at')} as day, count(*)::int as n from sprout_corrections k where k.org_id = $1 and k.user_id = $2 and k.at >= $4 and ${TURNED_BACK} group by 1`, args);
   // Each point counted from item history, and what the hub's judge read for the person (VAN-3196).
   const pointed: { day: string; part: string; n: number }[] = [];
   const history = await db.query<{ slug: string; counted: HistoryCount }>(`select slug, counted from friction_points where org_id = $1 and counted->>'from' = 'history'`, [orgId]);
@@ -185,6 +191,8 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   for (const e of ended) out.push({ day: e.day, measure: MEASURE.run, part: e.part, n: e.n });
   for (const r of restarted) out.push({ day: r.day, measure: MEASURE.run, part: 'restarted', n: r.n });
   for (const s of sentBack) out.push({ day: s.day, measure: MEASURE.run, part: 'sent-back', n: s.n });
+  for (const a of answered) out.push({ day: a.day, measure: MEASURE.answered, part: '', n: a.n });
+  for (const c of corrected) out.push({ day: c.day, measure: MEASURE.corrected, part: '', n: c.n });
   for (const w of lateWaits) out.push({ day: w.day, measure: MEASURE.lateWait, part: '', n: w.n });
   // Asked items by part come from one group that splits steps by kind, so their parts are summed again here.
   return merge(out);

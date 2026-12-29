@@ -11,6 +11,7 @@ import { mine } from '../tracking/mine.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
 import { bodyOf } from '../tracking/read.ts';
 import type { Detector, Finding } from './detector.ts';
+import { sproutCorrections } from './detectors/sprout-corrections.ts';
 import { runDetectors } from './run.ts';
 import { finderScores } from './score.ts';
 import { openInsights } from './insight.ts';
@@ -88,6 +89,28 @@ describe('insights', () => {
     expect((await runDetectors(t.ctx, a.orgId, 'net', [fixed(() => [finding({ last: '2026-11-05' })])])).raised).toEqual(['ADA-2']);
   });
 
+
+  test('what people correct Sprout on waits while the work its card became is open, and comes back when it goes on after the fix', async () => {
+    const { t, a } = await seeded();
+    const { db } = t.ctx;
+    await db.query("insert into sprout_correction_groups (id, org_id, label) values ('long', $1, 'The answer is too long')", [a.orgId]);
+    let n = 0;
+    const correct = (at: string) => db.query('insert into sprout_corrections (conversation_id, turn, org_id, user_id, at, corrects, said, group_id) values ($1, $1, $2, $3, now() + $4::interval, true, $5, $6)', [`c${++n}`, a.orgId, a.userId, at, 'It wrote a page where one line was wanted.', 'long']);
+    const raised = async () => (await runDetectors(t.ctx, a.orgId, 'net', [sproutCorrections])).raised;
+    await correct('-2 days');
+    expect(await raised()).toEqual([]);
+    await correct('-1 day');
+    expect(await raised()).toEqual(['ADA-1']);
+    await put(t.ctx, a, { kind: 'SW', title: 'Sprout answers in as many words as were asked for' }, 'w1');
+    await link(t.ctx, a, 'ADA-2', { rel: 'came-from', target: 'ADA-1' }, 'w2');
+    // People go on correcting it while the fix is being built.
+    await correct('1 second');
+    await correct('1 second');
+    expect(await raised()).toEqual([]);
+    await db.query("update item_rows set state = 'done', class = 'done', state_since = now() - interval '1 second' where key = 'ADA-2'");
+    await db.query("update item_rows set state_since = now() - interval '1 second' where key = 'ADA-1'");
+    expect(await raised()).toEqual(['ADA-3']);
+  });
 
   test('it ends in an act: an item that links came-from it, or what it links became, moves it to acted with both ends linked', async () => {
     const { t, a } = await seeded();

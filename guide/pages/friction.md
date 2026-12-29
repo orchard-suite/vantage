@@ -74,6 +74,17 @@ Ask Sprout: "Set the target for steps asked of me to 2 a day." The table then sh
 - Next to each kind of card is a link to the setting that makes it.
 - Each kind of notice can be turned on or off there.
 
+### See what people correct Sprout on {#corrections}
+
+People press a thumbs down under an answer, or write that it was wrong. Vantage puts the ones that are alike together.
+
+![What people correct Sprout on, by kind](pictures/friction-corrections.webp)
+
+- **Times** is how often it came up in the last 30 days. **30 days before** says if it gets better.
+- Press a kind to read what was wrong and what people wanted. Vantage writes each line itself. It never says who.
+
+You get one card in your Inbox, for the kind that comes up most. Press **Make it a work item** on it to have it fixed. Nothing is made until you press. If the same kind goes on after the fix, the card comes back.
+
 ```quiz
 - ask: 'What is friction?'
   right: 'Anything that took your time and should not have'

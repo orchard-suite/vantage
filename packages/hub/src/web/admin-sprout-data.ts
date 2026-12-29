@@ -6,6 +6,7 @@
  * and skill use from the calls counted against each skill.
  */
 import { gapsIn, type GapCount } from '../sprout/gaps.ts';
+import { remindedIn, type Reminded } from '../sprout/old-items.ts';
 import { recordsSettings, type Records } from '../sprout/records.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -57,6 +58,11 @@ export interface UseLine {
   readonly usd: number;
 }
 
+/** The daily chief of staff, or every other chat: its use, and how many people (VAN-5032). A deleted chat leaves its turns with no chat to count, so chats are not counted. */
+export interface ChatUse extends UseLine {
+  readonly people: number;
+}
+
 export interface SproutAdminData {
   readonly credential: { readonly configured: boolean; readonly kind: 'claude-subscription' | 'key'; readonly route: string; readonly model: string };
   readonly lacks: readonly string[];
@@ -87,6 +93,10 @@ export interface SproutAdminData {
   readonly byPerson: readonly UseLine[];
   readonly byWorkspace: readonly UseLine[];
   readonly byModel: readonly UseLine[];
+  /** The daily chief of staff first, then every other chat; empty when no turn ran. */
+  readonly byChat: readonly ChatUse[];
+  /** The old items the chief brought up in the month, and the ones its person then acted on. */
+  readonly reminders: Reminded;
   /** Each skill's loads in the month. */
   readonly bySkill: readonly { readonly name: string; readonly uses: number }[];
   /** What people asked for in the month that nothing here makes, by the kind of thing, with none of their words. */
@@ -126,6 +136,17 @@ async function split(ctx: AppContext, orgId: string, month: string, by: 'person'
   return rows.map((r) => ({ key: r.key, name: r.name, turns: r.turns, tokens: n(r.tokens), usd: n(r.usd) }));
 }
 
+/** The month's use of the daily chief of staff beside every other chat. */
+async function chatSplit(ctx: AppContext, orgId: string, month: string): Promise<ChatUse[]> {
+  const rows = await ctx.dbRead.query<{ chief: boolean; turns: number; people: number; tokens: string; usd: string }>(
+    `select t.chief, count(*)::int as turns, count(distinct t.user_id)::int as people,
+            sum(t.input_tokens + t.output_tokens + t.cache_read_tokens + t.cache_write_tokens) as tokens, sum(t.cost_usd) as usd
+       from sprout_turns t where t.org_id = $1 and ${inMonth('t.created_at')} group by 1 order by 1 desc`,
+    [orgId, month, ctx.config.TIME_ZONE],
+  );
+  return rows.map((r) => ({ key: r.chief ? 'chief' : 'other', name: r.chief ? 'Daily chief of staff' : 'Every other chat', turns: r.turns, people: r.people, tokens: n(r.tokens), usd: n(r.usd) }));
+}
+
 export async function sproutAdminData(ctx: AppContext, p: Principal, month: string): Promise<SproutAdminData> {
   const db = ctx.dbRead;
   const tz = ctx.config.TIME_ZONE;
@@ -148,7 +169,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const slugOf = new Map(orgTeams.map((w) => [w.id, w.slug]));
   const personas = await Promise.all(personaList.map(async (r) => ({ name: r.name, on: r.active, teams: r.teams.map((id) => slugOf.get(id) ?? id), versions: (await layerVersions(db, p.orgId, personaLayer(r.name), 20)).map(versionOf) })));
   const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
-  const [days, months, byPerson, byWorkspace, byModel, bySkill, missing, health] = await Promise.all([
+  const [days, months, byPerson, byWorkspace, byModel, byChat, reminders, bySkill, missing, health] = await Promise.all([
     db.query<{ day: string; turns: number; usd: string }>(
       `select to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, count(*)::int as turns, sum(cost_usd) as usd from sprout_turns where org_id = $1 and ${inMonth('created_at')} group by 1 order by 1`,
       [p.orgId, month, tz],
@@ -160,6 +181,8 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     split(ctx, p.orgId, month, 'person'),
     split(ctx, p.orgId, month, 'workspace'),
     split(ctx, p.orgId, month, 'model'),
+    chatSplit(ctx, p.orgId, month),
+    remindedIn(db, p.orgId, month, tz),
     db.query<{ name: string; uses: number }>(
       `select namespace || ':' || name as name, count(*)::int as uses from sprout_skill_uses where org_id = $1 and ${inMonth('created_at')} group by 1 order by 2 desc, 1 limit 100`,
       [p.orgId, month, tz],
@@ -207,6 +230,8 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     byPerson,
     byWorkspace,
     byModel,
+    byChat,
+    reminders,
     bySkill,
     missing,
     measures: sixMeasures(counts.get(p.orgId) ?? NO_COUNTS, settings.seat),
@@ -215,17 +240,17 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   };
 }
 
-/** The month's turns as CSV: a line per day, person, workspace, and model. */
+/** The month's turns as CSV: a line per day, person, workspace, model, and whether it was the daily chief of staff's or another chat's. */
 export async function sproutUseCsv(ctx: AppContext, orgId: string, month: string): Promise<string> {
-  const rows = await ctx.dbRead.query<{ day: string; person: string; workspace: string; model: string; turns: number; input: string; output: string; cache_read: string; cache_write: string; usd: string }>(
-    `select to_char(t.created_at at time zone $3, 'YYYY-MM-DD') as day, coalesce(u.email, u.subject) as person, coalesce(w.slug, '') as workspace, t.model,
+  const rows = await ctx.dbRead.query<{ day: string; person: string; workspace: string; model: string; chat: string; turns: number; input: string; output: string; cache_read: string; cache_write: string; usd: string }>(
+    `select to_char(t.created_at at time zone $3, 'YYYY-MM-DD') as day, coalesce(u.email, u.subject) as person, coalesce(w.slug, '') as workspace, t.model, case when t.chief then 'chief' else 'other' end as chat,
             count(*)::int as turns, sum(t.input_tokens) as input, sum(t.output_tokens) as output, sum(t.cache_read_tokens) as cache_read, sum(t.cache_write_tokens) as cache_write, sum(t.cost_usd) as usd
      from sprout_turns t left join users u on u.id = t.user_id left join workspaces w on w.id = t.workspace_id
      where t.org_id = $1 and ${inMonth('t.created_at')}
-     group by 1, 2, 3, 4 order by 1, 2, 3, 4`,
+     group by 1, 2, 3, 4, 5 order by 1, 2, 3, 4, 5`,
     [orgId, month, ctx.config.TIME_ZONE],
   );
   const cell = (v: string | number): string => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-  const lines = rows.map((r) => [r.day, r.person, r.workspace, r.model, r.turns, n(r.input), n(r.output), n(r.cache_read), n(r.cache_write), n(r.usd).toFixed(4)].map(cell).join(','));
-  return ['day,person,workspace,model,turns,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,usd', ...lines].join('\n') + '\n';
+  const lines = rows.map((r) => [r.day, r.person, r.workspace, r.model, r.chat, r.turns, n(r.input), n(r.output), n(r.cache_read), n(r.cache_write), n(r.usd).toFixed(4)].map(cell).join(','));
+  return ['day,person,workspace,model,chat,turns,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,usd', ...lines].join('\n') + '\n';
 }

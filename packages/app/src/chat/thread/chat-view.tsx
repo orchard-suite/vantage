@@ -534,6 +534,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               onCite={citeQuote}
               {...(sideChat.available ? { onAskInSideChat: askInSideChat } : {})}
               rewind={rewind}
+              onRate={acts.rate}
               find={find.timeline}
               {...{ view, asked, chief }}
               footer={

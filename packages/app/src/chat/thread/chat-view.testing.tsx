@@ -77,7 +77,7 @@ export function hub(): Hub {
     },
     send: async (id: string, what: Send) => {
       calls.push(
-        `${what.type} ${id}${what.type === "rewind" ? ` ${what.message}` : ""}${what.type === "send" ? ` ${what.text}${what.now ? " now" : ""}${what.fresh ? " fresh" : ""}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(",")}` : ""}` : what.type === "effort" ? ` ${what.effort}` : what.type === "resume.drop" || (what.type === "resume" && what.turn) ? ` ${what.turn}` : what.type === "resume.later" ? ` ${what.turn} ${what.on}` : ""}`,
+        `${what.type} ${id}${what.type === "rewind" ? ` ${what.message}` : ""}${what.type === "send" ? ` ${what.text}${what.now ? " now" : ""}${what.fresh ? " fresh" : ""}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(",")}` : ""}` : what.type === "effort" ? ` ${what.effort}` : what.type === "rate" ? ` ${what.turn} ${what.rating}` : what.type === "resume.drop" || (what.type === "resume" && what.turn) ? ` ${what.turn}` : what.type === "resume.later" ? ` ${what.turn} ${what.on}` : ""}`,
       );
       if (what.type === "send") {
         zones.push(what.zone);

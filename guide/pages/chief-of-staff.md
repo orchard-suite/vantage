@@ -34,6 +34,20 @@ It never has to guess which item you mean. If it is not sure, it asks.
 
 ---
 
+## Old work comes back when you talk about it {#old-work}
+
+You may have open work that you forgot. When you write about something, your chief of staff looks for open work of yours about the same thing that has not moved for a week. If it fits, it says so inside its answer.
+
+![An answer that names an old item of yours](pictures/chief-old.webp)
+
+- It names two at most, and each one at most once a day.
+- It only looks at your own open work.
+- You do not have to answer. If you leave most of them alone, it brings up fewer.
+
+Do you want it done or gone? Say "Start it" or "Drop it" right there.
+
+---
+
 ## Your chats can talk to each other
 
 You may have many chats open at once, each with its own work. When one changes something another needs to know, it tells it. You do not have to copy words from one to the other.

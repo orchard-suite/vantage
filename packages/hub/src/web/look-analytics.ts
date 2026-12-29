@@ -23,6 +23,7 @@ export const ANALYTICS_CSS = `
 .fr-scroll .run-items td.n,.fr-scroll .run-items th.n{white-space:nowrap;padding-left:10px}
 .fr-run{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
 .fr-latest{margin:10px 0 0;font-size:var(--fs-s)}
+td .fr-latest{margin:0}
 .fr-latest summary{cursor:pointer;color:var(--muted)}
 .an-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 14px}
 .an-grid>.runs-box{min-width:0;overflow-x:auto}

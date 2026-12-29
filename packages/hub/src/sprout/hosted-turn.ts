@@ -19,6 +19,7 @@ import { journalSproutTurn } from './journal-turn.ts';
 import { purseOf, reportBuilder, type Payer } from './purse.ts';
 import { countedAsChat } from '../tracking/spend-place.ts';
 import { ToolTally } from './tool-tally.ts';
+import { noteNamed } from './old-items.ts';
 import { keepTurnThings } from './turn-things.ts';
 import { countTurn, recordTurn, type TurnEnd } from './usage.ts';
 
@@ -123,5 +124,6 @@ export async function settleHostedTurn(ctx: AppContext, end: HostedEnd): Promise
     // A turn that was stopped or failed still holds what its person asked and what was done by then.
     if (end.message) await journalSproutTurn(ctx, { orgId: end.use.orgId, userId: end.userId, conversationId: end.conversationId, turn: end.turn, message: end.message });
   }
+  if (end.message) await noteNamed(ctx, { conversationId: end.conversationId, turn: end.turn, message: end.message });
   await keepTurnThings(ctx, { userId: end.userId, conversationId: end.conversationId, turn: end.turn });
 }

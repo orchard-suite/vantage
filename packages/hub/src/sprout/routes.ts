@@ -26,7 +26,7 @@ import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
 import { usd } from '../revise/prices.ts';
-import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_HOSTS_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_PERSONAS_API, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type SproutHosts, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels, type SproutPersonas } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_HOSTS_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_PERSONAS_API, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, RATINGS, type ConversationEvent, type SproutHosts, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels, type SproutPersonas } from './contract.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
@@ -38,6 +38,7 @@ import { defaultPlace, keptPicks, mayRun, placeIfAny, startConversation } from '
 import { cannot, PICKED_AT_START, type Ability } from './abilities.ts';
 import { pickModel } from './model-pick.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
+import { rate } from './corrections.ts';
 import { dropCut, resumeLater, resumeTurn } from './resume.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -116,6 +117,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('resume'), turn: z.string().min(1).max(100).optional() }),
   z.object({ type: z.literal('resume.later'), turn: z.string().min(1).max(100), on: z.boolean() }),
   z.object({ type: z.literal('resume.drop'), turn: z.string().min(1).max(100) }),
+  z.object({ type: z.literal('rate'), turn: z.string().min(1).max(100), rating: z.enum(RATINGS).nullable() }),
   z.object({ type: z.literal('rewind'), message: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('persona'), persona: z.string().regex(PERSONA_NAME) }),
@@ -516,6 +518,9 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         return c.json({ ok: true });
       case 'resume.drop':
         await dropCut(ctx.db, row.id, s.turn);
+        return c.json({ ok: true });
+      case 'rate':
+        await rate(ctx.db, row, s.turn, s.rating);
         return c.json({ ok: true });
       case 'rewind':
         await rewindTo(ctx.db, row.id, s.message);

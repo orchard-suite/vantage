@@ -5,7 +5,8 @@
  * in the card's text for agents and never show to a person. A stale
  * reference offers its two acts: update the link, or keep it as is with an
  * optional reason. Every other open card offers the Desk's two choices:
- * follow up in the item it is about, or nothing to do, with the reason.
+ * follow up in the item it is about, or in a new one where it is about
+ * none, or nothing to do, with the reason.
  */
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
@@ -43,7 +44,7 @@ export const subjectKey = (subject: unknown): string | undefined => (typeof subj
 /** The acts an open insight offers its reader: a stale reference's two, with its place among the open cards, or the Desk's two choices. */
 export type InsightActs =
   | { readonly kind: 'stale'; readonly key: string; readonly subject: string; readonly api: string; readonly update: string; readonly next?: NextCard }
-  | { readonly kind: 'other'; readonly key: string; readonly about?: string; readonly dismiss: string };
+  | { readonly kind: 'other'; readonly key: string; readonly about?: string; readonly work?: { readonly title: string; readonly desc: string }; readonly dismiss: string };
 
 /** An insight's page as a person reads it; a stale reference open to the reader's dismiss offers its two acts and its place among the open cards of its workspace. */
 export async function insightView(ctx: AppContext, f: Found, workspace: string, body: string, canKeep: boolean): Promise<{ lead: string; rest: string; acts?: InsightActs }> {
@@ -52,7 +53,7 @@ export async function insightView(ctx: AppContext, f: Found, workspace: string, 
   const key = f.item.key;
   if (!isStaleCard(f.item.labels)) {
     const about = subjectKey(f.item.labels['subject']);
-    return { lead, rest, acts: { kind: 'other', key, ...(about ? { about } : {}), dismiss: `/api/v1/items/${encodeURIComponent(key)}/move` } };
+    return { lead, rest, acts: { kind: 'other', key, ...(about ? { about } : { work: { title: f.item.title, desc: `${lead}\n\n${rest}`.trim() } }), dismiss: `/api/v1/items/${encodeURIComponent(key)}/move` } };
   }
   const open = (
     await ctx.db.query<{ key: string }>("select key from items where kind_id = $1 and class = 'not-started' and labels ->> 'detector' = $2 order by number", [f.item.kindId, String(f.item.labels['detector'])])

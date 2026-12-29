@@ -105,7 +105,8 @@ export const NOT_HELD = (param: number): string =>
 
 /** What a person is told of how their conversations are kept, on Sprout's page. */
 export function keepingLine(r: Records, keepDays: number): string {
-  if (r.mode === 'private') return `Your conversations are private: nobody else reads them, and a delete is final. One untouched for ${keepDays} days is deleted.`;
+  const lesson = ` When you correct an answer, Vantage keeps one sentence of its own about what was wrong, with no name and no quote, so Sprout can be fixed.`;
+  if (r.mode === 'private') return `Your conversations are private: nobody else reads them, and a delete is final. One untouched for ${keepDays} days is deleted.${lesson}`;
   const floor = r.floor_days ? ` for at least ${r.floor_days} days after you last touched it, even when you delete it` : '';
-  return `This organization keeps Sprout conversations as records: each one is kept${floor}, and named compliance readers may read it, each look logged with why. Nobody else reads it, admins included. A conversation begun before records were turned on stays private.`;
+  return `This organization keeps Sprout conversations as records: each one is kept${floor}, and named compliance readers may read it, each look logged with why. Nobody else reads it, admins included. A conversation begun before records were turned on stays private.${lesson}`;
 }

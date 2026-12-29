@@ -16,6 +16,7 @@ import { groupOf, WINDOWS, type Group, type HubScore } from '../friction/hub.ts'
 import { actedShare, ENOUGH, waitWords, type KindLife } from '../friction/lives.ts';
 import { headlineOf, RATE_DAYS, realOf, SHOWN_DAYS, type Day, type Headline } from '../friction/read.ts';
 import type { PointRow } from '../friction/points.ts';
+import { COUNT_DAYS, type Corrections } from '../sprout/corrections-read.ts';
 
 /** What one press on a line does: turn a finder off or on, or open the page that holds the setting. */
 export type RoomAct = { readonly kind: 'finder'; readonly finder: string; readonly to: 'off' | 'on'; readonly label: string } | { readonly kind: 'link'; readonly href: string; readonly label: string };
@@ -67,6 +68,8 @@ export interface FrictionRoomModel {
   readonly chart: FrictionChart;
   /** Every friction point, summed across the hub or the team picked, beside its target; held to its start for the whole hub alone (VAN-3196). */
   readonly points: readonly PointRow[];
+  /** What people turn Sprout back on, for the whole hub alone (ORC-4024): kinds and counts, never who. Null for one team, where a kind could point at a person. */
+  readonly corrections: RoomCorrections | null;
   /** Null for a reader who may not see numbers about people (VAN-3094). */
   readonly persons: readonly { readonly name: string; readonly href: string; readonly teams: string; readonly real: number; readonly gate: number; readonly upkeep: number; readonly rate: string }[] | null;
   readonly finders: readonly RoomFinder[] | null;
@@ -74,6 +77,12 @@ export interface FrictionRoomModel {
   readonly zone: string;
   /** The days the reader picked. */
   readonly window: number;
+}
+
+export interface RoomCorrections {
+  /** The counts in one line. */
+  readonly line: string;
+  readonly rows: readonly { readonly what: string; readonly times: number; readonly before: number; readonly downs: number; readonly said: readonly string[] }[];
 }
 
 export interface RoomPick {
@@ -231,7 +240,13 @@ function chart(s: HubScore): FrictionChart {
   };
 }
 
-export function frictionRoomModel(s: HubScore, finders: Finders | null, did: HubDid, o: RoomOpts, points: readonly PointRow[]): FrictionRoomModel {
+function correctionLine(c: Corrections): string {
+  const share = (k: { readonly answers: number; readonly turnedBack: number }): string => pct(k.turnedBack, k.answers) ?? 'none';
+  if (!c.answers) return `Sprout gave no answers in ${COUNT_DAYS} days.`;
+  return `In ${COUNT_DAYS} days people turned back ${c.turnedBack} of Sprout's ${plural(c.answers, 'answer')} (${share(c)})${c.before.answers ? `; the ${COUNT_DAYS} days before, ${share(c.before)}` : ''}. ${plural(c.downs, 'thumbs down', 'thumbs down')}, ${plural(c.ups, 'thumbs up', 'thumbs up')}.`;
+}
+
+export function frictionRoomModel(s: HubScore, finders: Finders | null, did: HubDid, o: RoomOpts, points: readonly PointRow[], corrections: Corrections | null): FrictionRoomModel {
   const teamName = s.team ? s.teams.find((t) => t.id === s.team)?.name : undefined;
   return {
     lead: `What the hub and its agents cost ${plural(s.people, 'person', 'people')}${teamName ? ` in ${teamName}` : ''} in attention. Each person sees only their own.`,
@@ -246,6 +261,7 @@ export function frictionRoomModel(s: HubScore, finders: Finders | null, did: Hub
       .map(({ k }) => ({ what: k.what, group: groupWords(k), open: k.open, people: k.people, acted: sharePct(actedShare(k)), wait: waitWords(k.wait), setting: settingOf(k, o) })),
     chart: chart(s),
     points,
+    corrections: corrections && { line: correctionLine(corrections), rows: corrections.kinds.map((k) => ({ what: k.label, times: k.times, before: k.before, downs: k.downs, said: k.said })) },
     persons: s.persons ? s.persons.map((p) => ({ name: p.name, href: personHref(p.userId), teams: p.teams.join(', '), real: p.real, gate: p.gate, upkeep: p.upkeep, rate: rate(p.chatRate) })) : null,
     finders: finders
       ? finders.map((f) => {

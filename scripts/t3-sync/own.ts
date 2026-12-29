@@ -59,6 +59,8 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.face', name: "Sprout's face, one drawing for each state", record: 'VAN-5025', ours: ['packages/app/src/frame/sprout-face.tsx'] },
   { id: 'own.tune', name: 'Tune, at the top of every chat, opens the pages where a person shapes their Sprout; a change Sprout made there for them shows as a line with Undo', record: 'VAN-5096', ours: ['packages/app/src/frame/tune-button.tsx', 'packages/app/src/chat/timeline/tuned-row.tsx', 'packages/hub/src/cards/told.ts'] },
   { id: 'own.voice-line', name: 'A draft names the writing voice it used and why, and one press changes it', record: 'VAN-5097', ours: ['packages/app/src/chat/timeline/voice-line.tsx', 'packages/hub/src/voice/message.ts'] },
+  { id: 'own.thumbs', name: 'A thumbs up and a thumbs down under each answer, and what people correct Sprout on, kept as kinds with no name and no quote', record: 'ORC-4024', ours: ['packages/app/src/chat/timeline/rating-controls.tsx', 'packages/hub/src/sprout/corrections.ts'] },
+  { id: 'own.old-items', name: "The chief of staff brings a person's own old work back up where their message is about it", record: 'VAN-5042 point 5', ours: ['packages/hub/src/sprout/old-items.ts'] },
   { id: 'own.tidy', name: 'The hub puts away a chat once its step is over, chats nobody touched for three days, and each chief of staff chat once its day ends, says so once with Undo, and labels each one it put away', record: 'VAN-5087', ours: ['packages/hub/src/sprout/tidy.ts', 'packages/hub/src/sprout/chat-step.ts', 'packages/hub/src/models/chats.ts', 'packages/app/src/chat/list/put-away.tsx'] },
 ];
 
