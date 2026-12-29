@@ -15,7 +15,7 @@ import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { hostedChats } from './chats.ts';
-import { commandsUnsent } from './hosted.ts';
+import { commandsUnsent } from './hosted-line.ts';
 import { sharedLine, type HostKey, type Line } from './hosts.ts';
 import { CONVERSATION_CHANNEL_PREFIX, eventsAfter, SPROUT_PERSON_PREFIX } from './store.ts';
 import { until } from './testing.ts';

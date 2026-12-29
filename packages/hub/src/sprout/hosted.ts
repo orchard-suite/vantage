@@ -586,19 +586,3 @@ async function letIn(ctx: AppContext, orgId: string): Promise<void> {
   );
   for (const { id } of waiting) await advance(ctx, id);
 }
-
-/**
- * A line's commands not yet written to it, oldest first, each as the frame its line carries. Rows commit
- * out of the order of their ids, so a cursor on the id would pass a row whose transaction ended after a
- * later row's: the line remembers what it wrote instead, and forgets a row once it is answered.
- */
-export async function commandsUnsent(db: Db, key: Line, sent: Set<number>): Promise<{ readonly row: number; readonly frame: string }[]> {
-  const waiting = await db.query<{ id: string | number }>(`select id from sprout_host_commands where ${whose(key, 1)} order by id`, whoseArgs(key));
-  const now = new Set(waiting.map((r) => Number(r.id)));
-  for (const id of sent) if (!now.has(id)) sent.delete(id);
-  const fresh = [...now].filter((id) => !sent.has(id)).slice(0, 500);
-  if (fresh.length === 0) return [];
-  const rows = await db.query<{ id: string | number; command: Order }>('select id, command from sprout_host_commands where id = any($1::bigint[]) order by id', [fresh]);
-  for (const r of rows) sent.add(Number(r.id));
-  return rows.map((r) => ({ row: Number(r.id), frame: JSON.stringify({ ...r.command, id: commandId(r.id) }) }));
-}
