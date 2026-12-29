@@ -19,15 +19,20 @@ import { approveFirst, runsAgents, templateNamed } from './store.ts';
 /** The word that gives an agent to the whole organization. */
 export const EVERYONE = 'everyone';
 
-/** Whether a person may use each template, by name. */
-export async function mayUse(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds' | 'system' | 'viewAs'>): Promise<(name: string) => boolean> {
-  if (runsAgents(p)) return () => true;
+/** The agents a person was given, by name: by themselves, a team of theirs, or everyone. What an admin may use past those is not in it. */
+export async function givenMe(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds'>): Promise<Set<string>> {
   const home = homeOf(p.orgId);
   const [{ hostTemplate }, rows] = await Promise.all([
     sproutSettings(db, p.orgId),
     db.query<{ template: string }>("select distinct template from agent_template_access where org_id = $1 and (subject_kind = 'org' or (subject_kind = 'team' and subject_id = any($2::text[])) or (subject_kind = 'user' and subject_id = $3))", [home, [...p.teamIds], p.userId]),
   ]);
-  const open = new Set([...rows.map((r) => r.template), ...(hostTemplate ? [hostTemplate] : [])]);
+  return new Set([...rows.map((r) => r.template), ...(hostTemplate ? [hostTemplate] : [])]);
+}
+
+/** Whether a person may use each template, by name. */
+export async function mayUse(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds' | 'system' | 'viewAs'>): Promise<(name: string) => boolean> {
+  if (runsAgents(p)) return () => true;
+  const open = await givenMe(db, p);
   return (name) => open.has(name);
 }
 

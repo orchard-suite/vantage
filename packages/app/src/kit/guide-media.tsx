@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import type { GuideBlock } from '../../../hub/src/web/guide-model.ts';
 import { usePageTheme } from '../chat/media/page-theme.ts';
 import { useFileViewer, type ViewedFile } from './file-viewer.tsx';
+import { Look, Practice, Quiz, Yours } from './guide-do.tsx';
 import { Icon } from './icon.tsx';
 
 type Of<K extends GuideBlock['kind']> = Extract<GuideBlock, { readonly kind: K }>;
@@ -134,19 +135,54 @@ export function Drawing({ d }: { readonly d: Of<'diagram'> }) {
 
 const PICTURE = /<a class="g-pic" href="([^"]*)"[^>]*><img [^>]*?alt="([^"]*)"/g;
 const plain = (s: string): string => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-/** Every picture among a page's words, in order, for the viewer a press opens. */
-const picturesOf = (blocks: readonly GuideBlock[]): ViewedFile[] => blocks.flatMap((b) => (b.kind === 'html' ? [...b.html.matchAll(PICTURE)].map((m) => ({ name: plain(m[2]!), href: plain(m[1]!), preview: 'image' as const })) : []));
+/** Every picture a page holds, in order, for the viewer a press opens. */
+const picturesOf = (blocks: readonly GuideBlock[]): ViewedFile[] =>
+  blocks.flatMap((b) => (b.kind === 'html' ? [...b.html.matchAll(PICTURE)].map((m) => ({ name: plain(m[2]!), href: plain(m[1]!), preview: 'image' as const })) : b.kind === 'look' ? [{ name: b.says, href: b.src, preview: 'image' as const }] : []));
 
-/** A page's parts in order: its words with their pictures, what stands between them, and `basics` where the basics end. */
-export function Blocks({ blocks, basics }: { readonly blocks: readonly GuideBlock[]; readonly basics: ReactNode }) {
+interface BlocksProps {
+  readonly blocks: readonly GuideBlock[];
+  /** What stands where the basics end. */
+  readonly basics: ReactNode;
+  /** What the reader's organization adds, in its own box. */
+  readonly note: (html: string) => ReactNode;
+  /** Hears each practice the reader does to its end, by name. */
+  readonly onDone: (practice: string) => void;
+}
+
+/** A page's parts in order: its words with their pictures, and what stands between them. */
+export function Blocks({ blocks, basics, note, onDone }: BlocksProps) {
   const { onClick, viewer } = useFileViewer(useMemo(() => picturesOf(blocks), [blocks]));
+  const drawn = (b: Exclude<GuideBlock, { readonly kind: 'html' }>): ReactNode => {
+    switch (b.kind) {
+      case 'film':
+        return <Film film={b} />;
+      case 'deck':
+        return <Slides deck={b} />;
+      case 'diagram':
+        return <Drawing d={b} />;
+      case 'practice':
+        return <Practice practice={b} onDone={() => onDone(b.name)} />;
+      case 'yours':
+        return <Yours yours={b} />;
+      case 'look':
+        return <Look look={b} />;
+      case 'quiz':
+        return <Quiz quiz={b} />;
+      case 'note':
+        return note(b.html);
+      case 'basics':
+        return basics;
+    }
+  };
   return (
     <>
       {blocks.map((b, i) =>
         b.kind === 'html' ? (
           <div key={i} className="g-words" onClick={onClick} dangerouslySetInnerHTML={{ __html: b.html }} />
         ) : (
-          <div key={i}>{b.kind === 'film' ? <Film film={b} /> : b.kind === 'deck' ? <Slides deck={b} /> : b.kind === 'diagram' ? <Drawing d={b} /> : basics}</div>
+          <div key={i} className={b.kind === 'practice' || b.kind === 'look' || b.kind === 'yours' ? 'gx-at' : undefined} {...(b.kind === 'look' ? { onClick } : {})}>
+            {drawn(b)}
+          </div>
         ),
       )}
       {viewer}

@@ -82,7 +82,8 @@ describe('when a page was last right', () => {
     await markPage(db, s.p, stopped, 'refunds', 'right');
     expect((await read(stopped)).picturesMoved).toBeUndefined();
     expect((await read(stopped)).picturesMoved).toBeUndefined();
-    expect((await read(stopped, 'pages: /money-back')).doorsMoved).toBeDefined();
+    // What the page may be wrong about is said by name.
+    expect((await read(stopped, 'pages: /money-back')).change).toEqual({ added: ['pages: /money-back'], gone: ['pages: /refunds'] });
   });
 
   test('someone outside the space reads none of its guide, and only who writes there says what a page is', async () => {
