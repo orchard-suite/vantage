@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.2](https://github.com/orchard-suite/vantage/compare/v11.40.1...v11.40.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** draw what waits on what on the map ([68daa3b](https://github.com/orchard-suite/vantage/commit/68daa3b1c57663805d08113e9339487a7307be5d))
+
 ## [11.40.1](https://github.com/orchard-suite/vantage/compare/v11.40.0...v11.40.1) (2026-12-29)
 
 ### Bug Fixes
