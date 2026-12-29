@@ -19,7 +19,7 @@
 1. Open the first card in **Needs you**.
 2. Read what it holds up. That is what your answer frees.
 3. Press a choice. The next card opens by itself.
-4. Not now? Press **Snooze** and pick when it comes back.
+4. Not now? Press **Snooze** at the top of the card and pick when it comes back.
 
 ## Limits
 

@@ -217,6 +217,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
         </span>
         {r.form === 'approval' ? null : <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />}
         {r.also ? <KeyChip k={r.also.key} {...(r.also.href ? { href: r.also.href } : {})} /> : null}
+        {snooze ? <SnoozeMenu items={[r.key]} choices={snooze} onDone={(until) => onDone(said(snoozedUntil(until)))} /> : null}
         <span className="sg-of">
           {at} of {of}
         </span>
@@ -286,7 +287,6 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
             <span className="lbl">{box.asks ? box.label : 'Add a note'}</span>
           </button>
         ) : null}
-        {snooze ? <SnoozeMenu items={[r.key]} choices={snooze} onDone={(until) => onDone(said(snoozedUntil(until)))} /> : null}
         {s.form === 'review' ? <AskButton about={{ item: r.key }} small /> : 'end' in s && !(next.first && s.step) ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
         <a className="btn ghost sm" href={r.href}>
           <Icon name="out" size={13} />
