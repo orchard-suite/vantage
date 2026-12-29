@@ -30,6 +30,8 @@ Sometimes the work needs your hands, your phone, or your sign-in. The item then 
 
 ![A step for a person, with the buttons that end it](pictures/question-step.webp)
 
+An item can wait on more than one thing at once. The card then says so, such as **It waits on an answer and two steps**, and shows each one. The work goes on when all of them are done.
+
 If you cannot, write why in the box and press **I cannot**. If it does not have to be done, press **Not needed**. The work goes on either way.
 
 ---

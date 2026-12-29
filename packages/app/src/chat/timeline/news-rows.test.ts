@@ -72,6 +72,14 @@ describe('what the hub woke the conversation with', () => {
     expect([lines(unread), deriveTimelineMinimapItems(unread).some((i) => i.waits)]).toEqual([['Asked you Pick the units'], false]);
     const strip = (questions: readonly AskedQuestion[], bodies = later) => standingOf(conversationOf(bodies), { list: questions, current: true }, true, false).past.map((q) => q.id);
     expect([strip([open], asked), strip([open]), strip([answered])]).toEqual([[], ['q1'], []]);
+    // A run started here holds its item's question on its own panel, so no wake draws the card again and the line over the box says it waits.
+    const work = { title: 'Pick the units', done: ['It has units'], template: 'coder' };
+    const panel: EventBody[] = [
+      { kind: 'offer', offer: 'off_1', turn: 't1', card: { work, facts: { makers: [], usd: 5, runs: { at: 0, of: 3 }, places: [], place: '' } } },
+      { kind: 'offer.settled', offer: 'off_1', end: { outcome: 'started', title: work.title, text: 'It is on its way.', href: '/w/beacon/work/BCN-2' } },
+    ];
+    const run = [...talk(1), ...panel, ...wake(2, [ASKS], 'Nothing to add.')];
+    expect([kinds(rowsOf(run, { questions: [open] })).includes('turn-asks'), strip([open], run)]).toEqual([false, ['q1']]);
     // Snoozed, it is one line that brings it back, and nothing asks, in the talk or over the box.
     const off: AskedQuestion = { ...open, snoozed: '2099-01-08T15:00:00.000Z' };
     for (const bodies of [asked, later]) {

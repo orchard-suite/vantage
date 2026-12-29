@@ -2,6 +2,54 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.4](https://github.com/orchard-suite/vantage/compare/v11.64.3...v11.64.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** space the pulse test's bars apart ([dbbde5b](https://github.com/orchard-suite/vantage/commit/dbbde5b7557ee0d5a5b7356e292976939ceb1402))
+
+## [11.64.3](https://github.com/orchard-suite/vantage/compare/v11.64.2...v11.64.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep an item open while a run waits ([f49e846](https://github.com/orchard-suite/vantage/commit/f49e8468c2aa6ca8fce06377b53dae39a6020123))
+
+## [11.64.2](https://github.com/orchard-suite/vantage/compare/v11.64.1...v11.64.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** mark where to start in every program ([40f885c](https://github.com/orchard-suite/vantage/commit/40f885c3e3b66075311e921a5ce426e8c5c2101c))
+
+## [11.64.1](https://github.com/orchard-suite/vantage/compare/v11.64.0...v11.64.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** fit a full day in a small window ([d707b1b](https://github.com/orchard-suite/vantage/commit/d707b1b91dd52fb3c9f5ba61143bfb00185cd962))
+
+## [11.64.0](https://github.com/orchard-suite/vantage/compare/v11.63.0...v11.64.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show started work live in its chat ([1f98fb3](https://github.com/orchard-suite/vantage/commit/1f98fb3aa2e0367fdddc884bdeccda842122625d))
+
+## [11.63.0](https://github.com/orchard-suite/vantage/compare/v11.62.2...v11.63.0) (2026-12-29)
+
+### Features
+
+* **vantage:** name a chat's machine and model ([f4c878d](https://github.com/orchard-suite/vantage/commit/f4c878d7bf49137b2352aab4b0a67394f4d34dd7))
+
+## [11.62.2](https://github.com/orchard-suite/vantage/compare/v11.62.1...v11.62.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** fit your day to its width ([44513f5](https://github.com/orchard-suite/vantage/commit/44513f56326e757bd83689978512807bfd184c7a))
+
+## [11.62.1](https://github.com/orchard-suite/vantage/compare/v11.62.0...v11.62.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** clear a restarted builder's limit ([31f030d](https://github.com/orchard-suite/vantage/commit/31f030da29ee46f9211feef0dde14b78c03681e3))
+
 ## [11.62.0](https://github.com/orchard-suite/vantage/compare/v11.61.5...v11.62.0) (2026-12-29)
 
 ### Features

@@ -92,7 +92,8 @@ function Reopen({ api, n }: { readonly api: string; readonly n: number }) {
   );
 }
 
-function List({ api, rows, author }: { readonly api: string; readonly rows: Lines['rows']; readonly author: boolean }) {
+/** The lines, each met one with its proof. */
+export function DoneLines({ api, rows, author }: { readonly api: string; readonly rows: Lines['rows']; readonly author: boolean }) {
   return (
     <ul className="oi-checks">
       {rows.map((x) => (
@@ -125,7 +126,7 @@ export function DoneWhen({ m }: { readonly m: ItemModel }) {
   if (m.cls === 'done' && !open.length)
     return (
       <Fold id="done-when" title="Done when" n={c.rows.length} right={`${met} of ${c.rows.length} met, each with proof`}>
-        <List api={m.api} rows={c.rows} author={false} />
+        <DoneLines api={m.api} rows={c.rows} author={false} />
       </Fold>
     );
   const few = m.cls === 'not-started' && c.rows.length > FIRST && !folds.open(ALL);
@@ -143,7 +144,7 @@ export function DoneWhen({ m }: { readonly m: ItemModel }) {
         ) : null}
       </div>
       {ticking ? <Tick api={m.api} open={open} code={!!c.code} close={() => setTicking(false)} /> : null}
-      <List api={m.api} rows={few ? c.rows.slice(0, FIRST) : c.rows} author={m.author} />
+      <DoneLines api={m.api} rows={few ? c.rows.slice(0, FIRST) : c.rows} author={m.author} />
       {few ? (
         <button type="button" className="oi-link" onClick={() => folds.set(ALL, true)}>
           {`Show all ${c.rows.length}`}

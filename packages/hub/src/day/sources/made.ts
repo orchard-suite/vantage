@@ -2,50 +2,76 @@
  * What was made for a person in their day: their journal as it was
  * written, each delivery of the jobs that run for them or for a space they
  * are an admin of (VAN-5071), and each showcase made of an item they own. Each is a place to go back to, so Today draws it as a mark
- * that opens it. A journal written turn after turn reads as one mark per
- * stretch of writing, at its last version. Read from the hub's own rows, so
+ * that opens it. A journal written turn after turn reads as one mark an
+ * hour, with how many times it was written. Read from the hub's own rows, so
  * Today draws it before the person's tools answer.
  */
 import type { Activity, DaySource } from '../activity.ts';
 import { journalHref } from '../../web/journal-days.ts';
 import { showcaseHref } from '../../tracking/showcase-rules.ts';
 import { itemHref } from '../../web/item-href.ts';
-import { deliveredBetween, deliveryHref, deliveryMark } from '../../desk/delivery.ts';
+import { deliveredBetween, deliveryHref, deliveryMark, type Delivery } from '../../desk/delivery.ts';
 
 /** The most of each kind one day reads. */
 const MADE = 200;
-/** Versions of the journal within this many minutes of the last one are one stretch of writing. */
-export const JOURNAL_GAP_MIN = 60;
 
-interface Version {
-  readonly id: string;
+/** One page of a journal as one hour wrote it: how many times, the last time, and by whom. */
+export interface Written {
+  /** The hour it was written in, as an instant. */
+  readonly hour: Date;
   readonly at: Date;
+  /** The day the page is of. */
   readonly day: string;
   readonly slug: string;
   readonly agent: string | null;
+  readonly times: number;
 }
 
 /** A page's day as a person reads it in a title: Jul 21. */
 const dayWord = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /**
- * The journal's versions as stretches of writing on one page: one mark each, at its last version, with how many it
- * holds. A page of another day than `day`, such as a job filling in an older page, says which day it is.
+ * The journal's writing as one mark for each hour that held some, at its last time in the hour, with how many times it
+ * was written, whatever pages it wrote. An hour that wrote pages of other days than `day`, such as a job filling in
+ * older ones, says so and holds a link to each.
  */
-export function journalMarks(versions: readonly Version[], day: string): Activity[] {
-  const runs: Version[][] = [];
-  for (const v of [...versions].sort((a, b) => a.at.getTime() - b.at.getTime())) {
-    const run = runs.findLast((r) => r[0]!.day === v.day);
-    if (run && v.at.getTime() - run.at(-1)!.at.getTime() <= JOURNAL_GAP_MIN * 60_000) run.push(v);
-    else runs.push([v]);
-  }
-  return runs
-    .map((r) => {
-      const last = r.at(-1)!;
-      const page = last.day === day ? 'Your journal' : `Your journal for ${dayWord(last.day)}`;
-      return { id: `journal:${last.id}`, kind: 'made' as const, made: 'journal' as const, at: last.at.toISOString(), title: r.length === 1 ? `${page}, written` : `${page}, written ${r.length} times`, who: [], by: last.agent ?? 'you', href: journalHref(last.slug, { day: last.day }) };
-    })
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+export function journalMarks(written: readonly Written[], day: string): Activity[] {
+  const hours = new Map<number, Written[]>();
+  for (const w of written) hours.set(w.hour.getTime(), [...(hours.get(w.hour.getTime()) ?? []), w]);
+  return [...hours]
+    .sort(([a], [b]) => a - b)
+    .map(([hour, pages]): Activity => {
+      const last = pages.reduce((x, y) => (y.at > x.at ? y : x));
+      const own = pages.find((w) => w.day === day);
+      const opens = own ?? last;
+      const times = pages.reduce((n, w) => n + w.times, 0);
+      const often = times === 1 ? 'written' : `written ${times} times`;
+      const others = pages.length - (own ? 1 : 0);
+      const title = pages.length === 1 ? `${own ? 'Your journal' : `Your journal for ${dayWord(opens.day)}`}, ${often}` : own ? `Your journal and ${others === 1 ? '1 other day' : `${others} other days`} of it, ${often}` : `${others} other days of your journal, ${often}`;
+      const link = (w: Written): string => journalHref(w.slug, { day: w.day });
+      return {
+        id: `journal:${hour}`,
+        kind: 'made',
+        made: 'journal',
+        at: last.at.toISOString(),
+        title,
+        who: [],
+        by: last.agent ?? 'you',
+        href: link(opens),
+        times,
+        ...(pages.length > 1 ? { pages: [...pages].sort((a, b) => b.day.localeCompare(a.day)).map((w) => ({ title: w.day === day ? 'Today' : dayWord(w.day), href: link(w), times: w.times })) } : {}),
+      };
+    });
+}
+
+/** What a job delivered as a mark: a page a space's job wrote says which space it is for, since every space's briefing has one name. */
+function deliveryActivity(d: Delivery): Activity {
+  const m = deliveryMark(d);
+  const job = d.space ? `${d.template} for ${d.space}` : d.template;
+  const page = !!d.space && d.things.length === 1 && d.things[0]!.kind === 'page' && !!d.things[0]!.href;
+  // A mark that names no one thing says which job made what it lists.
+  const title = page ? `${d.space}: ${m.title}` : m.href === deliveryHref(d.run) ? `${job} ${m.title}` : m.title;
+  return { id: `delivery:${d.run}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title, href: m.href, who: [], by: page ? d.template : job };
 }
 
 export const madeSource: DaySource = {
@@ -54,11 +80,11 @@ export const madeSource: DaySource = {
   kinds: ['made'],
   async read(ctx, p, w) {
     const [journal, delivered, showcases] = await Promise.all([
-      ctx.dbRead.query<Version>(
-        `select v.id, v.created_at as at, v.day, ws.slug, v.agent
+      ctx.dbRead.query<Written>(
+        `select date_trunc('hour', v.created_at) as hour, max(v.created_at) as at, v.day, ws.slug, (array_agg(v.agent order by v.created_at desc))[1] as agent, count(*)::int as times
            from journal_versions v join workspaces ws on ws.id = v.workspace_id
           where ws.org_id = $1 and ws.kind = 'personal' and ws.owner_user_id = $2 and v.created_at >= $3 and v.created_at < $4 and v.rollback_of is null
-          order by v.created_at limit $5`,
+          group by 1, v.day, ws.slug order by 1, 2 limit $5`,
         [p.orgId, p.userId, w.start, w.end, MADE],
       ),
       deliveredBetween(ctx, p, w.start, w.end, MADE),
@@ -73,17 +99,10 @@ export const madeSource: DaySource = {
         [p.orgId, w.start, w.end, p.userId, MADE],
       ),
     ]);
-    const marks = journalMarks(journal, w.day);
-    const journalPages = new Set(marks.map((m) => m.href));
     return {
       activity: [
-        ...marks,
-        // A run that only wrote the journal is already in its stretch of writing.
-        ...delivered.filter((d) => !journalPages.has(deliveryMark(d).href)).map((d): Activity => {
-          const m = deliveryMark(d);
-          // A mark that names no one thing says which job made what it lists.
-          return { id: `delivery:${d.run}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title: m.href === deliveryHref(d.run) ? `${d.template} ${m.title}` : m.title, href: m.href, who: [], by: d.space ? `${d.template} for ${d.space}` : d.template };
-        }),
+        ...journalMarks(journal, w.day),
+        ...delivered.map(deliveryActivity),
         ...showcases.map((r): Activity => ({ id: `showcase:${r.id}`, kind: 'made', made: 'showcase', at: r.at.toISOString(), title: r.sentence || r.title, who: [], key: r.key, by: r.by === 'job' ? 'the showcase job' : 'you', href: r.file ? showcaseHref(r.key, r.file) : itemHref(r.slug, r.key) })),
       ],
     };

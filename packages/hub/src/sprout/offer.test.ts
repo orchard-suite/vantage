@@ -14,7 +14,12 @@ import { ANA, BEN, CODER, HELD, hostBench } from './hosted-bench.ts';
 import { raiseOffer, type OfferInput } from './offer.ts';
 import type { OfferFacts, OfferPress } from './offer-shape.ts';
 import { workDoor } from './offer-tools.ts';
+import { keepAct } from './act-store.ts';
+import { runsTold } from './runs-told.ts';
 import { append } from './store.ts';
+import { tick } from '../tracking/tick.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
+import type { ItemModel } from '../web/item-model.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -140,6 +145,56 @@ describe('a card that offers work', () => {
     for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
     expect((await at()).questions).toEqual([]);
   });
+});
+
+test("a chat's messages say how its runs stand, and what a run stopped on is answered on its item as in its own conversation, by its own person alone", async () => {
+  const s = await chat();
+  const r = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
+  const { href } = (await s.press(r.offer, pressed({ done: ['It has five slides', 'It names the top three'] }, r.card.facts))).body as { href: string };
+  const [item] = await s.items();
+  const run = await s.run(item!.id);
+  const say = (id: string, body: object, as = BEN) => s.h.call(as, `${SPROUT_API}/${id}/send`, 'POST', body);
+  const waits = async (as = BEN) => {
+    const res = await s.h.t.app.request(href, { headers: { ...as, [PAGE_HEADER]: '1' } });
+    const { view } = (await res.json()) as { view: { item: ItemModel } };
+    return { waits: view.item.waits, card: view.item.card };
+  };
+  // Its run works, and one line is proven.
+  await s.ok(await s.next(run.id, 'start'), { session: 'ses_1', at: 0 });
+  const send = await s.next(run.id, 'send');
+  await s.ok(send);
+  const turn = send.command.turn!;
+  const ev = (n: number, event: object) => ({ conversation: run.id, n, event });
+  await s.up(ev(1, { kind: 'turn.started', turn, message: 'm', model: 'claude-test' }));
+  await tick(s.ctx, s.p, item!.key, { criterion: 1, check: 'counted' }, 'tick-1');
+
+  // It stops on a question of its own: the item takes the answer, and nobody else sees it.
+  await s.up(ev(2, { kind: 'asked', call: 'ask_1', turn, ask: { kind: 'question', questions: [{ question: 'Which month?', header: 'Month', multiSelect: false, options: [{ label: 'May', description: '' }, { label: 'June', description: '' }] }] } }));
+  await until(() => waits(), (x) => x.waits?.ask !== undefined);
+  const asked = await waits();
+  expect([asked.waits?.conversation, asked.waits?.ask?.id, asked.card.at]).toEqual([run.id, 'ask_1', 'sprout-waits']);
+  expect((await waits(ANA)).waits).toBeUndefined();
+  await say(s.c.id, { type: 'send', text: 'How is that going?' });
+  await s.ok(await s.next(s.c.id, 'start'), { session: 'ses_2', at: 0 });
+  const heard = await until(() => s.db.query<{ command: { words?: string } }>("select command from sprout_host_commands where conversation_id = $1 and command ->> 'do' = 'send'", [s.c.id]), (rows) => rows.length > 0);
+  expect(heard[0]!.command.words).toContain(`- ${item!.key} "A deck of last month", started here: it waits on the person to answer: "Which month?"; 1 of 2 lines of its Done when proven.`);
+  expect((await say(run.id, { type: 'answer', ask: 'ask_1', answer: { answers: { 'Which month?': 'May' } } }, ANA)).status).toBeGreaterThanOrEqual(400);
+  expect((await say(run.id, { type: 'answer', ask: 'ask_1', answer: { answers: { 'Which month?': 'May' } } })).status).toBe(202);
+  await until(() => waits(), (x) => x.waits === undefined);
+
+  // An act it holds shows there until its person answers it.
+  const body = { title: 'Send an email', to: ['The leads'], lines: ['The deck is ready.'] };
+  const kept = await keepAct(s.db, { conversationId: run.id, orgId: s.p.orgId, userId: s.p.userId }, { via: 'hub', tool: 'mail', args: {}, body });
+  if (kept === 'full') throw new Error('no place for the act');
+  await append(s.db, run.id, [{ kind: 'act.held', act: kept.id, turn, tool: 'mail', body }, { kind: 'state', state: 'waiting' }]);
+  expect((await waits()).waits?.sends).toEqual([{ id: kept.id, body }]);
+  const later = (m: string) => runsTold(s.ctx, s.db, { id: s.c.id, org_id: s.p.orgId, user_id: s.p.userId }, m, 'UTC');
+  await s.db.query("insert into sprout_queue (id, conversation_id, text, scheduled) values ('msg_mine', $1, 'And now?', false), ('msg_hub', $1, 'Vantage: news.', true)", [s.c.id]);
+  expect(await later('msg_mine')).toContain('waits for the person\'s Send of "Send an email"');
+  // A wake the hub sent has its own news.
+  expect(await later('msg_hub')).toBeUndefined();
+  expect((await say(run.id, { type: 'act', act: kept.id, send: false })).status).toBe(200);
+  expect((await waits()).waits).toBeUndefined();
 });
 
 test("what nothing here makes is counted by its kind alone, for the organization's admins", async () => {

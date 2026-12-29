@@ -46,6 +46,8 @@ function elsewhere(all: readonly StartStep[]): string[] {
 function here(m: Pick<ItemFacts, 'agents' | 'author'>, card: CardSays): string | undefined {
   const words = (all: readonly Asked[]): string => escapeHtml(dot(some(all.map((c) => headerOf({ card: c })))));
   const q = m.agents?.runs.question;
+  const more = m.agents?.runs.more ?? [];
+  if (q && more.length && card.at === 'answer') return `It waits on each of these, on the card below: ${words([q, ...more].flatMap((x) => (x.steps?.length ? x.steps.map((s) => ({ header: 'Step', text: s.text })) : [x])))}`;
   if (q && card.at === 'step') {
     const all = q.steps && q.steps.length > 1 ? q.steps.map((s) => ({ header: 'Step', text: s.text })) : [q];
     return `${all.length > 1 ? `${all.length} steps are` : 'One step is'} yours, on the card below: ${words(all)}`;

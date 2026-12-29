@@ -214,6 +214,8 @@ export const BRAND = {
   coral: '#f0645f',
   amber: '#fcae3d',
   blue: '#4a7ef0',
+  /** Claude's own color, for its mark before a model's name. */
+  claude: '#d97757',
   /** The full color mark's gradients (the Sunrise palette): its two nodes, their links, the blue vantage point, the shine, and the drop under them. The sign-in art and the empty states draw the same three shapes. */
   mark: {
     coral: ['#ff8a7a', '#e0435a'],
@@ -309,7 +311,7 @@ const STATIC = [
 function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light' | 'dark'): string {
   const code = CODE_COLORS[brand];
   return [
-    `--blueprint:${BRAND.blueprint[brand]}`, `--on-blueprint:${BRAND.onBlueprint[brand]}`, `--plus:${plusTile(s.grid)}`,
+    `--blueprint:${BRAND.blueprint[brand]}`, `--on-blueprint:${BRAND.onBlueprint[brand]}`, `--claude:${BRAND.claude}`, `--plus:${plusTile(s.grid)}`,
     `--bg:${s.bg}`, `--panel:${s.panel}`, `--raise:${s.raise}`, `--sunken:${s.sunken}`, `--well:${s.well}`, `--message:${s.message}`, `--hover:${s.hover}`, `--press:${s.press}`,
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,

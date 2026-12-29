@@ -235,7 +235,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   },
   delivered: async (env) => {
     const all = await deliveredBetween(env.ctx, env.p, dayStart(), new Date(Date.now() + 60_000), DELIVERED);
-    // Runs that made the same thing, such as a journal written turn after turn, are one row at the newest, so they never crowd out the rest.
+    // Runs that made the same thing, such as a briefing written over through the day, are one row at the newest, so they never crowd out the rest.
     const rows = new Map<string, TodayDelivery>();
     for (const d of all) {
       const m = deliveryMark(d);

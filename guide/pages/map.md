@@ -7,6 +7,8 @@
 
 Each large box is a program. Each tile in it is an epic. The more open work an epic has, the larger its tile. Work that belongs to no epic has a tile of its own, called **In no epic**.
 
+Under **State**, blue shows where to start: up to three epics in each program that can start whole today. They are the same ones you see when you [open the program](#order). An epic that someone started and nobody works on now keeps its own color, with a blue edge.
+
 ## See what is in a tile
 
 Press the tile. A card opens beside it, and nothing moves.
@@ -43,7 +45,7 @@ Press the name of a program. Its epics are now in columns, in the order they can
 
 ![One program, with its epics from Start now to Last](pictures/map-order.webp)
 
-- The blue epic can start whole today.
+- A blue epic, or one with a blue edge, can start whole today.
 - Each column opens when the one before it has shipped.
 - The small line in a tile says how many parts it has, and how much work waits behind it.
 

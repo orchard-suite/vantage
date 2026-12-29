@@ -34,7 +34,7 @@ export interface Tile {
   readonly href?: string;
   /** What waits behind it, under its small line. */
   readonly behind?: string;
-  /** Start here names it (orchestrate-start.tsx). */
+  /** Start here names it in its own place (orchestrate-start.tsx). */
   readonly first?: boolean;
 }
 export interface Box {
@@ -106,11 +106,11 @@ const behindIt = (e: EpicAt | undefined): { behind?: string } => (e?.behind ? { 
 export function programsOf(p: OrchestratePage, v: InView, n: Names, W: number, H: number, today: string): readonly Region[] {
   const home = new Map((p.work?.epics ?? []).map((e) => [e.key, e]));
   const order = new Map(epicsIn(p, undefined).map((e) => [e.epic, e]));
-  const named = new Set(namedStarts(p, p.program).map((e) => e.epic));
   const boxes = [...heldIn(p, v)].map(([id, epics]) => ({ id, epics, open: [...epics.values()].reduce((t, h) => t + h.sum.open, 0) })).sort((a, b) => byName(a.id, b.id));
   return squarify(boxes, (b) => b.open + 4, W, H).map(({ item: b, ...at }) => {
     const box = scaled(at, W, H);
     const inner = { x: box.x + 7, y: box.y + 29, w: Math.max(0, box.w - 14), h: Math.max(0, box.h - 36) };
+    const named = new Set(namedStarts(p, b.id).map((e) => e.epic));
     const tiles = [...b.epics].map(([k, h]): Tile => {
       const f = face(p.lens, h.sum, n, p, today, k ? { epic: k } : {});
       return { key: k || looseId(b.id), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane: b.id, value: h.sum.open, tone: f.tone, sub: `${h.sum.open} open${f.says ? `, ${f.says}` : ''}`, ...(k ? { href: home.get(k)!.href } : {}), ...behindIt(order.get(k)), ...(named.has(k) ? { first: true } : {}) };

@@ -1258,10 +1258,16 @@ export interface IndexTarget {
   while a widget is hidden.
   The hub places each widget by its kind and size; the page has three
   places. Across the top, the day at its large size (VAN-5052, VAN-5056):
-  a ribbon of the day on one elastic axis, scrolling sideways and opening
-  on now. Past hours that held nothing fold to a hatched sliver with a
-  press to open them, and the hours before and after work fold to a cap
-  until pressed. Over it, on today, one line says Now (the meeting on,
+  a ribbon of the day on one elastic axis that fills its width. The hours
+  that held something, the hour now, and an hour to come with a meeting
+  or an entry share the width. A stretch with nothing in it, gone or
+  still to come, folds to a hatched sliver, or into the cap at its end of
+  the day, and a press opens it. Now splits its hour: what is left of it
+  is a short lead, and the next hour opens as that lead runs out, so the
+  room ahead of now stays about the same. Early in the day the nearest
+  hours ahead stay open, until the hours lived need the width. The ribbon
+  scrolls sideways, opening on now, only when the hours that held
+  something cannot fit at their least width. Over it, on today, one line says Now (the meeting on,
   with Join, or how the calendar shows the person, such as out of
   office), Next with how soon it starts, and the meeting that just ended
   with its transcript; a second line says what came since the person
@@ -1276,7 +1282,7 @@ export interface IndexTarget {
   up to three as room allows with a count of the rest. A block with
   room says its title beside them; a shorter one shows only the faces,
   with the full title on hover; an hour still to come that holds a meeting is as wide as a
-  lived hour, so a short meeting keeps room for its faces. A Comms lane
+  lived hour. A Comms lane
   (VAN-5056): each mail and each Teams message from a real person that
   came as a mark above a line and each one sent below it. A Teams chat is
   a speech bubble and a post in a channel of a team the person is in, a
@@ -1297,10 +1303,14 @@ export interface IndexTarget {
   an arc from a reply to the mail it answers. A Work lane: each ask as a
   span from when it came to when the person settled it (approved,
   declined, or answered), still open to now while it waits, and each
-  item closed as a pin. A Made for you lane: the person's journal, each
+  item closed as a pin. A Made for you lane: the person's journal, one
+  mark for each hour it was written in, with how many times; each
   delivery of a job that ran for them or for a space they are an admin
-  of, one mark per run that opens what it made (VAN-5071), and each
-  showcase on an item they own. An Agents lane of each run that worked for the person, three rows
+  of, one per run, which opens what it made and names the space a page
+  is for (VAN-5071); and each showcase on an item they own. The journal
+  job's runs are never deliveries: the journal's marks are what they did.
+  Pins of one kind that crowd each other, closes among them, fold into
+  one with their count, at their own time, and its card lists each. An Agents lane of each run that worked for the person, three rows
   at most with the live ones first: the one lane of runs (VAN-5059 point 8, VANW-1517) that
   Builders' open shipped column, an item's runs, and the `runs` widget kind draw too, from one
   layout (`runLane`), one drawer, and one reading of a run's span (`laneRunOf`). Each kind keeps its color, and a
@@ -3247,7 +3257,8 @@ export interface IndexTarget {
   it, and the card that offers it, read the same limits (`fuse.ts`,
   `offer.ts`), so a day of chats holds no start. A builder a limit cut
   rests at once and its item names the limit; the hub counts it as
-  stopped by its person only when no limit is named.
+  stopped by its person only when no limit is named. The start that sends
+  it on goes on with the cut turn, so its chat asks nobody to resume it.
 - The turn a limit cut short waits for its person
   (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
   VAN-5094). The chat pins an amber card over the message box: the
@@ -3409,7 +3420,19 @@ export interface IndexTarget {
   gets no more than what is left, a run that spends it stops, and its
   person is asked whether it goes on with the same again. A miss is
   counted by the kind of thing it would have been, with none of the
-  person's words (`gaps.ts`), on Sprout's admin page. An empty message
+  person's words (`gaps.ts`), on Sprout's admin page. A started
+  card is the run's own panel (point 6): it draws the item's page model,
+  so its state, its Done when lines, and what waits on the person are the
+  item page's, live. What the run's conversation stopped on (a question,
+  an act held for Send, `run-waits.ts`) shows on the card and on the
+  item's page, to its person alone, and either answers it through the
+  run's conversation, as one act. Words typed there are a note on the
+  item, which the run hears. A question a panel shows is drawn on no
+  other card of that chat. Each message a person writes tells Sprout how
+  their runs stand (point 7, `runs-told.ts`): the ones this chat started
+  that are open, and each that started, ended, got in line, or began to
+  wait since their message before, at most eight, worked out as the
+  message goes. Sprout says nothing of a run by itself. An empty message
   box names what the person may have made. No words of the hub's own
   (item, template, sandbox) reach a person who does not look for them.
 - Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
@@ -6955,6 +6978,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and the facets beside its bar, and a person
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
+  While an item waits on a run or on a record's ruling, the hub never
+  finishes it, whatever landed or was released (VAN-3128): a closing
+  commit is linked as proof and meets no line. A wait that ended well
+  works the item out again from its proof.
 - **One work list** (VAN-5073). A space's Work tab is one
   list of all its work, every kind but the agents' watchlist,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a
@@ -7390,6 +7417,13 @@ same anchors the page draws).
   A run that finds a repository's head moved with no push heard since the
   read before reports a missed event (`forge.events.missed`, on the run's
   warnings). A repository that never heard a push reports nothing.
+- A conversation on the shared host tells its own pushes, as the host
+  contract's `pushed` event (`docs/host-contract.md`). The hub keeps the
+  commits as that conversation's run's in the transaction that takes the
+  event, then runs the same connectors a forge push does, so its commit
+  claims the item it names and is its proof with no word from the forge
+  (VAN-5035). The run is made at the conversation's first turn, and an
+  item's builder holds its item from then (VAN-5085).
 - A change in the estate reaches the event door as
   `vantage.things.changed`, data `{ things }`: the address of each thing
   that changed, as its own system names it, such as a secret's URL. It

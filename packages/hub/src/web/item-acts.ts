@@ -22,7 +22,7 @@
 import { whenText } from '../day.ts';
 import { runHref } from '../floor/words.ts';
 import { sentenceOf } from '../tracking/card-box.ts';
-import type { AskCard } from '../tracking/questions.ts';
+import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
 import { named } from './marks.ts';
@@ -207,6 +207,13 @@ const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.pause
 /** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. */
 const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
 
+/** What several open asks come to: the answers they need, and the steps. */
+function asksOf(cards: readonly QuestionCard[]): string {
+  const steps = cards.reduce((n, q) => n + (q.step ? (q.steps?.length ?? 1) : 0), 0);
+  const answers = cards.filter((q) => !q.step).length;
+  return [...(answers ? [answers === 1 ? 'an answer' : `${num(answers).toLowerCase()} answers`] : []), ...(steps ? [steps === 1 ? 'a step' : `${num(steps).toLowerCase()} steps`] : [])].join(' and ');
+}
+
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
   const runs = m.agents?.runs;
@@ -261,6 +268,7 @@ export function oneCard(m: ItemFacts): OneCard {
     const retry: readonly (CardBtn | undefined)[] = needs && m.ahead?.ask ? [start('Try again', q ? 'plain' : 'primary'), { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : needs ? [live.retry === false ? undefined : { kind: 'run', act: 'retry', label: 'Try again', tone: q ? 'plain' : 'primary' }, { kind: 'run', act: 'refine', label: 'Change and try again', tone: !q && live.retry === false ? 'primary' : 'plain' }, { kind: 'run', act: 'withdraw', label: 'Withdraw', tone: 'ghost' }] : [];
     if (q) {
       const asked = live?.outcome === 'waiting';
+      if (runs?.more?.length) return { at: 'answer', pill: ['Needs you', 'ask'], say: `It waits on ${asksOf([q, ...runs.more])}.`, say2: `${asked ? 'The agent building it stopped to ask. ' : ''}It goes on when each one is done.`, embed: 'question', bar: retry, ends: 'none' };
       const title = q.header && q.header !== 'Question' && q.header !== 'Step' ? q.header : undefined;
       // The question is the card's sentence when it is one plain line; else its few words are, and it is read whole under them.
       const ask = q.step ? undefined : sentenceOf(q.text);
@@ -306,7 +314,14 @@ export function oneCard(m: ItemFacts): OneCard {
     // 8b. Its start waits for a yes from someone who may start builders here; whoever may starts it from here.
     if (m.go?.asks && open && !working) return { at: 'asks-start', pill: ['Waiting', 'plain'], say: 'It waits for a yes to start.', say2: `${cap(m.go.by)} asked for it. ${m.go.says}`, rows: m.cls === 'not-started' ? inWay(false) : [], bar: [m.ahead && !m.ahead.ask ? start('Start', 'primary') : undefined, elsewhere], ends: byClass };
     // 9. Sprout, working it for the reader, stopped to ask them in its conversation.
+    if (m.waits && mine && (m.waits.sends.length || (mine.state === 'waiting' && m.waits.ask?.body.kind !== 'secret'))) {
+      const n = m.waits.sends.length;
+      const asked = m.waits.ask?.body.kind === 'plan' ? 'Sprout wrote a plan, and waits for your yes.' : 'Sprout stopped to ask you something.';
+      return { at: 'sprout-waits', pill: ['Needs your answer', 'ask'], say: n ? (n === 1 ? 'It waits for your Send.' : `${num(n)} things wait for your Send.`) : asked, say2: n ? 'Nothing goes to anyone until you press Send.' : 'It goes on when you answer.', bar: [talk('plain')], ends: m.author ? 'done' : 'none' };
+    }
     if (mine?.state === 'waiting') return { at: 'sprout-asks', pill: ['Needs your answer', 'ask'], say: 'Sprout stopped to ask you something.', say2: 'It goes on when you answer in the conversation.', bar: [talk('primary')], ends: m.author ? 'done' : 'none' };
+    // 9a. Its run waits for one of the reader's open conversations to rest.
+    if (mine?.line) return { at: 'sprout-line', pill: ['In line', 'plain'], say: 'It waits for a free place.', say2: 'You have as many chats and runs open as you may. It goes on when one of them rests.', bar: [talk('plain')], ends: byClass };
     // 9b. A run works it now, or a part of it.
     const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
     if (working || (part && !epic)) {

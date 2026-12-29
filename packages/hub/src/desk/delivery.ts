@@ -52,8 +52,6 @@ export interface Delivery {
   readonly space: string | null;
   /** Shown to an admin viewing as its person, it made something in an area that protects (VAN-2023): what it was stays its person's, and only that it ran, when, and how much it made shows. */
   readonly kept: boolean;
-  /** It is the journal job's run, which writes its person's journal. */
-  readonly writesJournal: boolean;
 }
 
 /** The item event types a delivery shows, and the thing each is. */
@@ -137,7 +135,7 @@ export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, ru
     const kept = Boolean(p.viewAs) && (Boolean(r.report) || things.some((t) => hides(t.href)) || r.moves.some((a) => hides(a.href)));
     const shown = kept ? things.map((t): Thing => (t.kind === 'report' || hides(t.href) ? { kind: t.kind, title: KEPT, href: '' } : t)) : things;
     const acts = r.moves.filter((a) => a.open).map((a) => (kept && hides(a.href) ? { ...a, title: KEPT, href: '' } : a));
-    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, kept, writesJournal: r.writesJournal });
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, kept });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
@@ -159,9 +157,19 @@ async function protectedSlugs(db: Db, orgId: string, hrefs: readonly string[]): 
   return new Set(rows.filter((w) => protects(w)).map((w) => w.slug));
 }
 
-/** The reader's deliveries of runs between two instants, newest first: what the day's Made for you lane and Today's Delivered read (VAN-5071). */
+/** Whether a link opens a day of a journal. */
+export const isJournal = (href: string): boolean => href.includes('?tab=journal');
+
+/** A run that only wrote the journal: the journal shows what it did, so it is no delivery beside it. */
+const onlyJournal = (d: Delivery): boolean => d.things.length > 0 && d.things.every((t) => isJournal(t.href)) && !d.acts.length;
+
+/**
+ * The reader's deliveries of runs between two instants, newest first: what the day's Made for you lane, Today's
+ * Delivered, and the journal's day read (VAN-5071). The journal's own writing is never one of them, whatever else the
+ * journal job's run noted on the way: it has marks of its own.
+ */
 export async function deliveredBetween(ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<Delivery[]> {
-  return deliveriesOf(ctx, p, await runsBetween(ctx, p, start, end, limit));
+  return (await deliveriesOf(ctx, p, await runsBetween(ctx, p, start, end, limit))).filter((d) => !onlyJournal(d));
 }
 
 /** A delivery as one mark: the one thing it made, which opens that thing, else what it made in words (\"made a page, 3 moves\"), which open the delivery in the Inbox. */
