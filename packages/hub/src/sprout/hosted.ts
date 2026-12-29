@@ -27,7 +27,7 @@ import { quotesToPlainText } from './quotes.ts';
 import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
-import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
+import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
@@ -240,6 +240,7 @@ async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
     bodies.push({ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true } : {}), ...(next.news ? { news: next.news } : {}) });
   }
   bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' }, { kind: 'opening', on: null });
+  await recordLostTurn(tx, at, turn, says, at.host === SHARED_HOST);
   await appendIn(tx, at.id, bodies);
   if (message !== undefined) await finishMessage(tx, message);
   await keep(tx, at, { held: null, turn: null });
@@ -525,8 +526,10 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       const taken = await maybe<{ id: string; turn: string }>(tx, `select q.id, q.turn from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [id]);
       if (at.turn !== null) {
         await tx.query("update sprout_queue set state = 'queued', turn = null where conversation_id = $1 and turn = $2 and state = 'taken' and steered is not null", [id, at.turn]);
+        const says = key.userId === undefined ? 'The shared host started again before this turn ended.' : `The runner on ${key.machine} started again before this turn ended.`;
+        await recordLostTurn(tx, at, at.turn, says, key.userId === undefined);
         const mine = taken?.turn === at.turn;
-        await appendIn(tx, id, [{ kind: 'turn.ended', turn: at.turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: key.userId === undefined ? 'The shared host started again before this turn ended.' : `The runner on ${key.machine} started again before this turn ended.` }, { kind: 'state', state: 'failed' }]);
+        await appendIn(tx, id, [{ kind: 'turn.ended', turn: at.turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' }]);
         if (mine && taken) await finishMessage(tx, taken.id);
         await keep(tx, at, { state: 'closed', n: 0, turn: null, held: mine ? null : (taken?.turn ?? null) });
       } else await keep(tx, at, { state: 'closed', n: 0, held: taken?.turn ?? null });

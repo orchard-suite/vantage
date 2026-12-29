@@ -3,9 +3,9 @@
  * its use, with its tool calls counted from the calls the conversation
  * shows and the limit that cut it, its counters, the line its person's
  * journal job takes, and the things it rests on. A turn on the shared host
- * spends the hub's model allowance, so it is kept as the hub's own; a turn
- * on a person's own machine spends their own sign-in, and keeps only the
- * things it rests on.
+ * spends the hub's model allowance, so it is kept with its cost and counted;
+ * a turn on a person's own machine spends their own sign-in, so it is kept
+ * at no cost, for the counts of who uses Sprout and what failed for them.
  */
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -17,6 +17,10 @@ import { journalSproutTurn } from './journal-turn.ts';
 import { ToolTally } from './tool-tally.ts';
 import { keepTurnThings } from './turn-things.ts';
 import { countTurn, recordTurn, type TurnEnd } from './usage.ts';
+import { describeTurn } from './watch/describe.ts';
+import { deadWhy } from './watch/fail-kind.ts';
+import { foldTurns } from './watch/fold.ts';
+import { turnRanOn } from './watch/ran-on.ts';
 
 type Ended = Extract<HostEvent, { kind: 'turn.ended' }>;
 
@@ -25,7 +29,7 @@ export interface HostedEnd {
   readonly userId: string;
   readonly conversationId: string;
   readonly turn: string;
-  /** Its use, where the hub keeps it: a turn on the shared host. */
+  /** Its use, where the hub pays for it: a turn on the shared host. */
   readonly use?: TurnEnd;
   /** The message its person sent, which the journal takes with the answer: none for one the agent began itself. */
   readonly message?: string;
@@ -77,16 +81,15 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
   const cut = await limitOf(ctx, tx, at, e);
   const { limit } = cut;
   const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent ? { message: sent.id } : {}), ...cut };
-  if (!shared) return base;
-  const t = await tally(tx, at.id, e.turn);
+  const [t, did, ranOn] = [await tally(tx, at.id, e.turn), await describeTurn(tx, at.id, e.turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
   const use: TurnEnd = {
     orgId: at.org_id,
     userId: at.user_id,
     conversationId: at.id,
     model: e.model,
     outcome: e.outcome,
-    tokens: e.tokens,
-    costUsd: e.costUsd,
+    tokens: shared ? e.tokens : NO_TOKENS,
+    costUsd: shared ? e.costUsd : 0,
     ms: e.ms,
     tools: t.calls,
     toolErrors: t.errors,
@@ -97,13 +100,27 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
     ...(sent?.waited_ms != null ? { waitedMs: Math.max(0, sent.waited_ms) } : {}),
     ...(limit ? { limit } : {}),
     ...(e.error !== undefined ? { error: e.error } : {}),
+    turn: e.turn,
+    did,
+    ranOn,
+    ...(shared ? {} : { own: true }),
+    ...(e.outcome === 'failed' ? { why: deadWhy(e.error, limit) } : {}),
   };
   await recordTurn(tx, use);
-  return { ...base, use };
+  return shared ? { ...base, use } : base;
+}
+
+const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+/** Keeps a turn its host never ended: one it would not start, or one lost when the host started again. Such an answer died too, and is counted as one that did. */
+export async function recordLostTurn(tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, turn: string, error: string, shared: boolean): Promise<void> {
+  const [t, did, ranOn] = [await tally(tx, at.id, turn), await describeTurn(tx, at.id, turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
+  await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: '', outcome: 'failed', tokens: NO_TOKENS, costUsd: 0, tools: t.calls, toolErrors: t.errors, toolNames: t.byName(), outside: t.outside, turn, did, ranOn, why: deadWhy(error, undefined), ...(shared ? {} : { own: true }) });
 }
 
 /** What a turn keeps once its end is: its counters, the journal line for a turn that answered its person, and the things it rests on. */
 export async function settleHostedTurn(ctx: AppContext, end: HostedEnd): Promise<void> {
+  await foldTurns(ctx);
   if (end.use) {
     countTurn(ctx, end.use);
     // A turn that was stopped or failed still holds what its person asked and what was done by then.

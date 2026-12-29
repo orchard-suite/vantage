@@ -7,12 +7,14 @@
  * the hub's own Sprout model, which an admin sets and is Opus until they
  * do (VAN-5088). The template an estate runs every conversation on when
  * its person picks none is the hub's seat, not a pick, so it takes the
- * hub's model.
+ * hub's model. A model an admin turned off is nobody's pick: what was set
+ * to it falls to the next in the order.
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { sproutSettings } from './settings.ts';
+import { trialsOf } from './watch/trials.ts';
 
 /** The model a conversation takes, and whether an admin locked it. */
 export interface ModelPick {
@@ -25,6 +27,9 @@ export async function pickModel(ctx: Pick<AppContext, 'db'>, p: { readonly orgId
   const [settings, prefs, who] = await Promise.all([sproutSettings(ctx.db, p.orgId), readPrefs(ctx.db, p.userId), maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [p.userId])]);
   const admin = who?.email ? settings.people.get(who.email.toLowerCase()) : undefined;
   if (admin?.lock) return { model: admin.model, locked: true };
-  const model = o.pick || prefs['sprout.model'] || admin?.model || (o.template !== undefined && o.template !== settings.hostTemplate ? '' : settings.model);
+  // The pilot tries a new default before everyone has it.
+  const start = (await trialsOf(ctx.db, p.orgId, p.userId)).find((t) => t.kind === 'model')?.new.model ?? settings.model;
+  const allowed = (m: string | undefined): string | undefined => (m && !settings.modelsOff.has(m) ? m : undefined);
+  const model = allowed(o.pick) || allowed(prefs['sprout.model']) || prefs['sprout.model'] || admin?.model || (o.template !== undefined && o.template !== settings.hostTemplate ? '' : start);
   return { model, locked: false };
 }

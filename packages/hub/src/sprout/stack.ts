@@ -6,7 +6,8 @@
  * host, with the agent template's, and Sprout's kernel in the hub. Then,
  * each kept here with every version:
  *
- * - estate: the estate's layer, which its admins write (`instructions`).
+ * - estate: the estate's layer, which its admins write (`instructions`):
+ *   its cards, then their own words. A version on trial is the pilot's.
  * - domain: each domain's layer whose Toolshed pack the person holds: the
  *   domains the space names, in its order, or every one they hold where it
  *   names none or no space is named (domains.ts).
@@ -32,7 +33,8 @@ import { cardsTold } from '../cards/told.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { STANDING_MAX, type Fact } from '../prefs/model.ts';
 import { domainWords, spaceDomains } from './domains.ts';
-import { ESTATE, liveLayer, workspaceLayer } from './layers.ts';
+import { liveLayer, workspaceLayer } from './layers.ts';
+import { estateFor } from './watch/trials.ts';
 import { followedPersona } from './persona-follow.ts';
 
 export type StackLayer = 'estate' | 'domain' | 'program' | 'person';
@@ -111,8 +113,8 @@ async function spacePart(ctx: AppContext, orgId: string, layer: 'program', ws: {
  * is the one the conversation names, when it names one.
  */
 export async function personStack(ctx: AppContext, p: Principal, o: { readonly space?: string; readonly persona?: string | null } = {}): Promise<Stack> {
-  const estate = await liveLayer(ctx.db, p.orgId, ESTATE);
-  const parts: StackPart[] = estate.text.trim() ? [{ layer: 'estate', name: 'estate', version: String(estate.version), text: estate.text.trim() }] : [];
+  const estate = await estateFor(ctx.db, p.orgId, p.userId);
+  const parts: StackPart[] = estate.told ? [{ layer: 'estate', name: 'estate', version: String(estate.version), text: estate.told }] : [];
   const mine = (await memberWorkspaces(ctx.db, p)).filter((w) => w.kind !== 'personal');
   const named = o.space ? await maybe<{ id: string; slug: string; kind: string; settings: Record<string, unknown> }>(ctx.db, 'select id, slug, kind, settings from workspaces where org_id = $1 and slug = $2 and disabled_at is null', [p.orgId, o.space]) : undefined;
   // A space the person may not read reads as none named: its words are its owners' to show.

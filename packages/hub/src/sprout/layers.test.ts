@@ -96,7 +96,7 @@ describe("Sprout's instruction layers", () => {
     await admin.call('vantage_write', { writes: [{ address: 'sprout', text: withPeople(true) }] });
     await writePrefs(t.ctx.db, eveId, { 'sprout.model': 'own-model' });
     expect(await pickModel(t.ctx, eveP, { pick: 'picked' })).toEqual({ model: 'admin-model', locked: true });
-    expect((await eve.attempt('vantage_write', { writes: [{ address: 'sprout', text: withPeople(false) }] })).text).toContain('only a Platform admin');
+    expect((await eve.attempt('vantage_write', { writes: [{ address: 'sprout', text: withPeople(false) }] })).text).toContain('only a System admin');
     await admin.call('vantage_write', { writes: [{ address: 'sprout', text: withPeople(false) }] });
     expect(await pickModel(t.ctx, eveP, { pick: 'picked' })).toEqual({ model: 'picked', locked: false });
     expect(await pickModel(t.ctx, eveP)).toEqual({ model: 'own-model', locked: false });

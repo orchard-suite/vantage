@@ -6,6 +6,9 @@ import type { Tokens, TurnLimit, TurnOutcome } from './contract.ts';
 import { GATE_SERVER } from '../live/gate.ts';
 import { WEB_TOOLS } from './web.ts';
 import type { ToolCount } from './tool-tally.ts';
+import type { Described } from './watch/describe.ts';
+import { keepFails } from './watch/fails.ts';
+import type { DeadWhy } from './watch/fail-kind.ts';
 
 /** Whether a tool Sprout called is outside the hub (VAN-5032): a person's outside tool through the gate, or the web. */
 export function outsideTool(name: string): boolean {
@@ -36,19 +39,34 @@ export interface TurnUse {
   readonly waitedMs?: number;
   /** The persona the turn followed, and its live version then (VAN-5046 point 9). */
   readonly persona?: { readonly name: string; readonly version: number };
+  /** The turn, by its id in the conversation. */
+  readonly turn?: string;
+  /** It ran on the person's own machine, at no cost to the hub. */
+  readonly own?: boolean;
+  /** Why it died, as a kind, when it failed. */
+  readonly why?: DeadWhy;
+  /** What it did, as names, kinds, and times (watch/describe.ts). */
+  readonly did?: Described;
+  /** The agent, the rules, and the trials it ran on (watch/trials.ts). */
+  readonly ranOn?: Readonly<Record<string, unknown>>;
 }
 
 export async function recordTurn(db: Db, t: TurnUse): Promise<void> {
-  await db.query(
+  const kept = await db.query<{ run: string | null }>(
     // The workspace is the one whose page the turn's message came from.
     // A job's turn names its run, so the run stays counted after its conversation goes (ORC-0062 point 9).
-    `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, limit_hit, resumed, outside, tools, tool_errors, tool_names, waited_ms, persona, persona_version, workspace_id, run)
+    `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, limit_hit, resumed, outside, tools, tool_errors, tool_names, waited_ms, persona, persona_version, workspace_id, run,
+       turn, place, why, first_ms, parts, asked_from, acts, ran_on, again)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $19, $18, $20, $21,
        (select w.id from sprout_queue q join workspaces w on w.org_id = $2 and w.slug = substring(q.page->>'href' from '/w/([^/?#]+)')
         where q.id = $14 and q.conversation_id = $4),
-       (select job_run from sprout_conversation_rows where id = $4))`,
-    [`trn_${randomId()}`, t.orgId, t.userId, t.conversationId, t.model, t.outcome, t.tokens.input, t.tokens.output, t.tokens.cacheRead, t.tokens.cacheWrite, t.costUsd, t.limit ?? null, t.resumed ?? false, t.message ?? null, t.outside ?? false, t.tools ?? 0, t.toolErrors ?? 0, t.waitedMs ?? null, JSON.stringify(t.toolNames ?? {}), t.persona?.name ?? null, t.persona?.version ?? null],
+       (select job_run from sprout_conversation_rows where id = $4),
+       $22, $23, $24, $25, $26, $27, $28, $29, $30)
+     on conflict (conversation_id, turn) where turn is not null do nothing returning run`,
+    [`trn_${randomId()}`, t.orgId, t.userId, t.conversationId, t.model, t.outcome, t.tokens.input, t.tokens.output, t.tokens.cacheRead, t.tokens.cacheWrite, t.costUsd, t.limit ?? null, t.resumed ?? false, t.message ?? null, t.outside ?? false, t.tools ?? 0, t.toolErrors ?? 0, t.waitedMs ?? null, JSON.stringify(t.toolNames ?? {}), t.persona?.name ?? null, t.persona?.version ?? null,
+      t.turn ?? null, t.own ? 'own' : 'shared', t.why ?? null, t.did?.firstMs ?? null, JSON.stringify(t.did?.parts ?? {}), t.did?.askedFrom ?? null, JSON.stringify(t.did?.acts ?? {}), JSON.stringify(t.ranOn ?? {}), t.did?.again ?? false],
   );
+  if (kept[0] && t.did) await keepFails(db, t.orgId, t.userId, t.did.fails, kept[0].run !== null);
 }
 
 /** A turn's end: what it spent, how long it took, what the hub metered as it ran, and why it failed. */

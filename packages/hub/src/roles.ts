@@ -38,7 +38,7 @@ export const ROOM_ROLES: Record<Room, Record<Reach, SystemRole>> = {
   connectors: { read: 'reader', act: 'admin' },
   changes: { read: 'reader', act: 'admin' },
   hub: { read: 'reader', act: 'admin' },
-  sprout: { read: 'reader', act: 'platform' },
+  sprout: { read: 'reader', act: 'admin' },
   keys: { read: 'reader', act: 'platform' },
 };
 

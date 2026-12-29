@@ -10,7 +10,8 @@ import type { Principal } from '../auth/principal.ts';
 import { conflict, forbidden } from '../http.ts';
 import { sproutSettings } from '../sprout/settings.ts';
 import { mayUse } from './access.ts';
-import { agentTemplates, copyFor, NONE_TOLD, served } from './store.ts';
+import { templatesFor } from '../sprout/watch/trials.ts';
+import { copyFor, NONE_TOLD, served } from './store.ts';
 
 /** A template as a person picks it. */
 export interface Usable {
@@ -39,7 +40,7 @@ const byName = (name: string): Usable => ({ name, title: name, version: 0 });
  * `named`, the one an item's kind names, where the person may use it.
  */
 export async function agentsFor(ctx: Pick<AppContext, 'db'>, p: Principal, named?: string): Promise<{ readonly told: boolean; readonly usable: Usable[] }> {
-  const [all, may] = await Promise.all([agentTemplates(ctx.db, p.orgId), mayUse(ctx.db, p)]);
+  const [all, may] = await Promise.all([templatesFor(ctx.db, p), mayUse(ctx.db, p)]);
   if (!all.length) {
     const { hostTemplate } = await sproutSettings(ctx.db, p.orgId);
     return { told: false, usable: [...new Set([named, hostTemplate])].flatMap((name) => (name && may(name) ? [byName(name)] : [])) };
@@ -56,7 +57,7 @@ export async function agentsFor(ctx: Pick<AppContext, 'db'>, p: Principal, named
 
 /** The template by this name, when the person may use it now (ORC-0077 point 13): what lets a conversation run on the shared host. A refusal says why. */
 export async function heldTemplate(ctx: AppContext, p: Principal, name: string): Promise<Usable> {
-  const [usable, all, may] = await Promise.all([usableTemplates(ctx, p), agentTemplates(ctx.db, p.orgId), mayUse(ctx.db, p)]);
+  const [usable, all, may] = await Promise.all([usableTemplates(ctx, p), templatesFor(ctx.db, p), mayUse(ctx.db, p)]);
   const held = usable.find((t) => t.name === name);
   if (held) return held;
   if (!all.length) {

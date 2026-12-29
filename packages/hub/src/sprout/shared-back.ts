@@ -20,6 +20,7 @@ import { allowance, left } from '../revise/limits.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
+import { templatesFor } from './watch/trials.ts';
 import { personStack } from './stack.ts';
 import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
@@ -80,7 +81,7 @@ export interface SharedBack {
 
 /** The copy of a conversation's template that runs. A job runs what an admin installed; a person's own conversation asks again whether they may use it. */
 async function templateBack(ctx: AppContext, orgId: string, name: string, person: Principal | undefined): Promise<Served | undefined> {
-  const told = await agentTemplates(ctx.db, orgId);
+  const told = person ? await templatesFor(ctx.db, person) : await agentTemplates(ctx.db, orgId);
   if (!told.length) return undefined;
   if (person && !(await mayUse(ctx.db, person))(name)) return { name, version: 0, mark: '', why: `${name} is not an agent its person may use now; an admin of the hub gives it` };
   return served(told.find((t) => t.name === name), name, person);

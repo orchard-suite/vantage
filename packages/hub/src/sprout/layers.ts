@@ -7,8 +7,10 @@
  * who hold the Toolshed pack of its name (ORC-0080 point 7). Every saved version is live at once, and no check runs:
  * the next session that starts reads it. Going back is one more save.
  */
+import { isDeepStrictEqual } from 'node:util';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
+import { estateTold, type OrgCards } from '../cards/org.ts';
 
 /** How long one layer's text may be. */
 export const LAYER_MAX = 8000;
@@ -35,6 +37,8 @@ export interface LayerRow {
   readonly domain: string | null;
   readonly version: number;
   readonly text: string;
+  /** What the organization answered on its cards; only its own layer has any. */
+  readonly cards: OrgCards;
   readonly author_id: string | null;
   readonly author: string | null;
   readonly state: LayerState;
@@ -42,7 +46,7 @@ export interface LayerRow {
   readonly settled_at: Date | null;
 }
 
-const COLUMNS = "l.id, l.org_id, l.workspace_id, l.persona, l.domain, l.version, l.text, l.author_id, coalesce(u.email, u.display_name, u.subject) as author, l.state, l.created_at, l.settled_at";
+const COLUMNS = "l.id, l.org_id, l.workspace_id, l.persona, l.domain, l.version, l.text, l.cards, l.author_id, coalesce(u.email, u.display_name, u.subject) as author, l.state, l.created_at, l.settled_at";
 const FROM = 'sprout_layers l left join users u on u.id = l.author_id';
 const SAME = 'l.org_id = $1 and l.workspace_id is not distinct from $2 and l.persona is not distinct from $3 and l.domain is not distinct from $4';
 const keyOf = (k: LayerKey): [string | null, string | null, string | null] => [k.workspaceId, k.persona, k.domain];
@@ -58,6 +62,20 @@ export async function liveLayer(db: Db, orgId: string, key: LayerKey): Promise<{
   return row ?? { version: 0, text: '' };
 }
 
+/** The organization's own instructions at one version: its cards, the words beside them, and both as every session reads them. */
+export interface EstateLayer {
+  readonly version: number;
+  readonly text: string;
+  readonly cards: OrgCards;
+  readonly told: string;
+}
+
+/** The live version of the organization's own instructions, or the one asked for. */
+export async function estateLayer(db: Db, orgId: string, version?: number): Promise<EstateLayer> {
+  const row = (await db.query<{ version: number; text: string; cards: OrgCards }>(`select l.version, l.text, l.cards from sprout_layers l where ${SAME} and ${version === undefined ? "l.state = 'live'" : 'l.version = $5'}`, [orgId, ...keyOf(ESTATE), ...(version === undefined ? [] : [version])]))[0];
+  return row ? { ...row, told: estateTold(row.cards, row.text) } : { version: 0, text: '', cards: {}, told: '' };
+}
+
 /** Each domain with a live layer that says something, by name, with its version and text. */
 export async function liveDomains(db: Db, orgId: string): Promise<Map<string, { version: number; text: string }>> {
   const rows = await db.query<{ domain: string; version: number; text: string }>("select domain, version, text from sprout_layers where org_id = $1 and domain is not null and state = 'live' and text <> '' order by domain", [orgId]);
@@ -70,17 +88,14 @@ export async function livePersonaVersions(db: Db, orgId: string): Promise<Map<st
   return new Map(rows.map((r) => [r.persona, r.version]));
 }
 
-/** The live text of the estate's layer and of each workspace named that has one. */
-export async function liveLayers(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<{ estate: string; workspaces: { id: string; slug: string; name: string; text: string }[] }> {
-  const rows = await db.query<{ workspace_id: string | null; slug: string | null; name: string | null; text: string }>(
+/** The live text of each workspace named that has one. */
+export async function liveLayers(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<{ id: string; slug: string; name: string; text: string }[]> {
+  const rows = await db.query<{ workspace_id: string; slug: string | null; name: string | null; text: string }>(
     `select l.workspace_id, w.slug, w.name, l.text from sprout_layers l left join workspaces w on w.id = l.workspace_id
-      where l.org_id = $1 and l.state = 'live' and l.text <> '' and l.persona is null and l.domain is null and (l.workspace_id is null or l.workspace_id = any($2::text[])) order by w.slug nulls first`,
+      where l.org_id = $1 and l.state = 'live' and l.text <> '' and l.workspace_id = any($2::text[]) order by w.slug`,
     [orgId, [...workspaceIds]],
   );
-  return {
-    estate: rows.find((r) => r.workspace_id === null)?.text ?? '',
-    workspaces: rows.flatMap((r) => (r.workspace_id ? [{ id: r.workspace_id, slug: r.slug ?? '', name: r.name ?? '', text: r.text }] : [])),
-  };
+  return rows.map((r) => ({ id: r.workspace_id, slug: r.slug ?? '', name: r.name ?? '', text: r.text }));
 }
 
 /** What saving a text did. */
@@ -96,19 +111,34 @@ async function goLive(tx: Db, orgId: string, key: LayerKey, id: string): Promise
   await tx.query("update sprout_layers set state = 'live', settled_at = coalesce(settled_at, now()) where id = $1", [id]);
 }
 
-/** Saves a new version of a layer, live at once; saving the live text again changes nothing. */
-export async function saveLayer(db: Db, orgId: string, key: LayerKey, text: string, authorId: string | null): Promise<Saved> {
+/**
+ * Saves a new version of a layer, live at once unless `o.live` is false:
+ * then it is kept beside the live one, for the pilot to try. Saving what is
+ * live again changes nothing. `o.cards` is the organization's answers;
+ * none named keeps the live ones.
+ */
+export async function saveLayer(db: Db, orgId: string, key: LayerKey, text: string | undefined, authorId: string | null, o: { readonly cards?: OrgCards; readonly live?: boolean } = {}): Promise<Saved> {
   return db.transaction(async (tx) => {
     // One writer of a layer at a time, so two saves never take the same version.
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`sprout-layer:${orgId}:${key.workspaceId ?? ''}:${key.persona ?? ''}:${key.domain ?? ''}`]);
-    const rows = await tx.query<{ version: number; text: string; state: LayerState }>(`select l.version, l.text, l.state from sprout_layers l where ${SAME} order by l.version desc`, [orgId, ...keyOf(key)]);
+    const rows = await tx.query<{ version: number; text: string; cards: OrgCards; state: LayerState }>(`select l.version, l.text, l.cards, l.state from sprout_layers l where ${SAME} order by l.version desc`, [orgId, ...keyOf(key)]);
     const live = rows.find((r) => r.state === 'live');
-    if ((live?.text ?? '') === text) return { version: live?.version ?? 0, same: true };
+    const words = text ?? live?.text ?? '';
+    const cards = o.cards ?? live?.cards ?? {};
+    if ((live?.text ?? '') === words && isDeepStrictEqual(live?.cards ?? {}, cards)) return { version: live?.version ?? 0, same: true };
     const version = (rows[0]?.version ?? 0) + 1;
     const id = `lyr_${randomId()}`;
-    await tx.query("insert into sprout_layers (id, org_id, workspace_id, persona, domain, version, text, author_id, state) values ($1, $2, $3, $4, $5, $6, $7, $8, 'past')", [id, orgId, key.workspaceId, key.persona, key.domain, version, text, authorId]);
-    await goLive(tx, orgId, key, id);
+    await tx.query("insert into sprout_layers (id, org_id, workspace_id, persona, domain, version, text, author_id, state, cards) values ($1, $2, $3, $4, $5, $6, $7, $8, 'past', $9)", [id, orgId, key.workspaceId, key.persona, key.domain, version, words, authorId, JSON.stringify(cards)]);
+    if (o.live !== false) await goLive(tx, orgId, key, id);
     return { version, same: false };
+  });
+}
+
+/** Puts a version kept beside the live one in use. */
+export async function useLayer(db: Db, orgId: string, key: LayerKey, version: number): Promise<void> {
+  await db.transaction(async (tx) => {
+    const row = await layerVersion(tx, orgId, key, version);
+    if (row) await goLive(tx, orgId, key, row.id);
   });
 }
 

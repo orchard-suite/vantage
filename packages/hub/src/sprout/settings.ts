@@ -5,7 +5,9 @@
  * person's own machine may host a conversation (ORC-0077), each person's
  * default model an admin set (ORC-0080), what the
  * model may spend, what one turn may spend (VAN-2034 point 7), and how long
- * conversations are kept. Everyone reads it; a Platform admin writes it. Each change is in the audit log with what it was
+ * conversations are kept. Everyone reads it; a System admin
+ * writes it, and a Platform admin alone moves how conversations are kept and
+ * the organization's limit (VAN-2034). Each change is in the audit log with what it was
  * before. What the last read of the marketplace found is shown above the
  * settings, and is the hub's to write, never a person's.
  */
@@ -28,6 +30,7 @@ import { webRoute } from './web.ts';
 import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../revise/limits.ts';
 import { RETENTION_KEY, retentionDays } from './retention.ts';
 import { PRIVATE, RecordsSchema, recordsFromText, recordsText, type Records } from './records.ts';
+import { AppRuleSchema, DAY, LimitWordsSchema, rolloutConfig, rolloutFromText, RolloutSchema, rolloutText, ToldSchema, WaveSchema, type RolloutConfig, type StoredRollout } from './rollout-settings.ts';
 import { DEFAULT_PERSONA, PERSONA_NAME, persona as personaRow } from './personas.ts';
 import { can, overrides } from '../roles.ts';
 import { hubPolicy, saveTurnCaps, turnCapsOf, TurnCapsSchema } from '../hub-settings.ts';
@@ -130,6 +133,13 @@ export const SproutSettingsSchema = z
       .max(5000)
       .default([])
       .describe("A person's default Sprout model, set by an admin (ORC-0080 point 6); without lock it stands until they pick their own"),
+    waves: z.array(WaveSchema).max(50).default([]).refine((w) => w.filter((x) => x.pilot).length < 2, 'one wave is the pilot').refine((w) => new Set(w.map((x) => x.name.toLowerCase())).size === w.length, 'each wave has a name of its own').describe('Who has Sprout, a wave at a time (VAN-5021 point 19)'),
+    everyone_else: z.union([z.enum(['now', 'never']), z.string().regex(DAY)]).default('now').describe('When the people in no wave start: now, never, or a day'),
+    rollout: RolloutSchema.default(RolloutSchema.parse({})).describe("A person's first day, and how what is new reaches everyone"),
+    apps: z.record(z.string().min(1).max(100), AppRuleSchema).default({}).describe("Who may use each of people's own apps Sprout reaches, and the most it may do there, by its template"),
+    models_off: z.array(z.string().trim().min(1).max(100)).max(50).default([]).describe('Models people may not pick'),
+    tell_admins: ToldSchema.default(ToldSchema.parse({})).describe('What the hub tells the admins of, in the Admin lane of the Inbox'),
+    at_limit: LimitWordsSchema.default(LimitWordsSchema.parse({})).describe('What happens when a person reaches a limit'),
     persona: z.string().regex(PERSONA_NAME, 'a persona by its name, such as default').default(DEFAULT_PERSONA).describe("The persona a conversation follows when its person picked none and keeps no default of their own (VAN-5046); each persona is at instructions/persona/<name>"),
   })
   .strict();
@@ -152,7 +162,7 @@ export interface MarketplaceSync {
 }
 
 /** The settings as stored: workspaces by id, so a rename keeps them. */
-interface Stored {
+interface Stored extends StoredRollout {
   readonly skills?: { readonly marketplace?: Marketplace; readonly workspaces?: readonly string[]; readonly chief?: string };
   readonly web?: WebSettings;
   readonly seat?: SeatSettings;
@@ -171,7 +181,7 @@ export interface PersonModel {
   readonly lock: boolean;
 }
 
-export interface SproutConfig {
+export interface SproutConfig extends RolloutConfig {
   readonly marketplace?: Marketplace;
   /** Workspace ids whose owners write skills. */
   readonly workspaces: ReadonlySet<string>;
@@ -199,7 +209,7 @@ export const chatsOn = (s: Pick<SproutConfig, 'hostTemplate' | 'ownMachines'>): 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
   const m = s.skills?.marketplace;
-  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, model: s.model ?? SPROUT_MODEL, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false, ...(s.hosts?.shared && s.hosts.template ? { hostTemplate: s.hosts.template } : {}), people: new Map((s.people ?? []).map((m) => [m.person, m])) };
+  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}), deskRead: s.desk_read ?? { on: false, usd_max: DESK_READ_USD }, persona: s.persona ?? DEFAULT_PERSONA, model: s.model ?? SPROUT_MODEL, ownMachines: s.hosts?.own_machines ?? false, sharedHost: s.hosts?.shared ?? false, ...(s.hosts?.shared && s.hosts.template ? { hostTemplate: s.hosts.template } : {}), people: new Map((s.people ?? []).map((m) => [m.person, m])), ...rolloutConfig(s) };
 }
 
 export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;
@@ -254,15 +264,16 @@ async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSetting
 
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
   const [s, teams, sync, limits, keep, stored, policy] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>, hubPolicy(ctx, p.orgId)]);
-  const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines, shared: s.sharedHost, ...(stored?.hosts?.template ? { template: stored.hosts.template } : {}) }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona, model: s.model, ...(s.people.size ? { people: [...s.people.values()] } : {}) };
+  // Who is in a wave, and who an app is for, are for those who read the room.
   const room = can(p, 'sprout', 'read');
+  const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, hosts: { own_machines: s.ownMachines, shared: s.sharedHost, ...(stored?.hosts?.template ? { template: stored.hosts.template } : {}) }, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona, model: s.model, ...(room && s.people.size ? { people: [...s.people.values()] } : {}), ...(room ? await rolloutText(ctx.db, p.orgId, s) : {}) };
   const text = `${header(room ? sync : undefined, room ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
 }
 
 export async function writeSproutSettings(ctx: AppContext, p: Principal, text: string): Promise<ChangeResult> {
-  if (!can(p, 'sprout', 'act')) throw forbidden("only a Platform admin changes Sprout's settings");
+  if (!can(p, 'sprout', 'act')) throw forbidden("only a System admin changes Sprout's settings (VAN-2034)");
   let raw: unknown;
   try {
     raw = parse(text) ?? {};
@@ -288,7 +299,8 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   if (!(await personaRow(ctx.db, p.orgId, parsed.data.persona))) throw badRequest(`persona: ${parsed.data.persona} is not a persona; write instructions/persona/${parsed.data.persona} first`);
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
   const records = parsed.data.records ? await recordsFromText(ctx.db, p.orgId, parsed.data.records) : before.records;
-  const next: Stored = { web: parsed.data.web, desk_read: parsed.data.desk_read, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) }, ...(parsed.data.hosts.own_machines || parsed.data.hosts.shared || before.hosts ? { hosts: parsed.data.hosts } : {}), ...(parsed.data.persona !== DEFAULT_PERSONA || before.persona ? { persona: parsed.data.persona } : {}), ...(parsed.data.model !== SPROUT_MODEL || before.model ? { model: parsed.data.model } : {}), ...(parsed.data.people.length || before.people ? { people: uniquePeople(parsed.data.people) } : {}) };
+  const next: Stored = { web: parsed.data.web, desk_read: parsed.data.desk_read, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), ...(records ? { records } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) }, ...(parsed.data.hosts.own_machines || parsed.data.hosts.shared || before.hosts ? { hosts: parsed.data.hosts } : {}), ...(parsed.data.persona !== DEFAULT_PERSONA || before.persona ? { persona: parsed.data.persona } : {}), ...(parsed.data.model !== SPROUT_MODEL || before.model ? { model: parsed.data.model } : {}), ...(parsed.data.people.length || before.people ? { people: uniquePeople(parsed.data.people) } : {}), ...(await rolloutFromText(ctx.db, p.orgId, parsed.data)) };
+  await platformOnly(ctx, p, parsed.data, before.records, records);
   // The database keeps an object's keys in its own order, so the two are compared as values.
   const same = isDeepStrictEqual(before, next);
   const moved = await writeSpendAndKeep(ctx, p, parsed.data);
@@ -302,6 +314,18 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   }
   const { version } = await sproutSettingsThing(ctx, p);
   return { address: SPROUT, status: 'saved', version, message: `saved ${SPROUT}; a conversation that starts from now on follows it${!same && next.skills?.marketplace ? ', and the marketplace is read now' : ''}` };
+}
+
+/** Refuses a move of what stays a Platform admin's (VAN-2034): how conversations are kept, and the organization's limit. */
+async function platformOnly(ctx: AppContext, p: Principal, s: SproutSettings, was: Records | undefined, next: Records | undefined): Promise<void> {
+  if (overrides(p)) return;
+  const [limits, keep] = await Promise.all([orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId)]);
+  const moved = [
+    ...(isDeepStrictEqual(was ?? PRIVATE, next ?? PRIVATE) ? [] : ['records']),
+    ...(s.keep_days === undefined || s.keep_days === keep ? [] : ['keep_days']),
+    ...(!s.limits || s.limits.org_monthly_usd === limits.orgMonthlyUsd ? [] : ['limits.org_monthly_usd']),
+  ];
+  if (moved.length) throw forbidden(`only a Platform admin changes ${moved.join(' and ')}`);
 }
 
 /** The people's models, each person once. */

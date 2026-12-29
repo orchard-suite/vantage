@@ -20,6 +20,10 @@
  * - `instructions/@me/cards`, `instructions/@me/cards/<card>`: the
  *   caller's Sprout cards (cards/text.ts, VAN-5096).
  *
+ * - `instructions/@org/cards`, `instructions/@org/cards/<card>`: the
+ *   organization's own cards (cards/org-save.ts), kept with the estate's
+ *   layer: a session reads them before its words.
+ *
  * A write takes the layer's text, with or without the header a read gives;
  * `restore: <n>` in the header goes back to version n in one act.
  */
@@ -31,6 +35,7 @@ import { audit } from '../audit.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
+import { ORG_CARDS_AT, orgCardsThing, saveEstate, writeOrgCards } from '../cards/org-save.ts';
 import { cardsThing, writeCards } from '../cards/text.ts';
 import { cardsTold } from '../cards/told.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -41,9 +46,10 @@ import { DOMAIN_NAME, domainWords, spaceDomains } from './domains.ts';
 import { domainLayer, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveDomains, liveLayers, livePersonaVersions, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
 import { followedPersona } from './persona-follow.ts';
 import { factsText } from './stack.ts';
+import { estateFor } from './watch/trials.ts';
 import { keepPersona, persona as personaRow, personas, PERSONA_NAME, type PersonaRow } from './personas.ts';
 import { sproutSettings } from './settings.ts';
-import { overrides } from '../roles.ts';
+import { can, overrides } from '../roles.ts';
 
 /** The address of the estate's layer; a workspace's is under it. */
 export const INSTRUCTIONS = 'instructions';
@@ -59,14 +65,15 @@ export const personaAddress = (name: string): string => `${INSTRUCTIONS}/${PERSO
 export const domainAddress = (name: string): string => `${INSTRUCTIONS}/${DOMAIN}/${name}`;
 
 /** What an address under `instructions` names. */
-type Target = { readonly kind: 'estate' } | { readonly kind: 'mine' } | { readonly kind: 'cards'; readonly card: string | undefined } | { readonly kind: 'persona'; readonly name: string } | { readonly kind: 'domain'; readonly name: string } | { readonly kind: 'workspace'; readonly slug: string };
+type Target = { readonly kind: 'estate' } | { readonly kind: 'mine' } | { readonly kind: 'cards'; readonly card: string | undefined } | { readonly kind: 'org-cards'; readonly card: string | undefined } | { readonly kind: 'persona'; readonly name: string } | { readonly kind: 'domain'; readonly name: string } | { readonly kind: 'workspace'; readonly slug: string };
 
-type LayerTarget = Exclude<Target, { kind: 'mine' | 'cards' }>;
+type LayerTarget = Exclude<Target, { kind: 'mine' | 'cards' | 'org-cards' }>;
 
 function targetOf(rest: string | undefined): Target {
   if (!rest) return { kind: 'estate' };
   if (rest === MINE) return { kind: 'mine' };
   if (rest === `${MINE}/cards` || rest.startsWith(`${MINE}/cards/`)) return { kind: 'cards', card: rest.slice(`${MINE}/cards/`.length) || undefined };
+  if (rest === '@org/cards' || rest.startsWith('@org/cards/')) return { kind: 'org-cards', card: rest.slice('@org/cards/'.length) || undefined };
   if (rest.startsWith(`${PERSONA}/`)) {
     const name = rest.slice(PERSONA.length + 1);
     if (!PERSONA_NAME.test(name)) throw badRequest(`${personaAddress(name)}: a persona's name is lowercase words joined by hyphens, such as engineer`);
@@ -92,7 +99,7 @@ async function teamsOf(ctx: AppContext, p: Principal): Promise<AccessibleWorkspa
  */
 export async function sessionLayers(ctx: AppContext, p: Principal, pick?: string | null): Promise<Layers> {
   const teams = await teamsOf(ctx, p);
-  const [{ estate, workspaces }, { persona, fell }, domains, prefs] = await Promise.all([liveLayers(ctx.db, p.orgId, teams.map((w) => w.id)), followedPersona(ctx, p, new Set(teams.map((w) => w.id)), pick ?? null), domainWords(ctx, p), readPrefs(ctx.db, p.userId)]);
+  const [{ told: estate }, workspaces, { persona, fell }, domains, prefs] = await Promise.all([estateFor(ctx.db, p.orgId, p.userId), liveLayers(ctx.db, p.orgId, teams.map((w) => w.id)), followedPersona(ctx, p, new Set(teams.map((w) => w.id)), pick ?? null), domainWords(ctx, p), readPrefs(ctx.db, p.userId)]);
   const cards = await cardsTold(ctx, p, prefs);
   return { estate, domains: domains.map(({ name, text }) => ({ name, text })), facts: factsText(prefs['person.facts']), ...(cards ? { cards } : {}), ...(persona ? { persona } : {}), ...(fell ? { fell } : {}), workspaces: workspaces.map(({ slug, name, text }) => ({ slug, name, text })) };
 }
@@ -170,6 +177,7 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
     'going back': 'write restore: <version> in this header, and nothing below it',
     ...(t.kind === 'estate'
       ? {
+          cards: `the organization's cards, read before these words: ${ORG_CARDS_AT}`,
           personas: all.map((r) => personaLine(r, slugs, lives.get(r.name), settings!.persona)),
           'a persona': `read and write ${personaAddress('<name>')}; writing a new name makes it`,
           'domain layers': [...domains].map(([name, d]) => `${name}: live version ${d.version}`),
@@ -211,7 +219,7 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
 
 export async function instructionsThing(ctx: AppContext, p: Principal, rest: string | undefined): Promise<{ address: string; version: string; text: string }> {
   const t = targetOf(rest);
-  return t.kind === 'mine' ? mineThing(ctx, p) : t.kind === 'cards' ? cardsThing(ctx, p, t.card) : layerThing(ctx, p, t);
+  return t.kind === 'mine' ? mineThing(ctx, p) : t.kind === 'cards' ? cardsThing(ctx, p, t.card) : t.kind === 'org-cards' ? orgCardsThing(ctx, p, t.card) : layerThing(ctx, p, t);
 }
 
 /** What a write gives: its body, the version its header asks to go back to, a persona's state its header sets, and the domains a space's header names (null clears them). */
@@ -283,9 +291,10 @@ async function writeSpaceDomains(ctx: AppContext, p: Principal, ws: AccessibleWo
 export async function writeInstructions(ctx: AppContext, p: Principal, rest: string | undefined, text: string): Promise<ChangeResult> {
   const t = targetOf(rest);
   if (t.kind === 'cards') return writeCards(ctx, p, t.card, text);
+  if (t.kind === 'org-cards') return writeOrgCards(ctx, p, t.card, text);
   if (t.kind === 'mine') throw badRequest(`${instructionsAddress(MINE)} is read only; your own layer is your sprout.instructions preference, which only you set, signed in, on your settings page`);
   const ws = t.kind === 'workspace' ? await layerOf(ctx, p, t.slug, 'author') : undefined;
-  if (ws ? !isWorkspaceOwner(p, ws) : !overrides(p)) throw forbidden(ws ? `only ${ws.slug}'s owner or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : t.kind === 'domain' ? "only an admin changes a domain's instructions" : "only an admin changes the estate's instructions");
+  if (ws ? !isWorkspaceOwner(p, ws) : !can(p, 'sprout', 'act')) throw forbidden(ws ? `only ${ws.slug}'s owner or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : t.kind === 'domain' ? "only an admin changes a domain's instructions" : "only an admin changes the estate's instructions");
   const address = addressFor(t, ws);
   const key = keyFor(t, ws);
   const w = layerBody(text);
@@ -293,10 +302,16 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
   if (w.domains !== undefined && !ws) throw badRequest(`${address}: only a space's layer names domains`);
   const state = t.kind === 'persona' ? await writePersonaState(ctx, p, t.name, w) : ws && w.domains !== undefined ? await writeSpaceDomains(ctx, p, ws, w.domains) : undefined;
   let next = w.body;
+  let old: LayerRow | undefined;
   if (restore !== undefined) {
-    const old = await layerVersion(ctx.db, p.orgId, key, restore);
+    old = await layerVersion(ctx.db, p.orgId, key, restore);
     if (!old) throw badRequest(`${address} has no version ${restore}; read ${address} for its versions`);
     next = old.text;
+  }
+  if (t.kind === 'estate') {
+    // Its cards are part of the version: words alone keep them, and going back takes the old version's.
+    const kept = await saveEstate(ctx, p, { text: next, ...(old ? { whole: old.cards } : {}) });
+    return { address, status: kept.same ? 'unchanged' : 'saved', version: String(kept.version), message: kept.same ? `${address} already says that; version ${kept.version} is live` : `saved ${address} as version ${kept.version}${restore !== undefined ? `, the text of version ${restore}` : ''}; it is live, and every Sprout conversation that opens from now on follows it` };
   }
   if (next.length > LAYER_MAX) throw badRequest(`a layer holds at most ${LAYER_MAX} characters; this one has ${next.length}`);
   const saved = await saveLayer(ctx.db, p.orgId, key, next, p.userId);
