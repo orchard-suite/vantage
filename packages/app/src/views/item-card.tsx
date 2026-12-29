@@ -24,6 +24,7 @@ import { useCardStart, useStart } from './start-ask.tsx';
 import { hasMore, ItemQuestion } from './item-question.tsx';
 import { Got } from './item-got.tsx';
 import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
+import { RunWaitsCards } from './item-run-waits.tsx';
 import { ProofSheet } from './item-proof.tsx';
 import { SendBackForm } from './item-send-back.tsx';
 import { SayForm } from './item-runs.tsx';
@@ -171,7 +172,8 @@ function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: 
   );
 }
 
-export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: Title }) {
+/** The card, on the item's page and in the chat that started its run (chat/timeline/run-panel.tsx), where no title is changed. */
+export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?: Title }) {
   const c = m.card;
   const w = useWrite();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -321,6 +323,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
         {asks.map((a) => (
           <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />
         ))}
+        <RunWaitsCards waits={m.waits} />
         {c.embed === 'proposal' && m.proposal ? <ProposalCards p={m.proposal} off={off} set={(id, on) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; })} /> : null}
         {c.rows.length ? <Way rows={c.rows} /> : null}
         {c.fixes ? (
@@ -362,7 +365,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
               {e.label}
             </button>
           ))}
-          <CardMenu m={m} press={press} starts={starts} open={open} title={title} />
+          <CardMenu m={m} press={press} starts={starts} open={open} {...(title ? { title } : {})} />
         </span>
       </div>
       {c.last ? <EpicLast rows={c.last} /> : null}

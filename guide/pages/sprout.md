@@ -77,7 +77,6 @@ Sprout writes down what you would get and shows it on a card.
 
 1. Change any line that is wrong.
 2. Press **Start**. Nothing is written before you do.
-3. Press **Follow it** on the card to see how it goes.
 
 If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself. This work spends what your organization lets agents spend, not your own limit for conversations.
 
@@ -90,6 +89,24 @@ To see what you can have made, start a new conversation. The things are under th
 ![The things you can have made, under an empty box](pictures/sprout-starters.webp)
 
 When nothing here can make what you asked for, Sprout does the part it can and says what it could not. An admin decides which agents you may use.
+
+### Follow it on the card {#follow-the-work}
+
+Once the work starts, the card shows how it goes. You do not have to ask or open anything.
+
+![The card of started work: how far it is, and the question it asks](pictures/sprout-run.webp)
+
+| On the card | What it is for |
+|---|---|
+| The line at the top | Whether the agent works, waits in line, waits for you, or is done |
+| **Done when** | How many lines are met. Press it to see each one |
+| A question | Pick an answer and send it. The agent goes on |
+| An email or a message with **Send** | Read it. It goes out only when you press **Send** |
+| The box at the bottom | Write to the agent. Your words are kept on the item as a note |
+
+The item's own page shows the same questions. Answer in either place, and the other one follows.
+
+Press the name of the work to open its page. You can also ask Sprout "How is that going?" It knows how your work stands.
 
 ### When it spent what you gave it
 

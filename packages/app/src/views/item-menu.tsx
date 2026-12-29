@@ -18,7 +18,7 @@ import { SnoozeChoices } from './snooze-menu.tsx';
 import type { Panel, Starts } from './item-card.tsx';
 import type { Title } from './item-title.tsx';
 
-export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemModel; readonly press: (to: string) => void; readonly starts: Starts; readonly open: (p: Panel) => void; readonly title: Title }) {
+export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemModel; readonly press: (to: string) => void; readonly starts: Starts; readonly open: (p: Panel) => void; readonly title?: Title }) {
   const w = useWrite();
   const [shown, setShown] = useState(false);
   const [snoozing, setSnoozing] = useState(false);
@@ -72,8 +72,8 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
               return o ? item(`${o.button} by hand`, () => press(to), `${o.label}: you take it and work it yourself`) : null;
             })}
             {m.epic ? c.ends.map((e) => item(e.label, () => press(e.to), undefined, 'on-phone')) : null}
-            {title.may ? item('Rename', () => title.edit(true), undefined, 'on-phone') : null}
-            {title.may && title.closed ? item('Remove', title.remove, undefined, 'on-phone') : null}
+            {title?.may ? item('Rename', () => title.edit(true), undefined, 'on-phone') : null}
+            {title?.may && title.closed ? item('Remove', title.remove, undefined, 'on-phone') : null}
             {m.feedback ? item('Something is wrong', () => open({ kind: 'feedback' }), 'Say what is wrong with the shipped work: one problem opens it again, and several each become new work') : null}
           </>
         )}

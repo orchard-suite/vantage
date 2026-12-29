@@ -3409,7 +3409,19 @@ export interface IndexTarget {
   gets no more than what is left, a run that spends it stops, and its
   person is asked whether it goes on with the same again. A miss is
   counted by the kind of thing it would have been, with none of the
-  person's words (`gaps.ts`), on Sprout's admin page. An empty message
+  person's words (`gaps.ts`), on Sprout's admin page. A started
+  card is the run's own panel (point 6): it draws the item's page model,
+  so its state, its Done when lines, and what waits on the person are the
+  item page's, live. What the run's conversation stopped on (a question,
+  an act held for Send, `run-waits.ts`) shows on the card and on the
+  item's page, to its person alone, and either answers it through the
+  run's conversation, as one act. Words typed there are a note on the
+  item, which the run hears. A question a panel shows is drawn on no
+  other card of that chat. Each message a person writes tells Sprout how
+  their runs stand (point 7, `runs-told.ts`): the ones this chat started
+  that are open, and each that started, ended, got in line, or began to
+  wait since their message before, at most eight, worked out as the
+  message goes. Sprout says nothing of a run by itself. An empty message
   box names what the person may have made. No words of the hub's own
   (item, template, sandbox) reach a person who does not look for them.
 - Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
