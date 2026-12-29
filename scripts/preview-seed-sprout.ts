@@ -106,7 +106,7 @@ export async function seedSprout(t: TestApp, owner: Owner, record: string): Prom
 export async function seedSproutUse(t: TestApp, people: readonly { readonly id: string }[], workspaces: readonly string[]): Promise<void> {
   const { db } = t.ctx;
   const orgId = DEFAULT_ORG;
-  const skills = [['estate', 'house-style'], ['estate', 'release-notes'], ['beacon', 'triage']] as const;
+  const skills = [['ops', 'house-style'], ['ops', 'release-notes'], ['space-beacon', 'triage']] as const;
   for (const [p, person] of people.entries()) {
     const owner = { orgId, userId: person.id };
     const c = await createConversation(db, owner, '', SHARED_HOST);

@@ -1,6 +1,5 @@
 /**
- * What the worker keeps up for Sprout, beside its jobs: reading the
- * estate's skill marketplace (skills/reads.ts), each person's morning
+ * What the worker keeps up for Sprout, beside its jobs: each person's morning
  * read of their Desk (desk-read-run.ts), the studies of how people write
  * (voice/study-run.ts), the explanations of cards no
  * agent is there to write and the summaries of items people opened
@@ -15,7 +14,6 @@
  * on every copy of the worker at once.
  */
 import type { AppContext } from '../context.ts';
-import { skillReads } from './skills/reads.ts';
 import { deskReads } from './desk-read-run.ts';
 import { reviewChecks } from '../review/check.ts';
 import { explains } from './explain-run.ts';
@@ -54,7 +52,6 @@ function every(ctx: AppContext, name: string, ms: number, run: () => Promise<voi
 
 export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
   const parts = [
-    skillReads(ctx),
     deskReads(ctx),
     explains(ctx),
     reviewChecks(ctx),
