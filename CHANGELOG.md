@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.5](https://github.com/orchard-suite/vantage/compare/v11.40.4...v11.40.5) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep room for a list's titles ([7f896e4](https://github.com/orchard-suite/vantage/commit/7f896e48bd26d1ca883e6fc8c0c353725d48098e))
+
 ## [11.40.4](https://github.com/orchard-suite/vantage/compare/v11.40.3...v11.40.4) (2026-12-29)
 
 ### Bug Fixes
