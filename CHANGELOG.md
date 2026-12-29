@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.1](https://github.com/orchard-suite/vantage/compare/v11.61.0...v11.61.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** quote a page the catalog refused ([dd527d4](https://github.com/orchard-suite/vantage/commit/dd527d40fa9eaca76eae9751057bebbabc7d346e))
+
 ## [11.61.0](https://github.com/orchard-suite/vantage/compare/v11.60.0...v11.61.0) (2026-12-29)
 
 ### Features
