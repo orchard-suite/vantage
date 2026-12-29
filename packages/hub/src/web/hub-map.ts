@@ -49,13 +49,13 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       n: n(c.total),
       small: kinds.length ? kinds.slice(0, 4).join(', ') : 'Nothing reads in yet',
       tone: c.failed.length ? 'bad' : c.waiting ? 'warn' : c.total ? 'ok' : 'idle',
-      status: worst ? `${plural(c.failed.length, 'failed', 'failed')}, the oldest ${ago(daysSince(worst.at, now))}` : c.waiting ? `${plural(c.waiting, 'waits', 'wait')} for approval` : c.total ? 'Each sent last time' : 'None set up',
+      status: worst ? `${n(c.failed.length)} failed, the oldest ${ago(daysSince(worst.at, now))}` : c.waiting ? `${plural(c.waiting, 'waits', 'wait')} for approval` : c.total ? 'Each sent last time' : 'None set up',
       ...(worst
         ? { issue: { link: plural(c.failed.length, 'connector'), rest: ` ${c.failed.length === 1 ? 'has' : 'have'} failed, the oldest ${ago(daysSince(worst.at, now))}`, detail: `${worst.name}, into ${worst.workspace}, stopped the last time it read.`, act: ROOMS.connectors, result: 'Each failed connector shows its error. Try it again or stop it' } }
         : c.waiting
           ? { issue: { link: plural(c.waiting, 'connector'), rest: ` ${c.waiting === 1 ? 'waits' : 'wait'} for approval`, detail: 'A connector sends nothing until an admin approves it.', act: ROOMS.connectors, result: 'Each connector waits in your Inbox as an approval', gated: true } }
           : {}),
-      lead: c.total ? `${n(c.total)} read in. ${c.failed.length ? `${plural(c.failed.length, 'failed')} the last time, so the work it mirrors stopped moving then.` : 'Each sent last time.'}` : 'Nothing reads into this hub yet.',
+      lead: c.total ? `${n(c.total)} read in. ${c.failed.length ? `${n(c.failed.length)} failed the last time, so the work it mirrors stopped moving then.` : 'Each sent last time.'}` : 'Nothing reads into this hub yet.',
       lines: c.failed.map((x) => ({ text: `${x.connector}: ${x.name}, into ${x.workspace}`, note: `Failed ${ago(daysSince(x.at, now))}${x.error ? `: ${x.error.slice(0, 120)}` : ''}`, tone: 'bad' as const })),
       rooms: [ROOMS.connectors],
     },
@@ -215,7 +215,7 @@ function goesOut(f: HubFacts): MapBox[] {
       n: n(p.total),
       small: p.total ? `${plural(p.total, 'publication')} send out` : 'Nothing publishes from this hub',
       tone: p.failed ? 'bad' : p.waiting ? 'warn' : p.total ? 'ok' : 'idle',
-      status: p.failed ? `${plural(p.failed, 'failed', 'failed')} last time` : p.waiting ? `${plural(p.waiting, 'waits', 'wait')} for approval` : p.total ? 'Each sent last time' : 'None set up',
+      status: p.failed ? `${n(p.failed)} failed last time` : p.waiting ? `${plural(p.waiting, 'waits', 'wait')} for approval` : p.total ? 'Each sent last time' : 'None set up',
       ...(p.failed ? { issue: { link: plural(p.failed, 'publication'), rest: ` failed the last time ${p.failed === 1 ? 'it' : 'they'} sent`, detail: 'What they send is out of date where people read it.', act: ROOMS.connectors, result: 'Each failed publication shows its error. Send it again or stop it' } } : {}),
       lead: p.total ? `${plural(p.total, 'publication')} send this hub's documents out.` : 'Nothing publishes from this hub.',
       lines: [],

@@ -91,6 +91,8 @@ The switch turns an app on or off for everyone. Press the name of an app to say 
 
 You can hold back an app here. You cannot give one: a person has an app in Sprout only when they have it already.
 
+This holds Sprout only. The mail and meetings on a person's own **Today** page, and the files they open, stay as they are. A chat that is busy when you turn an app off keeps it until the chat has been quiet for about two minutes.
+
 Sprout always uses the person's own account, so nobody can read somebody else's mail. Anything that reaches another person waits for them to press **Send**.
 
 A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first.

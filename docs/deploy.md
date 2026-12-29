@@ -818,6 +818,12 @@ gives each other agent at Admin, Sprout, Agents (ORC-2008). A person with no pla
 or without the template, is told Sprout is off for them and which admins
 to ask.
 
+What an admin holds Sprout back from in an app, and an older version of a
+hub's own tool that a person still has, are kept by the runtime, which reads
+both with the person's switches (`docs/host-contract.md`). Graft does so
+from version 22.32.0. An older one gives every tool in full, at its newest
+version.
+
 ## Jobs an agent runtime runs
 
 With `JOB_RUNNER` set, the hub fires the jobs an admin installs (VAN-3106)
