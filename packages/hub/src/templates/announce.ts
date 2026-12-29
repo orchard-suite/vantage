@@ -17,6 +17,7 @@ import { notifyPerson } from '../notify/notify.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { sproutHref } from '../web/sprout-paths.ts';
+import { keepShelf, ShelfToolSchema } from './shelf.ts';
 import { agentTemplates, bySwitch, FactsSchema, sameCopy, untested, waits, type AgentTemplate, type Copy } from './store.ts';
 
 /** The most templates one list names; an estate keeps a handful. */
@@ -26,6 +27,8 @@ export const AnnounceSchema = z.object({
   templates: z.array(TemplateSchema).max(MOST),
   /** Templates the runtime holds and runs none of, each with why. */
   aside: z.array(z.object({ name: z.string().trim().min(1).max(200), why: z.string() })).max(MOST).default([]),
+  /** Every tool on the runtime's shelf (ORC-1023); a runtime older than that tells none. */
+  shelf: z.array(ShelfToolSchema).max(MOST).optional(),
 });
 export type Announced = z.output<typeof AnnounceSchema>;
 
@@ -85,6 +88,7 @@ export async function takeTemplates(ctx: AppContext, orgId: string, list: Announ
     }
     const gone = [...had.values()].filter((t) => !runs.has(t.name) && !aside.has(t.name) && (t.offered || t.problem !== null)).map((t) => t.name);
     if (gone.length) await tx.query('update agent_templates set offered = false, problem = null where org_id = $1 and name = any($2::text[])', [orgId, gone]);
+    await keepShelf(tx, orgId, list.shelf);
     return [...out, ...gone];
   });
   if (moved.length) {
@@ -93,7 +97,7 @@ export async function takeTemplates(ctx: AppContext, orgId: string, list: Announ
   }
   const waiting = (await agentTemplates(ctx.db, orgId)).filter(waits);
   await tellAdmins(ctx, orgId, waiting);
-  log.info('agents.heard', { templates: list.templates.length, aside: list.aside.length, moved, waiting: waiting.map((t) => `${t.name}@${t.now!.version}`) });
+  log.info('agents.heard', { templates: list.templates.length, aside: list.aside.length, shelf: list.shelf?.length ?? null, moved, waiting: waiting.map((t) => `${t.name}@${t.now!.version}`) });
   return { templates: list.templates.length, moved: moved.length, waiting: waiting.length };
 }
 

@@ -39,6 +39,25 @@ Press **Change** beside a line. You can give one person a lower limit than the o
 
 Everyone has the tool from their next conversation. It always uses the person's own account, so nobody can read somebody else's mail.
 
+Under each switch you see the tools it gives, and what each one can never do. Read that before you turn it on.
+
+### Where tools come from {#shelf}
+
+**Every tool** lists each tool that any agent here can hold.
+
+![Every tool, with its product and its levels](pictures/sa-shelf.webp)
+
+- **Product** is the system the tool works in, such as your mail.
+- **Levels** say how much it may do. A level includes the levels before it. An agent with **draft** can also **read**, but it cannot **send**.
+
+Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime. Vantage never has them.
+
+To add a tool or change one, ask the people who run the runtime. The list here follows by itself.
+
+Sometimes a line says that the product decides what a tool may change. Then the runtime cannot tell reading from changing for this tool. What stops a change is the person's own rights in that system.
+
+A conversation keeps the tools it started with. A change counts from the next conversation.
+
 ---
 
 ## Decide who uses which agent

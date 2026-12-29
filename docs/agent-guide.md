@@ -8467,6 +8467,11 @@ Read them as text:
   opens the admin's own session as a conversation would, and answers
   the tools the runtime holds for them and whether they signed in, or
   why not. It ends the session at once and calls no product.
+- A template holds tools from the runtime's shelf (ORC-1023), each at a
+  level that holds every level before it. `GET /api/v1/templates` answers
+  an admin the shelf, each tool with its product and its levels in words,
+  and under each template the tools it `holds`. The hub keeps no tool's
+  address, scope, or credential: add or change a tool in the runtime.
 - `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
   may spend, in US dollars, over a rolling window of whole days or hours
   (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).
