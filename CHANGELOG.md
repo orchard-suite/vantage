@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.47.3](https://github.com/orchard-suite/vantage/compare/v11.47.2...v11.47.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** give mail counts room on your day ([ee809c6](https://github.com/orchard-suite/vantage/commit/ee809c6ff034ad7a28be5011caa17231dad6c3ae))
+
 ## [11.47.2](https://github.com/orchard-suite/vantage/compare/v11.47.1...v11.47.2) (2026-12-29)
 
 ### Bug Fixes
