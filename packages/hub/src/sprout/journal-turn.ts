@@ -40,7 +40,7 @@ async function asked(ctx: AppContext, t: SproutTurn): Promise<{ prompt: string; 
 }
 
 /** The answer's text the turn wrote, one string per part, in order. */
-async function answerParts(ctx: AppContext, conversationId: string, turn: string): Promise<string[]> {
+export async function answerParts(ctx: Pick<AppContext, 'db'>, conversationId: string, turn: string): Promise<string[]> {
   const rows = await ctx.db.query<{ block: number; text: string }>(
     `select (e.body->>'block')::int as block, string_agg(e.body->>'delta', '' order by e.seq) as text
        from sprout_events e

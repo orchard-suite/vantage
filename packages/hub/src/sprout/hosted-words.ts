@@ -3,14 +3,17 @@
  * point 3): the words as Sprout reads them, in the order a person's own
  * words go to their agent. What the conversation was opened from goes
  * once, before the first words, and what was said before goes ahead of
- * it to a session new to the conversation; how each card it left ended since
- * (GRF-2014); how the work agents do for them stands (runs-told.ts); the person's words, with what they quoted bound to its
- * comment and what a door handed in after them; then, for a resumed turn,
- * what the turn cut short had done. The page the person is on heads the
- * words on every host, and the day where they are on the shared host; a
- * person's own machine tells its agent the time itself. A host that cannot
- * put a question to its person has its agent told to ask in words. The files the person sent go beside the words, by their path at
- * the hub, and what the turn may take goes with them.
+ * it to a session new to the conversation; how each card it left ended
+ * since (GRF-2014); how the work agents do for them stands (runs-
+ * told.ts); in the daily chief's chat, their old open work on the same
+ * thing (old-items.ts); the person's words, with what they quoted bound
+ * to its comment and what a door handed in after them; then, for a
+ * resumed turn, what the turn cut short had done. The page the person
+ * is on heads the words on every host, and the day where they are on
+ * the shared host; a person's own machine tells its agent the time
+ * itself. A host that cannot put a question to its person has its agent
+ * told to ask in words. The files the person sent go beside the words,
+ * by their path at the hub, and what the turn may take goes with them.
  */
 import type { HostFile, TurnLimits } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
@@ -22,6 +25,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
 import { untoldOffers } from './offer-told.ts';
+import { oldItemsTold } from './old-items.ts';
 import { runsTold } from './runs-told.ts';
 import { runRoom } from './run-budget.ts';
 import { untoldSpace } from './space.ts';
@@ -89,7 +93,9 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   const said = from ? resumeText(read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : read(m);
   // A run that builds an item has its own work to tell of, and a job has no person who asks.
   const runs = at.job_run === null && at.works !== 'start' ? await runsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
-  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', said].filter((x) => x).join('\n\n');
+  // Old work of theirs on the same thing goes with a message to their daily chief alone.
+  const old = at.job_run === null && at.works !== 'start' ? await oldItemsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
+  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
