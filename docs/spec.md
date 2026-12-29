@@ -4001,9 +4001,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   friction (the snags of the last 30 days the worker keeps per item each
   day), or when its plan is likely done. A press on a tile opens a card
   that says what it holds and offers acts; nothing moves on a press.
+  With one place in view the epics stand in bands by when they open
+  (Start now, Next, Then, Last), from one start order the hub works out
+  (`tracking/start-order.ts`): an epic may start whole when a part of it
+  is free and all it needs is inside it, shipped, or moving (VAN-3164).
+  The same order names the epic in Start here over Work, groups New
+  plan's epics by what can start, sorts epics where Work is grouped by
+  them, and names the epic for free builders on Plans and Today
+  (`web/free-builders.ts`). An epic that needs others says which before a
+  start or a plan, and brings them in one press (`tracking/start-first.ts`).
   Pointing at a tile draws the whole line of what its work waits on and
   what it frees, item by item, and fades every other tile; a tile says how
-  many others it holds up, and the bar at its foot shows the share being
+  much work in other epics waits behind it, and the bar at its foot shows the share being
   built and the share in a plan that nobody builds yet, each item once. An
   epic may span programs (VAN-3211): each program draws a tile for its own
   part of it, and only work in no epic anywhere reads as in no epic.
@@ -6025,8 +6034,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   an item with open parts never next, and an item held, blocked, or
   asked skipped with why; for a program, the next
   item of each running stream, and the program read adds the next goal
-  to hand out: the first stream that runs nothing yet and has a next
-  item. The board, the queue, the program read (`#next`), the Desk's
+  to hand out: the first stream that runs nothing yet and may start whole,
+  with the item it begins at. The board, the queue, the program read (`#next`), the Desk's
   free to start, and the check that carries started work all call it.
   A workspace that mirrors a tracker
   is left alone: its tracker holds its items. While a run's claim holds, another agent run's

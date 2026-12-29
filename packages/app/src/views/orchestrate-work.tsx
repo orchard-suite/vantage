@@ -14,6 +14,7 @@ import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_B
 import { Drop, Line, Tick, useOz } from './orchestrate-kit.tsx';
 import { Filters, Views } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
+import { StartHere } from './orchestrate-start.tsx';
 import { picks, usePicks, useViewChange, viewChange } from './orchestrate-visit.ts';
 
 /** Rows drawn before the reader asks for the rest. */
@@ -154,6 +155,7 @@ export function WorkTab() {
         <Views />
       </aside>
       <div className="oz-work wkb">
+        <StartHere />
         <div className="fbar">
           <span className="mb" ref={menu}>
             <Drop label="Views" className="btn s" open={viewing} onOpen={(o) => (setViewing(o), o || viewChange.open(undefined))}>
@@ -216,7 +218,7 @@ export function WorkTab() {
               </tr>
             </thead>
             <tbody>
-              {grouped(shown, by, n).map((g) => (
+              {grouped(shown, by, n, p.work?.starts).map((g) => (
                 <Fragment key={g.id}>
                   {g.name ? (
                     <tr className="gr">

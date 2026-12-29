@@ -14,6 +14,8 @@ The line under the date counts what matters right now.
 
 Press a count to open the list behind it. A count that is zero is left out.
 
+When no agent is working, a line says **Nothing is building**. It names what to start first, with a button beside it.
+
 ## See what comes next
 
 The top of **Your day** says what is on your calendar now, what comes next, and which meeting just ended.

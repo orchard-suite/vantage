@@ -21,6 +21,7 @@ The card counts the work: how much needs you, how much is being built, how much 
 | **See them as a list** | Opens the same items in [the work list](view:work-list) |
 | **Make a plan from** them | Makes a new plan with the items that are in no plan |
 | **Add** them **to a plan** | Puts those items in a plan you have |
+| **Put this first** | Makes the other epics [wait for this one](#put-an-epic-first) |
 | **Open its page** | Opens the epic |
 
 ## See what holds up what
@@ -35,6 +36,29 @@ Point at a tile. On a phone, press it.
 A tile with many blue lines is a good one to finish first.
 
 ---
+
+## See the order of one program {#order}
+
+Press the name of a program. Its epics are now in columns, in the order they can start.
+
+![One program, with its epics from Start now to Last](pictures/map-order.webp)
+
+- The blue epic can start whole today.
+- Each column opens when the one before it has shipped.
+- The small line in a tile says how many parts it has, and how much work waits behind it.
+
+Press **All programs** at the top to go back.
+
+## Put an epic first {#put-an-epic-first}
+
+1. Press its tile.
+2. Press **Put this first**. The line under it says what would wait.
+
+   ![The card of an epic, with Put this first marked](pictures/map-first.webp)
+
+3. If you change your mind, press **Undo**.
+
+The other epics of the program that nobody has started now wait for this one. What this epic needs itself does not wait.
 
 ## Color the map
 
@@ -58,11 +82,11 @@ The bar at the bottom of a tile is all its open work. Green is the part that som
 
 | To see | Do this |
 |---|---|
-| One program | Press its name. It takes the whole map |
+| [One program](#order) | Press its name. It takes the whole map |
 | Only some work | Press **Filter** and choose, as in [the work list](view:work-list#filters) |
 | Other people's work | Change **Mine** to **Ours** or **Everything** |
 
-To go back, press the browser's Back button.
+To go back, press **All programs** or the browser's Back button.
 
 ## Plan from the map
 

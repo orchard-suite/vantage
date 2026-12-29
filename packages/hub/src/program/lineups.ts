@@ -23,7 +23,7 @@ export async function workLineups(tx: Db, kinds: readonly { readonly kind_id: st
     await tx.query('delete from program_lineups where kind_id = $1', [kind]);
     if (!(await tx.query("select 1 as x from item_kinds where id = $1 and root = 'roadmap-item'", [kind])).length) continue;
     const streams = await streamsPlaced(tx, org, [kind]);
-    const named = [...new Set(streams.flatMap(({ stream: s }) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key), ...(s.next ? [s.next.key] : [])]))];
+    const named = [...new Set(streams.flatMap(({ stream: s }) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key), ...(s.next ? [s.next.key] : []), ...(s.start ? [s.start.first.key, ...s.start.needs] : [])]))];
     const at = named.length ? await tx.query<{ key: string; workspace_id: string; scope: string | null }>('select key, workspace_id, scope from items where org_id = $1 and key = any($2::text[])', [org, named]) : [];
     const data: LineupData = { streams, keys: Object.fromEntries(at.map((r) => [r.key, [r.workspace_id, r.scope] as const])) };
     await tx.query('insert into program_lineups (kind_id, org_id, data) values ($1, $2, $3::jsonb)', [kind, org, JSON.stringify(data)]);
@@ -54,4 +54,10 @@ export async function keptLineups(db: Db, set: ScopeSet, kinds: ReadonlyMap<stri
       return [label, { streams: [...placed, ...loose].map((s) => s.stream), seen }];
     }),
   );
+}
+
+/** Every kept initiative of an organization, first to last in the lineup. */
+export async function keptStreams(db: Db, orgId: string): Promise<StreamNext[]> {
+  const rows = await db.query<{ data: LineupData }>('select data from program_lineups where org_id = $1 order by kind_id', [orgId]);
+  return rows.flatMap((r) => r.data.streams.filter((s) => s.place)).sort((a, b) => comparePlace(a.place!, b.place!)).map((s) => s.stream);
 }

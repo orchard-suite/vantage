@@ -51,6 +51,7 @@ import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedInsights } from './preview-seed-insights.ts';
+import { seedOrder } from './preview-seed-order.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
@@ -132,6 +133,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // The scope tree: Acme, its technology department, the Platform team, and the programs it builds.
   const beacon = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Beacon' })) as { slug: string; id: string };
   const comet = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Comet' })) as { slug: string; id: string };
+  const ember = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Ember' })) as { slug: string; id: string };
   const platform = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Platform' })) as { slug: string };
   const payments = (await call(t, sam.headers, 'POST', '/workspaces', { name: 'Payments' })) as { slug: string };
   // The organization's own space and a department's team space: each heads its scope in the Spaces panel.
@@ -147,10 +149,11 @@ async function seed(t: TestApp): Promise<Stage> {
       { id: 'payments', name: 'Payments', kind: 'team', parent: 'technology', steward: sam.email },
       { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform', steward: ada.email },
       { id: 'comet', name: 'Comet', kind: 'program', parent: 'platform', steward: ada.email },
+      { id: 'ember', name: 'Ember', kind: 'program', parent: 'platform', steward: ada.email },
     ],
-    workspaces: { [acme.slug]: 'acme', [technology.slug]: 'technology', [beacon.slug]: 'beacon', [comet.slug]: 'comet', [platform.slug]: 'platform', [payments.slug]: 'payments' },
+    workspaces: { [acme.slug]: 'acme', [technology.slug]: 'technology', [beacon.slug]: 'beacon', [comet.slug]: 'comet', [ember.slug]: 'ember', [platform.slug]: 'platform', [payments.slug]: 'payments' },
   });
-  for (const [ws, program] of [[beacon, 'beacon'], [comet, 'comet']] as const) await setWorkspaceProgram(t.ctx.db, DEFAULT_ORG, ws.id, program);
+  for (const [ws, program] of [[beacon, 'beacon'], [comet, 'comet'], [ember, 'ember']] as const) await setWorkspaceProgram(t.ctx.db, DEFAULT_ORG, ws.id, program);
   for (const ws of [beacon.slug, comet.slug, platform.slug]) for (const who of [sam, bob, cy, dee]) await call(t, ada.headers, 'POST', `/workspaces/${ws}/grants`, { role: 'author', subjectKind: 'user', subjectId: who.id });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/grants`, { role: 'author', subjectKind: 'user', subjectId: ada.id });
 
@@ -399,6 +402,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
   await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
+  await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   beats.push(...EPIC_RUNS.map((r) => vantage(r)));
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(key)) % 21)) where class in ('in-progress', 'not-started')");
@@ -408,7 +412,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await t.ctx.db.query("update item_rows set created_at = now() - make_interval(mins => 5 + (abs(hashtext(key || 'busy')) % 400)) where class = 'not-started' and abs(hashtext(key || 'busy')) % 3 = 0");
   await t.ctx.db.query('update item_rows set state_since = greatest(state_since, created_at)');
   // Filed by several people, one of them often, so the day sentences and Filed by read as a real team's do.
-  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(key || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
+  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(key || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where key not like 'EMB-%' and asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
   await t.ctx.db.query("update item_rows set updated_at = greatest(created_at, state_since, now() - make_interval(days => (abs(hashtext(key || 'touched')) % 6)))");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');

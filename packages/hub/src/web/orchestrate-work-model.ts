@@ -7,6 +7,7 @@
 import type { OpenGroup } from '@vantage/layout/groups';
 import type { Lane } from '../desk/words.ts';
 import type { Readiness } from '../tracking/facts.ts';
+import type { EpicStart } from '../tracking/start-order.ts';
 import type { BulkBar } from './work-bulk.ts';
 
 /** Where the reader's own open work lives: Orchestrate's Work tab. */
@@ -102,6 +103,10 @@ export interface WorkEpic {
   /** Whole days since something in it last shipped; none when nothing did. */
   readonly age?: number;
   readonly snags?: number;
+  /** The reader may not start builders in its space, and may ask: whose yes its start waits for. */
+  readonly yes?: string;
+  /** The reader only reads its space. */
+  readonly reads?: true;
 }
 
 /** What some open work adds up to: all a tile of the map, and its card, count. */
@@ -131,6 +136,10 @@ export interface OrchestrateWork {
   /** Over a great deal of open work the page sends only its first rows (orchestrate-rest.ts): what they were narrowed by, how many rows that leaves in all, the map's tiles as counts, and the mark of the work they were read from. */
   readonly rest?: { readonly stamp: string; readonly view?: string; readonly query: string; readonly program?: string; readonly n: number; readonly aside: number; readonly tiles: readonly WorkTile[] };
   readonly epics: readonly WorkEpic[];
+  /** Where each epic stands in the order they start in, first to start first (tracking/start-order.ts); a need with no part named is work the reader may not see. Absent where no epic is in view, and for a reader of their own work alone. */
+  readonly starts?: readonly EpicStart[];
+  /** Work a builder takes in each place, by its id, and how much of it names nothing it waits on. */
+  readonly said?: Readonly<Record<string, { readonly parts: number; readonly alone: number }>>;
   /** The epic of each thing waited on that is no row and no epic here: a part with open parts of its own, or one the filter hides. */
   readonly under?: Readonly<Record<string, string>>;
   /** What the picked rows of one kind may take: its states and its labels, by its address. */

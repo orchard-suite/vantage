@@ -1,6 +1,7 @@
 /**
  * The map of Orchestrate (VAN-3180), pure: the open work in view as tiles,
- * an epic each in its program's box, or one item each inside an epic; what
+ * an epic each in its program's box, one place's epics in the order they
+ * start in, or one item each inside an epic; what
  * color a tile takes by the thing the reader colors by; and what its card
  * counts. A tile's count is the rows its card and its list show.
  */
@@ -10,6 +11,8 @@ import type { Lens, WorkRow, WorkSum } from '../../../hub/src/web/orchestrate-wo
 import { onMap, plus, sumUp, tilesIn } from '../../../hub/src/web/orchestrate-rest.ts';
 import { count, dayText, resting, stateWord, type InView, type Names } from './orchestrate-model.ts';
 import { looseId } from './orchestrate-picks.ts';
+import { bandsOf, epicsIn, namedStarts, type EpicAt } from './orchestrate-starts.ts';
+import { behindOf } from './waits.ts';
 
 export type Tone = 'build' | 'rest' | 'calm' | 'watch' | 'bad' | 'none';
 
@@ -29,6 +32,10 @@ export interface Tile {
   readonly item?: WorkRow;
   /** Its epic's own page. */
   readonly href?: string;
+  /** What waits behind it, under its small line. */
+  readonly behind?: string;
+  /** Start here names it (orchestrate-start.tsx). */
+  readonly first?: boolean;
 }
 export interface Box {
   readonly x: number;
@@ -71,12 +78,13 @@ function face(lens: Lens, sum: WorkSum, n: Names, p: OrchestratePage, today: str
 /** The map's work by epic and place: counted from the rows, or as the page counted it where it holds only the first of them. */
 export const sumsOf = (p: OrchestratePage, v: InView): readonly { readonly epic?: string; readonly lane?: string; readonly sum: WorkSum; readonly rows?: readonly WorkRow[] }[] => (p.work?.rest ? (v.settled ? p.work.rest.tiles : []) : tilesIn(v.rows));
 
-/** The programs' boxes, each with its epics. */
-export function programsOf(p: OrchestratePage, v: InView, n: Names, W: number, H: number, today: string): readonly Region[] {
-  interface Held {
-    readonly sum: WorkSum;
-    readonly rows: readonly WorkRow[];
-  }
+interface Held {
+  readonly sum: WorkSum;
+  readonly rows: readonly WorkRow[];
+}
+
+/** The open work in view by place, then by epic: '' for a place's work in none. */
+function heldIn(p: OrchestratePage, v: InView): ReadonlyMap<string, ReadonlyMap<string, Held>> {
   const lanes = new Map<string, Map<string, Held>>();
   // An epic is one tile, in its own program's box, whatever programs its work is in; a map of one program holds that program's work alone.
   const home = new Map((p.work?.epics ?? []).map((e) => [e.key, e]));
@@ -88,16 +96,126 @@ export function programsOf(p: OrchestratePage, v: InView, n: Names, W: number, H
     const held = at.get(k);
     at.set(k, held ? { sum: plus(held.sum, sum), rows: [...held.rows, ...rows] } : { sum, rows });
   }
-  const boxes = [...lanes].map(([id, epics]) => ({ id, epics, open: [...epics.values()].reduce((t, h) => t + h.sum.open, 0) })).sort((a, b) => byName(a.id, b.id));
+  return lanes;
+}
+
+/** What waits behind an epic, where any does. */
+const behindIt = (e: EpicAt | undefined): { behind?: string } => (e?.behind ? { behind: `${e.behind} ${e.behind === 1 ? 'waits' : 'wait'} behind it` } : {});
+
+/** The programs' boxes, each with its epics. */
+export function programsOf(p: OrchestratePage, v: InView, n: Names, W: number, H: number, today: string): readonly Region[] {
+  const home = new Map((p.work?.epics ?? []).map((e) => [e.key, e]));
+  const order = new Map(epicsIn(p, undefined).map((e) => [e.epic, e]));
+  const named = new Set(namedStarts(p, p.program).map((e) => e.epic));
+  const boxes = [...heldIn(p, v)].map(([id, epics]) => ({ id, epics, open: [...epics.values()].reduce((t, h) => t + h.sum.open, 0) })).sort((a, b) => byName(a.id, b.id));
   return squarify(boxes, (b) => b.open + 4, W, H).map(({ item: b, ...at }) => {
     const box = scaled(at, W, H);
     const inner = { x: box.x + 7, y: box.y + 29, w: Math.max(0, box.w - 14), h: Math.max(0, box.h - 36) };
     const tiles = [...b.epics].map(([k, h]): Tile => {
       const f = face(p.lens, h.sum, n, p, today, k ? { epic: k } : {});
-      return { key: k || looseId(b.id), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane: b.id, value: h.sum.open, tone: f.tone, sub: `${h.sum.open} open${f.says ? `, ${f.says}` : ''}`, ...(k ? { href: home.get(k)!.href } : {}) };
+      return { key: k || looseId(b.id), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane: b.id, value: h.sum.open, tone: f.tone, sub: `${h.sum.open} open${f.says ? `, ${f.says}` : ''}`, ...(k ? { href: home.get(k)!.href } : {}), ...behindIt(order.get(k)), ...(named.has(k) ? { first: true } : {}) };
     });
     return { id: b.id, name: n.lane.get(b.id) ?? b.id, open: b.open, box, tiles: laid(tiles, inner) };
   });
+}
+
+/** One band of the map: what opens together, under its head. */
+export interface Band {
+  readonly name: string;
+  readonly says: string;
+  readonly box: Box;
+}
+export interface Bands {
+  readonly heads: readonly Band[];
+  readonly tiles: readonly { readonly tile: Tile; readonly box: Box }[];
+  /** How tall they are drawn. */
+  readonly h: number;
+}
+
+/** The space over a band for its name, and between two. */
+const HEAD = 30;
+const GAP = 12;
+/** The height one part takes on a tile: as tall as fits, between these. */
+const [PART_MOST, PART_LEAST, PART_PHONE] = [38, 20, 23];
+const TILE_LEAST = 34;
+/** The narrowest a column of tiles is drawn beside others. */
+const COLUMN = 230;
+
+/** One place's epics in the order they start in, left to right, or top to bottom on a phone. A tile keeps its size: the work it holds. */
+export function bandsIn(p: OrchestratePage, v: InView, n: Names, lane: string, W: number, H: number, today: string, phone: boolean): Bands {
+  const held = new Map(heldIn(p, v).get(lane) ?? []);
+  const named = new Set(namedStarts(p, lane).map((e) => e.epic));
+  const home = new Map((p.work?.epics ?? []).map((e) => [e.key, e]));
+  const tileOf = (k: string, h: Held, at?: EpicAt): Tile => {
+    const f = face(p.lens, h.sum, n, p, today, k ? { epic: k } : {});
+    const first = named.has(k);
+    const more = p.lens !== 'state' || f.says ? f.says : first || !at ? '' : at.free ? `${at.free} free now` : at.behind ? `${at.behind} behind it` : at.step === 1 && at.left ? 'none free yet' : '';
+    const back = p.lens !== 'state' || f.says || first ? behindIt(at) : {};
+    return { key: k || looseId(lane), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane, value: h.sum.open, tone: f.tone, sub: [count(h.sum.open, 'part'), more].filter(Boolean).join(', '), ...(k ? { href: home.get(k)!.href } : {}), ...back, ...(first ? { first: true } : {}) };
+  };
+  const bands = bandsOf(epicsIn(p, lane).filter((e) => held.has(e.epic))).map((b) => ({
+    ...b,
+    tiles: b.epics.map((e) => {
+      const h = held.get(e.epic)!;
+      held.delete(e.epic);
+      return tileOf(e.epic, h, e);
+    }),
+  }));
+  // Work the order does not hold, such as work in no epic, stands with what may start, or last when all of it waits.
+  for (const [k, h] of [...held].sort((a, b) => byName(a[0], b[0]))) {
+    if (!bands.length) bands.push({ name: 'Open now', says: '', epics: [], tiles: [] });
+    (h.sum.waiting === h.sum.open ? bands.at(-1)! : bands[0]!).tiles.push(tileOf(k, h));
+  }
+  if (!W || !bands.length) return { heads: [], tiles: [], h: H };
+  const tall = (t: Tile, u: number): number => Math.max(TILE_LEAST, t.value * u);
+  /** The tiles of one band over so many columns, each on the shortest, in their order. */
+  const stack = (tiles: readonly Tile[], columns: number, u: number): { readonly at: readonly { readonly tile: Tile; readonly column: number; readonly y: number }[]; readonly h: number } => {
+    const ends = Array.from({ length: columns }, () => 0);
+    const at = tiles.map((tile) => {
+      const column = ends.indexOf(Math.min(...ends));
+      const y = ends[column]!;
+      ends[column] = y + tall(tile, u);
+      return { tile, column, y };
+    });
+    return { at, h: Math.max(0, ...ends) };
+  };
+  if (phone) {
+    let y = 0;
+    const heads: Band[] = [];
+    const tiles: { tile: Tile; box: Box }[] = [];
+    for (const b of bands) {
+      const s = stack(b.tiles, 1, PART_PHONE);
+      heads.push({ name: b.name, says: b.says, box: { x: 0, y, w: W, h: HEAD } });
+      for (const t of s.at) tiles.push({ tile: t.tile, box: { x: 0, y: y + HEAD + t.y, w: W, h: tall(t.tile, PART_PHONE) } });
+      y += HEAD + s.h + GAP;
+    }
+    return { heads, tiles, h: y };
+  }
+  const columns = bands.map(() => 1);
+  const total = (): number => columns.reduce((a, b) => a + b, 0);
+  const room = H - HEAD;
+  const heights = (u: number): readonly number[] => bands.map((b, i) => stack(b.tiles, columns[i]!, u).h);
+  let u = PART_MOST;
+  for (;;) {
+    u = PART_MOST;
+    while (u > PART_LEAST && Math.max(...heights(u)) > room) u--;
+    const now = heights(u);
+    const most = Math.max(...now);
+    const i = now.indexOf(most);
+    if (most <= room || (total() + 1) * COLUMN > W || columns[i]! >= bands[i]!.tiles.length) break;
+    columns[i]!++;
+  }
+  const each = (W - GAP * (bands.length - 1)) / total();
+  let x = 0;
+  const heads: Band[] = [];
+  const tiles: { tile: Tile; box: Box }[] = [];
+  bands.forEach((b, i) => {
+    const w = each * columns[i]!;
+    heads.push({ name: b.name, says: b.says, box: { x, y: 0, w, h: HEAD } });
+    for (const t of stack(b.tiles, columns[i]!, u).at) tiles.push({ tile: t.tile, box: { x: x + t.column * each, y: HEAD + t.y, w: each, h: tall(t.tile, u) } });
+    x += w + GAP;
+  });
+  return { heads, tiles, h: Math.max(H, HEAD + Math.max(...heights(u))) };
 }
 
 const SIZE: Readonly<Record<string, number>> = { s: 1, m: 1.7, l: 3, xl: 4 };
@@ -105,11 +223,13 @@ const SIZE: Readonly<Record<string, number>> = { s: 1, m: 1.7, l: 3, xl: 4 };
 /** The rows inside an epic, or a place's work in no epic, one tile each. */
 export function itemsOf(p: OrchestratePage, v: InView, n: Names, W: number, H: number, today: string): readonly { readonly tile: Tile; readonly box: Box }[] {
   const rows = onMap(v.rows).filter((r) => (p.in!.startsWith('loose:') ? looseId(r.lane ?? '') === p.in && !(r.epic && n.epic.has(r.epic)) : r.epic === p.in));
+  const behind = behindOf(p.work);
   const tiles = rows.map((r): Tile => {
     const sum = sumUp([r]);
+    const back = behind(r.key);
     const f = face(p.lens, sum, n, p, today, { item: r });
     const plan = r.plan && n.plan[r.plan]?.title;
-    return { key: r.key, title: r.title, sum, rows: [r], ...(r.lane ? { lane: r.lane } : {}), value: SIZE[r.size?.toLowerCase() ?? ''] ?? 1, item: r, tone: f.tone, sub: [r.key, ...(f.says ? [f.says] : []), ...(plan && p.lens === 'state' ? [`in ${plan}`] : [])].join(' · ') };
+    return { key: r.key, title: r.title, sum, rows: [r], ...(r.lane ? { lane: r.lane } : {}), value: SIZE[r.size?.toLowerCase() ?? ''] ?? 1, item: r, tone: f.tone, sub: [r.key, ...(f.says ? [f.says] : []), ...(plan && p.lens === 'state' ? [`in ${plan}`] : [])].join(' · '), ...(back ? { behind: `${back} ${back === 1 ? 'waits' : 'wait'} behind it` } : {}) };
   });
   return laid(tiles, { x: 0, y: 0, w: W, h: H });
 }

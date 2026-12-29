@@ -127,6 +127,19 @@ The order only decides which ready item starts first when there are more items t
 
 **Ask my chief of staff** opens a chat about the plan. Say what to change in your own words, such as "Move everything about printing to the next sprint".
 
+## Plan a whole epic {#from-an-epic}
+
+1. Press **New plan**, then **An epic**.
+2. Pick the program. The epics that can start now are at the top.
+3. Press **Plan it** beside one.
+
+If you press an epic that needs others first, it says how much it needs from each.
+
+![An epic that needs parts of two other epics first](pictures/plan-epic.webp)
+
+- **Plan all** puts that work in the plan too, in the right order.
+- **Only its** takes only the epic's own parts. The ones that need something else wait until somebody starts that.
+
 ## Stop a plan
 
 1. Press **Stop**. It says how many agents will stop.

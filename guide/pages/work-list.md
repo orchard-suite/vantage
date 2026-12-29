@@ -7,6 +7,14 @@
 
 Each row is one open item. Press its title to open it. The line under a title says who started it, and who has to act next.
 
+## Start the next epic {#start-here}
+
+**Start here** names the epic to do next, and says why.
+
+![Start here, above the list, with the button that starts the whole epic](pictures/work-start.webp)
+
+Press **Start epic** to give out all of its parts. A part that has to wait starts by itself later. The arrow folds this box to one line.
+
 ## Choose a view {#views}
 
 A view is a list with its filters already set. Press one on the left.
@@ -77,6 +85,16 @@ Vantage changes the items it can and tells you which it could not, and why. For 
 
 Beside it, **All programs** narrows the page to one program. Both choices also apply to **Plans** and **Map**.
 
+## How Vantage picks the next epic {#next-epic}
+
+An epic is named only when it can start today. All it needs is inside it, already shipped, or being built. Of those, the one that the most other work waits for comes first.
+
+If several can start, you see up to three. Press **Start both** or **Start all** to begin them together, or **Pick** to choose.
+
+To choose the order yourself, [put an epic first](view:map#put-an-epic-first) on the map.
+
+If you see **Check order**, more than half of the parts do not say what they wait for, so the order may be wrong. Press it, and your [chief of staff](view:chief-of-staff) reads the work and adds the links that are missing.
+
 ## Choose the columns
 
 1. Press **Columns** and tick what you want to see.
@@ -99,7 +117,7 @@ Beside it, **All programs** narrows the page to one program. Both choices also a
 | **Lineup** | Its place in the [order of the roadmap](view:roadmap) |
 | **Changed**, **Filed** | When it last changed, and when it was made |
 
-**Group** gathers the rows under headings by program, epic, state, plan, when it is planned, or type.
+**Group** gathers the rows under headings by program, epic, state, plan, when it is planned, or type. Grouped by epic, the epics stand in the order they can start.
 
 ## Save a view
 

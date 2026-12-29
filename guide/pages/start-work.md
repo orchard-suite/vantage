@@ -14,12 +14,20 @@ After you press Start:
 3. When the work is done, Vantage ticks every line it can prove and closes the item.
 4. Anything that waited for it starts next.
 
+## Start an epic {#start-an-epic}
+
+Open the epic and press **Start**. If it needs work from other epics first, you see how much.
+
+![An epic that needs six parts of two other epics before it can finish](pictures/start-epic.webp)
+
+- **Start all** also starts the parts it needs, in the right order. This is usually what you want.
+- **Only its** starts only the parts of this epic. Some of them then wait until somebody starts the rest.
+
 ## Start many items
 
 | To start | Do this |
 |---|---|
 | A plan | Open it and press **Start** |
-| An epic | Open it and press **Start**. Every free item in it starts |
 | A few items | Tick them in [the work list](view:work-list) and press **Start now** |
 
 You do not have to work out which goes first. An item that waits for another starts when the other is done.
@@ -31,7 +39,9 @@ You do not have to work out which goes first. An item that waits for another sta
 
 ![Every agent that is working, by plan](pictures/now-page.webp)
 
-Each row is one agent, with its item and how long it has worked. **Walk-ins** are items that were started outside a plan.
+The box at the top names what to start next: a plan that is ready, or an epic that is in no plan.
+
+Each row under it is one agent, with its item and how long it has worked. **Walk-ins** are items that were started outside a plan.
 
 Further down is **Needs you**. These have stopped, and no agent is on them.
 
