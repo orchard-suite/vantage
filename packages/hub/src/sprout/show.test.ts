@@ -2,11 +2,14 @@ import { expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { SHOW_LIMITS, SHOW_TOOLS } from './contract.ts';
+import { GAP_TOOL } from './offer-tools.ts';
 import { SECRET_TOOL, sproutServer, SPROUT_SERVER } from './tool-asks.ts';
+
+const WORK = { makers: [], offer: async () => '', gap: async () => '' };
 
 async function connect(admin: boolean): Promise<Client> {
   const [client, server] = InMemoryTransport.createLinkedPair();
-  await sproutServer(admin).connect(server);
+  await sproutServer(admin, WORK).connect(server);
   const mcp = new Client({ name: 'test', version: '0' });
   await mcp.connect(client);
   return mcp;
@@ -17,7 +20,7 @@ const idOf = (name: string): string => `mcp__${SPROUT_SERVER}__${name}`;
 test('every conversation can show the person words, a page, and a spot on their own page; only a Platform admin\'s can ask for a secret', async () => {
   const person = await connect(false);
   const names = (await person.listTools()).tools.map((t) => t.name);
-  expect(names.map(idOf).sort()).toEqual([SHOW_TOOLS.page, SHOW_TOOLS.message, SHOW_TOOLS.act].sort());
+  expect(names.map(idOf).sort()).toEqual([SHOW_TOOLS.page, SHOW_TOOLS.message, SHOW_TOOLS.act, idOf(GAP_TOOL)].sort());
   expect((await (await connect(true)).listTools()).tools.map((t) => t.name)).toContain(SECRET_TOOL);
 
   const sent = await person.callTool({ name: 'send_to_user', arguments: { message: 'Reading the till first.' } });

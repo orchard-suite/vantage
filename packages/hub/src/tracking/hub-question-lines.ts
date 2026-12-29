@@ -5,12 +5,12 @@
  * judges it as a case of its own (scripts/cold/cases).
  */
 import { RUN_ASK } from '../catalog/runs.ts';
-import { droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, stoppedQuestion } from './hub-questions.ts';
+import { droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, spentQuestion, stoppedQuestion } from './hub-questions.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { RECORD_ASK } from './record-waits.ts';
 import { waitQuestion } from './waited.ts';
 
-export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'run-ended-badly', 'record-not-accepted', 'dropped-work', 'start'] as const;
+export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'spent-budget', 'run-ended-badly', 'record-not-accepted', 'dropped-work', 'start'] as const;
 export type HubLine = (typeof HUB_LINES)[number];
 
 /** The hub's questions about one item; each wait's words are as the hub makes them from what it waited on. */
@@ -19,6 +19,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
     orphan: orphanQuestion(key),
     'person-line': personLineQuestion(key, 'Has Legal approved the words on the saved cart page?'),
     'stopped-goal': stoppedQuestion('SW-40 (Ship the shop for the spring sale)', `${key} (${title})`, 2, ['Dec 14, 2:05 PM: It failed: the price feed refused its key.', 'Dec 14, 2:31 PM: It stopped checking in, so the hub let go of the work for it.']),
+    'spent-budget': spentQuestion(`${key} (${title})`, 20),
     'run-ended-badly': waitQuestion(RUN_ASK, '**Turn on the price cache on Shop production failed.**', 'The change to the cache settings was refused: the cache size is over the limit for Shop.', ' [See the job](https://catalog.example/runs/1).'),
     'dropped-work': droppedWorkQuestion(key, [
       { key: 'HOME-5', title: 'A second price feed', url: 'https://home.example/w/home/work/HOME-5', state: 'Declined', on: '2026-12-14', why: 'The shop already reads one price feed. A second one would let two prices disagree.', next: [{ key: 'HOME-9', title: 'The price feed reads sale prices too', url: 'https://home.example/w/home/work/HOME-9', class: 'not-started' }] },

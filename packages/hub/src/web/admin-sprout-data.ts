@@ -5,6 +5,7 @@
  * health come from the metered turns, the queue's states, and the leases,
  * and skill use from the calls counted against each skill.
  */
+import { gapsIn, type GapCount } from '../sprout/gaps.ts';
 import { recordsSettings, type Records } from '../sprout/records.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -88,6 +89,8 @@ export interface SproutAdminData {
   readonly byModel: readonly UseLine[];
   /** Each skill's loads in the month. */
   readonly bySkill: readonly { readonly name: string; readonly uses: number }[];
+  /** What people asked for in the month that nothing here makes, by the kind of thing, with none of their words. */
+  readonly missing: readonly GapCount[];
   /** The six measures (VAN-5032), as of now, and the seat they are set beside. */
   readonly measures: readonly Measure[];
   readonly seat?: { readonly name?: string; readonly usdMonth?: number };
@@ -145,7 +148,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const slugOf = new Map(orgTeams.map((w) => [w.id, w.slug]));
   const personas = await Promise.all(personaList.map(async (r) => ({ name: r.name, on: r.active, teams: r.teams.map((id) => slugOf.get(id) ?? id), versions: (await layerVersions(db, p.orgId, personaLayer(r.name), 20)).map(versionOf) })));
   const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
-  const [days, months, byPerson, byWorkspace, byModel, bySkill, health] = await Promise.all([
+  const [days, months, byPerson, byWorkspace, byModel, bySkill, missing, health] = await Promise.all([
     db.query<{ day: string; turns: number; usd: string }>(
       `select to_char(created_at at time zone $3, 'YYYY-MM-DD') as day, count(*)::int as turns, sum(cost_usd) as usd from sprout_turns where org_id = $1 and ${inMonth('created_at')} group by 1 order by 1`,
       [p.orgId, month, tz],
@@ -161,6 +164,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
       `select namespace || ':' || name as name, count(*)::int as uses from sprout_skill_uses where org_id = $1 and ${inMonth('created_at')} group by 1 order by 2 desc, 1 limit 100`,
       [p.orgId, month, tz],
     ),
+    gapsIn(db, p.orgId, month, tz),
     db.query<{ open: number; working: number; queued: number; waited: number; turns: number; cut: number; failed: number; read: string; fresh: string }>(
       `select
          (select count(*)::int from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.org_id = $1 and h.state <> 'closed') as open,
@@ -204,6 +208,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     byWorkspace,
     byModel,
     bySkill,
+    missing,
     measures: sixMeasures(counts.get(p.orgId) ?? NO_COUNTS, settings.seat),
     ...(settings.seat ? { seat: { ...(settings.seat.name ? { name: settings.seat.name } : {}), ...(settings.seat.usd_month !== undefined ? { usdMonth: settings.seat.usd_month } : {}) } } : {}),
     health: { open: h.open, working: h.working, queued: h.queued, waited: h.waited, turns: h.turns, cut: h.cut, failed: h.failed, cacheShare: read + fresh ? read / (read + fresh) : 0 },

@@ -123,24 +123,24 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await w.pass();
     const [chat] = await w.chats(w.one);
     const db = w.t.ctx.db;
-    const ends = (turn: string, outcome: 'stopped' | 'failed') => appendEvents(db, chat!.id, [{ kind: 'turn.ended', turn, outcome, model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
+    const ends = (turn: string, limit?: 'cost') => appendEvents(db, chat!.id, [{ kind: 'turn.ended', turn, outcome: 'stopped', ...(limit ? { limit } : {}), model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
     const sent = async () => (await db.query("select 1 from sprout_queue where conversation_id = $1 and state = 'queued'", [chat!.id])).length;
     // Its session closed long enough ago that the check would start it again.
-    const closes = async (turn: string, outcome: 'stopped' | 'failed') => {
+    const closes = async (turn: string, limit?: 'cost') => {
       await db.query("update sprout_queue set state = 'dropped' where conversation_id = $1", [chat!.id]);
-      await ends(turn, outcome);
+      await ends(turn, limit);
       const id = (await findItem(w.t.ctx, w.p, w.one)).item.id;
       await itemTransaction(db, async (tx) => append(tx, { orgId: w.p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: w.p.userId, how: 'exited' }, actor: HUB, key: undefined, answer: 'let go', named: () => [] }));
       await db.query("update item_events set at = at - interval '1 hour' where item_id = $1", [id]);
       await w.pass();
     };
-    await closes('t1', 'stopped');
+    await closes('t1');
     expect(await sent()).toBe(0);
     await w.press(w.one, 2);
     await w.pass();
     expect(await sent()).toBe(1);
-    // One that broke by itself is still started again.
-    await closes('t2', 'failed');
+    // One a limit cut was stopped by nobody, though its turn ends as stopped: it is started again.
+    await closes('t2', 'cost');
     expect(await sent()).toBe(1);
   });
 

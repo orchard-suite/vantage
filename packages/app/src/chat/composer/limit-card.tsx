@@ -21,6 +21,7 @@ const TITLES: Readonly<Record<TurnLimit, string>> = {
   steps: 'Step limit reached',
   cost: 'Cost limit reached',
   allowance: 'Spending limit reached',
+  budget: 'It spent what you gave it',
 };
 
 /** What the person can do about the turn. */
@@ -51,6 +52,7 @@ interface LimitCardInput {
 function limitWords({ cut, busy, holds, agent }: Pick<LimitCardInput, 'cut' | 'busy' | 'holds' | 'agent'>): string {
   if (cut.resumesAt && holds) return `The limit resets ${whenText(cut.resumesAt)}. ${agent} goes on by itself then.`;
   if (cut.resetsAt && holds) return `It resets ${whenText(cut.resetsAt)}. Resume it then, or have ${agent} go on by itself.`;
+  if (cut.limit === 'budget') return 'It is not done. Press Resume to let it spend the same again, or put it away.';
   if (busy) return `You can resume it once ${agent} is done here.`;
   return `Press Resume, or tell ${agent} to keep going.`;
 }

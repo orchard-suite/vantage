@@ -72,7 +72,7 @@ Every link to it still works, and the old address opens it too. **Undo** puts it
 
 ## Put your own pages in this guide {#guide}
 
-Your organization has agents and tools of its own, and its own way to work. You can write pages about them. They stand in this guide, in a part with your name and your logo.
+Your organization has agents and tools of its own, and its own way to work. You can write pages about them. They stand in this guide, in a part with your name and your logo. The name is the one at the top of your organization's tree, on this page.
 
 ![The part of the guide with an organization's own pages](pictures/org-guide.webp)
 

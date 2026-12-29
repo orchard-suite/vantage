@@ -4,6 +4,7 @@
  * leaves the last one whole, so a reader holding one never sees it change.
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { OfferCard, OfferEnd } from '../../../../hub/src/sprout/offer-shape.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine, SPROUT_NAME, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
 import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
@@ -27,6 +28,8 @@ export type Entry =
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
+  /** Work Sprout offers to hand to an agent of its own, held for the person's Start; `settled` once they answered it, or their order started it. */
+  | (Placed & { readonly kind: 'offer'; readonly turn: string; readonly card: OfferCard; readonly settled?: OfferEnd })
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096); `undone` once they took it back. */
   | (Placed & { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[]; readonly undone?: true })
   /** `quiet`: the hub compacted it while it was quiet, before its cache ran out (VAN-5042 point 8). */
@@ -246,6 +249,10 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: [...c.entries, { kind: 'act', id: e.act, seq: e.seq, at: e.at, turn: e.turn, tool: e.tool, body: e.body }] };
     case 'act.settled':
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'act' && x.id === e.act, (x) => ({ ...(x as EntryOf<'act'>), settled: { at: e.at, outcome: e.outcome, text: e.text } })) };
+    case 'offer':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'offer', id: e.offer, seq: e.seq, at: e.at, turn: e.turn, card: e.card }] };
+    case 'offer.settled':
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'offer' && x.id === e.offer, (x) => ({ ...(x as EntryOf<'offer'>), settled: e.end })) };
     case 'tuned':
       return { ...c, ...at, entries: [...c.entries, { kind: 'tuned', id: `tuned:${e.version}`, seq: e.seq, at: e.at, turn: e.turn, card: e.card, title: e.title, version: e.version, added: e.added, removed: e.removed }] };
     case 'tuned.undone':

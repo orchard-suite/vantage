@@ -8,6 +8,7 @@ import { isPageRef, type PageRef } from './page-ref.ts';
 import { isToolCard, isToolResult, isToolStep, type ToolCard, type ToolResult, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
 import { isHeld, type ActOutcome, type HeldAct } from './held-shape.ts';
+import { isOfferCard, isOfferEnd, type OfferCard, type OfferEnd, type OfferPress } from './offer-shape.ts';
 import type { ChatMark } from './mark-shape.ts';
 import { isMadeThing, isTurnThings, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
 
@@ -102,7 +103,7 @@ export type TurnOutcome = 'done' | 'stopped' | 'failed';
 export type TurnMove = 'stopping' | 'lost';
 
 /** The limit that cut a turn short: its steps, its own cost, or what its person or the organization had left to spend (VAN-5033). */
-export type TurnLimit = 'steps' | 'cost' | 'allowance';
+export type TurnLimit = 'steps' | 'cost' | 'allowance' | 'budget';
 /** Where the model's usage limits stand: under them, near one, or out. */
 export type LimitStatus = 'allowed' | 'allowed_warning' | 'rejected';
 
@@ -164,6 +165,9 @@ export type EventBody =
   /** An act that reaches other people, held for the person's Send; `tool` is the tool that makes it. */
   | { readonly kind: 'act.held'; readonly act: string; readonly turn: string; readonly tool: string; readonly body: HeldAct }
   | { readonly kind: 'act.settled'; readonly act: string; readonly outcome: ActOutcome; readonly text: string }
+  /** Work Sprout offers to hand to an agent of its own, on a card its person starts or puts away (ORC-0069), and how that ended. */
+  | { readonly kind: 'offer'; readonly offer: string; readonly turn: string; readonly card: OfferCard }
+  | { readonly kind: 'offer.settled'; readonly offer: string; readonly end: OfferEnd }
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096): the lines it added and took away, and the version Undo goes back from. */
   | { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[] }
   | { readonly kind: 'tuned.undone'; readonly version: number }
@@ -246,6 +250,8 @@ export type Send =
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
+  /** The person's click on a card of work (ORC-0069): Start with each line as they left it, or Not now. */
+  | { readonly type: 'offer'; readonly offer: string; readonly start: OfferPress | null }
   /** The person picked another voice on a held draft (VAN-5097): its reader moves to that group, the draft is dropped, and Sprout is asked to write it again. */
   | { readonly type: 'voice'; readonly act: string; readonly to: string }
   /** Puts back a Sprout card Sprout changed here for them (VAN-5096), by the version it made. */
@@ -428,6 +434,8 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'ask.answered',
   'act.held',
   'act.settled',
+  'offer',
+  'offer.settled',
   'tuned',
   'tuned.undone',
   'todos',
@@ -520,6 +528,10 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
     case 'act.settled':
       return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
+    case 'offer':
+      return str(o, 'offer') && str(o, 'turn') && isOfferCard(o['card']);
+    case 'offer.settled':
+      return str(o, 'offer') && isOfferEnd(o['end']);
     case 'tuned':
       return str(o, 'turn') && str(o, 'card') && str(o, 'title') && num(o, 'version') && strings(o['added']) && strings(o['removed']);
     case 'tuned.undone':
@@ -539,7 +551,7 @@ function bodyFits(o: Fields): boolean {
     case 'turn.grew':
       return str(o, 'turn') && num(o, 'usd') && num(o, 'steps') && (o['costUsd'] === undefined || num(o, 'costUsd'));
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt');
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance', 'budget'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt');
     case 'resume.set':
       return str(o, 'turn') && (o['until'] === null || str(o, 'until'));
     case 'resume.dropped':

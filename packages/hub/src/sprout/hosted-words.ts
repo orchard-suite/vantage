@@ -19,14 +19,16 @@ import { withPoints, type GoPoints } from '../go/acts.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { allowance, left } from '../revise/limits.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
+import { untoldOffers } from './offer-told.ts';
+import { runRoom } from './run-budget.ts';
 import { untoldSpace } from './space.ts';
 import { cannotAt } from './hosts.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
 import { titleFrom, withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
+import { purseOf } from './purse.ts';
 import { askOf } from './resume.ts';
 import { resumeText, turnSoFar } from './takeover.ts';
 
@@ -75,13 +77,13 @@ export interface HandedIn {
 
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
 export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
-  const [about, space, told] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id)];
+  const [about, space, told, offers] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id)];
   const read = (x: Pick<Handed, 'text' | 'points'>): string => withPoints(shared ? expandQuotesForModel(x.text) : quotesToPlainText(x.text), x.points);
   const from = m.resumes ? await askOf(tx, at.id, m.resumes) : undefined;
   // A person who pressed Resume wrote nothing: the message is the one that turn answers. One who told Sprout to keep going wrote their own, which goes after it.
   const own = from && m.text !== from.ask.text ? read(m) : undefined;
   const said = from ? resumeText(read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : read(m);
-  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', said].filter((x) => x).join('\n\n');
+  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
@@ -97,14 +99,16 @@ export function filesOf(conversationId: string, m: Handed): HostFile[] {
 
 /**
  * What one turn on the shared host may take (ORC-0063 point 6): the hub's
- * caps on every turn, and never more than its person, or the organization,
- * has left. A turn that nears them and still gets somewhere moves to a big
- * job's caps by itself (`more`), within the same money left. A job's turn is held to its install's budget by its host, and a
+ * caps on every turn, and never more than what pays for it has left
+ * (purse.ts). A turn that nears them and still gets somewhere moves to a big
+ * job's caps by itself (`more`), within the same money left. A run whose
+ * person gave it a budget gets no more than what is left of that either
+ * (run-budget.ts). A job's turn is held to its install's budget by its host, and a
  * person's own machine spends their own sign-in, so neither names any.
  */
 export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean): Promise<TurnLimits | undefined> {
   if (!shared || at.job_run !== null) return undefined;
-  const room = Math.max(0, left(await allowance(tx, ctx.config, at.org_id, at.user_id)));
+  const room = Math.min((await purseOf(ctx, tx, at)).usd, (await runRoom(tx, at.id))?.left ?? Infinity);
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const first = { usd: Math.min(caps.SPROUT_TURN_USD, room), steps: caps.SPROUT_TURN_STEPS };
   const more = { usd: Math.min(Math.max(caps.SPROUT_BIG_JOB_USD, caps.SPROUT_TURN_USD), room), steps: Math.max(caps.SPROUT_BIG_JOB_STEPS, caps.SPROUT_TURN_STEPS) };

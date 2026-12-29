@@ -1,7 +1,8 @@
 /** What the chat asks of the hub about a conversation, and how a refusal reads. */
 import type { ConversationSummary, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
+import type { OfferFacts } from '../../../../hub/src/sprout/offer-shape.ts';
 import type { StartPicks } from '../../../../hub/src/sprout/abilities.ts';
-import { attachFile, changeConversation, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
+import { attachFile, changeConversation, deleteConversation, forkConversation, offerFacts, readAttachment, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
 import type { RewindApi } from './use-timeline-rewind.ts';
 
 /** What the chat asks of the hub about a conversation. */
@@ -18,10 +19,12 @@ export interface ChatApi extends RewindApi {
   rename(id: string, title: string): Promise<unknown>;
   /** Takes the conversation out of the list until a time. */
   snooze(id: string, until: string): Promise<unknown>;
+  /** What a card that offers work says beside it, read now. */
+  offerFacts(id: string): Promise<OfferFacts>;
   remove(id: string): Promise<unknown>;
 }
 
 /** The hub's own answers. */
-export const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, snooze: (id, until) => changeConversation(id, { snoozedUntil: until }), remove: deleteConversation };
+export const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, snooze: (id, until) => changeConversation(id, { snoozedUntil: until }), offerFacts, remove: deleteConversation };
 
 export const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');

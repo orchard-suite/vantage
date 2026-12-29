@@ -24,7 +24,7 @@ Then open Sprout yourself and try it, before you tell anyone.
 
 A person who gets to the limit sees **Spending limit reached**, with the time it starts again. They can let Sprout go on by itself then. Nothing they made is lost.
 
-Agents that build things have a limit of their own. It is in **Admin**, then **Money**.
+Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![The limits on the Money page](pictures/money-limits.webp)
 
@@ -107,6 +107,8 @@ Everyone in that space has the skill from their next conversation. Nobody outsid
 ![Use by day, person, and space](pictures/sa-use.webp)
 
 **Use** counts the turns and the cost for each person, space, and model. You see numbers only. You never see what anybody wrote.
+
+**Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. It keeps the kind of thing and nothing else: never who asked, or their words. When one is asked for often, look for an agent that makes it.
 
 **Money** shows all AI in the organization, also the agents on people's own computers.
 

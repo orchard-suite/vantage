@@ -45,6 +45,16 @@ export async function sharedHost(db: Db, orgId: string): Promise<boolean> {
   return (await sproutSettings(db, orgId)).sharedHost;
 }
 
+/** How many conversations a person holds open on the shared host now, a job's left out, and `but` one of them. */
+export async function openOnHost(db: Db, orgId: string, userId: string, but?: string): Promise<number> {
+  const [open] = await db.query<{ n: number }>(
+    `select count(*)::int as n from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+      where c.org_id = $1 and c.user_id = $2 and c.host = '${SHARED_HOST}' and c.job_run is null and h.state <> 'closed' and c.id is distinct from $3`,
+    [orgId, userId, but ?? null],
+  );
+  return Number(open?.n ?? 0);
+}
+
 /** How long a machine's line may be quiet before a conversation says it waits on the machine. */
 export const HOST_AWAY_MS = 45_000;
 

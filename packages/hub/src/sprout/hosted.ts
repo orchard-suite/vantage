@@ -18,7 +18,7 @@ import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
+import { cannotAt, holdsAt, openOnHost, personOf, SHARED_HOST, type Line } from './hosts.ts';
 import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
@@ -28,6 +28,7 @@ import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Own
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { isChatNews } from '../tracking/wake-words.ts';
 import { HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
+import { ENDED } from './takeover.ts';
 import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
@@ -70,13 +71,7 @@ const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_qu
 async function full(tx: Db, at: Hosted): Promise<boolean> {
   if (at.host !== SHARED_HOST || at.job_run !== null) return false;
   await tx.query("select pg_advisory_xact_lock(hashtext('vantage.sprout.hosted'), hashtext($1))", [at.user_id]);
-  const open = await maybe<{ n: number }>(
-    tx,
-    `select count(*)::int as n from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
-      where c.org_id = $1 and c.user_id = $2 and c.host = '${SHARED_HOST}' and c.job_run is null and h.state <> 'closed' and c.id <> $3`,
-    [at.org_id, at.user_id, at.id],
-  );
-  return Number(open?.n ?? 0) >= at.cap;
+  return (await openOnHost(tx, at.org_id, at.user_id, at.id)) >= at.cap;
 }
 
 /** Says once, on the message that waits, that the person's other conversations on the shared host hold every place. */
@@ -465,9 +460,11 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
             if (!e.running && e.outcome !== 'stopped' && (await holdsAt(tx, at))) rests = e.outcome === 'failed' && e.error ? { why: e.error } : {};
             await untime(tx, at);
             {
-              // A turn on the shared host is kept: a person's spends the hub's model allowance, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
+              // A turn on the shared host is kept: a person's spends the hub's model allowance, a builder's what agents may spend, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
               const end = await recordHostedTurn(ctx, tx, at, e, key.userId === undefined);
               ended.push(end);
+              // A limit cut its builder's turn, which no person did: it rests, and its item says which limit. One that spent the budget its person gave it says nothing here: the check asks them whether it goes on.
+              if (end.limit && !e.running && (await holdsAt(tx, at))) rests = end.limit === 'budget' ? {} : { why: `Its turn ${ENDED[end.limit]}` };
               // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
               bodies.push(
                 { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },

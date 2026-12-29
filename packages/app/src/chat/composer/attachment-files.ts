@@ -25,9 +25,19 @@ export function normalizeComposerFileMimeType(file: File): File {
   return new File([file], file.name, { type, lastModified: file.lastModified });
 }
 
-/** A file's name, type, and size: two files alike in all three are one file dropped twice. */
+/** A file's name, type, and size: two files alike in all three may be one file dropped twice, which only their bytes say (`composerFilesHaveSameBytes`). */
 export function composerFileDedupKey(file: Pick<File, 'name' | 'type' | 'size'>): string {
   return `${file.type}\u0000${file.size}\u0000${file.name}`;
+}
+
+/** Whether two files hold the same bytes; one that cannot be read is like no other. */
+export async function composerFilesHaveSameBytes(left: File, right: File): Promise<boolean> {
+  if (left === right) return true;
+  if (left.size !== right.size) return false;
+  const read = await Promise.all([left.arrayBuffer(), right.arrayBuffer()]).catch(() => null);
+  if (!read) return false;
+  const [a, b] = [new Uint8Array(read[0]), new Uint8Array(read[1])];
+  return a.every((byte, i) => byte === b[i]);
 }
 
 /**
