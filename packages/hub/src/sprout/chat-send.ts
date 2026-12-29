@@ -158,8 +158,10 @@ export async function sendToChat(ctx: AppContext, p: Principal, rest: string | u
   }
 
   const whole = await withSaid(ctx, o, from, new Set(holds.map((a) => a.id)), text);
-  await deliver(ctx, from, to, { text: messageWords(from, whole.text, whole.said), says: whole.text, step });
+  // Their person reads the line, and knows what they said: the address is for the agent.
+  const says = whole.text.replace(SAID, 'your words');
+  await deliver(ctx, from, to, { text: messageWords(from, whole.text, whole.said), says, step });
   const address = chatAddress(to.id);
-  await noteMade(ctx.db, p, { verb: 'created', address, title: chatTitle(to), link: `${ctx.config.PUBLIC_URL}${SPROUT_PAGE}/${encodeURIComponent(to.id)}`, says: whole.text });
+  await noteMade(ctx.db, p, { verb: 'created', address, title: chatTitle(to), link: `${ctx.config.PUBLIC_URL}${SPROUT_PAGE}/${encodeURIComponent(to.id)}`, says });
   return { address, status: 'saved', message: `sent to "${chatTitle(to)}"${to.state === 'working' ? ', which reads it between its steps' : ''}. An answer, if it has one, comes to this chat by itself: never wait for it or read for it` };
 }

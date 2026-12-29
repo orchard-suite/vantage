@@ -733,6 +733,7 @@ features:
   domain: orchestrate
   status: released
   surfaces:
+    pages: [/chats/:name?]
     api:
     - POST /api/v1/runs/stand
 - id: hosts
