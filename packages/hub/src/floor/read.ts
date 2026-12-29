@@ -196,6 +196,9 @@ export async function floorDays(ctx: AppContext, p: Principal, f: FloorFilter = 
 /** The calendar day after a YYYY-MM-DD. */
 export const nextDay = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
 
+/** A run whose session answers now. These come first, by their last act: a beat is no act, and it would shuffle them every few seconds. */
+const LIVE = `(r.beats and not ${RUN_GONE_SQL})`;
+
 /** The runs the reader may see that match, newest first, each read whole for its card. */
 export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
   const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
@@ -205,7 +208,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at, r.turn, r.turn_at, r.title, r.background
        from runs r where ${match}
         and (r.last_at >= $2 or greatest(r.seen_at, r.last_at) >= $2 or exists (select 1 from items c where c.org_id = $1 and c.claim_run = r.id and c.claim_until > now()))
-      order by greatest(r.seen_at, r.last_at) desc limit ${Math.min(Math.max(1, f.limit ?? 100), FLOOR_MOST)}`,
+      order by ${LIVE} desc, case when ${LIVE} then r.last_at else greatest(r.seen_at, r.last_at) end desc, r.id limit ${Math.min(Math.max(1, f.limit ?? 100), FLOOR_MOST)}`,
     params,
   );
   if (!runs.length) return [];
