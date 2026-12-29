@@ -86,6 +86,8 @@ The sentence at the top says how much of the highest goal this one carries. You 
 | **Table** | Sort and compare them, with columns you choose |
 | **Heat map** | See when each team was ahead or behind |
 
+![See every goal in one table](pictures/practices/see-goals-as-a-table.json)
+
 ![The Tree tab](pictures/goals-tree.webp)
 
 ![The Table tab](pictures/goals-table.webp)

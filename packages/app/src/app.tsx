@@ -17,7 +17,7 @@ import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { pageKey, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { reloadPage } from './lib/page-reload.ts';
-import { navigate, settle, useHere } from './lib/router.ts';
+import { navigate, settle, takeAsk, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
 import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
@@ -307,6 +307,11 @@ export function App() {
     document.addEventListener('keydown', keys);
     return () => document.removeEventListener('keydown', keys);
   }, [panelOver, togglePanel, creates]);
+
+  // A link such as /#create, which a guide's page ends a practice with, opens the form over the page it goes to.
+  useEffect(() => {
+    if (creates && takeAsk('create')) setCreate({});
+  }, [href, creates]);
 
   // A link in the panel sheet closes it.
   useEffect(() => setPanelOver(false), [href]);

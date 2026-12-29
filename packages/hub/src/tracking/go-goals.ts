@@ -103,10 +103,22 @@ export const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.
 /** Only the hub moves it now: it, or every item at the end of its waits, waits on proof the hub reads. A worker started on it would find nothing to do. */
 export const onProof = (g: Goal): boolean => !g.asked && g.stands.length > 0 && g.stands.every((s) => s.hub);
 
-type GoalRow = Omit<Goal, 'doneStates' | 'paused' | 'fused' | 'limit' | 'broke' | 'place' | 'stands' | 'spent'> & { readonly kind_id: string; readonly org_id: string; readonly broke: string | null; readonly plan_id: string | null };
+type GoalRow = Omit<Goal, 'doneStates' | 'fused' | 'limit' | 'broke' | 'place' | 'stands' | 'spent'> & { readonly kind_id: string; readonly org_id: string; readonly broke: string | null; readonly plan_id: string | null };
 
 /** SQL for the open questions of the item aliased `a`, in the few words the check reads: the one for the yes a start waits on is its start's own, never news to whoever started it. */
 const questionsOf = (a: string): string => `(select coalesce(jsonb_agg(jsonb_build_object('id', q ->> 'id', 'step', coalesce((q ->> 'step')::boolean, false)) order by n), '[]'::jsonb) from jsonb_array_elements(${a}.questions) with ordinality as x (q, n) where not (q ? 'gate'))`;
+
+/**
+ * SQL: a person stopped the builder of the item aliased `i` in the app it
+ * runs in, and has neither spoken there nor started the item since. The end
+ * of its last turn says so. It is theirs to start again, as after a Stop on
+ * the item's page, however its session closed. One cut at what its person let
+ * it spend was stopped by the hub: they are asked.
+ */
+const HALTED = `exists (select 1 from sprout_conversations c
+   where c.org_id = i.org_id and c.item_id = i.id and c.works = 'start' and c.settled_at is null and c.state = 'done' and c.ended_at > (i.go ->> 'at')::timestamptz
+     and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))
+     and (select case when e.body ->> 'limit' = 'budget' then 'spent' else e.body ->> 'outcome' end from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'turn.ended' order by e.seq desc limit 1) = 'stopped')`;
 
 /**
  * The items asked after, in a plan's order, then the newest go first, each with
@@ -135,6 +147,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
                        'doneStates', (select coalesce(jsonb_agg(st ->> 'id'), '[]'::jsonb) from item_kinds pk, jsonb_array_elements(pk.definition -> 'states') st where pk.id = p.kind_id and st ->> 'class' = 'done'))), '[]'::jsonb)
                from item_links pl join items p on p.id = pl.item_id where pl.rel = 'part-of' and pl.target = i.id) as parts,
             (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
+            ${HALTED} as paused,
             (i.waiter is not null or ${WAKE_HELD}) as resumes,
             ${asksOf('i')} as asked, jsonb_path_exists(i.questions, '$[*].gate') as gated,
             ${questionsOf('i')} as questions,
@@ -183,7 +196,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
       questions: r.questions,
       waits: r.waits && !r.go.past,
       run: r.run,
-      ordered: r.ordered && !failed.has(r.id),
+      ordered: r.ordered && !failed.has(r.id) && !spent.has(r.id),
       ...(broke ? { broke } : {}),
       lapsed: r.lapsed,
       settling: r.settling,
@@ -192,7 +205,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
       resumes: r.resumes,
       parts: r.parts,
       doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [],
-      paused: r.go.paused === true,
+      paused: r.go.paused === true || r.paused,
       stands: stands.get(r.id) ?? [],
       ...(places.get(r.id) && !r.plan_id ? { place: places.get(r.id)! } : {}),
     });

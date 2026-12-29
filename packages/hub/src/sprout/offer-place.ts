@@ -12,6 +12,7 @@ import { whoStarts } from '../starters.ts';
 import { buildersAtWork, buildersStanding } from '../tracking/fuse.ts';
 import { builderTakes } from '../tracking/go.ts';
 import { rootOf, type KindRow } from '../tracking/kinds.ts';
+import { taskKindIn } from '../tracking/projects.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { startsAt } from '../tracking/start-asks.ts';
 import type { OfferPlace } from './offer-shape.ts';
@@ -23,7 +24,7 @@ const PLACES_MAX = 60;
 /** The person's own task list, where their own space keeps one. */
 export async function ownTasks(ctx: AppContext, p: Principal): Promise<KindRow | undefined> {
   const own = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.kind === 'personal' && w.owner_user_id === p.userId);
-  return own && (await kindsFor(ctx, p)).find((k) => k.workspace_id === own.id && rootOf(k.definition) === 'task');
+  return own && taskKindIn((await kindsFor(ctx, p)).filter((k) => k.workspace_id === own.id));
 }
 
 /** The space the person is in: the one their conversation belongs to, else the one of the page their last message came from. */

@@ -2,6 +2,8 @@
 
 An approval is something that waits for your yes. It is in your [Inbox](view:inbox), under **Approve**.
 
+![Approve a change](pictures/practices/approve-a-change.json)
+
 1. Read what will change. If there is a list with boxes, untick what you do not want.
 2. Read **Why it asks**.
 3. Press **Approve**. It happens at once.

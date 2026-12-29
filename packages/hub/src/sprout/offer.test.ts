@@ -1,0 +1,153 @@
+/** Work a chat hands to an agent of its own (ORC-0069): nothing is written before the person's Start, what they set on the card holds, and only they give a run more to spend. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import type { Ability } from '@vantage/host';
+import { personPrincipal } from '../models/desk.ts';
+import { openToAll } from '../templates/fixture.ts';
+import { findItem } from '../tracking/access.ts';
+import { goPass } from '../tracking/go-check.ts';
+import { SPENT_HEAD, TRY_AGAIN } from '../tracking/hub-questions.ts';
+import { bodyOf } from '../tracking/item-turn.ts';
+import { listsFor } from '../tracking/projects.ts';
+import { answerQuestion } from '../tracking/questions.ts';
+import { sproutAdminData } from '../web/admin-sprout-data.ts';
+import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { ANA, BEN, CODER, HELD, hostBench } from './hosted-bench.ts';
+import { raiseOffer, type OfferInput } from './offer.ts';
+import type { OfferFacts, OfferPress } from './offer-shape.ts';
+import { workDoor } from './offer-tools.ts';
+import { append } from './store.ts';
+import { until } from './testing.ts';
+
+let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
+afterEach(async () => {
+  await bench?.close();
+  bench = undefined;
+});
+
+/** A template the hub's runtime told it of, which makes the deck here. */
+const DECK = HELD;
+const CAN: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'grow', 'secrets', 'model', 'effort', 'persona', 'hold'];
+const ASK: OfferInput = { title: 'A deck of last month', done: ['It has five slides'], brief: 'The leads meet on Monday.', template: DECK };
+type Row = { id: string; command: { do: string; turn?: string; limits?: { usd: number } } };
+
+/** Ben's chat on the shared host, which the test plays, with one agent he may hand work to. */
+async function chat() {
+  const h = (bench = await hostBench({ shared: true }));
+  const { ctx } = h.t;
+  const db = ctx.db;
+  await openToAll(ctx, h.orgId, DECK);
+  const up = async (...frames: object[]) => expect((await h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: frames.map((f) => JSON.stringify(f)) })).status).toBe(200);
+  await up({ hello: 1, agent: 'claude-code', person: '', can: CAN });
+  const p = (await personPrincipal(db, h.key(BEN).userId))!;
+  // The worker gives each person's own space its lists.
+  for (const w of await db.query<{ id: string }>('select id from workspaces where owner_user_id = $1', [p.userId])) await listsFor(ctx, w.id);
+  const c = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+  const press = (offer: string, start: OfferPress | null, as = BEN) => h.call(as, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'offer', offer, start });
+  const items = () => db.query<{ id: string; key: string; title: string; seat: string | null }>("select id, key, title, go ->> 'seat' as seat from items where title like 'A deck%'");
+  const run = async (itemId: string) => (await db.query<{ id: string; template: string }>("select id, template from sprout_conversations where item_id = $1 and works = 'start'", [itemId]))[0]!;
+  const settled = async () => (await h.events(c.id)).flatMap((e: ConversationEvent) => (e.kind === 'offer.settled' ? [e.end] : []));
+  const next = async (id: string, verb: string): Promise<Row> =>
+    (await until(() => db.query<Row>('select id, command from sprout_host_commands where conversation_id = $1 order by id', [id]), (r) => r.some((x) => x.command.do === verb))).find((x) => x.command.do === verb)!;
+  const ok = (r: Row, more: object = {}) => up({ re: `hc_${r.id}`, ok: true, ...more });
+  return { h, ctx, db, p, c, press, items, run, settled, next, ok, up };
+}
+const pressed = (over: Partial<OfferPress>, facts: OfferFacts): OfferPress => ({ title: ASK.title, done: ASK.done, brief: ASK.brief, template: DECK, usd: facts.usd, place: facts.place, ...over });
+
+describe('a card that offers work', () => {
+  test('writes nothing until Start, then one press files the lines as the person left them, in the list they picked, on the agent and the money they gave it; only that person presses, once', async () => {
+    const s = await chat();
+    const r = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
+    expect(await s.items()).toEqual([]);
+    expect(r.card.facts.runs).toMatchObject({ of: s.ctx.config.SPROUT_HOSTED_PER_PERSON });
+    expect(r.card.facts.places.find((x) => x.id === r.card.facts.place)).toBeDefined();
+    const start = pressed({ title: 'A deck of the spring', done: ['It has six slides', 'It names the top three'], usd: 3 }, r.card.facts);
+    expect((await s.press(r.offer, start, ANA)).status).toBeGreaterThanOrEqual(400);
+    // An agent, which may hold a token, never says the person's yes.
+    expect((await s.h.t.app.request(`${SPROUT_API}/${s.c.id}/send`, { method: 'POST', headers: { authorization: s.h.runtime!['authorization']!, 'content-type': 'application/json' }, body: JSON.stringify({ type: 'offer', offer: r.offer, start }) })).status).toBeGreaterThanOrEqual(400);
+    expect((await s.press(r.offer, { ...start, place: 'nowhere/work' })).status).toBe(400);
+    expect(await s.items()).toEqual([]);
+    const end = await s.press(r.offer, start);
+    expect([end.status, end.body['outcome']]).toEqual([200, 'started']);
+    const [item] = await s.items();
+    expect(item).toMatchObject({ title: 'A deck of the spring', seat: DECK });
+    const { item: kept, kind } = await findItem(s.ctx, s.p, item!.key);
+    expect(kind.address).toBe(r.card.facts.place);
+    expect(await bodyOf(s.ctx, kept)).toContain('- It has six slides\n- It names the top three');
+    const run = await s.run(item!.id);
+    expect(run.template).toBe(DECK);
+    // Its first turn may spend no more than the person gave it.
+    await s.ok(await s.next(run.id, 'start'), { session: 'ses_1', at: 0 });
+    expect((await s.next(run.id, 'send')).command.limits!.usd).toBeLessThanOrEqual(3);
+    expect((await s.press(r.offer, start)).status).toBe(409);
+    expect((await s.items()).length).toBe(1);
+    expect((await s.settled()).map((x) => x.outcome)).toEqual(['started']);
+  });
+
+  test('Not now writes nothing; an order starts at once, unless the hub and not a person woke the turn', async () => {
+    const s = await chat();
+    const no = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
+    expect((await s.press(no.offer, null)).body['outcome']).toBe('dropped');
+    expect(await s.items()).toEqual([]);
+    await append(s.db, s.c.id, [{ kind: 'sent', id: 'm1', text: 'News of your work.', hub: true }]);
+    await expect(raiseOffer(s.ctx, s.p, s.c.id, { ...ASK, ordered: true })).rejects.toThrow('no person ordered');
+    expect(await s.items()).toEqual([]);
+    await append(s.db, s.c.id, [{ kind: 'sent', id: 'm2', text: 'Make me the deck.' }]);
+    expect((await raiseOffer(s.ctx, s.p, s.c.id, { ...ASK, ordered: true })).end?.outcome).toBe('started');
+    expect((await s.items()).length).toBe(1);
+  });
+
+  test('says before the press that a run would wait on a cap, holds it past the press, and the hub starts it once the cap lifts', async () => {
+    const s = await chat();
+    await s.db.query('insert into ai_user_limits (org_id, user_id, blocked) values ($1, $2, true)', [s.h.orgId, s.p.userId]);
+    const r = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
+    expect(r.card.facts.waits).toContain('turned Sprout off');
+    expect((await s.press(r.offer, pressed({}, r.card.facts))).body['outcome']).toBe('waits');
+    const [item] = await s.items();
+    await goPass(s.ctx, s.h.orgId);
+    expect(await s.run(item!.id)).toBeUndefined();
+    await s.db.query('delete from ai_user_limits where user_id = $1', [s.p.userId]);
+    // The card reads what holds it now, not what held it when it was raised.
+    expect((await s.h.call(BEN, `${SPROUT_API}/${s.c.id}/offer`)).body['waits'] ?? '').not.toContain('turned Sprout off');
+    await goPass(s.ctx, s.h.orgId);
+    expect((await s.run(item!.id)).template).toBe(DECK);
+  });
+
+  test('a run that spent what its person gave it stops, asks them, and goes on in the same chat only on their yes', async () => {
+    const s = await chat();
+    const r = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
+    await s.press(r.offer, pressed({ usd: 1 }, r.card.facts));
+    const [item] = await s.items();
+    const run = await s.run(item!.id);
+    await s.ok(await s.next(run.id, 'start'), { session: 'ses_1', at: 0 });
+    const send = await s.next(run.id, 'send');
+    await s.ok(send);
+    const turn = send.command.turn!;
+    const ev = (n: number, event: object) => ({ conversation: run.id, n, event });
+    await s.up(ev(1, { kind: 'turn.started', turn, message: 'm', model: 'claude-test' }), ev(2, { kind: 'turn.ended', turn, outcome: 'stopped', limit: 'cost', resumable: true, model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 1.01, ms: 5 }));
+    const end = (await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 1)).find((e) => e.kind === 'turn.ended');
+    expect(end).toMatchObject({ limit: 'budget' });
+    const at = async () => (await findItem(s.ctx, s.p, item!.key)).item;
+    for (let i = 0; i < 3; i++) await goPass(s.ctx, s.h.orgId);
+    const sent = async () => (await s.db.query("select 1 from sprout_events where conversation_id = $1 and body ->> 'kind' = 'queued'", [run.id])).length;
+    expect(await sent()).toBe(1);
+    expect((await at()).questions.map((q) => q.header)).toEqual([SPENT_HEAD]);
+    await answerQuestion(s.ctx, s.p, item!.key, { option: TRY_AGAIN }, 'yes-1');
+    await goPass(s.ctx, s.h.orgId);
+    expect((await until(() => s.next(run.id, 'send'), (x) => x.command.turn !== turn)).command.limits!.usd).toBeCloseTo(1, 2);
+    expect(await sent()).toBe(2);
+    for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
+    expect((await at()).questions).toEqual([]);
+  });
+});
+
+test("what nothing here makes is counted by its kind alone, for the organization's admins", async () => {
+  const s = await chat();
+  const door = await workDoor(s.ctx, s.p, s.c.id);
+  await door.gap('video');
+  await door.gap('video');
+  const month = new Date().toISOString().slice(0, 7);
+  const admin = (await personPrincipal(s.db, s.h.key(ANA).userId))!;
+  expect((await sproutAdminData(s.ctx, admin, month)).missing).toEqual([{ makes: 'A video', times: 2 }]);
+  const [row] = await s.db.query<Record<string, unknown>>('select * from sprout_gaps limit 1');
+  expect(Object.keys(row!).sort()).toEqual(['at', 'id', 'makes', 'org_id']);
+});

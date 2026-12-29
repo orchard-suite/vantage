@@ -5,16 +5,18 @@ description: How to use Vantage. Each page starts with the basics of one feature
 guide:
   program: vantage
   line: Learn Vantage one page at a time. Each page starts with the basics. Read further down for every detail.
+  # What the home opens with: practices, each done in a minute.
+  try: [make-an-item, answer-what-waits, find-one-size]
   parts:
-    - {name: 'Start here', line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, one-day, from-jira, find-your-way]}
-    - {name: 'Your day', line: 'The pages you open every morning.', pages: [today, inbox, notifications, time, dashboards, journal]}
-    - {name: 'Write and share', line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, comments, versions, share, import-export, guides]}
-    - {name: 'Track work', line: 'One piece of work, from an ask to proof it is done.', pages: [items, proof, questions, epics, lists, approvals, kinds, showcases, move-work-in]}
-    - {name: 'Plan and run a program', line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
-    - {name: 'Decide', line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
-    - {name: 'Work with agents', line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
-    - {name: 'Your account', line: 'How you sign in, and how Vantage looks for you.', pages: [profile, tokens]}
-    - {name: 'For admins', line: 'Look after the hub that everyone uses.', pages: [people, organization, hub-settings, sprout-admin, health, connectors, feeds, search-index]}
+    - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, one-day, from-jira, find-your-way]}
+    - {name: 'Your day', art: day, line: 'The pages you open every morning.', pages: [today, inbox, notifications, time, dashboards, journal]}
+    - {name: 'Write and share', art: write, line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, comments, versions, share, import-export, guides]}
+    - {name: 'Track work', art: track, line: 'One piece of work, from an ask to proof it is done.', pages: [items, proof, questions, epics, lists, approvals, kinds, showcases, move-work-in]}
+    - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
+    - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
+    - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
+    - {name: 'Your account', art: account, line: 'How you sign in, and how Vantage looks for you.', pages: [profile, tokens]}
+    - {name: 'For admins', art: admin, line: 'Look after the hub that everyone uses.', pages: [people, organization, hub-settings, sprout-admin, health, connectors, feeds, search-index]}
   reference:
     - {name: API, line: 'Every call a script can make, and what it answers.', href: /api}
   paths:
@@ -22,25 +24,25 @@ guide:
     - id: jira
       name: I come from Jira
       parts:
-        - {name: 'See what is different', line: 'The words, and what changes.', pages: [what-vantage-is, the-pieces, from-jira, find-your-way]}
-        - {name: 'Track work', line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists, move-work-in]}
-        - {name: 'Plan and run it', line: 'Sprints, dates, and the order.', pages: [plans, work-list, start-work, forecasts, roadmap, requests]}
-        - {name: 'Work with agents', line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff]}
+        - {name: 'See what is different', art: start, line: 'The words, and what changes.', pages: [what-vantage-is, the-pieces, from-jira, find-your-way]}
+        - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists, move-work-in]}
+        - {name: 'Plan and run it', art: plan, line: 'Sprints, dates, and the order.', pages: [plans, work-list, start-work, forecasts, roadmap, requests]}
+        - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff]}
     - id: run
       name: I run a program
       parts:
-        - {name: 'Start here', line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, today, inbox]}
-        - {name: 'Track work', line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists]}
-        - {name: 'Plan and run a program', line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
-        - {name: 'Decide', line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
-        - {name: 'Work with agents', line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff, agents-alone]}
+        - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, today, inbox]}
+        - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists]}
+        - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
+        - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
+        - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff, agents-alone]}
     - id: follow
       name: I only follow along
       parts:
-        - {name: 'Start here', line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way]}
-        - {name: 'Read and comment', line: 'Where things are, and how to say something.', pages: [today, inbox, spaces, comments]}
-        - {name: 'Follow the work', line: 'See how it is going without asking.', pages: [items, forecasts, roadmap, showcases]}
-        - {name: 'Ask', line: 'Let an agent look for you.', pages: [sprout]}
+        - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way]}
+        - {name: 'Read and comment', art: write, line: 'Where things are, and how to say something.', pages: [today, inbox, spaces, comments]}
+        - {name: 'Follow the work', art: track, line: 'See how it is going without asking.', pages: [items, forecasts, roadmap, showcases]}
+        - {name: 'Ask', art: agents, line: 'Let an agent look for you.', pages: [sprout]}
 views:
   - {id: slides-what-vantage-is, kind: deck, title: 'The short story', file: pages/decks/what-vantage-is.md}
   - {id: slides-the-pieces, kind: deck, title: 'Every piece on one page', file: pages/decks/the-pieces.md}

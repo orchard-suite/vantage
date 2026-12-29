@@ -117,6 +117,33 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect([await w.at(w.one), (await w.chats(w.one)).length]).toEqual([asleep, 3]);
   });
 
+  test('a builder its person stops in its own app is not started again when its session closes, until they start the item', async () => {
+    const w = await pressed();
+    await w.press(w.one);
+    await w.pass();
+    const [chat] = await w.chats(w.one);
+    const db = w.t.ctx.db;
+    const ends = (turn: string, outcome: 'stopped' | 'failed') => appendEvents(db, chat!.id, [{ kind: 'turn.ended', turn, outcome, model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0 }, { kind: 'state', state: 'done' }]);
+    const sent = async () => (await db.query("select 1 from sprout_queue where conversation_id = $1 and state = 'queued'", [chat!.id])).length;
+    // Its session closed long enough ago that the check would start it again.
+    const closes = async (turn: string, outcome: 'stopped' | 'failed') => {
+      await db.query("update sprout_queue set state = 'dropped' where conversation_id = $1", [chat!.id]);
+      await ends(turn, outcome);
+      const id = (await findItem(w.t.ctx, w.p, w.one)).item.id;
+      await itemTransaction(db, async (tx) => append(tx, { orgId: w.p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: w.p.userId, how: 'exited' }, actor: HUB, key: undefined, answer: 'let go', named: () => [] }));
+      await db.query("update item_events set at = at - interval '1 hour' where item_id = $1", [id]);
+      await w.pass();
+    };
+    await closes('t1', 'stopped');
+    expect(await sent()).toBe(0);
+    await w.press(w.one, 2);
+    await w.pass();
+    expect(await sent()).toBe(1);
+    // One that broke by itself is still started again.
+    await closes('t2', 'failed');
+    expect(await sent()).toBe(1);
+  });
+
   test('beside a builder on another part of its parent, "Start after" holds the start until that work ends, and a plain start does not', async () => {
     const w = await pressed();
     for (const part of [w.one, w.two]) await link(w.t.ctx, w.p, part, { rel: 'part-of', target: w.three }, `part-${part}`);

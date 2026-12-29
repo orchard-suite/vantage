@@ -109,7 +109,7 @@ export interface AdminSproutModel {
   readonly agentsPage?: AgentsPage;
   readonly runs: readonly SproutFact[];
   readonly powers: { readonly has: readonly string[]; readonly lacks: readonly string[] };
-  /** The estate's settings: skills' sources, the web and its lists, limits, and how long conversations are kept. */
+  /** The estate's settings: the spaces that write skills, the web and its lists, limits, and how long conversations are kept. */
   readonly settings: SproutText;
   readonly layer: SproutText & {
     readonly history: readonly LayerHistoryRow[];
@@ -119,7 +119,7 @@ export interface AdminSproutModel {
   readonly skills: {
     readonly source: string;
     readonly chief: string;
-    readonly rows: readonly { readonly name: string; readonly line: string; readonly uses: string; readonly refused?: string }[];
+    readonly rows: readonly { readonly name: string; readonly line: string; readonly uses: string }[];
     readonly none: string;
   };
   readonly tools: string;
@@ -196,12 +196,11 @@ function powers(d: SproutAdminData): AdminSproutModel['powers'] {
 
 function skills(d: SproutAdminData): AdminSproutModel['skills'] {
   const s = d.skills;
-  const sync = s.sync ? (s.sync.failed ? `; the last read failed: ${s.sync.failed}` : `; last read ${s.sync.at.slice(0, 10)}, ${plural(s.sync.skills ?? 0, 'skill')} loaded`) : '';
   return {
-    source: `${s.marketplace ? `The marketplace ${s.marketplace}${sync}.` : 'No marketplace.'} ${s.workspaces.length ? `${s.workspaces.join(', ')} write their own.` : 'No space writes its own.'}`,
+    source: `Each person's come from their tool packs. ${s.workspaces.length ? `${s.workspaces.join(', ')} ${s.workspaces.length === 1 ? 'writes its own' : 'write their own'}.` : 'No space writes its own.'}`,
     chief: s.chief ? `${s.chief} fills the chief of staff slot.` : 'The chief of staff that ships with Vantage fills its slot.',
-    rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin}, version ${r.version}${r.scripts ? `, ${plural(r.scripts, 'script')} it cannot run` : ''}`, uses: plural(r.uses, 'use'), ...(r.refused ? { refused: r.refused } : {}) })),
-    none: 'No skills yet. The estate writes one at skills/<plugin>/<name>, or names a marketplace in the settings.',
+    rows: s.rows.map((r) => ({ name: r.name, line: `${r.origin === 'estate' ? 'The organization, for the chief of staff' : 'A space'}, version ${r.version}`, uses: r.origin === 'estate' ? '' : plural(r.uses, 'use') })),
+    none: 'None written here yet. Turn a space on under Settings, and its owner writes one at skills/<space>/<name>.',
   };
 }
 

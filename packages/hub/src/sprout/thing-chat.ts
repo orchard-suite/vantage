@@ -15,6 +15,7 @@ import { requireDecision } from '../decisions/read.ts';
 import { deskRun } from '../desk/acts.ts';
 import { fileHere } from '../files/home.ts';
 import { guideHref, pageNamed } from '../guide/book.ts';
+import { helpFor, OWN } from '../guide/own-text.ts';
 import { shippedGuide } from '../guide/shipped.ts';
 import { HttpError } from '../http.ts';
 import { parseAddress } from '../text/address.ts';
@@ -73,6 +74,10 @@ export async function askedThing(ctx: AppContext, p: Principal, ref: AboutRef): 
   if (a.kind === 'file') {
     const { id, file } = await fileHere(ctx, p, a.id);
     return { key: `file:${id}`, title: file?.name ?? 'A file', href: `/files/${encodeURIComponent(id)}`, address: `files/${id}` };
+  }
+  if (a.kind === 'help' && a.page?.startsWith(OWN)) {
+    const t = await helpFor(ctx, p, a.page);
+    return { key: `help:${t.address.slice('help/'.length)}`, title: t.title, href: inHub(t.link), address: t.address };
   }
   if (a.kind === 'help' && a.page) {
     const book = shippedGuide();

@@ -19,6 +19,10 @@ The first row of each group frees the most work. Press a row to open its card.
 
 ## Approve or turn down
 
+Do it here first. Then do it for real.
+
+![Answer what waits for you](pictures/practices/answer-what-waits.json)
+
 1. Read the top box. It lists exactly what will change. Clear a tick to leave that change out.
 2. Read **Why it asks**.
 3. Press **Approve**, or press **Send back with a note** and say what is wrong.
@@ -47,6 +51,10 @@ Your answer goes to the one who asked, and stays with the work.
 If you cannot do it, write why and press **I cannot**. If it no longer matters, press **Not needed**.
 
 ## Put something off
+
+Do it here first. Then do it for real.
+
+![Put something off until tomorrow](pictures/practices/snooze-a-card.json)
 
 1. Open the card and press **Snooze**.
 2. Pick **Later today**, **Tomorrow**, **Next week**, or a day and a time.

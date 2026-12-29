@@ -1,5 +1,9 @@
 ## Start one item
 
+Do it here first. Then do it in your own space.
+
+![Start an item](pictures/practices/start-an-item.json)
+
 1. Open the item.
 2. Press **Start**. An agent takes it and begins.
 
@@ -58,7 +62,7 @@ Press **Answer** on each one. This is the part of the page to look at every day.
 
 3. Say what to do differently and press **Send to the agent**. It reads your message at its next step.
 
-To end the work, press **Stop the agent**. Everything it saved is kept, and nothing starts the item again until you press Start.
+To end the work, press **Stop the agent**. Everything it saved is kept, and nothing starts the item again until you press Start. Stopping it in the app it runs in, on your own computer, does the same.
 
 ---
 

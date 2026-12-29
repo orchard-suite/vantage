@@ -20,6 +20,8 @@ Open the space and press **Docs** in its menu. The list is the same, for that sp
 
 Point at a document and press its star. It moves to **Starred**, at the top of the Library, and to the list of spaces.
 
+![Star what you open often](pictures/practices/star-a-document.json)
+
 ---
 
 ## See pictures in place of rows

@@ -16,6 +16,8 @@ pictures:
   - {name: org-open, at: '/admin/organization?scope=technology', size: {width: 1600, height: 1000}, crop: {x: 645, y: 140, height: 490}}
   - {name: org-rules, at: '/admin/organization?scope=acme&tab=rules', crop: {x: 236, height: 640}}
   - {name: org-move, at: '/admin/organization?scope=acme&tab=move', crop: {x: 236, y: 70, height: 500}}
+  - {name: org-guide, at: /guide, of: css .go-band, pad: 12}
+  - {name: org-guide-admin, at: /admin/organization/guide, crop: {x: 236, y: 60, height: 560}}
   # The hub
   - {name: control-map, at: /admin, size: {width: 1300, height: 1000}, crop: {x: 236, height: 860}}
   - {name: control-needs, at: /admin, size: {width: 1300, height: 2300}, of: 'css section:has(> h2:has-text("Needs an admin")), section:has(> * h2:has-text("Needs an admin"))', pad: 8, crop: {height: 490}}
@@ -31,6 +33,7 @@ pictures:
   - {name: sa-agents, at: '/admin/sprout?tab=agents', size: {width: 1300, height: 1400}, crop: {x: 236, y: 150, height: 880}}
   - {name: sa-form, at: '/admin/sprout?tab=form', size: {width: 1300, height: 1400}, crop: {x: 236, y: 140, height: 760}}
   - {name: sa-tools, at: '/admin/sprout?tab=tools', crop: {x: 236, y: 140, height: 380}}
+  - {name: sa-shelf, at: '/admin/sprout?tab=tools', size: {width: 1300, height: 2000}, of: 'css #shelf', pad: 8}
   - {name: sa-use, at: '/admin/sprout?tab=use', size: {width: 1300, height: 1400}, crop: {x: 236, y: 140, height: 680}}
   - {name: money-limits, at: /admin/money, size: {width: 1300, height: 2000}, crop: {x: 236, y: 1230, height: 400}}
   - {name: money-used, at: /admin/money, size: {width: 1300, height: 1400}, crop: {x: 236, y: 132, height: 340}}

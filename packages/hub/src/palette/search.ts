@@ -31,6 +31,7 @@ import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
 import { can } from '../roles.ts';
 import { guideHits } from '../guide/hits.ts';
+import { orgHits } from '../guide/org.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
@@ -127,7 +128,8 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     .slice(0, each)
     .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, filter: `workspace: ${w.slug}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
 
-  const [items, records, docs, people, themes] = await Promise.all([
+  const [own, items, records, docs, people, themes] = await Promise.all([
+    orgHits(ctx, p, q, GUIDE_EACH),
     find(ctx, p, { typed: q, limit: each, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
     ids.length
       ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
@@ -160,7 +162,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     spaces,
     items: await itemHits(ctx, p, items, ids, names),
     records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, filter: `rests-on: ${refOf(r)}`, mark: { seal: r.status } })),
-    docs: [...docs.map((d): PaletteHit => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })), ...guideHits(q, GUIDE_EACH).map((h): PaletteHit => ({ title: h.title, href: h.href, where: 'Vantage guide', mark: { icon: 'book' } }))],
+    docs: [...docs.map((d): PaletteHit => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })), ...[...own, ...guideHits(q, GUIDE_EACH)].slice(0, GUIDE_EACH).map((h): PaletteHit => ({ title: h.title, href: h.href, where: 'Vantage guide', mark: { icon: 'book' } }))],
     ...themes,
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {

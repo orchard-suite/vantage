@@ -5,6 +5,7 @@
 import type { AgentRow, AgentsPage, WaitingAgent } from '../../../hub/src/web/admin-agents.ts';
 import { Alert } from '../kit/alert.tsx';
 import { cols } from '../kit/admin.tsx';
+import { HeldFold } from '../kit/held-tools.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { CallButton, CallForm, Note, Sec, useCall } from '../kit/settings.tsx';
 
@@ -23,6 +24,7 @@ function Waiting({ w }: { readonly w: WaitingAgent }) {
               {r.was === undefined ? null : <> (now: {r.was})</>}
             </small>
           ))}
+          <HeldFold rows={w.holds} />
         </span>
       </div>
       <div className="st-td end">{w.approve ? <CallButton label={w.approve.label} method="POST" url={url(w.name, 'approve')} body={{ version: w.approve.version, mark: w.approve.mark }} confirm={w.approve.confirm} primary /> : null}</div>
@@ -102,6 +104,7 @@ export function AgentsBody({ m }: { readonly m: AgentsPage }) {
                   <span className="st-who">
                     <b>{a.title}</b>
                     <small>{a.line}</small>
+                    <HeldFold rows={a.holds} />
                   </span>
                 </div>
                 <div className="st-td" data-l="Who may use it">
@@ -124,6 +127,7 @@ export function AgentsBody({ m }: { readonly m: AgentsPage }) {
                   <span className="st-who">
                     <b>{o.title}</b>
                     <small>{o.line}</small>
+                    <HeldFold rows={o.holds} />
                   </span>
                 </div>
                 <div className="st-td end">

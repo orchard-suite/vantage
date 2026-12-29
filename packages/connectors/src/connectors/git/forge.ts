@@ -67,10 +67,6 @@ export interface RepositoryReader {
    * parent landed alone.
    */
   landed(sha: string, max: number): Promise<string[]>;
-  /** Every file at a ref, each with its blob's hash, so a reader fetches only what changed. Throws the forge's 404 for a ref it lacks. */
-  tree(ref: string): Promise<ForgeFile[]>;
-  /** One file's text at a ref. */
-  file(ref: string, path: string): Promise<string>;
   /**
    * How the repository's pipelines' tests ended on each version, for the
    * pipeline runs whose test runs finished since the time given (VAN-3171).
@@ -86,15 +82,6 @@ export interface ForgeTests {
   readonly at: string;
   readonly passed: boolean;
 }
-
-/** A file in a tree: its path from the root, and the hash of its contents. */
-export interface ForgeFile {
-  readonly path: string;
-  readonly sha: string;
-}
-
-/** Decodes a file the forge answered as base64. */
-export const fromBase64 = (content: string): string => Buffer.from(content.replace(/\n/g, ''), 'base64').toString('utf8');
 
 /** How a pipeline or a job stands: running until it finishes, then passed, failed, or other (cancelled, skipped, manual). */
 export type RunState = 'running' | 'passed' | 'failed' | 'other';

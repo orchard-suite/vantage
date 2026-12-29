@@ -28,6 +28,8 @@ To look at how it goes, open the item. The card shows what the builder is doing 
 
 If it goes the wrong way, tell it.
 
+![Tell an agent to do it differently](pictures/practices/steer-an-agent.json)
+
 1. Press the three dots, then **Steer the agent**.
 2. Say what to do differently.
 

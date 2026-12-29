@@ -13,7 +13,7 @@ It can have more. What you get depends on what your organization turned on.
 
 To find out what you have, ask it: "Which tools do you have for me?"
 
-If one is missing, ask an admin. They turn it on for everyone at once. A tool always acts as you, so it cannot open somebody else's mail.
+If one is missing, ask an admin. They turn it on for everyone at once. A tool always acts as you, so it cannot open somebody else's mail. [Where tools come from](view:sprout-admin#shelf) tells an admin more.
 
 ## Ask about part of a page
 

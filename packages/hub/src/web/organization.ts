@@ -17,7 +17,7 @@ import type { GovModel } from './governance-page.ts';
 import type { AdminAccessModel } from './admin-access.ts';
 import { usd } from '../revise/prices.ts';
 import { plural } from './library.ts';
-import { orgHref, ORG_TABS, type OrgShow, type OrgTab } from './organization-paths.ts';
+import { orgHref, ORG_GUIDE_ROOM, ORG_TABS, type OrgShow, type OrgTab } from './organization-paths.ts';
 
 export type OrgTone = 'ok' | 'warn' | 'idle';
 
@@ -60,7 +60,7 @@ export interface OrgNode {
 
 export interface OrgCore {
   readonly tab: OrgTab;
-  readonly tabs: readonly { readonly id: OrgTab; readonly label: string; readonly href: string; readonly current: boolean }[];
+  readonly tabs: readonly { readonly id: OrgTab | 'guide'; readonly label: string; readonly href: string; readonly current: boolean }[];
   readonly show: OrgShow;
   readonly filters: readonly { readonly id: OrgShow; readonly label: string; readonly n?: number; readonly href: string; readonly on: boolean }[];
   readonly tree: readonly OrgRow[];
@@ -125,9 +125,10 @@ export function orgCore(f: OrgFacts, o: { readonly tab: OrgTab; readonly show: O
   ];
   const TAB_WORDS: Readonly<Record<OrgTab, string>> = { scope: 'This area', rules: 'Who sets the rules', move: 'Move things', access: 'Access' };
   const tabs = ORG_TABS.filter((t) => o.admin || t !== 'access').map((t) => ({ id: t, label: TAB_WORDS[t], href: orgHref({ ...(pick ? { scope: pick } : {}), tab: t, show: o.show }), current: t === o.tab }));
+  const guide = o.admin ? [{ id: 'guide' as const, label: 'Guide', href: ORG_GUIDE_ROOM, current: false }] : [];
   return {
     tab: o.tab,
-    tabs,
+    tabs: [...tabs, ...guide],
     show: o.show,
     filters,
     tree: shown.map(({ look: _l, noSpace: _n, ...r }) => ({ ...r, current: r.id === pick })),

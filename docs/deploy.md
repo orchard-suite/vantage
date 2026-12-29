@@ -862,7 +862,10 @@ The runtime needs, in the same estate:
 - For each template, its agent's automation token, made by an org admin
   with `workspace: installs`.
 - Its own agent here (`reader`), which tells the hub every template it
-  runs: `PUT /api/v1/runtime/templates`. The install form, Start, and
+  runs, and every tool on its shelf: `PUT /api/v1/runtime/templates`.
+  It sends no tool's address, scope, or credential, and the hub keeps
+  none. A runtime that tells no shelf leaves the Tools tab saying so.
+  The install form, Start, and
   the Agents tab list what it told, and need no catalog. A runtime older
   than that list tells of none and vets each agent itself: until one
   tells, chats run on the agent an admin picked for Sprout, installed

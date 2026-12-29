@@ -1,4 +1,4 @@
--- locks: item_rows, sprout_conversation_rows, sprout_turn_rows
+-- locks: item_rows, sprout_conversation_rows, sprout_turn_rows, users, orgs
 -- Work a person asked Sprout for in a chat that needs an agent of its own
 -- (ORC-0069 points 3, 4, 5, and 10): the card Sprout showed, held until its
 -- person presses Start or Not now, or the order they gave. The card files

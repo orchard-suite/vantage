@@ -1,8 +1,8 @@
 /**
  * Sprout's settings as a form (VAN-5048 point 4): the fields an admin sets
  * often, read from the same text an agent reads at `sprout`, and saved back
- * into that text with the rest left as it was. The marketplace and how
- * conversations are kept stay in the text, which the form keeps whole.
+ * into that text with the rest left as it was. How conversations are kept
+ * stays in the text, which the form keeps whole.
  */
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -26,14 +26,13 @@ export interface SproutForm {
   readonly personas: readonly string[];
   readonly skills: { readonly workspaces: readonly string[]; readonly chief: string; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[]; readonly shipped: string };
   readonly seat: { readonly name: string; readonly usdMonth: number | null; readonly bought: number | null; readonly notRenewed: number | null };
-  /** What stays in the text: the marketplace, how conversations are kept, and where they may run, in words. */
+  /** What stays in the text: how conversations are kept, and where they may run, in words. */
   readonly kept: readonly string[];
 }
 
 /** The form from the settings' text, with the choices beside it. */
 export function sproutForm(t: { readonly version: string; readonly text: string }, c: { readonly refused?: string | undefined; readonly personas: readonly string[]; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[]; readonly shipped: string }): SproutForm {
   const s = SproutSettingsSchema.parse(parse(t.text) ?? {});
-  const m = s.skills.marketplace;
   return {
     version: t.version,
     web: { on: s.web.on, allow: s.web.allow, block: s.web.block, ...(c.refused ? { refused: c.refused } : {}) },
@@ -45,7 +44,7 @@ export function sproutForm(t: { readonly version: string; readonly text: string 
     personas: c.personas,
     skills: { workspaces: s.skills.workspaces, chief: s.skills.chief ?? '', teams: c.teams, chiefs: c.chiefs, shipped: c.shipped },
     seat: { name: s.seat?.name ?? '', usdMonth: s.seat?.usd_month ?? null, bought: s.seat?.bought ?? null, notRenewed: s.seat?.not_renewed ?? null },
-    kept: [m ? `Skills come from the marketplace ${m.repository}${m.ref ? ` at ${m.ref}` : ''}.` : 'No marketplace.', s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.', s.hosts.shared ? 'A conversation on an agent template a person holds runs in a sandbox of its own; every other runs in the hub.' : 'Every conversation runs in the hub.', ...(s.hosts.own_machines ? ['People may name their own machine as a host.'] : [])],
+    kept: [s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.', s.hosts.shared ? 'A conversation on an agent template a person holds runs in a sandbox of its own; every other runs in the hub.' : 'Every conversation runs in the hub.', ...(s.hosts.own_machines ? ['People may name their own machine as a host.'] : [])],
   };
 }
 
