@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.52.0](https://github.com/orchard-suite/vantage/compare/v11.51.0...v11.52.0) (2026-12-29)
+
+### Features
+
+* **vantage:** settle builder chats that must wait ([b3fe465](https://github.com/orchard-suite/vantage/commit/b3fe4651428cfb9a27339683b6a86727532ff7be))
+
+### Bug Fixes
+
+* **vantage:** name a shelved builder's reason paused ([23ec048](https://github.com/orchard-suite/vantage/commit/23ec0483e828fa720d4bf3bfbf5fa03d42f7e53b))
+
 ## [11.51.0](https://github.com/orchard-suite/vantage/compare/v11.50.1...v11.51.0) (2026-12-29)
 
 ### Features
