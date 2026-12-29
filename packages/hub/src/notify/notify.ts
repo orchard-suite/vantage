@@ -70,7 +70,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
   token: 'An admin gives a token of yours an end date',
-  tools: "A new version of a tool switched on for everyone serves nobody until you turn it on",
+  tools: "A new version of a tool switched on for everyone waits for your yes",
   voice: 'Sprout studied how you write, or how your team does, and has something to show',
 };
 
@@ -82,7 +82,7 @@ export type Channel = (typeof CHANNELS)[number];
  * Each kind's channel until a person changes it (VAN-6003, VAN-6007). Email
  * is for what an admin must handle and has no other place a person looks:
  * a failed publication, a request to read a bundle they steward, and a new
- * version of a switched tool that serves nobody until they turn it on. Every
+ * version of a switched tool that waits for their yes. Every
  * other kind, an ask included, starts in the inbox, where the Desk already
  * shows what waits on the person. Drift is already on the diagram, so it
  * starts off. Any kind is one pick away from email.

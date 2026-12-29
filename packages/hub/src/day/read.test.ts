@@ -150,7 +150,8 @@ describe("a person's day", () => {
   test("a switched tool's new version reaches the admin's Inbox once, Today says it waits on an admin, and turning it on brings the day back at once", async () => {
     const { t, ada, bob, net } = await world();
     expect((await readDay(t.ctx, bob.principal)).activity.length).toBeGreaterThan(0);
-    // The runtime runs version 4 now; the runtime serves version 3 to nobody, so no read of the person's reaches Graph.
+    // The runtime runs version 4 now, and the hub kept no copy of version 3, so nobody has either and no read of the person's reaches Graph.
+    await t.ctx.db.query('update tool_switches set copy = null');
     await tell(t.ctx, ada.principal.orgId, { ...template, version: 4 });
     const answer = net.also;
     net.also = (c) => {

@@ -864,9 +864,9 @@ The runtime needs, in the same estate:
 - Its own agent here (`reader`), which tells the hub every template it
   runs, and every tool on its shelf: `PUT /api/v1/runtime/templates`.
   It sends no tool's address, scope, or credential, and the hub keeps
-  none. A runtime that tells no shelf leaves the Tools tab saying so.
+  none. A runtime that tells no shelf leaves Every tool saying so.
   The install form, Start, and
-  the Agents tab list what it told, and need no catalog. A runtime older
+  Agents and skills list what it told, and need no catalog. A runtime older
   than that list tells of none and vets each agent itself: until one
   tells, chats run on the agent an admin picked for Sprout, installed
   jobs run, and no agent can be given or installed here. So the hub and

@@ -116,7 +116,7 @@ describe("the organization's switch on a person's tools", () => {
     expect((await put(bob.headers, 'mail', { on: true, version: 3 })).status).toBe(403);
     expect((await t.json('/api/v1/switches', { headers: bob.headers })).status).toBe(403);
     // A live template that does not say whose tools it names is offered nowhere.
-    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null }] });
+    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null, kept: false }] });
     expect((await put(ada.headers, 'mail', { on: true })).status).toBe(400);
     expect((await put(ada.headers, 'mail', { on: true, version: 2 })).status).toBe(409);
     expect((await put(ada.headers, 'ledger', { on: true, version: 3 })).status).toBe(400);
@@ -129,8 +129,9 @@ describe("the organization's switch on a person's tools", () => {
     expect((await t.json('/api/v1/switches/mail?person=eve@quay.example', { headers: reader })).body).toMatchObject({ covers: false });
     expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: bob.headers })).status).toBe(403);
 
-    // The runtime runs a newer version: the switch still names the one the admin read, and only the new one can be turned on.
+    // The runtime runs a newer version: the copy the admin read goes on serving, and only the new one can be turned on.
     await tell(t.ctx, ada.principal.orgId, template('mail', 'personal', 4));
+    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).body).toMatchObject({ version: 3, covers: true, serves: { name: 'mail', version: 3, mark: 'copy-3' } });
     expect((await put(ada.headers, 'mail', { on: true, version: 3 })).status).toBe(409);
     expect((await put(ada.headers, 'mail', { on: true, version: 4 })).body).toMatchObject({ version: 4, on: true });
     expect((await put(ada.headers, 'mail', { on: false })).body).toMatchObject({ version: 4, on: false });

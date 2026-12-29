@@ -86,9 +86,9 @@ export function keptModels(ctx: AppContext, list: ListModels, now: () => number 
 }
 
 const shared = new WeakMap<AppContext, ReadModels>();
-/** The one kept list of a process, so the chat and the pages of Admin ask Claude once between them; the first to ask says how. */
+/** The one kept list of a process, so the chat and the pages of Admin ask Claude once between them. Whoever names how to ask sets it for all. */
 export function readModels(ctx: AppContext, list?: ListModels): ReadModels {
-  const kept = shared.get(ctx) ?? keptModels(ctx, list ?? claudeModels(ctx));
+  const kept = (list ? undefined : shared.get(ctx)) ?? keptModels(ctx, list ?? claudeModels(ctx));
   shared.set(ctx, kept);
   return kept;
 }

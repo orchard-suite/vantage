@@ -82,4 +82,4 @@ Every version is kept. The list is under the box, with who changed it and when. 
 
 ## For admins
 
-The words of the organization and the personas are in **Admin**, then **Sprout**. They reach everyone, so try them on yourself first. See [Look after Sprout](view:sprout-admin).
+The words of the organization and the personas are in **Admin**, then **Sprout**. They reach everyone, so try them on yourself first. See [Sprout for everyone](view:sprout-admin#voice).
