@@ -3,7 +3,7 @@
  * (JNL-5002), the same as a laptop's: Sprout never journals in the turn
  * itself. A turn the hub opened (a wake, a Start, an answer passed on)
  * goes too, named as the hub's, since it is where the work a person asked
- * for ends (JNL-5004). A job's run sends its own words (jobs/journal-run.ts).
+ * for ends (JNL-5005). A job's run sends its own words (jobs/journal-run.ts).
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
@@ -65,7 +65,7 @@ export async function journalSproutTurn(ctx: AppContext, t: SproutTurn, again = 
     const id = await receiveTurn(ctx.db, t.orgId, t.userId, home.id, { source: 'sprout', conversation: t.conversationId, startedAt: ask.startedAt.toISOString(), endedAt: ask.endedAt.toISOString(), prompt: ask.prompt, byHub: ask.byHub, messages, again, run: hubSession(SPROUT_AGENT.id, t.conversationId) });
     if (!id) return false;
     ctx.metrics.journalTurns.add(1, { source: 'sprout', outcome: 'received' });
-    const jobs = await turnsSaved(ctx, t.orgId, t.userId);
+    const jobs = again ? 0 : await turnsSaved(ctx, t.orgId, t.userId);
     ctx.log.info('journal.turn.received', { source: 'sprout', kept: true, jobs, conversationId: t.conversationId });
     return true;
   } catch (err) {

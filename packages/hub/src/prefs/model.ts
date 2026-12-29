@@ -74,7 +74,7 @@ export const PREFS = {
   'day.lanes': { schema: DayLanesSchema, fallback: DAY_LANES },
   /** The shared dashboards the person hid from their home, as `<workspace>/<slug>` (VAN-5059 point 11). */
   'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
-  /** The notes under a journal day show beside its story (JNL-5004): off until the person turns them on, then on every day. */
+  /** The notes under a journal day show beside its story (JNL-5005): off until the person turns them on, then on every day. */
   'journal.notes': { schema: z.enum(['show', 'hide']), fallback: 'hide' },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },

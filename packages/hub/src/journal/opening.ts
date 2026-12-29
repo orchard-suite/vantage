@@ -1,5 +1,5 @@
 /**
- * Who opened a turn: its person, or the hub in their place (JNL-5004). A
+ * Who opened a turn: its person, or the hub in their place (JNL-5005). A
  * hub's prompt reads like a person's in a transcript, so a journal that
  * takes it for theirs says "I asked" for what nobody typed. Every prompt
  * the hub sends opens with one of these words.

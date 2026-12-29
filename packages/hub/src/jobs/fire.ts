@@ -148,7 +148,7 @@ export async function turnsSaved(ctx: AppContext, orgId: string, userId: string,
   if (!jobRunner(ctx.config)) return 0;
   const installs = (await installsNaming(ctx.db, orgId, userId)).filter((i) => i.trigger.on === 'turns' && isOn(i, userId));
   if (!installs.length) return 0;
-  const waits = await maybe<{ at: Date | null; still: boolean | null }>(ctx.db, "select min(received_at) as at, bool_and(open) as still from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, userId]);
+  const waits = await maybe<{ at: Date | null; still: boolean | null }>(ctx.db, "select min(received_at) as at, bool_and(open) as still from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting' and not again", [orgId, userId]);
   if (!waits?.at) return 0;
   const most = new Date(waits.at).getTime() + TURNS_MOST_MINUTES * 60_000;
   // A turn whose agent still has work running is quiet, not over: while only such turns wait, they wait their most, so the day hears how each came out.
@@ -385,7 +385,7 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   if (why) return { install: id, person, skipped: why };
   // Finished turns fire once for each burst: when the newest waiting turn came names the fire, so a check that finds the same turns again is that fire.
   if (payload['turns'] === true && person) {
-    const w = await maybe<{ n: number; newest: string | null }>(ctx.db, "select count(*)::int as n, to_char(max(received_at) at time zone 'UTC', 'YYYYMMDD\"T\"HH24MISS.US') as newest from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, person]);
+    const w = await maybe<{ n: number; newest: string | null }>(ctx.db, "select count(*)::int as n, to_char(max(received_at) at time zone 'UTC', 'YYYYMMDD\"T\"HH24MISS.US') as newest from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting' and not again", [orgId, person]);
     if (!w?.n || !w.newest) return { install: id, person, skipped: 'no turn waits for the journal' };
     // Its writes would be refused (VAN-2018): it costs nothing until its person lets background runs write their journal.
     const home = await maybe<{ on: boolean }>(ctx.db, "select coalesce(settings->>$3 = 'on', false) as on from workspaces where org_id = $1 and owner_user_id = $2 and kind = 'personal' and disabled_at is null limit 1", [orgId, person, BACKGROUND_WRITERS]);

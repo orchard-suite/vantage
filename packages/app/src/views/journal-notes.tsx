@@ -1,5 +1,5 @@
 /**
- * The notes under a journal day (JNL-5004): the small facts its story was
+ * The notes under a journal day (JNL-5005): the small facts its story was
  * written from, each with who did it. They are for agents, so the day reads
  * without them; one switch at the top of the page shows them on every day,
  * each under the subject it belongs to.
