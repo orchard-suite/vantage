@@ -2930,7 +2930,9 @@ export interface IndexTarget {
   Code's words, with Refresh. A message keeps its first line's indent
   when it has several lines. A
   screen reader hears how a turn stands ("Working", "Needs your input",
-  "Done", "Failed", "Stopped"); the conversation itself is a named region
+  "Done", "Failed", "Stopped"), and a person may choose to hear each message
+  Sprout finishes on the way too, or those and every step (`sprout.aloud`,
+  on their Engine and tools page; a change replays nothing already said); the conversation itself is a named region
   and not a live one, so an answer is not read out word by word as it
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily

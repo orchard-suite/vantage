@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import type { ChatAloud } from '../../../../hub/src/sprout/chat-view.ts';
 import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
 import { conversationOf } from '../testing/stream.ts';
-import { nextTurnDetailAnnouncement, turnDetail, type ScreenReaderAnnouncements, type TurnDetailMemory, type TurnDetailSnapshot, type TurnMessage } from './turn-detail-announcement.ts';
+import { nextTurnDetailAnnouncement, turnDetail, type TurnDetailMemory, type TurnDetailSnapshot, type TurnMessage } from './turn-detail-announcement.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 const prompt: EventBody[] = [{ kind: 'sent', id: 'prompt', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'state', state: 'working' }];
@@ -26,7 +27,7 @@ type Frame = Pick<TurnDetailSnapshot, 'status' | 'activity' | 'messages'>;
 const said = (id: string, finished = true, fresh = false): TurnMessage => ({ id, text: id, finished, fresh });
 const frame = (activity: string | null, messages: ReadonlyArray<TurnMessage> = [], status: TurnDetailSnapshot['status'] = 'working'): Frame => ({ status, activity, messages });
 
-function speak(level: ScreenReaderAnnouncements, frames: ReadonlyArray<Frame>) {
+function speak(level: ChatAloud, frames: ReadonlyArray<Frame>) {
   let memory: TurnDetailMemory | null = null;
   const spoken: string[] = [];
   for (const next of frames) {
