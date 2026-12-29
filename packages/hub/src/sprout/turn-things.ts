@@ -105,7 +105,7 @@ export async function turnThings(ctx: AppContext, t: EndedTurn): Promise<Extract
   // What may wait on the person: a thing the answer names, or one the turn opened.
   const named = new Set([...keysIn(words), ...sources.flatMap((s) => (s.how === 'read' && s.address ? keysIn(s.address) : []))]);
   // A wake's own items link in the chat beside what the turn read, whether its words name them or not.
-  const woke = (await ctx.db.query<{ news: readonly NewsLine[] | null }>('select news from sprout_queue where conversation_id = $1 and turn = $2 and news is not null', [t.conversationId, t.turn])).flatMap((r) => (r.news ?? []).map((l) => l.key));
+  const woke = (await ctx.db.query<{ news: readonly NewsLine[] | null }>('select news from sprout_queue where conversation_id = $1 and turn = $2 and news is not null', [t.conversationId, t.turn])).flatMap((r) => (r.news ?? []).flatMap((l) => (l.what === 'chat' ? [] : [l.key])));
   const keys = new Set([...named, ...woke, ...sources.flatMap((s) => (s.address ? keysIn(s.address) : []))]);
   if (!sources.length && !keys.size) return undefined;
   const person = await personPrincipal(ctx.db, t.userId);
