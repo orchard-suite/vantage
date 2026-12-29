@@ -10,6 +10,8 @@ All four are measured from your own past work. Nobody types an estimate, so nobo
 
 You see two days, an early one and a late one. The late one is the one to promise. When very little work like this has been done here, Vantage says it does not know yet. That is better than a wrong date.
 
+![A running plan, with the day it will likely be done](pictures/plan-running.webp)
+
 ## The line that decides the date
 
 Most work can happen side by side. One chain cannot: this waits on that, which waits on something else. That chain decides the day. A plan shows it as **the path**.

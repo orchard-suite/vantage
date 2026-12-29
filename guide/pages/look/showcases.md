@@ -1,3 +1,5 @@
+![A showcase of finished work](pictures/showcase.webp)
+
 ## What each part does
 
 | Part | |
@@ -6,6 +8,8 @@
 | **The list** | Every showcase in a space, newest first. |
 | **Edition** | Each time it is made again it gets a new number. |
 | **Download** | Saves the page as one file you can send. |
+
+![Every showcase, newest first](pictures/showcases.webp)
 
 ## Limits
 

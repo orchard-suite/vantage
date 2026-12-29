@@ -1,3 +1,5 @@
+![An exception, with its reason and its last day](pictures/exception.webp)
+
 ## What each part does
 
 | Part | |

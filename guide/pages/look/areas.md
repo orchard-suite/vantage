@@ -1,3 +1,5 @@
+![Who can open a space, and change it](pictures/space-access.webp)
+
 ## What each part does
 
 | Part | |

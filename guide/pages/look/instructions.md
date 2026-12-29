@@ -1,3 +1,5 @@
+![Your own words, which Sprout reads each time](pictures/sprout-words.webp)
+
 ## What each part does
 
 | Part | |

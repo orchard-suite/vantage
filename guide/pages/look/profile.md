@@ -1,3 +1,5 @@
+![The menu behind your face](pictures/your-menu.webp)
+
 ## What each part does
 
 | Part | |
@@ -7,6 +9,8 @@
 | **Deputy** | Who rules for you while you are away. |
 | **Everything else** | Links to [Your Sprout](view:your-sprout), [Notifications](view:notifications), [Tokens](view:tokens), [Agents](view:agents), and [Jobs](view:jobs). |
 | **Spaces you own** | The settings of each. |
+
+![Your preferences](pictures/preferences.webp)
 
 ## Where it is
 

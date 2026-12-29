@@ -1,3 +1,5 @@
+![The records of one space](pictures/records.webp)
+
 ## What each part does
 
 | Part | |

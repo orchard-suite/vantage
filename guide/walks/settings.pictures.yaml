@@ -1,0 +1,37 @@
+# The screens where a person, a space's owner, and an admin set things.
+size: {width: 1440, height: 860}
+of: css main
+pictures:
+  - {name: sign-in, at: /signin, of: css body, size: {width: 1200, height: 700}}
+  - {name: your-menu, at: /w/beacon, of: css body, size: {width: 1100, height: 700}, steps: [{press: css .me-menu > button}]}
+  - {name: preferences, at: /settings/preferences, size: {width: 1300, height: 820}}
+  - {name: notifications, at: /settings/notifications, size: {width: 1300, height: 820}}
+  - {name: tokens, at: /settings/tokens, size: {width: 1300, height: 820}}
+  - {name: space-settings, at: /settings/spaces/beacon, size: {width: 1300, height: 820}}
+  - {name: members, at: /settings/spaces/beacon, of: 'css #sp-members'}
+  - {name: work-types, at: /settings/spaces/beacon, of: 'css #sp-kinds'}
+  - {name: space-steps, at: /settings/spaces/beacon, of: 'css #sp-steps'}
+  - {name: connectors, at: /settings/spaces/beacon, of: 'css #sp-connectors'}
+  - {name: publications, at: /settings/spaces/beacon, of: 'css #sp-pubs'}
+  - {name: space-access, at: /settings/spaces/beacon, of: 'css #sp-access'}
+  - {name: request, at: /request/beacon, size: {width: 1300, height: 820}}
+  - {name: request-card, at: /w/beacon/work/BCN-107, steps: [{see: 'text "I need two labels for a large parcel"'}, {press: 'text "Alignment"'}]}
+  - {name: exception, at: /w/platform/standard/exceptions/1}
+  - {name: control-room, at: /admin}
+  - {name: people, at: /admin/people}
+  - {name: person, at: /admin/people, steps: [{press: 'link "Bob"'}]}
+  - {name: view-as, at: '/admin/organization?tab=access'}
+  - {name: keys, at: /admin/keys, size: {width: 1600, height: 860}}
+  - {name: secrets, at: '/admin/keys?tab=secrets'}
+  - {name: hub-settings, at: /admin/settings, size: {width: 1300, height: 820}}
+  - {name: money, at: /admin/money, size: {width: 1300, height: 820}}
+  - {name: health, at: /admin/health, size: {width: 1300, height: 820}}
+  - {name: changes, at: /admin/changes}
+  - {name: data-lifecycle, at: /admin/data, size: {width: 1300, height: 820}}
+  - {name: drift, at: '/admin/connectors?tab=drift'}
+  - {name: all-connectors, at: /admin/connectors, size: {width: 1300, height: 820}}
+  - {name: admin-sprout, at: /admin/sprout, size: {width: 1300, height: 820}}
+  - {name: sprout-tools, at: /admin/tools, size: {width: 1300, height: 820}}
+  - {name: kept-conversations, at: /sprout/records, size: {width: 1300, height: 820}}
+  - {name: guide-status, at: '/w/beacon?tab=guide', size: {width: 1300, height: 820}}
+  - {name: guide-home, at: /guide, size: {width: 1300, height: 820}}

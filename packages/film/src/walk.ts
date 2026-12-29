@@ -43,12 +43,13 @@ const Thing = z.string().transform((s, c) => {
   }
 });
 
-const Step = z.union([
+/** What a person does on a page. */
+const DO = [
   /** Presses a thing: `holding` a key such as Shift, `at` a spot of it as fractions of its size, and, with `maybe`, only when it is there. */
   z.object({ press: Thing, holding: z.string().optional(), at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).optional(), maybe: z.literal(true).optional() }).strict(),
   /** Types into a field, as a person would. */
   z.object({ type: z.string(), into: Thing }).strict(),
-  /** Presses a key: Escape, Enter, or a combination such as Meta+Enter. */
+  /** Presses a key: Escape, Enter, or a combination such as ControlOrMeta+Enter. */
   z.object({ key: z.string() }).strict(),
   /** Waits until a thing is on the screen, for as many seconds as given. */
   z.object({ see: Thing, within: z.number().positive().max(120).optional() }).strict(),
@@ -60,12 +61,20 @@ const Step = z.union([
   z.object({ hold: z.number().positive().max(10) }).strict(),
   /** Opens another page. */
   z.object({ open: z.string().startsWith('/') }).strict(),
+] as const;
+const DoStep = z.union(DO);
+export type DoStep = z.output<typeof DoStep>;
+
+const Step = z.union([
+  ...DO,
   /** The film starts here: the steps before it only set the page. */
   z.object({ start: z.literal(true) }).strict(),
   /** The still the film shows before it plays; the last picture where none is named. */
   z.object({ still: z.literal(true) }).strict(),
 ]);
 export type Step = z.output<typeof Step>;
+
+const Size = z.object({ width: z.number().int().min(320).max(1920), height: z.number().int().min(480).max(1200) }).strict();
 
 export const Walk = z
   .object({
@@ -74,16 +83,62 @@ export const Walk = z
     /** What the task is, for whoever reads the walk. */
     task: z.string().min(1),
     /** The window, in CSS pixels. */
-    size: z.object({ width: z.number().int().min(320).max(1920), height: z.number().int().min(480).max(1200) }).strict().default({ width: 1280, height: 800 }),
+    size: Size.default({ width: 1280, height: 800 }),
     steps: z.array(Step).min(1),
   })
   .strict();
 export type Walk = z.output<typeof Walk>;
 
-export function readWalk(yaml: string, name: string): Walk {
-  const got = Walk.safeParse(parse(yaml));
+/** Pictures are listed in `<any name>.pictures.yaml` files in the same folder, as many to a file as reads well. */
+export const PICTURES_SUFFIX = '.pictures.yaml';
+
+/** The parts of the page a picture keeps, together; the whole window where it names none. */
+const Kept = z.union([Thing.transform((t) => [t]), z.array(Thing).min(1)]);
+
+const Picture = z
+  .object({
+    /** `pictures/<name>.webp`, as a page shows it. */
+    name: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a name is lowercase words joined by dashes'),
+    at: z.string().startsWith('/'),
+    size: Size.optional(),
+    of: Kept.optional(),
+    /** Room left around what it keeps, in CSS pixels. */
+    pad: z.number().int().min(0).max(60).default(0),
+    steps: z.array(DoStep).default([]),
+  })
+  .strict();
+
+const PictureList = z
+  .object({
+    size: Size.default({ width: 1120, height: 720 }),
+    of: Kept.optional(),
+    /** What no picture of the list shows, as selectors: a thing that changes from one time to the next, such as who else is here. */
+    hide: z.array(z.string().min(1)).default([]),
+    pictures: z.array(Picture).min(1),
+  })
+  .strict();
+/** A picture of one screen, and the steps that get to it. */
+export interface Picture {
+  readonly name: string;
+  readonly at: string;
+  readonly size: z.output<typeof Size>;
+  readonly of?: readonly Target[];
+  readonly pad: number;
+  readonly hide: readonly string[];
+  readonly steps: readonly DoStep[];
+}
+
+export function readPictures(yaml: string, name: string): Picture[] {
+  const { size, of, hide, pictures } = read(PictureList, yaml, name);
+  return pictures.map((p) => ({ name: p.name, at: p.at, size: p.size ?? size, steps: p.steps, pad: p.pad, hide, ...(p.of ?? of ? { of: p.of ?? of! } : {}) }));
+}
+
+export const readWalk = (yaml: string, name: string): Walk => read(Walk, yaml, name);
+
+function read<T extends z.ZodType>(shape: T, yaml: string, name: string): z.output<T> {
+  const got = shape.safeParse(parse(yaml));
   if (got.success) return got.data;
-  throw new Error(`${name}: ${got.error.issues.map((i) => `${i.path.join('.') || 'the walk'}: ${i.message}`).join('; ')}`);
+  throw new Error(`${name}: ${got.error.issues.map((i) => `${i.path.join('.') || 'the file'}: ${i.message}`).join('; ')}`);
 }
 
 const said = (t: Target): string => `${t.by === 'role' ? `${t.role} "${t.name}"` : t.by === 'text' ? `"${t.text}"` : t.css}${t.in ? ` in ${said(t.in)}` : ''}`;

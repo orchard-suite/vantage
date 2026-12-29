@@ -14,6 +14,8 @@ Open **At work now**. It shows one row for each builder, and what each is doing.
 
 You do not have to sit and look. Cards come to your Inbox.
 
+![At work now, with one row for each builder](pictures/at-work-now.webp)
+
 ## When a plan will not start
 
 | It says | What to do |

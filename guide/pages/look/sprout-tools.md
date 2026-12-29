@@ -1,3 +1,5 @@
+![The outside tools Sprout may use](pictures/sprout-tools.webp)
+
 ## What each part does
 
 | Part | |

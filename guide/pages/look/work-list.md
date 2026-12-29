@@ -1,5 +1,7 @@
 ![Hand over a whole plan](films/plan-a-batch.mp4)
 
+![Every open item, in one list](pictures/work-list.webp)
+
 ## What each part does
 
 | Part | |

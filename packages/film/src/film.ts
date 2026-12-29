@@ -1,23 +1,25 @@
 /**
- * Makes a guide's films from the walks beside it. Each walk is acted out
- * (act.ts) and its frames become `films/<name>.mp4`, its still
- * `films/<name>.png`, and a line of `films/looks.json`: how the still
- * looks, in 64 bits two pictures of one screen nearly share, and how long
- * the film plays. A walk that stops keeps the film it had, if any, and its
- * line says where it stopped, so the guide marks its page and never shows
- * a broken film.
+ * Makes a guide's films and pictures from the walks beside it. Each walk is
+ * acted out (act.ts) and its frames become `films/<name>.mp4`, and its
+ * still `films/<name>.png`. Each picture a `.pictures.yaml` lists is taken
+ * (shoot.ts) as `pictures/<name>.webp`. Each has a line of
+ * `films/looks.json`: how it looks, in 64 bits two pictures of one screen
+ * nearly share, and how long the film plays or how big the picture is. One
+ * that stops keeps what it had, if anything, and its line says where it
+ * stopped, so the guide marks its page and never shows a broken one.
  */
 import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { HAND } from '@vantage/render';
 import { findChrome } from '@vantage/renderer';
 import type { ActAnswer, ActAsk } from './act.ts';
-import { readWalk, WALK_SUFFIX } from './walk.ts';
+import type { ShootAsk, Shot } from './shoot.ts';
+import { PICTURES_SUFFIX, readPictures, readWalk, WALK_SUFFIX, type Picture } from './walk.ts';
 
 export interface FilmOptions {
-  /** The folder that holds the guide: its `walks`, and where its `films` go. */
+  /** The folder that holds the guide: its `walks`, and where its `films` and `pictures` go. */
   readonly guide: string;
   /** Where the app runs. */
   readonly base: string;
@@ -25,11 +27,16 @@ export interface FilmOptions {
   readonly headers?: Readonly<Record<string, string>>;
   readonly state?: string;
   readonly atOnce?: number;
+  /** How far the app's own clock was moved, in milliseconds: the browser's moves with it. */
+  readonly clock?: number;
 }
 export interface Filmed {
   readonly name: string;
   readonly seconds?: number;
   readonly bytes?: number;
+  /** A picture's size on the page it was taken of, in CSS pixels. */
+  readonly width?: number;
+  readonly height?: number;
   /** Where its walk stopped. */
   readonly broke?: string;
 }
@@ -37,6 +44,8 @@ export interface Filmed {
 interface Look {
   readonly look: string;
   readonly seconds?: number;
+  readonly width?: number;
+  readonly height?: number;
   readonly broke?: string;
 }
 
@@ -68,13 +77,21 @@ async function lookOf(picture: string): Promise<string> {
   return bits.toString(16).padStart(16, '0');
 }
 
+/** Every picture the lists of a `walks` folder ask for. */
+export const picturesIn = (walks: string): Picture[] => readdirSync(walks).filter((f) => f.endsWith(PICTURES_SUFFIX)).sort().flatMap((f) => readPictures(readFileSync(join(walks, f), 'utf8'), f));
+
 export async function film(o: FilmOptions): Promise<Filmed[]> {
   const chrome = findChrome();
   if (!chrome) throw new Error('no Chrome on this machine: name one in CHROME_PATH');
   const walks = join(o.guide, 'walks');
   const out = join(o.guide, 'films');
-  const names = readdirSync(walks).filter((f) => f.endsWith(WALK_SUFFIX)).map((f) => f.slice(0, -WALK_SUFFIX.length)).filter((n) => !o.only?.length || o.only.includes(n)).sort();
-  for (const n of o.only ?? []) if (!names.includes(n)) throw new Error(`${walks} has no walk ${n}`);
+  const wanted = (n: string): boolean => !o.only?.length || o.only.includes(n);
+  const names = readdirSync(walks).filter((f) => f.endsWith(WALK_SUFFIX)).map((f) => f.slice(0, -WALK_SUFFIX.length)).filter(wanted).sort();
+  const listed = picturesIn(walks);
+  const twice = listed.find((p, i) => listed.findIndex((x) => x.name === p.name) !== i);
+  if (twice) throw new Error(`${walks} lists the picture ${twice.name} twice`);
+  const pictures = listed.filter((p) => wanted(p.name));
+  for (const n of o.only ?? []) if (!names.includes(n) && !pictures.some((p) => p.name === n)) throw new Error(`${walks} has no walk and no picture ${n}`);
   mkdirSync(out, { recursive: true });
   const book = join(out, 'looks.json');
   const looks: Record<string, Look> = existsSync(book) ? (JSON.parse(readFileSync(book, 'utf8')) as Record<string, Look>) : {};
@@ -86,7 +103,7 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     const key = `films/${name}.mp4`;
     const work = mkdtempSync(join(tmpdir(), 'vantage-film-'));
     try {
-      const ask: ActAsk = { chrome, base: o.base, walk, out: work, hand: HAND, ...(o.headers ? { headers: o.headers } : {}), ...(o.state ? { state: o.state } : {}) };
+      const ask: ActAsk = { chrome, base: o.base, walk, out: work, hand: HAND, ...reach };
       const r = await run('node', [join(import.meta.dirname, 'act.ts'), JSON.stringify(ask)]);
       const line = r.out.toString().trim().split('\n').pop();
       const answer: ActAnswer = line ? (JSON.parse(line) as ActAnswer) : { ok: false, why: r.err.split('\n').find((l) => /Error/.test(l)) ?? 'the walk said nothing' };
@@ -107,6 +124,49 @@ export async function film(o: FilmOptions): Promise<Filmed[]> {
     }
   };
 
+  const reach = { ...(o.headers ? { headers: o.headers } : {}), ...(o.state ? { state: o.state } : {}), ...(o.clock ? { clock: o.clock } : {}) };
+  const shoot = async (): Promise<void> => {
+    const to = join(o.guide, 'pictures');
+    const work = mkdtempSync(join(tmpdir(), 'vantage-pictures-'));
+    mkdirSync(to, { recursive: true });
+    try {
+      const ask: ShootAsk = { chrome, base: o.base, pictures, out: work, ...reach };
+      const r = await run('node', [join(import.meta.dirname, 'shoot.ts'), JSON.stringify(ask)]);
+      const line = r.out.toString().trim().split('\n').pop();
+      if (!line) throw new Error(`the pictures were not taken: ${r.err.split('\n').find((l) => /Error/.test(l)) ?? 'nothing was said'}`);
+      for (const shot of JSON.parse(line) as Shot[]) {
+        const key = `pictures/${shot.name}.webp`;
+        const stopped = join(to, `${shot.name}.stopped.png`);
+        if ('why' in shot) {
+          if (existsSync(join(work, `${shot.name}.stopped.png`))) copyFileSync(join(work, `${shot.name}.stopped.png`), stopped);
+          looks[key] = { ...(looks[key] ?? { look: '' }), broke: shot.why };
+          made.push({ name: shot.name, broke: shot.why });
+          continue;
+        }
+        const { name, width, height } = shot;
+        copyFileSync(join(work, `${name}.webp`), join(to, `${name}.webp`));
+        rmSync(stopped, { force: true });
+        looks[key] = { look: await lookOf(join(to, `${name}.webp`)), width, height };
+        made.push({ name, width, height, bytes: statSync(join(to, `${name}.webp`)).size });
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  };
+
+  // A film or a picture whose walk or line is gone goes too.
+  if (!o.only?.length) {
+    for (const key of Object.keys(looks)) {
+      const [dir, file] = key.split('/') as [string, string];
+      const name = file.slice(0, -extname(file).length);
+      if (dir === 'films' ? names.includes(name) : listed.some((p) => p.name === name)) continue;
+      delete looks[key];
+      for (const f of dir === 'films' ? [file, `${name}.png`] : [file]) rmSync(join(o.guide, dir, f), { force: true });
+    }
+  }
+
+  // The pictures come first: a film changes the app it is made in.
+  if (pictures.length) await shoot();
   const queue = [...jobs];
   await Promise.all(Array.from({ length: Math.min(o.atOnce ?? AT_ONCE, queue.length) }, async () => {
     for (let j = queue.shift(); j; j = queue.shift()) made.push(await one(j));

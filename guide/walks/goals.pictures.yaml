@@ -1,0 +1,13 @@
+# The screens of goals, programs, and how work flows.
+size: {width: 1440, height: 860}
+of: css main
+pictures:
+  - {name: goals, at: /goals}
+  - {name: goals-tree, at: /goals, steps: [{press: 'link "Tree"'}]}
+  - {name: goals-heat, at: /goals, steps: [{press: 'link "Heat map"'}]}
+  - {name: goal, at: /w/beacon/work/BCN-102, steps: [{see: 'text "Every store sells at the right price"'}]}
+  - {name: program, at: /program/beacon, size: {width: 1100, height: 760}}
+  - {name: program-space, at: /w/beacon}
+  - {name: analytics, at: '/w/beacon?tab=analytics'}
+  - {name: organization, at: /admin/organization}
+  - {name: review-pack, at: '/w/ada/goals/pack/year-end?round=2026'}

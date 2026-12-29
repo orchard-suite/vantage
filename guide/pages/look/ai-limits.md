@@ -1,3 +1,5 @@
+![What AI cost this month, and the limit](pictures/money.webp)
+
 ## What each part does
 
 | Part | |

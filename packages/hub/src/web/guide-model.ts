@@ -38,6 +38,7 @@ export interface GuideSlide {
 
 export type GuideBlock =
   | { readonly kind: 'html'; readonly html: string }
+  | { readonly kind: 'picture'; readonly src: string; readonly says: string; /** Its size as it reads, so the page keeps its place before it loads. */ readonly width?: number; readonly height?: number }
   | { readonly kind: 'film'; readonly src: string; readonly still?: string; readonly says: string; readonly seconds?: number }
   | { readonly kind: 'deck'; readonly title: string; readonly slides: readonly GuideSlide[] }
   | { readonly kind: 'diagram'; readonly light: string; readonly dark: string; readonly says: string };
@@ -117,7 +118,8 @@ export function chapterWords(tree: Pick<GuideView, 'parts'>, id: string, title: 
   return no ? `Chapter ${no}. ${title}` : title;
 }
 
-const ALONE = /<p>\s*<span class="v-(film|fig)" data-(?:film|view)="([^"]*)"(?: data-target="[^"]*")?(?: data-caption="([^"]*)")?>[\s\S]*?<\/span>\s*<\/p>/g;
+const PICTURE = /^<p>\s*<img class="v-file" src="([^"]*)" alt="([^"]*)" data-file="([^"]*)"/;
+const ALONE = /<p>\s*<img class="v-file"[^>]*>\s*<\/p>|<p>\s*<span class="v-(film|fig)" data-(?:film|view)="([^"]*)"(?: data-target="[^"]*")?(?: data-caption="([^"]*)")?>[\s\S]*?<\/span>\s*<\/p>/g;
 const plain = (s: string): string => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 /** The page's HTML with each link to another page of the guide going to that page. */
@@ -157,6 +159,14 @@ export function guideBlocks(b: GuideBook, page: GuidePage, drawn: DocPage, links
   const words = (s: string): void => void (s.trim() && out.push({ kind: 'html', html: s }));
   let from = 0;
   for (const m of html.matchAll(ALONE)) {
+    const picture = PICTURE.exec(m[0]);
+    if (picture) {
+      const look = looks[plain(picture[3]!)];
+      words(html.slice(from, m.index));
+      out.push({ kind: 'picture', src: plain(picture[1]!), says: plain(picture[2]!), ...(look?.width && look.height ? { width: look.width, height: look.height } : {}) });
+      from = m.index + m[0].length;
+      continue;
+    }
     const what = plain(m[2]!);
     const alt = m[1] === 'film' ? plain(/aria-label="([^"]*)"/.exec(m[0])?.[1] ?? '') : plain(m[3] ?? '');
     const src = m[1] === 'film' ? b.assets.href?.(what) : undefined;

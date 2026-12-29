@@ -1,3 +1,5 @@
+![Starred spaces and documents, first in the list](pictures/favorites.webp)
+
 ## What each part does
 
 | Part | |

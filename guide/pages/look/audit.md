@@ -1,3 +1,5 @@
+![Every change, by people and by machines](pictures/changes.webp)
+
 ## What each part does
 
 | Part | |

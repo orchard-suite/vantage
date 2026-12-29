@@ -840,19 +840,42 @@ steps:
   - hold: 2
 ```
 
-`vantage film <guide folder> --at <url>` does every walk in the running
-app and keeps each film, its still, and `films/looks.json`, which says how
-it looks. A walk that cannot find a thing says at which step it stopped,
-keeps the film it had, and marks its page: a film is also the check that
-its task still works. `vantage --help` lists its flags. Until its
-film is made, a page stands without it (`guide-film-unmade`).
+**Pictures.** `![The list of orders](pictures/orders.webp)` on a line of
+its own shows a screen, and a press opens it large. A page about a screen
+opens with one. Nobody takes these either: a list beside the guide,
+`walks/orders.pictures.yaml`, says where each is and what part to keep.
+
+```yaml
+size: {width: 1300, height: 800}   # the window
+of: css main                       # the part to keep; leave it out for all of it
+hide: ['css .banner']              # what no picture shows
+pictures:
+  - {name: orders, at: /orders}
+  - name: order-status
+    at: /orders/1042
+    of: 'css #status'              # quoted, or YAML reads # as a comment
+    pad: 16                        # room around it
+    steps: [{press: 'button "History"'}]
+```
+
+A picture takes its own `size` and `of` over the list's, and the same
+steps a walk does. A part further down its page is brought into view by
+itself. Keep the part a page talks about: a whole wide window reads small.
+
+`vantage film <guide folder> --at <url>` takes every picture and does every
+walk in the running app. It keeps each picture, each film and its still,
+and `films/looks.json`, which says how each looks. A walk or a picture
+that cannot find a thing says at which step it stopped, keeps the one it
+had, and marks its page: a film is also the check that its task still
+works. `vantage --help` lists its flags. Until one is made, a page stands
+without it (`guide-film-unmade`).
 
 **What may be out of date.** Nobody types it. The Guide tab, and
 `<space>/<guide>/stale` as text, count it from what moves by itself:
 work finished on a page's feature since its words were last right, a
-feature whose doors or code changed, a film whose screen looks different
-or whose walk stopped, and a feature that is gone, whose page should go
-too. A chapter is marked when a look-up page it leans on is, with the
+feature whose doors or code changed, a film or a picture whose screen
+looks different or that could not be made, and a feature that is gone,
+whose page should go too. A chapter is marked when a look-up page it leans on is, with the
 part that names it. A feature with no page is listed by itself, with the
 chapter nearest to it. On the tab a person says **Still right**, puts a
 page away, or has it written, which files one item and starts an agent

@@ -1,3 +1,5 @@
+![A decision that waits for a yes](pictures/record.webp)
+
 ## What each part does
 
 | Part | |

@@ -19,12 +19,15 @@ export const RIBBON_CSS = `
 .rb-box{position:relative;border-radius:var(--r-l);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .rb-box>.wg-h{flex-wrap:nowrap;gap:4px 14px;min-height:40px;padding:5px 8px 5px 14px;border-bottom:1px solid var(--line)}
 .rb-box>.wg-h>.wg-g{flex:0 0 0}
-.rb-box>.wg-h .wg-hint{white-space:nowrap}
-.rb-head{flex:1 1 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0}
-.rb-nn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.rb-box>.wg-h>:first-child{flex:none}
+.rb-box>.wg-h .wg-hint{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-head{flex:1 1 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:min(440px,50%)}
+.rb-nn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;max-width:100%}
 .rb-head .rb-slot,.rb-head .rb-since{min-height:28px;padding:0 0 0 14px;border-radius:0;background:none;box-shadow:inset 1px 0 0 var(--line)}
 .rb-head .rb-slot.s-unseen{box-shadow:inset 1px 0 0 var(--line)}
 .rb-slot{display:inline-flex;align-items:center;gap:8px;min-height:34px;max-width:100%;padding:4px 6px 4px 12px;border-radius:var(--r-ml);background:var(--sunken);font-size:var(--fs-m);color:var(--ink)}
+.rb-slot,.rb-slot>.rb-mono{min-width:0}
+.rb-slot>.rb-mono{overflow:hidden;text-overflow:ellipsis}
 .rb-slot small{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .rb-slot b{font-weight:var(--w-medium)}
 .rb-sw{flex:none;width:10px;height:10px;border-radius:var(--r-2xs);background:var(--k,var(--path-slate))}

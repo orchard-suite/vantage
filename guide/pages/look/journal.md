@@ -1,3 +1,5 @@
+![One day in a journal](pictures/journal.webp)
+
 ## What each part does
 
 | Part | |

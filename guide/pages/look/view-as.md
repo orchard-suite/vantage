@@ -1,3 +1,5 @@
+![Seeing the hub as someone else sees it](pictures/view-as.webp)
+
 ## What each part does
 
 | Part | |

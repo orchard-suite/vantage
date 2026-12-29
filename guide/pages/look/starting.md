@@ -1,3 +1,5 @@
+![An item that is ready to start](pictures/start-card.webp)
+
 ## What each part does
 
 | Part | |

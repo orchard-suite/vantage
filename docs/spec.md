@@ -7042,15 +7042,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Coverage** (`packages/hub/src/guide/coverage.ts`) reads the program's
   features from the catalog, and Vantage's own from the release's
   `orrery.yaml`. Four things mark a page: finished work on its feature,
-  its doors or cited code changed, its film's look changed or its walk
-  stopped, and its feature gone. `guide_pages` keeps when each page was
-  last right and what the hub saw then; `guide_marks` keeps what a person
+  its doors or cited code changed, a film or a picture of it looks
+  different or could not be made, and its feature gone. `guide_pages`
+  keeps when each page was last right and what the hub saw then; `guide_marks` keeps what a person
   said of it.
 - **Doors.** `scripts/doors.test.ts` holds `orrery.yaml` to every route,
   page, tool, command, and job in the code, each in exactly one feature.
-- **Films** (`packages/film`) are made by doing a task in a running app
-  from its walk. GitHub makes this guide's beside releases, never in
-  one, and the image takes the last set made.
+- **Films and pictures** (`packages/film`) are made in a running app: a
+  film by doing a task from its walk, a picture from a line of a list in
+  `guide/walks/`. A page about a screen shows one, and
+  `scripts/guide.test.ts` names the page that does not. GitHub makes this
+  guide's beside releases, never in one, and the image takes the last set
+  made.
 - **The guide job** (`packages/hub/src/jobs/shipped/guide`) is off until
   an admin turns it on. A plain count comes first: it starts a run only
   for pages no run was handed, at most three, and each is one proposal.

@@ -1,3 +1,5 @@
+![My writing voice, with what Sprout noticed](pictures/sprout-voice.webp)
+
 ## What each part does
 
 | Part | |

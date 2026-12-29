@@ -1,3 +1,5 @@
+![Everyone who signed in](pictures/people.webp)
+
 ## What each part does
 
 | Part | |
@@ -7,6 +9,8 @@
 | **System role** | System reader, System admin, or Platform admin. |
 | **Teams** | From your sign-in system, or made here. |
 | **Reach** | Everything one person can open, and why. |
+
+![One person: what they own, and what they can open](pictures/person.webp)
 
 ## Where it is
 

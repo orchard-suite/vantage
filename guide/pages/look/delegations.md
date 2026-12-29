@@ -1,3 +1,5 @@
+![Choosing what an agent may do alone](pictures/delegation.webp)
+
 ## What each part does
 
 | Part | |

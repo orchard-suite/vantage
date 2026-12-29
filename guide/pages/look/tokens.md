@@ -1,3 +1,5 @@
+![What may act as you, and what it may do](pictures/tokens.webp)
+
 ## What each part does
 
 | Part | |
@@ -9,6 +11,8 @@
 | **End date** | When it stops working. |
 | **Revoke** | Ends it now. |
 | **The API page** | Every call a script can make, in plain words, at `/api`. |
+
+![Every token of the hub, for an admin](pictures/keys.webp)
 
 ## Limits
 

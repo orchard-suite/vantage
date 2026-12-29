@@ -1,3 +1,5 @@
+![One agent: what it holds, what it costs, and what it may do alone](pictures/agent.webp)
+
 ## What each part does
 
 | Part | |

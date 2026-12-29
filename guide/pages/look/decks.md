@@ -1,5 +1,7 @@
 ![Have something explained as a deck](films/explain-as-a-deck.mp4)
 
+![A deck, open to read](pictures/deck.webp)
+
 ## What each part does
 
 | Part | |

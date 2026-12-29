@@ -1,3 +1,5 @@
+![How Sprout is doing across the organization](pictures/admin-sprout.webp)
+
 ## What each part does
 
 | Part | |

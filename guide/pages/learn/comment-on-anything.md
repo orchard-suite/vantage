@@ -20,6 +20,8 @@ Sprout answers each one. It says what it changed. When you may not edit the page
 
 Open the document, then **Collaborate**, then **Comments**. Type `@` and a name, and that person hears about it. When you agree, press **Resolve**. The talk closes and stays on record.
 
+![Two open comments on a diagram](pictures/comments.webp)
+
 ## Try it
 
 Open a page you wrote. Select one sentence, press the C key, and ask for it to be shorter. Then send it.

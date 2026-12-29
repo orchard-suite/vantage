@@ -1,0 +1,27 @@
+# The screens of work: items, plans, lists, the map, and agents at work.
+size: {width: 1300, height: 760}
+of: css main
+pictures:
+  - {name: item, at: /w/payments/work/PAY-100, size: {width: 1300, height: 900}, steps: [{see: 'text "The label shows the new address when a customer moves"'}]}
+  - {name: item-steps, at: /w/beacon/work/BCN-89, of: css .nw}
+  - {name: question, at: /w/beacon/work/BCN-25, of: css .nw}
+  - {name: epic, at: /w/beacon/work/BCN-1}
+  - {name: milestone, at: /w/beacon/work/BCN-45}
+  - {name: work-list, at: '/orchestrate?tab=work', size: {width: 1560, height: 860}}
+  - {name: map, at: '/orchestrate?tab=map'}
+  - {name: at-work-now, at: '/orchestrate?tab=plans&at=now'}
+  - {name: plan-running, at: '/orchestrate?tab=plans&at=BCN-78'}
+  - {name: plan-draft, at: '/orchestrate?tab=plans&at=BCN-85'}
+  - {name: plan-review, at: '/orchestrate?tab=plans&at=BCN-66'}
+  - {name: board, at: '/w/beacon?tab=work', steps: [{press: 'link "Board"'}]}
+  - {name: lineup, at: '/w/beacon?tab=work', steps: [{press: 'link "Lineup"'}]}
+  - {name: incoming, at: '/w/beacon?tab=work&kind=beacon-requests', size: {width: 1300, height: 640}}
+  - {name: kinds, at: /w/beacon/flow/beacon-roadmap-kind}
+  - {name: showcases, at: /showcases}
+  - {name: showcase, at: /w/beacon/showcases/BCN-67}
+  - {name: writing-rules, at: /admin/writing}
+  - {name: approval, at: '/inbox?tab=approve', size: {width: 1440, height: 860}, steps: [{press: 'text "Apply shop infrastructure on acme/shop-infra"'}]}
+  - {name: start-card, at: /w/payments/work/PAY-62, of: css .nw, steps: [{see: 'text "A clerk brings their old price notes into the shop"'}]}
+  - {name: step-card, at: /w/payments/work/PAY-66, of: css .nw, steps: [{see: 'text "Roll the pane out to every store"'}]}
+  - {name: proposal, at: /w/beacon/work/BCN-42, size: {width: 1440, height: 860}, steps: [{see: 'text "Add an item to the Beacon roadmap?"'}]}
+  - {name: proof, at: /w/payments/work/PAY-100, of: 'css #done-when', pad: 16, steps: [{see: 'text "The label shows the new address when a customer moves"'}]}

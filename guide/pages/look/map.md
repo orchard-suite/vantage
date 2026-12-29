@@ -1,3 +1,5 @@
+![Every program on one map](pictures/map.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![The secrets the hub holds, by name only](pictures/secrets.webp)
+
 ## What each part does
 
 | Part | |

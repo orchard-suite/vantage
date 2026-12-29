@@ -1,3 +1,5 @@
+![What reaches you, and where](pictures/notifications.webp)
+
 ## What each part does
 
 | Part | |

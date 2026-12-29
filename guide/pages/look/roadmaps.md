@@ -1,3 +1,5 @@
+![A space's roadmap, as its lineup](pictures/lineup.webp)
+
 ## What each part does
 
 | Part | |

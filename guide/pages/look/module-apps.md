@@ -1,3 +1,5 @@
+![Secrets, and the apps modules sign in as](pictures/secrets.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![Every connector, by how its last read went](pictures/all-connectors.webp)
+
 ## What each part does
 
 | Part | |

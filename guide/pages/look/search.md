@@ -1,3 +1,5 @@
+![The search box, open over the page](pictures/quick-search.webp)
+
 ## What each part does
 
 | Part | |

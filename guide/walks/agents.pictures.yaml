@@ -1,0 +1,18 @@
+# The screens of Sprout, a person's agents, and the jobs that run on their own.
+size: {width: 1300, height: 820}
+of: css main
+pictures:
+  - {name: sprout, at: /sprout, steps: [{press: 'text "4 comments on How a release works"'}]}
+  - {name: sprout-beside, at: /w/beacon/beacon-handbook, of: css body, size: {width: 1360, height: 760}, steps: [{press: 'css [data-rail=sprout]'}]}
+  - {name: chief-of-staff, at: /sprout, steps: [{press: 'text "Chief of staff"'}]}
+  - {name: your-sprout, at: /settings/sprout}
+  - {name: sprout-voice, at: /settings/sprout/voice}
+  - {name: sprout-talk, at: /settings/sprout/talk}
+  - {name: sprout-words, at: /settings/sprout/words}
+  - {name: agents, at: /settings/agents}
+  - {name: agent, at: /settings/agents, size: {width: 1440, height: 860}, steps: [{press: 'text "studio-mac"'}]}
+  - {name: delegation, at: /settings/agents, size: {width: 1440, height: 860}, steps: [{press: 'text "studio-mac"'}, {press: 'text "Let it work alone"'}]}
+  - {name: connect-agent, at: /settings/tokens, of: 'css #connect'}
+  - {name: your-jobs, at: /settings/jobs}
+  - {name: run, at: /runs/run-walk, size: {width: 1440, height: 860}}
+  - {name: delivered, at: '/inbox?tab=mentioned', size: {width: 1440, height: 860}, steps: [{press: 'text "Delivered"'}]}

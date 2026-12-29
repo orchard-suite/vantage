@@ -12,9 +12,13 @@ Press the act it offers, such as asking the owner or starting the work that is n
 
 Do not leave them lying there. A list of fifty old findings tells you nothing.
 
+![The insights of a space, with the most useful first](pictures/program-space.webp)
+
 ## Look at the week
 
 **Analytics** shows a whole week: what shipped, how long it took, what agents cost, and how long things waited on people. Look at waiting first. It is usually the largest number, and the easiest to change.
+
+![A week in Analytics](pictures/analytics.webp)
 
 ## Keep a program healthy in ten minutes
 

@@ -1,3 +1,5 @@
+![The Library](pictures/library.webp)
+
 ## What each part does
 
 | Part | |

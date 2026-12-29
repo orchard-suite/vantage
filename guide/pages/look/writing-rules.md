@@ -1,3 +1,5 @@
+![The rules your words are checked against](pictures/writing-rules.webp)
+
 ## What each part does
 
 | Part | |

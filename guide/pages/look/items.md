@@ -1,3 +1,5 @@
+![An item: what it is, how far it is, and what is left](pictures/item.webp)
+
 ## What each part does
 
 | Part | |
@@ -15,6 +17,8 @@
 | **Links** | What it is part of, what it waits on, what it frees, and the decisions behind it. |
 | **Activity** | Everything that happened to it, newest first. |
 | **More acts** | The rest, such as Watch, Snooze, Set aside, Drop, and Pin to a dashboard. |
+
+![Who does each step in a space](pictures/space-steps.webp)
 
 ## The sizes {#sizes}
 

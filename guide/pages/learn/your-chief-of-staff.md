@@ -23,6 +23,8 @@ Your **chief of staff** is a conversation that reads all your programs. It knows
 
 On **Orchestrate**, type in the search box and end with a question mark. Or open Sprout: the conversation of the day is your chief of staff. If you work with an agent on your own computer, type `/orchestrate`.
 
+![The conversation of the day in Sprout](pictures/chief-of-staff.webp)
+
 ## What it will not do
 
 It does not change your order. It does not start a plan you did not name. It does not answer a question that was asked of you.

@@ -6,6 +6,8 @@ Open a piece of work and you see the page that explains it and the decision behi
 
 You never have to ask three people to learn why something is the way it is.
 
+![A space: what is at risk, what to do first, and what is being built](pictures/program-space.webp)
+
 ## What it is not
 
 It is not a place to report on work. You do not move cards so that others can see you are busy. Vantage reads how far work is from what really happened, such as a release or a check that passed.

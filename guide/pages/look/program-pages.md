@@ -1,3 +1,5 @@
+![One program, on one page](pictures/program.webp)
+
 ## What each part does
 
 | Part | |

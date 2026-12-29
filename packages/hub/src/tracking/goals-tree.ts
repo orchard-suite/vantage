@@ -66,8 +66,9 @@ export function namedTree(data: GoalTreeData, known: ReadonlyMap<string, string>
 /** How much of the lines around a cut its picture draws: every line above it, and for a person's own goals the goals beside them. */
 export const pictureReach = (cut: Cut): { every: true; beside: boolean } => ({ every: true, beside: cut.kind === 'mine' });
 
+const byKey = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
 /** Heaviest first by its owner's review weight, then by key: the order goals stand in under the goal they are part of. */
-export const heaviestFirst = (a: PlaceGoal, b: PlaceGoal): number => Number(b.row.labels['weight'] ?? -1) - Number(a.row.labels['weight'] ?? -1) || a.row.key.localeCompare(b.row.key, undefined, { numeric: true });
+export const heaviestFirst = (a: PlaceGoal, b: PlaceGoal): number => Number(b.row.labels['weight'] ?? -1) - Number(a.row.labels['weight'] ?? -1) || byKey(a.row.key, b.row.key);
 
 /** What names one picture: a cut, a year, and a filter; what is absent is the place's own choice. */
 export interface TreeAsk {
@@ -81,5 +82,5 @@ export async function goalTreeFor(ctx: AppContext, p: Principal, ask: TreeAsk): 
   const year = ask.year ?? Number(dayOf().slice(0, 4));
   const cut = cutNamed(await cutsFor(ctx, p, year, ask.cut), ask.cut);
   const [read, known] = await Promise.all([placeGoals(ctx, p, cut, year, ask.query, pictureReach(cut)), displayNames(ctx.dbRead, p.orgId)]);
-  return { cut, year, data: namedTree(goalTree({ ...read, goals: [...read.goals].sort(heaviestFirst) }), known), total: read.total };
+  return { cut, year, data: namedTree(goalTree({ ...read, goals: [...read.goals].sort(heaviestFirst), above: [...read.above].sort((a, b) => byKey(a.goal.key, b.goal.key)) }), known), total: read.total };
 }

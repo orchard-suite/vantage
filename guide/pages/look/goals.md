@@ -1,3 +1,5 @@
+![The goals of one team, and what each one helps](pictures/goals.webp)
+
 ## What each part does
 
 | Part | |

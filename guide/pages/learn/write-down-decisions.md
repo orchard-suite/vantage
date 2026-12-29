@@ -14,6 +14,8 @@ It writes a **decision record**: why a choice was needed, what you decided in yo
 
 It gets a number, such as SHOP-2001. The number never changes, so people can point at it for years.
 
+![A decision that waits for a yes](pictures/record.webp)
+
 ## What is yours, and what is not
 
 A record has two parts. **Decision** holds only what you said. It binds. **Design** is how to do it, worked out by whoever did the work. Anyone who finds a better way may change the design. Nobody may change the decision but the people who made it.
@@ -28,7 +30,11 @@ Found a better way than someone else's decision? Press **Challenge it** and brin
 
 Some decisions set a rule, such as "every service keeps its logs for 30 days". All the rules that bind you are on one page, your **standard**. It is built from the records, so it is always the same as what was decided. Agents read it before they build.
 
+![The rules that bind one program](pictures/standard.webp)
+
 A space keeps its records in a **registry**, which is just its book of decisions with its own letters in front.
+
+![The records of one space](pictures/records.webp)
 
 ## Try it
 

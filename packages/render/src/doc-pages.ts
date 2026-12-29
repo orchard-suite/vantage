@@ -157,10 +157,10 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     const view = views.get(id) as DocView;
     for (const f of page.files) {
       if (!mimeOf(f) && !isFilm(f)) found.push(`file ${f} (not a picture or a film; use svg, png, jpg, gif, webp, or mp4)`);
-      // A guide's films are made after its words, from the walks beside them, and a page stands without one until then.
-      else if (assets?.read(docFileRef(view, f)) === undefined) (model.guide && isFilm(f) ? unmade : found).push(`file ${f}`);
+      // A guide's films and pictures are made after its words, from the walks beside them, and a page stands without one until then.
+      else if (assets?.read(docFileRef(view, f)) === undefined) (model.guide && (isFilm(f) || f.startsWith('pictures/')) ? unmade : found).push(`file ${f}`);
     }
-    if (unmade.length) out.push({ severity: 'info', code: 'guide-film-unmade', message: `page ${id} shows a film that is not made yet: ${unmade.join(', ')}`, path: `views.${id}`, hint: 'The page is read without it. Make it with vantage film' });
+    if (unmade.length) out.push({ severity: 'info', code: 'guide-film-unmade', message: `page ${id} shows a film or a picture that is not made yet: ${unmade.join(', ')}`, path: `views.${id}`, hint: 'The page is read without it. Make it with vantage film' });
     if (page.refused.length) {
       out.push({ severity: 'error', code: 'doc-file-outside', message: `page ${id} reads pictures outside its document: ${page.refused.slice(0, LISTED).join(', ')}${page.refused.length > LISTED ? ` and ${page.refused.length - LISTED} more` : ''}`, hint: 'A page embeds a web address or a file attached to its document, by a path inside the document folder (assets/screen.png); no `..`, no leading `/`' });
     }

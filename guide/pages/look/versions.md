@@ -1,3 +1,5 @@
+![The history of a page, newest first](pictures/history.webp)
+
 ## What each part does
 
 | Part | |

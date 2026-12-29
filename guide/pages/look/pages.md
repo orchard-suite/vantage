@@ -1,3 +1,5 @@
+![A page, open to read](pictures/page.webp)
+
 ## What each part does
 
 | Part | |

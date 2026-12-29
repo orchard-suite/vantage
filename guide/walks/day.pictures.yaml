@@ -1,0 +1,13 @@
+# The screens of a person's own day: Today, the Inbox, the timesheet, the journal, and dashboards.
+size: {width: 1440, height: 860}
+of: css main
+pictures:
+  - {name: today, at: /}
+  - {name: inbox, at: /inbox}
+  - {name: inbox-card, at: /inbox, of: 'css #desk-stage'}
+  - {name: updates, at: '/inbox?tab=mentioned'}
+  - {name: timesheet, at: /time}
+  - {name: dashboard, at: /w/platform/dashboards/service-health}
+  - {name: dashboard-actions, at: /w/platform/dashboards/platform-ops}
+  - {name: journal, at: '/w/ada?tab=journal'}
+  - {name: friction, at: /friction}

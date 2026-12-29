@@ -10,6 +10,8 @@ A **roadmap** shows a program's epics in three groups.
 
 Open a space, then **Work**, to see its roadmap. To see many programs at once, open **Orchestrate**, then **Map**.
 
+![A space's roadmap, as its lineup](pictures/lineup.webp)
+
 ## Nobody types these words
 
 They come from plans. Work in a running plan is now. Work in a plan that has not started is next. The rest is later.
@@ -25,6 +27,8 @@ Then look at what it pushed back. Every plan has room for only so much, and the 
 ## Say what comes first
 
 Drag an epic up or down. Agents and plans take the top ones first.
+
+![The map of every program at once](pictures/map.webp)
 
 ## Try it
 

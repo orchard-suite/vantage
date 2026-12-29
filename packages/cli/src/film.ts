@@ -1,15 +1,16 @@
-/** `vantage film`: makes a guide's films and stills from the walks beside it, by doing each task in the running app (@vantage/film). */
+/** `vantage film`: makes a guide's films, stills, and pictures from the walks beside it, in the running app (@vantage/film). */
 import { readFileSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { film, type Filmed } from '@vantage/film';
 
-export const FILM_HELP = `  film <guide>    Make a guide's films: do each task its walks folder holds (<film>.walk.yaml) in the running app, and
-                  keep <film>.mp4, its still, and films/looks.json beside it. A walk that stops says at which step, and
+export const FILM_HELP = `  film <guide>    Make a guide's films and pictures: do each task its walks folder holds (<film>.walk.yaml) in the
+                  running app, take each picture its lists name (<any>.pictures.yaml), and keep films/<film>.mp4, its
+                  still, pictures/<name>.webp, and films/looks.json beside it. A walk that stops says at which step, and
                   keeps the film it had. --at <url> the app; --only a,b; --headers <json file> sent with every request, or
                   --state <file> a Playwright sign-in state, for an app its reader signs in to. Needs Chrome, ffmpeg, and node.`;
 
 export function filmed(made: readonly Filmed[]): string {
-  return made.map((f) => (f.broke ? `${f.name}  ${f.broke}` : `${f.name}  ${f.seconds} s, ${Math.round((f.bytes ?? 0) / 1000)} KB`)).join('\n');
+  return made.map((f) => (f.broke ? `${f.name}  ${f.broke}` : `${f.name}  ${f.seconds ? `${f.seconds} s` : `${f.width} x ${f.height}`}, ${Math.round((f.bytes ?? 0) / 1000)} KB`)).join('\n');
 }
 
 export async function filmCommand(guide: string | undefined, flag: (name: string) => string | undefined): Promise<number> {

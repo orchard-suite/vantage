@@ -1,3 +1,5 @@
+![A review, drafted and ready to copy](pictures/review-pack.webp)
+
 ## What each part does
 
 | Part | |

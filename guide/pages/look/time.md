@@ -1,3 +1,5 @@
+![A week in the timesheet](pictures/timesheet.webp)
+
 ## What each part does
 
 | Part | |

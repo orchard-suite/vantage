@@ -1,3 +1,5 @@
+![A dashboard of service health](pictures/dashboard.webp)
+
 ## What each part does
 
 | Part | |
@@ -8,6 +10,8 @@
 | **Choices** | Menus at the top that narrow every panel at once, such as a date range. |
 | **Share** | Lets people outside the space see this one dashboard. They see nothing else in the space. |
 | **Pin to a dashboard** | On an item or a chart elsewhere in Vantage, this adds it to a dashboard you may change. |
+
+![A dashboard with actions to run](pictures/dashboard-actions.webp)
 
 ## Limits
 

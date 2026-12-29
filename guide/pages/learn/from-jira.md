@@ -13,12 +13,16 @@
 
 Do not move cards to report progress. Do not keep an epic open for years. Do not write the reason in a comment: write it as a decision.
 
+![The same work as a board, if you like boards](pictures/board.webp)
+
 ## Four things that are new
 
 - Your **Inbox** holds what waits on you. You do not have to search for it.
 - A **request** is an ask from outside the team, in the asker's own words. It becomes an item when the team says yes.
 - A **feature** is one thing a person can do in the product, and a **program** is the whole product. Items name the feature they change.
 - **Sprout** is the agent beside every page. Ask it where something is.
+
+![The Inbox, with what waits on you](pictures/inbox.webp)
 
 ## Bring your work over
 

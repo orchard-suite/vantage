@@ -6,7 +6,7 @@ export const DIALOG_STYLES = `
 .v-share-btn{box-shadow:var(--bevel)}
 .v-present .v-export-btn,.v-present .v-share-btn{display:none}
 
-.v-dlg-wrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--scrim);animation:v-fade var(--d-2) var(--ease)}
+.v-dlg-wrap{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--scrim);animation:v-fade var(--d-2) var(--ease)}
 .v-dlg-wrap[hidden]{display:none}
 .v-dlg{width:100%;max-width:880px;max-height:100%;display:flex;flex-direction:column;background:var(--raise);border-radius:var(--r-xl);box-shadow:var(--shadow3);overflow:hidden;animation:kit-rise var(--d-3) var(--ease)}
 .v-dlg-head{display:flex;align-items:flex-start;gap:16px;padding:18px 18px 14px 22px;border-bottom:1px solid var(--line)}

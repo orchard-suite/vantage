@@ -1,3 +1,5 @@
+![Who read a kept conversation, and why](pictures/kept-conversations.webp)
+
 ## What each part does
 
 | Part | |

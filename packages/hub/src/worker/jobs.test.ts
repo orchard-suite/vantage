@@ -237,7 +237,11 @@ describe('job queue', () => {
 class HandClock implements Clock {
   private timers: { at: number; fn: () => unknown; id: number }[] = [];
   private ids = 0;
-  private at = Date.now();
+  private at: number;
+
+  constructor(at = Date.now()) {
+    this.at = at;
+  }
 
   now(): number {
     return this.at;
@@ -298,7 +302,8 @@ const shop = world(async (t) => {
 describe('a resting worker', () => {
   test('a worker on a hub nobody uses sends its database under one statement a second', async () => {
     const t = await shop();
-    const clock = new HandClock();
+    // The middle of the day in UTC: the count of what the hub holds comes once a day, at night, and is no part of rest.
+    const clock = new HandClock(new Date().setUTCHours(16, 3, 0, 0));
     const db = counted(t.ctx.db);
     const read = counted(t.ctx.dbRead);
     const worker = createWorker({ ...t.ctx, db: db.db, dbRead: read.db }, { clock });

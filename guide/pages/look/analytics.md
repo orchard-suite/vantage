@@ -1,3 +1,5 @@
+![A week of work, counted](pictures/analytics.webp)
+
 ## What each part does
 
 | Part | |
