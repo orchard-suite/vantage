@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.68.0](https://github.com/orchard-suite/vantage/compare/v11.67.0...v11.68.0) (2026-12-29)
+
+### Features
+
+* **vantage:** ask for a prompt's blanks at launch ([9dba825](https://github.com/orchard-suite/vantage/commit/9dba8256fa660586c71dcbddbcbc5aebc2e9c6ff))
+
 ## [11.67.0](https://github.com/orchard-suite/vantage/compare/v11.66.0...v11.67.0) (2026-12-29)
 
 ### Features
