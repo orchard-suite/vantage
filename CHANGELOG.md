@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.43.1](https://github.com/orchard-suite/vantage/compare/v11.43.0...v11.43.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** ship a guide page with its pictures ([a47eb84](https://github.com/orchard-suite/vantage/commit/a47eb84f0389a46d150aa8acfb0d04d861ba410b))
+
 ## [11.43.0](https://github.com/orchard-suite/vantage/compare/v11.42.0...v11.43.0) (2026-12-29)
 
 ### Features
