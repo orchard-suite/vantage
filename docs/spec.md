@@ -6271,6 +6271,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   night at that clock time in each person's own time zone (their
   `time.zone`, else the estate's), once a day, only when their journal
   changed since its last run; its trigger names the person's `day` there.
+  With `each: true`, or a template whose `work` is `each`, it fires every
+  night, changed or not, and after tonight's run once for each of the last
+  7 days whose night was missed, held back, or failed.
   A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
   ask}`, or Run now on a space's Jobs page, Your jobs, or the Jobs room): its person for themselves, an admin
