@@ -1,3 +1,5 @@
+![Type @ in a comment to pick a person](pictures/mention.webp)
+
 ## What each part does
 
 | Part | |

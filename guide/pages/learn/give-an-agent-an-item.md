@@ -14,15 +14,21 @@ Read the item as if you had never seen it. Would you know what to do? If not, ad
 
 An agent that works on an item is called its **builder**. It takes the item as soon as nothing is in its way.
 
+![An item that is ready to start](pictures/start-card.webp)
+
 ## While it works
 
 The item says what the builder is doing right now. Want something different? Press **Steer the agent** and type it. It hears you at its next step.
+
+![Every builder at work, and what each is doing](pictures/at-work-now.webp)
 
 If it needs you, a card comes to your Inbox. Answer it soon. The work stands still until you do.
 
 ## Check the result
 
 When it is done, look at the **Done when** list. Each line says what proves it. Open the thing and try it yourself, at least the first few times. Then you know how far to trust it.
+
+![Each line says what proves it](pictures/proof.webp)
 
 Not right? Press **Something is wrong** and say what. The work opens again.
 

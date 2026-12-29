@@ -1,3 +1,5 @@
+![A space's work as a board](pictures/board.webp)
+
 ## What each part does
 
 | Part | |

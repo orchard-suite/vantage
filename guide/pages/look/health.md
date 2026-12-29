@@ -1,3 +1,5 @@
+![Every check of the hub, and how many are normal](pictures/health.webp)
+
 ## What each part does
 
 | Part | |

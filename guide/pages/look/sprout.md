@@ -1,3 +1,5 @@
+![A conversation with Sprout](pictures/sprout.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![Who approves the decisions of each space](pictures/governance.webp)
+
 ## What each part does
 
 | Part | |

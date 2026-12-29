@@ -1,3 +1,5 @@
+![Your jobs, each with its switch](pictures/your-jobs.webp)
+
 ## What each part does
 
 | Part | |

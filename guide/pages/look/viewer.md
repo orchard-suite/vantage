@@ -1,3 +1,5 @@
+![A diagram, open to read](pictures/diagram.webp)
+
 ## What each part does
 
 | Part | |

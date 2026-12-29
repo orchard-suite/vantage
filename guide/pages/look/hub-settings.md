@@ -1,3 +1,5 @@
+![The settings of the whole hub](pictures/hub-settings.webp)
+
 ## What each part does
 
 | Part | |

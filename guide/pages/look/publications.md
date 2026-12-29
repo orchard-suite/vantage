@@ -1,3 +1,5 @@
+![Where a space sends its work](pictures/publications.webp)
+
 ## What each part does
 
 | Part | |

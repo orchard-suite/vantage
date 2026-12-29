@@ -1,3 +1,5 @@
+![Two lines met, each with what proves it](pictures/proof.webp)
+
 ## What each part does
 
 | Part | |

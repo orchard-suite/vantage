@@ -1,3 +1,5 @@
+![The connectors of a space](pictures/connectors.webp)
+
 ## What each part does
 
 | Part | |

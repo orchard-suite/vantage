@@ -1,3 +1,5 @@
+![Connecting an agent](pictures/connect-agent.webp)
+
 ## What each part does
 
 | Part | |

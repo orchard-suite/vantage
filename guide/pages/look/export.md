@@ -1,3 +1,5 @@
+![The ways a diagram can leave as a file](pictures/export.webp)
+
 ## What each part does
 
 | Part | |

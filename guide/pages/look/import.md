@@ -1,3 +1,5 @@
+![Bringing in documents you have](pictures/import.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![One agent's work, step by step](pictures/run.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![The pages in your own space](pictures/your-pages.webp)
+
 ## What each part does
 
 | Part | |

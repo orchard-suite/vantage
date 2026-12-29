@@ -34,6 +34,7 @@ import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
+import { seedPictures } from './preview-seed-pictures.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
@@ -300,8 +301,8 @@ async function seed(t: TestApp): Promise<Stage> {
   for (const id of docs.starred) await call(t, ada.headers, 'PUT', `/documents/${id}/star`);
   // Two mentions of Ada on the map: one asks her something, one only tells her.
   const map = `/workspaces/${beacon.slug}/documents/${diagram.document.slug}/comments`;
-  await call(t, sam.headers, 'POST', map, { text: `<@${ada.email}> should the broker box sit inside the hub's boundary or beside it?` });
-  await call(t, bob.headers, 'POST', map, { text: `<@${ada.email}> I renamed the worker box to match the code.` });
+  await call(t, sam.headers, 'POST', map, { view: 'context', targets: ['shop-api'], text: `<@${ada.email}> should the Shop API box say which service answers it?` });
+  await call(t, bob.headers, 'POST', map, { view: 'context', targets: ['orders-db'], text: `<@${ada.email}> I renamed the Orders DB box to match the code.` });
   await call(t, ada.headers, 'PUT', '/me/favorites', { mine: [beacon.slug, comet.slug] });
 
   // Settings: more runs that report a cost (Money), a token of Ada's own, and an empty team space she owns.
@@ -400,6 +401,8 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedDashboards((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, { platform: platform.slug, payments: payments.slug });
   await seedPanels((h, m, path, b) => call(t, h, m, path, b), ada, platform.slug);
   await seedDrift(t);
+  // What the guide's pictures need, before the money below spends the house's cap and no agent may take an item.
+  await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob }, vantage, payments.slug);
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const gateway = { ada, bob, cy, dee, sam, ...Object.fromEntries(await Promise.all(['eve', 'fay', 'gus', 'hal'].map(async (s) => [s, await person(t, s, `${s[0]!.toUpperCase()}${s.slice(1)}`)] as const))) };
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });

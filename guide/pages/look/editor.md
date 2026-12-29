@@ -1,3 +1,5 @@
+![The editor beside the diagram it draws](pictures/editor.webp)
+
 ## What each part does
 
 | Part | |
@@ -6,6 +8,8 @@
 | **Problems** | Lines the checker cannot read, each with what to fix. A diagram with an error cannot be saved. |
 | **Steer** | Nudges the layout without touching the text: put this box first, keep these two together, turn the picture. |
 | **Save** | Makes a new version. Write a short message so people know why. |
+
+![Steer: say what to change, and an agent does it](pictures/steer.webp)
 
 ## Limits
 

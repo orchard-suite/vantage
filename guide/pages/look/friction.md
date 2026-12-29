@@ -1,3 +1,5 @@
+![Where people had to stop and act](pictures/friction.webp)
+
 ## What each part does
 
 | Part | |

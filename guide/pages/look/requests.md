@@ -1,3 +1,5 @@
+![The request page of a space](pictures/request.webp)
+
 ## What each part does
 
 | Part | |

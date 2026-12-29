@@ -4,13 +4,19 @@
 
 Every space can have a request page. People write one sentence on what they need, and why. They do not have to know your tools or your words.
 
+![The request page of a space](pictures/request.webp)
+
 New ones wait in your space under **Work**, then **Incoming**.
+
+![New requests, waiting in a space](pictures/incoming.webp)
 
 ## Weigh the problem, not the idea
 
 People often ask for a fix: "add a button here". Look for the problem under it. Maybe two others asked for the same thing in other words.
 
 An agent can do the first read. It says who else has the problem, whether something you already plan solves it, and whether it fits what the program is for. Sorting asks like this is called **triage**. The answer is still yours.
+
+![A request, after an agent read it and said if it fits](pictures/request-card.webp)
 
 ## Give one of three answers
 

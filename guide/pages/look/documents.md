@@ -1,3 +1,5 @@
+![The documents of one space](pictures/space-docs.webp)
+
 ## What each part does
 
 | Part | |

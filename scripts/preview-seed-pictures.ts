@@ -1,0 +1,95 @@
+/**
+ * What the guide's pictures show that no other seed holds (preview-hub.ts
+ * calls it late, so no key before it moves): one item written as the guide
+ * says to write one, with two of its lines met and an agent on it, and
+ * three asks from outside that wait in the space's request queue, the
+ * first of them weighed, a style, and a story to talk over.
+ */
+import type { TestApp } from '../packages/hub/src/testing.ts';
+import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+
+type Headers = Record<string, string>;
+type Call = (headers: Headers, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
+type Person = { readonly headers: Headers; readonly email: string };
+
+const BODY = `When a customer moves house, the label still shows the old address. The parcel goes to the wrong door, and the shop pays to send it again.
+
+## Done when
+- A shopper sees the new address on the label.
+- A reprint shows the same address.
+- A parcel that is already packed keeps the label it has.`;
+
+const ASKS: readonly (readonly [title: string, body: string])[] = [
+  ['I need two labels for a large parcel', 'A sofa goes out in two boxes. Today I print one label and copy it by hand. I would like to say how many boxes there are.'],
+  ['The label printer in store four stops at noon', 'It prints all morning, and then it needs a restart after lunch.'],
+  ['Can a driver see the gate code?', 'Our customers type it in the notes, and the driver never sees them.'],
+];
+
+/** The look of a shop's decks: a published style, with its colors, its frame, and its parts. */
+const STYLE = `title: Shop style
+style:
+  open: [frame]
+  colors:
+    canvas: "#ffffff"
+    ink: "#14213d"
+    muted: "#4a5568"
+    accent: "#1f6f54"
+    rule: "#d5ded9"
+    fill: "#f1f6f3"
+  dark: { canvas: "#10201a", ink: "#f2f6f4", muted: "#b0c2ba", accent: "#6fd0a8", rule: "#2c463b", fill: "#1a3029" }
+  frame:
+    footer: "The shop: {deck}"
+    number: true
+  components:
+    rule: { color: accent, width: 120, weight: 6 }
+    card: { fill: fill, line: rule, radius: 16 }
+    cover: { canvas: "#14402f", ink: "#ffffff", muted: "#cfe3da" }
+  rules:
+    - Every deck ends with a slide that names who to ask.
+`;
+
+/** One order, told a step at a time, so a person may record their voice over it. */
+const TOUR = `title: Follow a label
+nodes:
+  - { id: shopper, name: Shopper, type: users, subtitle: Changes an address }
+  - { id: account, name: Account page, type: api, subtitle: Keeps the address }
+  - { id: labels, name: Label service, type: api, subtitle: Draws each label }
+  - { id: printer, name: Store printer, type: api, subtitle: Prints it }
+relations:
+  - { from: shopper, to: account, label: moves house, tags: [label] }
+  - { from: account, to: labels, label: sends the address, tags: [label] }
+  - { from: labels, to: printer, label: prints, tags: [label] }
+views:
+  - id: label
+    title: How a label prints
+    question: Who draws the label?
+    include: { tags: [label] }
+    direction: right
+  - id: tour
+    kind: walkthrough
+    title: Follow a label
+    question: What happens when a customer moves?
+    view: label
+    steps:
+      - { title: A customer moves, text: They change the address on their account page., highlight: [shopper, account] }
+      - { title: The label follows, text: The label service reads the new address., highlight: [labels] }
+      - { title: The store prints it, highlight: [printer] }
+`;
+
+export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person }, agent: (run: string) => Headers, space: string): Promise<void> {
+  const { ada, bob } = people;
+  const { key } = (await call(ada.headers, 'PUT', '/items', { kind: 'PRC', title: 'The label shows the new address when a customer moves', owner: ada.email, body: BODY, labels: { size: 'S' } })) as { key: string };
+  await t.ctx.db.query("update item_rows set state = 'building', class = 'in-progress' where org_id = $1 and key = $2", [DEFAULT_ORG, key]);
+  const run = agent('run-pictures');
+  await call(run, 'POST', `/items/${key}/hold`, { claim: 120 });
+  await call(run, 'POST', `/items/${key}/ticks`, { criterion: 1, note: 'A test order for a customer who moved prints the new address.' });
+  await call(run, 'POST', `/items/${key}/ticks`, { criterion: 2, note: 'The reprint of that order matches it.' });
+  const asks: string[] = [];
+  for (const [title, body] of ASKS) asks.push(((await call(bob.headers, 'PUT', '/items', { kind: 'REQ', title, body })) as { key: string }).key);
+  await call(agent('run-weigh'), 'POST', `/items/${asks[0]!}/align`, {
+    verdict: 'fits',
+    brief: '**Who asked:** a clerk who packs large parcels. **Is it true:** yes. An order holds one label, whatever its size. **Who else has it:** two other stores copy labels by hand. **The problem under it:** the shop does not know how many boxes an order has. **On the roadmap:** nothing plans it yet.',
+  });
+  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop style', yaml: STYLE });
+  await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Follow a label', yaml: TOUR });
+}

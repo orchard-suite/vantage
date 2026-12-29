@@ -1,3 +1,5 @@
+![What is kept, and for how long](pictures/data-lifecycle.webp)
+
 ## What each part does
 
 | Part | |

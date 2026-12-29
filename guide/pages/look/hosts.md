@@ -1,3 +1,5 @@
+![The computers your agents run on](pictures/agents.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![Diagrams that no longer match what was read](pictures/drift.webp)
+
 ## What each part does
 
 | Part | |

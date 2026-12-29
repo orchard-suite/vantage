@@ -1,3 +1,5 @@
+![The control room: what comes in, what the hub does, and what goes out](pictures/control-room.webp)
+
 ## What each part does
 
 | Part | |

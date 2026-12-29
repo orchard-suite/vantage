@@ -1,3 +1,5 @@
+![The Inbox: the list on the left, and the open card beside it](pictures/inbox.webp)
+
 ## What each part does
 
 | Part | |

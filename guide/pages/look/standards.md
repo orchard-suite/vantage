@@ -1,3 +1,5 @@
+![The rules that bind one program](pictures/standard.webp)
+
 ## What each part does
 
 | Part | |

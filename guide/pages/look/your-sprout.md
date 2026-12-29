@@ -1,5 +1,7 @@
 ![Make Sprout answer your way](films/make-sprout-yours.mp4)
 
+![Your Sprout: one card for each thing it can know](pictures/your-sprout.webp)
+
 ## What each part does
 
 | Part | |

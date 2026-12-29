@@ -58,7 +58,7 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   await review.after(two, one);
   const three = await keyOf('Sprint 3');
   await call(ada.headers, 'PUT', '/items', { item: three, labels: { goal } });
-  // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, two build, one waits on work outside it, and two wait in line behind it (VAN-3211).
+  // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, one builds, one waits on an answer, one waits on work outside it, and two wait in line behind it (VAN-3211).
   const scope = (await t.ctx.db.query<{ scope: string | null }>('select scope from workspaces where slug = $1', [space]))[0]?.scope;
   if (scope) await t.ctx.db.query(`insert into steering (org_id, scope, rules, lineup) values ($1, $2, '{"builders": 4}', '{}') on conflict (org_id, scope) do update set rules = excluded.rules`, [DEFAULT_ORG, scope]);
   const standard = await work('A standard is built from the accepted records that bind', 'story', 'M', sam.email);
@@ -76,7 +76,8 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   for (const to of ['doing', 'done']) await call(agent, 'POST', `/items/${standard}/move`, { to, note: 'Shipped.' });
   await call(agent, 'POST', `/items/${standard}/release`, { run: { summary: 'Built it.', proof: [], seconds: 160 * 60 } }).catch(() => undefined);
   await goPass(t.ctx, DEFAULT_ORG);
-  for (const k of [reader, twoLeft[0]!]) await call(agent, 'POST', `/items/${k}/hold`, { claim: 240 }).catch(() => undefined);
+  // One hold, since a run works one item at a time: which of two it kept would change from start to start.
+  await call(agent, 'POST', `/items/${reader}/hold`, { claim: 240 });
   // Sprint 4 is a draft with a graph (VAN-3211): two items start at once, and three wait: one by the hub's own rule (it changes a box another adds), one an agent set with its why, and one a person set on work outside the plan.
   const four = await plan('Sprint 4', { goal, start: day(14), end: day(27), cadence: 'every two weeks' });
   const boards = await work('Boards open by state and remember the display', 'story', 'M');

@@ -1,3 +1,5 @@
+![A style: its colors, and a sample of every kind of slide](pictures/style.webp)
+
 ## What each part does
 
 | Part | |

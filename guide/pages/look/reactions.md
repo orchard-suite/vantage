@@ -1,3 +1,5 @@
+![A box, pressed, with what it is and what it talks to](pictures/a-box.webp)
+
 ## What each part does
 
 | Part | |

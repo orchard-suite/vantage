@@ -1,3 +1,5 @@
+![The insights of a space](pictures/program-space.webp)
+
 ## What each part does
 
 | Part | |

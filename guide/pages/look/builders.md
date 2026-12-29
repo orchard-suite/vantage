@@ -1,3 +1,5 @@
+![Agents at work now](pictures/at-work-now.webp)
+
 ## What each part does
 
 | Part | |

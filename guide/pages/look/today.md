@@ -1,3 +1,5 @@
+![Today: meetings, mail, and finished work by the hour](pictures/today.webp)
+
 ## What each part does
 
 | Part | |

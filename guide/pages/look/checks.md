@@ -1,3 +1,5 @@
+![The editor, with its checks under the text](pictures/checks.webp)
+
 ## What each part does
 
 | Part | |

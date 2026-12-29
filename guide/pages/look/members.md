@@ -1,3 +1,5 @@
+![Who is in a space, and what each may do](pictures/members.webp)
+
 ## What each part does
 
 | Part | |

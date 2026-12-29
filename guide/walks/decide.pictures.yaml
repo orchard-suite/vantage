@@ -1,0 +1,8 @@
+# The screens of decisions: a record, a registry, the standards, and who may rule.
+size: {width: 1440, height: 860}
+of: css main
+pictures:
+  - {name: record, at: /w/beacon/decisions/BEA-3002}
+  - {name: records, at: /w/beacon/records}
+  - {name: standard, at: /standards/beacon}
+  - {name: governance, at: /admin/governance}

@@ -1,3 +1,5 @@
+![The work list, with its saved views at the left](pictures/work-list.webp)
+
 ## What each part does
 
 | Part | |

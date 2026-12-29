@@ -1,3 +1,5 @@
+![What the hub keeps, and for how long](pictures/data-lifecycle.webp)
+
 ## What each part does
 
 | Part | |

@@ -1,3 +1,5 @@
+![The first page you see](pictures/sign-in.webp)
+
 ## What each part does
 
 | Part | |

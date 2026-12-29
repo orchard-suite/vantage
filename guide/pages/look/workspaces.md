@@ -1,3 +1,5 @@
+![The Spaces list, and the space called Beacon](pictures/spaces.webp)
+
 ## What each part does
 
 | Part | |
@@ -12,6 +14,8 @@
 | **Guide** | A tab on the Overview. It says whether each feature of its program has a page people can read. |
 | **More** | The rest, such as its [jobs](view:jobs) and its settings. |
 | **Your own space** | Everyone has one. It is private until you share it. |
+
+![The settings of a space](pictures/space-settings.webp)
 
 ## Make one
 

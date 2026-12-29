@@ -1,3 +1,5 @@
+![Sharing a document](pictures/share.webp)
+
 ## What each part does
 
 | Part | |

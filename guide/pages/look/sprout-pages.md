@@ -1,3 +1,5 @@
+![Sprout, open beside a page](pictures/sprout-beside.webp)
+
 ## What each part does
 
 | Part | |

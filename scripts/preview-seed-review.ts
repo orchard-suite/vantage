@@ -9,6 +9,7 @@
 import { deflateSync } from 'node:zlib';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { showcasePage } from './preview-seed-showcases.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 type Person = { readonly headers: Record<string, string>; readonly email: string };
@@ -66,7 +67,7 @@ export async function seedReviewWork(t: TestApp, call: Call, ada: Person, sam: P
   const pages: (() => Promise<void>)[] = [];
   const epic = async (title: string, says: string): Promise<string> => {
     const key = await put({ kind: 'BCN', title, body: says });
-    await attach(key, 'showcase.html', 'text/html', `<!doctype html><title>${title}</title><h1>${title}</h1><p>${says}</p>`);
+    await attach(key, 'showcase.html', 'text/html', showcasePage(title, says));
     pages.push(async () => {
       await call(ada.headers, 'POST', `/items/${key}/move`, { to: 'done', note: 'Its parts shipped.' }).catch(() => undefined);
       await call(ada.headers, 'POST', `/items/${key}/showcase`, { file: 'showcase.html', sentence: says });

@@ -1,3 +1,5 @@
+![What was made for you](pictures/delivered.webp)
+
 ## What each part does
 
 | Part | |

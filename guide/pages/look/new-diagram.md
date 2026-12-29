@@ -1,3 +1,5 @@
+![Starting a new diagram](pictures/new-diagram.webp)
+
 ## What each part does
 
 | Part | |

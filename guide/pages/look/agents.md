@@ -1,3 +1,5 @@
+![The agents that act for you](pictures/agents.webp)
+
 ## What each part does
 
 | Part | |

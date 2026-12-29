@@ -1,3 +1,5 @@
+![The conversation of the day](pictures/chief-of-staff.webp)
+
 ## What each part does
 
 | Part | |

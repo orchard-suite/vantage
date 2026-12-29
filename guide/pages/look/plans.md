@@ -1,3 +1,5 @@
+![A plan that is running](pictures/plan-running.webp)
+
 ## What each part does
 
 | Part | |

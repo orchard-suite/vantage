@@ -13,6 +13,8 @@ People often keep an epic called "Shipping improvements" open for years. It neve
 
 Open an epic and you see its items in the order they will be done, and how many are finished. Its own progress is counted from them. Nobody types a number.
 
+![An epic and its items](pictures/epic.webp)
+
 Split an epic until each item is six hours of work or less. Small items finish, and finished items are what you can count.
 
 An epic may cross domains. The new postal service may change ordering, stock, and shipping at once. That is normal.
@@ -26,6 +28,8 @@ The list of domains and features is kept beside the code, by the people who buil
 ## A date many things work toward
 
 A **milestone** is a day that matters, such as the start of the holiday season. Epics and items can point at it. Vantage says early when one of them will miss it.
+
+![A milestone, and what may miss it](pictures/milestone.webp)
 
 ## Try it
 

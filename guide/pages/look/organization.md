@@ -1,3 +1,5 @@
+![The areas of an organization, and who leads each](pictures/organization.webp)
+
 ## What each part does
 
 | Part | |

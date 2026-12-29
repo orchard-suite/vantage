@@ -1,3 +1,5 @@
+![A story you can record your voice over](pictures/walkthrough.webp)
+
 ## What each part does
 
 | Part | |

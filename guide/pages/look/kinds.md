@@ -1,3 +1,5 @@
+![The stages one kind of work goes through](pictures/kinds.webp)
+
 ## What each part does
 
 | Part | |
@@ -9,6 +11,8 @@
 | **What moves it on** | A person, an approval, or proof such as a release. |
 | **Sprout at a stage** | What Sprout can do when work reaches that stage. |
 | **Save this flow** | Shows first which work the change touches. |
+
+![The kinds of work in one space](pictures/work-types.webp)
 
 ## Limits
 
