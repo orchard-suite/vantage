@@ -6,6 +6,7 @@
 import { CONTENT_TYPES, filenameFor, type Artifact, type Producer, type Stamp } from '@vantage/publish';
 import { buildBundle, standaloneHtml, renderSvg, renderPng } from '@vantage/render';
 import { layoutView } from '@vantage/layout';
+import { decksToWrite, isDeckFormat, writeDeck } from '@vantage/export';
 import { pictureViews } from '@vantage/model';
 import { resourcesFor, exportDocument, load, documentTitleBlock, type Theme } from './core.ts';
 
@@ -35,6 +36,11 @@ export function fileProducer(opts: FileProducerOptions): Producer {
         out.push(artifact('html', undefined, opts.slug, new TextEncoder().encode(html) as Uint8Array<ArrayBuffer>, stamp));
         continue;
       }
+      const decks = decksToWrite(model, publication.views, format);
+      if (isDeckFormat(format)) {
+        for (const deck of decks) for (const f of (await writeDeck(model, deck, format, { ...res, theme })).files) out.push(artifact(format, f.slide === undefined ? deck.id : `${deck.id}.${f.slide}`, opts.slug, new Uint8Array(f.bytes), stamp));
+      }
+      if (format === 'pptx' || (!views.length && decks.length)) continue;
       if (format === 'pdf' || format === 'drawio' || format === 'vsdx') {
         const r = await exportDocument({ file: opts.file, format, views: views.map((v) => v.id), theme, ...(stamped ? { titleBlock: stamped } : {}) });
         if (!r.result) throw new Error(r.diagnostics.map((d) => d.message).join('; '));

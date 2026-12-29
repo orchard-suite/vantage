@@ -3,7 +3,7 @@
  * slide fitted whole beside a strip of every slide, the strip under it on a
  * phone. Nothing of the diagram canvas shows while a deck is open.
  */
-import { COMPACT } from './compact.ts';
+import { COMPACT, SHORT } from './compact.ts';
 
 export const SLIDE_STYLES = `
 .v-slides{position:absolute;inset:0;z-index:1;display:none;gap:16px;padding:92px 16px 68px;background:var(--bg);min-width:0;min-height:0}
@@ -15,15 +15,18 @@ export const SLIDE_STYLES = `
 .v-slides-pick{display:flex;gap:6px;align-items:flex-start;width:100%;padding:0;border:0;background:none;cursor:pointer;color:var(--muted);font:590 var(--fs-xs) var(--font)}
 .v-slides-n{width:20px;flex:none;text-align:right;padding-top:2px}
 .v-slides-thumb{flex:1;min-width:0;aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:var(--panel)}
-.v-slides-thumb svg{display:block;width:100%;height:100%;overflow:hidden}
 .v-slides-pick[aria-current=true]{color:var(--accent-ink)}
 .v-slides-pick[aria-current=true] .v-slides-thumb{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .v-slides-pick:focus-visible{outline:none}
 .v-slides-pick:focus-visible .v-slides-thumb{box-shadow:var(--ring)}
 .v-slides-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
 .v-slides-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
-.v-slides-stage svg{display:block;width:100%;height:100%;overflow:hidden}
-.v-slide-live{display:block;border:0;transform-origin:0 0;pointer-events:none;background:transparent}
+.v-slide-frame{position:relative;width:100%;height:100%;overflow:hidden}
+.v-slide-plane{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
+.v-slide-plane>svg{display:block;width:100%;height:100%}
+.v-slide-live{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:transparent}
+.v-slide-over{position:absolute;overflow:visible;pointer-events:none}
+.v-slide-over .v-cmark{pointer-events:auto}
 .v-slides-bar{display:flex;align-items:center;justify-content:center;gap:12px;flex:none}
 .v-slides-count{font:590 var(--fs-s) var(--mono);color:var(--ink2);min-width:72px;text-align:center}
 .v-slides-bar .v-sep{width:1px;height:18px;background:var(--line);margin:0 2px}
@@ -35,7 +38,6 @@ export const SLIDE_STYLES = `
 .v-speaker-notes.none{color:var(--muted)}
 .v-speaker-thumb{display:block;width:100%;aspect-ratio:16/9;padding:0;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:var(--bg);cursor:pointer}
 .v-speaker-thumb:hover{border-color:var(--accent)}
-.v-speaker-thumb svg{display:block;width:100%;height:100%}
 .v-speaker-end{color:var(--muted);font-size:var(--fs-s)}
 .v-speaker-tm>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .v-speaker-time{font:600 var(--fs-2xl)/1.1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
@@ -48,5 +50,12 @@ export const SLIDE_STYLES = `
 .v-slides-strip li{flex:none;width:120px}
 .v-slides-n{display:none}
 .v-speaker,.v-speaker-btn,.v-slides-bar .v-sep{display:none!important}
+.v-present.v-slideshow .v-viewcard{display:none}
+}
+@media ${SHORT}{
+.v-slides{padding:8px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left))}
+.v-slides-strip{display:none}
+.v-slides-main{flex-direction:row}
+.v-slides-bar{flex-direction:column;justify-content:flex-end;gap:6px}
 }
 `;

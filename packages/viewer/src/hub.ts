@@ -118,14 +118,23 @@ export interface ShareInfo {
   readonly workspace: { readonly slug: string; readonly name: string; readonly kind: string; readonly url: string };
 }
 
-export type ExportFormat = 'png' | 'svg' | 'pdf' | 'html' | 'drawio' | 'vsdx';
+export type ExportFormat = 'png' | 'svg' | 'pdf' | 'pptx' | 'html' | 'drawio' | 'vsdx';
 
 export interface ExportOptions {
   readonly format: ExportFormat;
   /** View ids; omit for every view. */
   readonly views?: readonly string[];
+  /** One slide of the deck named, by its id; omit for every slide. */
+  readonly slide?: string;
   readonly theme: 'light' | 'dark' | 'print' | 'colorblind';
   readonly titleBlock: boolean;
+}
+
+/** A file the hub made, and what it left out of it. */
+export interface ExportedFile {
+  readonly name: string;
+  readonly blob: Blob;
+  readonly warning?: string;
 }
 
 /** What the reader has spent against each limit that applies to them, in US dollars; a null limit is none. */
@@ -327,11 +336,15 @@ export class HubClient {
     return this.call('', undefined, 'DELETE');
   }
 
-  /** A download address: the hub renders the file the way a publication would and names it. */
-  exportUrl(o: ExportOptions): string {
+  /** The file, made by the hub the way a publication's is; a HubError with the hub's own words when it cannot, so an error is never saved as a file. */
+  async exportFile(o: ExportOptions, signal: AbortSignal): Promise<ExportedFile> {
     const q = new URLSearchParams({ format: o.format, theme: o.theme, titleBlock: String(o.titleBlock) });
     if (o.views?.length) q.set('views', o.views.join(','));
-    return `${this.base}/export?${q.toString()}`;
+    if (o.slide !== undefined) q.set('slide', o.slide);
+    const res = await fetch(`${this.base}/export?${q.toString()}`, { credentials: 'same-origin', signal });
+    if (!res.ok) throw await refused(res);
+    const warning = res.headers.get('x-vantage-warnings');
+    return { name: /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `export.${o.format}`, blob: await res.blob(), ...(warning ? { warning: decodeURIComponent(warning) } : {}) };
   }
 
   /** GET without a body, POST with one (or the method given); JSON both ways, errors as HubError with the server's message unless `answers` lists the status. */
@@ -344,6 +357,12 @@ export class HubClient {
     if (!res.ok && !answers.includes(res.status)) throw new HubError(res.status, typeof json['error'] === 'string' ? json['error'] : `request failed (${res.status})`, json['details'] as Record<string, unknown> | undefined);
     return json as T;
   }
+}
+
+/** The hub's own words for why it refused. */
+async function refused(res: Response): Promise<HubError> {
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return new HubError(res.status, typeof json['error'] === 'string' ? json['error'] : `request failed (${res.status})`, undefined);
 }
 
 /** A short relative time for history and comments: "just now", "5m ago", "3d ago", or the date. */

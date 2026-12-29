@@ -9,7 +9,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { figureOf, layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
 import { isLiveView, splitAway, splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
-import { assetHref, coverTheme, drawDeck, panelPaint, renderPng, renderSvg, slideTone, type DeckResources, type DrawnSlide, type Resources, type Theme, type ThemeName } from '@vantage/render';
+import { assetHref, coverTheme, docFileRef, drawDeck, isHtmlSlide, panelPaint, renderPng, renderSvg, slideTone, type DeckResources, type DrawnSlide, type Resources, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
 import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para, type Run } from './shapes.ts';
 
@@ -246,7 +246,12 @@ function figureXml(f: SlideFigure, box: { x: number; y: number; w: number; h: nu
     const rel = c.relFor(c.media.add(`view:${f.ref}`, () => ({ bytes: renderPng(renderSvg(layout, { theme: c.theme.name, ...c.opts, ...res }), { width: Math.round(box.w * 2) }).bytes, ext: 'png' })));
     return rel ? picture(c.ids, rel, box.x, box.y, box.w, box.h, f.alt || layout.title) : '';
   }
-  const ref = /^https?:/i.test(f.ref) ? f.ref : c.view.dir !== undefined ? `${c.view.dir.replace(/\/$/, '')}/${f.ref}` : f.ref;
+  const ref = /^https?:/i.test(f.ref) ? f.ref : docFileRef(c.view, f.ref);
+  if (isHtmlSlide(f.ref)) {
+    const drawn = c.opts.slides?.get(ref);
+    const slide = drawn ? c.relFor(c.media.add(`pic:${ref}`, () => ({ bytes: drawn, ext: 'png' }))) : undefined;
+    return slide ? picture(c.ids, slide, box.x, box.y, box.w, box.h, f.alt) : '';
+  }
   const href = assetHref(ref, c.opts.assets);
   const rel = href ? c.relFor(c.media.add(`pic:${ref}`, () => fromHref(href, box.w, box.h))) : undefined;
   return rel ? picture(c.ids, rel, box.x, box.y, box.w, box.h, f.alt) : '';

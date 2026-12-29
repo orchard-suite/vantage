@@ -9,7 +9,7 @@ Do it here first. Then do it in your own space.
 
    ![The kinds of file a diagram can be saved as](pictures/export-choices.webp)
 
-3. Pick this view or every view, and light or dark.
+3. Pick this view or every view (on a deck, this slide or every slide), and light or dark.
 4. Press **Download**.
 
 | You need | Pick |
