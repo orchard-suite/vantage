@@ -286,7 +286,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   };
   const bar = c.bar.map(button).filter((n) => n !== null && n !== undefined);
   // What the card asks, drawn short (VAN-3142 point 4): the rest of each opens with one press, here on the card.
-  const asks = c.embed === 'question' ? (runs?.question ? [{ ...runs.question, api: `${runs.api}/answer` }] : []) : c.embed === 'approvals' ? (runs?.approvals ?? []) : c.embed === 'ask' && c.ask ? [c.ask] : [];
+  const asks = c.embed === 'question' ? (runs?.question ? [runs.question, ...(runs.more ?? [])].map((q) => ({ ...q, api: `${runs.api}/answer` })) : []) : c.embed === 'approvals' ? (runs?.approvals ?? []) : c.embed === 'ask' && c.ask ? [c.ask] : [];
   // One approval's choices are the card's own buttons, at its foot.
   const slotted = c.embed === 'approvals' && asks.length === 1;
   const moreBtn = asks.some(hasMore) ? (

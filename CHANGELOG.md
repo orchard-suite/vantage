@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.5](https://github.com/orchard-suite/vantage/compare/v11.64.4...v11.64.5) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** show every open ask on an item ([5e3fdd7](https://github.com/orchard-suite/vantage/commit/5e3fdd72b0d346e51d51865365b826a1fe4e1991))
+* **vantage:** claim an item for its sandbox builder ([37f6625](https://github.com/orchard-suite/vantage/commit/37f6625033cb774d1f55e41a67a5048ae6dd8e25))
+
+## [11.64.4](https://github.com/orchard-suite/vantage/compare/v11.64.3...v11.64.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** space the pulse test's bars apart ([dbbde5b](https://github.com/orchard-suite/vantage/commit/dbbde5b7557ee0d5a5b7356e292976939ceb1402))
+
+## [11.64.3](https://github.com/orchard-suite/vantage/compare/v11.64.2...v11.64.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep an item open while a run waits ([f49e846](https://github.com/orchard-suite/vantage/commit/f49e8468c2aa6ca8fce06377b53dae39a6020123))
+
 ## [11.64.2](https://github.com/orchard-suite/vantage/compare/v11.64.1...v11.64.2) (2026-12-29)
 
 ### Bug Fixes

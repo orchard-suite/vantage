@@ -133,7 +133,7 @@ const sharing = world(
     await openToAll(t.ctx, made.orgId, CODER);
     return { ...made, runtime: { authorization: `Bearer ${minted.body['token'] as string}` } };
   },
-  { env: { JOB_RUNNER: JSON.stringify({ events: 'https://graft-events.example.com/v1/events', token: 'env:GRAFT_TOKEN' }) } },
+  { connectors: [gitConnector as Connector], env: { JOB_RUNNER: JSON.stringify({ events: 'https://graft-events.example.com/v1/events', token: 'env:GRAFT_TOKEN' }) } },
 );
 
 /** `bare` is the hub before its admin allowed hosts; without it, hosts are allowed and Ana named `MACHINE`; `shared` turns the shared host on too. */

@@ -94,6 +94,7 @@ The item says what holds it.
 | **Starts when spend allows** | Wait for the new month, or ask an admin to raise the limit |
 | **Starts when** your computer **is awake** | Wake the computer, or start it on an agent in the cloud |
 | **Could not start** | Read the reason beside it, then press Start again |
+| It waits on an answer or a step | Do each one on the card. The agent begins when none is left |
 | It waits for a yes | You may not start agents in this space. Its owner has been asked |
 
 In Vantage, an agent that is building an item is called a [builder](view:give-an-agent-an-item).

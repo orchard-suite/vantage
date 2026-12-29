@@ -48,6 +48,7 @@ import { servedBy } from '../proving/org.ts';
 import { NO_TOKENS, owedBy } from './hosted-lost.ts';
 import { takeMade } from './made.ts';
 import { noteSaved } from '../files/saved.ts';
+import { keepPushed, readAfter, type Pushed } from './hosted-pushed.ts';
 
 interface Waiting extends Handed {
   readonly fresh: boolean;
@@ -381,12 +382,12 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
 /** Events of one conversation, in the order the host sent them. One the hub took already is passed over; a gap asks the host for what was missed. */
 async function happened(ctx: AppContext, key: Line, conversationId: string, frames: readonly EventFrame[]): Promise<void> {
   const ended: HostedEnd[] = [];
+  const pushed: Pushed[] = [];
   let began: string | undefined;
   let rests: { readonly why?: string } | undefined;
   const calls: { readonly conv: { readonly id: string; readonly org_id: string; readonly user_id: string }; readonly e: EventBody }[] = [];
   await ctx.db.transaction(async (tx) => {
-    ended.length = 0;
-    calls.length = 0;
+    ended.length = calls.length = pushed.length = 0;
     began = rests = undefined;
     const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || !onLine(key, at)) return;
@@ -475,6 +476,10 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
             await keep(tx, at, { n: place, turn: null });
             if (!gone) await step(o, at);
             break;
+          case 'pushed':
+            // A person's machine reports its own commits, through the plugin's hooks.
+            if (key.userId === undefined) pushed.push(await keepPushed(tx, at, e));
+            break;
           case 'steered':
             if (!e.taken) await unsteer(tx, e.message);
             break;
@@ -496,6 +501,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
   for (const t of ended) await settleHostedTurn(ctx, t);
   // Its item follows its builder: held while a turn runs, let go of when it rests.
   if (began !== undefined) await claimStarted(ctx, key.orgId, began);
+  await readAfter(ctx, conversationId, pushed);
   // Its item may have closed, asked, or begun to wait while the turn still ran, so the hub looks whether it is through with it here too.
   if (rests) await rest(ctx, conversationId, rests.why).then(() => putAway(ctx, key.orgId, { conversation: conversationId }));
 }
