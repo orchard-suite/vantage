@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.0](https://github.com/orchard-suite/vantage/compare/v11.39.0...v11.40.0) (2026-12-29)
+
+### Features
+
+* **vantage:** take the guide's pictures by machine ([3992223](https://github.com/orchard-suite/vantage/commit/3992223d34acce29a1eaf00cc47eaecb4556e18b))
+* **vantage:** show pictures across the guide ([3bfe093](https://github.com/orchard-suite/vantage/commit/3bfe0939a9b99e3c1ea6a955b0a86c96d89a37d9))
+
+### Bug Fixes
+
+* **vantage:** keep screens from covering themselves ([7c4efd5](https://github.com/orchard-suite/vantage/commit/7c4efd5239b48678f6f1921fd10c1734b3c28951))
+* **vantage:** draw goals in the same order each time ([c2493c4](https://github.com/orchard-suite/vantage/commit/c2493c494ee26a468ca8e96ec884b502bcf48fe1))
+* **vantage:** count a resting worker at midday ([e8355e8](https://github.com/orchard-suite/vantage/commit/e8355e8326a341b32283a92f0ffbc72b772a9b4a))
+* **vantage:** say why the films' hub did not start ([82f42f5](https://github.com/orchard-suite/vantage/commit/82f42f5022c5170ddedc3a6957d72e857ed8c329))
+* **vantage:** make the films' database on true time ([ad12265](https://github.com/orchard-suite/vantage/commit/ad122651d09ae8dfa7c6583e0295a8bff19999b4))
+
 ## [11.39.0](https://github.com/orchard-suite/vantage/compare/v11.38.1...v11.39.0) (2026-12-29)
 
 ### Features
