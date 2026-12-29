@@ -6063,7 +6063,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   leave as summarised tables for an estate's Orrery datasets, since
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
   lists them (runs by week and agent, items shipped by week and scope,
-  waits by week and scope), and `GET /api/v1/analytics/tables/<id>`
+  waits by week and scope, AI spend by week, space, and person, and in all by
+  week and by day), and `GET /api/v1/analytics/tables/<id>`
   answers one as `{ columns, rows }`, typed columns and rows in their
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with

@@ -42,6 +42,22 @@ export const SPEND_TABLES: readonly TableDef[] = [
       where f.day >= $1::date and f.day < $2::date and ${where} group by 1, 2, 3, 4 having sum(f.usd) > 0 order by 1 desc, 5 desc, 3, 4`,
   },
   {
+    id: 'vantage_spend_totals',
+    noSpace: true,
+    title: 'AI spend by week',
+    about: 'What AI cost each week, in US dollars at list price: building, talking, both, and what part of it was talking.',
+    columns: [
+      { id: 'week', title: 'Week', type: 'datetime' },
+      { id: 'building', title: 'Building, US dollars', type: 'number' },
+      { id: 'talking', title: 'Talking, US dollars', type: 'number' },
+      { id: 'usd', title: 'US dollars', type: 'number' },
+      { id: 'talking_part', title: 'Talking, percent of all', type: 'number' },
+    ],
+    sql: (where) => `select to_char(date_trunc('week', f.day::timestamp), 'YYYY-MM-DD') as week, ${usd("f.kind = 'building'")} as building, ${usd("f.kind = 'talking'")} as talking, ${usd()} as usd,
+        round(100 * coalesce(sum(f.usd) filter (where f.kind = 'talking'), 0) / sum(f.usd), 1) as talking_part
+      from ${spendFacts('$1', '$2')} where f.day >= $1::date and f.day < $2::date and ${where} group by 1 having sum(f.usd) > 0 order by 1 desc`,
+  },
+  {
     id: 'vantage_spend_daily',
     noSpace: true,
     title: 'AI spend by day',

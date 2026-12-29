@@ -119,6 +119,7 @@ describe('what AI cost, as tables', () => {
       ['talking', null, 5, 0, 1],
     ]);
     expect((await rows(estate, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[42, 5, 47]]);
+    expect((await rows(estate, 'vantage_spend_totals')).map((r) => r.slice(1))).toEqual([[42, 5, 47, 10.6]]);
     const mine = await token(t, ada);
     expect((await rows(mine, 'vantage_spend_weekly')).map((r) => [r[1], r[4]])).toEqual([['building', 30]]);
     expect((await rows(mine, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[30, 0, 30]]);
