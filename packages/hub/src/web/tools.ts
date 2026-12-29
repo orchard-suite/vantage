@@ -55,7 +55,7 @@ export interface SwitchRow {
   readonly on: boolean;
   /** The version turning it on names: the one the runtime runs now. None when the runtime runs nothing to turn on. */
   readonly offers: number | null;
-  /** It is on at an older version than the runtime runs, so it serves nobody until the newer one is turned on. */
+  /** It is on at an older version than the runtime runs: the newer one waits. */
   readonly behind: boolean;
 }
 
@@ -63,7 +63,7 @@ function switchRow(t: PersonalTool): SwitchRow {
   const behind = t.on && t.offers !== null && t.version !== t.offers;
   const offer = t.offers === null ? 'The runtime runs no version of it now.' : `The runtime runs version ${t.offers}.`;
   const state = t.version === null ? 'Never turned on.' : `${t.on ? 'On' : 'Off'} for everyone at version ${t.version}, set by ${t.by ?? ''} on ${(t.at ?? '').slice(0, 10)}.`;
-  const gap = behind ? `Version ${t.offers} serves nobody until you turn it on.` : t.on && !serves(t) ? 'It serves nobody while the runtime runs no version.' : '';
+  const gap = behind && t.kept ? `Version ${t.offers} waits for your yes; version ${t.version} serves until then.` : behind ? `Version ${t.offers} serves nobody until you turn it on.` : t.on && !serves(t) ? 'It serves nobody while the runtime runs no version.' : '';
   return { template: t.template, title: t.title, lines: [offer, state, gap].filter(Boolean), on: t.on, offers: t.offers, behind };
 }
 

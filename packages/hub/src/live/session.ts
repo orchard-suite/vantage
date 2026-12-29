@@ -23,7 +23,7 @@ import { isOn, liveInstalls } from '../jobs/install.ts';
 import { isRunner, jobRunner, type JobRunner } from '../jobs/runner.ts';
 import { addressesOf } from '../jobs/view.ts';
 import { hubDeclared, type HubDeclared } from './hub-tools.ts';
-import { switches } from './switches.ts';
+import { switchesFor } from './switches.ts';
 import { overrides } from '../roles.ts';
 import { homeOf } from '../proving/org.ts';
 
@@ -47,7 +47,7 @@ export const LIVE_KEPT_DAYS = 30;
  * stopped its jobs gives none.
  */
 export async function setFor(ctx: Pick<AppContext, 'db'>, orgId: string, userId: string): Promise<LiveGrant[]> {
-  const personal = (await switches(ctx.db, orgId)).filter((s) => s.on).map((s): LiveGrant => ({ template: s.template, version: s.version }));
+  const personal = (await switchesFor(ctx.db, orgId, userId)).map((s): LiveGrant => ({ template: s.template, version: s.version }));
   const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.mode === 'live' && isOn(i));
   if (!installs.length) return personal;
   const mine = new Map((await memberOf(ctx.db, orgId, userId)).map((w) => [w.id, w.slug]));

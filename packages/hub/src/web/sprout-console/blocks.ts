@@ -3,8 +3,10 @@
  * then blocks, each of a few plain parts. Every page is built on the hub
  * from these, so one drawing in the app and one text for an agent hold all
  * of them, and a page can never show a person's words by accident: a part
- * takes only what its builder counted. Types alone; imports nothing.
+ * takes only what its builder counted. Types alone.
  */
+import type { Answers } from '../../cards/fields.ts';
+import type { OrgCard } from '../../cards/org.ts';
 
 /** How a mark reads: well, slow or waiting, in trouble, or quiet. */
 export type Tone = 'ok' | 'warn' | 'bad' | 'quiet' | 'info';
@@ -64,6 +66,8 @@ export type Act =
   /** Opens a new chat with these words in its box. */
   | { readonly kind: 'ask'; readonly label: string; readonly prompt: string }
   | { readonly kind: 'switch'; readonly label: string; readonly on: boolean; readonly method: 'PUT' | 'PATCH'; readonly url: string; readonly bodyOn: unknown; readonly bodyOff: unknown; readonly confirm?: string; /** It cannot be flipped here. */ readonly fixed?: true }
+  /** Opens under the part: what is new beside what was there. */
+  | { readonly kind: 'details'; readonly label: string; readonly rows: readonly { readonly label: string; readonly now: string; readonly was?: string }[] }
   /** A few answers side by side: each a link, or one call. */
   | { readonly kind: 'pick'; readonly label: string; readonly options: readonly { readonly label: string; readonly on: boolean; readonly href?: string; readonly call?: Omit<Call, 'label'> }[] }
   | { readonly kind: 'pill'; readonly text: string; readonly tone: Tone }
@@ -128,6 +132,7 @@ export type Block =
   | { readonly kind: 'cards'; readonly cards: readonly Card[] }
   | { readonly kind: 'person'; readonly name: string; readonly says: string; readonly pill?: { readonly text: string; readonly tone: Tone } }
   | { readonly kind: 'find'; readonly label: string; readonly value: string; readonly from: readonly Who[]; readonly href: string }
+  | { readonly kind: 'orgcard'; readonly card: OrgCard; readonly answers: Answers; readonly version: number; /** There is a pilot to try it on first. */ readonly pilot: boolean; readonly url: string; readonly back: string }
   | { readonly kind: 'note'; readonly text: string; readonly tone?: 'warn' | 'bad' };
 
 export interface ConsolePage {

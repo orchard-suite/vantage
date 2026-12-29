@@ -20,6 +20,8 @@ import { allowance, left } from '../revise/limits.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
+import { appLimits, type AppMay } from './app-rules.ts';
+import { WEB_APP } from './watch/act-name.ts';
 import { checkOf } from './watch/check-run.ts';
 import { templatesFor, type Trial } from './watch/trials.ts';
 import { personStack } from './stack.ts';
@@ -76,6 +78,8 @@ export interface SharedBack {
   readonly chat?: string;
   /** The web as the estate turned it on for Sprout: Graft's gate fetches a page only while it is on, and only on a site the lists let through. None for a job, whose template says. */
   readonly web?: WebSettings;
+  /** Each app an admin holds Sprout back in for its person, by its tool's name on the runtime's shelf, and the most it may do there: nothing, read, or change what stays the person's own (app-rules.ts). Graft narrows the session's tools to it. None for a job, whose install says. */
+  readonly apps?: Readonly<Record<string, AppMay>>;
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
   readonly stack?: { readonly text: string; readonly version: string; readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[] };
 }
@@ -86,6 +90,12 @@ async function templateBack(ctx: AppContext, orgId: string, name: string, person
   if (!told.length) return undefined;
   if (person && !(await mayUse(ctx.db, person))(name)) return { name, version: 0, mark: '', why: `${name} is not an agent its person may use now; an admin of the hub gives it` };
   return served(told.find((t) => t.name === name), name, person);
+}
+
+/** What Sprout is told of the apps it is held back in, so it says so when someone asks. */
+function heldWords(apps: Readonly<Record<string, AppMay>>): string {
+  const lines = Object.entries(apps).map(([app, may]) => `- ${app}: ${may === 'none' ? 'off' : may === 'read' ? 'read only' : "read, and change only what stays the person's own"}`);
+  return lines.length ? `\n\nAn admin here holds you back in these apps, whatever tools you see for them. When someone asks for more, say an admin turned it off, and do not look for a way around it:\n${lines.join('\n')}` : '';
 }
 
 /** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
@@ -103,7 +113,9 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}), ...(check ? { trials: check.trials } : {}) }) : undefined;
-  const web = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
+  const apps = person ? await appLimits(ctx.db, r.org_id, r.user_id) : {};
+  const set = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
+  const web = set && apps[WEB_APP] === 'none' ? { ...set, on: false } : set;
   const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
@@ -121,7 +133,8 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
     sprout: person !== undefined,
     ...(web ? { web } : {}),
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
-    ...(chat ? { chat } : {}),
+    ...(Object.keys(apps).length ? { apps } : {}),
+    ...(chat ? { chat: `${chat}${heldWords(apps)}` } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
   };
 }

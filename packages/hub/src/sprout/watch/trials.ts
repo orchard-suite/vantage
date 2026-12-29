@@ -1,6 +1,6 @@
 /**
  * A new version tried on the pilot before everyone has it: a model, the
- * organization's own rules, or an agent. While a trial is on, the people
+ * organization's own rules, an agent, or people's own tools. While a trial is on, the people
  * of the pilot get what is new, and everyone else keeps what was there.
  * Giving it to everyone puts it in use; going back ends it, and nobody has
  * it. A trial that ended keeps both, so a version given to everyone can be
@@ -14,9 +14,9 @@ import { agentTemplates, type AgentTemplate, type Copy } from '../../templates/s
 import { estateLayer, type EstateLayer } from '../layers.ts';
 import { inPilot } from '../rollout.ts';
 
-export type TrialKind = 'model' | 'rules' | 'agent';
+export type TrialKind = 'model' | 'rules' | 'agent' | 'tools';
 
-/** One side of a trial: the model by name, the rules by their version, or the agent's copy. */
+/** One side of a trial: the model by name, the rules by their version, or the copy of the agent or the tools. */
 export interface Tried {
   readonly model?: string;
   readonly version?: number;
@@ -26,7 +26,7 @@ export interface Tried {
 export interface Trial {
   readonly id: string;
   readonly kind: TrialKind;
-  /** The agent, for an agent's; empty for a model or the rules. */
+  /** The agent's or the tools' name; empty for a model or the rules. */
   readonly name: string;
   readonly new: Tried;
   readonly was: Tried;

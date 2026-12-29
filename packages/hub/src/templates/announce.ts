@@ -17,6 +17,7 @@ import { notifyPerson } from '../notify/notify.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { sproutHref } from '../web/sprout-paths.ts';
+import { keepShelf, ShelfToolSchema } from './shelf.ts';
 import { agentTemplates, bySwitch, FactsSchema, sameCopy, untested, waits, type AgentTemplate, type Copy } from './store.ts';
 
 /** The most templates one list names; an estate keeps a handful. */
@@ -26,6 +27,7 @@ export const AnnounceSchema = z.object({
   templates: z.array(TemplateSchema).max(MOST),
   /** Templates the runtime holds and runs none of, each with why. */
   aside: z.array(z.object({ name: z.string().trim().min(1).max(200), why: z.string() })).max(MOST).default([]),
+  shelf: z.array(ShelfToolSchema).max(MOST).default([]),
 });
 export type Announced = z.output<typeof AnnounceSchema>;
 
@@ -87,6 +89,7 @@ export async function takeTemplates(ctx: AppContext, orgId: string, list: Announ
     if (gone.length) await tx.query('update agent_templates set offered = false, problem = null where org_id = $1 and name = any($2::text[])', [orgId, gone]);
     return [...out, ...gone];
   });
+  if (list.shelf.length) await keepShelf(ctx.db, orgId, list.shelf);
   if (moved.length) {
     // Switches behind the version told, installs that follow a template's settings, and agents that take a template's name.
     for (const kind of ['tool-switches', 'job-templates', 'agent-names'] as const) await enqueue(ctx.db, { orgId, kind, payload: {}, dedupeKey: `${kind}:${orgId}` });
@@ -102,7 +105,7 @@ async function tellAdmins(ctx: AppContext, orgId: string, waiting: readonly Agen
   const ready = waiting.filter((t) => !untested(t.now!));
   if (!ready.length) return;
   const admins = await ctx.db.query<{ id: string }>("select id from users where org_id = $1 and disabled_at is null and pending_since is null and system_role in ('admin', 'platform') order by id", [orgId]);
-  const link = `${ctx.config.PUBLIC_URL}${sproutHref('agents')}`;
+  const link = `${ctx.config.PUBLIC_URL}${sproutHref('agents/all')}`;
   for (const t of ready) {
     const now = t.now!;
     const title = t.approved ? `Version ${now.version} of ${t.title} waits for your yes` : `A new agent, ${t.title}, waits for your yes`;

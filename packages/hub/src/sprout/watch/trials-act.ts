@@ -11,6 +11,7 @@ import { maybe } from '../../db/db.ts';
 import { badRequest, conflict, forbidden, notFound } from '../../http.ts';
 import { can } from '../../roles.ts';
 import { approveTemplate, runsAgents, templateNamed, untested, waits, type Copy } from '../../templates/store.ts';
+import { switches, useCopy } from '../../live/switches.ts';
 import { ESTATE, layerVersion, useLayer } from '../layers.ts';
 import { keepModel, sproutSettings } from '../settings.ts';
 import { didWell, failsTwice, sidesOf } from './compare.ts';
@@ -63,6 +64,19 @@ export async function tryAgent(ctx: AppContext, p: Principal, name: string, read
   await told(ctx, p.orgId, p.userId, 'sprout.trial.start', name, { version: t.now.version, was: was.version }, p);
 }
 
+/** Tries the version of people's own tools that waits, beside the one switched on. */
+export async function tryTools(ctx: AppContext, p: Principal, name: string, read: { readonly version: number; readonly mark: string }): Promise<void> {
+  mayAct(p);
+  if (!runsAgents(p)) throw forbidden("only whoever acts in the Jobs room turns a person's tools on (ORC-0067)");
+  await needsPilot(ctx, p.orgId);
+  const [t, sw] = await Promise.all([templateNamed(ctx.db, p.orgId, name), switches(ctx.db, p.orgId).then((all) => all.find((s) => s.template === name))]);
+  if (!t.now || !sw?.on || sw.version === t.now.version) throw conflict(`${t.title} has no version that waits.`);
+  if (t.now.version !== read.version || t.now.mark !== read.mark) throw conflict(`The runtime runs version ${t.now.version} of ${t.title} now, not the one you read. Load the page again.`);
+  if (!sw.copy) throw conflict(`The version of ${t.title} everyone has was turned on before the hub kept it, so there is nothing to compare with. Turn the new one on for everyone.`);
+  await startTrial(ctx.db, p.orgId, p.userId, { kind: 'tools', name, new: { copy: t.now }, was: { copy: sw.copy } });
+  await told(ctx, p.orgId, p.userId, 'sprout.trial.start', name, { version: t.now.version, was: sw.version }, p);
+}
+
 /** Says yes to a waiting version of an agent for everyone, and keeps the one before it to go back to. */
 export async function giveAgent(ctx: AppContext, p: Principal, name: string, read: { readonly version: number; readonly mark: string }): Promise<void> {
   mayAct(p);
@@ -83,6 +97,7 @@ async function use(ctx: AppContext, orgId: string, t: Pick<Trial, 'kind' | 'name
     return;
   }
   const c = side.copy!;
+  if (t.kind === 'tools') return ctx.db.transaction((tx) => useCopy(tx, orgId, t.name, c, by));
   await ctx.db.query('update agent_templates set approved_version = $3, approved_mark = $4, approved_reaches = $5, approved_facts = $6, approved_by = $7, approved_at = now() where org_id = $1 and name = $2', [orgId, t.name, c.version, c.mark, c.reaches, JSON.stringify(c.facts), by]);
 }
 

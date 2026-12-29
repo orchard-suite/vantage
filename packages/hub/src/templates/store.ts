@@ -137,9 +137,10 @@ export function served(t: AgentTemplate | undefined, name: string, p?: Pick<Prin
   return { name, version: copy.version, mark: copy.mark };
 }
 
-/** The version of a person's own tools the organization switched on, as the runtime reads it back. */
-export function servedSwitch(t: AgentTemplate | undefined, name: string, version: number): Served {
+/** The version of a person's own tools the organization switched on, as the runtime reads it back: the one it runs, or the copy of it the switch names, which it keeps. */
+export function servedSwitch(t: AgentTemplate | undefined, name: string, version: number, copy?: Pick<Copy, 'version' | 'mark'>): Served {
   if (!t?.offered || !t.now) return served(t, name);
+  if (t.now.version !== version && copy?.version === version) return { name, version, mark: copy.mark };
   return t.now.version === version ? { name, version, mark: t.now.mark } : refused(name, `version ${t.now.version} of ${name} waits until an admin of the hub turns it on`);
 }
 
@@ -155,9 +156,9 @@ export const ApproveSchema = z.object({ version: z.number().int().min(0), mark: 
 /** Approves the version of a template an admin read. An agent never does: a new reach is a person's to allow. */
 export async function approveTemplate(ctx: AppContext, p: Principal, name: string, read: z.output<typeof ApproveSchema>): Promise<AgentTemplate> {
   if (!runsAgents(p)) throw forbidden('only whoever acts in the Jobs room approves a version of an agent (ORC-2008)');
-  if (p.agent) throw forbidden(`an agent never approves an agent's version; its person does, at ${ctx.config.PUBLIC_URL}/admin/sprout?tab=agents`);
+  if (p.agent) throw forbidden(`an agent never approves an agent's version; its person does, at ${ctx.config.PUBLIC_URL}/admin/sprout/agents`);
   const t = await templateNamed(ctx.db, p.orgId, name);
-  if (bySwitch(t)) throw badRequest(`${t.title} is a person's own tools: its version is turned on at Admin, Sprout, Tools`);
+  if (bySwitch(t)) throw badRequest(`${t.title} is a person's own tools: its version is turned on at Admin, Sprout, Apps and tools`);
   if (!t.offered || !t.now) throw conflict(`the runtime does not run ${t.title} now, so there is no version of it to approve`);
   if (t.now.version !== read.version || t.now.mark !== read.mark) throw conflict(`the runtime runs version ${t.now.version} of ${t.title} now, not the copy you read; read it again, then approve it`);
   if (waits(t)) await approveNow(ctx, p, t);

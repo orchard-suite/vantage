@@ -34,6 +34,7 @@ export const RolloutSchema = z
   .strict();
 export const AppRuleSchema = z
   .object({
+    on: z.boolean().default(true).describe('Whether Sprout reaches it at all'),
     for: Who.max(500).default([]).describe('Who may use it: team:<slug>, wave:<name>, or a person by sign-in address; none is everyone'),
     may: z.enum(['read', 'change', 'reach']).default('reach').describe('The most it may do: read; change things that stay the person\'s own; or reach other people, which always waits for the person'),
   })
@@ -56,6 +57,7 @@ export const LimitWordsSchema = z
 export type Rollout = z.output<typeof RolloutSchema>;
 /** Who may use an app of people's own, and the most it may do there. A wave is named, since a wave has no id of its own. */
 export interface AppRule {
+  readonly on: boolean;
   readonly for: readonly (Member | { readonly kind: 'wave'; readonly id: string })[];
   readonly may: 'read' | 'change' | 'reach';
 }
@@ -101,7 +103,7 @@ export async function rolloutText(db: Db, orgId: string, c: RolloutConfig): Prom
   const apps = await Promise.all(
     Object.entries(c.apps).map(async ([app, r]): Promise<[string, unknown]> => {
       const people = r.for.filter((m): m is Member => m.kind !== 'wave');
-      return [app, { for: [...r.for.filter((m) => m.kind === 'wave').map((m) => `wave:${m.id}`), ...(await memberRefs(db, orgId, people))], may: r.may }];
+      return [app, { for: [...r.for.filter((m) => m.kind === 'wave').map((m) => `wave:${m.id}`), ...(await memberRefs(db, orgId, people))], may: r.may, on: r.on }];
     }),
   );
   return { waves, everyone_else: c.rest, rollout: c.rollout, apps: Object.fromEntries(apps), models_off: [...c.modelsOff], tell_admins: c.tellAdmins, at_limit: c.atLimit };
@@ -129,7 +131,7 @@ export async function rolloutFromText(db: Db, orgId: string, t: RolloutInput): P
       if (!id) throw badRequest(`apps: ${app}: there is no wave named ${x.slice(5)}`);
       return { kind: 'wave' as const, id };
     });
-    if (r.for.length || r.may !== 'reach') apps[app] = { for: [...inWaves, ...(await membersOf(db, orgId, r.for.filter((x) => !x.startsWith('wave:'))))], may: r.may };
+    if (r.for.length || r.may !== 'reach' || !r.on) apps[app] = { on: r.on, for: [...inWaves, ...(await membersOf(db, orgId, r.for.filter((x) => !x.startsWith('wave:'))))], may: r.may };
   }
   return {
     ...(waves.length ? { waves } : {}),

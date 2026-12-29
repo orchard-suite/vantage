@@ -4,7 +4,7 @@
 -- what a person asked or Sprout said. A turn on a person's own machine is
 -- kept here too, at no cost to the hub, so everyone who uses Sprout counts;
 -- ai_use stays what the hub pays for.
--- locks: orgs, users, teams, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers, sprout_act_counts
+-- locks: orgs, users, teams, tool_switches, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers, sprout_act_counts
 alter table sprout_turn_rows
   add column turn text,
   -- 'own' is a turn on the person's own machine.
@@ -107,13 +107,13 @@ create unique index sprout_problems_open on sprout_problems (org_id, app, act) w
 create index sprout_problems_org on sprout_problems (org_id, began_at);
 
 -- A new version tried on the first wave before everyone has it: a model, the
--- organization's rules, or an agent. While one is on, the people of the
+-- organization's rules, an agent, or people's own tools. While one is on, the people of the
 -- first wave get what is new and everyone else what was there before.
 create table sprout_trials (
   id text primary key,
   org_id text not null references orgs(id),
-  kind text not null check (kind in ('model', 'rules', 'agent')),
-  -- What it is a new version of: the model or agent by name, or empty for the rules.
+  kind text not null check (kind in ('model', 'rules', 'agent', 'tools')),
+  -- What it is a new version of: the model, the agent, or the tools by name, or empty for the rules.
   name text not null default '',
   -- What is tried, and what was there before.
   new jsonb not null,
@@ -216,6 +216,12 @@ alter table sprout_layers add column cards jsonb not null default '{}';
 -- none: the worker reads each one's events once and takes its line away.
 alter table sprout_act_counts drop constraint sprout_act_counts_outcome_check;
 alter table sprout_act_counts add constraint sprout_act_counts_outcome_check check (outcome in ('held', 'sent', 'cancelled', 'failed', 'changed', 'replaced'));
+-- The copy of people's own tools a switch names, as its runtime told of
+-- it ({version, mark, reaches, facts}), so the version switched on serves
+-- while a newer one waits.
+alter table tool_switches add column copy jsonb;
+update tool_switches s set copy = jsonb_build_object('version', t.version, 'mark', t.mark, 'reaches', t.reaches, 'facts', t.facts) from agent_templates t where t.org_id = s.org_id and t.name = s.template and t.version = s.version;
+
 create table sprout_undescribed (conversation_id text primary key references sprout_conversation_rows(id) on delete cascade);
 insert into sprout_undescribed (conversation_id) select id from sprout_conversation_rows;
 
