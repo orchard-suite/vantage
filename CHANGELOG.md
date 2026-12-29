@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.62.0](https://github.com/orchard-suite/vantage/compare/v11.61.5...v11.62.0) (2026-12-29)
+
+### Features
+
+* **vantage:** start work from a card in a chat ([257f7ef](https://github.com/orchard-suite/vantage/commit/257f7ef63f1613d3e14a8596d677ed1e7dc32efb))
+* **vantage:** show the start card in the guide ([0083986](https://github.com/orchard-suite/vantage/commit/00839869e9028714e3e5cce7206a279342edaffb))
+
+### Bug Fixes
+
+* **vantage:** start chat work only on an order ([ca231b4](https://github.com/orchard-suite/vantage/commit/ca231b41f49260efda5ad6ff48194280bcb3b45c))
+* **vantage:** keep retired words out of sprout ([44f201e](https://github.com/orchard-suite/vantage/commit/44f201e8a6ef36ff0f62bc33b642d4e77787c5d2))
+* **vantage:** keep pasted pictures that look alike ([3cb18d2](https://github.com/orchard-suite/vantage/commit/3cb18d20adfc872086abb0d34b3cbc8340ec5244))
+
 ## [11.61.5](https://github.com/orchard-suite/vantage/compare/v11.61.4...v11.61.5) (2026-12-29)
 
 ### Bug Fixes
