@@ -43,7 +43,7 @@ const n = (v: number): string => v.toLocaleString();
 
 const layerTitle = (a: AboveLayer): string => (a.layer === 'estate' ? 'Your organization' : a.layer === 'domain' ? `Domain: ${a.name}` : a.layer === 'persona' ? `Persona: ${a.name}` : `Space: ${a.name}`);
 
-const viaWords: Record<PrefVersion['via'], string> = { save: 'saved', import: 'brought in from your file', restore: 'restored', agent: 'Sprout changed it for you', clear: 'cleared', admin: 'an admin changed it back' };
+const viaWords: Record<PrefVersion['via'], string> = { save: 'saved', import: 'brought in from your file', restore: 'restored', agent: 'Sprout changed it for you', clear: 'cleared', admin: 'an admin filled in what was blank' };
 
 /** The layers above the reader's, highest first, each folded. */
 function Navigator({ above }: { readonly above: readonly AboveLayer[] }) {
