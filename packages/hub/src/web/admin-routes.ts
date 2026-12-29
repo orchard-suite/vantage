@@ -6,7 +6,7 @@
  * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and drift, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
-import { maybe } from '../db/db.ts';
+import { orgName } from '../scopes/org-name.ts';
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -295,7 +295,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
     const tab = SPROUT_TABS.find((t) => t === c.req.query('tab')) ?? (c.req.query('month') ? 'use' : 'overview');
     const pages = tab === 'tools' ? { toolsPage: toolsPage(await toolsData(ctx, p)) } : tab === 'agents' ? { agentsPage: agentsPage(await agentsData(ctx, p)) } : {};
-    const cards = tab === 'form' ? { cards: { form: await sproutForm(ctx.dbRead, p.orgId), org: (await maybe<{ name: string }>(ctx.dbRead, 'select name from orgs where id = $1', [p.orgId]))?.name ?? 'your organization' } } : {};
+    const cards = tab === 'form' ? { cards: { form: await sproutForm(ctx.dbRead, p.orgId), org: (await orgName(ctx.dbRead, p.orgId)) ?? 'your organization' } } : {};
     return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, pages), ...cards });
   });
 

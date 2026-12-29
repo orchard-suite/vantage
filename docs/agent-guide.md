@@ -1014,7 +1014,8 @@ only to the people it is for. They are a guide of the organization's, in a
 space of its own, that an admin names under Admin, Organization, Guide
 (`PUT /help/organization {guide: "space/document"}`). Naming one lets
 everyone signed in read its pages there, whoever may open the space; a
-restricted space cannot hold it.
+restricted space cannot hold it. The part is headed with the name at the
+top of the organization's tree.
 
 ```yaml
 title: How we work at Acme

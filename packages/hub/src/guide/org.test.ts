@@ -57,9 +57,12 @@ describe("the organization's pages", () => {
   });
 
   test('a page everyone reads opens the closed space it is written in', async () => {
-    const { t, cy } = await handbook();
+    const { t, ada, cy } = await handbook();
     expect((await t.app.request('/guide/at/first-week', { headers: cy.headers })).status).toBe(200);
     expect((await t.app.request('/api/v1/help/files?guide=help/at&path=pictures/shop.svg', { headers: cy.headers })).status).toBe(200);
+    // The part is named for the top of the organization's tree.
+    expect((await put(t, '/scopes', ada.headers, { source: 'hub', scopes: [{ id: 'acme', name: 'Acme', kind: 'organization' }], workspaces: {} })).status).toBe(200);
+    expect((await pageModel(t, '/guide', cy.headers, 'guide')).view.org!.name).toBe('Acme');
     expect((await pageModel(t, '/guide/items', cy.headers, 'guide')).view.page!.blocks.some((b) => b.kind === 'note' && b.html.includes('<strong>SW</strong>'))).toBe(true);
     expect((await t.json('/api/v1/workspaces/shop-floor/documents/how-we-work', { headers: cy.headers })).status).toBe(403);
     expect((await t.json('/api/v1/help/first-week?guide=shop-floor/how-we-work', { headers: cy.headers })).status).toBe(403);
