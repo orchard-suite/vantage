@@ -408,6 +408,7 @@ const ROOM_OF: Readonly<Record<string, Room>> = {
   'hub-settings': 'hub',
   writing: 'hub',
   notices: 'hub',
+  sprout: 'sprout',
 };
 
 function roomOf(path: string): Room | undefined {

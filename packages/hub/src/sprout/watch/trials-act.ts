@@ -12,7 +12,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../http.ts';
 import { can } from '../../roles.ts';
 import { approveTemplate, runsAgents, templateNamed, untested, waits, type Copy } from '../../templates/store.ts';
 import { switches, useCopy } from '../../live/switches.ts';
-import { ESTATE, layerVersion, useLayer } from '../layers.ts';
+import { ESTATE, estateLayer, layerVersion, useLayer } from '../layers.ts';
 import { keepModel, sproutSettings } from '../settings.ts';
 import { didWell, failsTwice, sidesOf } from './compare.ts';
 import { endTrial, keepGiven, startTrial, trialsOn, trialsPast, type Trial, type Tried } from './trials.ts';
@@ -132,6 +132,16 @@ export async function goBack(ctx: AppContext, p: Principal, id: string): Promise
   await use(ctx, p.orgId, row, row.was, p.userId);
   await told(ctx, p.orgId, p.userId, 'sprout.trial.back', row.kind, { trial: id }, p);
   return row;
+}
+
+/** Goes back to an earlier version of the organization's instructions for everyone; the one that was live stays to go back to. */
+export async function goBackRules(ctx: AppContext, p: Principal, version: number): Promise<void> {
+  mayAct(p);
+  const was = await estateLayer(ctx.db, p.orgId);
+  if (was.version === version) throw conflict(`Version ${version} is the one in use.`);
+  await use(ctx, p.orgId, { kind: 'rules', name: '' }, { version }, p.userId);
+  await keepGiven(ctx.db, p.orgId, p.userId, { kind: 'rules', new: { version }, was: { version: was.version } });
+  await told(ctx, p.orgId, p.userId, 'sprout.rules.back', 'rules', { version, was: was.version }, p);
 }
 
 /** Whether a trial had the days and the answers the rollout asks for. */

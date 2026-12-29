@@ -1,14 +1,12 @@
 /** Who may use Sprout, a wave at a time; what the next wave still lacks; and a person's first day with it. */
 import { dayOf } from '../../day.ts';
 import { memberNames } from '../../sprout/members.ts';
+import { TRY_DEFAULT } from '../../sprout/rollout-settings.ts';
 import { begun, dayWords, type Wave } from '../../sprout/rollout.ts';
 import { bar, pill, row, section, when, type Act, type Block, type Call, type Field, type Form, type Part, type Who } from './blocks.ts';
 import { appTitles, count, lastDays, people, peopleUse, usedIn, type PersonUse } from './facts.ts';
 import { API, roster, SETTINGS, toggle, type Page } from './page-kit.ts';
 import { OWN_TOOLS, readiness, wantSignIn } from './ready.ts';
-
-/** What a new chat offers to try where an admin wrote nothing. */
-export const TRY_DEFAULT: readonly string[] = ['What waits on me today?', 'Find a file I worked on last week', 'Draft a reply to my newest mail'];
 
 const waveFields = (w: Wave | undefined, who: readonly Who[]): Field[] => [
   { kind: 'text', id: 'name', label: 'What it is called', max: 80, needed: true, ...(w ? { value: w.name } : {}) },

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { pageModel, world, type TestApp } from '../testing.ts';
 import { hubFacts } from '../web/hub-map-data.ts';
+import { SPROUT_PAGES, SPROUT_UNDER } from '../web/sprout-paths.ts';
 
 type Caller = Pick<Awaited<ReturnType<TestApp['bearer']>>, 'headers' | 'principal'>;
 
@@ -42,13 +43,33 @@ describe('System reader, System admin, and Platform admin (VAN-2034)', () => {
     expect((await t.json('/api/v1/admin/users', { headers: orgReader.headers })).status).toBe(403);
   });
 
-  test('a System admin changes hub settings, reads Sprout and Keys, and changes neither', async () => {
+  test('a System admin changes hub settings and only reads Keys', async () => {
     const { t, admin } = await hub();
     const settings = (await t.json('/api/v1/admin/hub-settings', { headers: admin.headers })).body['settings'];
     expect((await t.json('/api/v1/admin/hub-settings', { method: 'PUT', headers: admin.headers, body: JSON.stringify({ settings }) })).status).toBe(200);
-    expect(JSON.stringify(await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout'))).toContain('You read this room. A Platform admin changes it.');
     expect(JSON.stringify(await pageModel(t, '/admin/keys', admin.headers, 'admin-keys'))).toContain('You read this room. A Platform admin changes it.');
     expect(JSON.stringify(await pageModel(t, '/admin/settings', admin.headers, 'admin-hub'))).not.toContain('You read this room');
+  });
+
+  test('a System admin runs Sprout, less what is the Platform admin\'s; a System reader reads every page of it and changes nothing; nobody else opens one', async () => {
+    const { t, admin, platform, reader, plain, orgReader } = await hub();
+    const pages = ['/admin/sprout', ...[...SPROUT_PAGES, ...Object.keys(SPROUT_UNDER)].map((x) => `/admin/sprout/${x}`), '/admin/sprout/voice/card/who', `/admin/sprout/help/${plain.principal.userId}`];
+    for (const path of pages) {
+      const at = (who: Caller) => t.app.request(path, { headers: { ...who.headers, 'x-vantage-page': '1' } });
+      const [mine, theirs] = [await at(admin), await at(reader)];
+      expect([path, mine.status, theirs.status, (await at(plain)).status, (await at(orgReader)).status]).toEqual([path, 200, 200, 403, 403]);
+      expect([path, (await theirs.text()).includes('You read this room. A System admin changes it.'), (await mine.text()).includes('You read this room')]).toEqual([path, true, false]);
+    }
+    const writes = Object.entries((await t.json('/api/v1/openapi.json')).body['paths'] as Record<string, Record<string, unknown>>).filter(([path]) => path.includes('/admin/sprout/')).flatMap(([path, methods]) => Object.keys(methods).map((method) => [method.toUpperCase(), path.replace(/\{\w+\}/g, 'x')] as const));
+    expect(writes.length).toBeGreaterThan(25);
+    for (const [method, path] of writes) {
+      const url = path.startsWith('/api') ? path : `/api/v1${path}`;
+      for (const who of [reader, plain]) expect([method, url, (await t.json(url, { method, headers: who.headers, body: '{}' })).status]).toEqual([method, url, 403]);
+    }
+    const set = (who: Caller, path: string, value: unknown) => t.json('/api/v1/admin/sprout/settings', { method: 'PATCH', headers: who.headers, body: JSON.stringify({ set: { [path]: value } }) });
+    expect((await set(admin, 'web.on', true)).body).toMatchObject({ status: 'saved' });
+    for (const [path, value] of [['limits.org_monthly_usd', 500], ['keep_days', 30], ['records.mode', 'records']] as const) expect([path, (await set(admin, path, value)).status]).toEqual([path, 403]);
+    expect((await set(platform, 'keep_days', 30)).status).toBe(200);
   });
 
   test('a System admin grants only System reader, and never changes a System admin or a Platform admin', async () => {

@@ -133,12 +133,14 @@ export async function allowance(db: Db, config: Config, orgId: string, userId: s
   return { blocked: own?.blocked ?? false, today, daily: num(own?.daily_usd ?? null) ?? org.dailyUsd, month, monthly: num(own?.monthly_usd ?? null) ?? org.monthlyUsd, orgMonth, orgMonthly: org.orgMonthlyUsd, timeZone: timeZone(), currency: 'USD' };
 }
 
-/** Why a person may not use the model now, as the error to answer; undefined when they may. */
-export function refusal(a: Allowance): HttpError | undefined {
+/** Why a person may not use the model now, as the error to answer; undefined when they may. `o` is what the organization has said at a limit: when it resets, and that the person may ask the admins for more of their own. */
+export function refusal(a: Allowance, o: { readonly sayReset: boolean; readonly mayAsk: boolean } = { sayReset: true, mayAsk: false }): HttpError | undefined {
+  const resets = (when: string): string => (o.sayReset ? `; it resets ${when} (${a.timeZone})` : '');
+  const more = o.mayAsk ? { mayAsk: true } : undefined;
   if (a.blocked) return new HttpError(403, 'an admin turned the model off for you');
-  if (a.orgMonthly !== null && a.orgMonth >= a.orgMonthly) return new HttpError(429, `the organization has reached this month's limit for the model (${usd(a.orgMonthly)}); it resets on the first of the month (${a.timeZone})`);
-  if (a.monthly !== null && a.month >= a.monthly) return new HttpError(429, `you have reached this month's limit for the model (${usd(a.monthly)}); it resets on the first of the month (${a.timeZone})`);
-  if (a.daily !== null && a.today >= a.daily) return new HttpError(429, `you have reached today's limit for the model (${usd(a.daily)}); it resets at midnight (${a.timeZone})`);
+  if (a.orgMonthly !== null && a.orgMonth >= a.orgMonthly) return new HttpError(429, `the organization has reached this month's limit for the model (${usd(a.orgMonthly)})${resets('on the first of the month')}`);
+  if (a.monthly !== null && a.month >= a.monthly) return new HttpError(429, `you have reached this month's limit for the model (${usd(a.monthly)})${resets('on the first of the month')}`, more);
+  if (a.daily !== null && a.today >= a.daily) return new HttpError(429, `you have reached today's limit for the model (${usd(a.daily)})${resets('at midnight')}`, more);
   return undefined;
 }
 

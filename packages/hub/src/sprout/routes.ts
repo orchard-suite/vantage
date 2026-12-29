@@ -31,6 +31,7 @@ import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } f
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { chatsOn, sproutSettings } from './settings.ts';
+import { fillFromDirectory } from './admin/person.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
@@ -232,6 +233,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   app.post(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, NewSchema);
+    // What the directory knows of a person who never set up Your Sprout is there from their first chat.
+    await fillFromDirectory(ctx, o.orgId, o.userId);
     // The person's conversation for today: found, or made by their first message of the day (VAN-5042 point 5).
     if (input.today) {
       // Where the estate runs every conversation on its own template, the day's runs there too (ORC-0080).

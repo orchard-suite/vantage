@@ -162,7 +162,7 @@ describe("a person's day", () => {
     expect(await switchNet(t.ctx, ada.principal.orgId)).toEqual({ read: 1, behind: 1, told: 0 });
     const told = (await personNotifications(t.ctx, ada.principal.userId)).filter((n) => n.kind === 'tools');
     expect(told.map((n) => n.title)).toEqual(['Version 4 of mail serves nobody until you turn it on']);
-    expect(told[0]!.body).toContain('/admin/sprout?tab=tools');
+    expect(told[0]!.body).toContain('/admin/sprout/apps');
     expect((await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'tools')).toEqual([]);
     await t.ctx.db.query("update day_copies set read_at = now() - interval '2 minutes'");
     await refreshCopies(t.ctx);

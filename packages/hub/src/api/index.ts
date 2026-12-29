@@ -36,6 +36,8 @@ import { dashboardRoutes } from './dashboards.ts';
 import { orreryActionRoutes } from './orrery-actions.ts';
 import { libraryRoutes } from './library.ts';
 import { aiAdminRoutes } from './ai-admin.ts';
+import { sproutAdminRoutes } from './sprout-admin.ts';
+import { sproutWatchRoutes } from './sprout-watch.ts';
 import { editorRoutes } from './editor.ts';
 import { flowRoutes } from './flow.ts';
 import { generateRoutes } from './generate.ts';
@@ -123,6 +125,8 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', previewRoutes(ctx, reg));
   app.route('/', libraryRoutes(ctx, reg));
   app.route('/', aiAdminRoutes(ctx, reg));
+  app.route('/', sproutAdminRoutes(ctx, reg));
+  app.route('/', sproutWatchRoutes(ctx, reg));
   app.route('/', editorRoutes(ctx, reg));
   app.route('/', flowRoutes(ctx, reg));
   app.route('/', generateRoutes(ctx, reg));

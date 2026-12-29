@@ -13,7 +13,7 @@ import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { can } from '../roles.ts';
 import { ESTATE, estateLayer, LAYER_MAX, saveLayer } from '../sprout/layers.ts';
 import { sproutSettings } from '../sprout/settings.ts';
-import { startTrial } from '../sprout/watch/trials.ts';
+import { keepGiven, startTrial } from '../sprout/watch/trials.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { checked } from './cards.ts';
 import type { Answers } from './fields.ts';
@@ -58,6 +58,8 @@ export async function saveEstate(ctx: AppContext, p: Principal, change: { readon
   const saved = await saveLayer(ctx.db, p.orgId, ESTATE, text, p.userId, { cards, live: !o.pilot });
   if (saved.same) return { ...saved, pilot: false };
   if (o.pilot) await startTrial(ctx.db, p.orgId, p.userId, { kind: 'rules', new: { version: saved.version }, was: { version: was.version } });
+  // The version everyone had is kept, so an admin can go back to it.
+  else await keepGiven(ctx.db, p.orgId, p.userId, { kind: 'rules', new: { version: saved.version }, was: { version: was.version } });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target: 'estate', details: { before: was.version || null, version: saved.version, ...(change.cards ? { cards: Object.keys(change.cards) } : {}), ...(o.pilot ? { pilot: true } : {}) } });
   return { ...saved, pilot: o.pilot === true };
 }

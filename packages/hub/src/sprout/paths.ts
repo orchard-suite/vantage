@@ -24,3 +24,18 @@ export const newsPath = (conversationId: string): string => `${SPROUT_API}/${enc
 export const rowsPath = (conversationId: string, calls: readonly string[]): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows.xlsx?${calls.map((c) => `call=${encodeURIComponent(c)}`).join('&')}`;
 /** Where that Excel file is saved into the person's own files. */
 export const rowsSavePath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows/save`;
+
+/** Where a person's own thumbs on a conversation's answers are read, by turn, and set. */
+export const ratingsPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/ratings`;
+
+/** Where a person at a limit asks the admins for more. */
+export const askMorePath = '/api/sprout/ask-more';
+
+/** Where what the organization says to a person on their first day is read. */
+export const firstDayPath = '/api/sprout/first-day';
+export interface FirstDay {
+  /** The organization's note, until the person's first answer. */
+  readonly welcome?: string;
+  /** Things to try, until their first day is over. */
+  readonly try: readonly string[];
+}

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
 import { recordTurn } from '../sprout/usage.ts';
+import { foldTurns } from '../sprout/watch/fold.ts';
 
 /** An admin, and a person with one conversation of three turns: one asked from a space's page, one from nowhere, one cut short at a limit. */
 const used = world(async (t) => {
@@ -17,6 +18,7 @@ const used = world(async (t) => {
   await recordTurn(t.ctx.db, { ...owner, conversationId: conversation, model: 'claude-test', outcome: 'done', tokens, costUsd: 0.02, message: asked });
   await recordTurn(t.ctx.db, { ...owner, conversationId: conversation, model: 'claude-test', outcome: 'done', tokens, costUsd: 0.01 });
   await recordTurn(t.ctx.db, { ...owner, conversationId: conversation, model: 'claude-other', outcome: 'stopped', tokens, costUsd: 0.005, limit: 'cost' });
+  await foldTurns(t.ctx);
   return { admin: admin.headers, grace: grace.headers, owner, conversation };
 });
 const hub = () => used({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' } });
@@ -27,7 +29,7 @@ describe("Sprout's admin page", () => {
     const { admin, grace } = t.made;
     expect((await t.app.request('/admin/sprout', { headers: grace })).status).toBe(403);
     expect((await t.app.request('/api/v1/admin/sprout-use.csv', { headers: grace })).status).toBe(403);
-    const text = (await pageModel(t, '/admin/sprout', admin, 'admin-sprout')).view.settings.text;
+    const text = (await pageModel(t, '/admin/sprout/models/text', admin, 'admin-sprout')).view.settings.text;
     const write = async (body: string) => JSON.stringify((await t.json('/api/v1/text/write', { method: 'POST', headers: admin, body: JSON.stringify({ writes: [{ address: 'sprout', text: body }] }) })).body);
     const on = (readers: string) => text.replace('mode: private', 'mode: records').replace(/readers: \[\]/, `readers: [${readers}]`).replace(/floor_days: 0/, 'floor_days: 365');
     expect(await write(on('nobody@example.com'))).toContain('nobody@example.com is nobody in this organization');
@@ -41,7 +43,7 @@ describe("Sprout's admin page", () => {
   test('audits each change to the settings with what it was before, and refuses limits that break their rule, changing nothing', async () => {
     const t = await hub();
     const { admin } = t.made;
-    const settings = async () => (await pageModel(t, '/admin/sprout', admin, 'admin-sprout')).view.settings.text;
+    const settings = async () => (await pageModel(t, '/admin/sprout/models/text', admin, 'admin-sprout')).view.settings.text;
     const write = async (body: string) => (await t.json('/api/v1/text/write', { method: 'POST', headers: admin, body: JSON.stringify({ writes: [{ address: 'sprout', text: body }] }) })).body;
     const text = (await settings()).replace('keep_days: 90', 'keep_days: 30').replace('org_monthly_usd: null', 'org_monthly_usd: 500').replace(/monthly_usd: null/, 'monthly_usd: 50');
     expect(((await write(text))['results'] as { status: string }[])[0]!.status).toBe('saved');
@@ -58,11 +60,10 @@ describe("Sprout's admin page", () => {
   test('reads no conversation: the numbers outlive the conversations they came from', async () => {
     const t = await hub();
     const { admin, owner, conversation } = t.made;
-    const before = (await pageModel(t, '/admin/sprout', admin, 'admin-sprout')).view;
-    expect(before.use.total).toStartWith('$0.04 for 3 turns');
+    const numbers = async () => JSON.stringify([(await pageModel(t, '/admin/sprout/cost', admin, 'sprout-console')).view, (await pageModel(t, '/admin/sprout/service', admin, 'sprout-console')).view]);
+    const before = await numbers();
+    expect(before).toContain('3 this month');
     await deleteConversations(t.ctx.db, owner, [conversation]);
-    const after = (await pageModel(t, '/admin/sprout', admin, 'admin-sprout')).view;
-    expect(after.use).toEqual(before.use);
-    expect(after.health.find((h) => h.label === 'Turns')).toEqual(before.health.find((h) => h.label === 'Turns'));
+    expect(await numbers()).toBe(before);
   });
 });

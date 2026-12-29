@@ -165,6 +165,8 @@ export type EventBody =
   | { readonly kind: 'act.held'; readonly act: string; readonly turn: string; readonly tool: string; readonly body: HeldAct }
   | { readonly kind: 'act.settled'; readonly act: string; readonly outcome: ActOutcome; readonly text: string }
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096): the lines it added and took away, and the version Undo goes back from. */
+  /** What an admin has Sprout tell its person, with no turn of its own (VAN-5021 point 19). */
+  | { readonly kind: 'note'; readonly id: string; readonly text: string; readonly link?: { readonly label: string; readonly href: string } }
   | { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[] }
   | { readonly kind: 'tuned.undone'; readonly version: number }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
@@ -428,6 +430,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'ask.answered',
   'act.held',
   'act.settled',
+  'note',
   'tuned',
   'tuned.undone',
   'todos',
@@ -520,6 +523,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
     case 'act.settled':
       return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
+    case 'note':
+      return str(o, 'id') && str(o, 'text') && (o['link'] === undefined || (isObject(o['link']) && str(o['link'], 'label') && str(o['link'], 'href')));
     case 'tuned':
       return str(o, 'turn') && str(o, 'card') && str(o, 'title') && num(o, 'version') && strings(o['added']) && strings(o['removed']);
     case 'tuned.undone':

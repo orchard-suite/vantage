@@ -4,7 +4,7 @@
 -- what a person asked or Sprout said. A turn on a person's own machine is
 -- kept here too, at no cost to the hub, so everyone who uses Sprout counts;
 -- ai_use stays what the hub pays for.
--- locks: orgs, users, teams, tool_switches, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers, sprout_act_counts
+-- locks: orgs, users, teams, tool_switches, sprout_conversation_rows, sprout_turn_rows, sprout_turns, ai_use, sprout_layers, sprout_act_counts, person_pref_versions
 alter table sprout_turn_rows
   add column turn text,
   -- 'own' is a turn on the person's own machine.
@@ -224,5 +224,9 @@ update tool_switches s set copy = jsonb_build_object('version', t.version, 'mark
 
 create table sprout_undescribed (conversation_id text primary key references sprout_conversation_rows(id) on delete cascade);
 insert into sprout_undescribed (conversation_id) select id from sprout_conversation_rows;
+
+-- An admin filled in what a person had left blank on their own cards.
+alter table person_pref_versions drop constraint person_pref_versions_via_check;
+alter table person_pref_versions add constraint person_pref_versions_via_check check (via in ('save', 'import', 'restore', 'clear', 'agent', 'admin'));
 
 analyze sprout_turn_rows;

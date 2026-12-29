@@ -54,6 +54,9 @@ export const LimitWordsSchema = z
   })
   .strict();
 
+/** What a person is offered to try where the organization names nothing of its own. */
+export const TRY_DEFAULT: readonly string[] = ['What waits on me today?', 'Find a file I worked on last week', 'Draft a reply to my newest mail'];
+
 export type Rollout = z.output<typeof RolloutSchema>;
 /** Who may use an app of people's own, and the most it may do there. A wave is named, since a wave has no id of its own. */
 export interface AppRule {
