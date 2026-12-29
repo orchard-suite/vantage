@@ -18,6 +18,8 @@ import type { HubChoice, HubQuestion } from './question-shape.ts';
 import { hubAsks } from './questions.ts';
 import { clip } from './notices.ts';
 import { endedWords } from './waited-words.ts';
+import type { Appended } from './notify-items.ts';
+import { dependents, rework, tellReworked } from './worked.ts';
 
 /** What the hub asks an item's owner when its wait did not end well and no agent works it (VAN-3147, VAN-3162): it has no view to recommend, so it marks no pick. */
 export interface WaitAsk {
@@ -55,7 +57,9 @@ export function waitQuestion(ask: WaitAsk, head: string, reason: string | undefi
 
 /** Tells one item that waited how its wait ended; one that did not end well goes to its agents first, else asks its owner what follows (VAN-3137, VAN-3162). `what` says in plain words what it waited for. */
 export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>, ask: WaitAsk, what?: string): Promise<void> {
+  const told: Appended[] = [];
   await itemTransaction(ctx.db, async (tx) => {
+    told.length = 0;
     const before = await stateById(tx, itemId, true);
     if (!before || before.class === 'done' || before.class === 'parked') return;
     const kind = await kindById(tx, before.kindId);
@@ -64,7 +68,11 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
     const named = (x: typeof before) => namedBy(kind.definition, x, members);
     const ran = endedWords(data);
     const s = await append(tx, { orgId, itemId, before, data, actor: HUB, key: undefined, answer: `${before.key}: ${data.target} ${ran}`, named });
-    if (data.well) return;
+    if (data.well) {
+      // An item whose every line is met may have waited on this alone.
+      await rework(tx, orgId, [itemId, ...(await dependents(tx, [itemId]))], told);
+      return;
+    }
     const link = data.link ? ` [${ask.linkWord}](${data.link}).` : '';
     const head = `**${data.target} ${ran}.**${what ? ` ${ask.whatWord}: ${what}.` : ''}`;
     const said = (reason: string) => (data.reason ? `${ask.said}: ${reason}` : reason);
@@ -80,4 +88,5 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
     const asked = await hubAsks(tx, orgId, s, kind.definition, waitQuestion(ask, plain, data.reason, link), named);
     if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `${head} ${said(data.reason ?? ask.noReason)}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });
+  await tellReworked(ctx, told);
 }

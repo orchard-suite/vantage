@@ -6,7 +6,9 @@
  * the hub makes. Only a key whose code the organization has counts, by
  * any key the item ever held; one of a known code that no item has is answered as a warning for
  * the connector's run, never guessed. A commit that says an item is done
- * moves it, once, to the state its report done move leads to. A commit
+ * moves it, once, to the state its report done move leads to, unless the
+ * item still waits on a run or a ruling: whoever goes on after that yes
+ * meets what is left. A commit
  * whose Meets line names a line of the item's Done when ticks it (VAN-3128).
  * A commit a beating run stands on claims an item nobody holds for that run
  * (VAN-5035). The items linked, and what names them as proof or
@@ -23,7 +25,7 @@ import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import type { Appended } from './notify-items.ts';
 import { carrierTarget, commitPrefix, commitTarget, releaseTarget, verifiedTarget, type CommitProof } from './commit-target.ts';
-import { dependents, rework, tellReworked } from './worked.ts';
+import { dependents, rework, tellReworked, waitsOnYes } from './worked.ts';
 import { hasDeliveryPath } from './delivery.ts';
 import { inService } from '../in-service.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -110,13 +112,14 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           // Its Handoff line is the builder's word to whoever builds next: the item's next run, and the builder of each item that waits on it (VAN-3211).
           if (c.handoff) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'noted', text: c.handoff, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${s.key}: commit ${c.repository}@${c.sha.slice(0, 8)} left a handoff`, named });
           // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128); a closing commit meets every code line still open.
-          if (c.meets?.length || c.closes) {
-            const ticked = await tickLines(tx, s, c, named, orgId);
+          const closes = !!c.closes && !(await waitsOnYes(tx, s));
+          if (c.meets?.length || closes) {
+            const ticked = await tickLines(tx, s, { ...c, closes }, named, orgId);
             s = ticked.state;
             warnings.push(...ticked.warnings);
           }
           // A commit that says the item is done submits it, once, when it is first linked (VAN-3059).
-          const done = c.closes ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
+          const done = closes ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
           if (done) {
             const before = s;
             const data = { type: 'moved', from: s.state, to: done.to, class: classOf(kind.definition, done.to)!, note: `done, as commit ${c.repository}@${c.sha.slice(0, 8)} says`, proven: new Date(c.at).toISOString(), submits: { userId: null, agentId: null }, ...(classOf(kind.definition, done.to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
