@@ -2,10 +2,10 @@
  * Orchestrate (VAN-3126, VAN-3180, VAN-0032, VAN-5044 point 4): find work,
  * put it in a plan, start it, and see it through, on one page of three
  * tabs. Plans holds the plans and who is at work, Work every open thing in
- * the one work list (worklist/list.tsx), and Map the same work as a picture. One bar on top says whose
- * work and which programs, for all three; what is in view lives in the
- * address. A person who leads no program and has no agent reads their own
- * work alone.
+ * the one work list (worklist/list.tsx), and Map the same work as a
+ * picture. One bar on top says whose work and which programs, for all
+ * three; what is in view lives in the address. A person who leads no
+ * program and has no agent reads their own work alone.
  */
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -21,6 +21,7 @@ import { Drop, hrefOf, Line, OzContext, Toast, useOz, useRuns, type Oz } from '.
 import { GuideButton } from '../frame/guide-dock.tsx';
 import { MapTab } from './orchestrate-map.tsx';
 import { NewPlan } from './orchestrate-new.tsx';
+import { StartHere } from './orchestrate-start.tsx';
 import { PlansTab } from './orchestrate-plans.tsx';
 import { useWhole } from './orchestrate-whole.ts';
 import { picks } from './orchestrate-visit.ts';
@@ -51,7 +52,13 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
           <div className="oz">
             <Top m={view} />
           </div>
-          <WorkList />
+          <WorkList
+            above={
+              <div className="oz">
+                <StartHere />
+              </div>
+            }
+          />
           {toast}
         </div>
       ) : (

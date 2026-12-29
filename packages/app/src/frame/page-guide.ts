@@ -29,6 +29,7 @@ export const GUIDE_PAGES: Names = {
   item: 'items',
   parts: 'items',
   work: 'board-views',
+  'space-work': 'work-list',
   text: 'program-pages',
   query: 'queries',
   request: 'requests',

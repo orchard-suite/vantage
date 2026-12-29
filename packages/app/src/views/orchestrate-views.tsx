@@ -8,7 +8,7 @@ import { useState } from 'react';
 import type { BatchRow, ViewBatch } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { Icon } from '../kit/icon.tsx';
 import { dayText, sizeWord, typeWord } from './orchestrate-model.ts';
-import { saveView } from './orchestrate-save.tsx';
+import { saveView } from './orchestrate-save.ts';
 import { Dot, Drop, hrefOf, Line, useOz, usePlans } from './orchestrate-kit.tsx';
 import { viewChange } from './orchestrate-visit.ts';
 

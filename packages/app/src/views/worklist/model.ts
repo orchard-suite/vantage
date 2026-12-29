@@ -9,8 +9,8 @@ import type { ParsedQuery } from '../../../../hub/src/tracking/query.ts';
 import { APART, chipsIn, OPEN, orderIn, readQuery, viewNamed, VIEWS, withAdded, type Chip, type ShippedView } from '../../../../hub/src/web/orchestrate-filter.ts';
 import type { OrchestratePage } from '../../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../../hub/src/web/orchestrate-work-model.ts';
-import { groupedBy, headOf, shapeOf, sorted, tallyOf, viewCounts, type Head, type Knows, type Shape, type Tally } from '../../../../hub/src/web/worklist-model.ts';
-import { lineOf, plansOf, queryOf, type InView, type Names } from '../orchestrate-model.ts';
+import { groupedBy, headOf, NONE_WORD, shapeOf, sorted, STAND_WORD, tallyOf, viewCounts, type GroupBy, type Head, type Knows, type Shape, type Stand, type Tally } from '../../../../hub/src/web/worklist-model.ts';
+import { cap, dayText, lineOf, plansOf, queryOf, sizeWord, type InView, type Names } from '../orchestrate-model.ts';
 
 /** A reader's own choices of how views are drawn, by the view's id. */
 export type MineByView = Readonly<Record<string, ViewDisplay>>;
@@ -43,11 +43,15 @@ export interface ListModel {
 }
 
 /** What the names of a page say of a row, for its order and its group. */
-export const knowsOf = (p: OrchestratePage, n: Names): Knows => ({
-  plan: (r) => plansOf(r as WorkRow, n)[0],
-  name: (key) => n.epic.get(key) ?? n.plan[key]?.title ?? n.lane.get(key) ?? p.work?.sites[key]?.name,
-  line: (r) => lineOf(r as WorkRow, n),
-});
+export function knowsOf(p: OrchestratePage, n: Names): Knows {
+  const starts = new Map((p.work?.starts ?? []).map((s, i) => [s.epic, i]));
+  return {
+    plan: (r) => plansOf(r as WorkRow, n)[0],
+    name: (key) => n.epic.get(key) ?? n.plan[key]?.title ?? n.lane.get(key) ?? p.work?.sites[key]?.name,
+    line: (r) => lineOf(r as WorkRow, n),
+    ...(starts.size ? { starts: (epic) => starts.get(epic) } : {}),
+  };
+}
 
 /** The rows in view in their groups. A page that opened on its first rows says each group's count from what it was sent. */
 export function listOf(p: OrchestratePage, v: InView, n: Names, shape: Shape): ListModel {
@@ -97,3 +101,35 @@ export const ownChips = (query: string): readonly Chip[] => [...chipsIn(query)].
 
 /** The words a person looks for, apart from the clauses they picked. */
 export const wordsIn = (v: Pick<InView, 'added'>): string => (v.added?.words ?? []).join(' ');
+
+/** A name for a group of the rows, as its head reads it. */
+export function groupName(p: OrchestratePage, n: Names, by: GroupBy, id: string, today: string): string {
+  if (!id) return NONE_WORD[by] ?? 'None';
+  switch (by) {
+    case 'start':
+      return STAND_WORD[id as Stand];
+    case 'epic':
+      return n.epic.get(id) ?? id;
+    case 'plan':
+      return n.plan[id]?.title ?? id;
+    case 'program':
+      return n.lane.get(id) ?? id;
+    case 'site':
+      return p.work?.sites[id]?.name ?? id;
+    case 'priority':
+      return cap(id);
+    case 'size':
+      return sizeWord(id);
+    case 'day':
+      return dayName(id, today);
+    default:
+      return id;
+  }
+}
+
+/** Today, Tue Dec 29. */
+function dayName(day: string, today: string): string {
+  const ago = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
+  const text = `${new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })} ${dayText(day, today)}`;
+  return ago === 0 ? `Today, ${text}` : ago === 1 ? `Yesterday, ${text}` : text;
+}

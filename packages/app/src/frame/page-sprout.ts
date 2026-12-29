@@ -9,7 +9,8 @@
 import type { PageActKind, PageThing } from '../../../hub/src/sprout/contract.ts';
 import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
 import { todayAsks } from '../../../hub/src/web/today-model.ts';
-import { TAB_WORD } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { APART, VIEWS } from '../../../hub/src/web/orchestrate-filter.ts';
+import { pageHref, TAB_WORD, type OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
 
 /** A page's declaration: its things, its acts, and for a filter, each filter's words and where it goes. */
 export interface PageDecl {
@@ -29,7 +30,13 @@ const page =
   (kind: string, acts: readonly PageActKind[] = READS) =>
   (_view: View, title: string): PageDecl => ({ things: [{ kind, title }], acts });
 
-/** The work list's filters: each menu's choices and the views, by their words, to the address each opens. */
+/** The one work list's views, by their names, to the address each opens. */
+function listViews(p: OrchestratePage): Readonly<Record<string, string>> {
+  const own = p.saved.map((s) => ({ id: s.slug, name: s.name }));
+  return Object.fromEntries([...VIEWS.filter((v) => !v.space || p.of), ...APART, ...own].map((v) => [`View: ${v.name}`, pageHref(p.base, p.mode, { tab: 'work', view: v.id })]));
+}
+
+/** The board's filters: each menu's choices and the views, by their words, to the address each opens. */
 function workFilters(view: ViewOf<'work'>): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const m of view.work.filter.menus) for (const i of m.items) out[`${m.label}: ${i.label}`] = i.href;
@@ -61,6 +68,7 @@ export const DECLARATIONS: Declarations = {
   record: (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),
   item: (v) => ({ things: [{ kind: 'item', title: v.item.title, address: v.item.key }], acts: READS }),
   work: (v) => ({ things: [{ kind: 'work list', title: v.work.head.title, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: workFilters(v) }),
+  'space-work': (v) => ({ things: [{ kind: 'work list', title: `${v.head.name}: Work`, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: listViews(v.page) }),
   bundle: (v) => ({ things: [{ kind: 'bundle', title: v.name, address: v.slug }, ...v.documents.slice(0, 8).map((d): PageThing => ({ kind: 'document', title: d.name, address: d.address }))], acts: READS }),
   library: page('library'),
   search: page('search'),
@@ -83,7 +91,7 @@ export const DECLARATIONS: Declarations = {
     const asks = work?.rows.filter((r) => r.state === 'you').slice(0, 5).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key })) ?? [];
     const tops = work?.epics.slice(0, 6).map((e): PageThing => ({ kind: 'epic', title: e.title, address: e.key })) ?? [];
     const lines = plan ? [] : plans.slice(0, 6).map((x): PageThing => ({ kind: 'plan', title: x.title, address: x.key }));
-    return { things: [{ kind: TAB_WORD[tab].toLowerCase(), title: `${v.title}: ${TAB_WORD[tab]}` }, ...inPlan, ...asks, ...tops, ...lines].slice(0, 12), acts: ['go', 'panel', 'filter'], filters: {} };
+    return { things: [{ kind: TAB_WORD[tab].toLowerCase(), title: `${v.title}: ${TAB_WORD[tab]}` }, ...inPlan, ...asks, ...tops, ...lines].slice(0, 12), acts: ['go', 'panel', 'filter'], filters: tab === 'work' ? listViews(v.page) : {} };
   },
   goals: page('goals'),
   // The place by the cut and year it shows, then its first goals the reader may open.

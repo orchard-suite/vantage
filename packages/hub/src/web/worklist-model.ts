@@ -78,7 +78,8 @@ export const sortText = (s: Pick<Shape, 'sort' | 'turned'>): string => `${s.turn
 const opensWith = (group: GroupBy): readonly Column[] => ['type', ...(group === 'start' ? [] : (['state'] as const)), 'plan', 'size', 'created'];
 const colsNamed = (names: readonly string[] | undefined): readonly Column[] | undefined => {
   const named = new Set((names ?? []).flatMap((c) => columnNamed(c.trim()) ?? []));
-  return named.size ? COLUMNS.filter((c) => named.has(c)) : undefined;
+  // Every column turned off is a choice too; names that mean nothing here are none.
+  return named.size || names?.length === 0 ? COLUMNS.filter((c) => named.has(c)) : undefined;
 };
 
 /** How a view is drawn: the address first, then the reader's own choices for it, then the space's, then the order its query names, then its own. */
@@ -95,6 +96,9 @@ export function shapeOf(view: string | undefined, ask: ShapeAsk, mine?: ViewDisp
     rows: oneOf(ROWS, ask.rows) ?? ROWS.find((r) => DENSITY[r] === kept) ?? 'S',
   };
 }
+
+/** The order a view comes in. */
+export const viewShape = (view: string): Pick<Shape, 'sort' | 'turned'> => ({ sort: viewNamed(view)?.sort ?? 'updated', turned: false });
 
 /** A shape as a preference keeps it. */
 export const keptOf = (s: Shape): ViewDisplay => ({ group: s.group, order: `${s.sort}${s.turned ? '_r' : ''}`, props: [...s.cols], density: DENSITY[s.rows] });
@@ -120,6 +124,8 @@ export interface Knows {
   /** What a key reads as, for an order by name: an epic, a plan, a place. */
   readonly name: (key: string) => string | undefined;
   readonly line: (r: CountedRow) => number | undefined;
+  /** Where an epic stands in the order they start in, by its key (tracking/start-order.ts). */
+  readonly starts?: (epic: string) => number | undefined;
 }
 export const KNOWS_KEYS: Knows = { plan: (r) => r.plan, name: () => undefined, line: () => undefined };
 
@@ -219,7 +225,7 @@ export interface Grouped<R> {
   readonly rows: readonly R[];
 }
 
-/** Rows in their groups, each in the order it was given: a set of steps in their order, days newest first, any other the biggest first, and the rows with nothing there last. */
+/** Rows in their groups, each in the order it was given: a set of steps in their order, days newest first, epics in the order they start in where that is known, any other the biggest first, and the rows with nothing there last. */
 export function groupedBy<R extends CountedRow>(rows: readonly R[], by: GroupBy, k: Knows = KNOWS_KEYS): readonly Grouped<R>[] {
   if (by === 'none') return rows.length ? [{ id: '', rows }] : [];
   const out = new Map<string, R[]>();
@@ -227,10 +233,11 @@ export function groupedBy<R extends CountedRow>(rows: readonly R[], by: GroupBy,
     const id = groupKey(r, by, k);
     (out.get(id) ?? out.set(id, []).get(id)!).push(r);
   }
-  const step = (id: string): number => (by === 'start' ? (STANDS as readonly string[]).indexOf(id) : by === 'priority' ? (PRIORITY[id] ?? 9) : by === 'size' ? (SIZE[id.toLowerCase()] ?? 9) : 0);
+  const step = (id: string): number => (by === 'start' ? (STANDS as readonly string[]).indexOf(id) : by === 'priority' ? (PRIORITY[id] ?? 9) : by === 'size' ? (SIZE[id.toLowerCase()] ?? 9) : by === 'epic' && k.starts ? (k.starts(id) ?? Infinity) : 0);
+  const before = (a: number, b: number): number => (a === b ? 0 : a - b);
   return [...out]
     .map(([id, l]) => ({ id, rows: l }))
-    .sort((a, b) => Number(!a.id) - Number(!b.id) || step(a.id) - step(b.id) || (by === 'day' ? names.compare(b.id, a.id) : by === 'start' ? 0 : b.rows.length - a.rows.length) || names.compare(a.id, b.id));
+    .sort((a, b) => Number(!a.id) - Number(!b.id) || before(step(a.id), step(b.id)) || (by === 'day' ? names.compare(b.id, a.id) : by === 'start' ? 0 : b.rows.length - a.rows.length) || names.compare(a.id, b.id));
 }
 
 /* Counts and words. */

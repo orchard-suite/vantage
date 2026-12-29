@@ -13,7 +13,7 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { dayOf } from '../day.ts';
 import { mineAt, placeOf, sharedAt, viewsKept, viewsShared } from '../prefs/display.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { declinesByLine, type LinePressure } from '../tracking/align.ts';
+import { declinesByLine } from '../tracking/align.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { viewsIn } from '../tracking/saved-query.ts';
@@ -34,7 +34,12 @@ import { isView } from './list/display.ts';
 import type { SpaceHead } from './space-head.ts';
 
 /** A line a request's decline quoted, how often, and the declined requests that quote it (VAN-3149). */
-export type DeclineLine = LinePressure;
+export interface DeclineLine {
+  readonly ref: string;
+  readonly quote: string;
+  readonly n: number;
+  readonly keys: readonly { readonly key: string; readonly href: string }[];
+}
 
 export interface SpaceWorkView {
   readonly head: SpaceHead;
@@ -151,7 +156,7 @@ export async function spaceWorkView(ctx: AppContext, p: Principal, ws: Accessibl
     orchestrate: orchestrateOf(ws),
     ...(dept !== undefined || steer !== undefined ? { lineup: true as const } : {}),
     ...(!kinds.length && dept === undefined && steer === undefined ? { none: { href: `${baseOf(ws)}/flow/new` } } : {}),
-    ...(request ? { door: { kind: request.address, declines: declines.slice(0, 5) } } : {}),
+    ...(request ? { door: { kind: request.address, declines: declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })) } } : {}),
     ...(board && ask.view ? { remember: true as const } : {}),
   };
 }
