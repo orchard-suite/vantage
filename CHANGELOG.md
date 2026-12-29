@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.44.3](https://github.com/orchard-suite/vantage/compare/v11.44.2...v11.44.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep sprout's chat when a link opens ([4b24aa1](https://github.com/orchard-suite/vantage/commit/4b24aa1b30c77e5e60b1144ac6d7a701ecbe184a))
+
 ## [11.44.2](https://github.com/orchard-suite/vantage/compare/v11.44.1...v11.44.2) (2026-12-29)
 
 ### Bug Fixes
