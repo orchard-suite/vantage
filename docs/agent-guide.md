@@ -11175,7 +11175,11 @@ beside it and moves nothing: what it holds, where its work stands, which
 plans it is in, and its acts (look inside, see it as a list, make a plan
 from what is in none, open its page). Look inside gives one epic the
 whole map, a tile for each item. A tick picks a tile, and the bar at the
-foot is the same one Work has.
+foot is the same one Work has. Pointing at a tile draws a line from
+everything its work waits on, back to the first of it, and to everything
+it frees, down to the last, and fades the rest; a picked tile and one
+with its card open keep their lines. A tile says how many others it
+holds up.
 
 Over 2,000 open things the page opens on what waits on the reader and the
 first 400 rows of the list, with the rest counted, so the map is whole

@@ -3,7 +3,8 @@
  * look around in. A program is a box, an epic a tile sized by its open
  * work. A press on a tile opens its card beside it and moves nothing; Look
  * inside gives the epic the whole map. A tick picks a tile, and holding
- * one picks it on a touch screen.
+ * one picks it on a touch screen. Lines say what waits on what
+ * (orchestrate-waits.tsx).
  */
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
@@ -15,6 +16,7 @@ import { Dock } from './orchestrate-dock.tsx';
 import { Card } from './orchestrate-card.tsx';
 import { itemsOf, programsOf, sumsOf, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
 import { picks, usePicks } from './orchestrate-visit.ts';
+import { holdsUp, mapWaits, WaitLines } from './orchestrate-waits.tsx';
 
 const LENS_WORD: Readonly<Record<Lens, string>> = { state: 'State', sitting: 'Sitting', blocked: 'Blocked', friction: 'Friction', done: 'Done by' };
 const LENS_SAYS: Readonly<Record<Lens, string>> = { state: 'Where the work stands', sitting: 'How long since anything in it shipped', blocked: 'How much of it waits on other work', friction: 'Snags agents hit on it lately', done: 'When its plan is likely done' };
@@ -43,12 +45,15 @@ function useRoom(ref: RefObject<HTMLDivElement | null>): { readonly w: number; r
 
 const place = (b: Box, gap: number): CSSProperties => ({ left: b.x + gap / 2, top: b.y + gap / 2, width: Math.max(0, b.w - gap), height: Math.max(0, b.h - gap) });
 
-function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box: Box; readonly on: boolean; readonly picked: boolean; readonly open: (key: string) => void }) {
+function TileBox({ t, box, holds, on, picked, open }: { readonly t: Tile; readonly box: Box; /** How many tiles wait on its work. */ readonly holds: number; readonly on: boolean; readonly picked: boolean; readonly open: (key: string) => void }) {
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
   const letGo = (): void => clearTimeout(hold.current);
   const sub = box.w > 96;
-  const lines = Math.floor((box.h - (sub ? 32 : 14)) / 16);
+  const holdsSay = holds ? `holds up ${holds}` : undefined;
+  const holdsFit = sub && box.h >= 84;
+  const lines = Math.floor((box.h - (sub ? 32 : 14) - (holdsSay && holdsFit ? 18 : 0)) / 16);
+  const says = `${t.title}: ${t.sub}${holdsSay ? `, ${holdsSay}` : ''}`;
   const share = (n: number): string => `${(100 * n) / t.sum.open}%`;
   const planned = Object.values(t.sum.plans).reduce((a, b) => a + b, 0);
   return (
@@ -58,8 +63,8 @@ function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box:
       data-tile={t.key}
       className={`otl ${t.tone}${on ? ' on' : ''}`}
       style={place(box, 2)}
-      title={`${t.title}: ${t.sub}`}
-      aria-label={`${t.title}: ${t.sub}`}
+      title={says}
+      aria-label={says}
       onClick={() => {
         if (!held.current) open(t.key);
         held.current = false;
@@ -88,6 +93,7 @@ function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box:
             {t.title}
           </span>
           {sub ? <small>{t.sub}</small> : null}
+          {holdsSay && holdsFit ? <small className="holds">{holdsSay}</small> : null}
         </>
       ) : null}
       <Tick on={picked} label={`Pick ${t.title}`} onPick={() => picks.toggle([t.key])} />
@@ -109,8 +115,11 @@ export function MapTab() {
   const on = usePicks();
   const regions = useMemo<readonly Region[]>(() => (p.in ? [] : programsOf(p, v, n, w, h, today)), [p, v, n, w, h, today]);
   const inside = useMemo(() => (p.in ? itemsOf(p, v, n, w, h, today) : []), [p, v, n, w, h, today]);
-  const tiles = p.in ? inside : regions.flatMap((r) => r.tiles);
+  const tiles = useMemo(() => (p.in ? inside : regions.flatMap((r) => r.tiles)), [p.in, inside, regions]);
   const at = tiles.find((t) => t.tile.key === p.at);
+  const waits = useMemo(() => mapWaits(p.work, tiles.map((t) => t.tile)), [p.work, tiles]);
+  const holds = useMemo(() => holdsUp(waits), [waits]);
+  const kept = useMemo(() => [...new Set([...on, ...(p.at ? [p.at] : [])])], [on, p.at]);
   const open = useCallback((key: string) => go({ in: p.in, at: p.at === key ? undefined : key }, true), [go, p.in, p.at]);
   const shut = useCallback(() => go({ in: p.in, at: undefined }, true), [go, p.in]);
   const { at: atKey } = p;
@@ -174,8 +183,9 @@ export function MapTab() {
             </div>
           ))}
           {tiles.map((t) => (
-            <TileBox key={t.tile.key} t={t.tile} box={t.box} on={t.tile.key === p.at} picked={on.has(t.tile.key)} open={open} />
+            <TileBox key={t.tile.key} t={t.tile} box={t.box} holds={holds.get(t.tile.key) ?? 0} on={t.tile.key === p.at} picked={on.has(t.tile.key)} open={open} />
           ))}
+          <WaitLines map={frame} waits={waits} tiles={tiles} kept={kept} />
           {at && w > PHONE ? <Card key={at.tile.key} t={at.tile} frame={frame} close={shut} /> : null}
           {w && !tiles.length ? <p className="oz-empty">{p.work && v.settled && !(p.in && p.work.rest) ? 'No open work here.' : 'Reading the work…'}</p> : null}
         </div>

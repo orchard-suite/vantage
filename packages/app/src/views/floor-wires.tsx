@@ -8,23 +8,7 @@
  */
 import { useLayoutEffect, useMemo, useState, type FocusEvent, type PointerEvent, type RefObject } from 'react';
 import type { DayLine } from '../../../hub/src/web/floor-day.ts';
-
-/** One wait: the work in front, and the work that starts after it. */
-export type Wait = readonly [front: string, after: string];
-
-/** The waits a line stands on: back through all it waits on, and on through all it frees. */
-export function waitsThrough(waits: readonly Wait[], keys: readonly string[]): readonly Wait[] {
-  const out = new Set<Wait>();
-  const walk = (key: string, from: 0 | 1): void => {
-    for (const w of waits) {
-      if (w[from] !== key || out.has(w)) continue;
-      out.add(w);
-      walk(w[from === 0 ? 1 : 0], from);
-    }
-  };
-  for (const from of [0, 1] as const) for (const k of keys) walk(k, from);
-  return [...out];
-}
+import { waitsThrough, type Wait } from './waits.ts';
 
 interface Box {
   readonly left: number;
@@ -100,7 +84,8 @@ export function useWires(grid: RefObject<HTMLDivElement | null>, d: DayLine) {
 /** The wires through these keys, between the bars the grid holds. */
 function draw(el: HTMLElement, waits: readonly Wait[], keys: readonly string[]): Drawn | null {
   const bars = new Map([...el.querySelectorAll<HTMLElement>('[data-bar]')].map((b) => [b.dataset['bar']!, b]));
-  const through = waitsThrough(waits.filter(([a, b]) => bars.has(a) && bars.has(b)), keys);
+  const { on, by } = waitsThrough(waits.filter(([a, b]) => bars.has(a) && bars.has(b)), keys);
+  const through = [...new Set([...on, ...by])];
   if (!through.length) return null;
   const o = el.getBoundingClientRect();
   const box = (key: string): Box => {

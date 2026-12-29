@@ -17,12 +17,19 @@ export const ORCHESTRATE_MAP_CSS = `
 .oz .otl{position:absolute;border-radius:var(--r-xs);user-select:none;-webkit-touch-callout:none;touch-action:manipulation;border:1px solid var(--bg);background:color-mix(in srgb,var(--tile) 70%,var(--sunken));padding:6px 8px;overflow:hidden;cursor:pointer;font-size:var(--fs-s);line-height:1.3}
 .oz .otl:hover{outline:1px solid var(--faint);outline-offset:-1px}
 .oz .otl:is(.on,:focus-visible){outline:2px solid var(--accent);outline-offset:-2px;z-index:3}
+.oz .otl[data-dim]{opacity:.4}
 .oz .otl .n{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);text-align:left}
 .oz .otl small{display:block;font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--muted) 70%,var(--ink));margin-top:2px}
+.oz .otl .holds{color:var(--accent-ink)}
 .oz .otl .bar{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;background:transparent;height:3px}
 .oz .otl .ck{position:absolute;right:6px;top:4px;opacity:0;background:var(--raise)}
 .oz .otl .ck.on{background:var(--accent)}
 .oz .otl:is(:hover,:focus-within) .ck,.oz .otl .ck.on{opacity:1}
+.oz .wl{position:absolute;inset:0;z-index:4;width:100%;height:100%;overflow:visible;pointer-events:none}
+.oz .wl .on{--l:var(--group-waiting)}
+.oz .wl .by{--l:var(--accent)}
+.oz .wl .line{fill:none;stroke:var(--l);stroke-width:2.2}
+.oz .wl :is(circle,marker path){fill:var(--l)}
 ${tone('build', 'building', 17)}
 ${tone('calm', 'building', 11)}
 ${tone('rest', 'ready', 17)}
