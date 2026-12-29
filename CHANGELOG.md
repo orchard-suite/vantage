@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.60.0](https://github.com/orchard-suite/vantage/compare/v11.59.2...v11.60.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show the runtime's shelf of tools ([7b1288b](https://github.com/orchard-suite/vantage/commit/7b1288b8185470bff5af3c259900f03d2c89bb40))
+
 ## [11.59.2](https://github.com/orchard-suite/vantage/compare/v11.59.1...v11.59.2) (2026-12-29)
 
 ### Bug Fixes
