@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.59.0](https://github.com/orchard-suite/vantage/compare/v11.58.0...v11.59.0) (2026-12-29)
+
+### Features
+
+* **vantage:** give chats their spaces' skills ([185b8b5](https://github.com/orchard-suite/vantage/commit/185b8b5452df84e9d053584c1da0237d69ed6943))
+
 ## [11.58.0](https://github.com/orchard-suite/vantage/compare/v11.57.0...v11.58.0) (2026-12-29)
 
 ### Features
