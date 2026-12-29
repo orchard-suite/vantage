@@ -106,6 +106,7 @@ export type Ends = 'act' | 'words' | 'none';
 export function endsOf(r: WorkRow): Ends {
   if (r.closed || r.epicItself) return 'none';
   const at = standOf(r);
+  if (at === 'ready' && r.byHand) return r.says || r.frees ? 'words' : 'none';
   return at === 'blocked' || at === 'moving' ? 'words' : (at === 'ready' || at === 'aside') && r.reads && !(at === 'ready' && r.yes) ? 'none' : 'act';
 }
 
@@ -131,10 +132,12 @@ export function End({ r, go, open }: { readonly r: WorkRow; readonly go: ReturnT
       return (
         <>
           {r.says ? <span className="fr">{r.says}</span> : r.frees ? <span className="fr">frees {r.frees}</span> : null}
-          <button type="button" className="btn sm" title={r.go} aria-expanded={go.open} disabled={go.busy} onClick={() => void go.press()}>
-            {go.open ? null : <Icon name="play" size={12} />}
-            {go.open ? 'Cancel' : r.yes ? 'Ask to start' : 'Start'}
-          </button>
+          {r.byHand ? null : (
+            <button type="button" className="btn sm" title={r.go} aria-expanded={go.open} disabled={go.busy} onClick={() => void go.press()}>
+              {go.open ? null : <Icon name="play" size={12} />}
+              {go.open ? 'Cancel' : r.yes ? 'Ask to start' : 'Start'}
+            </button>
+          )}
         </>
       );
     case 'blocked': {

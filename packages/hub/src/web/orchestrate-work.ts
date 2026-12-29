@@ -15,6 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
+import { builderTakes } from '../tracking/go.ts';
 import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { openCounts, openFirst, openRows, wordsOf, type Roots, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
@@ -230,6 +231,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       created: dayOf(i.created_at),
       changed: Math.floor(+i.updated_at / 1000),
       ...(isRequest(i) ? { request: true as const } : {}),
+      ...(builderTakes(rootOf(kind?.definition ?? {})) ? {} : { byHand: true as const }),
       ...(starting || i.class === 'in-progress' ? { started: true as const } : {}),
       ...(i.plan ? { plan: i.plan } : {}),
       ...(waits.length ? { waits } : {}),

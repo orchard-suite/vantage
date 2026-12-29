@@ -14,7 +14,8 @@ import type { ParsedQuery } from '../tracking/query.ts';
 import { rootsSql, type Roots } from '../tracking/open-rows.ts';
 import { READINESS_SQL } from '../tracking/item-facts.ts';
 import type { Readiness } from '../tracking/facts.ts';
-import type { KindRow } from '../tracking/kinds.ts';
+import { builderTakes } from '../tracking/go.ts';
+import { rootOf, type KindRow } from '../tracking/kinds.ts';
 import { dayOf } from '../day.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { startedOn } from '../tracking/started.ts';
@@ -113,6 +114,7 @@ async function apartRows(ctx: AppContext, p: Principal, f: Find, keys: readonly 
       state: f.tops.has(key) && r.class === 'in-progress' ? 'building' : STATE[r.ready], ready: r.ready, ...(says ? { says } : {}), ...(gos.has(key) ? { go: startedText(gos.get(key)!) } : {}),
       ...(type ? { type } : {}), ...(priority ? { priority } : {}), ...(size ? { size } : {}), ...(r.tags.length ? { tags: r.tags } : {}), ...(r.ref ? { ref: r.ref } : {}), ...(r.plan ? { plan: r.plan } : {}),
       ...(kind && isRequest(kind.definition) ? { request: true as const } : {}),
+      ...(kind && !builderTakes(rootOf(kind.definition)) ? { byHand: true as const } : {}),
       created: dayOf(new Date(r.created_at)), moved: dayOf(new Date(r.updated_at)), changed: Math.floor(new Date(r.updated_at).getTime() / 1000), ...(f.tops.has(key) ? { epicItself: true as const } : {}), ...(closed ? { closed: true as const } : {}),
     }];
   });

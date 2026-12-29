@@ -30,7 +30,7 @@ export function Tray() {
   const plans = usePlans();
   if (!p.work || !at.rows.length) return null;
   const none = !at.go.length || busy !== undefined;
-  const ready = at.rows.filter((r) => r.ready === 'ready' && !r.request && !r.reads);
+  const ready = at.rows.filter((r) => r.ready === 'ready' && !r.byHand && !r.reads);
   const sets = at.rows.some((r) => !r.reads);
   const fresh = newPlanOf(p, v, n, on);
   const opens = (id: PopId) => ({ type: 'button' as const, className: 'btn sm', 'aria-haspopup': 'dialog' as const, 'aria-expanded': pop?.id === id, onClick: (e: MouseEvent<HTMLButtonElement>) => menu(id, e.currentTarget) });

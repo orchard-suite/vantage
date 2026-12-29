@@ -60,6 +60,8 @@ export interface WorkRow {
   /** What someone asked for, not work: the builds that answer it, by key. */
   readonly request?: true;
   readonly built?: readonly string[];
+  /** No builder takes its kind, so it has no Start: a request is answered, and a person does their own task. */
+  readonly byHand?: true;
   /** An epic itself, which the query found: it is never in a plan, its work is. */
   readonly epicItself?: true;
   /** It is done or dropped. */
