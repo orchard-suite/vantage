@@ -67,8 +67,15 @@ export function peopleOf(a: Activity): string {
 export const APP: Readonly<Record<NonNullable<Activity['joins']>, string>> = { teams: 'Teams', zoom: 'Zoom', meet: 'Google Meet', webex: 'Webex', link: 'Online' };
 /** How a calendar entry shows the person's time, as Outlook says it. */
 export const SHOW: Readonly<Record<NonNullable<Activity['show']>, string>> = { free: 'Free', tentative: 'Tentative', busy: 'Busy', oof: 'Out of office', elsewhere: 'Working elsewhere' };
-/** What was made for the person: its word and icon. */
-export const MADE: Readonly<Record<NonNullable<Activity['made']>, { readonly word: string; readonly icon: IconName }>> = { journal: { word: 'Journal', icon: 'book' }, delivery: { word: 'Delivered', icon: 'page' }, showcase: { word: 'Showcase', icon: 'star' } };
+/** What was made for the person: its word, the word for many, and its icon. */
+export const MADE: Readonly<Record<NonNullable<Activity['made']>, { readonly word: string; readonly many: string; readonly icon: IconName }>> = {
+  journal: { word: 'Journal', many: 'journal entries', icon: 'book' },
+  delivery: { word: 'Delivered', many: 'deliveries', icon: 'page' },
+  showcase: { word: 'Showcase', many: 'showcases', icon: 'star' },
+};
+
+/** How many things a run of what was made holds: each time the journal was written counts. */
+export const madeCount = (items: readonly Activity[]): number => items.reduce((n, a) => n + (a.times ?? 1), 0);
 
 /** What a calendar mark is: a Teams meeting, a Zoom meeting, an in-person meeting, or a plain entry. */
 export function calWord(a: Activity): string {
@@ -235,6 +242,7 @@ export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (a
         {a.kind === 'said-in' ? <small>{a.channel ? `${a.who[0] ?? 'Someone'} in # ${a.channel}` : `From ${a.who[0] ?? 'someone'}`}</small> : null}
         {a.kind === 'said-out' ? <small>{a.channel ? `You in # ${a.channel}` : `To ${a.who.join(', ') || 'the chat'}`}</small> : null}
         {a.kind === 'closed' && a.byAgent ? <small>By your agent</small> : null}
+        {a.kind === 'made' && a.by ? <small>By {a.by}</small> : null}
       </span>
     </li>
   );

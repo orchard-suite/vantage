@@ -122,7 +122,10 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
   const places = new Map<string, number>([...messages.map((e) => [e.id, e.seq] as const), ...conversation.turns.map((t) => [t.id, t.seq] as const)]);
   const spoke = messages.findLast((e) => !e.hub && !e.resumes)?.seq ?? 0;
   const isBehind = (place: string): boolean => saying || spoke > (places.get(place) ?? Infinity);
-  const isPast = (q: AskedQuestion): boolean => isBehind(q.places[0] ?? '');
+  // A run started here has its panel, which holds its item's question (run-panel.tsx): no other place in the talk draws that card, and the line over the message box says it waits.
+  const panels = new Set(conversation.entries.flatMap((e) => (e.kind === 'offer' && e.settled?.href ? [decodeURIComponent(e.settled.href.split('/').at(-1) ?? '')] : [])));
+  const inPanel = (q: AskedQuestion): boolean => panels.has(q.key);
+  const isPast = (q: AskedQuestion): boolean => inPanel(q) || isBehind(q.places[0] ?? '');
   const wakes = new Map<string, readonly Turn[]>();
   messages.forEach((e, i) => {
     if (e.news) wakes.set(e.id, conversation.turns.filter((t) => t.seq > e.seq && t.seq < (messages[i + 1]?.seq ?? Infinity)));
@@ -144,14 +147,14 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
 
   return {
     turnsOf: (mark) => wakes.get(mark.id) ?? [],
-    past: chief ? list.filter((q) => asksNow(q) && q.card && isPast(q)) : [],
+    past: list.filter((q) => asksNow(q) && q.card && (chief ? isPast(q) : inPanel(q))),
     under: (turn) => {
       if (woken.has(turn)) return [];
       const here = list.filter((q) => homeOf(q) === turn);
       const at = conversation.turns.find((t) => t.id === turn)?.ended?.at ?? '';
       // A chief of staff's question keeps its first place as a line; any other conversation keeps only what is open.
       const lines = here.filter((q) => (q.state === 'open' && q.snoozed) || (chief && (q.state === 'answered' || (q.state === 'open' && isPast(q))))).map((q) => lineOf(`update:${turn}:${q.id}`, at, q));
-      const open = here.filter((q) => asksNow(q) && q.card && !(chief && isPast(q)));
+      const open = here.filter((q) => asksNow(q) && q.card && !(chief ? isPast(q) : inPanel(q)));
       return [...lines.map((row, i) => (i === lines.length - 1 && !open.length ? { ...row, last: true as const } : row)), ...(open.length ? [card(turn, open)] : [])];
     },
     lines: (mark, turns) => {

@@ -95,6 +95,8 @@ export interface Talking {
   readonly ended?: string;
   /** The newest answer to what it asked here, and whether it has heard it. */
   readonly answered?: Heard;
+  /** Its next turn waits for a free place on the shared host. */
+  readonly line?: true;
 }
 
 /** An item's next turn, with the parts the card shows beside it. */
@@ -119,7 +121,7 @@ async function talkingOf(item: ItemState, r: TurnReads): Promise<{ talking?: Tal
   const on = await r.talking(item);
   if (!on.length) return {};
   const who = await r.people(on.map((c) => c.userId));
-  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since, ...(c.ended ? { ended: c.ended } : {}), ...(c.answered ? { answered: c.answered } : {}) })) };
+  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since, ...(c.ended ? { ended: c.ended } : {}), ...(c.answered ? { answered: c.answered } : {}), ...(c.line ? { line: true as const } : {}) })) };
 }
 
 /** The conversations that work the item, in one line: each person, how, and since when. */

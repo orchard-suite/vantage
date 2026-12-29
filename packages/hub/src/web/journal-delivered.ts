@@ -14,7 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { instantOf, wallOf } from '../day.ts';
-import { deliveredBetween, deliveryMark, type Delivery, type ThingKind } from '../desk/delivery.ts';
+import { deliveredBetween, deliveryMark, isJournal, type ThingKind } from '../desk/delivery.ts';
 import { readPage } from '../documents/pages.ts';
 import type { VersionRow } from '../documents/repo.ts';
 import { maybe } from '../db/db.ts';
@@ -56,8 +56,6 @@ const SHOWN = 24;
 const PAGE_CHARS = 40_000;
 const DAY_MS = 86_400_000;
 
-const isJournal = (href: string): boolean => href.includes('?tab=journal');
-
 /** The workspace and document a delivery's page opens at. */
 function documentOf(href: string): { workspace: string; document: string } | undefined {
   const m = /^\/w\/([^/?#]+)\/([^/?#]+)$/.exec(href);
@@ -97,11 +95,6 @@ async function subjectsAt(ctx: AppContext, ws: AccessibleWorkspace, day: string,
   return read;
 }
 
-/** The journal job's run, and a run that only wrote the journal, are already the journal's own writing. */
-function shown(d: Delivery): boolean {
-  return !d.writesJournal && (d.things.some((t) => !isJournal(t.href)) || d.acts.length > 0);
-}
-
 /**
  * The reader's deliveries on `day`, oldest first, each placed among the
  * day's subjects. None for anyone but the journal's owner.
@@ -118,8 +111,7 @@ export async function journalDelivered(
   if (ws.kind !== 'personal' || ws.owner_user_id !== p.userId) return [];
   const start = instantOf(Date.parse(`${day}T00:00:00Z`));
   const end = instantOf(Date.parse(`${day}T00:00:00Z`) + DAY_MS);
-  // The journal job runs after every turn, so its runs are left out before the day's deliveries are counted.
-  const all = (await deliveredBetween(ctx, p, start, end, READ)).filter(shown).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, SHOWN);
+  const all = (await deliveredBetween(ctx, p, start, end, READ)).filter((d) => d.things.length > 0 || d.acts.length > 0).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, SHOWN);
   const cache = new Map<string, Promise<Set<string>>>();
   const newestFirst = [...versions].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   // Only a subject of the open day has a time it was written; one kept in the restricted area is placed by its neighbors.

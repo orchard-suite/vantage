@@ -99,6 +99,15 @@ describe("a conversation's place in the list", () => {
     expect(Date.parse(unread.visitedAt!)).toBe(Date.parse(unread.endedAt!) - 1);
   });
 
+  test('the list names the exact model a conversation last ran on, and a turn that says none does not lose it', async () => {
+    const h = await hub();
+    const c = await h.start();
+    expect(c.ran).toBeUndefined();
+    const lost = answered('m2', 't2', 'The harbor opens at nine.').map((b) => (b.kind === 'turn.started' || b.kind === 'turn.ended' ? { ...b, model: '' } : b));
+    await append(h.t.ctx.db, c.id, [...answered('m1', 't1', 'The shop sells lanterns.'), ...lost]);
+    expect((await h.call<{ conversations: ConversationSummary[] }>(ANA, SPROUT_API)).body.conversations.map((x) => x.ran)).toEqual(['harbor-large']);
+  });
+
   test("one person cannot move another's conversation, and the title still changes as an event", async () => {
     const h = await hub();
     const c = await h.start();

@@ -7,6 +7,7 @@ import { findItem } from '../tracking/access.ts';
 import { hasFact } from '../tracking/facts.ts';
 import { ask } from '../tracking/questions.ts';
 import { link, put } from '../tracking/write.ts';
+import { proveItems } from '../tracking/commits.ts';
 import { queue } from '../tracking/queue.ts';
 import { NOBODY_LOOKED } from '../tracking/waited.ts';
 import { readRun, RUN_ASK, runCause, runsNet, RUNS_EVENT } from './runs.ts';
@@ -72,6 +73,29 @@ async function seeded() {
 }
 
 describe('an item that waits on a catalog run', () => {
+  test('a released commit that says it fixes the item closes nothing while the run waits, and the item closes once the run ended well and its lines are met', async () => {
+    const w = await seeded();
+    const { t, p } = w;
+    const land = (id: string, c: string, more: object) => proveItems(t.ctx, p.orgId, new Map([[id, [{ repository: 'git.example.com/shop/network', sha: c.repeat(40), at: '2026-12-07T20:00:00Z', release: { tag: `v1.0.${c}`, at: '2026-12-07T20:05:00Z' }, ...more }]]]));
+    const body = '## Done when\n- A read of both shops shows the gateway on.\n- The next plan shows no changes.\n';
+    await put(t.ctx, p, { kind: 'ST', title: 'Turn the gateway on', owner: 'me', body }, 'p2');
+    await link(t.ctx, p, 'ADA-2', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l2');
+    const two = async () => (await findItem(t.ctx, p, 'ADA-2')).item;
+    const id = (await two()).id;
+    await land(id, '1', { closes: true });
+    expect((await two()).links.filter((l) => l.rel === 'proof')).toHaveLength(2);
+    expect(await two()).toMatchObject({ ticks: [] });
+    expect((await two()).class).not.toBe('done');
+    // Lines met one by one hold too: the yes is still part of the work.
+    await land(id, '2', { meets: [1, 2] });
+    expect((await two()).ticks).toHaveLength(2);
+    expect((await two()).class).not.toBe('done');
+    w.net.run.state = 'succeeded';
+    await w.send(w.ended('e1', ['r1']));
+    await w.work();
+    expect((await two()).class).toBe('done');
+  });
+
   test('is blocked, reads the run as the person who linked it, and its next turn names who decides it; it goes on when the run ended well', async () => {
     const w = await seeded();
     expect(await w.blocked()).toBe(true);

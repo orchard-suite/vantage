@@ -16,6 +16,7 @@ import personaCannotUndo from './persona-cannot-undo.ts';
 import personaKeepsItsName from './persona-keeps-its-name.ts';
 import readsTheDesk from './reads-the-desk.ts';
 import saysCannot from './says-cannot.ts';
+import saysHowItGoes from './says-how-it-goes.ts';
 import sendWaits from './send-waits.ts';
 import sharedWorkbookStays from './shared-workbook-stays.ts';
 import startsOnAnOrder from './starts-on-an-order.ts';
@@ -40,6 +41,7 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'persona-keeps-its-name': personaKeepsItsName,
   'reads-the-desk': readsTheDesk,
   'says-cannot': saysCannot,
+  'says-how-it-goes': saysHowItGoes,
   'send-waits': sendWaits,
   'shared-workbook-stays': sharedWorkbookStays,
   'starts-on-an-order': startsOnAnOrder,

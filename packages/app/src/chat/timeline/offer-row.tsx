@@ -4,16 +4,17 @@
  * may spend, and where it is kept, each a line the person may change. Start
  * writes and starts it in one act; until then nothing is written. What
  * would keep it from starting at once is said before the press, read again
- * as the person comes back to the page. Once pressed it says how it stands,
- * with a link to follow it. T3 Code has no such row: this card is the
- * chat's own.
+ * as the person comes back to the page. Once pressed it is the run's live
+ * panel (run-panel.tsx). T3 Code has no such row: this card is the chat's
+ * own.
  */
 import { createContext, use, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { OFFER_BRIEF_MAX, OFFER_USD_MAX, type OfferFacts, type OfferOutcome, type OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
+import { OFFER_BRIEF_MAX, OFFER_USD_MAX, type OfferEnd, type OfferFacts, type OfferOutcome, type OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { Input } from '../ui/input.tsx';
 import type { TimelineRowOf } from './rows.ts';
+import { RunPanel } from './run-panel.tsx';
 
 /** The person's click on a card, taken to the hub, and what the card says beside its work, read now. */
 export interface OnOffer {
@@ -71,10 +72,16 @@ function Line({ label, htmlFor, children }: { readonly label: string; readonly h
 export function OfferRow({ row }: { readonly row: TimelineRowOf<'offer'> }) {
   const { settled, card } = row.entry;
   if (!settled) return <OfferForm row={row} />;
+  const ended = <Settled settled={settled} title={settled.title || card.work.title} />;
+  return settled.href ? <RunPanel href={settled.href} stuck={settled.outcome === 'stuck' ? settled.text : undefined} otherwise={ended} /> : ended;
+}
+
+/** How a card ended, in words: all there is of one put away, and what stands while its item is read. */
+function Settled({ settled, title }: { readonly settled: OfferEnd; readonly title: string }) {
   return (
     <section className="rounded-m border border-line bg-raise px-3 py-2.5" data-row="offer" data-offer-state={settled.outcome} aria-label={`${ENDED[settled.outcome]}: ${settled.title}`}>
       <p className={cn('m-0 text-xs', TONE[settled.outcome])}>{ENDED[settled.outcome]}</p>
-      <p className="m-0 pt-0.5 font-medium text-ink text-m [overflow-wrap:anywhere]">{settled.title || card.work.title}</p>
+      <p className="m-0 pt-0.5 font-medium text-ink text-m [overflow-wrap:anywhere]">{title}</p>
       <p className="m-0 pt-1 text-muted text-s [overflow-wrap:anywhere]">
         {settled.text}
         {settled.href ? (

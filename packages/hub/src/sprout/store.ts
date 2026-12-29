@@ -33,6 +33,8 @@ export interface ConversationRow {
   readonly title: string;
   readonly state: ConversationState;
   readonly model: string;
+  /** The model its last turn ran on, by its exact id; none before its first. */
+  readonly ran: string | null;
   readonly effort: Effort | null;
   /** The persona it follows; none before its first turn names one. */
   readonly persona: string | null;
@@ -97,7 +99,7 @@ export function summaryOf(r: ConversationRow, mark?: ChatMark, space?: Conversat
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.ran ? { ran: r.ran } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}) };
 }
 
 export interface Owner {
@@ -174,6 +176,8 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
     else if (b.kind === 'model') last.set('model', b.model);
     else if (b.kind === 'persona') last.set('persona', b.persona);
     else if (b.kind === 'effort') last.set('effort', b.effort);
+    // A turn whose model its host did not say, as one the hub ended itself, leaves the last one known.
+    else if ((b.kind === 'turn.started' || b.kind === 'turn.ended') && b.model) last.set('ran', b.model);
   }
   // The times the list reads. A message brings a settled conversation back, from the time it came back.
   const times = new Set<string>();
@@ -184,6 +188,9 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   }
   return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join('') + [...times].join(''), params: [...last.values()] };
 }
+
+/** What changes how a conversation shows on the item it works, with no change to its own row. */
+const ON_ITEM: ReadonlySet<EventBody['kind']> = new Set(['host', 'queue.waiting', 'ask', 'ask.answered', 'act.held', 'act.settled']);
 
 export interface AppendOptions {
   /** More to change with the events, in their transaction: all of it is kept, or none. */
@@ -215,8 +222,8 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   const when = (at[0]?.at ?? new Date()).toISOString();
   await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));
   if (change.sql) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
-  // Where it stands, and whether its machine is away, shows on the item it works, by its opening or its claim (VAN-5085).
-  if (change.sql || (row.works && bodies.some((b) => b.kind === 'host'))) await tellItemPeople(tx, [conversationId]);
+  // Where it stands, what it holds for its person, and whether its machine is away show on the item it works, by its opening or its claim (VAN-5085).
+  if (change.sql || (row.works && bodies.some((b) => ON_ITEM.has(b.kind)))) await tellItemPeople(tx, [conversationId]);
   // A start that failed is its order's to say, so its person may press it again (VAN-3211).
   if (row.works === 'start' && bodies.some((b) => b.kind === 'state' && b.state === 'failed')) await enqueueJob(tx, { orgId: row.org_id, kind: 'go-pass', payload: { failed: conversationId }, dedupeKey: `start-failed:${conversationId}` });
   // The work an agent of the hub's held is free once it stops, so a start its lock held goes on (tracking/lock.ts).

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bare } from '../testing.ts';
 import { keptModels } from './models.ts';
+import { claudeName } from './model-name.ts';
 
 test('one answer is kept for an hour and asked once however many read at the same time; a failure keeps the last list, says why, and is asked again next time', async () => {
   const t = await bare();
@@ -39,4 +40,8 @@ test('one answer is kept for an hour and asked once however many read at the sam
   await kept(true);
   expect(asked).toBe(5);
   await t.ctx.db.close();
+});
+
+test('a model is named with its version from its id, with or without a date, and an id of another make is not read as one', () => {
+  expect(['claude-opus-5-6', 'claude-haiku-4-5-20251001[1m]', 'opus', 'harbor-large'].map(claudeName)).toEqual(['Opus 5.6', 'Haiku 4.5', undefined, undefined]);
 });

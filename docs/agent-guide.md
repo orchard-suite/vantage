@@ -5417,7 +5417,7 @@ the item that replaced it.
   the hub makes the item's finish move: its report-done move, or the move
   that asks for the check. The check itself it makes only where proof
   makes it (guide#who-does-each-step). An item with no Done when is never
-  finished this way.
+  finished this way, and none is while it waits on a run or a ruling.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
     criterion a part: a new item under SW-12, the line's words its title,
@@ -7123,6 +7123,10 @@ bookkeeping.
   Done when still open, and moves the item to the state its report done
   move leads to. A `Meets:` trailer still ticks single lines of a part
   finished early (`Meets: SW-12#1`); nobody needs one to finish.
+- While the item still waits on a run or on a record's ruling, landed
+  code is not the end of the work. `Fixes SW-12` is then linked as proof
+  and closes nothing: whoever goes on after the yes checks what is live
+  and ticks the lines that are left (guide#waiting-on-a-run).
 - The commit that finishes the agent's part carries its handoff, in a
   `Handoff:` line (VAN-3211): what whoever builds next must know, at most
   400 characters. The hub keeps it on each item the commit names, and
@@ -7886,9 +7890,11 @@ minute behind. A transcript is read live and kept nowhere. Another day is
 - Under `Asks you settled`, each ask the person answered, approved, or
   declined that day: when it came, how it was settled, and how long it
   sat. Under `Made for you`, what was written for the person that day:
-  their journal, each delivery of a job that ran for them or for a
-  space they are an admin of, and each showcase on an item they own,
-  each with its link.
+  their journal, one line for each hour it was written in with how many
+  times, each delivery of a job that ran for them or for a space they are
+  an admin of (a space's page is named with its space), and each showcase
+  on an item they own, each with its link. The journal job's runs are the
+  journal's lines, never deliveries.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
   tools did not answer. Teams says so in its own `Note:` when the person's
@@ -7901,8 +7907,9 @@ minute behind. A transcript is read live and kept nowhere. Another day is
 - Today draws the same day as a ribbon across the top of the page
   (VAN-5056, VAN-5057, amended for the ribbon's marks): a Now and Next
   line over it with Join while a meeting is on or about to start, and
-  what came since the person last looked; past hours that held nothing
-  fold to a sliver and the hours outside work to a cap a press opens; a
+  what came since the person last looked; the hours that held something
+  fill the width, and a stretch with nothing in it, gone or still to
+  come, folds to a sliver or a cap a press opens; a
   calendar lane of each meeting and entry, a Comms lane with each mail
   and Teams chat (a chat is a speech bubble, a channel post a bubble with
   #, one mark for a run of messages) and each mail's
@@ -7910,7 +7917,8 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   for in and teal for sent with an arrow for its way, the manager as an
   amber corner badge, an alert as a bell), a Work lane where each ask spans from when it came to when it
   was settled (asks that came together and stand the same are one span
-  with a count, whose card lists each), a Made for you lane, and the agents' runs.
+  with a count, whose card lists each), a Made for you lane (marks of one kind that crowd
+  are one with a count), and the agents' runs.
   Each lane's name ends in a small funnel that opens its filter; it
   takes the accent once the person changed it. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press
@@ -10908,8 +10916,10 @@ decide the run once, where it is (ORC-1019).
   "target": "run:orrery#635b22f5194e"}}`, the id the run's page or
   `infra apply` names. A run is only ever waited on; any other link to
   one is refused, and so is a question whose words link to one.
-- The item is blocked, and out of the queue, until the run ends. The
-  hub reads the run as the person who linked it, so its card and next
+- The item is blocked, and out of the queue, until the run ends, and
+  the hub never finishes it before then, whatever landed or was
+  released. Once the run ended well, it is done when every line is met.
+  The hub reads the run as the person who linked it, so its card and next
   turn say where it stands and who decides it ("waiting for
   ada@example.com to decide it"). The Inbox row of the run's approval
   says which items it frees.

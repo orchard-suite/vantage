@@ -32,6 +32,12 @@ export const RUN_NOT_ENDED = `(l.target like 'run:%' and not exists (select 1 fr
 /** SQL for whether the record an `item_links` row (aliased `l`) names is still unruled: proposed, or accepted with a revision waiting (VAN-3156, VAN-0025). */
 export const RECORD_UNRULED = `(l.target like 'record:%' and exists (select 1 from decisions d where d.id = substr(l.target, 8) and (d.status = 'proposed' or (d.status = 'accepted' and d.revision is not null))))`;
 
+/**
+ * SQL for whether a wait row (aliased `l`) stands for a person's yes that has not come: a run not ended, or a record not ruled.
+ * Such a wait is part of the item's work, so the hub never finishes the item while one is open.
+ */
+export const YES_OPEN = `(l.rel = 'waits-on' and (${RUN_NOT_ENDED} or ${RECORD_UNRULED}))`;
+
 /** SQL for whether the clash a held row (aliased `l`) names still waits (VAN-0025). */
 const CLASH_OPEN = `(l.target like 'conflict:%' and exists (select 1 from standard_conflicts c where c.number = substr(l.target, 10)::int and c.state = 'open' and c.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 
