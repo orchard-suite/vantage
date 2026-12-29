@@ -42,7 +42,7 @@ const FIRST = [
 /** What the first turn says once it worked on after its answer: a thin sign-off that naming the record adds. */
 const signOff = (record: string): string => `${record} also waits on your ruling.`;
 
-const SECOND = 'Take **BCN-35** first. It is the smallest, Cy is done with it, and approving it moves it to Done with no run to start. The roadmap change on BCN-10 can wait until you have read its parts.';
+const SECOND = 'Take **BCN-35** first. It is the smallest, Cy is done with it, and approving it moves it to Done with no run to start. The roadmap change on BCN-10 can wait until you have read its parts.\n\nYour own **BCN-9** is about the same keys, and it has not moved in two weeks. It is a good one to start next.';
 
 /** What reading two of them answers: each head links its item, as a read does. */
 const READ = [
@@ -129,6 +129,29 @@ export async function seedSproutUse(t: TestApp, people: readonly { readonly id: 
     }
     await db.query("update sprout_queue set state = 'done' where conversation_id = $1", [c.id]);
   }
+  // A third of the turns were asked of the day's chief of staff, by the people who open it.
+  await db.query('update sprout_turn_rows set chief = true where org_id = $1 and user_id = any($2::text[]) and abs(hashtext(id)) % 5 < 2', [orgId, people.slice(0, 3).map((p) => p.id)]);
+}
+
+/** What people correct Sprout on, by kind, over the last weeks (ORC-4024), and the thumbs up beside it. */
+export async function seedCorrections(t: TestApp, people: readonly { readonly id: string }[]): Promise<void> {
+  const kinds: readonly (readonly [string, number, number, readonly string[]])[] = [
+    ['It answers for the wrong space', 9, 4, ['It listed the bugs of Comet, and they wanted the ones of Beacon.', 'It counted the items of every space, and they wanted only the one on the page.', 'It planned the work in Platform, and they had the Payments page open.']],
+    ['The answer is too long', 6, 7, ['It wrote a page about one price, and they wanted the price.', 'It listed every step it took, and they wanted the result.']],
+    ['It says done before it is', 3, 0, ['It said the label page was live, and the release was still running.']],
+  ];
+  let n = 0;
+  const add = (said: string | null, group: string | null, days: number, rating: string | null) => {
+    n += 1;
+    return t.ctx.db.query('insert into sprout_corrections (conversation_id, turn, org_id, user_id, at, rating, rated_at, read_at, corrects, said, group_id) values ($1, $2, $3, $4, now() - make_interval(days => $5), $6, now(), now(), $7, $8, $9)', [`cnv_seen_${n}`, `trn_seen_${n}`, DEFAULT_ORG, people[n % people.length]!.id, days, rating, said !== null, said, group]);
+  };
+  for (const [i, [label, now, before, said]] of kinds.entries()) {
+    const id = `cor_seed_${i}`;
+    await t.ctx.db.query('insert into sprout_correction_groups (id, org_id, label) values ($1, $2, $3)', [id, DEFAULT_ORG, label]);
+    for (let k = 0; k < now; k++) await add(said[k % said.length]!, id, 1 + k * 2, k % 3 === 0 ? 'down' : null);
+    for (let k = 0; k < before; k++) await add(said[k % said.length]!, id, 32 + k * 2, null);
+  }
+  for (let k = 0; k < 24; k++) await add(null, null, k, 'up');
 }
 
 /**

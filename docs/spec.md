@@ -2781,6 +2781,26 @@ export interface IndexTarget {
   nothing else in it counts as theirs. Six messages with nothing from the
   person between them stop the exchange, and the day's conversation hears
   of it. Each shows as one line in both chats.
+  The day's conversation brings a person's own old work back up
+  (`packages/hub/src/sprout/old-items.ts`): a message they wrote there
+  carries, to Sprout alone, up to two open items of theirs that are about
+  the same thing and have not moved in a week, each at most once a day.
+  Sprout names one inside its answer only where it bears on it. The hub
+  finds them by the words of their titles, with no model, and counts the
+  ones named and the ones the person then moved within three days; once
+  they leave most of them, a message carries one at most. The admin page
+  shows both counts.
+  Under each answer that ended is a thumbs up and a thumbs down
+  (ORC-4024, `packages/hub/src/sprout/corrections.ts`), sent as `rate`
+  and kept as a `rated` event Sprout never reads. A pass every ten minutes
+  reads what a person wrote after an answer beside the end of it, and
+  where it says the answer was wrong keeps one sentence of the hub's own,
+  what was wrong and what they wanted, with no name and no quote, under a
+  kind alike ones share. It counts twice with a thumbs down. The words of
+  a chat that read a restricted area are never read. The Friction room
+  lists the kinds, the friction point `sprout-corrections` counts the
+  share of answers turned back, and the insight of that name offers the
+  heaviest kind as one work item.
   A conversation is compacted at 333,000 tokens, and one quiet for eleven
   twelfths of its cache's life, whose last turn read 50,000 tokens or
   more, is sent `/compact` by the hub then, so the next message reads it
@@ -3497,7 +3517,8 @@ export interface IndexTarget {
   conversations are kept) and the organization's instruction layer with
   its history, edited as the same text an agent writes, the skills with
   their use, the tools, use and spend by day, month, person, workspace,
-  model, and skill with a CSV, and health (sessions open, waits, turns
+  model, and skill, and the day's conversations beside every other chat,
+  with a CSV, and health (sessions open, waits, turns
   cut short, failures, and the cache's share of input). Each turn records
   the workspace whose page its message came from. Every number comes from
   `sprout_turns`, the queue's states, the leases, and the skill uses, never

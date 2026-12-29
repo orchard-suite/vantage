@@ -38,6 +38,20 @@ For the last kind, Sprout reads this guide first. Its answer fits the version of
 
 If something is wrong, say so in the box: "The second slide is too long. Two lines at most." It changes the same slides. It does not start over.
 
+### Say if it was good {#thumbs}
+
+Under each answer are two thumbs.
+
+![A thumbs up and a thumbs down under an answer](pictures/sprout-thumbs.webp)
+
+- Press **Good answer** when it helped.
+- Press **Bad answer** when it did not. Then go on, or write what you wanted.
+- Press the same thumb again to take it back.
+
+It asks you nothing more, and you never have to press one.
+
+When you say that an answer was wrong, Vantage keeps one short sentence about it: what was wrong, and what you wanted. It has no name in it, and none of your own words. The people who run Vantage see which problems come up most, and fix those first. They never see who, and they never see your conversation.
+
 ## Answer when it asks
 
 Sprout stops when it needs you to choose.

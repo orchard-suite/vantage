@@ -8,7 +8,7 @@
  * is plain data a test can read.
  */
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
-import type { Answer, Ask, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, Ask, Rating, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import type { ShownFile } from '../composer/attachment-strip.tsx';
@@ -66,9 +66,12 @@ type RowBody =
       readonly stopped: boolean;
       /** The turn it ends, when the conversation may be forked after it. */
       readonly fork?: string;
+      /** The turn whose answer it is, once it ended well, which the person's thumb is for, and the thumb they pressed. */
+      readonly answers?: string;
+      readonly rating?: Rating;
     }
   /** The time, the copy button, and the Stopped mark of a turn's last reply, moved under the steps that followed it. */
-  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string }
+  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string; readonly answers?: string; readonly rating?: Rating }
   | WorkTimelineRow
   | ShownRow
   /** A thing Sprout made or changed, as a card under the steps that made it. */
@@ -150,6 +153,9 @@ export interface TimelineRowsInput {
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
 
+/** The thumb of a turn or a row, where one was pressed. */
+const ratingOf = (x: { readonly rating?: Rating } | undefined): { readonly rating?: Rating } => (x?.rating ? { rating: x.rating } : {});
+
 const userRow = (id: string, text: string, at: string | null, delivery: Delivery, files?: readonly ShownFile[], points?: GoPoints): UserMessageRow => ({ kind: 'message', role: 'user', id, text, at, delivery, ...(files?.length ? { files } : {}), ...(points ? { points } : {}), groupedWithPrevious: false, groupedWithNext: false });
 
 // One list of shown files per message's files, so a row that did not change keeps the same list.
@@ -221,7 +227,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           // Each key the reply names reads as its title and opens its page, as the hub resolved it when the turn ended (VAN-0005).
           const links = turns.get(entry.turn)?.things?.links;
           const text = links ? linkEveryKey(entry.text, { get: (key) => links[key] }) : entry.text;
-          return { kind: 'message', role: 'assistant', id: entry.id, text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}) };
+          return { kind: 'message', role: 'assistant', id: entry.id, text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}), ...(showMeta && ended?.outcome === 'done' ? { answers: entry.turn, ...ratingOf(turns.get(entry.turn)) } : {}) };
         }
         case 'ask': {
           const { body } = entry;
@@ -396,7 +402,7 @@ function metaAfterTrailingWork(rows: readonly MarkedRow[]): MarkedRow[] {
     }
     if (last < 0) return;
     moved.add(row.id);
-    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped, ...(row.fork ? { fork: row.fork } : {}) });
+    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped, ...(row.fork ? { fork: row.fork } : {}), ...(row.answers ? { answers: row.answers, ...ratingOf(row) } : {}) });
   });
   if (moved.size === 0) return [...rows];
   return rows.flatMap((row, index) => {

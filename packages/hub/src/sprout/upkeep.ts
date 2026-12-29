@@ -25,6 +25,7 @@ import { resumeDue } from './resume.ts';
 import { advance } from './hosted.ts';
 import { forgetAttachments } from './attachments.ts';
 import { pointReads } from '../friction/point-reads.ts';
+import { correctionReads } from './corrections.ts';
 import { voiceStudies } from '../voice/study-run.ts';
 
 /** How often a copy looks for conversations that wait on a host it has not heard from. */
@@ -58,6 +59,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     titleBacklog(ctx),
     saidWords(ctx),
     pointReads(ctx),
+    correctionReads(ctx),
     voiceStudies(ctx),
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
     every(ctx, 'sprout resume', RESUME_MS, async () => {

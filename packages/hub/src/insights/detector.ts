@@ -14,6 +14,7 @@ import type { Unused } from '../setup/readers.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
+import type { CorrectionKind } from '../sprout/corrections-read.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -247,6 +248,8 @@ export interface Facts {
   readonly grades: readonly JobGrades[];
   /** Each friction point the hub holds worse than the day it was named (VAN-3196). */
   readonly frictionWorse: readonly PointWorse[];
+  /** What people turned Sprout back on in the last 30 days, the heaviest kind first (ORC-4024). */
+  readonly corrections: readonly CorrectionKind[];
 }
 
 export interface Detector {

@@ -10,7 +10,8 @@
  * no model credential judges nothing, and its judged points say so.
  */
 import type { AppContext } from '../context.ts';
-import { jsonAsk, writingModel, type JsonAsk } from '../writing/title-judge.ts';
+import { judgePass, type JudgePass } from '../writing/judge-pass.ts';
+import { writingModel, type JsonAsk } from '../writing/title-judge.ts';
 import { askedRows } from '../models/person-events.ts';
 import { pointsOf, type Counted } from './points.ts';
 import { HOMES } from '../proving/org.ts';
@@ -115,30 +116,5 @@ export async function readPoints(ctx: AppContext, ask: JsonAsk): Promise<number>
   return n;
 }
 
-export interface PointReads {
-  start(): Promise<void>;
-  stop(): Promise<void>;
-}
-
-/** The judge's passes, in a copy of the worker; a hub with no model credential runs none. */
-export function pointReads(ctx: AppContext): PointReads {
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let busy: Promise<unknown> | undefined;
-  const tick = (): void => {
-    const ask = jsonAsk(ctx);
-    if (busy || !ask) return;
-    busy = ctx.load
-      .loop('friction judge', () => readPoints(ctx, ask), { apart: true })
-      .catch((err: unknown) => ctx.log.error('friction.judge.pass_failed', { error: err }))
-      .finally(() => (busy = undefined));
-  };
-  return {
-    async start() {
-      timer = setInterval(tick, EVERY_MS);
-    },
-    async stop() {
-      if (timer) clearInterval(timer);
-      await busy;
-    },
-  };
-}
+/** The judge's passes, in a copy of the worker. */
+export const pointReads = (ctx: AppContext): JudgePass => judgePass(ctx, 'friction judge', EVERY_MS, (ask) => readPoints(ctx, ask));

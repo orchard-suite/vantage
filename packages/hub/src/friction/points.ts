@@ -24,7 +24,7 @@ export type LoadNumber = (typeof LOAD_NUMBERS)[number];
 export type Counted =
   /** From a number the score keeps: one of its ten, or a measure it keeps by day, one part of it or all. */
   | { readonly from: 'score'; readonly metric: Metric }
-  | { readonly from: 'score'; readonly measure: string; readonly part?: string | undefined }
+  | { readonly from: 'score'; readonly measure: string; readonly part?: string | undefined; /** The measure it is a share of. */ readonly of?: string | undefined }
   /** From item history: the events of one type whose data holds each field named, asked of the person (`to`) or made by them (`by`). */
   | { readonly from: 'history'; readonly event: string; readonly where?: Readonly<Record<string, string>> | undefined; readonly whose: 'to' | 'by' }
   /** By the hub's judge: of each step, or each other question an agent asked, the share for which its answer to the question is yes. */
@@ -119,6 +119,17 @@ export const BUILTIN: readonly Omit<Point, 'builtin' | 'until'>[] = [
     scope: null,
     start: { day: '2026-12-24', value: null, note: 'a floor: a dependency nobody wrote down leaves no trace, and a wait counts as late only where the hub keeps the conversation\'s turns' },
   },
+  {
+    slug: 'sprout-corrections',
+    costs: "Answers of Sprout's that a person turned back, by a thumbs down or in what they wrote next",
+    counted: { from: 'score', measure: MEASURE.corrected, of: MEASURE.answered },
+    better: 'lower',
+    target: null,
+    namedBy: 'ORC-4024',
+    fixedBy: null,
+    scope: null,
+    start: { day: '2026-12-30', value: null, note: 'a floor: a person who leaves without a word turned nothing back that the hub can see' },
+  },
 ];
 
 /** A point's number on one day. */
@@ -131,8 +142,10 @@ export function pointOn(p: Pick<Point, 'slug' | 'counted'>, d: Day): PointValue 
         return v === null ? null : { n: v };
       }
       // A measure the score keeps for this day: all its parts, or one.
-      const n = Object.entries(d.raw).reduce((s, [k, x]) => (k === `${c.measure}|${c.part ?? ''}` || (c.part === undefined && k.startsWith(`${c.measure}|`)) ? s + x : s), 0);
-      return { n };
+      const sum = (measure: string, part?: string): number => Object.entries(d.raw).reduce((s, [k, x]) => (k === `${measure}|${part ?? ''}` || (part === undefined && k.startsWith(`${measure}|`)) ? s + x : s), 0);
+      if (c.of === undefined) return { n: sum(c.measure, c.part) };
+      const of = sum(c.of);
+      return of ? { n: sum(c.measure, c.part), of } : null;
     }
     case 'history':
       return { n: d.raw[`${POINT}|${p.slug}`] ?? 0 };

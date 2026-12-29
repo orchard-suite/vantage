@@ -7711,10 +7711,37 @@ seat:
 An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
 on, what it may and may not do, this text and the organization's
 instructions with their history, the skills written here, the tools,
-use and spend by day, month, person, space, model, and skill, with a
+use and spend by day, month, person, space, model, and skill, and the
+daily chief of staff beside every other chat, with a
 CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
 its health. Every
 number there is a count; none reads a conversation.
+
+### What people correct Sprout on
+
+Under each answer in a chat is a thumbs up and a thumbs down (ORC-4024).
+A press asks the person nothing and opens nothing, and you never see it.
+A few minutes after a person writes again, the hub's writing model reads
+their message beside the end of the answer before it. When it says the
+answer was wrong, the hub keeps one sentence of its own: what was wrong,
+and what they wanted, with no name and no quote. Alike ones share a kind.
+A correction whose answer got a thumbs down counts twice, and one with no
+thumb is a weaker sign. A chat that read a restricted area is never read:
+only its thumbs count. Each row is kept 90 days.
+
+- The Friction room, and `friction#hub`, list the kinds of the last 30
+  days, the heaviest first. Neither says who.
+- The friction point `sprout-corrections` is the share of Sprout's
+  answers a person turned back.
+- The insight `sprout-corrections` names the one heaviest kind, once two
+  are alike, to whoever runs the hub, and its page offers **Make it a
+  work item**. The hub makes nothing by itself. A kind whose work is open
+  waits, and the next one leads. A kind that goes on after its work was
+  done comes back: the count proves the fix.
+
+When you fix a kind, look first for what let it happen: a tool that
+answers badly, something Sprout is not handed, a check that is missing. A
+new line in its instructions is the last fix to try, never the first.
 
 ### Time and timesheets
 
@@ -11250,7 +11277,8 @@ start: {n: 29, of: 38, note: counted by hand}  # leave out to keep today's
   its ten (`upkeep`, `gate`, `chatRate`, `itemRate`, `steps`,
   `filed`, `sameDayShare`, `stopped`, `restarted`, `sentBack`), or
   `measure:` a measure it keeps by day with an optional `part:` (the
-  write names them when one is wrong).
+  write names them when one is wrong), and an optional `of:`, the
+  measure it is a share of.
 - `from: history` counts item events by day: `event:` the type,
   `where:` fields its data holds, and `whose:` `to` (asked of the
   person) or `by` (made by them).
@@ -11695,6 +11723,10 @@ views: []
     needs (VAN-0028). The writer is an agent,
     a job, or one of the hub's own cards by its title. Its act is to
     read those cards and change how that writer asks;
+  - `sprout-corrections`: people turned Sprout back for the same reason
+    twice or more in 30 days (guide#what-people-correct-sprout-on). One
+    card at a time, for the heaviest reason nobody works on. Its act is to find what
+    lets it happen and fix it there;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `standard-departure`: a line departs from another with no exception,
