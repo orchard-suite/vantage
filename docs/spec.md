@@ -3023,10 +3023,13 @@ export interface IndexTarget {
   A message sent on that yes carries them as `points`, shown as a card in
   the person's message and read by Sprout as lines after their words.
   `packages/hub/src/go/acts.ts` holds the list and the one helper every
-  door builds its address with. The Outlook add-in's Send to Vantage
-  button is the first door: on a message read it opens `/go/tell` for the
-  message in the person's browser, from an unseen page at
-  `/office/commands`.
+  door builds its address with. The Outlook add-in's Send to
+  Chief of Staff button is the first door: it opens `/go/tell` in the
+  person's browser for the email that is open, or the one selected in the
+  list. Outlook lets only a panel start with no email open, so it runs
+  from a panel at `/office/send` that goes away once Vantage opens; an
+  older Outlook runs it from an unseen page at `/office/commands`, on an
+  open email alone.
 - Word and Excel files as text (VAN-5028 point 2), in `packages/office`.
   A Word file reads as one line a paragraph: `#` marks for a heading's
   level, `- ` indented two spaces a level for a list item, one
@@ -3075,12 +3078,21 @@ export interface IndexTarget {
   - An outside file shows Microsoft's own icon for its type, loaded from
     Microsoft's network, with a plain one when that does not come; the icon
     of its home stands beside the place's name.
+- Vantage's names inside Microsoft's apps are one list
+  (`packages/office/src/buttons.ts`): the entry a person finds is Vantage,
+  and each button under it says what it opens or does (Sprout, Send to
+  Chief of Staff). Outlook, Word, and PowerPoint read it. In Teams the app
+  is the conversation itself, so it is named Sprout. An installed add-in
+  keeps the manifest it was installed with, so a change to a name, a
+  button, or what the add-in asks for reaches people only when an admin
+  updates it; the pages behind the buttons change with the hub.
 - Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
-  from a button on a mail being read or written. The hub serves its mail
+  from a button on a mail being read or written, and from the message
+  list with the Reading Pane hidden or nothing selected. The hub serves its mail
   add-in's manifest at `/office/outlook.xml`, with an id of its own; it
   signs in through the same dialog as Word and PowerPoint. A message
   written in the pane points at the email open beside it (VAN-5076), as
-  Send to Vantage does: the first in a conversation, and again when the
+  Send to Chief of Staff does: the first in a conversation, and again when the
   person opens another email or another conversation. A conversation
   that runs on a host takes those points too, as the lines its agent
   reads the email by.

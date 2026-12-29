@@ -15,7 +15,8 @@ import { Hono, type Context } from 'hono';
 import { DARK, VIEWPORT } from '@vantage/render';
 import { MANIFEST_PATH, officeManifest, PANE_PATH, SIGN_IN_PATH } from '../../../office/src/manifest.ts';
 import { OUTLOOK_MANIFEST_PATH, outlookManifest } from '../../../office/src/outlook.ts';
-import { COMMANDS_PATH } from '../../../office/src/send.ts';
+import { LABELS } from '../../../office/src/buttons.ts';
+import { COMMANDS_PATH, SEND_PATH } from '../../../office/src/send.ts';
 import { TEAMS_APP_PATH, TEAMS_ICONS, TEAMS_SIGN_IN_PATH, TEAMS_TAB_PATH, teamsManifest } from '../../../office/src/teams.ts';
 import { newSession } from '../auth/session.ts';
 import { readsMail } from '../day/read.ts';
@@ -34,7 +35,9 @@ export const OFFICE_JS = 'https://appsforoffice.microsoft.com/lib/1/hosted/offic
 export const TEAMS_JS = 'https://res.cdn.office.net/teams-js/2.60.0/js/MicrosoftTeams.min.js';
 /** The app's entry for the pane, as Vite names it in its manifest. */
 export const PANE_ENTRY = 'src/office/main.tsx';
-/** The app's entry for the Outlook send button's unseen page. */
+/** The app's entry for the panel behind Outlook's send button. */
+export const SEND_ENTRY = 'src/office/send.tsx';
+/** The app's entry for the unseen page an older Outlook runs that button from. */
 export const COMMANDS_ENTRY = 'src/office/commands.ts';
 /** Where Office on the web frames a pane: its own hosts, the new Outlook's among them. The desktop apps open the pane as a page of its own. */
 const OFFICE_FRAMES = ['https://*.officeapps.live.com', 'https://*.office.com', 'https://*.microsoft365.com', 'https://*.sharepoint.com', 'https://*.office365.com', 'https://*.cloud.microsoft'];
@@ -98,19 +101,20 @@ export function officeRoutes(ctx: AppContext): Hono<HubEnv> {
   });
 
   // A door's page holds nothing of anyone's: the app signs in once it runs.
-  const pane = (c: Context<HubEnv>, door: Door) => {
+  const pane = (c: Context<HubEnv>, door: Door, entry = PANE_ENTRY, title = 'Sprout') => {
     const nonce = c.get('nonce');
-    const b = appBuild(PANE_ENTRY);
+    const b = appBuild(entry);
     const head = `<script nonce="${nonce}" src="/telemetry.js?v=${HUB_VERSION}" data-version="${HUB_VERSION}"></script><link rel="stylesheet" href="/app.css?v=${HUB_VERSION}">${b.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('')}`;
     const body = `<div id="root"></div><script nonce="${nonce}" type="module" src="${escapeHtml(b.script)}"></script>`;
-    return c.html(page({ door, title: 'Sprout', nonce, head, body }), 200, { 'content-security-policy': paneCsp(nonce, door) });
+    return c.html(page({ door, title, nonce, head, body }), 200, { 'content-security-policy': paneCsp(nonce, door) });
   };
   app.get(PANE_PATH, (c) => pane(c, OFFICE));
-  // The send button's unseen page: Office's script and the button's function, nothing of anyone's (VAN-5076).
+  app.get(SEND_PATH, (c) => pane(c, OFFICE, SEND_ENTRY, LABELS.send));
+  // The send button's unseen page in an older Outlook: Office's script and the button's function, nothing of anyone's (VAN-5076).
   app.get(COMMANDS_PATH, (c) => {
     const nonce = c.get('nonce');
     const body = `<script nonce="${nonce}" type="module" src="${escapeHtml(appBuild(COMMANDS_ENTRY).script)}"></script>`;
-    return c.html(page({ door: OFFICE, title: 'Send to Vantage', nonce, head: '', body }), 200, { 'content-security-policy': paneCsp(nonce, OFFICE) });
+    return c.html(page({ door: OFFICE, title: LABELS.send, nonce, head: '', body }), 200, { 'content-security-policy': paneCsp(nonce, OFFICE) });
   });
   app.get(TEAMS_TAB_PATH, (c) => pane(c, TEAMS));
 
