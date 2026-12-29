@@ -30,6 +30,7 @@ import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
 import { picksFor, type StartPicks } from './abilities.ts';
 import { sproutSettings } from './settings.ts';
+import type { Kept } from './space.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
 /** What a person asks for when they start a conversation. */
@@ -46,6 +47,8 @@ export interface Opening {
   /** How hard its model thinks and the persona it follows, picked before its first message; none takes the model's own and the person's default. */
   readonly effort?: Effort | undefined;
   readonly persona?: string | undefined;
+  /** The space its person starts it in, which the caller held to one they may open; only for a conversation on no thing. */
+  readonly space?: Kept | undefined;
   /** What the person said as they had a plan read again. */
   readonly says?: string | undefined;
 }
@@ -188,7 +191,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key).catch((err: unknown) => {
+  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, open.space?.id).catch((err: unknown) => {
     if (asked && (err as { code?: string }).code === '23505') return undefined;
     throw err;
   });
@@ -198,7 +201,8 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     if (!first) throw conflict('the conversation on it was just deleted; send again');
     return { row: first, from: 'thing', again: true };
   }
-  if (picked.length) await append(ctx.db, row.id, picked);
+  const first: EventBody[] = [...picked, ...(open.space ? [{ kind: 'space' as const, space: open.space.told }] : [])];
+  if (first.length) await append(ctx.db, row.id, first);
   // It carries the item's key and title as its name on its host, and the item's facts in its first words.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
   if (about && works) {
@@ -209,7 +213,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const from = run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : step ? 'step' : 'item' in open.about ? 'item' : 'run' in open.about ? 'run' : 'thing';
   ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: asked?.key ?? itemId } : {}), ...(row.template ? { template: row.template } : {}), ...(works ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
-  return { row: about || picked.length ? await ownConversation(ctx.db, o, row.id) : row, from };
+  return { row: about || first.length ? await ownConversation(ctx.db, o, row.id) : row, from };
 }
 
 /**

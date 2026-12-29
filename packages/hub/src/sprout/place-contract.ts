@@ -17,6 +17,8 @@ export interface SproutHost {
 export interface SproutTemplate {
   readonly name: string;
   readonly title: string;
+  /** The one the estate runs its own chats on: Sprout itself. */
+  readonly sprout?: true;
 }
 
 /** Where a new chat runs: a machine of its person's, or the shared host with a template they hold. */

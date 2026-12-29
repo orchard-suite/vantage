@@ -26,8 +26,9 @@ import { chatTurn } from './turns.ts';
 
 /** What a row asks of the list. */
 export type RowAct =
-  | { readonly kind: 'pin' | 'unpin' | 'settle' | 'unsettle' | 'wake' | 'seen' | 'unread' | 'delete' | 'custom-snooze' }
+  | { readonly kind: 'pin' | 'unpin' | 'settle' | 'unsettle' | 'wake' | 'seen' | 'unread' | 'delete' | 'custom-snooze' | 'pick-space' }
   | { readonly kind: 'snooze'; readonly until: string }
+  | { readonly kind: 'move'; readonly space: string | null }
   | { readonly kind: 'rename'; readonly title: string };
 
 export interface RowProps {

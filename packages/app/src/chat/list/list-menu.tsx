@@ -24,6 +24,9 @@ export interface MenuTarget {
 
 const NEW: ReadonlySet<Turn | null> = new Set<Turn>(['done', 'failed', 'woke']);
 
+/** Whether a person says where the conversation is kept: one on an item or a page stands in its thing's space, and the day's stands alone. */
+const moves = (c: ConversationSummary): boolean => !c.day && !c.mark && (!c.space || c.space.kept === true);
+
 const counted = (label: string, n: number): string => (n > 1 ? `${label} (${n})` : label);
 
 /** A point on the screen as the menu's anchor. */
@@ -76,6 +79,7 @@ export function ListMenu({ at, onClose, onAct, onRename }: { readonly at: MenuTa
         )}
         {allSettled ? <MenuItem onClick={() => act({ kind: 'unsettle' })}>{counted('Un-settle', n)}</MenuItem> : <MenuItem onClick={() => act({ kind: 'settle' })}>{counted('Settle', n)}</MenuItem>}
         {anyNew ? <MenuItem onClick={() => act({ kind: 'seen' })}>{counted('Mark read', n)}</MenuItem> : <MenuItem onClick={() => act({ kind: 'unread' })}>{counted('Mark unread', n)}</MenuItem>}
+        {targets.every((t) => moves(t.conversation)) ? <MenuItem onClick={() => act({ kind: 'pick-space' })}>{counted('Move to space…', n)}</MenuItem> : null}
         <MenuSeparator />
         <MenuItem variant="destructive" onClick={() => act({ kind: 'delete' })}>
           {counted('Delete', n)}

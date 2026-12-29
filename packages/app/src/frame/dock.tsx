@@ -182,7 +182,7 @@ function useSummary(id: string | null, listed: readonly ConversationSummary[]): 
   return mine ?? read.data;
 }
 
-export function SproutDock({ configured, page, from = dock, inPane = false, pointsNow, starters }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean; readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined; readonly starters?: NewChatOffer }) {
+export function SproutDock({ configured, page, space, from = dock, inPane = false, pointsNow, starters }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly space?: string | undefined; readonly from?: DockStore; readonly inPane?: boolean; readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined; readonly starters?: NewChatOffer }) {
   const state = useDock(from);
   const handIn = useHandIn(from);
   const { conversations, loading } = useConversationList();
@@ -227,7 +227,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
     <DockFrame at={at} face={face} resizable={!inPane} onKeyDown={(e) => {
       if (!inPane && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
     }}>
-      <DockHeader shown={shown} forToday={forToday} chief={chief} title={conversation?.title || summary?.title || thing?.title} face={face} onClose={() => from.close()} onFull={(id) => goFull(id, today, from)} from={from} inPane={inPane} />
+      <DockHeader shown={shown} forToday={forToday} chief={chief} title={conversation?.title || summary?.title || thing?.title} face={face} beside={space} onClose={() => from.close()} onFull={(id) => goFull(id, today, from)} from={from} inPane={inPane} />
       {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider active={shown}>

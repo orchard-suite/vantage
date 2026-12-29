@@ -211,6 +211,8 @@ export const itemSchedule = async (ctx: AppContext, p: Principal, f: Found): Pro
 
 /** One open part directly under an item, with what its own page's groups read of it (web/item-epic.ts). */
 export interface OpenPart extends Pick<PartRow, 'key' | 'title' | 'size' | 'priority' | 'ready' | 'starts' | 'builds' | 'stands' | 'asked'> {
+  /** What it asks is a step someone does, never an answer. */
+  readonly step?: boolean;
   readonly url: string;
   /** The open work under it, by key: a part with parts of its own is one builder's, whole. */
   readonly under: readonly string[];
@@ -256,7 +258,7 @@ function openParts(id: string, items: readonly PartRow[], starts: ReadonlyMap<st
     const run = live.find((r) => its.some((y) => r.claimed === y.key || y.claim_run === r.id)) ?? live.find((r) => !r.claimed && r.handout?.items?.some((k) => k.toUpperCase() === x.key));
     const starting = its.map((y) => starts.get(y.id)?.starting).find((s) => s?.step === 'opening') ?? starts.get(x.id)?.starting;
     return {
-      key: x.key, title: x.title, size: x.size, priority: x.priority, ready: x.ready, starts: x.starts, builds: x.builds, stands: x.stands, asked: x.asked,
+      key: x.key, title: x.title, size: x.size, priority: x.priority, ready: x.ready, starts: x.starts, builds: x.builds, stands: x.stands, asked: x.asked, step: x.step,
       url: itemUrl(x.workspace, x.key),
       under: under.map((y) => y.key),
       waits: x.waits ?? [],

@@ -29,6 +29,8 @@ export interface ThreadCommandsInput {
   readonly canStop: boolean;
   readonly onStop: () => void;
   readonly onNew: () => void;
+  /** Starts a new chat in no space. */
+  readonly onNewWithoutSpace: () => void;
   /** The conversation's address, for the link a copy puts on the clipboard. */
   readonly addressOf?: (id: string) => string;
   readonly find: { readonly active: boolean; readonly open: () => boolean; readonly close: () => void };
@@ -67,6 +69,10 @@ export function useThreadCommands(input: ThreadCommandsInput): void {
     'chat.new': ({ event }) => {
       if (input.embedded) return false;
       if (!event.repeat) input.onNew();
+    },
+    'chat.newWithoutSpace': ({ event }) => {
+      if (input.embedded) return false;
+      if (!event.repeat) input.onNewWithoutSpace();
     },
     'thread.steerQueuedMessage': ({ event }) => {
       if (event.isComposing || event.keyCode === 229) return false;

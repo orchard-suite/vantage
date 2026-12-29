@@ -4,7 +4,7 @@
  * Read with the list each time, for the reader: an item they may no longer
  * see gives no mark. Beside it, the space the conversation belongs to: its
  * item's, or that of the record, the document, or the space job's run it was
- * opened on. What only an open step's conversation at rest needs
+ * opened on, else the one its person keeps it in (space.ts). What only an open step's conversation at rest needs
  * (its plan, and whose press ends it) is read for those alone, by the same
  * gate the item's page asks.
  */
@@ -21,6 +21,7 @@ import { itemHref } from '../web/item-href.ts';
 import { spaceName } from '../web/library.ts';
 import { ASKED, NO_TURN, OVER, OVER_AT, STEP_OPEN } from './chat-step.ts';
 import type { ChatMark, ChatStand } from './mark-shape.ts';
+import { SPACES, type SpaceRow } from './space.ts';
 import { summaryOf, type ConversationRow } from './store.ts';
 import type { ConversationSummary } from './contract.ts';
 import { GOES_AT, READY } from './tidy.ts';
@@ -108,24 +109,18 @@ async function marksOf(ctx: AppContext, p: Principal, conversations: readonly Co
   return new Map(marks.filter((m) => m !== undefined));
 }
 
-/** Each conversation's space, by the lasting key of the thing it was opened on (thing-chat.ts). A run a job made for one person belongs to no space. */
-const SPACES = `select c.id, coalesce(i.workspace_id, c.space_id, d.workspace_id, g.workspace_id, j.workspace_id) as space
-  from sprout_conversations c
-    left join item_rows i on i.id = c.item_id and i.org_id = c.org_id
-    left join documents d on c.about_key like 'doc:%' and d.id = substr(c.about_key, 5)
-    left join decisions r on c.about_key like 'record:%' and r.id = substr(c.about_key, 8)
-    left join decision_registries g on g.id = r.registry_id
-    left join job_fires f on c.about_key like 'run:%' and f.run = substr(c.about_key, 5) and f.org_id = c.org_id and f.person is null
-    left join job_installs j on j.id = f.install_id
-  where c.id = any($1::text[])`;
-
 /** The spaces of these conversations, by conversation: only one the reader may open is named. */
 export async function spacesOf(ctx: AppContext, p: Principal, conversations: readonly ConversationRow[]): Promise<Map<string, NonNullable<ConversationSummary['space']>>> {
-  const ids = conversations.filter((c) => c.item_id ?? c.about_key ?? c.space_id).map((c) => c.id);
+  const ids = conversations.filter((c) => c.item_id ?? c.about_key ?? c.space_id ?? c.in_space).map((c) => c.id);
   if (!ids.length) return new Map();
-  const [rows, open] = await Promise.all([ctx.db.query<{ id: string; space: string | null }>(SPACES, [ids]), accessibleWorkspaces(ctx.db, p)]);
+  const [rows, open] = await Promise.all([ctx.db.query<SpaceRow>(SPACES, [ids]), accessibleWorkspaces(ctx.db, p)]);
   const byId = new Map(open.map((w) => [w.id, { slug: w.slug, name: spaceName(w, p.userId) }]));
-  return new Map(rows.flatMap((r) => (r.space && byId.has(r.space) ? [[r.id, byId.get(r.space)!] as const] : [])));
+  return new Map(
+    rows.flatMap((r) => {
+      const space = byId.get(r.thing ?? r.kept ?? '');
+      return space ? [[r.id, r.thing ? space : { ...space, kept: true as const }] as const] : [];
+    }),
+  );
 }
 
 /** These conversations as the reader's list holds them, each with its mark and its space. */

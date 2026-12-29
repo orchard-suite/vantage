@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.53.1](https://github.com/orchard-suite/vantage/compare/v11.53.0...v11.53.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** tell a part's step from a question ([15b3828](https://github.com/orchard-suite/vantage/commit/15b3828161ad5178f3cd29f882c207104c6ae781))
+
+## [11.53.0](https://github.com/orchard-suite/vantage/compare/v11.52.1...v11.53.0) (2026-12-29)
+
+### Features
+
+* **vantage:** start a Sprout chat in a space ([70e31ce](https://github.com/orchard-suite/vantage/commit/70e31cec67073c0597aa24af02b6891214e4e1e2))
+
+## [11.52.1](https://github.com/orchard-suite/vantage/compare/v11.52.0...v11.52.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** say an open step is a step in summaries ([b4fb5e3](https://github.com/orchard-suite/vantage/commit/b4fb5e3170b2d9f4cf25d0213a16d94f4fd0b3b8))
+
 ## [11.52.0](https://github.com/orchard-suite/vantage/compare/v11.51.0...v11.52.0) (2026-12-29)
 
 ### Features

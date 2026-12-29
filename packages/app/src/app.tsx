@@ -17,13 +17,13 @@ import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { pageKey, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { reloadPage } from './lib/page-reload.ts';
-import { settle, useHere } from './lib/router.ts';
+import { navigate, settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
 import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
 import { GuideButton, GuideDock } from './frame/guide-dock.tsx';
 import { useGuideOpen } from './frame/guide-store.ts';
-import { useDock } from './frame/dock-store.ts';
+import { dock, NEW_CHAT, useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
 import { ReleaseNotice } from './frame/release-notice.tsx';
@@ -43,7 +43,10 @@ import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import type { ItemCall } from './frame/palette-item.ts';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
+import { SPROUT_PAGE } from '../../hub/src/sprout/contract.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
+import { SpacePicker } from './chat/start/space-picker.tsx';
+import { useNewChat } from './chat/start/use-new-chat.ts';
 import { hearPerson } from './lib/person-stream.ts';
 import { useScroll } from './lib/use-scroll.ts';
 
@@ -258,8 +261,10 @@ export function App() {
       .then(() => toast.say(c.done))
       .catch((e: unknown) => toast.say(e instanceof Error ? e.message : 'That did not land.'));
 
+  const newChat = useNewChat(() => (atSprout(path) ? navigate(SPROUT_PAGE) : dock.open(NEW_CHAT)));
   const paletteAct = (a: PaletteAct): void => {
     if (a === 'panel') togglePanel();
+    else if (a === 'chat') newChat.ask(place.kind === 'workspace' ? place.slug : undefined);
     else if (a === 'theme') {
       const root = document.documentElement.getAttribute('data-theme');
       const dark = root === 'dark' || (!root && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -352,7 +357,7 @@ export function App() {
             ) : null}
           </main>
         </div>
-        {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
+        {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} space={open} /> : null}
         <GuideDock view={model?.view} />
         {docks ? <PageCite page={pageAt} /> : null}
         {docks && commentPage ? <CommentMarks placed={placed} /> : null}
@@ -360,6 +365,7 @@ export function App() {
       </div>
       <TabBar on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} admin={frame.user.hub} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
+      <SpacePicker />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       {pin ? (
         <ActsContext.Provider value={acts}>
