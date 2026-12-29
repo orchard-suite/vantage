@@ -28,6 +28,5 @@ export const PROMPT_LOOK_CSS = `${PROMPT_CSS}
 .sprun .nosp{border-top:1px solid var(--line);margin:6px 0 0;padding-top:6px}
 .sprun .spacetile.none{width:20px;height:20px;padding:0}
 .sprun .spacetile svg{display:block;margin:auto;width:12px;height:12px}
-.sdock-mark .spacetile{transform:scale(.8);margin:0 -2px 0 -3px}
 @media (max-width:700px){.sprun{padding-bottom:12px}.sprun .foot{display:none}.sprun .top{padding-top:6px}.sprun .top button{width:44px;height:44px}}
 `;

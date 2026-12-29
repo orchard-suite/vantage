@@ -450,7 +450,7 @@ describe('the shared host', () => {
     const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
     await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
     expect((await h.call(BEN, SPROUT_API, 'POST', {})).body).toMatchObject({ host: 'sandbox', template: CODER });
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['default']).toEqual({ host: 'sandbox', template: CODER });
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body).toMatchObject({ default: { host: 'sandbox', template: CODER }, templates: [{ name: CODER, sprout: true }] });
     // A chat there starts on the model, level, and persona its person picked, which the runtime reads back, and keeps them once its first message went.
     const picked = (await h.call(BEN, SPROUT_API, 'POST', { model: 'quay-fast', effort: 'high', persona: 'default' })).body as unknown as ConversationSummary;
     expect(picked).toMatchObject({ host: 'sandbox', model: 'quay-fast', effort: 'high', persona: 'default' });

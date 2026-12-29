@@ -45,6 +45,7 @@ import { conversationTranscript } from './transcript.ts';
 import type { SproutChats } from './chats.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
 import { markedSummaries, markedSummary } from './marks.ts';
+import { keptIn, moveTo } from './space.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type Owner } from './store.ts';
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
@@ -118,10 +119,11 @@ export const SendSchema = z.discriminatedUnion('type', [
 
 const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) }), z.object({ thing: z.string().min(1).max(600) })]);
 const NewSchema = z
-  .object({ model: z.string().max(100).optional(), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).optional(), persona: z.string().regex(PERSONA_NAME).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional(), space: z.string().min(1).max(100).optional(), say: z.object({ text: Text, page: Page.optional() }).optional() })
+  .object({ model: z.string().max(100).optional(), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).optional(), persona: z.string().regex(PERSONA_NAME).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional(), space: z.string().trim().min(1).max(200).optional(), say: z.object({ text: Text, page: Page.optional() }).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] })
-  .refine((n) => !((n.say || n.space) && (n.today || n.about)), { message: 'a chat started in a space, or with words, is a new one of its own', path: ['say'] });
+  .refine((n) => !(n.space && (n.today || n.about)), { message: "today's conversation goes in no space, and one on a thing is in that thing's", path: ['space'] })
+  .refine((n) => !(n.say && (n.today || n.about)), { message: 'a chat that starts with words is a new one of its own', path: ['say'] });
 /** The picks a conversation takes before its first message and keeps from then on (abilities.ts). */
 const PICKS: ReadonlySet<Send['type']> = new Set(['model', 'effort', 'persona']);
 /** The ability a send asks of its conversation's place, if any (abilities.ts). */
@@ -187,12 +189,13 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   app.get(SPROUT_HOSTS_API, async (c) => {
     const o = owner(c);
     const usable = (await sharedHost(ctx.db, o.orgId)) ? await usableTemplates(ctx, c.get('principal')!) : undefined;
+    const sprout = usable ? (await sproutSettings(ctx.db, o.orgId)).hostTemplate : undefined;
     // Where a chat that names no place goes, so the new chat shows it and offers only what runs there; one the hub cannot settle now is left out, never a reason to withhold the list.
     const place = await defaultPlace(ctx, c.get('principal')!, o).catch((err: unknown) => {
       if (err instanceof HttpError) return err;
       throw err;
     });
-    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.map((t) => ({ name: t.name, title: t.title })) } : {}) } satisfies SproutHosts);
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place instanceof HttpError ? (place.status === 409 ? { off: place.message } : {}) : { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } }), ...(usable ? { templates: usable.map((t) => ({ name: t.name, title: t.title, ...(t.name === sprout ? { sprout: true as const } : {}) })) } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
@@ -239,7 +242,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     if (input.say && !sends.allow(p.userId)) throw new HttpError(429, 'too many messages; wait a moment');
     // A template runs only for a person who holds it, as the hub says now (ORC-0077 point 13, ORC-2008).
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
-    const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone && knownZone(input.zone) ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona, space: input.space, say: input.say });
+    const space = input.space !== undefined ? await keptIn(ctx, p, input.space) : undefined;
+    const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(space ? { space } : {}), ...(input.zone && knownZone(input.zone) ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona, say: input.say });
     if (input.say) wake(row.id);
     return c.json(await markedSummary(ctx, p, row), again ? 200 : 201);
   });
@@ -259,7 +263,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   app.patch(`${SPROUT_API}/:id`, async (c) => {
     const o = owner(c);
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
-    const { title, ...place } = await body(c, ChangeSchema);
+    const { title, space, ...place } = await body(c, ChangeSchema);
+    if (space !== undefined) await moveTo(ctx, c.get('principal')!, row, space);
     if (title !== undefined) await append(ctx.db, row.id, [{ kind: 'titled', title }]);
     await changePlace(ctx.db, o, row.id, place);
     return c.json(await markedSummary(ctx, c.get('principal')!, await ownConversation(ctx.db, o, row.id)));
@@ -284,7 +289,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     if (!(await canAt(ctx.db, o, source.host)).includes('fork')) throw new HttpError(409, cannot(source.host, 'fork'));
     const fork = await forkConversation(ctx, o, source, input.turn, input.side === true);
     ctx.log.info('sprout.conversation.forked', { conversationId: fork.id, from: source.id, userId: o.userId, side: input.side === true });
-    return c.json(summaryOf(await ownConversation(ctx.db, o, fork.id)), 201);
+    return c.json(await markedSummary(ctx, c.get('principal')!, await ownConversation(ctx.db, o, fork.id)), 201);
   });
 
   // The history after a place, as one page of JSON: for a reader that is not a browser.

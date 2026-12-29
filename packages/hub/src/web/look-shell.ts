@@ -159,7 +159,7 @@ export const FRAME_CSS = `
 .pal .it>.mk{display:grid;place-items:center;color:var(--muted)}
 .pal .it>.mk.ask{color:var(--leaf)}
 .pal .it>kbd.r{justify-self:end}
-.pal .none{margin:0;padding:12px 10px;color:var(--muted)}
+.pal p.none{margin:0;padding:12px 10px;color:var(--muted)}
 .pal mark{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-2xs);padding:0 1px}
 .pal .foot{border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:14px;color:var(--muted);font-size:var(--fs-xs);flex-wrap:wrap}
 .create .sheet{display:flex;flex-direction:column;background:var(--raise);border-radius:var(--r-xl);box-shadow:var(--shadow3);max-height:calc(100dvh - 24vh)}

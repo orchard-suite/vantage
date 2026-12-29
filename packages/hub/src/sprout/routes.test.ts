@@ -11,7 +11,7 @@ import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { PICKED_AT_START } from './abilities.ts';
-import { untoldSpace } from './about.ts';
+import { untoldSpace } from './space.ts';
 import { PAGE_POLICY } from './page.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -277,14 +277,14 @@ describe("Sprout's routes", () => {
     const opened = await h.call(GRACE, SPROUT_API, 'POST', { space: 'shop', say });
     expect(opened.status).toBe(201);
     const chat = opened.body as unknown as ConversationSummary;
-    expect(chat.space).toEqual({ slug: 'shop', name: 'Shop' });
+    expect(chat.space).toEqual({ slug: 'shop', name: 'Shop', kept: true });
     expect(await h.t.ctx.db.query('select text from sprout_queue where conversation_id = $1', [chat.id])).toEqual([{ text: say.text }]);
     expect(h.chats.woken).toEqual([chat.id]);
     // The space names the chat, and lets nobody into it.
     expect((await h.call(ADA, `${SPROUT_API}/${chat.id}/history`)).status).toBe(404);
     expect((await h.call(ADA, SPROUT_API)).body['conversations']).toEqual([]);
     // Its agent hears the space's own instructions and is told which space it is in, once.
-    expect(await untoldSpace(h.t.ctx.db, chat.id)).toBe('[This conversation is in the space "Shop" (shop)]');
+    expect(await untoldSpace(h.t.ctx.db, chat.id)).toBe('[The person keeps this conversation in the space Shop, /w/shop]');
     await append(h.t.ctx.db, chat.id, [{ kind: 'turn.started', turn: 't1', message: 'm1' } as never]);
     expect(await untoldSpace(h.t.ctx.db, chat.id)).toBeUndefined();
     // Past a limit, the words are not sent and no empty chat is left.

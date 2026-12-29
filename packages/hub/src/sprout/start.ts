@@ -8,7 +8,6 @@
  */
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
-import { requireWorkspace } from '../authz.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
 import { allowance, refusal } from '../revise/limits.ts';
 import type { Db } from '../db/db.ts';
@@ -32,6 +31,7 @@ import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
 import { picksFor, type StartPicks } from './abilities.ts';
 import { sproutSettings } from './settings.ts';
+import type { Kept } from './space.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
 /** What a person asks for when they start a conversation. */
@@ -48,10 +48,10 @@ export interface Opening {
   /** How hard its model thinks and the persona it follows, picked before its first message; none takes the model's own and the person's default. */
   readonly effort?: Effort | undefined;
   readonly persona?: string | undefined;
+  /** The space its person starts it in, which the caller held to one they may open; only for a conversation on no thing. */
+  readonly space?: Kept | undefined;
   /** What the person said as they had a plan read again. */
   readonly says?: string | undefined;
-  /** The space the person started it in: one they may read, by its slug. */
-  readonly space?: string | undefined;
   /** The words it starts with, sent as it is made: a prompt its person read on a page and pressed. */
   readonly say?: { readonly text: string; readonly page?: PageRef | undefined } | undefined;
 }
@@ -200,14 +200,12 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
       return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
     }
   }
-  // A space its person may not open is refused before anything is made. Their own space is no space: the chat is theirs already.
-  const space = open.space === undefined ? undefined : await requireWorkspace(ctx.db, p, open.space, 'viewer');
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
   // Words that start it are sent whole or not at all, so what would stop them stops it here, and no empty chat is left behind.
   if (open.say) await mayRun(ctx, o, host);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, space && space.kind !== 'personal' ? space.id : undefined).catch((err: unknown) => {
+  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key, open.space?.id).catch((err: unknown) => {
     if (asked && (err as { code?: string }).code === '23505') return undefined;
     throw err;
   });
@@ -217,7 +215,8 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     if (!first) throw conflict('the conversation on it was just deleted; send again');
     return { row: first, from: 'thing', again: true };
   }
-  if (picked.length) await append(ctx.db, row.id, picked);
+  const first: EventBody[] = [...picked, ...(open.space ? [{ kind: 'space' as const, space: open.space.told }] : [])];
+  if (first.length) await append(ctx.db, row.id, first);
   // It carries the item's key and title as its name on its host, and the item's facts in its first words.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
   if (about && works) {
@@ -230,7 +229,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const from = open.say ? 'prompt' : run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : step ? 'step' : 'item' in open.about ? 'item' : 'run' in open.about ? 'run' : 'thing';
   ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: asked?.key ?? itemId } : {}), ...(row.template ? { template: row.template } : {}), ...(works ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
-  return { row: about || picked.length || open.say ? await ownConversation(ctx.db, o, row.id) : row, from };
+  return { row: about || first.length || open.say ? await ownConversation(ctx.db, o, row.id) : row, from };
 }
 
 /**

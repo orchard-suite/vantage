@@ -13,6 +13,7 @@ import { toastManager } from '../ui/toast.tsx';
 import { applyChange } from './drag.ts';
 import { UndoStore, undoneSummary, type UndoAction } from './undo.ts';
 import { openStream, type EventStream } from '../../lib/door.ts';
+import { FRAME_KEY, type FrameModel } from '../../lib/frame.ts';
 
 export const LIST_KEY = ['sprout', 'conversations'] as const;
 /** The hub tells the list of every change here. */
@@ -78,8 +79,6 @@ function patchList(client: QueryClient, edit: (list: readonly ConversationSummar
 export interface ActUndo {
   readonly action: UndoAction;
   readonly back: (c: ConversationSummary) => ConversationChange;
-  /** Everything done in a space, settled in one press. */
-  readonly sweep?: boolean;
 }
 
 export interface ListActions {
@@ -96,19 +95,16 @@ export function useListActions(): ListActions {
     const before = new Map((client.getQueryData<ConversationList>(LIST_KEY)?.conversations ?? []).map((c) => [c.id, c]));
     const now = new Date().toISOString();
     const byId = new Map(changes.map((c) => [c.id, c.change]));
-    patchList(client, (list) => list.map((c) => (byId.has(c.id) ? applyChange(c, byId.get(c.id)!, now) : c)));
+    // A chat that moves shows its new space's name before the hub answers.
+    const nameOf = (slug: string): string => client.getQueryData<FrameModel>(FRAME_KEY)?.workspaces.find((w) => w.slug === slug)?.name ?? slug;
+    patchList(client, (list) => list.map((c) => (byId.has(c.id) ? applyChange(c, byId.get(c.id)!, now, nameOf) : c)));
     if (undo) {
       const ids = changes.map((c) => c.id);
       const backs = ids.flatMap((id) => (before.has(id) ? [{ id, change: undo.back(before.get(id)!) }] : []));
-      undoStore.show(
-        undo.action,
-        ids,
-        async () => {
-          await change(backs);
-          toastManager.add({ type: 'info', title: undoneSummary(undo.action, backs.length) });
-        },
-        undo.sweep,
-      );
+      undoStore.show(undo.action, ids, async () => {
+        await change(backs);
+        toastManager.add({ type: 'info', title: undoneSummary(undo.action, backs.length) });
+      });
     } else undoStore.forget(changes.map((c) => c.id));
     const results = await Promise.allSettled(changes.map((c) => changeConversation(c.id, c.change)));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
@@ -139,4 +135,5 @@ export const UNDO_BACK = {
   settle: (c: ConversationSummary): ConversationChange => ({ settled: false, ...(c.pinnedAt ? { pinned: true, ...(c.pinKey ? { pinKey: c.pinKey } : {}) } : {}), ...(c.snoozedUntil ? { snoozedUntil: c.snoozedUntil } : {}) }),
   snooze: (c: ConversationSummary): ConversationChange => ({ snoozedUntil: c.snoozedUntil ?? null }),
   unpin: (c: ConversationSummary): ConversationChange => ({ pinned: true, ...(c.pinKey ? { pinKey: c.pinKey } : {}) }),
+  move: (c: ConversationSummary): ConversationChange => ({ space: c.space?.slug ?? null }),
 } as const;

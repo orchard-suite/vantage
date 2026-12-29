@@ -126,8 +126,8 @@ export async function postComment(ctx: AppContext, actor: Actor, scope: MentionS
 /** Where a comment is, as Sprout is told of it. */
 function placeOf(publicUrl: string, scope: MentionScope, comment: CommentRow): CommentPlace {
   const link = commentLink(publicUrl, scope, comment);
-  if ('record' in scope) return { title: `record ${scope.record.ref} (${scope.record.title})`, address: scope.record.ref, names: `record: ${scope.record.ref}`, link };
-  return { title: scope.document.name, address: `${scope.workspace.slug}/${scope.document.slug}`, names: `workspace: ${scope.workspace.slug}, document: ${scope.document.slug}`, link };
+  if ('record' in scope) return { title: `record ${scope.record.ref} (${scope.record.title})`, address: scope.record.ref, names: `record: ${scope.record.ref}`, link, space: scope.workspace.id };
+  return { title: scope.document.name, address: `${scope.workspace.slug}/${scope.document.slug}`, names: `workspace: ${scope.workspace.slug}, document: ${scope.document.slug}`, link, space: scope.workspace.id };
 }
 
 /** Changes a comment's text; only people it did not mention before are told. */

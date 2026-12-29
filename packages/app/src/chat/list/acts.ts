@@ -35,8 +35,11 @@ export function planAct(act: RowAct): ActPlan | null {
       return { change: { visited: 'now' } };
     case 'unread':
       return { change: { visited: 'unread' } };
+    case 'move':
+      return { change: { space: act.space }, undo: { action: 'Moved', back: UNDO_BACK.move } };
     case 'rename':
       return { change: { title: act.title } };
+    case 'pick-space':
     case 'delete':
     case 'custom-snooze':
       return null;

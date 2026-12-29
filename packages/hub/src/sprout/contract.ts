@@ -41,31 +41,7 @@ export function personaLine(to: string | null, fell?: PersonaFell): string {
   return `The ${fell.from} persona ${cause}, so this conversation follows ${now} from here`;
 }
 
-/** A model Sprout may answer with, as Claude Code lists it for the hub's credential. */
-export interface SproutModel {
-  /** What a conversation sends to pick it. */
-  readonly value: string;
-  readonly name: string;
-  readonly description: string;
-  /** The levels it thinks at; empty when it takes none. */
-  readonly efforts: readonly Effort[];
-}
-
-/** Whether Claude answered the hub's last ask for its models: `error` says why not, in Claude Code's words. */
-export interface SproutReach {
-  readonly state: 'ready' | 'error';
-  readonly message?: string;
-  readonly checkedAt: string;
-}
-
-/** The models a person may pick, the one a conversation that picked none takes (empty: its template's), whether an admin locked it (ORC-0080 point 6), and whether Claude answered. */
-export interface SproutModels {
-  readonly models: readonly SproutModel[];
-  readonly default: string;
-  readonly locked?: true;
-  readonly reach: SproutReach;
-}
-
+export type { SproutModel, SproutModels, SproutReach } from './model-contract.ts';
 export { PAGE_ACTS, PAGE_LIMITS, type PageAct, type PageActKind, type PageRef, type PageThing } from './page-ref.ts';
 export { ATTACHMENT_IMAGE_TYPES, ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, attachmentKind, attachmentType, type AttachmentKind, type SproutAttachment } from './attachment-kinds.ts';
 
@@ -234,6 +210,8 @@ export type EventBody =
   /** The level the person picked; null goes back to the model's default. */
   | { readonly kind: 'effort'; readonly effort: Effort | null }
   | { readonly kind: 'titled'; readonly title: string }
+  /** The person keeps the conversation in this space from now on, or in none (VAN-5087). */
+  | { readonly kind: 'space'; readonly space: { readonly slug: string; readonly name: string } | null }
   /** Claude Code's guess at the person's next message, after `turn` ended well. */
   | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
   /** The model's usage limits for Sprout's credential: near one, or out until `resetsAt`. `used` is a fraction of the window. */
@@ -336,8 +314,8 @@ export interface ConversationSummary {
   readonly template?: string;
   /** The item it was opened on and the job it was opened for (VAN-5087); none for one its person started. */
   readonly mark?: ChatMark;
-  /** The space of what it was opened on, once its reader may open that space; the list groups by it. */
-  readonly space?: { readonly slug: string; readonly name: string };
+  /** The space of what it was opened on, or the one its person keeps it in (`kept`), once its reader may open that space; the list groups by it. Only a kept one moves. */
+  readonly space?: { readonly slug: string; readonly name: string; readonly kept?: true };
 }
 
 /**
@@ -354,6 +332,8 @@ export interface ConversationChange {
   readonly snoozedUntil?: string | null | undefined;
   /** Seen now, or unread again: seen only up to just before Sprout's last answer. */
   readonly visited?: 'now' | 'unread' | undefined;
+  /** The space its person keeps it in, by slug, or null for none; refused for a conversation on a thing, which is in that thing's space. */
+  readonly space?: string | null | undefined;
 }
 
 /**
@@ -461,6 +441,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'persona',
   'effort',
   'titled',
+  'space',
   'about',
   'suggestion',
   'limits',
@@ -574,6 +555,8 @@ function bodyFits(o: Fields): boolean {
       return o['effort'] === null || (EFFORTS as readonly unknown[]).includes(o['effort']);
     case 'titled':
       return str(o, 'title');
+    case 'space':
+      return o['space'] === null || (isObject(o['space']) && str(o['space'], 'slug') && str(o['space'], 'name'));
     case 'suggestion':
       return str(o, 'turn') && str(o, 'text');
     case 'limits':

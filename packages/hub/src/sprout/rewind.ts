@@ -12,6 +12,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { copyAttachments } from './attachments.ts';
 import { SIDE_CHAT_TITLE, type EventBody } from './contract.ts';
+import { spaceOf } from './space.ts';
 import { append, createConversation, type ConversationRow, type Owner } from './store.ts';
 
 /** Where the session stands before a message: after a turn, at none (the session's first message), or unknown. */
@@ -105,9 +106,9 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
       return rest;
     });
   const title = side ? SIDE_CHAT_TITLE : `${source.title} fork`.slice(0, 200);
-  // The copy runs where its source does, on the same picks; on a host its first open goes on from the source's session at the point (hosted.ts).
+  // The copy runs where its source does, on the same picks, and stands in its space; on a host its first open goes on from the source's session at the point (hosted.ts).
   const fork = await createConversation(ctx.db, owner, source.model, source.host, source.template ?? undefined);
-  await ctx.db.query('update sprout_conversations set forked_from = $2, side = $3, effort = $4, persona = $5 where id = $1', [fork.id, source.id, side, source.effort, source.persona]);
+  await ctx.db.query('update sprout_conversations set forked_from = $2, side = $3, effort = $4, persona = $5, in_space = $6 where id = $1', [fork.id, source.id, side, source.effort, source.persona, await spaceOf(ctx.db, source.id)]);
   await copyAttachments(ctx.blob, source.id, fork.id);
   await append(ctx.db, fork.id, [...copied, { kind: 'forked', from: source.id, title: source.title, point }, { kind: 'titled', title }, { kind: 'state', state: 'done' }]);
   return { ...fork, title, forked_from: source.id, side, effort: source.effort, persona: source.persona };

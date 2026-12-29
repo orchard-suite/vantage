@@ -23,13 +23,14 @@ export const ChangeSchema = z
     settled: z.boolean(),
     snoozedUntil: z.string().datetime({ offset: true }).nullable(),
     visited: z.enum(['now', 'unread']),
+    space: z.string().min(1).max(200).nullable(),
   })
   .partial()
   .strict()
   .refine((c) => Object.keys(c).length > 0, 'say what changes')
   .refine((c) => c.pinKey === undefined || c.pinned !== false, 'an unpinned conversation has no place among the pins') satisfies z.ZodType<ConversationChange>;
 
-/** The columns a change sets, beside the title, which is an event of the conversation's own. */
+/** The columns a change sets, beside the title and the space, which are events of the conversation's own. */
 function columns(change: ConversationChange, now: Date): { sql: string[]; params: unknown[] } {
   const sql: string[] = [];
   const params: unknown[] = [];

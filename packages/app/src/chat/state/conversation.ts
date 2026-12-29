@@ -300,6 +300,9 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     }
     case 'titled':
       return { ...c, ...at, title: e.title };
+    // Its place in the list, which the list says.
+    case 'space':
+      return { ...c, ...at };
     case 'about':
       return { ...c, ...at, entries: [...c.entries, { kind: 'about', id: `about:${e.seq}`, seq: e.seq, at: e.at, about: e.about }] };
     case 'suggestion':
