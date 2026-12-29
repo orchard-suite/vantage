@@ -54,7 +54,7 @@ pictures:
   # The chief of staff
   - {name: chief-open, at: /sprout, crop: {x: 322, y: 42, width: 324, height: 260}, box: ['css a[aria-label^="Chief of staff"] >> nth=0']}
   - {name: chief-chat, at: /sprout, crop: {x: 644, y: 42, height: 818}, steps: [{press: 'text "Chief of staff"'}]}
-  - {name: chief-old, at: /sprout, size: {width: 1300, height: 1100}, crop: {x: 644, y: 340, height: 330}, steps: [{press: 'text "Chief of staff"'}, {show: 'text "Your own BCN-9..."'}]}
+  - {name: chief-old, at: /sprout, size: {width: 1300, height: 1100}, crop: {x: 644, y: 340, height: 330}, steps: [{press: 'text "Chief of staff"'}, {see: 'text "Not sure what a step means..."', within: 10}, {show: 'text "Your own BCN-9..."'}]}
   - {name: chief-snooze, at: /sprout, crop: {x: 644, y: 42, height: 818}, box: ['css [data-snooze-ask] >> nth=1'], steps: [{press: 'text "Chief of staff"'}, {press: 'css [data-snooze-ask] >> nth=1'}]}
   - {name: chief-dock, at: /w/beacon/beacon-handbook, crop: {x: 910, y: 0, width: 390, height: 560}, steps: [{press: 'css [data-rail=sprout]'}, {press: 'css button:has-text("Chief of staff")'}]}
   - {name: chat-message, at: /sprout, crop: {x: 644, y: 42, height: 620}, steps: [{press: 'text "The winter price list"'}]}
