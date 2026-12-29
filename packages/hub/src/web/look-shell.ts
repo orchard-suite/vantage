@@ -150,6 +150,7 @@ export const FRAME_CSS = `
 .pal .pin input::-webkit-search-cancel-button{display:none}
 .pal .pin input:focus-visible,.create .tt:focus-visible,.create .desc:focus-visible{box-shadow:none}
 .pal .res{padding:6px;overflow-y:auto;min-height:0;flex:1}
+.pal .keep{padding:6px;border-top:1px solid var(--line)}
 .pal .gh{font-size:var(--fs-xs);color:var(--muted);font-weight:var(--w-medium);padding:8px 10px 4px}
 .pal .it{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-radius:var(--r-s);cursor:pointer}
 .pal .it.on{background:var(--hover);box-shadow:inset 2px 0 0 var(--accent)}
