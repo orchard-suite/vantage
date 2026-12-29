@@ -76,11 +76,12 @@ import { handInAnswer, handInAsk, handInQuestion, type HandIn } from '../hand-in
 import { useAgreedSend } from '../hand-in/use-agreed-send.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { useFrame } from '../../lib/frame.ts';
+import { chatAbout } from '../../frame/thing-chat.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
   /** Starts a conversation with every pick the new chat made, where it picked to run, in one call. */
-  start(picks?: StartPicks, place?: SproutPlace): Promise<ConversationSummary>;
+  start(picks?: StartPicks, place?: SproutPlace, about?: string): Promise<ConversationSummary>;
   /** Finds or makes the person's conversation for today, for the new chat that stands for it, with its picks. */
   today?(picks?: StartPicks): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
@@ -143,6 +144,8 @@ export interface ChatViewProps {
   readonly starters?: NewChatOffer;
   /** The new chat stands for today's conversation: its first message finds or makes the person's conversation for the day (VAN-5042 point 5). */
   readonly today?: boolean;
+  /** The new chat is the one on a thing, by its address: its first message makes it, and until then its draft is its own (VAN-5021 point 7). */
+  readonly about?: { readonly address: string; readonly title?: string } | undefined;
   /** What a door outside the hub handed in (VAN-5076): asked as a card, sent only on the person's yes, and then done. */
   readonly handIn?: HandIn | undefined;
   readonly onHandedIn?: ((id: string) => void) | undefined;
@@ -169,12 +172,13 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, starters, today = false, handIn, onHandedIn }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, starters, today = false, about, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
   const shown = conversationId ?? promoted?.id ?? null;
-  const key = shown ?? NEW;
+  const fresh = about ? chatAbout(about.address) : NEW;
+  const key = shown ?? fresh;
   /** The conversations this view started, by id: each is known to have begun empty. */
   const started = useRef(new Map<string, ConversationSummary>());
   const known = shown === null ? undefined : summary?.id === shown ? summary : started.current.get(shown);
@@ -254,7 +258,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const offer = talks ? starters : undefined;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const { asked, chief, past } = useStanding(shown, conversation, known?.day !== undefined, onTimeline.length > 0);
-  const title = conversation?.title || known?.title || NEW_TITLE;
+  const title = conversation?.title || known?.title || about?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
   const freshAvailable = shown !== null && (conversation?.entries.some((e) => e.kind === 'message') ?? false);
   // Its first message set its model, level, and persona, which it keeps: they show, locked.
@@ -374,14 +378,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         if (on === null) {
           // Every pick goes with the start: the chat begins on them, and keeps them.
           const picks: StartPicks = { model: newModel || undefined, effort: newEffort, persona: newPersona || undefined };
-          const made = await (today && api.today ? api.today(picks) : api.start(picks, newHost ? newPlace : undefined));
+          const made = await (today && api.today ? api.today(picks) : api.start(picks, newHost ? newPlace : undefined, about?.address));
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
           flushSync(() => {
             setPromoted(made);
             setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, conversation: made.id } : p)));
-            setDockedFor((d) => (d === NEW ? made.id : d));
+            setDockedFor((d) => (d === fresh ? made.id : d));
           });
           onOpen(made);
           setNewEffort(undefined);
@@ -397,7 +401,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
         after?.();
       } catch (error) {
-        const at = on ?? NEW;
+        const at = on ?? fresh;
         setPending((all) => all.filter((p) => p.key !== sendKey));
         setDockedFor((d) => (d === at ? null : d));
         // The words go back in the box, unless the person has typed others since; the files go back beside them.
@@ -432,11 +436,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const sendInBackground = (said: string): boolean => {
     const sending = files.take(key);
     drafts.clear(key);
-    startInBackground(api, { text: said, files: sending, model: newModel, effort: newEffort, persona: newPersona, place: newPlace }).then(
+    startInBackground({ ...api, start: (picks, place) => api.start(picks, place, about?.address) }, { text: said, files: sending, model: newModel, effort: newEffort, persona: newPersona, place: newPlace }).then(
       () => sent.current.push(...sending),
       (error: unknown) => {
-        if (!drafts.read(NEW).prompt) drafts.setPrompt(NEW, said);
-        files.restore(NEW, sending);
+        if (!drafts.read(key).prompt) drafts.setPrompt(key, said);
+        files.restore(key, sending);
         toastManager.add({ type: 'error', title: 'The conversation did not start', description: words(error) });
       },
     );

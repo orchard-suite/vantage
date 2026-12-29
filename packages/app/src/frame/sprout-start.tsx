@@ -1,7 +1,7 @@
 /**
- * The one way a page brings Sprout to a thing. Ask on a card hands the thing
- * over: a mention of it goes into the dock's open conversation, and no
- * conversation is made for it (VAN-5042 point 7). A step's own button on an
+ * The one way a page brings Sprout to a thing. Ask on a card opens
+ * the person's one conversation on the thing, with a mention of it in the
+ * message box (VAN-5021 point 7). A step's own button on an
  * item (VAN-5043) opens a conversation on that step's work, or the one
  * already open on it (VAN-5085). Either way the
  * person stays on the page they were on, and nothing moves or wakes.
@@ -42,7 +42,8 @@ export function SproutStart({ about, label, says, small, lead, quiet, verdict, o
       return;
     }
     if (!('step' in about && about.step)) {
-      from.handOver(mentionSource('item' in about ? about.item : `runs/${about.run}`));
+      const address = 'item' in about ? about.item : 'run' in about ? `runs/${about.run}` : about.thing;
+      from.ask(address, mentionSource(address));
       return;
     }
     setBusy(true);

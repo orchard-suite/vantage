@@ -38,7 +38,8 @@ import { dock, NEW_CHAT, useDock, useHandIn, type DockStore } from './dock-store
 import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
 import type { PageDecl } from './page-sprout.ts';
-import { dockedAs, TODAY_PAGE } from './sprout-address.ts';
+import { aboutPage, dockedAs, TODAY_PAGE } from './sprout-address.ts';
+import { aboutOf, useThingChat } from './thing-chat.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
 import { NotSent } from './comments/not-sent.tsx';
 
@@ -84,11 +85,15 @@ function DockFrame({ at, face, resizable, onKeyDown, children }: { readonly at: 
   );
 }
 
+/** The id of the conversation the dock names, once it has one; none for today's, which the list finds. */
+const idOf = (conversation: string | null): string | null => (conversation === NEW_CHAT || aboutOf(conversation) !== undefined ? null : conversation);
+
 /** Goes full screen: Sprout's page, on the conversation the dock shows. The dock steps aside so one chat holds it. */
 export function goFull(conversation: string | null, today: string | undefined, from: DockStore = dock): void {
   from.full(conversation, here());
   const id = conversation ?? today;
-  navigate(id === undefined ? TODAY_PAGE : id === NEW_CHAT ? SPROUT_PAGE : addressOf(id));
+  const about = aboutOf(conversation);
+  navigate(about !== undefined ? aboutPage(about) : id === undefined ? TODAY_PAGE : id === NEW_CHAT ? SPROUT_PAGE : addressOf(id));
 }
 
 /** Back from full screen: the dock opens on the conversation shown, over the page it left, or Today. */
@@ -184,8 +189,12 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
   const forToday = state.conversation === null;
   const chief = useMemo(() => todayOf(conversations, dayOf()), [conversations]);
   const today = chief?.id;
-  // Today's until the person picks another; a new one-off is none.
-  const shown = forToday ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation;
+  // Today's until the person picks another; a new one-off, or a thing's before its first message, is none.
+  const thing = useThingChat(state.open ? aboutOf(state.conversation) : undefined);
+  useEffect(() => {
+    if (thing?.conversation || thing?.none) from.found(thing.address, thing.conversation?.id);
+  }, [from, thing?.address, thing?.conversation?.id, thing?.none]);
+  const shown = forToday ? (today ?? null) : idOf(state.conversation);
   const summary = useSummary(shown, conversations);
   const held = useConversation(shown, summary);
   const conversation = held?.conversation;
@@ -198,8 +207,9 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
   usePageActs(conversation, pageNow);
   // A conversation read in the dock is seen, as one read on Sprout's page is.
   useVisitTracking(state.open ? conversations.find((c) => c.id === shown) : undefined);
-  // Today's conversation is unknown until the list is read.
-  useHandOver(from, state.conversation, forToday && loading ? undefined : (shown ?? ''), state.open);
+  // Today's conversation is unknown until the list is read, and a thing's until the hub answers.
+  const unsure = (forToday && loading) || thing?.loading || thing?.conversation !== undefined || thing?.none;
+  useHandOver(from, state.conversation, unsure ? undefined : (shown ?? (thing ? state.conversation! : '')), state.open);
   useEffect(() => (state.open ? watchSelection() : undefined), [state.open]);
   useEffect(() => leavePage, [page?.href]);
 
@@ -217,11 +227,11 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
     <DockFrame at={at} face={face} resizable={!inPane} onKeyDown={(e) => {
       if (!inPane && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
     }}>
-      <DockHeader shown={shown} forToday={forToday} chief={chief} title={conversation?.title || summary?.title} face={face} onClose={() => from.close()} onFull={(id) => goFull(id, today, from)} from={from} inPane={inPane} />
+      <DockHeader shown={shown} forToday={forToday} chief={chief} title={conversation?.title || summary?.title || thing?.title} face={face} onClose={() => from.close()} onFull={(id) => goFull(id, today, from)} from={from} inPane={inPane} />
       {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider active={shown}>
-          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} starters={starters} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday && !(handIn.agreed && loading) : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
+          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} starters={starters} today={forToday} about={thing} handIn={handIn && (handIn.to === 'today' ? forToday && !(handIn.agreed && loading) : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
     </DockFrame>
@@ -247,7 +257,7 @@ export function SproutButton({ form, at, from = dock }: { readonly form: 'rail' 
   const chief = useMemo(() => todayOf(conversations, dayOf()), [conversations]);
   const today = chief?.id;
   const news = useChiefNews(chief);
-  const held = useConversation(state.open || at ? null : state.conversation === null ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation);
+  const held = useConversation(state.open || at ? null : state.conversation === null ? (today ?? null) : idOf(state.conversation));
   const full = useFullConversation();
   /** Whether Sprout was full screen when the first click landed. */
   const wasFull = useRef(at);

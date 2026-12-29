@@ -6,8 +6,9 @@
  * rest at once (comments/). A selection in the page's body (an item's
  * body, its notes and comments, a record's sections, a document page)
  * shows a bar beside it; Ask Sprout opens a note under the quoted words,
- * and adding it puts the quote, with its note, in the dock's open
- * conversation as a chip. The quote is a passage anchor: the page, its
+ * and adding it puts the quote, with its note, as a chip in the person's one
+ * conversation on the page's thing (VAN-5021 point 7), or in the dock's open
+ * one where the page is no single thing. The quote is a passage anchor: the page, its
  * thing's address, the words, and a few words around them, so a chip on a
  * sent message finds the passage again after an edit, and says so when the
  * words are gone.
@@ -37,6 +38,9 @@ export const CITE_SOURCE = '[data-sprout-cite]';
 function addressOf(source: HTMLElement, page: PageAt): string | undefined {
   return source.dataset['sproutCite'] || page.decl.things.find((t) => t.address)?.address;
 }
+
+/** The thing a page is about, which Sprout is asked on: the page's own, or the card open on it; none for a page of many things. */
+const thingOf = (page: PageAt | undefined): string | undefined => (page?.decl.things[0]?.address ?? page?.decl.things.find((t) => t.kind === 'open card')?.address);
 
 /** The page without its hash, as a quote names it. */
 const bare = (href: string): string => href.split('#', 1)[0] ?? href;
@@ -130,7 +134,7 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
     setNoting(false);
   };
   const add = (note: string): boolean => {
-    from.handOver(serializeQuote(withQuoteComment(held.quote, note)));
+    from.ask(thingOf(page), serializeQuote(withQuoteComment(held.quote, note)));
     done();
     return true;
   };

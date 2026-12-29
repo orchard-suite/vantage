@@ -139,12 +139,13 @@ export interface About {
 }
 
 /**
- * What a conversation may be opened from: an item by key, or a job's run by
- * id. `step` opens it on the work of the step the item stands in (VAN-5043):
- * what the step asks, its guide, and the move that ends it.
+ * What a conversation is opened from: an item, or a job's run by its id, or
+ * any thing by its address, which opens the one conversation its person has
+ * on it (VAN-5021 point 7); the `step` an item stands in, whose button the
+ * person pressed (VAN-5043); an item the person started, whose work it does
+ * from go; or a plan the person had read again.
  */
-/** What a conversation is opened from: an item; a step of one, whose button the person pressed; an item the person started, whose work it does from go; a plan the person had read again; or a job's run. */
-export type AboutRef = { readonly item: string; readonly step?: true | undefined; readonly start?: true | undefined; readonly refresh?: true | undefined } | { readonly run: string };
+export type AboutRef = { readonly item: string; readonly step?: true | undefined; readonly start?: true | undefined; readonly refresh?: true | undefined } | { readonly run: string } | { readonly thing: string };
 
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =

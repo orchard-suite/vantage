@@ -42,7 +42,7 @@ function select(el: Element, words: string): void {
 }
 
 describe('Ask Sprout on a passage of the page', () => {
-  test("a selection offers Ask Sprout; its note goes with the quote into the dock's open conversation", async () => {
+  test("a selection offers Ask Sprout; its note goes with the quote to the chat on the page's thing, never the open one", async () => {
     const main = drawBody();
     const dock = new DockStore({ getItem: () => null, setItem: () => undefined } as unknown as Storage);
     const v = render(
@@ -56,7 +56,7 @@ describe('Ask Sprout on a passage of the page', () => {
     const note = v.getByRole('textbox', { name: 'Comment on selected text' });
     fireEvent.change(note, { target: { value: 'Is this still true in winter?' } });
     await act(async () => void fireEvent.keyDown(note, { key: 'Enter' }));
-    expect(dock.get().open).toBe(true);
+    expect(dock.get()).toMatchObject({ open: true, conversation: 'about:HAR-12' });
     const [handed] = dock.takeHanded();
     const quote = parseQuoteHref(/\((sprout-quote:[^)]+)\)/.exec(handed ?? '')![1]!) as PageQuote;
     expect(quote).toMatchObject({ page: '/w/harbor/work/HAR-12', title: 'Fix the dock lights', address: 'HAR-12', text: 'berth four', comment: 'Is this still true in winter?' });

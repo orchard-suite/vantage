@@ -77,6 +77,40 @@ describe('a conversation opened from a card', () => {
     expect(card.talking?.map((x) => [x.id, x.works])).toEqual([[c.id, 'start']]);
   });
 
+  test('Ask Sprout on a thing always opens the one chat its person has on it, and makes another only once that one is deleted', async () => {
+    const { t, call } = await hub();
+    expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
+    const at = async (address: string): Promise<{ title?: string; conversation?: ConversationSummary }> => (await call(`/api/sprout/about?address=${encodeURIComponent(address)}`)).body;
+    const asks = async (address: string): Promise<[number, string]> => {
+      const r = await call(SPROUT_API, 'POST', { about: { thing: address } });
+      return [r.status, (r.body as unknown as ConversationSummary).id];
+    };
+    // Before the first message there is a name and nothing saved.
+    expect(await at('ANA-1')).toEqual({ title: 'ANA-1: Queue the orders' });
+    // Two windows at once make one, and a part of the item is the item.
+    const both = await Promise.all([asks('ANA-1'), asks('ANA-1#notes')]);
+    const id = both[0]![1];
+    expect(both.map(([, x]) => x)).toEqual([id, id]);
+    expect((await untoldAbout(t.ctx.db, id))!.text).toContain('Opening it moved nothing and woke nothing.');
+    // Put away, it is still the one.
+    expect((await call(`${SPROUT_API}/${id}`, 'PATCH', { settled: true })).status).toBe(200);
+    expect((await at('ANA-1')).conversation?.id).toBe(id);
+    expect(await asks('ANA-1')).toEqual([200, id]);
+    // While a chat shapes the item, asking goes there; the button that opened it never takes the asking one.
+    const step = ((await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } })).body as unknown as ConversationSummary).id;
+    expect(step).not.toBe(id);
+    expect((await at('ANA-1')).conversation?.id).toBe(step);
+    expect((await call(`${SPROUT_API}/${step}`, 'DELETE')).status).toBe(200);
+    expect((await at('ANA-1')).conversation?.id).toBe(id);
+    expect((await call(`${SPROUT_API}/${id}`, 'DELETE')).status).toBe(200);
+    expect((await asks('ANA-1'))[0]).toBe(201);
+    // A document is one thing, whichever page of it is asked about; a page that is no thing keeps none.
+    const slug = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!.slug;
+    const doc = ((await call(`/api/v1/workspaces/${slug}/documents`)).body['documents'] as { slug: string }[])[0]!.slug;
+    expect((await asks(`${slug}/${doc}`))[1]).toBe((await asks(`${slug}/${doc}#views.main`))[1]);
+    expect(await at(`${slug}/dashboards/none`)).toEqual({});
+  });
+
   test('an item the person cannot see opens nothing', async () => {
     const { call } = await hub();
     expect((await call(SPROUT_API, 'POST', { about: { item: 'SW-9' } })).status).toBe(404);

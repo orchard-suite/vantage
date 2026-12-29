@@ -12,6 +12,7 @@ import { badRequest, conflict, HttpError } from '../http.ts';
 import type { Db } from '../db/db.ts';
 import type { Usable } from '../templates/usable.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
+import { askedThing, chatOn, openingAsked } from './thing-chat.ts';
 import { changePlace } from './list.ts';
 import { onItem, stepChat } from './on-item.ts';
 import { PLAN_REFRESHED } from './plan-refresh.ts';
@@ -64,8 +65,8 @@ export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: s
 /** A conversation just started, and where it came from, for the count of conversations opened. */
 export interface Started {
   readonly row: ConversationRow;
-  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start' | 'refresh';
-  /** A step's button pressed again: the person's conversation already on the item, and nothing made. */
+  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'thing' | 'start' | 'refresh';
+  /** Asked for again: the person's conversation already on the step or the thing, and nothing made. */
   readonly again?: true;
 }
 
@@ -154,9 +155,6 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
  * at a time (VAN-5085).
  */
 export async function startConversation(ctx: AppContext, p: Principal, o: Owner, open: Opening): Promise<Started> {
-  // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
-  const opening = open.about ? await openingOf(ctx, p, open.about) : undefined;
-  const about = opening?.about;
   // A step's button does the step's work, so the agent speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
   const step = open.about !== undefined && 'item' in open.about && open.about.step === true;
   // A run on an item acts from go (ORC-0077 point 11): its first message is its item, and the hub sends it.
@@ -164,6 +162,16 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   // A plan its person had read again: the agent reads from go, and answers with one proposal (VAN-3211).
   const refresh = open.about !== undefined && 'item' in open.about && open.about.refresh === true;
   const works = step ? ('step' as const) : run ? ('start' as const) : refresh ? ('refresh' as const) : undefined;
+  // Ask Sprout on a thing opens the one conversation its person has on it, and makes it the first time.
+  const asked = open.about && !works ? await askedThing(ctx, p, open.about) : undefined;
+  if (open.about && !works && !asked) throw badRequest('that address names no single thing to ask about');
+  if (asked) {
+    const held = await chatOn(ctx.db, o, asked);
+    if (held) return { row: held, from: 'thing', again: true };
+  }
+  // What the card shows is read first, so a thing the reader may not see is refused before anything is made.
+  const opening = asked ? await openingAsked(ctx, p, asked) : open.about && !('thing' in open.about) ? await openingOf(ctx, p, open.about) : undefined;
+  const about = opening?.about;
   const itemId = opening?.itemId;
   if (step && itemId) {
     // The person's conversation on the item, on this step or working it, is the one the button opens: never a second.
@@ -180,7 +188,16 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined);
+  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined, asked?.key).catch((err: unknown) => {
+    if (asked && (err as { code?: string }).code === '23505') return undefined;
+    throw err;
+  });
+  if (!row) {
+    // Two windows asked at once: the second opens the one the first made.
+    const first = asked && (await chatOn(ctx.db, o, asked));
+    if (!first) throw conflict('the conversation on it was just deleted; send again');
+    return { row: first, from: 'thing', again: true };
+  }
   if (picked.length) await append(ctx.db, row.id, picked);
   // It carries the item's key and title as its name on its host, and the item's facts in its first words.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
@@ -189,8 +206,8 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     // Its host hears it now, never on the next thing it says.
     await advance(ctx, row.id);
   }
-  const from = run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
-  ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(works ? { started: true } : {}) });
+  const from = run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : step ? 'step' : 'item' in open.about ? 'item' : 'run' in open.about ? 'run' : 'thing';
+  ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: asked?.key ?? itemId } : {}), ...(row.template ? { template: row.template } : {}), ...(works ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
   return { row: about || picked.length ? await ownConversation(ctx.db, o, row.id) : row, from };
 }

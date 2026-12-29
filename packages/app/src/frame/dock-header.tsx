@@ -235,7 +235,7 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
         </button>
         {inPane ? null : (
           <>
-            <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => onFull(forToday ? null : (shown ?? NEW_CHAT))}>
+            <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => onFull(forToday ? null : (shown ?? from.get().conversation))}>
               <Icon name="expand" size={15} />
             </button>
             <button type="button" className="ib" aria-label="Close Sprout" title="Close  Esc" onClick={onClose}>

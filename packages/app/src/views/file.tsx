@@ -168,7 +168,7 @@ export function FileView({ view: m }: { readonly view: ViewOf<'file'> }) {
         ]}
         actions={
           <>
-            <button type="button" className="btn" onClick={() => dock.handOver(mentionSource(f?.address ?? m.address))} title="Puts this file in Sprout's open conversation, for you to ask about.">
+            <button type="button" className="btn" onClick={() => dock.ask(m.address, mentionSource(f?.address ?? m.address))} title="Opens your chat with Sprout about this file.">
               Ask Sprout
             </button>
             {f?.open ? (

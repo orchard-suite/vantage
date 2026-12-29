@@ -42,7 +42,7 @@ export async function seedStepChats(t: TestApp, call: Call, owner: Owner, space:
   for (const [n, s] of CHATS.entries()) {
     const { key } = (await call('PUT', '/items', { kind: 'BCB', title: s.title, owner: 'me', ...(s.body ? { body: s.body } : {}), ...(s.size ? { labels: { size: s.size } } : {}) })) as { key: string };
     const [item] = await ctx.db.query<{ id: string }>('select id from item_rows where key = $1', [key]);
-    const c = await createConversation(ctx.db, owner, '', SHARED_HOST, undefined, undefined, { id: item!.id, ...(s.works ? { works: s.works } : {}) });
+    const c = await createConversation(ctx.db, owner, '', SHARED_HOST, undefined, undefined, { id: item!.id, ...(s.works ? { works: s.works } : {}) }, s.works ? undefined : `item:${item!.id}`);
     const turn = `trn_step_${n}`;
     const ended: EventBody[] = s.state === 'working' ? [] : [{ kind: 'turn.ended', turn, outcome: 'done', model: 'claude-sonnet', tokens: { input: 900, output: 60, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, ms: 1800 }, { kind: 'state', state: s.state }];
     await append(ctx.db, c.id, [

@@ -12,6 +12,7 @@ import { SPROUT_API } from '../../../../hub/src/sprout/contract.ts';
 import { startConversation, startToday } from '../../chat/state/api.ts';
 import { get, send, sendForm } from '../../lib/api.ts';
 import { dock, NEW_CHAT } from '../dock-store.ts';
+import { aboutOf } from '../thing-chat.ts';
 
 export const layerKey = (page: string): readonly ['comments', string] => ['comments', page];
 export const PAGES_KEY = ['comments', '#pages'] as const;
@@ -129,11 +130,11 @@ export function useComments(): Comments {
     },
     send: async (page, note) => {
       const at = dock.get().conversation;
-      const id = at === null ? (await startToday()).id : at === NEW_CHAT ? (await startConversation()).id : at;
+      const id = at === null ? (await startToday()).id : at === NEW_CHAT || aboutOf(at) !== undefined ? (await startConversation({}, undefined, aboutOf(at))).id : at;
       await send('POST', `${SPROUT_API}/${encodeURIComponent(id)}/send`, { type: 'comments', page, ...(note.trim() ? { note: note.trim() } : {}), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       touched.delete(page);
       // The dock opens on the conversation the comments went to.
-      dock.open(at === NEW_CHAT ? id : at);
+      dock.open(at === null ? null : id);
       await Promise.all([client.invalidateQueries({ queryKey: layerKey(page) }), client.invalidateQueries({ queryKey: PAGES_KEY })]);
       return id;
     },

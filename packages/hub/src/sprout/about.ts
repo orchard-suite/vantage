@@ -63,7 +63,7 @@ const STARTED = `The person pressed Start on this item: this conversation is its
 const builtIn = (repository: string): string => `Its repository is ${repository}. The hub names it to the place this run starts in, and a place that can starts the run in a worktree of it, made for this run alone. When you start inside such a worktree, build in it and land from it, and make no other.`;
 
 /** What opening a conversation from a card did: nothing beyond the conversation itself. */
-const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
+export const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
 
 /** Where a question of the step's is kept, as a fact (VAN-3147): the opening text carries facts, and how the step is done is the guide's (VAN-5042 point 14). */
 const ASKS_ON_THE_ITEM = "A question asked on the item (vantage_item with ask) leads its page until the person answers it. One asked only in this conversation is not on the page, and is lost to it when the conversation is closed. The answer comes back here, as this conversation's next message, however long that takes; so does the ruling on a decision record proposed here.";
@@ -166,13 +166,13 @@ export interface Opening {
 }
 
 /** What a conversation opened from this thing starts with, with its item. */
-export async function openingOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<Opening> {
+export async function openingOf(ctx: AppContext, p: Principal, ref: Exclude<AboutRef, { readonly thing: string }>): Promise<Opening> {
   if ('item' in ref && ref.refresh) return aboutPlan(ctx, p, ref.item);
   return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true, ref.start === true) : { about: await aboutRun(ctx, p, ref.run) };
 }
 
 /** What a conversation opened from this thing starts with. */
-export async function aboutOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<About> {
+export async function aboutOf(ctx: AppContext, p: Principal, ref: Parameters<typeof openingOf>[2]): Promise<About> {
   return (await openingOf(ctx, p, ref)).about;
 }
 

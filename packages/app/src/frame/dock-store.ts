@@ -3,17 +3,19 @@
  * conversation it shows. The frame keeps one, so the dock stays as it was
  * while the person moves between pages, and the tab remembers it across a
  * reload. A conversation of none is the person's conversation for today
- * (VAN-5042 point 5); `NEW_CHAT` is a new one-off.
+ * (VAN-5042 point 5); `NEW_CHAT` is a new one-off; and one on a thing not yet
+ * asked about is named by the thing (thing-chat.ts).
  */
 import { useSyncExternalStore } from 'react';
 import type { HandIn } from '../chat/hand-in/hand-in.ts';
+import { aboutOf, chatAbout } from './thing-chat.ts';
 
 /** The dock's new one-off conversation, apart from today's. */
 export const NEW_CHAT = 'new';
 
 export interface DockState {
   readonly open: boolean;
-  /** The conversation the dock shows: null is today's, `NEW_CHAT` a new one-off. */
+  /** The conversation the dock shows: null is today's, `NEW_CHAT` a new one-off, `chatAbout` the one on a thing. */
   readonly conversation: string | null;
   /** The page the dock went full screen from, where it comes back to. */
   readonly back?: string;
@@ -43,6 +45,8 @@ export class DockStore {
   /** What a door outside the hub handed in, waiting for the person's yes or no (VAN-5076). */
   private offered: HandIn | null = null;
   private offers = 0;
+  /** The conversation shown before a thing's was asked for: where the words go when the thing keeps none. */
+  private before: string | null = null;
   constructor(private readonly storage: Storage | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage) {
     this.state = read(storage);
   }
@@ -77,7 +81,7 @@ export class DockStore {
     this.set({ open: false, conversation, back });
   }
   /**
-   * Hands words to Sprout from the page (VAN-5042 point 7): a mention, a
+   * Hands words to the conversation the dock shows: a mention, a
    * sentence, a notice. They go into the draft of the conversation the dock
    * shows, or of the one `to` names, and the dock opens on it; nothing
    * makes a conversation of its own.
@@ -87,6 +91,20 @@ export class DockStore {
     this.handed = [...this.handed, words.trim()];
     if (this.state.open && to === this.state.conversation) for (const fn of this.heard) fn();
     else this.open(to);
+  }
+  /**
+   * Asks Sprout about a thing on the page (VAN-5021 point 7): the words go
+   * into the draft of the person's one conversation on that thing, whatever
+   * the dock showed. What names no thing goes to the conversation shown.
+   */
+  ask(address: string | undefined, words: string): void {
+    if (address === undefined) return this.handOver(words);
+    if (aboutOf(this.state.conversation) === undefined) this.before = this.state.conversation;
+    this.handOver(words, chatAbout(address));
+  }
+  /** The hub said which conversation is on the thing asked about, or that it keeps none: the dock shows that one, or the one before. */
+  found(address: string, conversation: string | undefined): void {
+    if (aboutOf(this.state.conversation) === address) this.show(conversation ?? this.before);
   }
   /** Hands words to the person's chief of staff, whichever conversation the dock shows: an ask about their day, or about many things at once (VAN-5021 point 7). */
   toChief(words: string): void {
