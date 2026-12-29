@@ -15,6 +15,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { dropGate } from './start-asks.ts';
 import { append, HUB, stateById, type Actor } from './store.ts';
 import { runOf } from '../sprout/on-item.ts';
+import { renewRunBudget } from '../sprout/run-budget.ts';
 import { defaultSeat, templateOf } from '../sprout/start-places.ts';
 import type { EventData, ItemState } from './state.ts';
 import { MACHINE, type GoGiven, type GoKept } from './go.ts';
@@ -57,6 +58,8 @@ export async function giveGo(tx: Db, orgId: string, itemId: string, given: GoGiv
     const s = await stateById(tx, itemId);
     throw new HttpError(403, noStart(s?.key ?? 'it', s ? (await whoStarts(tx, [s.workspaceId])).get(s.workspaceId) : undefined));
   }
+  // A new start gives its runs their budget anew.
+  await renewRunBudget(tx, itemId);
   const seat = given.seat ?? (given.walkIn || given.handed ? undefined : await seatFor(tx, orgId, given.by, itemId));
   return write(tx, orgId, itemId, { type: 'go', ...given, ...(seat ? { seat } : {}) }, actor, (s) => `${s.key}: started${given.words ? `: ${given.words}` : ''}`);
 }

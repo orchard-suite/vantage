@@ -25,6 +25,7 @@ import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { pickModel } from './model-pick.ts';
+import { runRoom } from './run-budget.ts';
 import { servedBy } from '../proving/org.ts';
 import { mayUse } from '../templates/access.ts';
 import { agentTemplates, served, type Served } from '../templates/store.ts';
@@ -58,7 +59,7 @@ export interface SharedBack {
   readonly person_name?: string;
   /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
   readonly open: boolean;
-  /** What its person may still spend on the model, in US dollars; Graft holds the sandbox's agent to it at the gate. */
+  /** What its person may still spend on the model, in US dollars, and no more than what is left of the budget they gave the run; Graft holds the sandbox's agent to it at the gate. */
   readonly budget_usd: number;
   /** The fired job's run it is, with the install it runs for (ORC-0077 point 1); then budget_usd is what the install may still spend. */
   readonly job?: SharedJob;
@@ -95,7 +96,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; in_space: string | null }>(ctx.db, `select org_id, user_id, host, job_run, model, effort, template, persona, day, (select w.slug from workspaces w where w.id = in_space) as in_space from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, r.org_id, r.user_id));
+  const budget = job ? job.budget_usd : Math.min(left(await allowance(ctx.db, ctx.config, r.org_id, r.user_id)), (await runRoom(ctx.db, id))?.left ?? Infinity);
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}) }) : undefined;

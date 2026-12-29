@@ -11,7 +11,7 @@ import { inOneOrder } from './next.ts';
 import type { Limit } from './fuse.ts';
 import { closed, named, onProof, started, type Goal, type OpenQuestion } from './go-goals.ts';
 import { MACHINE, NUDGE_MINUTES, seatOf, TRIES, type GoMove } from './go.ts';
-import { couldNotStart, stoppedTimes, YOURS, type NewsLine } from './wake-words.ts';
+import { couldNotStart, spentAll, stoppedTimes, YOURS, type NewsLine } from './wake-words.ts';
 
 /** An item event as the check reads it. */
 export interface PassEvent {
@@ -221,13 +221,20 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const give = (g: Goal, n: number): void => {
     ask.push(g);
     heard = true;
+    if (g.spent !== undefined) {
+      show({ what: 'stopped', key: g.key, title: g.title, says: spentAll(g.spent) });
+      say('waits', `${named(g)} spent the $${g.spent} you gave it, and is not done. It waits on you: say to try it again with the same once more, or let it go.`, g);
+      return;
+    }
     show({ what: 'stopped', key: g.key, title: g.title, says: stoppedTimes(n) });
     say('waits', `${named(g)} stopped ${n} times with nothing gained. It waits on you: look at it, then say to try again or let it go.`, g);
   };
   for (const g of stopped.values()) {
     if (drop.has(g.id)) continue;
     // Each start the hub made since the work last gained something is a try; with no machine to start on, the conversation makes them, and the stops are counted.
-    const n = whereOf(g) === undefined ? (tries.get(g.id) ?? 0) + 1 : Math.max(1, g.starts);
+    const made = whereOf(g) === undefined ? (tries.get(g.id) ?? 0) + 1 : Math.max(1, g.starts);
+    // One that spent its budget goes to its person at once: only they give it more.
+    const n = g.spent === undefined ? made : Math.max(TRIES, made);
     tries.set(g.id, n);
     if (n >= TRIES) give(g, n);
     else again(g, `The run on ${named(g)} stopped`);
@@ -237,12 +244,13 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const working = open.filter((g) => !g.paused && !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
   // Items take their turns in their program's lineup, so a move on the roadmap steers the work (VAN-5055).
   const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !g.broke && !onProof(g) && !retry.has(g.id) && !stopped.has(g.id)), (g) => g.place);
-  // One the hub started `TRIES` times with nothing gained, however each start ended, goes to its person.
-  const spent = new Set(ready.filter((g) => whereOf(g) !== undefined && g.starts >= TRIES).map((g) => g.id));
+  // One the hub started `TRIES` times with nothing gained, however each start ended, goes to its person; so does one that spent its budget.
+  const spent = new Set(ready.filter((g) => g.spent !== undefined || (whereOf(g) !== undefined && g.starts >= TRIES)).map((g) => g.id));
   for (const g of ready) {
     if (!spent.has(g.id)) continue;
-    tries.set(g.id, g.starts);
-    give(g, g.starts);
+    const n = Math.max(TRIES, g.starts);
+    tries.set(g.id, n);
+    give(g, n);
   }
   // Every free item starts (VAN-3211 point 10). Only the two fuses hold a start: an item that stopped holds itself and no other.
   const start = ready.filter((g) => !g.fused && !spent.has(g.id));

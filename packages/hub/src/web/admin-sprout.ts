@@ -135,6 +135,8 @@ export interface AdminSproutModel {
     readonly byWorkspace: readonly SproutUseRow[];
     readonly byModel: readonly SproutUseRow[];
     readonly bySkill: readonly { readonly name: string; readonly uses: string; readonly pct: number }[];
+    /** What people asked for that nothing here makes, by the kind of thing. */
+    readonly missing: readonly { readonly makes: string; readonly times: string; readonly pct: number }[];
     readonly none: string;
   };
   readonly health: readonly SproutFact[];
@@ -314,6 +316,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
       byWorkspace: rows(d.byWorkspace, total),
       byModel: rows(d.byModel, total),
       bySkill: d.bySkill.map((s) => ({ name: s.name, uses: plural(s.uses, 'use'), pct: pct(s.uses, skillMax) })),
+      missing: d.missing.map((g) => ({ makes: g.makes, times: plural(g.times, 'time'), pct: pct(g.times, Math.max(1, ...d.missing.map((x) => x.times))) })),
       none: `Sprout did no work in ${monthName(d.month)}.`,
     },
     health: health(d),

@@ -21,6 +21,7 @@ import { ATTACHMENT_MAX_BYTES, attachmentKind } from './contract.ts';
 import { sharedFilePath } from './hosted-words.ts';
 import { SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
+import { workDoor } from './offer-tools.ts';
 import { sproutServer } from './tool-asks.ts';
 import { servedBy } from '../proving/org.ts';
 
@@ -57,7 +58,7 @@ export async function sharedMcp(ctx: AppContext, p: Principal, id: string, req: 
   const r = await onShared(ctx, p, id, true);
   const person = await sproutPrincipal(ctx.db, r.user_id, id);
   if (!person) throw notFound(`the person of conversation ${id}`);
-  const server = sproutServer(overrides(person));
+  const server = sproutServer(overrides(person), await workDoor(ctx, person, id));
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
   try {

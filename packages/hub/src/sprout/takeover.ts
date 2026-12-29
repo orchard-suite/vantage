@@ -55,6 +55,7 @@ const brief = (input: unknown): string => {
 const ENDED: Readonly<Record<TurnLimit, string>> = {
   steps: 'reached the most steps one turn may take',
   cost: 'reached the most one turn may cost',
+  budget: 'spent all its person gave the work',
   allowance: "reached its person's spending limit for the model",
 };
 

@@ -7,16 +7,19 @@
  *   builders at work under it across all its programs; on the root scope,
  *   the estate's. A walk-in counts, and is never held by it.
  * - Spend: the house's cap, or the limit of the person who started it, for all their
- *   agents (VAN-3054), read live from each run's own spend reports.
+ *   agents (VAN-3054), read live from each run's own spend reports. A start
+ *   on the shared host is held too while its person's model allowance is
+ *   used up: a turn there would only be refused.
  *
  * Past either, the check starts nothing and the item's go is held, with
  * the line this answers; it starts by itself once the fuse lets go.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { allowance, refusal } from '../revise/limits.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
-import { AT_WORK, GO_OPEN } from './go.ts';
+import { AT_WORK, GO_OPEN, MACHINE, seatOf, type GoGiven } from './go.ts';
 
 /** An item a builder works now, as the builder limit counts it. */
 export interface AtWork {
@@ -74,7 +77,7 @@ export interface Hold {
 /** What may start, item by item, in the order asked. */
 export interface Fuses {
   /** What keeps this item from starting now; undefined when it may. Each item that may start takes its room. */
-  readonly hold: (item: { readonly id: string; readonly scope: string | null }) => Hold | undefined;
+  readonly hold: (item: { readonly id: string; readonly scope: string | null; readonly go?: Pick<GoGiven, 'seat'> }) => Hold | undefined;
 }
 
 const named = (x: Pick<AtWork, 'key' | 'title'>): string => `${x.key} (${x.title})`;
@@ -98,12 +101,17 @@ export async function fusesFor(ctx: AppContext, orgId: string, person: string | 
     const line = spendLine(hit.whose, hit.standing);
     return { hold: () => ({ limit: 'spend', line }) };
   }
+  const spent = person ? refusal(await allowance(ctx.db, ctx.config, orgId, person)) : undefined;
+  // A machine of the person's own spends their own sign-in, so only a start on a template is held.
+  const past = (go: Pick<GoGiven, 'seat'> | undefined): Hold | undefined => (spent && go && seatOf(go) !== MACHINE ? { limit: 'spend', line: `Paused: ${spent.message}. It starts when that lifts` } : undefined);
   const steering = await steeringOf(ctx.db, orgId);
-  if (![...steering.values()].some((s) => s.rules.builders !== undefined)) return { hold: () => undefined };
+  if (![...steering.values()].some((s) => s.rules.builders !== undefined)) return { hold: (item) => past(item.go) };
   const [tree, atWork] = await Promise.all([treeOf(ctx.db, orgId), buildersAtWork(ctx.db, orgId)]);
   const taken = new Map<string, number>();
   return {
     hold: (item) => {
+      const over = past(item.go);
+      if (over) return over;
       const depts = item.scope === null ? [...steering.keys()].filter((d) => tree.parents.get(d) === null) : seatsOf(item.scope, tree, steering).map((s) => s.dept);
       const seats = depts.filter((d) => steering.get(d)?.rules.builders !== undefined).map((dept) => ({ dept }));
       for (const s of seats) {
