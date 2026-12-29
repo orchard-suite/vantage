@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.56.0](https://github.com/orchard-suite/vantage/compare/v11.55.0...v11.56.0) (2026-12-29)
+
+### Features
+
+* **vantage:** run a prompt from any page ([591732a](https://github.com/orchard-suite/vantage/commit/591732a460331f7fe92d45d64ce174b7e5871070))
+
+### Bug Fixes
+
+* **vantage:** show a refused prompt as a field error ([a84ad79](https://github.com/orchard-suite/vantage/commit/a84ad79c17c66e4a64b309daa0919b4cf27ac6fc))
+
 ## [11.55.0](https://github.com/orchard-suite/vantage/compare/v11.54.1...v11.55.0) (2026-12-29)
 
 ### Features
