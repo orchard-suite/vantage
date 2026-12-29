@@ -19,6 +19,7 @@ import { HIDDEN, pathFor } from '../tracking/path.ts';
 import { bodyOf, cardOf, notes, type Card } from '../tracking/read.ts';
 import { itemPlan } from '../tracking/schedule.ts';
 import { startingOf } from '../tracking/starting.ts';
+import { restOf } from '../tracking/worked.ts';
 import { recordUrl, requireDecision } from '../decisions/read.ts';
 import { splitOf, type SplitAt, type SplitRow } from '../web/item-epic.ts';
 import { nameOf } from '../web/people.ts';
@@ -28,7 +29,7 @@ import { aboutOf, linkedFacts } from './explain-write.ts';
 import type { Named } from './summary-words.ts';
 
 /** Moves every print when what the facts say, or how Sprout is asked, changes. */
-const SHAPE = 1;
+const SHAPE = 2;
 /** The most parts read, and how many of each group are named. */
 const PARTS = 200;
 const NAMED = 12;
@@ -92,6 +93,12 @@ async function partFacts(ctx: AppContext, p: Principal, f: Found, card: Card, na
   ];
 }
 
+/** What its own open questions wait for: an answer, or a step someone does. The path counts both as a question. */
+function askedLines(f: Found): string[] {
+  const qs = f.item.questions;
+  return [...(qs.some((q) => !q.step) ? ['It waits for an answer to its open question.'] : []), ...(qs.some((q) => q.step) ? ['It waits for a person to do its open step.'] : [])];
+}
+
 /** What it cannot finish before: people's answers and approvals, days, other work, and, where some of it has yet to start, the house's spend limit. Each is said as nobody in particular. */
 async function wayFacts(ctx: AppContext, p: Principal, f: Found, names: Names, starts: boolean): Promise<string[]> {
   const { path, items } = await pathFor(ctx, p, f);
@@ -116,7 +123,7 @@ async function wayFacts(ctx: AppContext, p: Principal, f: Found, names: Names, s
     if (s.kind === 'handout' || (s.kind === 'held' && s.id === own)) continue;
     if (s.kind === 'record') {
       lines.push(await decisionLine(s.name));
-    } else if (s.kind === 'question') lines.push(s.id === own ? 'It waits for an answer to its own question.' : `${name(s.id)} waits for a person's answer.`);
+    } else if (s.kind === 'question') lines.push(...(s.id === own ? askedLines(f) : [`${name(s.id)} waits for a person.`]));
     else if (s.kind === 'gate') lines.push(s.id === own ? "It waits for a person's approval." : `${name(s.id)} waits for a person's approval.`);
     else if (s.kind === 'held') lines.push(`${s.by} works on ${name(s.id)} by hand.`);
     else lines.push(`${s.id === own ? 'It' : name(s.id)} starts on ${s.day}.`);
@@ -202,7 +209,7 @@ export async function summaryFacts(ctx: AppContext, p: Principal, f: Found): Pro
   const text = [
     `The work: ${card.title}`,
     `Its kind: ${card.kindName}${card.related.partsTotal && !card.related.chain.length && !card.goal ? ', an epic made of parts' : ''}.`,
-    `Where it stands: ${card.stateText}, since ${dayOf(s.stateSince)}.`,
+    `Where it stands: ${restOf(f.kind.definition) === s.state ? 'Started, then paused' : card.stateText}, since ${dayOf(s.stateSince)}.`,
     ...goalFacts(card),
     ...(await handFacts(ctx, f, card)),
     ...(card.failed ? [`Its delivery failed at ${card.failed.stage} and sent it back: ${card.failed.what}`] : []),

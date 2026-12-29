@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { erase } from '../tracking/admin.ts';
+import { fileStep } from '../tracking/step-ask.ts';
 import { link, put } from '../tracking/write.ts';
 import { summaryPass } from './summary.ts';
 import type { Written } from './summary-words.ts';
@@ -84,4 +85,13 @@ test('what the reader does names their own steps once, and never a step that is 
   const todo = (steps: ReturnType<typeof step>[]) => todoOf({ agents: undefined, author: true, blockers: { steps } } as unknown as Parameters<typeof todoOf>[0], card as unknown as Parameters<typeof todoOf>[1]);
   expect(todo([step('1', 'Sign in at the store', true), step('2', 'Call the bank', false)])).toBe('One step is yours: <a href="/1">Sign in at the store</a>.');
   expect(todo([step('2', 'Call the bank', false)])).toBe('Nothing right now.');
+});
+
+test('an item that waits for a step someone does is never said to wait for an answer', async () => {
+  const { t, ada, prompts, summary, write } = await open();
+  await fileStep(t.ctx, ada, 'SHP-1', { steps: [{ title: 'Plug in the till', body: 'Use the socket by the door.', needs: 'body', because: 'Only a person in the shop can do it.', blocks: 1, unseen: 'No agent can see a socket.', verify: 'See the till answer.' }] }, 's1');
+  await summary('ada');
+  await write();
+  expect(prompts[0]).toContain('It waits for a person to do its open step.');
+  expect(prompts[0]).not.toMatch(/waits for an answer|A question is open/);
 });
