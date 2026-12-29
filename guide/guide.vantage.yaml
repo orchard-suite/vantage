@@ -15,7 +15,7 @@ guide:
     - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, requests]}
     - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, standards]}
     - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
-    - {name: 'Your account', art: account, line: 'How you sign in, and how Vantage looks for you.', pages: [profile, tokens]}
+    - {name: 'Your account', art: account, line: 'How you sign in, and how Vantage looks for you.', pages: [profile, badges, tokens]}
     - {name: 'For admins', art: admin, line: 'Look after the hub that everyone uses.', pages: [people, organization, hub-settings, sprout-admin, health, connectors, feeds, search-index]}
   reference:
     - {name: API, line: 'Every call a script can make, and what it answers.', href: /api}
@@ -436,6 +436,13 @@ views:
     file: pages/profile.md
     features: [sign-in, profile]
     was: [sign-in]
+  - id: badges
+    kind: doc
+    title: 'Your profile and badges'
+    line: 'Your profile shows others what you work on. Badges mark what you have learned and done. This page explains both, and how to choose what others see.'
+    file: pages/badges.md
+    features: [badges]
+    was: [achievements]
   - id: tokens
     kind: doc
     title: 'Access tokens'

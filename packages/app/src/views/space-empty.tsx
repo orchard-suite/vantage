@@ -10,6 +10,7 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { PersonLine } from '../kit/marks.tsx';
+import { ViewTabs } from '../kit/view-tabs.tsx';
 import { Scopes, SpaceBadges, SpaceHeader } from './space-head.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -82,6 +83,7 @@ export function SpaceEmptyView({ view: m }: { readonly view: ViewOf<'space-empty
   );
   return (
     <div className="st-wel">
+      {m.person?.length ? <ViewTabs label={h.name} tabs={m.person} /> : null}
       <SpaceHeader
         h={h}
         sub={[<SpaceBadges key="b" h={h} />, lede]}

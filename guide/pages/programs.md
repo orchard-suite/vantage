@@ -104,3 +104,36 @@ A limit on a department also holds for every program inside it. A **steward** ca
 ## Who can see a program
 
 Everyone who can open its space. The facts leave out anything from a space you cannot open.
+
+```quiz
+- word: steward
+  means: 'The person who answers for an area'
+- ask: 'Who sets the health of a program?'
+  right: 'Nobody. It is read from the work itself'
+  wrong:
+    - 'Its steward, each week'
+    - 'An admin'
+  why: 'On track, At risk, and Off track come from the dates and what is stuck.'
+  part: 'Open a program''s page'
+- ask: 'What is the large card on a program''s page?'
+  right: 'The one act that helps the program most today'
+  wrong:
+    - 'The newest item'
+    - 'A note from the steward'
+  why: 'When you have dealt with it, the next most useful act takes its place.'
+  part: 'Do the first thing on the page'
+- ask: 'Vantage drafts a program''s status. What do you add?'
+  right: 'What the facts mean'
+  wrong:
+    - 'The counts of finished work'
+    - 'The list of what slipped'
+  why: 'The facts are filled in and checked. A person writes what they mean, and publishes it.'
+  part: 'Write a status'
+- ask: 'A department has a limit on agents. What about the programs inside it?'
+  right: 'The limit holds for them too'
+  wrong:
+    - 'Each has a limit of its own only'
+    - 'They have no limit'
+  why: 'A limit on a department holds for everything under it.'
+  part: 'departments'
+```

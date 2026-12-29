@@ -15,6 +15,8 @@ import { navigate } from '../lib/router.ts';
 import { HitMark } from '../frame/palette.tsx';
 import { Time } from '../kit/time.tsx';
 import { Results } from './files.tsx';
+import { didIt } from '../lib/did.ts';
+import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 
 /** A passage as Postgres marked it: `<b>` around each match, everything else plain words. */
 export function Snippet({ text }: { readonly text: string }) {
@@ -97,6 +99,7 @@ function SearchBox({ m, count }: { readonly m: ViewOf<'search'>; readonly count:
   const submit = (e: React.FormEvent): void => {
     e.preventDefault();
     const q = typed.trim();
+    if (readsAsQuery(q)) didIt('power-search');
     navigate(q ? searchHref({ q, ...(m.only ? { only: m.only } : {}), ...(m.space ? { space: m.space } : {}) }, {}) : '/search');
   };
   return (

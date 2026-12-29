@@ -38,3 +38,34 @@ If a password or a private detail was saved, changing the page is not enough. Th
 ## Other things that keep versions
 
 Decisions, instructions for agents, a day in the journal, and the setup of a kind of work each have their own **History**, and they work the same way.
+
+```quiz
+- ask: 'You restore a version from last week. Where do this week''s versions go?'
+  right: 'They stay in the list'
+  wrong:
+    - 'They are deleted'
+    - 'They move to a new page'
+  why: 'The old one is saved again as the newest, so you can undo this too.'
+  part: 'Bring an old version back'
+- ask: 'What do you press to see what changed since an old version?'
+  right: 'That version, in the History list'
+  wrong:
+    - 'The star at the top'
+    - 'The Export button'
+  why: 'Press a second one to compare two old versions.'
+  part: 'Compare two versions'
+- ask: 'A password was saved in a page. You take it out and save. Is it gone?'
+  right: 'No. The old versions still have it'
+  wrong:
+    - 'Yes, from everywhere'
+    - 'Yes, after a day'
+  why: 'Ask an agent or an editor to strike it, and change the password too.'
+  part: 'Remove words that should never have been saved'
+- ask: 'Why write a few words in What changed?'
+  right: 'The next person can see why it was saved'
+  wrong:
+    - 'The page cannot be saved without them'
+    - 'They become the title'
+  why: 'A list that says what each save did is far easier to use.'
+  part: 'Leave a note for the next person'
+```

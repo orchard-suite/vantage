@@ -86,3 +86,34 @@ An admin sets the rules for titles and texts, for everyone. They are under **Adm
 ## Who can change a kind
 
 The space's owner and its leads. When another editor changes one, it waits for a lead to say yes.
+
+```quiz
+- ask: 'What does the class of a stage tell Vantage?'
+  right: 'How to count it, such as In progress or Done'
+  wrong:
+    - 'Which color to draw it'
+    - 'Who made it'
+  why: 'Lists and dates use the class, so it matters more than the name.'
+  part: 'Change the stages'
+- ask: 'You add a new kind of work. How many stages do you start with?'
+  right: 'Few'
+  wrong:
+    - 'As many as the closest team has'
+    - 'One for each person'
+  why: 'Add a stage only when work really waits there for something.'
+  part: 'Add a kind'
+- ask: 'A stage still has work in it. Can you remove it?'
+  right: 'No. Move the work first'
+  wrong:
+    - 'Yes, and the work is dropped'
+    - 'Yes, if you are the owner'
+  why: 'Vantage shows which items a change touches before it saves.'
+  part: 'Change the stages'
+- ask: 'You set a move to Proof. Who moves the item?'
+  right: 'Vantage, when the proof is there'
+  wrong:
+    - 'The person in the role you pick'
+    - 'Only an agent'
+  why: 'A move can also ask for something first, such as a note or a size.'
+  part: 'What can move an item on'
+```

@@ -92,3 +92,34 @@ If two agents change the same lines, the second one is told so and has to read a
 | It worked before and now it does not | Somebody pressed Disconnect, or it was not used for a long time. Connect it again |
 | It cannot find a space | You cannot open that space either. Ask its owner |
 | It is not in the list | It has not called Vantage yet. Ask it something about your work |
+
+```quiz
+- ask: 'What can an agent do in Vantage once you connect it?'
+  right: 'What you can do, and nothing more'
+  wrong:
+    - 'Everything an admin can do'
+    - 'Only read'
+  why: 'What it writes shows your name and its name.'
+  part: 'Connect one'
+- ask: 'You see an agent in your list that you do not know. What do you press?'
+  right: 'Disconnect'
+  wrong:
+    - 'Steer'
+    - 'Make it a host'
+  why: 'It is cut off at once.'
+  part: 'See all your agents'
+- ask: 'You start work on your own computer, and it is asleep. What happens?'
+  right: 'The work waits until it is awake'
+  wrong:
+    - 'The work is lost'
+    - 'Another person''s computer takes it'
+  why: 'A computer that sleeps cannot work.'
+  part: 'your machines'
+- ask: 'A machine has no browser. How does an agent sign in there?'
+  right: 'It shows a short code, and you type it on another computer'
+  wrong:
+    - 'It asks for your password'
+    - 'It cannot'
+  why: 'Open the address where you are signed in, type the code, and say yes.'
+  part: 'Sign in without a browser'
+```

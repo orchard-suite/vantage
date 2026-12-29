@@ -85,3 +85,34 @@ Press **Agents**. Each one shows the person it works for and what it may do alon
 ![The agents of the whole organization](pictures/people-agents.webp)
 
 Press **Revoke** to cut one off at once. Tell its owner that you did.
+
+```quiz
+- ask: 'A new teammate needs an account. What do you do?'
+  right: 'Nothing. They get one when they sign in'
+  wrong:
+    - 'Make the account and send a password'
+    - 'Copy yours'
+  why: 'A person gets one when they sign in for the first time.'
+  part: 'Find a person'
+- ask: 'You press Disable on someone''s page. What happens to what they made?'
+  right: 'It stays'
+  wrong:
+    - 'It is deleted'
+    - 'It is hidden from everyone'
+  why: 'They cannot sign in, and you can press Enable later.'
+  part: 'Stop someone''s access'
+- ask: 'Which admin role do you give?'
+  right: 'The smallest one that works'
+  wrong:
+    - 'Platform admin, to be safe'
+    - 'The same as yours'
+  why: 'A System reader can read every room of Admin and change nothing.'
+  part: 'Give someone an admin role'
+- ask: 'You use View as to look for a missing page. What can you change while you look?'
+  right: 'Nothing'
+  wrong:
+    - 'Only that page'
+    - 'Whatever that person can'
+  why: 'You see exactly what they see, and each look is written down.'
+  part: 'view as'
+```

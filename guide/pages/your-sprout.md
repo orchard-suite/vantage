@@ -132,3 +132,34 @@ If Sprout does something you did not ask for, look here first. You will usually 
 ## Change a setting from a conversation
 
 You can also just say it: "From now on, keep your answers under five lines." Sprout changes the card and shows you a line that says so. Press **Undo** on that line if you did not mean it.
+
+```quiz
+- ask: 'What is a quick way to change how Sprout talks to you?'
+  right: 'Read two answers and press the one you like'
+  wrong:
+    - 'Write a long list of rules'
+    - 'Ask an admin'
+  why: 'Do it for all six pairs, then save.'
+  part: 'Choose how it talks to you'
+- ask: 'You save a change to your Sprout. Which conversation shows it?'
+  right: 'The next one you start'
+  wrong:
+    - 'The one that is open'
+    - 'All of your old ones'
+  why: 'A conversation that is already open keeps the old settings.'
+  part: 'Open the settings for your Sprout'
+- ask: 'Sprout studied mail you sent. What does Vantage keep?'
+  right: 'What it learned about your style, not your messages'
+  wrong:
+    - 'A copy of every mail'
+    - 'The names of everyone you wrote to'
+  why: 'Each thing it noticed is a suggestion you accept or refuse.'
+  part: 'writing voice'
+- ask: 'Sprout does something you never asked for. Where do you look first?'
+  right: 'The bar that shows the words every conversation starts with'
+  wrong:
+    - 'The Friction page'
+    - 'Your list of tokens'
+  why: 'You will usually find the line that made it do that.'
+  part: 'Read what Sprout reads'
+```

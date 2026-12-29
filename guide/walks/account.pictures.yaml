@@ -1,4 +1,4 @@
-# Your account: signing in, your preferences, and your tokens.
+# Your account: signing in, your preferences, your profile and badges, and your tokens.
 size: {width: 1100, height: 900}
 of: css main
 hide: ['.rail-recent']
@@ -13,3 +13,15 @@ pictures:
   - {name: prefs-away, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #away', pad: 8}
   - {name: token-make, at: /settings/tokens, size: {width: 1100, height: 2400}, of: 'css #tokens', pad: 8, box: ['button "Make the token"']}
   - {name: token-acts, at: /settings/tokens, size: {width: 1100, height: 2400}, of: 'css #grants', pad: 8}
+  - {name: badge-profile, at: /w/ada, size: {width: 1100, height: 1000}, of: css .pf-top, pad: 16}
+  - {name: badge-face, at: /w/beacon/work/BCN-14, size: {width: 1100, height: 900}, of: css .fc, pad: 60, steps: [{show: 'css main .who-line[data-who="sam@example.com"]'}, {see: css .fc}]}
+  - {name: badge-about, at: /w/ada, size: {width: 1100, height: 1000}, of: css .pf-top, pad: 16, box: ['button "Save"'], steps: [{press: 'button "Write it"'}]}
+  - {name: badge-all, at: '/w/ada?tab=badges', crop: {height: 760}}
+  - {name: badge-part, at: '/w/ada?tab=badges', size: {width: 1100, height: 2000}, of: 'css .ab-part:has-text("Your day")', pad: 8, steps: [{press: 'css .ab-part:has-text("Your day") > button'}]}
+  - {name: badge-firsts, at: '/w/ada?tab=badges', size: {width: 1100, height: 2400}, of: 'css .ab-set >> nth=1', pad: 8, steps: [{press: 'button "Here, Look"'}]}
+  - {name: badge-prestige, at: '/w/ada?tab=badges', size: {width: 1100, height: 2000}, of: css .bp-prestige, pad: 8, steps: [{press: 'css .ab-part:has-text("Track work") > button'}, {press: 'css #badge-proof-positive button.btn'}]}
+  - {name: badge-news, at: /goals, of: css .bn, size: {width: 1100, height: 760}, pad: 40, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com}, steps: [{see: css .bn, within: 10}]}
+  - {name: badge-new, at: /w/bob, size: {width: 1100, height: 1200}, of: 'css section:has(.pf-fresh)', pad: 16, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
+  - {name: badge-setting, at: /settings/notifications, size: {width: 1100, height: 2400}, of: 'css #n-badges', pad: 8}
+  - {name: badge-own, at: /w/ada, size: {width: 1100, height: 2400}, of: css .pf-own, pad: 8}
+  - {name: badge-admin, at: /admin/badges, crop: {height: 640}}

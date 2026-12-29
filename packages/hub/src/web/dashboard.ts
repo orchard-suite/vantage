@@ -13,6 +13,7 @@ import { dayOf } from '../day.ts';
 import { homeTabs } from '../dashboards/tabs.ts';
 import { dashboardVersion, mayChangeDashboards, openDashboard, type OpenDashboard } from '../dashboards/write.ts';
 import { markOpened } from '../dashboards/repo.ts';
+import { ownHand } from '../badges/did.ts';
 import { OVERVIEW } from '../dashboards/model.ts';
 import { memo, readSlot, type Inbox, type WidgetEnv } from '../widgets/read.ts';
 import { spaceName } from './library.ts';
@@ -33,7 +34,7 @@ export async function readBoard(ctx: AppContext, p: Principal, o: OpenDashboard,
   const filters = filtersFrom(row.filters, query);
   const env: WidgetEnv = { ...base, filters };
   const bar = row.filters.vars?.length || row.widgets.some((w) => w.kind === 'panel');
-  const [widgets] = await Promise.all([Promise.all(row.widgets.map((w) => readSlot(env, w))), row.id ? markOpened(ctx.db, row.id) : undefined]);
+  const [widgets] = await Promise.all([Promise.all(row.widgets.map((w) => readSlot(env, w))), row.id ? markOpened(ctx.db, row.id, ownHand(p) ? p.userId : null) : undefined]);
   const shared = !(ws.kind === 'personal' && ws.owner_user_id === p.userId);
   ctx.log.debug('dashboard.render', { userId: p.userId, workspace: ws.slug, slug: row.slug, widgets: widgets.length, hub: o.hub });
   return { ref: `${ws.slug}/${row.slug}`, workspace: ws.slug, slug: row.slug, name: row.name, ...(shared ? { space: ws.name } : {}), canEdit: mayChangeDashboards(p, ws), ...(row.slug === OVERVIEW ? { overview: true } : {}), ...(o.hub ? { hub: true } : {}), version: dashboardVersion(row), widgets, ...(bar ? { filters: boardFilters(row.filters, filters) } : {}) };

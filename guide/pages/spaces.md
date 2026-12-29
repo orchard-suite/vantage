@@ -89,3 +89,34 @@ A space's owner, and the people the owner names as leads, also choose:
 - the saved [boards](view:lists) that everyone sees
 
 Anyone else who can edit the space can suggest a change to these. It then waits for a lead to say yes.
+
+```quiz
+- ask: 'You change a space''s key code from BCN to SEA. What happens to a link with BCN-10?'
+  right: 'It still works'
+  wrong:
+    - 'It breaks'
+    - 'It opens the wrong item'
+  why: 'A new code renames every item, and the old keys keep working.'
+  part: 'Change how a space is set up'
+- ask: 'You want to stop changes to a space, and still let people read it. What do you press?'
+  right: 'Make read-only'
+  wrong:
+    - 'Archive'
+    - 'Remove'
+  why: 'Archive hides it from every list and from search.'
+  part: 'Move or close a space'
+- ask: 'What is the large card at the top of a space''s Overview?'
+  right: 'The one thing that helps most right now'
+  wrong:
+    - 'The newest page in the space'
+    - 'The last thing you opened'
+  why: 'Press its button to do it.'
+  part: 'Read the Overview'
+- ask: 'Where do first drafts go, when nobody should read them yet?'
+  right: 'Your own space'
+  wrong:
+    - 'The team''s space, under Docs'
+    - 'A comment'
+  why: 'No one else can open your own space.'
+  part: 'Your own space'
+```

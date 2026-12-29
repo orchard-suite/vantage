@@ -36,7 +36,10 @@ const PLURAL = /\bplural\([^,()]+,\s*['"]([^'"]+)['"]/g;
 const said = (text: string): string => text.replace(/^['"`]|['"`]$/g, '').replace(/`[^`]*`/g, '').replace(/^[\w#./:-]+ {2}/, '');
 
 /** A retired word a page uses in its everyday sense, each with why. Keyed by the file and the exact text. */
-const EVERYDAY = new Map<string, string>([['packages/hub/src/cards/fields.ts: My work', "the person's own work, the title of their card about it (VAN-5096), never the page that was named so"]]);
+const EVERYDAY = new Map<string, string>([
+  ['packages/hub/src/cards/fields.ts: My work', "the person's own work, the title of their card about it (VAN-5096), never the page that was named so"],
+  ['packages/hub/src/badges/catalog.ts: Clear Desk', "a badge's name: a desk with nothing left on it (VAN-5102)"],
+]);
 
 const guide = await Bun.file(join(ROOT, GUIDE)).text();
 const words = retired(guide);

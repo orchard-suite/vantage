@@ -23,7 +23,7 @@ export { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
 export { PROMPT_CSS, promptFence, visibleText, type DocPrompt } from './doc-prompt.ts';
 export { hasRestricted, RESTRICTED_CSS, withoutRestricted } from './doc-restricted.ts';
-export { docAway, docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles } from './doc-pages.ts';
+export { docAway, docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles, rawText } from './doc-pages.ts';
 export { deckDiagnostics, deckFiles, deckViews, drawDeck, type DrawnDeck, type DrawnSlide, type LiveSlide } from './deck/deck.ts';
 export { coverSlide, deckSheet, panelPaint, slideTone, stackSlides } from './deck/draw.ts';
 export { parseDeck, type ParsedDeck } from './deck/parse.ts';

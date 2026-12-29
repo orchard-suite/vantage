@@ -119,3 +119,34 @@ A yes that comes from an agent on its own does not count. An agent may suggest a
 ## When you go away
 
 Name a **deputy**. They rule for you until the day you choose. You set it on the [settings](view:profile) page, under **While you are away**.
+
+```quiz
+- ask: 'You decline a record. What do you add?'
+  right: 'Why, in your own words'
+  wrong:
+    - 'Nothing. The button is enough'
+    - 'A new record of your own'
+  why: 'Whoever wrote it uses your words to write it again.'
+  part: 'Rule on a record'
+- ask: 'Someone wants to change a decision that holds. What do the colors show?'
+  right: 'Red is the old words, and green is the new'
+  wrong:
+    - 'Red is urgent, and green can wait'
+    - 'Red is wrong, and green is right'
+  why: 'Accept puts the new words in, and the record keeps its number.'
+  part: 'Rule on a change'
+- ask: 'An agent says yes to a record on its own. Does that count?'
+  right: 'No. It is shown as a suggestion'
+  wrong:
+    - 'Yes, always'
+    - 'Yes, when nobody else has answered'
+  why: 'An agent may rule only where someone turned that on, for the person it works for.'
+  part: 'who may rule'
+- ask: 'You go on holiday. Who rules for you?'
+  right: 'The deputy you name, until the day you choose'
+  wrong:
+    - 'Your agent'
+    - 'The first person who opens the record'
+  why: 'Set it in your settings, under While you are away.'
+  part: 'When you go away'
+```
