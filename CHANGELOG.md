@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.44.2](https://github.com/orchard-suite/vantage/compare/v11.44.1...v11.44.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep the filter of an old work link ([e54192b](https://github.com/orchard-suite/vantage/commit/e54192bf2ab8aa7d136e3e0f91586eab3f1aaa0f))
+
 ## [11.44.1](https://github.com/orchard-suite/vantage/compare/v11.44.0...v11.44.1) (2026-12-29)
 
 ### Bug Fixes
