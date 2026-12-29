@@ -1,8 +1,8 @@
 /** What Sprout costs, what a bought seat would, and what it made; money by group alone, since what one person spends is not here. */
-import { dayOf, monthKey, monthStart } from '../../day.ts';
+import { dayOf, monthStart } from '../../day.ts';
 import type { SeatSettings } from '../../sprout/settings.ts';
 import { bar, link, row, section, type Act, type Block, type Field, type Part } from './blocks.ts';
-import { count, countsIn, dollars, FEW, peopleUse, share, type PersonUse } from './facts.ts';
+import { costEach, count, countsIn, dollars, FEW, peopleUse, share, type PersonUse } from './facts.ts';
 import { SETTINGS, type At, type Page } from './page-kit.ts';
 
 interface Spent {
@@ -35,14 +35,13 @@ export const costPage: Page = async (a) => {
   const db = ctx.dbRead;
   const today = dayOf();
   const [folk, counts] = await Promise.all([peopleUse(db, p.orgId, s, today), countsIn(db, p.orgId, { from: dayOf(monthStart()), to: today })]);
-  const users = folk.filter((u) => u.last !== null && u.last >= `${monthKey(new Date())}-01`);
+  const each = costEach(counts, folk, dayOf(monthStart()));
   const total = counts.total('turn');
   const answers = counts.answers();
   const lost = counts.total('dead');
   const read = counts.total('tokens', 'read');
   const tokens = read + counts.total('tokens', 'fresh');
   const seat = s.seat;
-  const each = users.length ? total / users.length : 0;
   const groups = await byGroup(a, folk);
   const models = new Map<string, number>();
   for (const m of counts.all('model')) models.set(modelWord(m.key), (models.get(modelWord(m.key)) ?? 0) + m.total);
@@ -56,7 +55,7 @@ export const costPage: Page = async (a) => {
     {
       kind: 'stats',
       stats: [
-        { label: 'Each person', value: dollars(each), says: seat?.usd_month ? `A bought seat is $${seat.usd_month}` : 'Of those who used it', ...(seat?.usd_month && users.length ? { tone: each <= seat.usd_month ? ('ok' as const) : ('bad' as const) } : {}) },
+        { label: 'Each person', value: dollars(each.usd ?? 0), says: seat?.usd_month ? `A bought seat is $${seat.usd_month}` : 'Of those who used it', ...(seat?.usd_month && each.usd !== undefined ? { tone: each.usd <= seat.usd_month ? ('ok' as const) : ('bad' as const) } : {}) },
         { label: 'Each answer', value: dollars(answers ? total / answers : 0), says: `${count(answers)} this month` },
         { label: 'Lost to dead answers', value: dollars(lost), says: `${share(lost, total)} of the month` },
         { label: 'Read from memory', value: share(read, tokens), says: 'At a tenth of the price', ...(tokens ? { tone: read / tokens >= 0.8 ? ('ok' as const) : ('bad' as const) } : {}) },
@@ -84,5 +83,5 @@ export const costPage: Page = async (a) => {
     section('made', 'What it made this month', most ? made.map((m) => bar(m.label, m.n, most, count(m.n))) : [{ kind: 'words', text: 'Nothing yet this month.', quiet: true }]),
     { kind: 'note', text: 'There is no "hours saved" here. Nobody can count that, so any number would be a guess.' },
   ];
-  return { title: 'Cost and value', says: users.length ? `${dollars(total)} this month for ${count(users.length)} ${users.length === 1 ? 'person' : 'people'}.` : 'Nobody used it yet this month.', acts: [link('Open Money', '/admin/money')], blocks };
+  return { title: 'Cost and value', says: each.people ? `${dollars(total)} this month for ${count(each.people)} ${each.people === 1 ? 'person' : 'people'}.` : 'Nobody used it yet this month.', acts: [link('Open Money', '/admin/money')], blocks };
 };

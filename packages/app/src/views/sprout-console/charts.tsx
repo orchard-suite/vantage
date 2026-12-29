@@ -72,8 +72,8 @@ export function Stack({ p }: { readonly p: P<'stack'> }) {
         ))}
       </div>
       <div className="scn-labels" aria-hidden="true">
-        {p.bars.map((b) => (
-          <span key={b.label}>{b.label}</span>
+        {p.bars.map((b, i) => (
+          <span key={b.label}>{short(b.label, p.bars[i - 1]?.label)}</span>
         ))}
       </div>
       <div className="scn-legend">

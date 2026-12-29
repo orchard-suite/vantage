@@ -1,4 +1,5 @@
 /** The section's first page: how Sprout is, what waits on an admin, and what is left of its setup. */
+import { dayOf, monthStart } from '../../day.ts';
 import { chatsOn } from '../../sprout/settings.ts';
 import { estateLayer } from '../../sprout/layers.ts';
 import { orgCard, orgCardLines } from '../../cards/org.ts';
@@ -10,7 +11,7 @@ import { nowOf } from '../../sprout/watch/peaks.ts';
 import { switches } from '../../live/switches.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { row, section, when, type Act, type Block, type Stat } from './blocks.ts';
-import { count, countsIn, dollars, lastDays, peopleUse, seconds, share, usedIn, versus } from './facts.ts';
+import { costEach, count, countsIn, dollars, lastDays, peopleUse, seconds, share, usedIn, versus } from './facts.ts';
 import { draftsIn, settled } from './drafts.ts';
 import type { At, Page } from './page-kit.ts';
 import { sproutNeeds } from './needs.ts';
@@ -42,8 +43,9 @@ async function setup({ ctx, p, s }: At): Promise<readonly { readonly done: boole
 export const homePage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
+  const first = dayOf(monthStart());
   const [week, before] = [lastDays(7), lastDays(7, 1)];
-  const [now, folk, used, needs, closed, fails, steps, busy, drafts] = await Promise.all([
+  const [now, folk, used, needs, closed, fails, steps, busy, drafts, month] = await Promise.all([
     countsIn(db, p.orgId, week),
     peopleUse(db, p.orgId, s),
     usedIn(db, p.orgId, [before, week]),
@@ -53,12 +55,12 @@ export const homePage: Page = async (a) => {
     setup(a),
     nowOf(db, p.orgId).then((m) => m.get(p.orgId)),
     draftsIn(db, p.orgId, week),
+    countsIn(db, p.orgId, { from: first, to: dayOf() }),
   ]);
   const trouble = await troubleIn(db, p.orgId, now, fails);
   const has = folk.filter((u) => u.has);
   const [was, is] = [used[0]!.size, used[1]!.size];
-  const month = folk.filter((u) => u.usd > 0);
-  const usd = month.length ? month.reduce((t, u) => t + u.usd, 0) / month.length : undefined;
+  const { usd } = costEach(month, folk, first);
   const calls = now.calls();
   const past = fails.reduce((t, f) => t + f.past, 0);
   const troubled = new Set(trouble.filter(grave).map((x) => x.app)).size;

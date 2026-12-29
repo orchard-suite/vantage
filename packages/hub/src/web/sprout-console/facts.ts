@@ -101,6 +101,12 @@ export interface PersonUse {
   readonly usd: number;
 }
 
+/** What a month's answers cost for each person who asked for one in it; undefined with nobody. */
+export function costEach(month: Counts, folk: readonly PersonUse[], first: string): { readonly people: number; readonly usd: number | undefined } {
+  const n = folk.filter((u) => u.last !== null && u.last >= first).length;
+  return { people: n, usd: n ? month.total('turn') / n : undefined };
+}
+
 export async function peopleUse(db: Db, orgId: string, s: Pick<SproutConfig, 'waves' | 'rest'>, today = dayOf()): Promise<PersonUse[]> {
   const [rows, waves] = await Promise.all([
     db.query<{ id: string; signed: boolean; teams: string[]; first: string | null; last: string | null; days: number; usd: number }>(

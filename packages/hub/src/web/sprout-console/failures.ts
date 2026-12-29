@@ -143,7 +143,7 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
         days: span.map((day) => {
           const d = by.get(day);
           const pct = d?.calls ? (d.fails / d.calls) * 100 : 0;
-          return { label: calendarDay(day, today), value: pct, says: d?.calls ? `${share(d.fails, d.calls)}, ${count(d.fails)} of ${count(d.calls)}` : 'Nobody called it', ...(d && d.fails > 0 && day >= began ? { bad: true as const } : {}) };
+          return { label: calendarDay(day, day), value: pct, says: d?.calls ? `${share(d.fails, d.calls)}, ${count(d.fails)} of ${count(d.calls)}` : 'Nobody called it', ...(d && d.fails > 0 && day >= began ? { bad: true as const } : {}) };
         }),
         ...(at >= 0 ? { mark: { at, says: withVersion(it, title) ? `${withVersion(it, title)} went live` : 'It began' } } : {}),
       },

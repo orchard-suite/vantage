@@ -67,8 +67,9 @@ button.scn-value:hover{background:var(--hover)}
 .scn-cols>span>span{flex:0 1 auto;display:flex;flex-direction:column-reverse;gap:2px;width:100%;max-width:40px;overflow:hidden;border-radius:var(--r-xs) var(--r-xs) 0 0}
 .scn-cols>em{position:absolute;top:0;bottom:0;padding-right:6px;border-right:1px dashed var(--muted);color:var(--muted);font-size:var(--fs-xs);font-style:normal;white-space:nowrap;transform:translateX(-100%)}
 .scn-cols>em.after{padding:0 0 0 6px;border-right:0;border-left:1px dashed var(--muted);transform:none}
-.scn-labels{display:flex;gap:3px;margin-top:4px;color:var(--muted);font-size:var(--fs-xs)}
-.scn-labels>span{flex:1 1 0;min-width:0;overflow:hidden;text-align:center;white-space:nowrap}
+.scn-cols:has(>em){height:138px;padding-top:20px}
+.scn-labels{display:flex;align-items:flex-end;gap:3px;margin-top:4px;color:var(--muted);font-size:var(--fs-xs)}
+.scn-labels>span{flex:1 1 0;min-width:0;text-align:center}
 .scn-legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:var(--fs-s)}
 .scn-cols~.scn-legend{margin-top:10px}
 .scn-legend.in{padding:6px 14px 13px}
@@ -113,7 +114,6 @@ button.scn-value:hover{background:var(--hover)}
 .scn-note.warn{background:var(--warn-bg);box-shadow:none;color:var(--warn-ink)}
 .scn-note.bad{background:var(--bad-bg);box-shadow:none;color:var(--bad-ink)}
 .scn-note.ok{background:var(--ok-bg);box-shadow:none;color:var(--ok-ink)}
-.scn-scroll td>b+.ys-pill{margin-left:7px}
 .scn-back{margin:0}
 .scn-foot{display:flex;flex-wrap:wrap;gap:8px}
 .scn-tip{position:absolute;z-index:5;max-width:260px;padding:5px 9px;border-radius:var(--r-s);background:var(--ink);color:var(--panel);font-size:var(--fs-s);pointer-events:none;transform:translate(-50%,-130%)}
@@ -126,6 +126,8 @@ button.scn-value:hover{background:var(--hover)}
 .scn-stats>div:nth-child(n+3){border-top:1px solid var(--line)}
 .scn-strip{grid-template-columns:70px minmax(0,1fr) 62px}
 .scn-row.many{grid-template-columns:minmax(0,1fr)}
+.scn-wave{grid-template-columns:18px minmax(0,1fr)}
+.scn-wave>.scn-acts{grid-column:2;justify-content:flex-start}
 .scn-row.many>.scn-acts{justify-content:flex-start}
 .scn-scroll>table.wide{min-width:470px}
 }

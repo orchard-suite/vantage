@@ -62,7 +62,7 @@ export const adoptionPage: Page = async (a) => {
         bars: spans.map((span, i) => {
           const by = names.map(() => 0);
           for (const id of used[i]!) by[Math.max(0, shown.includes(waveOf.get(id) ?? '') ? shown.indexOf(waveOf.get(id)!) : names.length - 1)]!++;
-          return { label: calendarDay(span.to, today), values: by };
+          return { label: calendarDay(span.to, span.to), values: by };
         }),
       },
     ]),
