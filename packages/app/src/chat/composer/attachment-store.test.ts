@@ -9,6 +9,13 @@ const sized = (name: string, type: string, size: number) => {
   return file;
 };
 const names = (store: ReturnType<typeof createAttachmentStore>, key = 'c1') => store.files(key).map((f) => f.file.name);
+/** Resolves once a change to the store makes it so. */
+const changed = (store: ReturnType<typeof createAttachmentStore>, so: () => boolean) =>
+  new Promise<void>((done) => {
+    const look = (): void => void (so() && done());
+    store.subscribe(look);
+    look();
+  });
 
 describe("a draft's files", () => {
   test('take pictures and files the model reads, and say why each other one was left out', () => {
@@ -22,12 +29,27 @@ describe("a draft's files", () => {
     ]);
   });
 
-  test('keep one of a file pasted twice, and still keep a different one of the same name', () => {
+  test('keep one of a file pasted twice, and never lose a different one alike in name, type, and size', async () => {
     const store = createAttachmentStore();
     store.add('c1', [png()]);
     store.add('c1', [png()]);
-    store.add('c1', [png('shop.png', 9)]);
-    expect(names(store)).toEqual(['shop.png', 'shop.png']);
+    const other = new File([new Uint8Array(4).fill(0x50)], 'shop.png', { type: 'image/png' });
+    store.add('c1', [other]);
+    await changed(store, () => store.files('c1').length < 3);
+    expect(store.files('c1')).toHaveLength(2);
+    expect(store.files('c1')[1]!.file).toBe(other);
+  });
+
+  test('keep a file pasted again once the first one was sent', async () => {
+    const store = createAttachmentStore();
+    store.add('c1', [png()]);
+    store.add('c1', [png()]);
+    const [, again] = store.take('c1');
+    store.restore('c1', [again!]);
+    // A repeat in another draft is dropped after this one was looked at.
+    store.add('c2', [png(), png()]);
+    await changed(store, () => store.files('c2').length < 2);
+    expect(store.files('c1')).toHaveLength(1);
   });
 
   test(`hold at most ${ATTACHMENTS_PER_MESSAGE} for one message`, () => {

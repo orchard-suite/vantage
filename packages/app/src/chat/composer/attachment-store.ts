@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, attachmentKind } from '../../../../hub/src/sprout/contract.ts';
 import type { ShownFile } from './attachment-strip.tsx';
-import { classifyComposerAttachmentFile, composerFileDedupKey, normalizeComposerFileMimeType } from './attachment-files.ts';
+import { classifyComposerAttachmentFile, composerFileDedupKey, composerFilesHaveSameBytes, normalizeComposerFileMimeType } from './attachment-files.ts';
 
 export interface DraftFile {
   readonly id: string;
@@ -20,7 +20,7 @@ export interface DraftFile {
 
 export interface AttachmentStore {
   files(key: string): readonly DraftFile[];
-  /** Adds what the box can send; answers why each other file was left out. */
+  /** Adds what the box can send; answers why each other file was left out. An exact repeat of a file in the draft leaves again once its bytes are read. */
   add(key: string, files: readonly File[]): { readonly added: number; readonly refused: readonly string[] };
   remove(key: string, id: string): void;
   /** Swaps a draft picture's bytes for new ones, as drawing on it does; answers its new preview address. */
@@ -62,11 +62,27 @@ export function createAttachmentStore(): AttachmentStore {
     else byKey.delete(key);
     for (const l of listeners) l();
   };
+  const remove = (key: string, id: string): void => {
+    const have = byKey.get(key) ?? NONE;
+    const gone = have.filter((f) => f.id === id);
+    if (!gone.length) return;
+    releaseDraftFiles(gone);
+    set(key, have.filter((f) => f.id !== id));
+  };
+  /** Takes a repeat out, while the file it repeats is still in the draft beside it. */
+  const dropRepeat = async (key: string, repeat: DraftFile, of: readonly DraftFile[]): Promise<void> => {
+    for (const first of of) {
+      if (!(await composerFilesHaveSameBytes(first.file, repeat.file))) continue;
+      const have = byKey.get(key) ?? NONE;
+      if (!have.includes(first) || !have.includes(repeat)) continue;
+      remove(key, repeat.id);
+      return;
+    }
+  };
   return {
     files: (key) => byKey.get(key) ?? NONE,
     add(key, incoming) {
       const have = byKey.get(key) ?? NONE;
-      const seen = new Set(have.map((f) => composerFileDedupKey(f.file)));
       const refused: string[] = [];
       const added: DraftFile[] = [];
       for (const raw of incoming) {
@@ -76,26 +92,22 @@ export function createAttachmentStore(): AttachmentStore {
           refused.push(why);
           continue;
         }
-        const dedup = composerFileDedupKey(file);
-        if (seen.has(dedup)) continue;
         if (have.length + added.length >= ATTACHMENTS_PER_MESSAGE) {
           refused.push(`A message takes at most ${ATTACHMENTS_PER_MESSAGE} files.`);
           break;
         }
-        seen.add(dedup);
         const kind = classifyComposerAttachmentFile(file) === 'image' ? 'image' : 'file';
         added.push({ id: `file-${++next}`, file, kind, preview: kind === 'image' ? previewOf(file) : null });
       }
-      if (added.length) set(key, [...have, ...added]);
+      const all = [...have, ...added];
+      if (added.length) set(key, all);
+      for (const [i, f] of added.entries()) {
+        const alike = all.slice(0, have.length + i).filter((x) => composerFileDedupKey(x.file) === composerFileDedupKey(f.file));
+        if (alike.length) void dropRepeat(key, f, alike);
+      }
       return { added: added.length, refused };
     },
-    remove(key, id) {
-      const have = byKey.get(key) ?? NONE;
-      const gone = have.filter((f) => f.id === id);
-      if (!gone.length) return;
-      releaseDraftFiles(gone);
-      set(key, have.filter((f) => f.id !== id));
-    },
+    remove,
     replace(key, id, file) {
       const have = byKey.get(key) ?? NONE;
       const was = have.find((f) => f.id === id);
