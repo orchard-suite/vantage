@@ -133,7 +133,8 @@ export function StandingRow({ kept, s, w }: { readonly kept: string; readonly s:
   const load = useCallback(() => void send<Standing>('GET', API).then(setM, () => setM(null)), []);
   useEffect(load, [load, kept]);
   const max = m?.max ?? 40000;
-  const over = text.length > max;
+  // A layer above can grow and leave less room than these take: mending them is still a save, growing them is not.
+  const over = text.length > Math.max(max, kept.length <= 40000 ? kept.length : 0);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     s.save('sprout.instructions', text.trim());
@@ -161,7 +162,7 @@ export function StandingRow({ kept, s, w }: { readonly kept: string; readonly s:
         {over ? (
           <p className="st-over" role="status">
             {max < 40000 && m?.stack
-              ? `Your agents read at most ${n(m.stack.budget)} characters of instructions in all. The layers above yours take ${n(m.stack.size - m.size)}, so yours may hold ${n(max)}. Cut ${n(text.length - max)} to save a change.`
+              ? `Your agents read at most ${n(m.stack.budget)} characters of instructions in all. The layers above yours take ${n(m.stack.size - m.size)}, so yours may hold ${n(max)}. Cut ${n(text.length - Math.max(max, kept.length))} to save a change.`
               : `These came in from your own file at ${n(text.length)} characters. Trim them under ${n(max)} to save a change.`}
           </p>
         ) : null}

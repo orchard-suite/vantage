@@ -7232,7 +7232,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   most 40,000 characters, and never more than the person's whole stack
   leaves: every layer's text together, the estate's through their own,
   holds at most 44,000 characters (VAN-0027), so a long layer above
-  takes room from theirs. Only the first import from a laptop holds
+  takes room from theirs. When one grows past their room, they may still
+  save a text no longer than the one they hold. Only the first import from a laptop holds
   more, and the person trims it below that before any save. A version over the
   cap is view only. The page shows the layers above theirs, folded, and
   checks a draft against them: the lines that repeat or clash with a

@@ -153,9 +153,13 @@ export async function standingRoom(ctx: AppContext, p: Principal): Promise<Stand
   return { above, budget, room: Math.max(0, Math.min(STANDING_MAX, budget - above)) };
 }
 
-/** Why a save of the person's own layer at `size` characters is refused, or nothing when it fits. */
-export function overRoom(r: StandingRoom, size: number): string | undefined {
-  if (size <= r.room) return undefined;
+/**
+ * Why a save of the person's own layer at `size` characters is refused, or nothing when it fits.
+ * `held` is what it holds now: a layer above can grow and leave less room than that, and then the
+ * person may still mend theirs, as long as it does not grow (VAN-0027).
+ */
+export function overRoom(r: StandingRoom, size: number, held = 0): string | undefined {
+  if (size <= r.room || (held <= STANDING_MAX && size <= held)) return undefined;
   return r.room < STANDING_MAX
     ? `your agents read at most ${r.budget} characters of instructions in all (VAN-0027); the layers above yours take ${r.above}, so yours may hold ${r.room}, and these have ${size}. Cut ${size - r.room} first`
     : `standing instructions hold at most ${STANDING_MAX} characters to save; these have ${size}. Trim them first`;

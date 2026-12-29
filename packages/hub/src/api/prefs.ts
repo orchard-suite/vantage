@@ -34,7 +34,7 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     own(p.via, Object.keys(patch));
     // Only the first import holds more (VAN-5081 point 4): a save waits until the person trims it, under the room the rest of their stack leaves (VAN-0027).
     const standing = patch['sprout.instructions'];
-    const over = standing ? overRoom(await standingRoom(ctx, p), standing.length) : undefined;
+    const over = standing ? overRoom(await standingRoom(ctx, p), standing.length, (await readPrefs(ctx.db, p.userId))['sprout.instructions'].length) : undefined;
     if (over) throw badRequest(over);
     const prefs = await writePrefs(ctx.db, p.userId, patch);
     ctx.log.info('me.prefs', { userId: p.userId, set: Object.keys(patch) });
