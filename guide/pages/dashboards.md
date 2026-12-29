@@ -1,0 +1,95 @@
+## Open a dashboard
+
+A dashboard is a page of small panels. Each panel answers one question, such as how many errors a service had.
+
+![A dashboard about how a team's services are doing](pictures/dash-board.webp)
+
+- Your own dashboards are in the menu under the word **Today**, on your start page.
+- A program's dashboards are along the top of its space, beside **Overview**.
+
+Point at a chart to read one number. Press the link at the top of a panel, such as **Open**, to see everything behind it.
+
+## Make one
+
+1. Go to **Today** and press the word **Today** at the top left.
+2. Press **New dashboard**, and give it a name.
+
+   ![The menu under Today, with New dashboard marked](pictures/dash-new.webp)
+
+3. Press **Customize**, then **Add a widget**.
+4. Press what you want to add.
+
+   ![The list of panels you can add](pictures/dash-gallery.webp)
+
+5. Go on until it has what you need, then press **Done**.
+
+Only you can see it.
+
+## Move, resize, and remove a panel
+
+Press **Customize**. Each panel then has small buttons.
+
+![A dashboard while you customize it](pictures/dash-customize.webp)
+
+- Drag a panel to move it, or press its arrows.
+- Drag its lower right corner to change its size.
+- Press the bin to remove it. The numbers behind it are not touched.
+
+Each change is saved when you make it.
+
+---
+
+## What you can add
+
+| Part of the list | What is in it |
+|---|---|
+| Build your own | A **Panel** from any source, and a **Section**: a heading that folds the panels under it |
+| A space | How a program is going, its next moves, its work, its goals, what was decided, and more |
+| One thing | One item, one program, or one number from [Analytics](view:analytics) |
+| From Orrery | A saved question, a report, or a button that runs an action, when your organization uses Orrery |
+| Yours, as Today shows them | Each panel of your Today page |
+
+## Build your own panel
+
+1. Press **Customize**, **Add a widget**, then **Panel**.
+2. **Source**: pick where the rows come from. **Items here** takes a [query](view:lists), such as `owner: @me state: open`.
+
+   ![The first step of a new panel: where its rows come from](pictures/dash-source.webp)
+
+3. **View**: pick how it is drawn, such as a number, a chart, a grid, or a table.
+4. **Words**: give it a title and a width.
+5. Press **Add**.
+
+**Text** shows the same panel written out as text, for copying it to another dashboard.
+
+## Look at another span of time
+
+Some dashboards have menus at the top right, such as **Last 30 days**. Pick another, and every panel that has a date follows. A panel marked **Now** does not change, since it always shows this moment.
+
+The owner adds more menus while customizing, such as one that picks which services every panel counts.
+
+## Pin something to a dashboard
+
+An item, a goal, or a chart in Vantage has **Pin to a dashboard** in its menu. Pick the dashboard, and it is added at the end.
+
+## Make one for a whole team
+
+1. Open the space and press **Dashboard** at the top, with the plus sign.
+2. Name it and press **Make it**.
+
+Every member of the space sees it at the top of the space, and in their own menu under **From my programs**. Only the space's owners can change it.
+
+## Show one to people outside the space
+
+1. Open the dashboard and press **Share**.
+2. Type a person's email address, `team:` and a team's name, or `org` for everyone.
+
+   ![The Share box on a dashboard](pictures/dash-share.webp)
+
+3. Press **Share**.
+
+They can open this one dashboard and nothing else in the space.
+
+## Why two people see different numbers
+
+A panel counts only what its reader can open. If a teammate cannot open one of the spaces, their number is smaller than yours.

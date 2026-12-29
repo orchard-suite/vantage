@@ -1,0 +1,61 @@
+# The screens of agents: Sprout and its settings, your agents, a run, what works alone, instructions, and friction.
+size: {width: 1300, height: 860}
+of: css body
+hide: ['.rail-recent']
+pictures:
+  # Sprout
+  - {name: sprout-open, at: /w/beacon/beacon-handbook, size: {width: 1300, height: 760}, box: ['css [data-rail=sprout]'], steps: [{press: 'css [data-rail=sprout]'}, {press: 'css button:has-text("Chief of staff")'}, {press: 'css [role=dialog] :text("Slides for the store managers"), [role=menu] :text("Slides for the store managers"), .dk-menu :text("Slides for the store managers") >> nth=0'}]}
+  - {name: sprout-answer, at: /sprout, crop: {x: 624, y: 42, height: 420}, marks: [{after: 'text "Worked for 48s"'}, {after: 'css a:has-text("How a price change reaches a shelf") >> nth=0'}, {after: 'text "The second slide says who to call..."'}], steps: [{press: 'text "Slides for the store managers"'}, {show: 'text "Worked for 48s"'}]}
+  - {name: sprout-steps, at: /sprout, crop: {x: 624, y: 42, height: 330}, steps: [{press: 'text "Slides for the store managers"'}, {press: 'text "Worked for 48s"'}, {press: 'text "Searched 1 time..."'}]}
+  - {name: sprout-asks, at: /sprout, crop: {x: 624, y: 560, height: 300}, steps: [{press: 'text "A plan for the label bugs"'}]}
+  - {name: sprout-send, at: /sprout, crop: {x: 624, y: 440, height: 300}, box: ['css button:text-is("Send")'], steps: [{press: 'text "Slides for the store managers"'}]}
+  - {name: sprout-list, at: /sprout, crop: {x: 322, y: 42, width: 302, height: 440}}
+  - {name: sprout-row, at: /sprout, crop: {x: 322, y: 280, width: 302, height: 150}, marks: [{above: 'css [aria-label="Pin"] >> nth=5'}, {above: 'css [aria-label="Snooze conversation"] >> nth=5'}, {above: 'css [aria-label="Settle"] >> nth=5'}], steps: [{show: 'text "A plan for the label bugs"'}]}
+  - {name: sprout-menu, at: /sprout, crop: {x: 624, y: 42, height: 160}, steps: [{press: 'text "Slides for the store managers"'}, {press: 'css button[aria-label^="Conversation actions"]'}]}
+  - {name: sprout-slash, at: /sprout, crop: {x: 624, y: 270, height: 290}, steps: [{press: 'css [contenteditable=true]'}, {key: /}]}
+  - {name: sprout-where, at: /sprout, crop: {x: 624, y: 330, height: 220}, steps: [{press: "css button:has-text('Shop chat')"}]}
+  - {name: sprout-passage, at: /w/beacon/beacon-handbook, size: {width: 1100, height: 700}, of: css main, crop: {x: 110, y: 60, width: 800, height: 420}, steps: [{select: 'text "The Platform team owns Beacon..."'}]}
+  # Your Sprout
+  - {name: tune-open, at: /sprout, crop: {x: 624, y: 0, height: 90}, box: ['css a:text-is("Tune")']}
+  - {name: tune-home, at: /settings/sprout, size: {width: 1100, height: 900}, of: css main}
+  - {name: tune-about, at: /settings/sprout/about, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 660}}
+  - {name: tune-talk, at: /settings/sprout/talk, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 420}}
+  - {name: tune-fine, at: /settings/sprout/talk, size: {width: 1100, height: 1500}, of: css main, crop: {x: 230, y: 330, height: 430}}
+  - {name: tune-voice, at: /settings/sprout/voice, size: {width: 1100, height: 1500}, of: css main, crop: {x: 230, height: 660}}
+  - {name: tune-groups, at: /settings/sprout/voice, size: {width: 1100, height: 1500}, of: css main, crop: {x: 230, y: 640, height: 640}}
+  - {name: tune-mail, at: /settings/sprout/mail, size: {width: 1100, height: 1100}, of: css main, crop: {x: 230, height: 760}}
+  - {name: tune-week, at: /settings/sprout/week, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 500}}
+  - {name: tune-engine, at: /settings/sprout/engine, size: {width: 1100, height: 1300}, of: css main, crop: {x: 230, height: 900}}
+  - {name: tune-reads, at: /settings/sprout/reads, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 520}}
+  # Your agents
+  - {name: agents-list, at: /settings/agents, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 640}}
+  - {name: agents-connect, at: /settings/tokens, size: {width: 1100, height: 2200}, of: 'css #connect', pad: 12}
+  - {name: agent-holds, at: /agents/agt_5VJQaLAvEC1DmoD7, size: {width: 1100, height: 1600}, of: css main, crop: {width: 1032, height: 420}}
+  - {name: agent-alone, at: /agents/agt_5VJQaLAvEC1DmoD7, size: {width: 1100, height: 1600}, of: css main, crop: {x: 656, y: 80, width: 376, height: 780}}
+  # Give an agent an item
+  - {name: give-start, at: /w/beacon/work/BCN-108, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
+  - {name: give-on, at: /w/beacon/work/BCN-9, of: css main, crop: {x: 12, y: 60, width: 650, height: 560}, steps: [{press: css .nw-menu summary}]}
+  - {name: give-now, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")']}
+  - {name: give-steer, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}
+  - {name: give-run, at: /runs/run-walk, size: {width: 1100, height: 1000}, of: css main, crop: {height: 620}}
+  - {name: give-ended, at: /runs/run-held, size: {width: 1100, height: 1000}, of: css main, crop: {height: 620}}
+  # The chief of staff
+  - {name: chief-open, at: /sprout, crop: {x: 322, y: 42, width: 302, height: 260}, box: ['css a[aria-label^="Chief of staff"] >> nth=0']}
+  - {name: chief-chat, at: /sprout, crop: {x: 624, y: 42, height: 818}, steps: [{press: 'text "Chief of staff"'}]}
+  - {name: chief-dock, at: /w/beacon/beacon-handbook, crop: {x: 910, y: 0, width: 390, height: 560}, steps: [{press: 'css [data-rail=sprout]'}, {press: 'css button:has-text("Chief of staff")'}]}
+  # Let agents work alone
+  - {name: alone-where, at: /agents/agt_5VJQaLAvEC1DmoD7/delegations/new, size: {width: 1100, height: 1700}, of: css main, crop: {height: 480}}
+  - {name: alone-what, at: /agents/agt_5VJQaLAvEC1DmoD7/delegations/new, size: {width: 1100, height: 1800}, of: css main, crop: {y: 590, width: 660, height: 800}}
+  - {name: alone-until, at: /agents/agt_5VJQaLAvEC1DmoD7/delegations/new, size: {width: 1100, height: 1800}, of: css main, crop: {y: 1330, width: 660, height: 200}}
+  - {name: alone-words, at: /agents/agt_5VJQaLAvEC1DmoD7/delegations/1, size: {width: 1100, height: 1400}, of: css main, crop: {x: 650, y: 80, width: 382, height: 480}}
+  - {name: alone-end, at: /agents/agt_5VJQaLAvEC1DmoD7/delegations/1, size: {width: 1100, height: 1800}, of: css main, crop: {y: 990, width: 660, height: 190}, box: ['css button:has-text("Revoke it now")']}
+  - {name: jobs-yours, at: /settings/jobs, size: {width: 1100, height: 1300}, of: css main, crop: {x: 270, y: 80, height: 470}, box: ['css [role=switch] >> nth=0']}
+  - {name: jobs-space, at: /w/platform/jobs, size: {width: 1100, height: 1300}, of: css main, crop: {height: 700}, steps: [{press: 'css summary:has-text("How it acts") >> nth=0'}]}
+  - {name: jobs-add, at: '/admin/jobs?tab=add&workspace=platform', size: {width: 1100, height: 1100}, of: css main, crop: {x: 230, height: 560}}
+  # Instructions
+  - {name: words-yours, at: /settings/sprout/words, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 420}}
+  - {name: words-space, at: '/settings/spaces/beacon', size: {width: 1100, height: 2400}, of: 'css section:has(> h2:has-text("Sprout in this space")), #sp-sprout', pad: 12}
+  # Friction
+  - {name: friction-top, at: /friction, size: {width: 1100, height: 1300}, of: css main, crop: {height: 560}}
+  - {name: friction-points, at: /friction, size: {width: 1100, height: 2400}, of: css main, crop: {y: 610, height: 560}}
+  - {name: friction-kinds, at: /friction, size: {width: 1100, height: 2400}, of: 'css section:has(> h2:has-text("Each kind of card"))', pad: 12}

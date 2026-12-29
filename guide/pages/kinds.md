@@ -1,0 +1,88 @@
+## See the stages of a kind
+
+A kind of work has its own stages. A bug may only need to be fixed and shipped. A contract may need two people to read it.
+
+On any item, press **How it flows**, under the title.
+
+![The stages of a kind of work, drawn as boxes with arrows](pictures/kinds-flow.webp)
+
+Each box is a stage. The number above it says how many items are in it. Work moves only along the arrows. The words under a box say what gets an item there, and who has to say yes.
+
+## See every kind in a space
+
+Open the space's **Settings** and press **Kinds of work**.
+
+![The kinds of work in a space](pictures/kinds-list.webp)
+
+## Add a kind
+
+1. Press **Add a work type**.
+2. Pick the closest template.
+
+   | Template | Its stages |
+   |---|---|
+   | Expedited | Build it, then ship it |
+   | Gated | Build it, test it, then a person says yes |
+
+3. Give it a name and save.
+
+Start with few stages. Add one only when work really waits there for something.
+
+---
+
+## Change the stages
+
+1. Press **Open the flow editor** beside the kind, and scroll to **Change how it flows**.
+
+   ![The stages of a kind, open for editing](pictures/kinds-edit.webp)
+
+2. For each stage, set its name, its class, and what it means.
+3. Under **Moves**, set which stage can follow which, and who may make that move.
+4. Save. Vantage first shows which items the change touches.
+
+The class tells Vantage how to count a stage: **To do**, **In progress**, **Done**, or put away. Lists and dates use it, so it matters more than the name.
+
+You cannot remove a stage that still has work in it. Move the work first.
+
+## What can move an item on
+
+| Set the move to | What happens |
+|---|---|
+| A person | Someone in the role you pick presses the button |
+| An approval | A card goes to a person's Inbox |
+| Proof | Vantage moves it when the [proof](view:proof) is there |
+| An agent | Only an agent makes this move |
+
+A move can also ask for something first, such as a note, a size, or a **Done when** list.
+
+## Choose who does each step
+
+Under **Who does each step** in the space's settings, three choices hold for all kinds in it.
+
+![Who sorts requests, approves designs, and checks finished work](pictures/kinds-steps.webp)
+
+- **New requests**: a person sorts them, or an agent does.
+- **Design approved by**: the agent goes ahead when you tell it to work, or a person has to say yes.
+- **Built work checked by**: the proof is enough, or a second agent looks at it, or a person does.
+
+## Share a kind between teams
+
+A kind can build on another one. It then takes over that one's stages, and later changes to them. Its page says what it adds and what it leaves out.
+
+## Set how items are written
+
+An admin sets the rules for titles and texts, for everyone. They are under **Admin**, then **Hub settings**, then **Writing**.
+
+![The limits and section names for items](pictures/writing-limits.webp)
+
+| Part | What it does |
+|---|---|
+| Limits | How long a title, an opening, and a line may be. Past it, the writer is told. Nothing is refused. |
+| Sections | What the headings in an item are called |
+| Rules | What good writing looks like here. Agents read these before they write. |
+| Everyday words | Words to avoid, and what to write in their place |
+| Examples | Whole items written the way you want them. Agents copy these most, so choose them with care. |
+
+## Who can change a kind
+
+The space's owner and its leads. When another editor changes one, it waits for a lead to say yes.

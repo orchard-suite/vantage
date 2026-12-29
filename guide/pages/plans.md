@@ -1,0 +1,155 @@
+## What a plan is
+
+![What a plan is, and how a sprint differs](view:slides-plans-and-sprints)
+
+An [epic](view:epics) says what belongs together. A plan says what you will do now, and it can hold work from any epic. Work that is in no plan is called the **backlog**.
+
+## Make a plan
+
+1. Press **Orchestrate** on the left, then **New plan**.
+
+   ![The New plan box](pictures/plan-new.webp)
+
+2. Say what you want done, such as "The open bugs, highest first, about 3 hours".
+3. Press **Draft it**. An agent looks through your open work and fills the plan. This takes a minute or two.
+4. Read what it chose. Nothing has started.
+
+You can also fill it yourself. Under **Or start from**, pick one:
+
+| Start from | What goes in the plan |
+|---|---|
+| **A view** | The next items from a list you saved |
+| **An epic** | The epic's open items that are in no other plan |
+| **Work I pick** | The items you tick in [the work list](view:work-list) |
+| **Empty** | Nothing. You add items one at a time |
+
+## Add work to it
+
+1. Open the plan and press **Add work**.
+
+   ![A plan with the Add work box open](pictures/plan-add.webp)
+
+2. Type the key of an item, such as BCN-90. To make a new item, type its title.
+3. Press **Add**. To choose from everything that is open, press **Pick from the list**.
+
+To take an item out, press the cross at the end of its row. The item stays. It goes back to the backlog.
+
+## Check it, then start it
+
+![A plan that has not started, with Refresh and Start anyway marked](pictures/plan-draft.webp)
+
+1. Press **Refresh**. An agent reads every item and looks for work that is already done, work that is really one item, and work in the wrong order.
+2. It lists the changes it would make. Tick the ones you agree with and press **Apply**.
+3. Press **Start**. Until you have refreshed the plan, this button says **Start anyway**.
+
+Each item starts by itself as soon as nothing is in its way. You do not have to start them one at a time.
+
+## Watch it run
+
+![A plan that is running, with its work in groups](pictures/plan-running.webp)
+
+The line at the top says how much is done, who started it, and the day it is likely to be finished. The work is in groups:
+
+| Group | What it means |
+|---|---|
+| **Needs you** | It has stopped until you answer or approve something |
+| **Building** | A person or an agent is on it now |
+| **Ready** | It can start. It waits for a free agent |
+| **Waiting** | It waits for other work. The row says which |
+| **Shipped** | It is done |
+
+Look at **Needs you** first. Everything else moves without you.
+
+---
+
+## Find a plan
+
+The left side of **Plans** lists every plan you have.
+
+![The list of plans, with its four groups numbered](pictures/plans-page.webp)
+
+1. **Running** plans have work under way.
+2. **Ready to start** holds plans nobody has started. "Never checked" means nobody has pressed Refresh.
+3. **Finished** plans shipped all their work, or their last day passed. One that says "In review" waits for you to look at it.
+4. **Put away** holds plans you hid. Their work is still in them.
+
+**At work now**, at the top, shows [every agent that is working](view:start-work).
+
+## Give a plan dates {#sprints}
+
+A **sprint** is a plan with a first and a last day.
+
+1. Open the plan and press the three dots.
+2. Press **Change its goal or dates**.
+3. Set **Starts** and **Ends**. To repeat it, choose how often under **Comes round**: every week, every two weeks, or every month.
+4. Press **Save**.
+
+When a repeating sprint ends, Vantage makes the next one with the same goal and puts the unfinished work first in it. Those items say "carried once" or "carried twice", so you can see what keeps slipping. An item that was carried twice is often too large, or no longer needed.
+
+## What Refresh does {#refresh}
+
+While an agent reads the plan, the plan and its items are locked. Nobody can change them until it is done, or until you press **Stop**. Work that is already being built goes on.
+
+It may suggest:
+
+| Suggestion | Why |
+|---|---|
+| Close an item | A change that shipped already did it |
+| Drop an item | Nobody needs it now |
+| Join two items | One change fixes both |
+| Split an item | It holds two pieces that can finish at different times |
+| Add an item | Something in the plan needs it, or it has the same cause |
+| Take an item out | It is real, but it is not for this plan |
+| Put one before another | The second one uses what the first one makes |
+
+If a suggestion is wrong, tell the agent why in the box under the list. It reads that part again. Nothing changes until you press **Apply**.
+
+A plan more than a week old usually has one or two things to change. Refresh it again before you start it.
+
+## Change the order
+
+Vantage puts a plan in order for you: work that other work needs comes first, then the highest priority. To change it, drag a row to its place.
+
+The order only decides which ready item starts first when there are more items than agents. If one item must finish before another starts, open the later one and add a **Blocked by** link.
+
+## Everything else you can do with a plan
+
+![The menu behind the three dots](pictures/plan-more.webp)
+
+| Choice | What happens |
+|---|---|
+| **Rename** | Changes its name |
+| **Change its goal or dates** | Changes the line under its name, and when it runs |
+| **Stop another plan and start this one** | Swaps them in one press |
+| **Copy it** | Makes an empty plan with the same goal, filled from the same place |
+| **Its history and fields** | Opens it as an item, with everything that happened to it |
+| **Put it away** | Hides it. Its work stays in it, and you can bring it back |
+
+**Ask my chief of staff** opens a chat about the plan. Say what to change in your own words, such as "Move everything about printing to the next sprint".
+
+## Stop a plan
+
+![Stop asks first, and says what will happen](pictures/plan-stop.webp)
+
+1. Press **Stop**. It says how many agents will stop.
+2. Press **Stop it**. Work they saved is kept, and the plan goes back to **Ready to start**.
+
+## Review a sprint that ended
+
+When a plan is finished, it asks you to look at what shipped.
+
+![The review of a sprint, with a screen that does not match its drawing](pictures/plan-review.webp)
+
+1. Start with **Does not match**. It shows screens that differ from the drawing they were made from, side by side. Press **Ask for the fix** to make an item for one.
+2. Go through the pictures of what changed. Press a picture, or drag over a part of it, to comment.
+3. Read **How the sprint went** at the end: what was in it at the start, what was added, what shipped, and where the time went.
+4. Press **Finish review**. Each comment becomes an item in your next plan that has not started.
+
+**Skip it** closes the review with no comments. The next sprint does not wait for either.
+
+## Rules to know
+
+- An item is in one plan at a time. Adding it to a second plan takes it out of the first.
+- An epic is never in a plan. Its items are.
+- Only a person can start or stop a plan. An agent can draft one.
+- To start work, you need the right to [start agents](view:start-work) in the space.

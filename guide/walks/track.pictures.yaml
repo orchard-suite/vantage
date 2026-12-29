@@ -1,0 +1,164 @@
+# The screens of work: one item, its proof and questions, lists, kinds, and showcases.
+size: {width: 1300, height: 900}
+of: css main
+hide: ['.rail-recent']
+pictures:
+  # Items
+  - name: item-page
+    at: /w/payments/work/PAY-100
+    pad: 0
+    crop: {x: 12, y: 12, height: 730}
+    marks: [{after: css .nw-road}, {after: css .nw-say}, {after: css .oi-lead p}, {after: 'css #done-when .oi-n'}, {after: 'css #activity .fo-n'}, {after: css .ic-facts dt >> nth=0}]
+  - name: item-new
+    at: /w/beacon
+    of: 'css dialog[open]'
+    steps: [{key: c}, {press: 'text "Item" in css dialog[open]'}, {type: The queue shows every order, into: 'css dialog[open] textarea >> nth=0'}, {type: Clerks miss orders that wait on a second page., into: 'css dialog[open] textarea >> nth=1'}]
+  - name: item-act
+    at: /w/payments/work/PAY-100
+    of: css .nw
+    pad: 12
+    box: [css .nw-acts a.btn.primary]
+  - name: item-more
+    at: /w/payments/work/PAY-62
+    crop: {x: 12, y: 60, width: 650, height: 620}
+    steps: [{press: css .nw-menu summary}]
+  - name: item-facts
+    at: /w/payments/work/PAY-100
+    of: css .oi-side
+    pad: 14
+  - name: item-details
+    at: /w/payments/work/PAY-100#more
+    of: 'css #more'
+    pad: 14
+  - name: item-aside
+    at: /w/payments/work/PAY-62
+    of: css .nw
+    pad: 12
+    steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Set aside")'}]
+  - name: item-link
+    at: /w/payments/work/PAY-100
+    of: css .it-link
+    pad: 10
+    steps: [{press: 'button "+ Add a link"'}]
+  - name: item-wrong
+    at: /w/payments/work/PAY-51
+    of: css .nw
+    pad: 12
+    steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Something is wrong")'}]
+  # Proof
+  - name: proof-list
+    at: /w/payments/work/PAY-100
+    of: 'css #done-when'
+    pad: 16
+  - name: proof-mark
+    at: /w/payments/work/PAY-100
+    of: 'css #done-when'
+    pad: 16
+    steps: [{press: 'button "Mark a line met"'}]
+  # Questions
+  - name: question-card
+    at: /w/beacon/work/BCN-25
+    of: css .nw
+    pad: 12
+  - name: question-more
+    at: /w/beacon/work/BCN-25
+    of: css .nw
+    pad: 12
+    box: ['button "Explain"']
+    steps: [{press: 'button "More about this"'}]
+  - name: question-step
+    at: /w/payments/work/PAY-66
+    of: css .nw
+    pad: 12
+  - name: question-block
+    at: /w/payments/work/PAY-100
+    of: css .oi-side
+    pad: 14
+    crop: {y: 340, height: 160}
+    steps: [{press: 'button "+ Add a question that blocks it"'}]
+  # Epics
+  - name: epic-page
+    at: /w/payments/work/PAY-55
+    of: css .oi-main
+    pad: 14
+    crop: {height: 700}
+  - name: epic-add
+    at: /w/beacon/work/BCN-14
+    of: 'css #parts'
+    pad: 16
+    steps: [{press: 'button "+ Add a part"'}]
+  - name: epic-feature
+    at: /w/beacon/work/BCN-52#more
+    of: 'css #more'
+    pad: 14
+    crop: {height: 420}
+    steps: [{press: 'button "Name its feature"'}]
+  - name: milestone-page
+    at: /w/beacon/work/BCN-45
+    crop: {x: 12, y: 12, height: 560}
+  # Lists
+  - name: lists-list
+    at: '/w/beacon?tab=work&look=list'
+    crop: {height: 700}
+  - name: lists-filter
+    at: '/w/beacon?tab=work&look=list'
+    crop: {height: 460}
+    steps: [{press: css main button:has-text("Owner")}]
+  - name: lists-board
+    at: '/w/beacon?tab=work&look=board'
+    crop: {height: 700}
+  - name: lists-lineup
+    at: '/w/beacon?tab=work&look=lineup'
+    crop: {height: 700}
+  - name: lists-display
+    at: '/w/beacon?tab=work&look=board'
+    crop: {height: 460}
+    steps: [{press: css main button:has-text("Display")}]
+  - name: lists-tick
+    at: '/w/beacon?tab=work&look=list&query=start%3A%20open'
+    crop: {y: 280, height: 572}
+    steps: [{press: 'css main input[type=checkbox] >> nth=1'}, {press: 'css main input[type=checkbox] >> nth=2'}]
+  - name: lists-save
+    at: '/w/beacon?tab=work&look=list&query=owner%3A%20me%20state%3A%20open'
+    crop: {height: 460}
+    steps: [{press: 'text "Save view"'}]
+  # Approvals
+  - name: approve-card
+    at: '/inbox?tab=approve'
+    size: {width: 1440, height: 900}
+    crop: {x: 440, y: 60, height: 660}
+  - name: approve-outside
+    at: '/inbox?tab=approve'
+    size: {width: 1440, height: 900}
+    crop: {x: 440, y: 60, height: 740}
+    steps: [{press: 'text "Apply shop infrastructure on acme/shop-infra"'}]
+  # Kinds
+  - name: kinds-flow
+    at: /w/beacon/flow/beacon-roadmap-kind
+    size: {width: 1300, height: 1100}
+    crop: {y: 370, height: 510}
+  - name: kinds-edit
+    at: /w/beacon/flow/beacon-roadmap-kind
+    size: {width: 1300, height: 2300}
+    crop: {y: 1110, height: 620}
+  - name: kinds-list
+    at: /settings/spaces/beacon
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-kinds'
+    pad: 8
+  - name: kinds-steps
+    at: /settings/spaces/beacon
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-steps'
+    pad: 8
+  - name: writing-limits
+    at: /admin/writing
+    size: {width: 1300, height: 1300}
+    crop: {x: 240, height: 770}
+  # Showcases
+  - name: showcase-page
+    at: /w/beacon/showcases/BCN-67
+    crop: {height: 480}
+  - name: showcase-list
+    at: /showcases
+    crop: {height: 520}

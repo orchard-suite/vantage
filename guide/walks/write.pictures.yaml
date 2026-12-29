@@ -1,0 +1,155 @@
+# The pictures of spaces, and of everything people write in them.
+size: {width: 1100, height: 900}
+hide: ['.rail-recent', '.v-peers']
+pictures:
+  - name: space-overview
+    at: /w/beacon
+    of: css main
+    crop: {height: 560}
+  - name: space-menu
+    at: /w/beacon
+    size: {width: 1300, height: 900}
+    steps: [{press: 'text "More" in css .spaces'}]
+    of: css .spaces
+    crop: {y: 300, height: 480}
+  - name: space-new
+    at: /w/beacon
+    size: {width: 1300, height: 900}
+    steps: [{press: 'text "New team space"'}, {type: Store openings, into: 'css #new-ws-name'}]
+    of: css .new-ws
+    pad: 14
+    box: ['button "Make it" in css .new-ws']
+  - name: space-general
+    at: /settings/spaces/beacon
+    of: css main
+    crop: {x: 250, height: 700}
+  - name: members-list
+    at: /settings/spaces/beacon
+    size: {width: 1100, height: 1400}
+    of: 'css #sp-members'
+    pad: 8
+    crop: {height: 620}
+  - name: access-close
+    at: /settings/spaces/beacon
+    of: 'css #sp-access'
+    pad: 10
+  - name: library-list
+    at: /library
+    of: css main
+    crop: {height: 560}
+  - name: library-tiles
+    at: '/library?space=beacon'
+    steps: [{press: 'text "Tiles"'}]
+    of: css main
+    crop: {height: 560}
+  - name: library-folder
+    at: '/library?space=beacon'
+    of: css main
+    crop: {height: 420}
+  - name: page-new
+    at: /w/beacon/beacon-handbook
+    steps: [{key: c}, {press: 'text "Page" in css dialog[open]'}, {type: Opening a store, into: 'css dialog[open] textarea >> nth=0'}, {type: Who does what in the first week., into: 'css dialog[open] textarea >> nth=1'}]
+    of: 'css dialog[open]'
+  - name: page-read
+    at: /w/beacon/beacon-handbook
+    size: {width: 1300, height: 560}
+    of: css main
+  - name: deck-read
+    at: /w/beacon/how-a-price-change-reaches-a-shelf
+    size: {width: 1100, height: 700}
+    of: css main
+  - name: deck-comment
+    at: /w/beacon/how-a-price-change-reaches-a-shelf
+    size: {width: 1100, height: 700}
+    steps: [{press: 'button "Next slide"'}, {press: 'button "Comment"'}, {press: css .v-slides-stage, at: [0.27, 0.5]}]
+    of: css main
+  - name: deck-present
+    at: /w/beacon/beacon-release-deck
+    size: {width: 1100, height: 760}
+    steps: [{press: 'button "Present full screen (P)"'}]
+    of: css body
+  - name: style-colors
+    at: /styles/payments/shop-style
+    of: css main
+  - name: diagram-read
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 640}
+    of: css main
+  - name: diagram-box
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 640}
+    steps: [{press: 'text "Shop API"'}]
+    of: css main
+  - name: diagram-new
+    at: /new
+    size: {width: 1100, height: 760}
+    of: css main
+  - name: diagram-edit
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 640}
+    steps: [{press: css .v-edit-btn}]
+    of: css main
+  - name: diagram-steer
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 640}
+    steps: [{press: css .v-dock-btn}, {press: 'text "Steer"'}]
+    of: css main
+  - name: diagram-story
+    at: '/w/payments/follow-a-label#tour'
+    size: {width: 1100, height: 700}
+    of: css main
+  - name: comments-dock
+    at: /w/beacon/beacon-map
+    size: {width: 1100, height: 700}
+    steps: [{press: css .v-dock-btn}]
+    of: css main
+    crop: {height: 420}
+  - name: versions-list
+    at: /w/beacon/beacon-handbook
+    size: {width: 1100, height: 700}
+    steps: [{press: css .v-dock-btn}, {press: 'text "History"'}]
+    of: css .v-dock
+    crop: {height: 330}
+  - name: share-link
+    at: /w/beacon/beacon-map
+    steps: [{press: css .v-share-btn}]
+    of: css .v-dlg
+  - name: share-embed
+    at: /w/beacon/beacon-map
+    steps: [{press: css .v-share-btn}, {press: 'text "Embed" in css .v-dlg'}]
+    of: css .v-dlg
+  - name: share-people
+    at: /w/beacon/beacon-map
+    steps: [{press: css .v-share-btn}, {press: 'text "People" in css .v-dlg'}]
+    of: css .v-dlg
+  - name: share-publish
+    at: /settings/spaces/beacon
+    of: 'css #sp-pubs'
+    pad: 10
+  - name: export-choices
+    at: /w/beacon/beacon-map
+    steps: [{press: css .v-export-btn}]
+    of: css .v-dlg
+  - name: import-drop
+    at: /import/beacon
+    of: css main
+  - name: guide-tab
+    at: '/w/beacon?tab=guide'
+    of: css main
+    crop: {height: 700}
+  - name: doc-tools
+    at: /w/beacon/beacon-handbook
+    of: css .v-head .v-tools
+    pad: 26
+    marks: [{above: css .v-dock-btn}, {above: css .v-export-btn}, {above: css .v-edit-btn}, {above: css .v-present-btn}, {above: css .v-share-btn}, {above: 'css .v-more'}]
+  - name: page-comment
+    at: /w/beacon/beacon-handbook
+    size: {width: 1100, height: 700}
+    steps: [{select: 'text "The Platform team owns Beacon. Ask in its channel first."'}, {key: c}]
+    of: css main
+    crop: {height: 480}
+  - name: library-more
+    at: '/library?space=beacon'
+    steps: [{press: 'text "Tiles"'}, {show: 'text "How a release starts"'}, {press: 'css [aria-label="More for How a release starts"]'}]
+    of: css main
+    crop: {x: 440, y: 268, height: 300}

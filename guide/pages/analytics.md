@@ -1,0 +1,74 @@
+## Open it
+
+1. Open a space and press **Overview**.
+2. Press **Analytics** above the numbers on the right.
+
+![A week in numbers](pictures/numbers-top.webp)
+
+To see all your spaces together, press **Search** and choose **Open analytics across my spaces**.
+
+## Read the numbers
+
+| Number | What it counts |
+|---|---|
+| **runs** | How many times an agent worked on something |
+| **items shipped** | Items that were finished |
+| **median from taking it to shipped** | How long an item takes from the moment someone begins. Half take less, half take more |
+| **releases** | Releases that carried an item |
+| **came back** | Items that were opened again after they were finished |
+| **median wait** | How long questions and approvals waited for a person |
+| **commits on default branches** | Code changes that landed. This is for context. It is not a target |
+
+The small line under a number compares it with the week before.
+
+Look at **median wait** first. It is often the largest delay, and the easiest one to change.
+
+## Choose what it counts
+
+Use the buttons at the top.
+
+| Button | What it does |
+|---|---|
+| The space's name, **My spaces**, **Estate** | Counts one space, all of yours, or the whole organization |
+| **Everyone**, **Mine** | Counts everybody's work, or only yours and your agents' |
+| **Earlier**, **Later** | Moves one week back or forward |
+
+**Estate** is only for admins and people who may read the whole organization.
+
+---
+
+## Read the charts
+
+![Items shipped each day, and how long each size takes](pictures/numbers-charts.webp)
+
+**Items shipped a day** has one bar for each day, split by space. If most of the week's work is finished on Friday, items are probably too large.
+
+**Typical time from start to ship** has one bar for each size. Large items should take clearly longer than small ones. If they do not, your sizes do not mean much, and [forecasts](view:forecasts) will be less sure.
+
+## Read the tables
+
+![The same numbers for each agent and each person](pictures/numbers-tables.webp)
+
+| Table | Use it to see |
+|---|---|
+| **By agent** | Which agents finish work, and whose work comes back |
+| **By person** | Who has work moving |
+| **By area** | How each team is doing |
+| **By workspace** | Where the work happens |
+| **Load** | How much open work each person owns, and how many weeks that is at their pace |
+
+A person with more than eight open items and more than eight weeks of work is marked as over. Do not give them more. Ask them what can move.
+
+## Who sees numbers about a person
+
+The tables **By person** and **Load** show you your own row and the rows of people who report to you. Admins can see everyone, and so can anyone the space's owner gave access to the numbers. Everybody else sees totals only.
+
+## Keep a number where you see it
+
+Press the pin on a number to put it on a [dashboard](view:dashboards). It stays up to date there.
+
+## What it counts and when
+
+- A thing counts on the day it happened, in the organization's time zone.
+- Only spaces you can open are counted. Two people can see different totals for the same week.
+- An item that was finished, opened again, and finished again counts as finished twice, and as **came back** once.

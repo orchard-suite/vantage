@@ -1,0 +1,145 @@
+## Open Sprout
+
+1. Press **Sprout** on the left of any page. It opens beside the page you are on.
+
+   ![Sprout, open beside a page](pictures/sprout-open.webp)
+
+2. Type what you want in the box at the bottom.
+3. Press **Enter**, or the arrow.
+
+Sprout knows which page you have open. You can say "this page" or "this item", and it knows what you mean.
+
+If you want more room, press the button with two arrows at the top. The conversation fills the screen.
+
+## Ask for something
+
+Ask for the finished thing. "Make me two slides about this" works better than "how do I make slides?"
+
+| You want to | Ask it like this |
+|---|---|
+| Know what to do | What waits for me, and what should I do first? |
+| Understand something | Explain this page to someone who started today |
+| Make something | Turn this page into five slides for the store managers |
+| Find something | Which bugs about labels are still open? |
+| Change something | Move every bug without an owner to Bob |
+| Learn Vantage | How do I share this with someone outside? |
+
+For the last kind, Sprout reads this guide first. Its answer fits the version of Vantage that you have.
+
+## Read the answer
+
+![An answer from Sprout](pictures/sprout-answer.webp)
+
+1. How long it worked. Press it to see each step.
+2. What it made. Press **Open** to look at it beside the conversation.
+3. The answer, in words.
+
+If something is wrong, say so in the box: "The second slide is too long. Two lines at most." It changes the same slides. It does not start over.
+
+## Answer when it asks
+
+Sprout stops when it needs you to choose.
+
+![A question from Sprout, with two choices](pictures/sprout-asks.webp)
+
+Pick a choice, or type your own answer in the box, and press **Submit answer**.
+
+## Say yes before something is sent
+
+Sprout never sends anything to another person by itself. It shows you the message first.
+
+![A mail that waits for Send](pictures/sprout-send.webp)
+
+- Press **Send** and it goes.
+- Press **Cancel** and it does not.
+- To change it, say what to change. You get a new one to look at.
+
+---
+
+## Check what it did
+
+Press the line that says how long it worked. Every step is there: what it searched for, what it read, and what it changed.
+
+![The steps behind one answer](pictures/sprout-steps.webp)
+
+Press a step to see all of it. Do this when an answer surprises you. Most of the time Sprout read the wrong page, and you can tell it the right one.
+
+Sprout acts as you. It can open only what you can open, and it can change only what you can change. It can never approve something for you.
+
+## Change what it does while it works
+
+You do not have to wait for it to finish.
+
+- Type a message and send it. It waits in line until this step is done. You can still edit it or take it back.
+- Press **Stop** to end the work. What it has already saved stays.
+- Point at a message of yours and press **Edit from here**. Sprout goes back to that moment and tries again from your new words.
+
+## Give it something to work with
+
+| To give it | Do this |
+|---|---|
+| A file or a picture | Press the paperclip, drag it in, or paste it |
+| Part of a page | Select the words and press **Ask Sprout** |
+| An item, a page, or a person | Type `@` and pick it from the list |
+| An answer it gave before | Select part of the answer and comment on it |
+
+![Words selected on a page, with Ask Sprout above them](pictures/sprout-passage.webp)
+
+## Use the commands
+
+Type `/` in the box to see what you can do there.
+
+![The commands in the message box](pictures/sprout-slash.webp)
+
+| Command | What it does |
+|---|---|
+| `/model` | Picks another model for this conversation. A stronger one is better at hard questions and costs more |
+| `/side` | Asks a small question in a second conversation, so this one stays on its subject |
+| `/clear` | Starts fresh. The old messages stay on the screen, but Sprout no longer uses them |
+
+Start a new conversation for each new subject. A long conversation about five things gives worse answers.
+
+## Choose where it runs
+
+If your organization has set up more than one kind of Sprout, there is a name under the box in a new conversation. Press it to pick another.
+
+![The list of places a conversation can run](pictures/sprout-where.webp)
+
+Each one is made for a kind of work, such as writing or building. A computer of yours can be in this list too. [Connect an agent](view:connect-agents#your-machines) shows how. You cannot change this after the first message.
+
+## Find an old conversation
+
+The full page has a list of your conversations on the left.
+
+![The list of conversations](pictures/sprout-list.webp)
+
+A dot shows that something happened since you last looked. **Needs your answer** means that Sprout is waiting for you.
+
+Point at a conversation to get three buttons.
+
+![The three buttons on a conversation](pictures/sprout-row.webp)
+
+1. Keep it at the top of the list.
+2. Hide it until a day you choose.
+3. Put it away, because you are done with it.
+
+Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back.
+
+## Rename or delete a conversation
+
+Press the name of the conversation at the top.
+
+![The menu under a conversation's name](pictures/sprout-menu.webp)
+
+Only you can read your conversations, unless your organization keeps them as records. Then each conversation tells you so. A deleted conversation cannot be brought back.
+
+## When Sprout stops
+
+| It says | What to do |
+|---|---|
+| You reached your limit | Wait until the next day or month, or ask an admin for more |
+| It was cut short | Press **Resume**, and it goes on from where it was |
+| It is waiting for a machine | Wake the computer it runs on |
+| It cannot open something | Ask the owner of that space to let you in |
+
+An admin sets the limits. See [Look after Sprout](view:sprout-admin).

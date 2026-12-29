@@ -1,0 +1,100 @@
+## Get Sprout ready for people
+
+Press **Admin**, then **Sprout**. Go through the tabs from left to right.
+
+![How Sprout is doing](pictures/sa-overview.webp)
+
+1. **Settings.** Set how much a person may spend. See below.
+2. **Instructions.** Write what every conversation should know about your organization.
+3. **Tools and skills.** Turn on mail, calendar, or files.
+4. **Agents.** Choose who may use which kind of Sprout.
+
+Then open Sprout yourself and try it, before you tell anyone.
+
+## Limit what it may spend {#limits}
+
+![The limits on spending](pictures/sa-spend.webp)
+
+| Limit | A good start |
+|---|---|
+| **Each person a day** | Start low. After a week, look at **Use** and set it from what people really need |
+| **The organization a month** | What you are ready to pay in a bad month |
+| **One turn may cost** | Leave it. It stops one question from costing a lot |
+| **A big job may cost** | Leave it. A long piece of work may go up to this |
+
+A person who gets to the limit sees **Spending limit reached**, with the time it starts again. They can let Sprout go on by itself then. Nothing they made is lost.
+
+Agents that build things have a limit of their own. It is in **Admin**, then **Money**.
+
+![The limits on the Money page](pictures/money-limits.webp)
+
+Press **Change** beside a line. You can give one person a lower limit than the others. **Builders at once** says how many agents may build at the same time.
+
+## Turn on tools
+
+![The switch that turns on mail for everyone](pictures/sa-tools.webp)
+
+1. Press **Check as me**. Sprout tries the tool with your own account.
+2. If it works, turn on the switch.
+
+Everyone has the tool from their next conversation. It always uses the person's own account, so nobody can read somebody else's mail.
+
+---
+
+## Decide who uses which agent
+
+![Agents that wait for approval, and who may use each](pictures/sa-agents.webp)
+
+The top part has new versions. A new version that can reach more than the last one waits for you. The card says exactly what is new. The old version goes on until you press **Approve**.
+
+The lower part says who may use each agent. Pick a person or a team and press **Give**. Press the cross beside a name to take it away.
+
+## Write personas
+
+A persona is a set of instructions with a name. A person picks one for a conversation.
+
+![A persona, with its words and its versions](pictures/sa-persona.webp)
+
+- **Open to** limits it to some spaces.
+- A saved text is used from the next conversation on.
+- **Go back to it** brings back an older version.
+
+Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
+
+## Choose what people are asked
+
+[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there.
+
+![The questions that people are asked](pictures/sa-form.webp)
+
+- Turn off a card that makes no sense for you.
+- **Add a question** adds one of your own, such as "I approve purchase orders". You also write the sentence that Sprout reads when somebody ticks it.
+- **Set for everyone** makes a choice for all. People see it, but cannot turn it off.
+
+## See who uses it, and what it costs
+
+![Use by day, person, and space](pictures/sa-use.webp)
+
+**Use** counts the turns and the cost for each person, space, and model. You see numbers only. You never see what anybody wrote.
+
+**Money** shows all AI in the organization, also the agents on people's own computers.
+
+![What was used this month](pictures/money-used.webp)
+
+The grey part was used but never reported to Vantage. Vantage cannot stop that part when a limit is reached.
+
+## Keep conversations as records {#records}
+
+Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law.
+
+1. Ask Sprout to turn on records, and say how many days to keep them.
+2. Name the people who may read them. Being an admin is not enough.
+3. Tell everyone. Vantage does this too: each person sees a note in Sprout.
+
+Conversations from before that day stay private.
+
+The people you named open **Kept conversations**. They must give a reason each time.
+
+![Who looked at a kept conversation](pictures/kept-list.webp)
+
+Everyone who opens this page can see who looked, when, and why.
