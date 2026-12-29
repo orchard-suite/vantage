@@ -278,7 +278,7 @@ views:
   - id: work-list
     kind: doc
     title: 'The work list'
-    line: 'The work list shows every open item you can see in one table. This page explains how to filter it, choose its columns, and act on many items at once.'
+    line: 'The work list shows every open item you can see. This page explains how to pick a view, filter it, change how it looks, and act on many items at once.'
     file: pages/work-list.md
     features: [work-list]
   - id: start-work

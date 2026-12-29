@@ -4,29 +4,33 @@ Open the space and press **Work** in its menu.
 
 ![The work of a space, as a list of what can start](pictures/lists-list.webp)
 
-It opens on **What can start**. The rows are in groups: what can start now, what is blocked, and what is in progress.
+It opens on **What can start**. The rows are in groups: what can start now, what is blocked, and what is in progress. Press a row to open the item beside the list.
+
+This is [the work list](view:work-list) you know from Orchestrate, with the work of this one space.
 
 ## Switch what you see
 
-The four names above the search box are ready-made lists.
+The names at the left are ready-made lists. On a phone, press the name at the top.
 
 | List | What is in it |
 |---|---|
 | What can start | Open work, grouped by whether anything is in its way |
 | Incoming | What was added in the last seven days |
-| Mine | What you own |
-| Everything | All of it, with finished work too |
+| Mine | What you hold |
+| Everything, with finished | All of it, with finished work too |
+
+[The work list](view:work-list#views) explains the others.
 
 ## Narrow the list
 
-1. Press a word under the search box, such as **Owner**.
-2. Pick one or more. The number beside each says how many items it has.
+1. Press **Filter**, then pick what to filter by, such as **Owner**.
+2. Tick one or more. The number beside each says how many items it leaves.
 
-   ![The Owner filter, open, with a count beside each name](pictures/lists-filter.webp)
+   ![The Filter menu on Owner, with a count beside each name](pictures/lists-filter.webp)
 
-3. The choice shows in the search box. Press the small cross on it to take it off.
+3. The choice shows above the list. Press the small cross on it to take it off.
 
-You can also type words from a title into the search box.
+To find words in a title, type them in the box at the top of the same menu.
 
 ## See it as a board
 
@@ -40,39 +44,44 @@ If the item may not go there yet, the card goes back and tells you what is missi
 
 ## Show more or less in each row
 
-- **S**, **M**, and **L** set how tall the rows are. Taller rows show more facts.
-- **Display** picks which facts you see, such as size or due date.
+Above the list, **Group** gathers rows, for example by owner. **Display** picks which row comes first, how tall the rows are, and which facts you see.
 
-  ![The facts a list can show](pictures/lists-display.webp)
+![The Display menu, open over the list](pictures/lists-display.webp)
 
-- **Group** gathers rows, for example by owner. **Sort** picks which row comes first.
-- On a board, **Lanes** splits the cards into rows, for example one for each person.
+These choices are for you alone. If you may write in the space, **Set this for everyone in the space** makes your choice the first one that others see.
 
-These choices are for you alone. **Set default for everyone** in **Display** makes your choice the first one that others see.
+## Change what a board shows
+
+A board has its own controls above the columns.
+
+- Press a word such as **Owner** to filter, or type in the search box.
+- **S**, **M**, and **L** set how much each card shows.
+- **Display** picks which facts the cards show.
+- **Lanes** splits the cards into rows, for example one for each person.
 
 ## Change many items at once
 
-1. Tick the boxes at the left of the rows. The box in a group's head ticks the whole group.
+1. Point at a row and tick the box at its left. On a phone, press **Pick** first.
 2. Use the bar that comes up at the foot.
 
    ![Two items ticked, with the bar that acts on both](pictures/lists-tick.webp)
 
-You can move them to another stage, put them in a plan, change their owner or type, set a label, or hand them to an agent. If one of them cannot be changed, that one stays ticked and says why.
+You can put them in a plan, start them, set one thing on all of them, or set them aside. Vantage changes the ones it can, and says which it could not and why.
 
 ## Keep a list you use often
 
 1. Narrow the list the way you want it.
-2. Press **Save view**, type a name, and pick who sees it: **Just me** or the space.
+2. Press **+ Save this view**, type a name, and pick who sees it: **Just me** or **Everyone in the space**.
 
    ![A list being saved under a name](pictures/lists-save.webp)
 
-3. Press **Save**. It shows beside **Everything** from now on.
+3. Press **Save**. It shows under **Yours** from now on.
 
 Views that the whole space sees are made by its leads. If you are not one, your view is sent to them as a suggestion.
 
 ## Type a filter
 
-The search box takes exact filters. Write a name, a colon, and a value. Put several next to each other to combine them.
+The box at the top of the **Filter** menu takes exact filters. Write a name, a colon, and a value, then press Enter. Put several next to each other to combine them. On a board, use the search box.
 
 | Type | You get |
 |---|---|
@@ -93,6 +102,6 @@ A tag is a word for something that cuts across all work, such as `security`. The
 
 ## The lineup
 
-**Lineup** shows the order in which agents pick up the work: what is moving now, then what comes next. [The roadmap](view:roadmap) explains it.
+**Lineup**, at the top right, is the same list in the order people and agents take the work. Drag a row to change its place. [The roadmap](view:roadmap#change-what-comes-first) explains it.
 
 ![The lineup of a space](pictures/lists-lineup.webp)

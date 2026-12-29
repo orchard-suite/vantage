@@ -5078,49 +5078,36 @@ the item that replaced it.
   but the agents' watchlist, proposals, insights, goals, and
   milestones. Its looks are List, Board, and, where a scope above
   steers the space, Lineup; planning the work and handing it out is the
-  space's Orchestrate, one link below the list (VAN-3180). A type is a clause of the item query (see Queries below),
-  never a place of its own: `kind: shop/work`. The query is typed in
-  its bar, where each clause stands as a chip in a person's words that
-  they change or remove (VAN-5044). Facets beside the bar (Type, Plan,
-  Epic, and Owner, the places every piece of work stands in, then Kind,
-  Filed by, State, Working on it, and Created) each write one clause and count each
-  choice. Its views run across the top: What can start, Incoming (filed
-  in the last seven days), Mine, and Everything, then the reader's
-  own saved views and the ones shared in the space; Save view keeps
-  what is typed as either. A link to the tab that names no query opens
-  on What can start (VAN-5084); an empty `query=` asks for everything.
-  What can start is the query `start: open`, and any list whose query
-  names `start:` reads the same way: one sentence counts what can start
-  now, what is blocked, and what is in progress, and the rows stand in
-  groups, Can start now, Blocked, In progress, New requests, and Set
-  aside, which is folded until it is pressed. Each row ends in its next
-  step. One that can start has Start, where a builder takes the work
-  and the reader may hand it out, and says how many items it frees. A
-  blocked one names what it comes after: the work at the root of its
-  waits, each a link, or `your answer` or `its approval` where a question
-  or an approval on its own page is what stops it. One in progress names
-  who is on it, with Open the conversation, or says it is in line, with
-  Open and the key of the started work that holds it. Every other view opens
-  grouped by the day each item was filed, newest first. Each day's head
-  is one sentence of what was filed and by whom, the most first, with
-  each person past the third counted together, and each name a link
-  that narrows the list to what that person filed; on its right it
-  says how many of the day's items an agent holds. Today shows its
-  first ten rows and every other day its first four; the rest fold
-  into one link to the whole day. One sentence beside the views counts
-  what the list holds by state, and the bar counts it. Rows open one
-  line tall (S: the title, then the type, filer, state, and who is
-  working on it, each in a column down the list; a blocked or failed
-  item says so in its state); M puts those facts on a second line and L
-  adds the labels on a third. How long since it moved is one of the
-  fields Display adds, and a list groups by any of its fields. A row leaves out
-  a field the query already fixes: the type under `kind:`, the filer
-  under `asker:`. Old links that name `&kind=` still open, with the
-  type moved into the query. A person who writes the space selects
-  many rows, or a day's rows with the box on its head, and acts on
-  them at once: across types they assign; within
-  one type they also move, delegate, or label. Each is its own call
-  through the same gate, and a refusal stays with its row.
+  space's Orchestrate, one link below the list (VAN-3180). The list and
+  the lineup are the one work list Orchestrate's Work draws
+  (guide#orchestrate), over this space alone: the same views, Mine beside
+  them, the same filter, groups, order, columns, and tray. A type is a
+  clause of the item query (see Queries below), never a place of its own:
+  `kind: shop/work`. Its address holds the view as `view=` (`start`,
+  `incoming`, `mine`, `requests`, `all`, or a saved view's name), what is
+  picked beyond it as `query=`, and `group=`, `sort=`, `cols=`, and
+  `rows=` for how it is drawn; an agent's link names only what it needs,
+  and `sort=lineup` is the lineup, where a drag writes the order. Links
+  from before, with `look=`, `kind=`, or a query and no view, open the
+  same rows. With no view named it opens on What can start (VAN-5084).
+  What can start is all open work in the groups Needs you, Can start now,
+  Blocked, In progress, New requests, and Set aside, and one sentence
+  counts what can start now, what is blocked, and what is in progress.
+  Each row ends in its next step. One that can start has Start, where a
+  builder takes the work and the reader may hand it out, and says how
+  many items it frees. A blocked one names what it comes after: the work
+  at the root of its waits, a link, or `your answer` or `its approval`
+  where a question or an approval on its own page is what stops it. One
+  in progress says who or what is on it. Incoming groups by the day each
+  item was filed, newest first, and each day's head is one sentence of
+  what was filed and by whom, the most first, with each person past the
+  third counted together. A row opens its item beside the list. A person
+  who writes the space picks rows and acts on them at once; each is its
+  own call through the same gate, and one that is refused says why.
+  The board keeps a page of its own: the query typed in a bar, where
+  each clause stands as a chip (VAN-5044), facets beside it that each
+  write one clause, the space's saved views across the top, lanes, and
+  Display.
 - `vantage_outline @me` is your person's own work across every
   space: what waits on them (a review, a question, a move a role of
   theirs makes, each with what it waits for, and each proposed record they
@@ -10364,13 +10351,13 @@ any other query (`saved: <slug>` too) reads as a roadmap the same way.
 A department's space (one whose owner scope has scopes under it,
 and that serves no program) opens on its whole scope instead, `scope: <dept> parent: none`: the
 department's goals with every program's roadmap under them. Its Lineup
-look is `scope: <steering scope> state: open sort: lineup`, where a drag
+is the open work in the order of that scope, `scope: <steering scope>
+state: open sort: lineup`, where a drag
 places an item in that scope's lineup (guide#steering-a-department). The
 steering scope is the space's owner scope when it steers, else the
 nearest steering scope above it, so a program's space under a steering
-department shows the department's lineup too. A query that names its own
-`scope:` keeps it. With no steering at or above the space, the look says
-no lineup is set and who may set one. A
+department shows the department's lineup too. With no steering at or above the
+space, there is no Lineup to open. A
 type's definition is setup: its lifecycle, labels, and delivery
 path are listed under the space's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a
@@ -11214,17 +11201,24 @@ all it needs, in order, or alone. While builders are free, At work now
 names the first plan that is ready and the epic in no plan to start, and
 Today says the same when nothing is building.
 
-**Work** is every open thing in one table. Its views are at the left:
-Everything open, Needs you, Just came free, "Started, nobody on it", In
-no plan, Bugs, No type yet, and Requests, then the person's own saved
-ones, then what is kept out of the way (Set aside, and Found by
-machines). A filter is picked from lists, each choice with its count, and
-nobody types a query: the item query (guide#queries) is what a view
-stores, so an agent's `query=` link opens the same rows with the same
-filters. A column heading sorts, and the lineup is one of the sorts,
-where a row is dragged to its place. Boxes pick rows, and one bar at the
-foot acts on what is picked: a new plan from it, a plan that is open, or
-a type, priority, size, or state. Over the list, Start here names the
+**Work** is every open thing in one list, the same list a space's own
+Work tab draws. Its views are at the left: What can start, Needs you,
+Just came free, "Started, nobody on it", Incoming, In no plan, Bugs, No
+type yet, Requests, Everything open, and "Everything, with finished",
+then the person's own saved ones, then what is kept out of the way (Set
+aside, and Found by machines). One line over the rows holds what the view
+picks by, what the person added, Filter, a sentence of what the list
+holds, Group, and Display. A filter is picked from lists, each choice
+with its count, and a box at the top of the same menu finds words or
+takes an item query (guide#queries); a query is what a view stores, so an
+agent's `query=` link opens the same rows with the same filters. Group
+gathers the rows, by what can start, epic, plan, day filed, and more.
+Display holds the order, the row size, and the columns, and Vantage keeps
+each choice for the view it was made in. The lineup is one of the orders,
+where a row is dragged to its place. A row opens its item beside the
+list. Boxes pick rows, and one bar at the foot acts on what is picked: a
+new plan from it, a plan that is open, a start, a value set on all of
+them, or set aside. Over the list, Start here names the
 epic to start (guide#the-one-order), why it comes first, and starts all of
 it in one press; where several may start whole it names up to three. It
 folds to a line, and takes nothing from the list. Grouped by epic, the
@@ -12078,8 +12072,8 @@ scopes:
 - Read the lineup as rows with `vantage_outline "?scope: delivery state:
   open sort: lineup"`: the lineup is the one the query's top `scope:`
   names, however the rest of the query is nested. People drag it on the
-  Work tab of the department's space, or of any space under it, in its
-  Lineup look (guide#roadmaps). Over HTTP: `GET` and `PUT /steering` (`{"text":
+  Work tab of the department's space, or of any space under it, under
+  Lineup (guide#roadmaps). Over HTTP: `GET` and `PUT /steering` (`{"text":
   "..."}`), and `POST /steering/<scope>/lineup` with `{"item": "SW-12",
   "place": "first" | "last" | "out" | {"before": "PLAN-3"} | {"after":
   "PLAN-3"}}`. A place beside an item not yet lined up lines that item up

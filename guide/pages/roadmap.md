@@ -56,13 +56,13 @@ To move one item to **Now** without starting another plan, add it to the plan th
 People and agents take work from the top of the list. To change the order:
 
 1. In the space, press **Work**, then **Lineup**.
-2. Drag a card up or down in its column.
+2. Drag a row up or down. The line shows where it will land.
 
-   ![A card being dragged above another in the To do column](pictures/road-drag.webp)
+   ![The Lineup, with a row being dragged to a higher place](pictures/road-drag.webp)
 
-To do this without dragging, press the card. Then press **Move up** or **Move down**.
+To do this without dragging, tick the row and press **Set**, then **Lineup**. Choose **First**, **Last**, or **Out of the lineup**. This is also how you move many items at once.
 
-![The card's panel with Move up marked](pictures/road-sheet.webp)
+![The Set menu on Lineup, with First, Last, and Out of the lineup](pictures/road-sheet.webp)
 
 ---
 
@@ -85,39 +85,31 @@ Open the item. **Planned for**, on the right, names its group and its plan.
 
 ![An item's details, with Planned for marked](pictures/road-planned.webp)
 
-## Read the Lineup tab
+## Read the Lineup
 
-A program keeps one order for all of its work. It is called the **lineup**. The **Lineup** tab in **Work** shows who is working on what, and what can start next.
+A program keeps one order for all of its work. It is called the **lineup**. The **Lineup** in **Work** is the work list in that order, so the first row is what comes first.
 
-![The Lineup tab with its four parts numbered](pictures/road-lineup.webp)
+![The Lineup, with each item's place and how it stands](pictures/road-lineup.webp)
 
-1. **In flight** lists the work that has started, and who has each item.
-2. **Next** gives the next item that can start in each epic.
-3. **To do** holds work that has not started, in order.
-4. **Doing** holds work that has started.
+The end of each row says how the item stands.
 
-### Why an item was skipped
-
-When the first item in an epic cannot start, Vantage skips it and says why beside the epic.
-
-![The Next part, with skipped items and the reason for each](pictures/road-next.webp)
-
-| It says | What to do |
+| It says | What it means |
 |---|---|
-| **held by** a person | Someone already has it. Ask them, or wait |
-| **waits on** an item | Finish the other item first. Move it up if this one matters more |
-| **waits on the answer to its question** | Open the item and answer the question |
+| **Start** | It can start now |
+| **after** an item | It is passed over until the other item is done. Move that one up if this one matters more |
+| **Answer** | It waits for your answer. Press it to read the question |
+| **Being worked on**, or what an agent is doing | It has started |
 
-## Put many items in order at once
+If the space has no lineup yet, the **Lineup** button is not there. Ask the program's steward to set one.
 
-1. In **Orchestrate**, press **Work**.
-2. Press **Columns** and tick **Lineup**.
+## See what is next in each epic
 
-   ![The Columns menu, with Lineup marked](pictures/work-columns.webp)
+1. In **Work**, press **List**.
+2. Press **Group**, then **Epic**.
 
-3. Press the **Lineup** heading to sort by it. Then drag rows into the order you want.
+![The work grouped by epic, with how many can start now in each](pictures/road-next.webp)
 
-To move items straight to one end, tick them and press **Set**, then **Lineup**. Choose **First**, **Last**, or **Out of the lineup**.
+The epics stand in the order they can start, and each one says how many of its items can start now.
 
 ## See if the work will be late
 

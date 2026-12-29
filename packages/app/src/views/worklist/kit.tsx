@@ -92,7 +92,7 @@ export function Pop({ within, label, className, children }: { readonly within: R
 /** A line of a menu: a tick where it is on, its words, and a word or a number at its end. */
 export function Opt({ text, small, end, on, tick, more, disabled, onPick, onHover }: { readonly text: ReactNode; readonly small?: ReactNode; readonly end?: ReactNode; readonly on?: boolean; /** The list shows which of its lines are on, one or several. */ readonly tick?: 'one' | 'many'; readonly more?: boolean; readonly disabled?: boolean; readonly onPick?: (() => void) | undefined; readonly onHover?: () => void }) {
   return (
-    <button type="button" className={`wl-opt${on && !tick ? ' on' : ''}`} disabled={disabled} {...(tick ? { role: tick === 'one' ? 'menuitemradio' : 'menuitemcheckbox', 'aria-checked': on === true } : {})} onClick={onPick} {...(onHover ? { onMouseEnter: onHover } : {})}>
+    <button type="button" className={`wl-opt${on && !tick ? ' on' : ''}`} disabled={disabled} {...(tick ? { role: tick === 'one' ? 'radio' : 'checkbox', 'aria-checked': on === true } : {})} onClick={onPick} {...(onHover ? { onMouseEnter: onHover } : {})}>
       {tick ? (
         <span className="wl-ck" aria-hidden="true">
           {on ? <Icon name="check" size={13} /> : null}

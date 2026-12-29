@@ -1,6 +1,7 @@
 /** The Work tab: its filter chips, and who may share a saved view (VAN-5044). */
 import { describe, expect, test } from 'bun:test';
 import { bare } from '../testing.ts';
+import { movedWork } from './space-work.ts';
 import { queryPieces } from './work-bulk.ts';
 
 describe('the Work tab', () => {
@@ -11,6 +12,19 @@ describe('the Work tab', () => {
     expect(queryPieces('ref: PEW-* state: open columns: ref,duplicates').map((p) => p.text)).toEqual(['ref: PEW-*', 'state: open', 'columns: ref,duplicates']);
     for (const typed of ['colour: red', 'state: (doing', 'kind: SW | move: done']) expect(queryPieces(typed).map((p) => p.text)).toEqual([typed]);
     expect(queryPieces('  ')).toEqual([]);
+  });
+
+  test('a link from before the lists were one opens the same rows, and a link of its own is left alone', () => {
+    const to = (q: Record<string, string>, kind?: string) => {
+      const at = movedWork({ slug: 'shop' }, q, kind);
+      return at && Object.fromEntries(new URL(at, 'http://hub').searchParams);
+    };
+    expect(to({ kind: 'work' }, 'shop/work')).toMatchObject({ view: 'list', query: 'kind: shop/work state: open' });
+    expect(to({ look: 'lineup' })).toMatchObject({ sort: 'lineup' });
+    expect(to({ look: 'board', query: 'owner: me' })).toMatchObject({ view: 'board', query: 'owner: me' });
+    expect(to({ query: 'saved: late' })).toMatchObject({ view: 'late' });
+    expect(to({ query: '' })).toMatchObject({ view: 'all' });
+    for (const own of [{ view: 'mine' }, { query: 'owner: me' }, { sort: 'lineup' }, { view: 'board' }]) expect(to(own)).toBeUndefined();
   });
 
   test("a view is shared into a space only by a person who writes it; a reader saves only their own", async () => {

@@ -64,7 +64,7 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
       ) : (
         <div className="oz fills" onPointerMove={touch} onPointerDown={touch} onKeyDown={touch}>
           <Top m={view} />
-          <div className={`oz-body t-${tab}`}>{tab === 'plans' ? <PlansTab /> : <MapTab />}</div>
+          <div className="oz-body">{tab === 'plans' ? <PlansTab /> : <MapTab />}</div>
           {toast}
         </div>
       )}

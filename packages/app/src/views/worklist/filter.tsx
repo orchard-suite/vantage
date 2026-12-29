@@ -15,6 +15,8 @@ import { addedText, ownQuery, wordsIn } from './model.ts';
 
 /** How long the reader rests before the words they typed are looked for. */
 const REST = 250;
+/** How long the hand rests on a field before its choices show, so one on its way to a choice opens nothing it crosses. */
+const PAUSE = 140;
 /** A list longer than this has a box to find one in it. */
 const LONG = 14;
 const FIND: Readonly<Partial<Record<Field, string>>> = { site: 'Pick a domain or a feature', link: 'Pick a goal', owner: 'A name or an email', holder: 'A name or an email', asker: 'A name or an email', epic: 'Pick an epic', plan: 'Pick a plan', tag: 'Pick a tag' };
@@ -33,6 +35,20 @@ export function Filter({ start }: { readonly start: Field }) {
   const { narrow, shut, phone } = useWorkList();
   const [field, setField] = useState<Field>(start);
   useEffect(() => setField(start), [start]);
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // A field a person pressed stays: from then on the hand only passes over the others.
+  const pressed = useRef(false);
+  const leave = (): void => clearTimeout(wait.current);
+  useEffect(() => leave, []);
+  const over = (f: Field): void => {
+    leave();
+    if (!phone && !pressed.current) wait.current = setTimeout(() => setField(f), PAUSE);
+  };
+  const choose = (f: Field): void => {
+    leave();
+    pressed.current = true;
+    setField(f);
+  };
   const added = addedText(v);
   const fields = fieldsOf(p);
   const on = (f: Field): number => (added ? choicesOfField(f).filter((c) => c.on).length : 0);
@@ -44,9 +60,9 @@ export function Filter({ start }: { readonly start: Field }) {
     <>
       <Words key={phone ? 'phone' : 'wide'} />
       <div className="wl-two">
-        <div data-pane>
+        <div data-pane onMouseLeave={leave}>
           {fields.map((f) => (
-            <Opt key={f} text={FIELD_WORD[f]} on={f === field} end={on(f) || ''} onPick={() => setField(f)} onHover={() => phone || setField(f)} />
+            <Opt key={f} text={FIELD_WORD[f]} on={f === field} end={on(f) || ''} onPick={() => choose(f)} onHover={() => over(f)} />
           ))}
         </div>
         <div data-pane key={field}>

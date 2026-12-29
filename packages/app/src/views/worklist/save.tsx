@@ -56,7 +56,7 @@ export function Save({ of }: { readonly of?: SavedView | undefined }) {
         <>
           <h4>Who sees it</h4>
           <Opt text="Just me" tick="one" on={!shared} onPick={() => setShared(false)} />
-          {p.of ? <Opt text="Everyone in the space" tick="one" on={shared} onPick={() => setShared(true)} /> : null}
+          {p.of?.sharedApi ? <Opt text="Everyone in the space" tick="one" on={shared} onPick={() => setShared(true)} /> : null}
         </>
       )}
       {p.of ? null : (

@@ -5,8 +5,8 @@
  * verbs, so a person sees what an agent or a module would, and hands the
  * list engine its source. A board by state reads each state as its own
  * column, its done columns what its view's done query holds, this week's
- * finished work by default (VAN-3060); the lineup is the roadmap
- * surface, mounted, and reads nothing here (VAN-3168). A board's columns are
+ * finished work by default (VAN-3060). A space's own list and lineup are
+ * the one work list (space-work.ts), never read here. A board's columns are
  * the lifecycle, and a shared view of it narrows and shapes it for everyone
  * alike (VAN-3101). The list opens by the day filed, each day whole
  * (VAN-5073), and the facets count the space's items by kind, filer, and
@@ -30,7 +30,7 @@ import { titlesOf } from '../insights/named.ts';
 import { viewsIn, type SavedQuery } from '../tracking/saved-query.ts';
 import { workBehind } from '../tracking/work-behind.ts';
 import { QUERY_VIEWS, WORK_PROP, queryHref, queryOptions, queryPlace, withWorkSay, workGrouping } from './query-source.ts';
-import { BUILT_VIEWS, OPENS_ON, readsByStart } from './work-saved.ts';
+import { BUILT_VIEWS, readsByStart } from './work-saved.ts';
 import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
@@ -75,7 +75,7 @@ const SCOPE_DEPTH = 64;
  * Where a space stands among the scopes (VAN-3086): the department it opens
  * on (its owner scope, when scopes sit under it and the space serves no
  * program; a program's space opens on its own work), and the scope whose lineup
- * its Lineup look shows (its owner scope when that steers, else the nearest
+ * its Lineup shows (its owner scope when that steers, else the nearest
  * steering scope above it).
  */
 export async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Promise<{ dept?: string; steer?: string }> {
@@ -91,16 +91,6 @@ export async function scopesOf(ctx: AppContext, orgId: string, workspace: string
   );
   const row = r[0];
   return { ...(row?.dept ? { dept: row.dept } : {}), ...(row?.steer ? { steer: row.steer } : {}) };
-}
-
-/** Whether a person's query names the scope itself: then a lineup follows theirs. */
-function namesScope(query: string | undefined): boolean {
-  if (!query) return false;
-  try {
-    return parseQuery(query).clauses.some((c) => c.field === 'scope' && !c.not);
-  } catch {
-    return false;
-  }
 }
 
 /** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
@@ -137,11 +127,6 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const empty: WorkTabModel = { kinds, place: placeFor(undefined), sharedWords: '', all_items: 0, matched: 0, counts: {}, author, filters: given, saved, me };
   if (ws && !kinds.length && !dept && !steer) return empty;
   const def = current?.definition;
-  // The Lineup look: every open item under the steering scope in the order it steers them, its drag writing the lineup.
-  // A query that names a scope keeps its own; with no steering at or above the space, the look says so and reads nothing.
-  const lineupLook = Boolean(ws) && !current && (dept !== undefined || steer !== undefined) && q['look'] === 'lineup';
-  const lineup = lineupLook && steer !== undefined;
-  const lineupBase = namesScope(given.query) ? 'state: open sort: lineup' : `scope: ${steer} state: open sort: lineup`;
 
   const views = sq ? [...QUERY_VIEWS] : [...viewsOf(current)];
   // A saved query, or a list of requests, reads the work behind each row: a request that waits on it reads its stage (VAN-3211).
@@ -155,9 +140,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const prefs = await readPrefs(ctx.db, p.userId);
   const whole = placeFor(current?.address);
   const opens = resolveDisplay(options, { view: asked, mine: mineAt(prefs, whole), shared: ws ? sharedAt(ws.settings, whole) : undefined });
-  // A space's list opens on what can start (VAN-5084): what a person can do is the first question, and Everything is one click away.
-  const defaulted = Boolean(ws) && q['query'] === undefined && !given.query && opens.view === 'list' && !lineupLook;
-  const filters: WorkFilters = defaulted ? { query: OPENS_ON } : sq && q['query'] === undefined ? { query: sq.text } : given;
+  const filters: WorkFilters = sq && q['query'] === undefined ? { query: sq.text } : given;
   // A list read by what can start is a view with a shape of its own: grouped so, each row with its next step, and its reader's choices kept at a place of its own.
   const byStart = readsByStart(filters.query);
   const place = byStart ? `${whole}@start` : whole;
@@ -166,12 +149,12 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const shared = ws ? sharedAt(ws.settings, place) : undefined;
   const settled = resolveDisplay(shapes, { view: asked, mine, shared });
   // A board opens on a shared view, or the whole board, and the reader's own slice when they ask (VAN-3101).
-  const boardViews = ws && settled.view === 'board' && !lineup ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
+  const boardViews = ws && settled.view === 'board' ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
   const display = placeShaped(withView(settled, options, boardViews?.active, mine.views?.board?.density), Boolean(mine.views?.list?.props ?? shared?.views?.list?.props), options.props);
   // A space's list reads its top items, each with its parts; grouped by a place, hierarchy is the grouping (VAN-3211), so it reads the work, and an epic is a group, never a row.
   const baseOf = (work: boolean): string => `${dept ? `scope: ${dept}` : `workspace: ${ws?.slug}`} ${work ? '(epic: * or epic: none)' : 'parent: none'}`;
   const spaceBase = baseOf(readsWork(display.group));
-  const base = current || !ws ? '' : lineup ? lineupBase : lineupLook ? `scope: ${dept} state: open` : spaceBase;
+  const base = current || !ws ? '' : spaceBase;
   // What the facets count, and what a query that will not compile falls back to: the space's work, or the saved query itself.
   const pool = sq ? sq.text : base;
   const everyone = resolveDisplay(shapes, { shared });
@@ -188,7 +171,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const sort = byDay ? { by: 'created' as Sort, desc: false } : sortOf(display.order);
   let error: string | undefined;
   const read = async (extra: FindQuery, limit: number, more?: string): Promise<{ rows: readonly Row[]; total: number; counts?: Readonly<Record<string, number>> }> => {
-    const q2: FindQuery = { ...within, ...extra, ...(sort && !lineup ? { sort } : {}) };
+    const q2: FindQuery = { ...within, ...extra, ...(sort ? { sort } : {}) };
     const text = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query, more);
     if (!text) return find(ctx, p, { ...q2, limit });
     return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
@@ -226,7 +209,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const byStand = display.view === 'list' && display.group === 'start';
   let startCounts: Readonly<Record<string, number>> | undefined;
   let earlier: string | undefined;
-  if (lineupLook || isMounted(display.view)) rows = [];
+  if (isMounted(display.view)) rows = [];
   else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
       const recent = display.view === 'board' && s.class === 'done';
@@ -334,12 +317,11 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const names = starters.size ? await agentLabels(ctx.dbRead, [...new Set(starters.values())]) : new Map<string, string>();
   const starts = Object.fromEntries(held.flatMap((k) => (starters.has(k.id) ? [[k.address, { agent: starters.get(k.id)!, name: names.get(starters.get(k.id)!) ?? 'an agent' }]] : [])));
   const plans = author && ws ? await planChoices(ctx, p, { workspaceId: ws.id }) : [];
-  const lineupMount = lineup ? roadmapMountOf({ address: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
   const answered = new Set([...facts.domains.keys(), ...[...facts.features.values()].flatMap((f) => (f.domain ? [f.domain.key] : []))]);
   return {
     ...(facts.features.size || answered.size ? { sited: { domains: answered.size, features: facts.features.size } } : {}),
     kinds: listed,
-    ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),
+    ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}) } }),
     source,
     display,
     ...(boardViews ? { boardViews } : {}),
@@ -347,7 +329,6 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     sharedWords,
     ...(author && ws && !byStart ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current ? kindSlug(current) : 'all')}` } : {}),
     ...(remember ? { remember } : {}),
-    ...(lineupMount ? { lineupMount } : {}),
     all_items: allItems,
     matched,
     ...(tallied.counts ? { tally: tallied.counts } : {}),
@@ -361,7 +342,6 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(plans.length ? { plans } : {}),
     ...(author && ws ? { newPlan: plansOf(ws.slug) } : {}),
     filters,
-    ...(defaulted ? { defaulted: true as const } : {}),
     saved,
     viewCounts,
     ...(error ? { error } : {}),

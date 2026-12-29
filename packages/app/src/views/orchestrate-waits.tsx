@@ -102,17 +102,17 @@ export function WaitLines({ map, waits, tiles, kept }: { readonly map: RefObject
     return `M${a.x} ${a.y}Q${(a.x + b.x) / 2 + (b.y - a.y) * 0.12} ${(a.y + b.y) / 2 - (b.x - a.x) * 0.12} ${b.x} ${b.y}`;
   };
   return (
-    <svg className="wl" aria-hidden="true">
+    <svg className="wlines" aria-hidden="true">
       <defs>
         {(['on', 'by'] as const).map((k) => (
-          <marker key={k} id={`wl-end-${k}`} className={k} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <marker key={k} id={`wlines-${k}`} className={k} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M0 0L10 5L0 10z" />
           </marker>
         ))}
       </defs>
       {lines.map((l) => (
         <g key={`${l.from} ${l.to}`} className={l.kind}>
-          <path className="line" d={path(l)} markerEnd={`url(#wl-end-${l.kind})`} />
+          <path className="line" d={path(l)} markerEnd={`url(#wlines-${l.kind})`} />
           <circle cx={center.get(l.from)!.x} cy={center.get(l.from)!.y} r="3.5" />
         </g>
       ))}
