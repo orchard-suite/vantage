@@ -34,7 +34,7 @@ pictures:
     of: 'css #sp-access'
     pad: 10
   - name: space-builders
-    at: /settings/spaces/beacon
+    at: /settings/spaces/payments
     size: {width: 1300, height: 2400}
     of: 'css #sp-builders'
     pad: 8
