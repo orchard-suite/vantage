@@ -7,7 +7,6 @@ import { findItem } from '../tracking/access.ts';
 import { goPass } from '../tracking/go-check.ts';
 import { SPENT_HEAD, TRY_AGAIN } from '../tracking/hub-questions.ts';
 import { bodyOf } from '../tracking/item-turn.ts';
-import { listsFor } from '../tracking/projects.ts';
 import { answerQuestion } from '../tracking/questions.ts';
 import { sproutAdminData } from '../web/admin-sprout-data.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
@@ -39,8 +38,6 @@ async function chat() {
   const up = async (...frames: object[]) => expect((await h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: frames.map((f) => JSON.stringify(f)) })).status).toBe(200);
   await up({ hello: 1, agent: 'claude-code', person: '', can: CAN });
   const p = (await personPrincipal(db, h.key(BEN).userId))!;
-  // The worker gives each person's own space its lists.
-  for (const w of await db.query<{ id: string }>('select id from workspaces where owner_user_id = $1', [p.userId])) await listsFor(ctx, w.id);
   const c = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
   const press = (offer: string, start: OfferPress | null, as = BEN) => h.call(as, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'offer', offer, start });
   const items = () => db.query<{ id: string; key: string; title: string; seat: string | null }>("select id, key, title, go ->> 'seat' as seat from items where title like 'A deck%'");

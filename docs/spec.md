@@ -3383,6 +3383,25 @@ export interface IndexTarget {
   in the composer from those open to them (`/api/sprout/personas`); the
   next turn opens a new session told of it, which reads no cache once. A
   persona sets words only: no tool, skill, model, limit, or web list.
+- Work a chat hands on (ORC-0069, `packages/hub/src/sprout/offer.ts`).
+  What a person asks for in a chat and Sprout cannot make there goes to
+  an agent template they may use, by the name of what it makes. Asked a
+  question, Sprout shows one card: the title, the lines that say it is
+  done, what the chat held that the agent needs, the agent, what the work
+  may spend, the list it is kept in, how many of the person's runs go at
+  once, and why it would wait, if it would. The person changes any line,
+  and Start writes the item and hands it over in one act; nothing is
+  written before. Told to do the work, Sprout starts it at once: the
+  order is the yes, and only the person's own words are one. It is kept
+  in the work list of the space the chat or its page is in, where they
+  may add to it, else in their own tasks (`offer-place.ts`). The hub
+  holds a run to what its person let it spend (`run-budget.ts`): a turn
+  gets no more than what is left, a run that spends it stops, and its
+  person is asked whether it goes on with the same again. A miss is
+  counted by the kind of thing it would have been, with none of the
+  person's words (`gaps.ts`), on Sprout's admin page. An empty message
+  box names what the person may have made. No words of the hub's own
+  (item, template, sandbox) reach a person who does not look for them.
 - Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
   a conversation on the shared host holds the plugins of its person's
   tool packs, which the runtime reads and loads, and the skills its

@@ -12,7 +12,7 @@ import { whoStarts } from '../starters.ts';
 import { buildersAtWork, buildersStanding } from '../tracking/fuse.ts';
 import { builderTakes } from '../tracking/go.ts';
 import { rootOf, type KindRow } from '../tracking/kinds.ts';
-import { taskKindIn } from '../tracking/projects.ts';
+import { listsFor, taskKindIn } from '../tracking/projects.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { startsAt } from '../tracking/start-asks.ts';
 import type { OfferPlace } from './offer-shape.ts';
@@ -21,10 +21,15 @@ import { spaceOf } from './space.ts';
 /** The most lists a card offers. */
 const PLACES_MAX = 60;
 
-/** The person's own task list, where their own space keeps one. */
+/** The person's own task list. A space made a moment ago is given its lists here, so their work never falls to another space's. */
 export async function ownTasks(ctx: AppContext, p: Principal): Promise<KindRow | undefined> {
   const own = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.kind === 'personal' && w.owner_user_id === p.userId);
-  return own && taskKindIn((await kindsFor(ctx, p)).filter((k) => k.workspace_id === own.id));
+  if (!own) return undefined;
+  const list = async () => taskKindIn((await kindsFor(ctx, p)).filter((k) => k.workspace_id === own.id));
+  const held = await list();
+  if (held) return held;
+  await listsFor(ctx, own.id);
+  return list();
 }
 
 /** The space the person is in: the one their conversation belongs to, else the one of the page their last message came from. */
@@ -38,7 +43,8 @@ async function spaceNow(db: Db, conversationId: string): Promise<{ readonly id?:
 
 /** Every list the work may be kept in, the one it takes with no pick first. */
 export async function placesOf(ctx: AppContext, p: Principal, conversationId: string): Promise<OfferPlace[]> {
-  const [spaces, kinds, now, own] = await Promise.all([accessibleWorkspaces(ctx.db, p), kindsFor(ctx, p), spaceNow(ctx.db, conversationId), ownTasks(ctx, p)]);
+  const own = await ownTasks(ctx, p);
+  const [spaces, kinds, now] = await Promise.all([accessibleWorkspaces(ctx.db, p), kindsFor(ctx, p), spaceNow(ctx.db, conversationId)]);
   const at = new Map(spaces.map((w) => [w.id, w]));
   const here = (w: AccessibleWorkspace): boolean => w.id === now.id || w.slug === now.slug;
   const lists = kinds

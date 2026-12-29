@@ -129,7 +129,7 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
 
   return (
     <form className="grid gap-3 rounded-m border border-line2 bg-raise px-3 py-3" onSubmit={press} data-row="offer" data-offer-state="waiting" aria-label={`Waits for your Start: ${work.title}`}>
-      <p className="m-0 text-muted text-xs">This waits for your Start. Change any line first.</p>
+      <p className="m-0 text-muted text-xs">Change any line, then press Start.</p>
       <Line label="What you get" htmlFor={`${id}-title`}>
         <Input id={`${id}-title`} maxLength={200} required value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
       </Line>
@@ -141,7 +141,7 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
           <textarea id={`${id}-brief`} className={cn(BOX, 'field-sizing-content max-h-40 min-h-15 resize-none py-1.5 leading-relaxed')} rows={3} maxLength={OFFER_BRIEF_MAX} value={brief} onChange={(e) => setBrief(e.currentTarget.value)} />
         </Line>
       ) : null}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <Line label="Made by" htmlFor={`${id}-maker`}>
           <select id={`${id}-maker`} className={cn(BOX, 'h-8.5 sm:h-7.5')} value={template} onChange={(e) => setTemplate(e.currentTarget.value)}>
             {facts.makers.some((m) => m.name === template) ? null : <option value={template}>{template}</option>}
@@ -152,20 +152,20 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
             ))}
           </select>
         </Line>
-        <Line label="Kept in" htmlFor={`${id}-place`}>
-          <select id={`${id}-place`} className={cn(BOX, 'h-8.5 sm:h-7.5')} value={place} onChange={(e) => setPlace(e.currentTarget.value)}>
-            {at ? null : <option value={place}>Pick a list</option>}
-            {facts.places.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Line>
         <Line label="May spend up to, in US dollars" htmlFor={`${id}-usd`}>
           <Input id={`${id}-usd`} type="number" inputMode="decimal" min={0.5} max={OFFER_USD_MAX} step="any" required value={usd} onChange={(e) => setUsd(e.currentTarget.value)} />
         </Line>
       </div>
+      <Line label="Kept in" htmlFor={`${id}-place`}>
+        <select id={`${id}-place`} className={cn(BOX, 'h-8.5 sm:h-7.5')} value={place} onChange={(e) => setPlace(e.currentTarget.value)}>
+          {at ? null : <option value={place}>Pick a list</option>}
+          {facts.places.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </Line>
       <div className="grid gap-0.5 text-s">
         <p className="m-0 text-muted">
           You have {facts.runs.at} of {facts.runs.of} chats and runs open at once.
@@ -183,7 +183,7 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
         <Button type="button" size="sm" variant="outline" disabled={busy !== null || !on} onClick={() => answer(null)}>
           Not now
         </Button>
-        <span className="text-muted text-s">Nothing is written until you press Start.</span>
+        <span className="text-muted text-s">Nothing is written until you do.</span>
       </div>
       {refused !== null ? (
         <p className="m-0 text-bad-ink text-s [overflow-wrap:anywhere]" role="alert">

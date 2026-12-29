@@ -58,6 +58,43 @@ Sprout never sends anything to another person by itself. It shows you the messag
 
 ---
 
+## Have something bigger made {#bigger-work}
+
+Some things are more than Sprout can make in a conversation, such as an app. An agent of its own makes those, while you do something else. Ask for it the same way: "Could you make us a small app to count the till?"
+
+Sprout writes down what you would get and shows it on a card.
+
+![A card with the work, what it may spend, and Start](pictures/sprout-hands.webp)
+
+| Line | What it says |
+|---|---|
+| **What you get** | The thing that will be there when it is done |
+| **It is done when** | What must be true, one line for each. The agent works until every line is |
+| **What it needs to know** | What you told Sprout. The agent does not read your conversation, so add what is missing |
+| **Made by** | The agent, by what it makes |
+| **May spend up to** | The most this work may cost. It stops there and asks you |
+| **Kept in** | The list you find it in later. It is the list of the space you are in, or your own tasks |
+
+1. Change any line that is wrong.
+2. Press **Start**. Nothing is written before you do.
+3. Press **Follow it** on the card to see how it goes.
+
+If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself.
+
+If you do not want it, press **Not now**.
+
+When you tell Sprout to do the work ("build it"), it starts at once. The card then shows what began.
+
+To see what you can have made, start a new conversation. The things are under the empty box. Press one and finish the sentence.
+
+![The things you can have made, under an empty box](pictures/sprout-starters.webp)
+
+When nothing here can make what you asked for, Sprout does the part it can and says what it could not. An admin decides which agents you may use.
+
+### When it spent what you gave it
+
+It stops, and a question comes to your [Inbox](view:inbox). Press **Try it again** to let it spend the same amount once more, or **Let it go** to end it. What it made so far is kept.
+
 ## Check what it did
 
 Press the line that says how long it worked. Every step is there: what it searched for, what it read, and what it changed.
@@ -243,6 +280,7 @@ Only you can read your conversations, unless your organization keeps them as rec
 | It says | What to do |
 |---|---|
 | You reached your limit | Wait until the next day or month, or ask an admin for more |
+| It spent what you gave it | Press **Resume** to let it spend the same again |
 | It was cut short | Press **Resume**, and it goes on from where it was |
 | It is waiting for a machine | Wake the computer it runs on |
 | It cannot open something | Ask the owner of that space to let you in |

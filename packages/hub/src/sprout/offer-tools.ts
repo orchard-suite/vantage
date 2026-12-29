@@ -24,8 +24,8 @@ export interface WorkDoor {
 }
 
 /** What Sprout reads once the card shows, or the work started. */
-const SHOWN = 'The card is on the person\'s screen, under your words. Nothing is written or started until they press Start on it, and you hear with their next message what they did. In your answer, say in a sentence or two of plain words that this takes an agent of its own and what they would get; do not repeat the card\'s lines. The person may know nothing of how Vantage works: call it "the work", by what it makes, and never say item, template, sandbox, or this tool\'s name.';
-const STARTED = 'The person sees this on a card under your words, with a link to follow it. In your answer, say in a sentence or two of plain words what is being made and that they can follow it from the card. Never say item, template, sandbox, or this tool\'s name.';
+const SHOWN = 'The card is on the person\'s screen, above your answer. Nothing is written or started until they press Start on it, and you hear with their next message what they did. In your answer, say in a sentence or two of plain words that this takes an agent of its own and what they would get; do not repeat the card\'s lines. The person may know nothing of how Vantage works: call it "the work", by what it makes, and never say item, template, sandbox, or this tool\'s name.';
+const STARTED = 'The person sees this on a card above your answer, with a link to follow it. In your answer, say in a sentence or two of plain words what is being made and that they can follow it from the card. Never say item, template, sandbox, or this tool\'s name.';
 
 /** The door for one conversation of a person's. */
 export async function workDoor(ctx: AppContext, p: Principal, conversationId: string): Promise<WorkDoor> {

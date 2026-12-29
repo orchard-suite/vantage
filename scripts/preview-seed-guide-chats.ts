@@ -1,10 +1,13 @@
 /**
- * Three conversations the guide shows: one another chat sent a message to,
- * one where Sprout made a page and offers to send word of it, and one where
- * it asks its person to choose.
+ * The conversations the guide shows: one another chat sent a message to, one
+ * where Sprout made a page and offers to send word of it, one where it asks
+ * its person to choose, and one whose card starts work with an agent of its own.
  */
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
+import { personPrincipal } from '../packages/hub/src/models/desk.ts';
+import { countGap } from '../packages/hub/src/sprout/gaps.ts';
+import { raiseOffer } from '../packages/hub/src/sprout/offer.ts';
 import { append, createConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -78,4 +81,19 @@ export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
     { kind: 'ask', ask: 'ask_labels', turn: 'trn_labels_1', body: { kind: 'question', questions: [{ question: 'One of the three is already in Sprint 3. What should I do with it?', header: 'The bug in Sprint 3', multiSelect: false, options: [{ label: 'Leave it in Sprint 3', description: 'The new plan gets the other two. Nothing that runs now changes.' }, { label: 'Move it to the new plan', description: 'All three are in one place. Sprint 3 gets smaller.' }] }] } },
     { kind: 'state', state: 'waiting' },
   ]);
+
+  const till = await chat('An app to count the till');
+  await append(ctx.db, till, start('trn_till_1', 'Could you make us a small app where each store counts its till at night?'));
+  await raiseOffer(ctx, (await personPrincipal(ctx.db, owner.userId))!, till, {
+    title: 'A small app where each store counts its till at night',
+    done: ['A store types its count and sees at once if it is off', 'The office sees every store\'s count on one page', 'It works on the phone behind the counter'],
+    brief: 'There are four stores. They count at nine each night, on paper today. A count may be off by $5.',
+    template: 'app-builder',
+  });
+  await append(ctx.db, till, [
+    { kind: 'text', turn: 'trn_till_1', block: 1, delta: 'Yes. An app is more than I can build in this chat, so an agent of its own would make it. I wrote down what you would get. Change any line, then press Start.' },
+    end('trn_till_1', 11_000),
+    { kind: 'state', state: 'done' },
+  ]);
+  for (const makes of ['video', 'video', 'video', 'image', 'image'] as const) await countGap(ctx.db, owner.orgId, makes);
 }
