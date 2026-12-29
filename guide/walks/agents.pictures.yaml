@@ -19,6 +19,9 @@ pictures:
   - {name: sprout-slash, at: /sprout, crop: {x: 644, y: 270, height: 290}, steps: [{press: 'css [contenteditable=true]'}, {key: /}]}
   - {name: sprout-where, at: /sprout, crop: {x: 644, y: 320, height: 260}, steps: [{press: 'css button[data-chat-runs-on]'}]}
   - {name: sprout-passage, at: /w/beacon/beacon-handbook, size: {width: 1100, height: 700}, of: css main, crop: {x: 110, y: 60, width: 800, height: 420}, steps: [{select: 'text "The Platform team owns Beacon..."'}]}
+  - {name: prompt-block, at: /w/comet/comet-runbook, size: {width: 1100, height: 700}, of: 'css .v-prompt', pad: 12, box: ['css .v-prompt-go']}
+  - {name: prompt-pick, at: /w/comet/comet-runbook, size: {width: 1100, height: 900}, of: 'css dialog[open]', steps: [{press: 'css .v-prompt-go'}]}
+  - {name: prompt-copy, at: /sprout, size: {width: 1300, height: 1300}, crop: {x: 644, y: 42, height: 190}, box: ['css [aria-label="Copy as a prompt for a page"] >> nth=0'], steps: [{press: 'text "Slides for the store managers"'}, {show: 'css [aria-label="Copy as a prompt for a page"] >> nth=0'}]}
   # Your Sprout
   - {name: tune-open, at: /sprout, crop: {x: 644, y: 0, height: 90}, box: ['css a:text-is("Tune")']}
   - {name: tune-home, at: /settings/sprout, size: {width: 1100, height: 900}, of: css main}

@@ -85,6 +85,31 @@ You do not have to wait for it to finish.
 
 ![Words selected on a page, with Ask Sprout above them](pictures/sprout-passage.webp)
 
+## Run a prompt from a page {#run-a-prompt}
+
+Some pages have a prompt in them: words that someone wrote for Sprout, ready to send. A page about a machine may have one that finds out why its disk is full.
+
+1. Read the prompt. All of it is there, and it is exactly what Sprout gets.
+
+   ![A prompt in a page, with its button](pictures/prompt-block.webp)
+
+2. Press **Open in Sprout**.
+3. Pick a space. Sprout starts a new conversation there and sends the prompt.
+
+   ![The list of spaces to send a prompt to](pictures/prompt-pick.webp)
+
+The conversation opens beside the page. It is yours, and only you can read it, as with any other.
+
+A page never sends a prompt by itself. Nothing goes until you pick a space. Close the list if you change your mind.
+
+Sprout works as you, not as the person who wrote the prompt. It can open only what you can open. So two people can press the same button and get two different answers.
+
+The space you pick is what Sprout thinks about first. It is also where you find the conversation in your list. Pick **No space** when the question is about no space, or about many.
+
+The other two buttons copy the words, and copy a link that leads to this prompt.
+
+Do you want to write one for other people? See [Put a prompt in a page](view:pages#put-a-prompt-in-a-page).
+
 ## Use the commands
 
 Type `/` in the box to see what you can do there.

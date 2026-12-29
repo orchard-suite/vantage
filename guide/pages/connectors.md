@@ -12,7 +12,9 @@ A connector only reads. It never changes anything in the other system.
 
 Ask Sprout or your agent, in the space where you want it:
 
-> Connect our Azure subscription to Beacon, and read it every hour.
+```prompt
+Connect our Azure subscription to Beacon, and read it every hour.
+```
 
 It asks you what it needs to know, such as the address and which part to read. Your organization may want an admin to approve a new connector. Then it waits until one says yes.
 

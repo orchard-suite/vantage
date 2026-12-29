@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./engine": "./src/engine.ts",
     "./lent": "./src/lent.ts",
+    "./prompt": "./src/doc-prompt.ts",
     "./restricted": "./src/doc-restricted.ts",
     "./roadmap": "./src/roadmap.ts",
     "./site": "./src/site-index.ts",

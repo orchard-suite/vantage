@@ -38,6 +38,8 @@ import { MarkdownLinkContext, MarkdownMedia } from './media.tsx';
 import { MarkdownMermaidCodeBlock } from './mermaid-code-block.tsx';
 import { ExpandedImageDialog } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, type ExpandedImagePreview } from '../media/expanded-image.ts';
+import { PROMPT_LANGUAGE, promptHtml, promptOf } from '../../../../render/src/doc-prompt.ts';
+import { usePromptsHere } from '../../frame/prompts-context.ts';
 import { createMarkdownRenderer } from './renderer.ts';
 import { splitMarkdownBlocks } from './stream-blocks.ts';
 import { CODE_THEME } from './syntax-highlighting.ts';
@@ -201,11 +203,16 @@ function MarkdownPre({ node, children, ...props }: Props<'pre'>) {
   const isStreaming = use(ChatMarkdownStreamingContext);
   const previewMarkdownFences = use(ChatMarkdownFencePreviewContext);
   const expand = use(ImageExpandContext);
+  const promptsHere = usePromptsHere();
   const codeBlock = extractCodeBlock(children);
   if (!codeBlock) return <pre {...props}>{children}</pre>;
 
   const language = extractFenceLanguage(codeBlock.className);
-  const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
+  const meta = extractPreCodeMeta(node);
+  // A prompt for Sprout is the block a page draws, and gets its buttons once it is all there.
+  const prompt = promptsHere && language === PROMPT_LANGUAGE ? promptOf(`${PROMPT_LANGUAGE} ${meta ?? ''}`, codeBlock.code) : undefined;
+  if (prompt) return <div data-prompt-writing={isStreaming ? '' : undefined} dangerouslySetInnerHTML={{ __html: promptHtml(prompt) }} />;
+  const fenceTitle = extractFenceTitle(meta);
   const highlightedCode = (
     <RenderErrorBoundary resetKeys={[codeBlock.code, language, CODE_THEME, isStreaming]} fallback={<pre {...props}>{children}</pre>}>
       <Suspense

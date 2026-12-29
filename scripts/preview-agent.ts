@@ -88,12 +88,19 @@ async function* refresh(s: Stage, conversation: string): AsyncGenerator<Act> {
   yield { say: '\nEvery item stands. I put them in a better order: one goes first, since the others build on it. Look at the changes on the plan and press Apply.' };
 }
 
+/** Writes a prompt others can run, as Sprout does when a person asks for one. */
+async function* prompt(): AsyncGenerator<Act> {
+  yield { wait: 400 };
+  yield { say: 'Here it is. Press the button to try it, or copy it into the runbook.\n\n```prompt Find what filled the disk\nLook at the disks on store-1 and store-2 for the last 7 days.\nTell me which folder grew the most and when it started.\nDo not delete anything.\n```\n' };
+}
+
 const NO_MODEL = 'This is a preview. It has no model behind it, so I can only show you around.';
 
 function play(s: Stage, words: string, conversation: string): AsyncIterable<Act> {
   if (/Read this plan again\.\s*$/.test(words)) return refresh(s, conversation);
   if (/Each comment's result is kept at/.test(words)) return comments(s, words);
   if (/as a short deck/i.test(words)) return explain(s);
+  if (/prompt (for|in) (the|a) (page|runbook)/i.test(words)) return prompt();
   return (async function* (): AsyncGenerator<Act> {
     yield { wait: 400 };
     yield { say: /what should I do first/i.test(words) ? 'Answer the two questions in your Inbox first. Three builders have stopped until you do.' : NO_MODEL };
