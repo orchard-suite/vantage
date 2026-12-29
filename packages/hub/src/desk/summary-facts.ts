@@ -123,7 +123,7 @@ async function wayFacts(ctx: AppContext, p: Principal, f: Found, names: Names, s
     if (s.kind === 'handout' || (s.kind === 'held' && s.id === own)) continue;
     if (s.kind === 'record') {
       lines.push(await decisionLine(s.name));
-    } else if (s.kind === 'question') lines.push(...(s.id === own ? askedLines(f) : [`${name(s.id)} waits for a person.`]));
+    } else if (s.kind === 'question') lines.push(...(s.id === own ? askedLines(f) : [`${name(s.id)} waits for ${s.step ? 'a person to do its step' : "a person's answer"}.`]));
     else if (s.kind === 'gate') lines.push(s.id === own ? "It waits for a person's approval." : `${name(s.id)} waits for a person's approval.`);
     else if (s.kind === 'held') lines.push(`${s.by} works on ${name(s.id)} by hand.`);
     else lines.push(`${s.id === own ? 'It' : name(s.id)} starts on ${s.day}.`);

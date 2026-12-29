@@ -12,7 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { personLabels } from '../auth/people.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { reachOf, visibleWhere, type Found } from './access.ts';
-import { ASKED, AT_A_GATE, DATE_WAIT } from './facts.ts';
+import { ASKED, AT_A_GATE, DATE_WAIT, ON_STEP } from './facts.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { buildersLimit } from './fuse.ts';
 import { comparePlace, laidOutAt, streamKinds, type Laid, type StreamPlace } from './next.ts';
@@ -50,6 +50,7 @@ interface Row {
   readonly owner_kind: 'user' | 'team' | null;
   readonly owner_id: string | null;
   readonly asked: boolean;
+  readonly step: boolean;
   readonly gate: boolean;
   readonly visible: boolean;
   readonly waits: { target: string; name: string; item: boolean; held: boolean }[];
@@ -62,7 +63,7 @@ async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vi
          select c.id from items c where c.parent_id = t.id and c.class in ('not-started', 'in-progress')
          union all select w.id from item_links l join items w on w.id = l.target where l.item_id = t.id and l.rel = 'waits-on' and w.class not in ('done', 'parked')) n)
      select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, k.root, i.workspace_id as space, w.slug as workspace, i.labels ->> 'size' as size,
-            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, i.owner_kind, i.owner_id, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
+            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, i.owner_kind, i.owner_id, ${ASKED} as asked, ${ON_STEP} as step, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
             (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target), 'held', l.rel = 'held') order by l.target), '[]'::json)
                from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits
        from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.id in (select id from t)`,
@@ -153,6 +154,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       ...(holder ? { holder } : {}),
       ...(r.owner_kind && r.owner_id ? { owner: { kind: r.owner_kind, id: r.owner_id } } : {}),
       asked: r.asked,
+      step: r.step,
       gate: r.gate,
       ...(r.day ? { day: r.day } : {}),
       waits: r.waits.map(waitOf),
@@ -233,7 +235,7 @@ export function personLine(s: PersonStep, name: (id: string) => string, lineName
     case 'handout':
       return `hand out ${lineName(s.line)}: its line runs nothing yet, and anyone who may hand it to agents starts it (VAN-3211)`;
     case 'question':
-      return `answer the open question on ${name(s.id)}`;
+      return s.step ? `do the open step on ${name(s.id)}` : `answer the open question on ${name(s.id)}`;
     case 'record':
       return s.held ? `rule ${text(s.name)}: it would change what ${name(s.for)} is built on, so it holds it` : `rule ${text(s.name)}: ${name(s.for)} waits on it`;
     case 'held':

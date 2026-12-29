@@ -1,14 +1,16 @@
 /** Summarize with Sprout: words are kept with the facts they were written from, so nobody reads words from facts they may not see, a kept summary is never shown once the facts moved, and no number the facts lack is ever shown. */
 import { expect, test } from 'bun:test';
 import { world } from '../testing.ts';
+import { findItem } from '../tracking/access.ts';
 import { erase } from '../tracking/admin.ts';
 import { fileStep } from '../tracking/step-ask.ts';
 import { link, put } from '../tracking/write.ts';
+import { summaryFacts } from './summary-facts.ts';
 import { summaryPass } from './summary.ts';
 import type { Written } from './summary-words.ts';
 import { todoOf } from '../web/item-todo.ts';
 
-const kind = (prefix: string, name: string): string => `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: work-item }\nviews: []\n`;
+const kind = (prefix: string, name: string): string => `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: work-item, parts: [${prefix}] }\nviews: []\n`;
 const SPROUT_ENV = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' };
 
 const shop = world(async (t) => {
@@ -94,4 +96,10 @@ test('an item that waits for a step someone does is never said to wait for an an
   await write();
   expect(prompts[0]).toContain('It waits for a person to do its open step.');
   expect(prompts[0]).not.toMatch(/waits for an answer|A question is open/);
+  // The epic it is a part of says the same of it, to whoever reads it.
+  await put(t.ctx, ada, { kind: 'SHP', title: 'Open the shop' }, 'e1');
+  await put(t.ctx, ada, { item: 'SHP-1', parent: 'SHP-2' }, 'e2');
+  const epic = (await summaryFacts(t.ctx, t.made.bo.principal, await findItem(t.ctx, t.made.bo.principal, 'SHP-2'))).text;
+  expect(epic).toContain('waits for a person to do its step');
+  expect(epic).not.toContain('answer');
 });

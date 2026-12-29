@@ -17,7 +17,7 @@ import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { asksOf } from './question-shape.ts';
 import { CHANGED, OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { horizonSql, KEPT, readinessJoined } from './item-facts.ts';
-import { DATE_WAIT, type Readiness } from './facts.ts';
+import { DATE_WAIT, ON_STEP, type Readiness } from './facts.ts';
 import type { LabelValue } from './state.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
@@ -202,6 +202,8 @@ export interface PartRow extends WorkRow {
   readonly stands: boolean;
   /** The day it waits for, when it names one that has not come. */
   readonly starts: string | null;
+  /** What it asks is a step someone does, never an answer. */
+  readonly step: boolean;
 }
 
 /**
@@ -229,7 +231,7 @@ export async function partRows(ctx: AppContext, p: Principal, spaces: readonly s
             and i.id not in (select id from under) and ${open}),
        ${itsSql(
          `${WORK}, i.id not in (select id from under) as outside, (i.go is not null or exists (select 1 from sprout_conversations c where c.item_id = i.id and c.works = 'start' and ${inHand()})) as pressed,
-          i.labels ->> 'priority' as priority, ${readinessJoined('hf')} as ready, case when ${DATE_WAIT} then i.labels ->> 'start' end as starts, coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]) as builds, ${goStands('i')} as stands`,
+          i.labels ->> 'priority' as priority, ${readinessJoined('hf')} as ready, case when ${DATE_WAIT} then i.labels ->> 'start' end as starts, coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]) as builds, ${goStands('i')} as stands, ${ON_STEP} as step`,
          FACTS,
          'i.id in (select id from under union all select a.id from across a where not exists (' + under('a.id') + '))',
        )}`,
