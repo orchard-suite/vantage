@@ -32,17 +32,17 @@ export function epicsIn(p: OrchestratePage, lane: string | undefined): readonly 
   });
 }
 
-/** The ones that may start whole and that the reader may start or ask for: the house's lineup first, then their own. */
+/** The ones that may start whole and that the reader may start or ask for: the lineup that steers the place first, then their own. */
 export function mayStart(p: OrchestratePage, lane: string | undefined): readonly EpicAt[] {
-  const place = new Map((p.lineup?.keys ?? []).map((k, i) => [k, i]));
+  const place = new Map(((lane && p.lineups?.[lane]) || p.lineup?.keys || []).map((k, i) => [k, i]));
   const last = place.size;
   return epicsIn(p, lane)
     .filter((e) => e.clean && (!e.at.reads || !!e.at.yes))
     .sort((a, b) => (place.get(a.epic) ?? last) - (place.get(b.epic) ?? last));
 }
 
-/** The ones Start here names, which the map fills with color. */
-export const namedStarts = (p: OrchestratePage, lane: string | undefined): readonly EpicAt[] => mayStart(p, lane).slice(0, SIDE);
+/** The ones Start here names in one place, which the map fills with color: the same ones with every place in view as with that one alone. */
+export const namedStarts = (p: OrchestratePage, lane: string): readonly EpicAt[] => mayStart(p, lane).slice(0, SIDE);
 
 /** "45 wait behind it"; nothing where none does. */
 export const behindWords = (e: Pick<EpicStart, 'behind'>): string => (e.behind ? `${e.behind.toLocaleString('en-US')} ${e.behind === 1 ? 'waits' : 'wait'} behind it` : '');
