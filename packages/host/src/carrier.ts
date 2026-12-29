@@ -34,6 +34,8 @@ export interface CarrierOptions {
   /** Ends the carrier: the host's process is closed, and what it said is sent. */
   readonly signal: AbortSignal;
   readonly log?: (line: string) => void;
+  /** Runs before a line that dropped opens again: the hub may be a newer one, which needs a newer host. `signal` ends when the host does. */
+  readonly reopening?: (signal: AbortSignal) => Promise<void>;
   /** How long the line may be quiet before a beat goes up. */
   readonly beatMs?: number;
   /** How long to wait before a request that failed is made again. */
@@ -116,6 +118,7 @@ export async function carry(o: CarrierOptions): Promise<Carried> {
         if (!ending.signal.aborted) log(`host: the line from the hub dropped: ${(err as Error).message}`);
       }
       await pause(retryMs, ending.signal);
+      if (o.reopening && !ending.signal.aborted) await o.reopening(ending.signal);
     }
   })();
 

@@ -1,6 +1,6 @@
 /** The listener the plugin sets up on a person's machine (ORC-1027, ORC-0076): a shell script that reads the hub's plain lines and keeps itself set up. */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -163,5 +163,50 @@ describe('the listener', () => {
       await p.exited;
       server.stop(true);
     }
+  });
+
+  test('a runner older than the hub needs is updated before it takes a conversation, one whose download is not what the hub named takes none and says why, and a newer one is left as it is', async () => {
+    const runner = (v: string) => `#!/bin/sh\n[ "$1" = version ] && { echo ${v}; exit 0; }\necho '{"hello":"${v}"}'\nwhile IFS= read -r l; do printf '{"got":%s}\\n' "$l"; done\n`;
+    const sum = new Bun.CryptoHasher('sha256').update(runner('2.10.0')).digest('hex');
+    /** A machine whose runner is at `has`, and a hub that needs 2.10.0: what the machine said, once it said something. */
+    const first = async (has: string, named: string) => {
+      const m = machine();
+      const said: { lines: string[]; behind?: string }[] = [];
+      const server = Bun.serve({
+        port: 0,
+        idleTimeout: 0,
+        async fetch(req) {
+          if (new URL(req.url).pathname === '/api/v1/hosts') return Response.json({ person: 'ada@example.com', hosts: [{ machine: 'laptop-1', here: false }], runner: { version: '2.10.0', sha256: { 'linux-amd64': 'f'.repeat(64), 'darwin-arm64': named } } });
+          if (req.method === 'POST') return said.push((await req.json()) as (typeof said)[number]), Response.json({ ok: true });
+          return new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('data: {"start":"c1"}\n\n')) }), { headers: { 'content-type': 'text/event-stream' } });
+        },
+      });
+      m.fake('uname', '[ "${1:-}" = -m ] && echo arm64 || echo Darwin');
+      // The release's own address serves the new one; every other call is a true one.
+      writeFileSync(join(m.calls, 'published'), runner('2.10.0'));
+      m.fake('curl', `case "$*" in *https://github.com/orchard-suite/graft/releases/download/v2.10.0/graft-runner-darwin-arm64) while [ "$1" != -o ]; do shift; done; cp "${m.calls}/published" "$2" ;; *) exec /usr/bin/curl "$@" ;; esac`);
+      // Its installer put it behind a link.
+      const at = join(m.home, 'graft-runner-installed');
+      writeFileSync(at, runner(has), { mode: 0o755 });
+      symlinkSync(at, join(m.bin, 'graft-runner'));
+      mkdirSync(join(m.config, 'vantage', 'listener'), { recursive: true });
+      writeFileSync(join(m.config, 'vantage', 'hub.json'), JSON.stringify({ url: `http://localhost:${server.port}`, token: 'tok' }));
+      const p = Bun.spawn(['sh', join(m.plugin, 'scripts', 'listen.sh'), 'line', `http://localhost:${server.port}`], { env: { HOME: m.home, PATH: `${m.bin}:/usr/bin:/bin` }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' });
+      try {
+        for (let i = 0; i < 100 && !said.some((s) => s.behind || s.lines.some((l) => l.startsWith('{"got"'))); i++) await Bun.sleep(100);
+        return { said: said.flatMap((s) => (s.behind ? [s.behind] : s.lines)), now: readFileSync(at, 'utf8'), left: readdirSync(m.home) };
+      } finally {
+        p.kill();
+        await p.exited;
+        server.stop(true);
+      }
+    };
+    const [updated, refused, newer] = await Promise.all([first('2.9.3', sum), first('2.9.3', 'e'.repeat(64)), first('2.11.0', sum)]);
+    expect(updated.said).toEqual(['{"hello":"2.10.0"}', '{"got":{"start":"c1"}}']);
+    expect(updated.now).toBe(runner('2.10.0'));
+    expect(refused.said).toEqual(['its runner is 2.9.3 and the hub needs 2.10.0; the download was not the runner the hub named']);
+    expect(refused.now).toBe(runner('2.9.3'));
+    expect(refused.left.filter((f) => f.includes('.new.'))).toEqual([]);
+    expect(newer.said[0]).toBe('{"hello":"2.11.0"}');
   });
 });

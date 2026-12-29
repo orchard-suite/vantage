@@ -51,7 +51,7 @@ export interface MachineLine {
 /** How one machine reads in the list. */
 export function machineLine(m: Machine): MachineLine {
   const heard = m.heard ? `Its listener beat ${dayOf(m.heard)}` : 'No listener has beat from it';
-  const line = !m.host ? heard : m.here ? 'A host, holding its line now' : `A host, not reached now. ${heard}`;
+  const line = !m.host ? heard : m.here ? 'A host, holding its line now' : m.behind ? `A host that takes nothing now: ${m.behind}` : `A host, not reached now. ${heard}`;
   return { machine: m.machine, host: m.host, line };
 }
 

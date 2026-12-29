@@ -8493,7 +8493,9 @@ hub sends the run its first message, so it starts work at once. An item has one 
 turn runs, or while it waits on its person's reply, answers that run, with
 `started: false`. A press while it rests between turns wakes it with the
 hub's own message, with `started: false` and `resumed: true`, and never
-opens a second run. A start that names another template or machine moves a
+opens a second run. A run that never ran a turn has nothing to go on with:
+a press ends it and opens a fresh one where it was, with `started: true`.
+A start that names another template or machine moves a
 run that rests: the hub ends that conversation and opens the item's run on
 the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
 Paused, with when its last turn ended, and Resume is that press. A run its
@@ -11073,7 +11075,9 @@ and the broker carries it as `vantage.item.woke`.
   Your machines on Tokens and connections, which lists each machine their
   listener runs on; `vantage host on` and `off` do the same from a
   checkout. The machine runs the host contract's runner, `graft-runner`,
-  where its installer puts it.
+  where its installer puts it. The listener updates a runner older than
+  the hub needs before it takes a conversation. One it could not update
+  takes none, and Your machines says why.
 
 #### Whether a wake landed
 
