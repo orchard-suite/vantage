@@ -27,6 +27,8 @@ test('a check acts in a space of its own, and nothing of it is left or reaches r
   // The token the runtime runs that job's agent with, made for the home.
   const agent = await createAgent(ctx.db, { orgId: home, userId: ada.principal.userId, name: 'tidy-up', client: 'runtime' });
   const token = await createToken(ctx.db, { orgId: home, userId: ada.principal.userId, kind: 'automation', name: 'tidy-up', scope: { reach: 'installs', role: 'author' }, agentId: agent.id });
+  // The models and the cap an admin set for the home's jobs hold in its space too.
+  await ctx.db.query('insert into job_settings (org_id, models, set_by) values ($1, $2, $3)', [home, ['opus'], ada.principal.userId]);
   // What the home itself had queued goes, so every change after this is the space's.
   await ctx.db.query('delete from jobs');
   const worker = createWorker(ctx);
