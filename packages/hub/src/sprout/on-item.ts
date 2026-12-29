@@ -13,7 +13,7 @@
  * so, so no surface says it works while nothing does.
  */
 import type { Db } from '../db/db.ts';
-import { channelName } from '../db/db.ts';
+import { channelName, maybe } from '../db/db.ts';
 import { byId } from '../load/loader.ts';
 import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
@@ -101,6 +101,20 @@ const ON_READS = ['item_rows', 'item_events', 'runs', 'sprout_conversations', 's
 /** The conversations on one item now, read with the request's other items' in one statement (VAN-3123). */
 export async function onItem(db: Db, orgId: string, itemId: string): Promise<OnItem[]> {
   return (await byId(`on-item\n${orgId}`, itemId, ON_READS, (ids) => onItems(db, orgId, ids))) ?? [];
+}
+
+/** The run of this item its person started, while it is the item's run (VAN-5085): a second press answers it, or wakes it where it rests, and never starts another. */
+export async function runOf(db: Db, o: { readonly orgId: string; readonly userId: string }, itemId: string): Promise<OnItem | undefined> {
+  const on = (await onItem(db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
+  if (on) return on;
+  // One whose turn was cut off after it worked knows what it did: it goes on in its own conversation. One that failed before it did a thing is no run, and the start opens a new one.
+  const cut = await maybe<{ id: string; created_at: Date }>(
+    db,
+    `select c.id, c.created_at from sprout_conversations c where c.org_id = $1 and c.item_id = $2 and c.user_id = $3 and c.works = 'start' and c.settled_at is null and c.state = 'failed'
+        and exists (select 1 from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'tool.started') order by c.created_at desc limit 1`,
+    [o.orgId, itemId, o.userId],
+  );
+  return cut ? { id: cut.id, itemId, userId: o.userId, works: 'start', state: 'failed', since: new Date(cut.created_at).toISOString() } : undefined;
 }
 
 /**

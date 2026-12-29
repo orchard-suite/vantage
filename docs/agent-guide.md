@@ -8366,12 +8366,17 @@ takes the template the item's type names:
 kind: { prefix: CR, name: Customer request, base: work-item, template: brief-writer }
 ```
 
-else the owner's first machine. The hub sends the run its first message,
-so it starts work at once. An item has one run. A second press while its
+else the owner's first machine. One who runs their conversations on a
+machine the hub reaches gets that machine before either. Every start with
+no pick follows this one rule: the page's Start, `"start": true`, a plan,
+and an answer to a question. The answer to a start says where it runs. The
+hub sends the run its first message, so it starts work at once. An item has one run. A second press while its
 turn runs, or while it waits on its person's reply, answers that run, with
 `started: false`. A press while it rests between turns wakes it with the
 hub's own message, with `started: false` and `resumed: true`, and never
-opens a second run. A run that rests is not at work: the item's page says
+opens a second run. A start that names another template or machine moves a
+run that rests: the hub ends that conversation and opens the item's run on
+the place named, so what it left on no branch stays behind. A run that rests is not at work: the item's page says
 Paused, with when its last turn ended, and Resume is that press.
 
 - On the item's page its owner picks one under Start.

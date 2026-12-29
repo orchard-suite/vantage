@@ -5,6 +5,7 @@ import { openToAll, tell, type Told } from './fixture.ts';
 import { agentTemplates, served } from './store.ts';
 import { usableTemplates } from './usable.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { goPass } from '../tracking/go-check.ts';
 import { put } from '../tracking/write.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
 import { makeRoutine } from '../tracking/routine-write.ts';
@@ -128,6 +129,36 @@ describe('agent templates on an item', () => {
     expect(await runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'brief-writer' })).toMatchObject({ status: 'unchanged' });
     // A name that is no template of the reader's is an agent here, and none is.
     await expect(runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'new-writer' })).rejects.toThrow();
+  });
+
+  test("a start by an agent runs on the agent its kind names, never on its person's laptop, and one that stopped starts there again", async () => {
+    const s = await seeded();
+    const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
+    const hosts = text.replace('shared: false', 'shared: true').replace('own_machines: false', 'own_machines: true');
+    expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: hosts }] }) })).status).toBe(200);
+    const { ctx } = s.t;
+    const { bob } = s;
+    await nameHost(ctx.db, { orgId: bob.principal.orgId, userId: bob.principal.userId, machine: 'laptop-1' });
+    const runs = (key: string) => ctx.db.query<{ host: string; template: string | null }>('select c.host, c.template from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 order by c.created_at', [key]);
+    const fix = await keyOf(s, 'Fix the order form');
+    expect((await runAction(ctx, bob.principal, { item: fix, start: true })).line).toContain('it runs on the agent code-fixer');
+    await goPass(ctx, bob.principal.orgId);
+    expect(await runs(fix)).toEqual([{ host: 'sandbox', template: 'code-fixer' }]);
+    // Its builder never came up, so its person starts it anew: the go keeps its place.
+    await ctx.db.query("update sprout_conversation_rows set state = 'failed', state_at = now() + interval '1 second' where item_id = (select id from items where key = $1)", [fix]);
+    await goPass(ctx, bob.principal.orgId);
+    expect((await runAction(ctx, bob.principal, { item: fix, start: true })).status).toBe('done');
+    await goPass(ctx, bob.principal.orgId);
+    expect((await runs(fix)).map((r) => r.template)).toEqual(['code-fixer', 'code-fixer']);
+    // A kind that names no agent still runs on its person's machine.
+    const note = await keyOf(s, 'A note on the order form');
+    expect((await runAction(ctx, bob.principal, { item: note, start: true })).line).toContain('it runs on laptop-1');
+    await goPass(ctx, bob.principal.orgId);
+    // Its laptop run rests: a start that names an agent moves it there, and leaves one run.
+    await ctx.db.query("update sprout_conversation_rows set state = 'done' where item_id = (select id from items where key = $1)", [note]);
+    await ctx.db.query("update sprout_queue set state = 'dropped' where conversation_id in (select c.id from sprout_conversations c join items i on i.id = c.item_id where i.key = $1)", [note]);
+    expect((await runAction(ctx, bob.principal, { item: note, delegate: 'code-fixer' })).line).toContain('runs on');
+    expect(await ctx.db.query('select c.host, c.settled_at is null as open from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 order by c.created_at', [note])).toEqual([{ host: 'laptop-1', open: false }, { host: 'sandbox', open: true }]);
   });
 
   test("a runtime older than the list leaves nobody without an agent: chats, Start, and who may use which go on by the hub's own word", async () => {

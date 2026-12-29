@@ -10,7 +10,7 @@ import { LET_GO, TRY_AGAIN } from './hub-questions.ts';
 import { inOneOrder } from './next.ts';
 import type { Limit } from './fuse.ts';
 import { closed, named, onProof, started, type Goal, type OpenQuestion } from './go-goals.ts';
-import { MACHINE, NUDGE_MINUTES, TRIES, type GoMove } from './go.ts';
+import { MACHINE, NUDGE_MINUTES, seatOf, TRIES, type GoMove } from './go.ts';
 import { couldNotStart, stoppedTimes, YOURS, type NewsLine } from './wake-words.ts';
 
 /** An item event as the check reads it. */
@@ -30,10 +30,8 @@ const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
 /** A claim that ended this way left its work undone: its run is gone, its builder's turn ended, or its machine cut it off by starting again (rest.ts). A run that went quiet (`lost`) is nudged first, and one its person's own session let go of settles for `NUDGE_MINUTES`. */
 const STOPPED_CLAIM = new Set(['lapsed', 'rested', 'restarted']);
 
-/** The group as the check works it out: where its items start, and the running plan it is, if one. */
+/** The group as the check works it out: the running plan it is, if one. */
 export interface Group {
-  /** The agent template its items run on, or `machine`. */
-  readonly seat: string;
   /** The running plan it is, as a link with its title: it stays open while the plan runs, as work joins it. */
   readonly carries?: string;
   /** The plan it is a piece of, running or not, as words. */
@@ -199,8 +197,8 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     if (group.within && last >= 0) lines[last] = { ...lines[last]!, says: 'The last item of your plan' };
     return { ...none, log: news, parts, speaks: true, drop: [], done: true };
   }
-  // Where the hub starts an item: the template, or the person's machine it names; none when only the conversation that started it can.
-  const where = group.seat === MACHINE ? machine : group.seat;
+  // Where the hub starts an item: the template its go names, or the person's machine; none when only the conversation that started it can. A plan's work may run on more than one.
+  const whereOf = (g: Goal): string | undefined => (seatOf(g.go) === MACHINE ? machine : seatOf(g.go));
   const restart: Goal[] = [];
   // An item a fuse holds starts nothing: the hub starts it once the fuse lets go (VAN-3200).
   const holding: Goal[] = [];
@@ -208,6 +206,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const waking: Goal[] = [];
   const ask: Goal[] = [];
   const again = (g: Goal, lead: string): void => {
+    const where = whereOf(g);
     if (g.fused) {
       holding.push(g);
       say('next', `${lead}. ${g.fused}.`, g);
@@ -228,7 +227,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   for (const g of stopped.values()) {
     if (drop.has(g.id)) continue;
     // Each start the hub made since the work last gained something is a try; with no machine to start on, the conversation makes them, and the stops are counted.
-    const n = where === undefined ? (tries.get(g.id) ?? 0) + 1 : Math.max(1, g.starts);
+    const n = whereOf(g) === undefined ? (tries.get(g.id) ?? 0) + 1 : Math.max(1, g.starts);
     tries.set(g.id, n);
     if (n >= TRIES) give(g, n);
     else again(g, `The run on ${named(g)} stopped`);
@@ -239,7 +238,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   // Items take their turns in their program's lineup, so a move on the roadmap steers the work (VAN-5055).
   const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !g.broke && !onProof(g) && !retry.has(g.id) && !stopped.has(g.id)), (g) => g.place);
   // One the hub started `TRIES` times with nothing gained, however each start ended, goes to its person.
-  const spent = new Set(where === undefined ? [] : ready.filter((g) => g.starts >= TRIES).map((g) => g.id));
+  const spent = new Set(ready.filter((g) => whereOf(g) !== undefined && g.starts >= TRIES).map((g) => g.id));
   for (const g of ready) {
     if (!spent.has(g.id)) continue;
     tries.set(g.id, g.starts);
@@ -253,6 +252,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   }
   for (const g of start) {
     const lead = g.lapsed ? `Nobody works on ${named(g)} since its last run let go, so it starts again` : `${named(g)} starts`;
+    const where = whereOf(g);
     say('next', where === undefined ? `${lead}. Open a worker on it on this machine.` : `${lead} on ${where}.`, g);
   }
   // Every open item the pass said nothing of says where it stands: who moves it, or who moves each item it waits on. What is its person's to move is known by `id`, and shows as `show`.
@@ -299,7 +299,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const theirs = new Set([...ask, ...waking].map((g) => g.id).concat(placed.filter((x) => x.whose === 'yours').map((x) => x.of)));
   const fusedIds = new Set(holding.map((g) => g.id));
   const moves = new Map<string, GoMove | null>(
-    open.map((g) => [g.id, theirs.has(g.id) || g.asked ? 'person' : runs.has(g.id) ? (group.seat === MACHINE ? 'machine' : 'run') : fusedIds.has(g.id) ? 'held' : onProof(g) ? 'proof' : null]),
+    open.map((g) => [g.id, theirs.has(g.id) || g.asked ? 'person' : runs.has(g.id) ? (seatOf(g.go) === MACHINE ? 'machine' : 'run') : fusedIds.has(g.id) ? 'held' : onProof(g) ? 'proof' : null]),
   );
   // A step that is its person's, which the last wake did not say, is news they hear, as a question is; what others move is never theirs to hear.
   for (const x of placed) {
@@ -312,7 +312,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   }
   const ids = [...new Set([...open.flatMap((g) => [...g.questions, ...g.parts.flatMap((x) => x.questions)].map((q) => q.id)), ...placed.flatMap((x) => (x.whose === 'yours' ? (x.news ?? []).map((n) => n.id) : []))])];
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
-  const speaks = heard || (where === undefined && (start.length > 0 || waking.length > 0));
+  const speaks = heard || waking.length > 0 || start.some((g) => whereOf(g) === undefined);
   const stalled = stuck && open.every((g) => g.waits) && !open.every(onProof) ? open.map((g) => `${g.key}>${g.stands.map((s) => s.key).sort().join(',')}`) : undefined;
   // An item that waits for a yes is held while it waits on other work too, so the yes can come before it is needed.
   const held = new Map([...holding, ...waitsForYes].flatMap((g) => (g.limit ? [[g.id, g.limit] as const] : [])));

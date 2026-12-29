@@ -6,7 +6,7 @@
  * agent a person asked in their own conversation; an agent working by
  * itself gives none, except the walk-in its own claim makes (walk-in.ts).
  */
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { startReach, whoStarts, noStart } from '../starters.ts';
 import { inPersonsConversation } from './filing.ts';
@@ -14,8 +14,10 @@ import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { dropGate } from './start-asks.ts';
 import { append, HUB, stateById, type Actor } from './store.ts';
+import { runOf } from '../sprout/on-item.ts';
+import { defaultSeat, templateOf } from '../sprout/start-places.ts';
 import type { EventData, ItemState } from './state.ts';
-import type { GoGiven, GoKept } from './go.ts';
+import { MACHINE, type GoGiven, type GoKept } from './go.ts';
 
 /** What an agent working by itself is told when it tries to start work. */
 export const AGENT_GIVES_NO_GO = 'only a person starts work (VAN-3211): a person presses Start, runs a plan, or asks for it in their own conversation. Say what should start in a note on the item you serve';
@@ -42,6 +44,11 @@ async function write(tx: Db, orgId: string, itemId: string, data: EventData, act
  * ask: the go stands, and the check holds it for a yes. Someone who only
  * reads it gives nothing: they are refused, and the hub, giving many as
  * one person, passes over it.
+ *
+ * Here is also where a start that picks no place takes its kind's default
+ * agent (ORC-0077 point 10), so a start by an agent, a plan, or an answer
+ * runs where the page's own Start would. One a session builds itself is at
+ * that session already.
  */
 export async function giveGo(tx: Db, orgId: string, itemId: string, given: GoGiven, actor: Actor): Promise<ItemState | undefined> {
   if (!given.walkIn && !(await inPersonsConversation(tx, orgId, actor))) throw new HttpError(403, AGENT_GIVES_NO_GO);
@@ -50,7 +57,20 @@ export async function giveGo(tx: Db, orgId: string, itemId: string, given: GoGiv
     const s = await stateById(tx, itemId);
     throw new HttpError(403, noStart(s?.key ?? 'it', s ? (await whoStarts(tx, [s.workspaceId])).get(s.workspaceId) : undefined));
   }
-  return write(tx, orgId, itemId, { type: 'go', ...given }, actor, (s) => `${s.key}: started${given.words ? `: ${given.words}` : ''}`);
+  const seat = given.seat ?? (given.walkIn || given.handed ? undefined : await seatFor(tx, orgId, given.by, itemId));
+  return write(tx, orgId, itemId, { type: 'go', ...given, ...(seat ? { seat } : {}) }, actor, (s) => `${s.key}: started${given.words ? `: ${given.words}` : ''}`);
+}
+
+/** Where the item runs for this person with no pick: where their run of it is already, else the agent template its kind names; none runs it on their machine. */
+async function seatFor(tx: Db, orgId: string, by: string, itemId: string): Promise<string | undefined> {
+  const s = await stateById(tx, itemId);
+  if (!s) return undefined;
+  const run = await runOf(tx, { orgId, userId: by }, itemId);
+  if (run) {
+    const at = await maybe<{ host: string | null; template: string | null }>(tx, 'select host, template from sprout_conversations where id = $1', [run.id]);
+    return (at && templateOf(at)) ?? MACHINE;
+  }
+  return defaultSeat(tx, by, (await kindById(tx, s.kindId))?.definition.template);
 }
 
 /** Marks the item started under its go, as the check marks a start it makes: a builder is on its way, so the check starts no second one beside it. */

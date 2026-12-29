@@ -18,7 +18,7 @@ import { useWrite } from '../lib/write.ts';
 import { useState } from 'react';
 import { send } from '../lib/api.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
-import type { StartPick } from '../../../hub/src/sprout/item-start.ts';
+import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { useStart } from './start-ask.tsx';
 import { dock, type DockStore } from '../frame/dock-store.ts';
 import { WriteError } from '../kit/controls.tsx';

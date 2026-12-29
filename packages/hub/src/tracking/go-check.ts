@@ -177,15 +177,15 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   const fell = await failedStarts(ctx.db, ids);
   const owner = await personPrincipal(ctx.db, go.by);
   const seat = seatOf(go);
-  const machine = seat === MACHINE && owner ? await machineOf(ctx, orgId, go.from, owner) : undefined;
+  const machine = owner && members.some((m) => seatOf(m.go) === MACHINE) ? await machineOf(ctx, orgId, go.from, owner) : undefined;
   const goals = await goalsOf(ctx, ctx.db, ids, go.by, fell, machine !== undefined);
   // A walk-in's items are its session's to work, never the check's to start; once nobody holds any, its session left it, and it no longer counts against the walk-in limit.
   if (go.walkIn) return endWalkIn(ctx, orgId, goals);
   const near = new Set(goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)]));
   const { goals: holds, yes } = await fused(ctx, orgId, go.by, goals);
-  const c = workOut({ seat, ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, holds, all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orgId, go.by, grp, plan?.id));
+  const c = workOut({ ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, holds, all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orgId, go.by, grp, plan?.id));
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: GO_AGENT, session: hubSession(GO_AGENT.id, grp) } : undefined;
-  // A start acts as the person who gave the go: it delegates the item to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that started it opens the worker.
+  // A start acts as the person who gave the go: it gives the item to their own agents and starts its conversation on the template it runs on, or on their machine; with no machine to start on, the conversation that started it opens the worker.
   const failed: string[] = [];
   const lines: NewsLine[] = [...c.lines];
   const waiting = [...c.ids];
@@ -193,8 +193,10 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   for (const g of [...c.start, ...c.restart]) {
     if (!as || !owner) break;
     try {
-      await put(ctx, as, { item: g.key, delegate: seat === MACHINE ? true : seat }, undefined);
-      if (machine) await startOnItem(ctx, owner, g.key, { host: machine, checked: true });
+      await put(ctx, as, { item: g.key, delegate: true }, undefined);
+      const on = seatOf(g.go);
+      if (on !== MACHINE) await startOnItem(ctx, owner, g.key, { template: on, checked: true });
+      else if (machine) await startOnItem(ctx, owner, g.key, { host: machine, checked: true });
     } catch (err) {
       broke[g.id] = whyOf((err as Error).message);
       const line = failedLine(g, broke[g.id]!);
@@ -212,7 +214,6 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   const said = c.done && speaks && owner && lead.scope ? { ...told, next: [...told.next, ...aheadLines(await programAhead(ctx, owner, lead.scope))] } : told;
   const carrier = plan ?? goals.find((g) => !closed(g)) ?? goals[0]!;
   const starter: Starter = { orgId, by: go.by, ...(go.from ? { from: go.from } : {}), seat, scope: lead.scope, builder: !!go.handed, about: within ?? `${named(lead)}${members.length > 1 ? ` and the rest you started with it` : ''}`, carrier: { id: carrier.id, key: carrier.key } };
-  const host = seat !== MACHINE || machine !== undefined;
   const news = await itemTransaction(ctx.db, async (tx): Promise<GoNews> => {
     let acted = false;
     for (const g of goals) {
@@ -225,7 +226,7 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     // An item that stopped is asked about here, and its line names the question, so the card shows under it and no later pass tells of it again.
     const asked = new Map<string, string>();
     for (const g of c.ask) {
-      const q = await askStopped(tx, orgId, go.by, within, g, c.tries.get(g.id) ?? TRIES, host);
+      const q = await askStopped(tx, orgId, go.by, within, g, c.tries.get(g.id) ?? TRIES, seatOf(g.go) !== MACHINE || machine !== undefined);
       if (q) asked.set(g.key, q);
     }
     const parts: GoNews = { ...said, lines: lines.map((l) => (l.what === 'stopped' && asked.has(l.key) ? { ...l, question: asked.get(l.key)! } : l)), ids: [...waiting, ...asked.values()] };

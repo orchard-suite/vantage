@@ -38,7 +38,7 @@ const byName = (name: string): Usable => ({ name, title: name, version: 0 });
  * offers what an admin chose here by name: the agent chats run on, and
  * `named`, the one an item's kind names, where the person may use it.
  */
-export async function agentsFor(ctx: AppContext, p: Principal, named?: string): Promise<{ readonly told: boolean; readonly usable: Usable[] }> {
+export async function agentsFor(ctx: Pick<AppContext, 'db'>, p: Principal, named?: string): Promise<{ readonly told: boolean; readonly usable: Usable[] }> {
   const [all, may] = await Promise.all([agentTemplates(ctx.db, p.orgId), mayUse(ctx.db, p)]);
   if (!all.length) {
     const { hostTemplate } = await sproutSettings(ctx.db, p.orgId);
