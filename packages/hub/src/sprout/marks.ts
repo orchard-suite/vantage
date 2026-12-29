@@ -120,7 +120,7 @@ const SPACES = `select c.id, coalesce(i.workspace_id, c.space_id, d.workspace_id
   where c.id = any($1::text[])`;
 
 /** The spaces of these conversations, by conversation: only one the reader may open is named. */
-async function spacesOf(ctx: AppContext, p: Principal, conversations: readonly ConversationRow[]): Promise<Map<string, NonNullable<ConversationSummary['space']>>> {
+export async function spacesOf(ctx: AppContext, p: Principal, conversations: readonly ConversationRow[]): Promise<Map<string, NonNullable<ConversationSummary['space']>>> {
   const ids = conversations.filter((c) => c.item_id ?? c.about_key ?? c.space_id).map((c) => c.id);
   if (!ids.length) return new Map();
   const [rows, open] = await Promise.all([ctx.db.query<{ id: string; space: string | null }>(SPACES, [ids]), accessibleWorkspaces(ctx.db, p)]);
