@@ -12,8 +12,9 @@
  * size, and corners say where it came from or went and what became of it. Work: each ask a span from when
  * it came to when it was settled, or to now while it waits (asks that came
  * together and stand the same fold into one span), and each close a
- * pin. Made for you: a pin for each journal stretch, job report, and
- * showcase. Agents: a bar for each run. Each lane is drawn by a plain
+ * pin. Made for you: a pin for the journal each hour it was written, with
+ * how many times, and one for each job report and showcase. Pins of one kind
+ * that crowd fold into one with its count. Agents: a bar for each run. Each lane is drawn by a plain
  * call, not as a component, so the ribbon knows every mark before it
  * draws the card one of them opens.
  */
@@ -24,9 +25,9 @@ import type { Activity } from '../../../hub/src/day/activity.ts';
 import { saidRuns } from '../../../hub/src/day/fold.ts';
 import { Icon } from '../kit/icon.tsx';
 import { initials } from '../lib/people.ts';
-import { columnsOf, dodge, rowsByPixels } from './day-axis.ts';
+import { columnsOf, pinsOf, rowsByPixels, type Pin } from './day-axis.ts';
 import { isTalk } from './day-plot.ts';
-import { APP, JOIN_EARLY_MIN, MADE, SHOW, calWord, minutesWord, talkName } from './day-bits.tsx';
+import { APP, JOIN_EARLY_MIN, MADE, SHOW, calWord, madeCount, minutesWord, talkName } from './day-bits.tsx';
 import { pulseStrip, type PulseBar } from './day-pulse.tsx';
 
 /** What a mark carries: what it opens, and the words its tip and a reader say. */
@@ -68,6 +69,8 @@ const FACES_ROOM = FACE + FACE_STEP * (FACES - 1) + MORE_W;
 export const MAIL_H = 72;
 const MID = 46;
 const COL = 24;
+/** How far a mail or a chat keeps from the day's start, so a face is drawn whole. */
+const FACE_BACK = 18;
 const STEP = 13;
 /** The most dots a column of mail draws before the rest are a count. */
 const IN_STACK = 3;
@@ -76,9 +79,10 @@ const OUT_STACK = 2;
 const ASK_ROW = 24;
 const ASK_WAIT_W = 140;
 const ASK_DONE_W = 92;
-/** A pin's room, so pins step aside instead of covering each other. */
-const PIN_ROOM = 26;
-/** The agents' lane: a run's row, and the rows it holds at most. */
+/** A pin's room, its count beside its icon, so pins never cover each other. */
+const PIN_ROOM = 42;
+/** How far a pin keeps from the day's start and from now, so it is drawn whole and in what has happened. */
+const PIN_BACK = 21;
 
 const px = (n: number): string => `${Math.round(n)}px`;
 
@@ -192,8 +196,8 @@ export function commsLane({ ins, outs, l }: { readonly ins: readonly Activity[];
     return [...all.filter((a) => a.kind === 'mail-in' || a.kind === 'mail-out'), ...runs.map((r) => r.items[0]!)];
   };
   const itemsOf = (a: Activity): readonly Activity[] => runOf.get(a.id) ?? [a];
-  const came = columnsOf(marked(ins).map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
-  const sent = columnsOf(marked(outs).map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
+  const came = columnsOf(marked(ins).map((a) => ({ a, x: Math.max(FACE_BACK, l.x(l.min(a.at))) })), COL);
+  const sent = columnsOf(marked(outs).map((a) => ({ a, x: Math.max(FACE_BACK, l.x(l.min(a.at))) })), COL);
   const at = new Map<string, { x: number; y: number }>();
   const dots: ReactNode[] = [];
   const lay = (s: ReturnType<typeof columnsOf>, up: boolean, stack: number) => {
@@ -268,18 +272,25 @@ export function askSpans(asks: readonly Activity[], l: Pick<LaneIn, 'x' | 'min' 
   return groups.map(({ items, at: left }) => {
     const a = items[0]!;
     const end = a.settled ? Math.max(...items.map((b) => l.x(l.min(b.end ?? b.at)))) : l.nowAt !== undefined ? l.x(l.nowAt) : l.width;
-    // A span too short to read grows back from its end, so an ask that waits never reaches past now.
+    // A span too short to read takes the least width; near now it grows back, so nothing reaches past now.
     const w = a.settled ? ASK_DONE_W : ASK_WAIT_W;
-    return end - left >= w ? { items, left, right: end } : a.settled ? { items, left, right: left + w } : { items, left: end - w, right: end };
+    if (end - left >= w) return { items, left, right: end };
+    const right = a.settled ? Math.min(left + w, l.nowAt !== undefined ? l.x(l.nowAt) : l.width) : end;
+    return { items, left: Math.max(0, right - w), right: Math.max(w, right) };
   });
 }
+
+/** A lane's pins on the ribbon's axis, whole and none of them past now. */
+const pinsOn = (things: readonly Activity[], kindOf: (a: Activity) => string, l: LaneIn): Pin[] => pinsOf(things.map((a) => ({ a, x: Math.max(PIN_BACK, l.x(l.min(a.at))) })), kindOf, PIN_ROOM, l.nowAt !== undefined ? l.x(l.nowAt) - PIN_BACK : undefined);
+
+/** From the first of a pin's things to its last, in time order. */
+const between = (items: readonly Activity[], l: LaneIn): string => `${l.clock(items[0]!.at)} to ${l.clock(items.at(-1)!.at)}`;
 
 export function workLane({ asks, closes, l }: { readonly asks: readonly Activity[]; readonly closes: readonly Activity[]; readonly l: LaneIn }): ReactNode {
   const spans = askSpans(asks, l);
   const rows = rowsByPixels(spans.map((s) => ({ l: s.left, r: s.right })));
   const pinTop = 8 + rows.count * ASK_ROW;
-  const sorted = [...closes].sort((p, q) => l.min(p.at) - l.min(q.at));
-  const xs = dodge(sorted.map((a) => l.x(l.min(a.at))), PIN_ROOM, l.nowAt !== undefined ? l.x(l.nowAt) - PIN_ROOM / 2 : undefined);
+  const pins = pinsOn(closes, () => 'closed', l);
   const height = pinTop + (closes.length ? 30 : 0) + (rows.count || closes.length ? 0 : 24);
   return (
     <div className="rb-track rb-work" style={{ width: px(l.width), height }}>
@@ -299,25 +310,39 @@ export function workLane({ asks, closes, l }: { readonly asks: readonly Activity
           </button>
         );
       })}
-      {sorted.map((a, i) => (
-        <button key={a.id} type="button" className="rb-pin dk-closed" style={{ left: px(xs[i]!), top: pinTop }} {...l.mark(a.id, [a], `Closed ${a.key ? `${a.key} ` : ''}${a.title}, ${l.clock(a.at)}`)}>
-          <Icon name="check" size={12} />
-        </button>
-      ))}
+      {pins.map(({ items, x }) => {
+        const a = items[0]!;
+        const n = items.length;
+        return (
+          <button key={a.id} type="button" className="rb-pin dk-closed" style={{ left: px(x), top: pinTop }} {...l.mark(n === 1 ? a.id : `closed:${a.id}`, items, n === 1 ? `Closed ${a.key ? `${a.key} ` : ''}${a.title}, ${l.clock(a.at)}` : `${n} closed, ${between(items, l)}`)}>
+            <Icon name="check" size={12} />
+            {n > 1 ? <b>{n}</b> : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
+/** The words a pin of things made says: the one thing, the one page made again and again, or how many. */
+function madeWord(items: readonly Activity[], l: LaneIn): string {
+  const a = items[0]!;
+  const m = MADE[a.made ?? 'delivery'];
+  if (items.length === 1) return `${m.word}: ${a.title}, ${l.clock(a.at)}`;
+  const n = madeCount(items);
+  return a.made !== 'journal' && items.every((b) => b.title === a.title) ? `${m.word} ${n} times: ${a.title}, ${between(items, l)}` : `${n} ${m.many}, ${between(items, l)}`;
+}
+
 export function madeLane({ made, l }: { readonly made: readonly Activity[]; readonly l: LaneIn }): ReactNode {
-  const sorted = [...made].sort((p, q) => l.min(p.at) - l.min(q.at));
-  const xs = dodge(sorted.map((a) => l.x(l.min(a.at))), PIN_ROOM, l.nowAt !== undefined ? l.x(l.nowAt) - PIN_ROOM / 2 : undefined);
   return (
     <div className="rb-track rb-made" style={{ width: px(l.width) }}>
-      {sorted.map((a, i) => {
-        const m = MADE[a.made ?? 'delivery'];
+      {pinsOn(made, (a) => a.made ?? 'delivery', l).map(({ items, x }) => {
+        const a = items[0]!;
+        const n = madeCount(items);
         return (
-          <button key={a.id} type="button" className="rb-pin dk-made" style={{ left: px(xs[i]!), top: 7 }} {...l.mark(a.id, [a], `${m.word}: ${a.title}, ${l.clock(a.at)}`)}>
-            <Icon name={m.icon} size={12} />
+          <button key={a.id} type="button" className="rb-pin dk-made" style={{ left: px(x), top: 7 }} {...l.mark(items.length === 1 ? a.id : `made:${a.id}`, items, madeWord(items, l))}>
+            <Icon name={MADE[a.made ?? 'delivery'].icon} size={12} />
+            {n > 1 ? <b>{n}</b> : null}
           </button>
         );
       })}

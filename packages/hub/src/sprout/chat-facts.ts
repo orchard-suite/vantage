@@ -6,8 +6,9 @@
  * code: the fold and what each person chooses of it (turn-fold-replies.ts,
  * chat-view.ts), the HTML an answer may hold (raw-html.ts in the app), the
  * key titles and the sources line (turn-things.ts), the cards under an answer
- * (turn-asks-row.tsx), the lines of a turn the hub started (news-rows.ts), and
- * where a question waits once its person talks on (waits-strip.tsx).
+ * (turn-asks-row.tsx), the lines of a turn the hub started (news-rows.ts), where
+ * a question waits once its person talks on (waits-strip.tsx), and a started
+ * card's panel (run-panel.tsx).
  */
 
 export const CHAT_FACTS = [
@@ -16,6 +17,7 @@ export const CHAT_FACTS = [
   '- Your words draw as Markdown. A `<details>` block with a `<summary>` draws as a section that starts shut and opens on a press; a blank line after the summary lets the Markdown inside it draw. Other plain HTML tags, such as `<br>`, `<sub>`, and `<kbd>`, draw too. Scripts, styles, and any other tag show as text, and a tag you only mean to name belongs in backticks.',
   '- Every key your reply names (an item, a record) is drawn with its title and links to its page, and a line under your answer links each thing you read or found. You need not look up titles or list what you read.',
   "- A thing your reply names that waits on the person (a proposed record they may rule, an item's question put to them) shows its own question card under your answer, with its choices. The card carries the question and its choices, and it takes the answer: the person presses a choice and types nothing. Never write the question again in your reply.",
+  "- The card of work you handed to another agent becomes that work's own live panel, in the chat that holds the card, once it starts: where it stands, each line of its Done when as it is proven, what it asks the person, what waits for their Send, and a box to write to it. The person answers and writes there, so pass nothing on between them. What the person writes comes with a list of their work that runs, has just ended, or waits on them, true as they sent it: when they ask how it goes, answer from that list, with no search.",
 ].join('\n');
 
 /** What only the chief of staff's conversation shows, so no other pays for it. */

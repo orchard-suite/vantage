@@ -55,25 +55,20 @@ describe('the settled and made sources', () => {
     await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ('f-pb', $1, 'ins_pb', null, 'job-pb-1', '{}', now())", [ada.principal.orgId]);
     await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-pb', $1, 'job-pb-1', 'ins_pb', 'program-briefing', $2, 'made', 'Program briefing, Dec 16', $3, $4)", [ada.principal.orgId, ada.principal.userId, `document:${docId}`, wsId]);
     const made = (await madeSource.read(t.ctx, ada.principal, windowOf(), none)).activity.filter((a) => a.made === 'delivery');
-    expect(made.map((a) => [a.title, a.href, a.by])).toEqual([['Program briefing, Dec 16', expect.stringMatching(/^\/w\/shop-floor\//), 'program-briefing for Shop floor']]);
+    expect(made.map((a) => [a.title, a.href, a.by])).toEqual([['Shop floor: Program briefing, Dec 16', expect.stringMatching(/^\/w\/shop-floor\//), 'program-briefing']]);
     expect((await madeSource.read(t.ctx, bob.principal, windowOf(), none)).activity.filter((a) => a.made === 'delivery')).toEqual([]);
+    // The journal job's run is the journal's own writing, whatever else it made on the way.
+    await t.ctx.db.query(`update job_installs set trigger = '{"on":"turns"}'::jsonb where id = 'ins_pb'`);
+    expect((await madeSource.read(t.ctx, ada.principal, windowOf(), none)).activity.filter((a) => a.made === 'delivery')).toEqual([]);
   });
 
-  test('a journal written turn after turn is one mark per stretch of writing, at its last version', () => {
-    const v = (id: string, hm: string) => ({ id, at: new Date(`2026-12-11T${hm}:00Z`), day: '2026-12-11', slug: 'ada', agent: 'journal' });
-    const got = journalMarks([v('a', '13:00'), v('b', '13:40'), v('c', '14:30'), v('d', '17:00')], '2026-12-11');
-    expect(got.map((a) => [a.id, a.at, a.title, a.href])).toEqual([
-      ['journal:c', '2026-12-11T14:30:00.000Z', 'Your journal, written 3 times', '/w/ada?tab=journal&day=2026-12-11'],
-      ['journal:d', '2026-12-11T17:00:00.000Z', 'Your journal, written', '/w/ada?tab=journal&day=2026-12-11'],
-    ]);
-  });
-
-  test("a job filling in an older page is its own mark, named for that page's day", () => {
-    const v = (id: string, hm: string, day: string) => ({ id, at: new Date(`2026-12-11T${hm}:00Z`), day, slug: 'ada', agent: 'journal' });
-    const got = journalMarks([v('a', '02:00', '2026-07-21'), v('b', '02:10', '2026-12-11'), v('c', '02:20', '2026-07-21')], '2026-12-11');
-    expect(got.map((a) => [a.id, a.title, a.href])).toEqual([
-      ['journal:b', 'Your journal, written', '/w/ada?tab=journal&day=2026-12-11'],
-      ['journal:c', 'Your journal for Jul 21, written 2 times', '/w/ada?tab=journal&day=2026-07-21'],
+  test('the journal is one mark an hour with its count, however many days it wrote, and each page keeps its link', () => {
+    const w = (day: string, hm: string, times: number) => ({ hour: new Date(`2026-12-11T${hm.slice(0, 2)}:00:00Z`), at: new Date(`2026-12-11T${hm}:00Z`), day, slug: 'ada', agent: 'journal', times });
+    const got = journalMarks([w('2026-12-11', '13:40', 3), w('2026-12-11', '14:10', 1), w('2026-07-21', '14:30', 2), w('2026-07-20', '14:50', 1), w('2026-07-21', '17:05', 1)], '2026-12-11');
+    expect(got.map((a) => [a.at, a.title, a.times, a.href, a.pages?.map((g) => [g.title, g.times])])).toEqual([
+      ['2026-12-11T13:40:00.000Z', 'Your journal, written 3 times', 3, '/w/ada?tab=journal&day=2026-12-11', undefined],
+      ['2026-12-11T14:50:00.000Z', 'Your journal and 2 other days of it, written 4 times', 4, '/w/ada?tab=journal&day=2026-12-11', [['Today', 1], ['Jul 21', 2], ['Jul 20', 1]]],
+      ['2026-12-11T17:05:00.000Z', 'Your journal for Jul 21, written', 1, '/w/ada?tab=journal&day=2026-07-21', undefined],
     ]);
   });
 });

@@ -8,6 +8,8 @@
 import { stateWords } from '../tracking/event-text.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import type { ConversationState } from '../sprout/contract.ts';
+import type { RunWaits } from '../sprout/run-waits.ts';
+import { openOf, talkingSays } from './item-talking.ts';
 import { listed } from '../tracking/plan-ready.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
@@ -166,7 +168,8 @@ export interface ItemModel {
   /** Its work type is a task: one act, started and done. */
   readonly task?: true;
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
-  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start'; /** When its last turn ended. */ readonly ended?: string; /** The newest answer to what it asked: the reader's pick, and whether it heard. */ readonly answered?: { readonly pick?: string; readonly heard: boolean } } };
+  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start'; /** When its last turn ended. */ readonly ended?: string; /** The newest answer to what it asked: the reader's pick, and whether it heard. */ readonly answered?: { readonly pick?: string; readonly heard: boolean }; /** Its next turn waits for a free place. */ readonly line?: true } };
+  /** What the reader's own run of it holds for them in its conversation: each act that waits for their Send, and what it stopped to ask (ORC-0069). */ readonly waits?: RunWaits;
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
   readonly sendBack?: string;
   /** The road it is on: its work type's states that lead to done, in order, with none marked now when it stands aside of them (parked); absent when the type has one state. */
@@ -319,28 +322,6 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
               ? 'Nobody works on it now.'
               : '';
   return who ? `${head} ${who}` : head;
-}
-
-/** Who works the item in a conversation now (VAN-5085), in a sentence: on its step with Sprout, or Sprout working it to done. */
-function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string {
-  const t = talking[0]!;
-  const who = t.by === me ? 'you' : t.by;
-  // A Start run between turns is still the item's one run, and it rests: it says who started it and that nobody is on it, never that nobody started it and never that it works.
-  if (t.works === 'start') return t.state === 'working' ? `Sprout works it for ${who} now.` : t.state === 'waiting' ? `Sprout works it for ${who}, and waits on ${who === 'you' ? 'your' : 'their'} reply.` : `${cap(who)} started it with Sprout. It is paused: nobody is on it now.`;
-  const others = talking.length > 1 ? ` with ${talking.length - 1} more` : '';
-  // Where the conversation stands is said only to its person: its words are theirs (VAN-5029).
-  const stands = t.by === me ? ` ${TALK_STANDS[t.state]}` : '';
-  return `${cap(who)}${others} ${who === 'you' || others ? 'are' : 'is'} on this step with Sprout.${stands}`;
-}
-
-/** Where the reader's own conversation on the step stands, in a sentence. */
-const TALK_STANDS: Readonly<Record<ConversationState, string>> = { working: 'Sprout is at work now.', waiting: 'Sprout waits on your reply.', done: 'Sprout answered: your turn.', failed: 'Its last turn failed.' };
-
-/** The reader's own conversation on the item now (VAN-5085): the one on its step, else the one working it. One button opens it, whatever opened it. */
-function openOf(c: Card, reader: string | undefined): Pick<NonNullable<ItemModel['sprout']>, 'open'> {
-  const mine = c.talking?.filter((x) => x.userId === reader) ?? [];
-  const t = mine.find((x) => x.works === 'step') ?? mine[0];
-  return t ? { open: { id: t.id, state: t.state, works: t.works, ...(t.ended ? { ended: t.ended } : {}), ...(t.answered ? { answered: { heard: t.answered.heard, ...(t.answered.pick && t.answered.by === reader ? { pick: t.answered.pick } : {}) } } : {}) } } : {};
 }
 
 /** The button that continues the reader's conversation on an item with no step of Sprout's. */
@@ -498,6 +479,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: yoursOf(m), says: standsOf(c, m.me, startsIt(m), m.lifecycle.states[0]?.id === c.state ? (c.asker ?? undefined) : undefined) },
     ...(droppedOf(c).length ? { dropped: droppedOf(c) } : {}),
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.shape?.ready === false || !moves.some((o) => o.way === 'on'), ...openOf(c, m.reader) } } : openOf(c, m.reader).open ? { sprout: { button: CONTINUE, lead: false, ...openOf(c, m.reader) } } : {}),
+    ...(m.waits ? { waits: m.waits } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
     ...(hero ? { hero } : {}),

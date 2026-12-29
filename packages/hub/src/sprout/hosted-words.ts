@@ -4,7 +4,7 @@
  * words go to their agent. What the conversation was opened from goes
  * once, before the first words, and what was said before goes ahead of
  * it to a session new to the conversation; how each card it left ended since
- * (GRF-2014); the person's words, with what they quoted bound to its
+ * (GRF-2014); how the work agents do for them stands (runs-told.ts); the person's words, with what they quoted bound to its
  * comment and what a door handed in after them; then, for a resumed turn,
  * what the turn cut short had done. The page the person is on heads the
  * words on every host, and the day where they are on the shared host; a
@@ -22,6 +22,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
 import { untoldOffers } from './offer-told.ts';
+import { runsTold } from './runs-told.ts';
 import { runRoom } from './run-budget.ts';
 import { untoldSpace } from './space.ts';
 import { cannotAt } from './hosts.ts';
@@ -75,21 +76,25 @@ export interface HandedIn {
   readonly works?: string | null;
 }
 
+/** The time zone the person's day is told in. */
+const zoneAt = async (ctx: AppContext, tx: Db, at: HandedIn, m: Handed): Promise<string> => zoneOf((await readPrefs(tx, at.user_id))['time.zone'], ctx.config.TIME_ZONE, m.zone);
+
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
-export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
+export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
   const [about, space, told, offers] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id)];
   const read = (x: Pick<Handed, 'text' | 'points'>): string => withPoints(shared ? expandQuotesForModel(x.text) : quotesToPlainText(x.text), x.points);
   const from = m.resumes ? await askOf(tx, at.id, m.resumes) : undefined;
   // A person who pressed Resume wrote nothing: the message is the one that turn answers. One who told Sprout to keep going wrote their own, which goes after it.
   const own = from && m.text !== from.ask.text ? read(m) : undefined;
   const said = from ? resumeText(read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : read(m);
-  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', said].filter((x) => x).join('\n\n');
+  // A run that builds an item has its own work to tell of, and a job has no person who asks.
+  const runs = at.job_run === null && at.works !== 'start' ? await runsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
+  const text = [past ?? '', about ? aboutText(about) : '', space ?? '', told ?? '', offers ?? '', runs ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
   if (!shared) return withPlace(text, { page: m.page, acts: false, inWords, onItem: at.works === 'start' });
-  const zone = zoneOf((await readPrefs(tx, at.user_id))['time.zone'], ctx.config.TIME_ZONE, m.zone);
-  return withPlace(text, { day: { at: new Date(), zone }, page: m.page, inWords, onItem: at.works === 'start' });
+  return withPlace(text, { day: { at: new Date(), zone: await zoneAt(ctx, tx, at, m) }, page: m.page, inWords, onItem: at.works === 'start' });
 }
 
 /** The files a message carries, as its host fetches them from the hub. */
@@ -121,7 +126,7 @@ export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: Han
 }
 
 /** A message as its host is handed it: its words, the files it carries, what its turn may take, and, for one that builds an item, that its conversation stays in view until the hub is through with it. The command fits each to what its host can do. */
-export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; hold?: true }> {
+export async function handed(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; hold?: true }> {
   const words = await wordsFor(ctx, tx, at, m, shared, past);
   // A file's path is the shared host's to fetch.
   const files = shared ? filesOf(at.id, m) : [];

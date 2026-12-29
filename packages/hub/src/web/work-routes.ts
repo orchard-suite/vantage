@@ -8,6 +8,7 @@ import { spaceTags } from '../tracking/tags.ts';
 import { askedGot } from '../review/asked.ts';
 import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
+import { runsWait } from '../sprout/run-waits.ts';
 import { buildsFor, startAhead, startsWork } from '../tracking/start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
@@ -282,7 +283,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const builds = buildsFor(p, f);
     // An open item with open parts: its own schedule, which its page groups them by.
     const split = card.related.partsDone < card.related.partsTotal && !card.goal && card.class !== 'done' && card.class !== 'parked';
-    const [tl, files, body, working, locked, ahead, plan, from] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id)]);
+    const [tl, files, body, working, locked, ahead, plan, from, waits] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id])]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
@@ -352,6 +353,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,
       agents: working,
+      waits: waits.get(f.item.id),
       start: await startOffer(ctx, p, f),
       builds: builds || undefined,
       ahead,

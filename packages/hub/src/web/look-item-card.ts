@@ -96,6 +96,29 @@ export const ITEM_CARD_CSS = `
 .nw-acts.bare{position:absolute;top:11px;right:12px;padding:0;border:0;background:none}
 .nw.bare .nw-top{padding-right:48px}
 .nw-acts>.nw-else>.menu{left:0;right:auto}
+/* What an item's run holds for its person: a Send, a question, a plan. */
+.nw-held{display:grid;gap:10px;margin-top:12px}
+.nw-held textarea{width:100%}
+.nw-held .iq-go{align-items:flex-start}
+.nw-plan{max-height:44vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg)}
+/* The run a chat started, as its panel there: the item's card, its lines, and a note to it. */
+.run-panel{border:1px solid var(--line2);border-radius:var(--r-xl);background:var(--panel);font-size:14px}
+.rp-h{margin:0;padding:14px 16px 0;color:var(--ink);font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.rp-h code{margin-right:8px;color:var(--muted);font:12.5px var(--mono);white-space:nowrap}
+.rp-h a{color:inherit;text-decoration:none}
+.rp-h a:hover{text-decoration:underline 1px;text-underline-offset:3px}
+.run-panel .nw{margin:0;border:0;background:none}
+.run-panel .nw-in{padding:10px 16px 14px}
+.run-panel .nw-say{margin-top:10px;font-size:18px}
+.run-panel .nw-acts{padding:9px 16px;border-radius:0}
+.run-panel .nw-acts.bare{top:-34px}
+.rp-part{padding:0 16px;border-top:1px solid var(--line)}
+.rp-part>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 0;cursor:pointer;list-style:none}
+.rp-part>summary::-webkit-details-marker{display:none}
+.rp-part>summary b{font:600 13px/1 var(--font);letter-spacing:.02em}
+.rp-part>.oi-checks{margin:0 0 12px}
+.rp-part>.item-say{margin:12px 0}
+.rp-part>.nw-quiet{margin:12px 0}
 /* A part of the page with its heading open: Parts, Done when. */
 .oi-lead{margin-top:26px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}

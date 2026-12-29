@@ -306,7 +306,14 @@ export function oneCard(m: ItemFacts): OneCard {
     // 8b. Its start waits for a yes from someone who may start builders here; whoever may starts it from here.
     if (m.go?.asks && open && !working) return { at: 'asks-start', pill: ['Waiting', 'plain'], say: 'It waits for a yes to start.', say2: `${cap(m.go.by)} asked for it. ${m.go.says}`, rows: m.cls === 'not-started' ? inWay(false) : [], bar: [m.ahead && !m.ahead.ask ? start('Start', 'primary') : undefined, elsewhere], ends: byClass };
     // 9. Sprout, working it for the reader, stopped to ask them in its conversation.
+    if (m.waits && mine && (m.waits.sends.length || (mine.state === 'waiting' && m.waits.ask?.body.kind !== 'secret'))) {
+      const n = m.waits.sends.length;
+      const asked = m.waits.ask?.body.kind === 'plan' ? 'Sprout wrote a plan, and waits for your yes.' : 'Sprout stopped to ask you something.';
+      return { at: 'sprout-waits', pill: ['Needs your answer', 'ask'], say: n ? (n === 1 ? 'It waits for your Send.' : `${num(n)} things wait for your Send.`) : asked, say2: n ? 'Nothing goes to anyone until you press Send.' : 'It goes on when you answer.', bar: [talk('plain')], ends: m.author ? 'done' : 'none' };
+    }
     if (mine?.state === 'waiting') return { at: 'sprout-asks', pill: ['Needs your answer', 'ask'], say: 'Sprout stopped to ask you something.', say2: 'It goes on when you answer in the conversation.', bar: [talk('primary')], ends: m.author ? 'done' : 'none' };
+    // 9a. Its run waits for one of the reader's open conversations to rest.
+    if (mine?.line) return { at: 'sprout-line', pill: ['In line', 'plain'], say: 'It waits for a free place.', say2: 'You have as many chats and runs open as you may. It goes on when one of them rests.', bar: [talk('plain')], ends: byClass };
     // 9b. A run works it now, or a part of it.
     const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
     if (working || (part && !epic)) {
