@@ -25,6 +25,8 @@ const MARKS: Record<UpdateTone, { readonly circle: string; readonly word: string
   was: { circle: 'bg-sunken text-muted', word: 'text-ink', path: CHECK },
   // The hands of a clock.
   later: { circle: 'bg-sunken text-muted', word: 'text-ink', path: 'M8 4v4.5l2.8 1.6' },
+  // Two arrows past each other.
+  chat: { circle: 'bg-accent-soft text-accent-ink', word: 'text-ink', path: 'M4 6h8M9.5 3.5 12 6 9.5 8.5M12 10.5H4M6.5 8 4 10.5 6.5 13' },
 };
 
 /** The mark a line opens with: a diamond for what waits on the person, the same wherever it waits. */
@@ -51,7 +53,7 @@ export function UpdateRow({ row, onToggle }: { readonly row: TimelineRowOf<'upda
       <span className="min-w-0 wrap-anywhere">
         <span className={cn('me-1.5 font-semibold', MARKS[row.tone].word)}>{row.word}</span>
         {row.title}
-        {row.says ? <span className="block text-muted text-s">{row.says}</span> : null}
+        {row.says ? <span className={cn('block text-muted text-s', row.href && !row.expanded && 'line-clamp-2')}>{row.says}</span> : null}
       </span>
       <span className="flex items-center gap-1 whitespace-nowrap pt-px text-muted text-s">
         <time dateTime={row.at} title={formatChatTimestampTooltip(row.at)} className={cn('absolute rounded-s bg-hover ps-2 tabular-nums opacity-0 group-hover/update:opacity-100 group-focus-visible/update:opacity-100', opens ? 'end-6' : 'end-1')}>
@@ -68,7 +70,26 @@ export function UpdateRow({ row, onToggle }: { readonly row: TimelineRowOf<'upda
   ) : (
     <div className={LINE}>{line}</div>
   );
+  if (row.href) return <ChatLine href={row.href} title={row.title}>{drawn}</ChatLine>;
   return row.snoozed ? <SnoozedLine item={row.snoozed}>{drawn}</SnoozedLine> : drawn;
+}
+
+/** A line about a message between two chats, with the way to the other chat beside it. */
+function ChatLine({ href, title, children }: { readonly href: string; readonly title: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      <a href={href} aria-label={`Open ${title}`} className="shrink-0 rounded-s px-1.5 py-1.25 text-muted text-s no-underline hover:bg-hover hover:text-ink">
+        Open chat
+      </a>
+    </div>
+  );
+}
+
+/** A message this chat sent another: one line, whose words open in full. */
+export function ToldRow({ at, title, says, href }: { readonly at: string; readonly title: string; readonly says: string; readonly href: string }) {
+  const [open, setOpen] = useState(false);
+  return <UpdateRow row={{ kind: 'update', id: `told:${href}`, at, tone: 'chat', word: 'Told', title, says, href, opens: 'told', expanded: open }} onToggle={() => setOpen((was) => !was)} />;
 }
 
 /** The line of a question the reader snoozed, with the press that brings it back beside it. */

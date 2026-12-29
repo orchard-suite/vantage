@@ -883,7 +883,7 @@ features:
   surfaces:
     api:
     - GET /api/office/reads
-    pages: [/office/manifest.xml, /office/outlook.xml, /teams/sprout.zip, /office/pane, /office/commands, /teams/tab, /office/signed-in, /teams/signed-in]
+    pages: [/office/manifest.xml, /office/outlook.xml, /teams/sprout.zip, /office/pane, /office/send, /office/commands, /teams/tab, /office/signed-in, /teams/signed-in]
 - id: your-sprout
   title: Your Sprout
   domain: sprout

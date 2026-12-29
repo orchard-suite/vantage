@@ -12,6 +12,8 @@
  * - `comments`, `comments/<batch>`: the person's own comments on pages, and
  *   each batch they sent Sprout with what came of each comment
  *   (page-comments/text.ts).
+ * - `chats`, `chats/<id>`: the person's own open chats, and what was said in
+ *   one (chat-text.ts); a write sends that chat a message (chat-send.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -19,6 +21,8 @@ import type { ChangeResult } from '../text/change.ts';
 import { COMMENTS_ROOT } from '../page-comments/contract.ts';
 import { commentsThing, writeComments } from '../page-comments/text.ts';
 import { VOICE, voiceThing, writeVoice } from '../voice/text.ts';
+import { sendToChat } from './chat-send.ts';
+import { CHATS, chatsThing } from './chat-text.ts';
 import { INSTRUCTIONS, instructionsThing, writeInstructions } from './layers-text.ts';
 import { SPROUT, sproutSettingsThing, writeSproutSettings } from './settings.ts';
 import { SKILLS, skillsThing, writeSkill } from './skills/text.ts';
@@ -35,6 +39,7 @@ export async function sproutThing(ctx: AppContext, p: Principal, path: string): 
   if (root === SKILLS) return skillsThing(ctx, p, rest);
   if (root === VOICE) return voiceThing(ctx, p, rest);
   if (root === COMMENTS_ROOT) return commentsThing(ctx, p, rest);
+  if (root === CHATS) return chatsThing(ctx, p, rest);
   return sproutSettingsThing(ctx, p);
 }
 
@@ -44,5 +49,6 @@ export async function writeSproutThing(ctx: AppContext, p: Principal, path: stri
   if (root === SKILLS) return writeSkill(ctx, p, rest, text);
   if (root === VOICE) return writeVoice(ctx, p, rest, text);
   if (root === COMMENTS_ROOT) return writeComments(ctx, p, rest, text);
+  if (root === CHATS) return sendToChat(ctx, p, rest, text);
   return writeSproutSettings(ctx, p, text);
 }

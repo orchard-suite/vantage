@@ -4,13 +4,12 @@
  * the pinned, then by space with what needs the person first, then the
  * snoozed and the ones put away today. A row says its item, its job, and why
  * it stands as it does on its card, which a phone shows when the row is
- * held; holding a space's name offers to settle what is done in it.
+ * held. The plus on a space's name starts a new conversation in it.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { dayOf } from '../../../hub/src/day.ts';
-import { planAct } from '../chat/list/acts.ts';
 import { ConversationHoverCard, HoverCardTrigger } from '../chat/list/row-parts.tsx';
 import { longDay, partitionList } from '../chat/list/sections.ts';
 import { LINE, ShelfHead, ShelfMore, SpaceGroups, type Press } from '../chat/list/space-groups.tsx';
@@ -18,7 +17,7 @@ import { RowLine } from '../chat/list/turn-mark.tsx';
 import { foldRows } from '../chat/list/turns.ts';
 import { UndoNotice } from '../chat/list/undo-notice.tsx';
 import { useListClock } from '../chat/list/use-list-clock.ts';
-import { undoStore, useListActions } from '../chat/list/use-list.ts';
+import { undoStore } from '../chat/list/use-list.ts';
 import { useSpaceGroups } from '../chat/list/use-space-groups.ts';
 import { cn } from '../chat/ui/cn.ts';
 import { ChevronRightIcon, PinIcon } from '../chat/ui/icons.tsx';
@@ -62,6 +61,8 @@ function ChiefCard({ chief, news, here, onOpen, onAsk }: { readonly chief: Conve
 
 /** A press that changes the menu and leaves it open. */
 const MenuPress: Press = (props) => <MenuItem closeOnClick={false} {...props} />;
+/** A press the menu closes on. */
+const MenuGo: Press = (props) => <MenuItem {...props} />;
 
 type Shelf = 'snoozed' | 'settled';
 
@@ -92,46 +93,39 @@ export interface ConversationMenuProps {
   /** Opens a conversation; none is today's. */
   readonly onOpen: (id: string | null) => void;
   readonly onAsk: (words: string) => void;
+  /** Starts a conversation in a space, by its slug; null in no space. */
+  readonly onNew: (space: string | null) => void;
   /** Goes to the page of every conversation; none in a pane, which has no page to fill. */
   readonly onAll: (() => void) | undefined;
 }
 
-/** A finger held on a row: its card, or for a space the press that settles what is done. */
-type Held = { readonly el: HTMLElement; readonly conversation: ConversationSummary } | { readonly space: string };
+/** A finger held on a row brings up its card. */
+interface Held {
+  readonly el: HTMLElement;
+  readonly conversation: ConversationSummary;
+}
 
-export function ConversationMenu({ conversations, chief, news, shown, atChief, onOpen, onAsk, onAll }: ConversationMenuProps) {
+export function ConversationMenu({ conversations, chief, news, shown, atChief, onOpen, onAsk, onNew, onAll }: ConversationMenuProps) {
   const now = useListClock(conversations);
-  const actions = useListActions();
   const list = useMemo(() => partitionList(conversations, now), [conversations, now]);
   const groups = useSpaceGroups(list.active, now, shown);
   const settled = useMemo(() => list.settled.filter((c) => dayOf(c.settledAt) >= dayOf(now)), [list.settled, now]);
   const [open, setOpen] = useState<Readonly<Record<Shelf, boolean>>>({ snoozed: false, settled: true });
   const [more, setMore] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
-  const hold = useLongPress('[data-conversation],[data-space]', (el) => {
+  const hold = useLongPress('[data-conversation]', (el) => {
     const c = conversations.find((x) => x.id === el.dataset['conversation']);
-    setHeld(c ? { el, conversation: c } : el.dataset['space'] === undefined ? null : { space: el.dataset['space'] });
+    setHeld(c ? { el, conversation: c } : null);
   });
 
-  // The next touch puts away what a hold brought up, unless it lands on the press the hold offers.
+  // The next touch puts away what a hold brought up.
   useEffect(() => {
     if (!held) return;
-    const away = (e: PointerEvent) => {
-      const on = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-space]')?.dataset['space'] : undefined;
-      if (!('space' in held) || on !== held.space) setHeld(null);
-    };
+    const away = () => setHeld(null);
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
   }, [held]);
 
-  const settle = (ids: readonly string[]) => {
-    setHeld(null);
-    const plan = planAct({ kind: 'settle' })!;
-    void actions.change(
-      ids.map((id) => ({ id, change: plan.change })),
-      plan.undo && { ...plan.undo, sweep: true },
-    );
-  };
   const row = (c: ConversationSummary, more: { readonly flat?: boolean; readonly shelf?: Shelf } = {}) => <MenuRow key={c.id} conversation={c} now={now} here={c.id === shown} onOpen={onOpen} {...more} />;
   const fold = (shelf: Shelf) => setOpen((o) => ({ ...o, [shelf]: !o[shelf] }));
   const today = foldRows(settled, more, shown);
@@ -150,7 +144,7 @@ export function ConversationMenu({ conversations, chief, news, shown, atChief, o
             </ul>
           </div>
         ) : null}
-        <SpaceGroups inMenu list={groups} now={now} press={MenuPress} row={(c) => row(c)} onSettle={settle} offered={held && 'space' in held ? held.space : null} />
+        <SpaceGroups inMenu list={groups} now={now} press={MenuPress} add={MenuGo} row={(c) => row(c)} onNew={onNew} />
         {list.snoozed.length || settled.length ? (
           <div className="-mx-1.25 mt-2.5 border-line border-t px-1.25 pt-1.5">
             {list.snoozed.length ? (
@@ -194,7 +188,7 @@ export function ConversationMenu({ conversations, chief, news, shown, atChief, o
           All conversations <ChevronRightIcon className="size-3" />
         </MenuItem>
       ) : null}
-      {held && 'el' in held ? (
+      {held ? (
         <Tooltip open>
           <TooltipPopup anchor={held.el} side="bottom" align="center" variant="glass" className="max-w-80 text-left whitespace-normal">
             <ConversationHoverCard conversation={held.conversation} now={now} />

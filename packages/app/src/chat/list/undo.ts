@@ -1,7 +1,7 @@
 // upstream: t3code sidebar.undo@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
- * The undo notice under the list: after a person settles, snoozes, or
- * unpins conversations, or discards a draft, one short line says so and
+ * The undo notice under the list: after a person settles, snoozes,
+ * unpins, or moves conversations, or discards a draft, one short line says so and
  * offers to undo it for five seconds. Several of the same act in a row undo
  * together. A new notice owns mod+z even in a text box, until the person
  * presses another key; then mod+z is the box's own undo again. An act on a
@@ -9,7 +9,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-export type UndoAction = 'Settled' | 'Snoozed' | 'Unpinned' | 'Discarded';
+export type UndoAction = 'Settled' | 'Snoozed' | 'Unpinned' | 'Moved' | 'Discarded';
 
 export const UNDO_NOTICE_MS = 5_000;
 
@@ -17,8 +17,6 @@ export interface UndoNotice {
   readonly action: UndoAction;
   /** How many conversations, or drafts. */
   readonly count: number;
-  /** All of them were done and settled in one press. */
-  readonly sweep: boolean;
 }
 
 interface Entry {
@@ -26,17 +24,16 @@ interface Entry {
   /** The conversations, or drafts, the act changed. */
   readonly ids: readonly string[];
   readonly undo: () => Promise<void>;
-  readonly sweep: boolean;
 }
 
 const noun = (action: UndoAction, count: number): string => (action === 'Discarded' ? (count === 1 ? '1 draft' : `${count} drafts`) : count === 1 ? '1 chat' : `${count} chats`);
 
-/** What the notice says: "Settled 1 chat", or "Settled 3 done chats" for a space swept in one press. */
-export const undoSummary = (notice: UndoNotice): string => (notice.sweep ? `Settled ${notice.count} done chats` : `${notice.action} ${noun(notice.action, notice.count)}`);
+/** What the notice says: "Settled 1 chat". */
+export const undoSummary = (notice: UndoNotice): string => `${notice.action} ${noun(notice.action, notice.count)}`;
 
 /** What a reader hears once the act is undone. */
 export function undoneSummary(action: UndoAction, count: number): string {
-  const verb = { Settled: 'settle', Snoozed: 'snooze', Unpinned: 'unpin', Discarded: 'discard' }[action];
+  const verb = { Settled: 'settle', Snoozed: 'snooze', Unpinned: 'unpin', Moved: 'move', Discarded: 'discard' }[action];
   return `Undid ${verb} of ${noun(action, count)}`;
 }
 
@@ -59,22 +56,18 @@ export class UndoStore {
   private refresh(): void {
     const latest = this.live.at(-1);
     let count = 0;
-    let sweep = true;
-    for (let i = this.live.length - 1; i >= 0 && latest && this.live[i]!.action === latest.action; i--) {
-      count += this.live[i]!.ids.length;
-      sweep &&= this.live[i]!.sweep;
-    }
-    const next = latest ? { action: latest.action, count, sweep } : null;
-    if (next?.action === this.notice?.action && next?.count === this.notice?.count && next?.sweep === this.notice?.sweep) return;
+    for (let i = this.live.length - 1; i >= 0 && latest && this.live[i]!.action === latest.action; i--) count += this.live[i]!.ids.length;
+    const next = latest ? { action: latest.action, count } : null;
+    if (next?.action === this.notice?.action && next?.count === this.notice?.count) return;
     this.notice = next;
     for (const l of this.listeners) l();
   }
 
   /** Offers to undo an act for a few seconds. An act on the same conversations before it drops it. */
-  show(action: UndoAction, ids: readonly string[], undo: () => Promise<void>, sweep = false): void {
+  show(action: UndoAction, ids: readonly string[], undo: () => Promise<void>): void {
     const touched = new Set(ids);
     this.live = this.live.filter((e) => !e.ids.some((id) => touched.has(id)));
-    this.live.push({ action, ids, undo, sweep });
+    this.live.push({ action, ids, undo });
     this.claimed = true;
     this.refresh();
     clearTimeout(this.expiry);

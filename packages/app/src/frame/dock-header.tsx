@@ -3,7 +3,8 @@
  * (conversation-menu.tsx). In any other chat a briefcase stays in the
  * header, so the chief of staff is one press away with the menu shut: a
  * count on it is what waits on the person, a dot is news they have not seen.
- * The pen starts a new conversation.
+ * The pen asks which space a new conversation goes in, and starts it. A
+ * conversation on no item says its space under its title.
  */
 import { useRef } from 'react';
 import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
@@ -11,6 +12,8 @@ import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { CHIEF, rowTitle } from '../chat/list/mark.ts';
 import { Mark } from '../chat/list/row-parts.tsx';
 import { useConversationList } from '../chat/list/use-list.ts';
+import { SpaceMark } from '../chat/list/turn-mark.tsx';
+import { useNewChat } from '../chat/start/use-new-chat.ts';
 import { Menu, MenuPopup, MenuTrigger } from '../chat/ui/menu.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { reasonIn } from './chief-news.tsx';
@@ -41,6 +44,8 @@ export interface DockHeaderProps {
   /** The title of the conversation on screen. */
   readonly title: string | undefined;
   readonly face: FaceState;
+  /** The space of the page beside the dock, by its slug. */
+  readonly beside?: string | undefined;
   readonly from: DockStore;
   /** In a pane the app outside opens and closes it, and it has no page to fill. */
   readonly inPane: boolean;
@@ -49,9 +54,10 @@ export interface DockHeaderProps {
   readonly onFull: (conversation: string | null) => void;
 }
 
-export function DockHeader({ shown, forToday, chief, title, face, from, inPane, onClose, onFull }: DockHeaderProps) {
+export function DockHeader({ shown, forToday, chief, title, face, beside, from, inPane, onClose, onFull }: DockHeaderProps) {
   const { conversations } = useConversationList();
   const news = useChiefNews(chief);
+  const newChat = useNewChat(() => from.show(NEW_CHAT));
   const head = useRef<HTMLElement>(null);
   /** The menu closes on words for the message box, so the keys go there. */
   const toBox = useRef(false);
@@ -74,6 +80,11 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
             <span className="sdock-mark">
               <Mark mark={at.mark} />
               {at.settledAt ? <span>Settled</span> : at.state === 'working' ? <span className="text-accent-ink">Working</span> : null}
+            </span>
+          ) : at?.space && !atChief ? (
+            <span className="sdock-mark">
+              <SpaceMark slug={at.space.slug} name={at.space.name} />
+              <span dir="auto" className="min-w-0 truncate">{at.space.name}</span>
             </span>
           ) : null}
         </MenuTrigger>
@@ -99,6 +110,7 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
               toBox.current = true;
               from.toChief(words);
             }}
+            onNew={newChat.start}
             onAll={inPane ? undefined : () => onFull(null)}
           />
         </MenuPopup>
@@ -106,7 +118,7 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
       <span className="sdock-acts">
         <TuneButton />
         {atChief ? null : <ChiefButton news={news} seen={chief?.visitedAt} onOpen={() => from.show(null)} />}
-        <button type="button" className="ib" aria-label="New conversation" title="New conversation" onClick={() => from.show(NEW_CHAT)}>
+        <button type="button" className="ib" aria-label="New conversation" title="New conversation" onClick={() => newChat.ask(at && !at.day ? (at.space?.slug ?? null) : beside)}>
           <Icon name="pen" size={15} />
         </button>
         {inPane ? null : (

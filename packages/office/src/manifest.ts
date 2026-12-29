@@ -7,6 +7,7 @@
  * Office and for an admin to deploy to a whole organization.
  */
 import { createHash } from 'node:crypto';
+import { button, ICON, LABELS } from './buttons.ts';
 
 /** Where the hub serves the pane, the dialog that signs a person in to it, and this manifest. */
 export const PANE_PATH = '/office/pane';
@@ -25,6 +26,24 @@ export const addinId = (publicUrl: string): string => hubGuid('vantage-office-ad
 /** Text made safe inside XML. */
 export const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** The Vantage group on one app's Home tab, with the button that opens Sprout. */
+const home = (host: 'Document' | 'Presentation'): string => `
+      <Host xsi:type="${host}">
+        <DesktopFormFactor>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="vantage.${host}.group">
+                <Label resid="vantage.label"/>
+                  ${ICON}${button(`sprout.${host}.open`, 'sprout.label', 'sprout.tip', `<Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>vantage.sprout</TaskpaneId>
+                    <SourceLocation resid="sprout.pane"/>
+                  </Action>`)}
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>`;
+
 /** The manifest for one hub. */
 export function officeManifest(publicUrl: string, version: string): string {
   const origin = new URL(publicUrl).origin;
@@ -32,12 +51,12 @@ export function officeManifest(publicUrl: string, version: string): string {
   // Office takes a four-part version.
   const four = `${version.split('-')[0]?.split('.').concat(['0', '0', '0', '0']).slice(0, 4).join('.')}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
-<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="TaskPaneApp">
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xsi:type="TaskPaneApp">
   <Id>${addinId(publicUrl)}</Id>
   <Version>${four}</Version>
   <ProviderName>Vantage</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="Sprout"/>
+  <DisplayName DefaultValue="${LABELS.group}"/>
   <Description DefaultValue="Ask Sprout about the file you have open, beside it."/>
   <IconUrl DefaultValue="${at('/icon-192.png')}"/>
   <HighResolutionIconUrl DefaultValue="${at('/icon-512.png')}"/>
@@ -58,6 +77,25 @@ export function officeManifest(publicUrl: string, version: string): string {
     <SourceLocation DefaultValue="${at(PANE_PATH)}"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>${home('Document')}${home('Presentation')}
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="vantage.icon" DefaultValue="${at('/icon-192.png')}"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="sprout.pane" DefaultValue="${at(PANE_PATH)}"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="vantage.label" DefaultValue="${LABELS.group}"/>
+        <bt:String id="sprout.label" DefaultValue="${LABELS.sprout}"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="sprout.tip" DefaultValue="Ask Sprout about the file you have open, beside it."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
 </OfficeApp>
 `;
 }

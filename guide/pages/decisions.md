@@ -55,7 +55,9 @@ If you want to suggest something new, read **Alternatives** first. Your idea may
 
 You do not have to fill in a form. Tell Sprout, or your own agent, what you decided and why:
 
-> We decided to keep card numbers with the payment company and never in our own system. It costs a little more. It means a break-in here cannot leak them. Please write a decision record in Beacon.
+```prompt
+We decided to keep card numbers with the payment company and never in our own system. It costs a little more. It means a break-in here cannot leak them. Please write a decision record in Beacon.
+```
 
 It looks for a record that already covers this. If there is none, it writes one with your words as the Decision. Then it gives you the link. Read it. If it is right, press **Accept**.
 
@@ -63,7 +65,9 @@ It looks for a record that already covers this. If there is none, it writes one 
 
 Tell Sprout or your agent what changed:
 
-> We changed our mind on BEA-3015. Reports go on a page, and the email only has the link.
+```prompt
+We changed our mind on BEA-3015. Reports go on a page, and the email only has the link.
+```
 
 The record keeps its number. The old words stay under **History** at the bottom of the page, so nobody loses them.
 
@@ -150,7 +154,9 @@ If a change to an accepted record comes from somebody who cannot approve it, the
 
 You may find a better way than somebody else's decision. Do not work around the record. Tell your agent what is better, and give it proof:
 
-> BEA-3014 says to copy orders each night. The last two outages started in that copy. Challenge it: reports can read from the Shop API.
+```prompt
+BEA-3014 says to copy orders each night. The last two outages started in that copy. Challenge it: reports can read from the Shop API.
+```
 
 This is called a **challenge**. It shows on the record, with your proof, and it goes to the people who decide.
 

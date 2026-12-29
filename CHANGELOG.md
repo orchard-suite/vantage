@@ -2,6 +2,56 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.56.0](https://github.com/orchard-suite/vantage/compare/v11.55.0...v11.56.0) (2026-12-29)
+
+### Features
+
+* **vantage:** run a prompt from any page ([591732a](https://github.com/orchard-suite/vantage/commit/591732a460331f7fe92d45d64ce174b7e5871070))
+
+### Bug Fixes
+
+* **vantage:** show a refused prompt as a field error ([a84ad79](https://github.com/orchard-suite/vantage/commit/a84ad79c17c66e4a64b309daa0919b4cf27ac6fc))
+
+## [11.55.0](https://github.com/orchard-suite/vantage/compare/v11.54.1...v11.55.0) (2026-12-29)
+
+### Features
+
+* **vantage:** run outlook buttons from the inbox ([f1229da](https://github.com/orchard-suite/vantage/commit/f1229da5decac56b928e365b6287672da7f1f07c))
+
+## [11.54.1](https://github.com/orchard-suite/vantage/compare/v11.54.0...v11.54.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep No space in sight in the picker ([c53319b](https://github.com/orchard-suite/vantage/commit/c53319b966f54dd9702b025bf2008e0fa76ecd4e))
+
+## [11.54.0](https://github.com/orchard-suite/vantage/compare/v11.53.1...v11.54.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let a person's chats message each other ([e8c3608](https://github.com/orchard-suite/vantage/commit/e8c3608d7f6222d184b6947e95aad3ba73c330db))
+
+### Bug Fixes
+
+* **vantage:** say a quiet chat in plain words ([4c43e33](https://github.com/orchard-suite/vantage/commit/4c43e33fb7f0ad15bae576a4f396ddd164d88a56))
+
+## [11.53.1](https://github.com/orchard-suite/vantage/compare/v11.53.0...v11.53.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** tell a part's step from a question ([15b3828](https://github.com/orchard-suite/vantage/commit/15b3828161ad5178f3cd29f882c207104c6ae781))
+
+## [11.53.0](https://github.com/orchard-suite/vantage/compare/v11.52.1...v11.53.0) (2026-12-29)
+
+### Features
+
+* **vantage:** start a Sprout chat in a space ([70e31ce](https://github.com/orchard-suite/vantage/commit/70e31cec67073c0597aa24af02b6891214e4e1e2))
+
+## [11.52.1](https://github.com/orchard-suite/vantage/compare/v11.52.0...v11.52.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** say an open step is a step in summaries ([b4fb5e3](https://github.com/orchard-suite/vantage/commit/b4fb5e3170b2d9f4cf25d0213a16d94f4fd0b3b8))
+
 ## [11.52.0](https://github.com/orchard-suite/vantage/compare/v11.51.0...v11.52.0) (2026-12-29)
 
 ### Features

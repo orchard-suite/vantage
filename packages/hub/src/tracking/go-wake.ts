@@ -19,10 +19,9 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { dayOfPerson, today } from '../sprout/day.ts';
+import { chiefChat } from '../sprout/chief.ts';
+import { dayOfPerson } from '../sprout/day.ts';
 import { advance } from '../sprout/hosted.ts';
-import { pickModel } from '../sprout/model-pick.ts';
-import { placeOfPerson } from '../sprout/start.ts';
 import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
 import { fromOf, MACHINE, type GoNews } from './go.ts';
 import { wakeWords } from './wake-words.ts';
@@ -50,14 +49,6 @@ export interface Starter {
 /** The standing conversation that hears news of work no conversation started; none for any other, or where its person named none. */
 const standingOf = async (db: Db, s: Pick<Starter, 'orgId' | 'by' | 'from' | 'seat' | 'scope'>): Promise<Awaited<ReturnType<typeof standingFor>>> => (!fromOf(s.from) && s.seat === MACHINE ? standingFor(db, s.orgId, s.by, s.scope) : undefined);
 
-/** The person's conversation of the day, found or made where a conversation of theirs that names no place runs; none where Sprout runs nowhere for them. */
-async function dayConversationOf(ctx: AppContext, owner: { readonly orgId: string; readonly userId: string }, model?: string): Promise<string | undefined> {
-  const found = await placeOfPerson(ctx, owner);
-  if (!found) return undefined;
-  const template = found.place.template?.name;
-  return (await today(ctx, owner, model ?? (await pickModel(ctx, found.p, { template })).model, undefined, { host: found.place.host, ...(template ? { template } : {}) })).row.id;
-}
-
 /** The Sprout conversation that hears the news, by its id; none when a session on a machine hears it, or nobody does. */
 async function sproutConversation(ctx: AppContext, s: Starter): Promise<string | undefined> {
   if (s.builder) return undefined;
@@ -67,10 +58,10 @@ async function sproutConversation(ctx: AppContext, s: Starter): Promise<string |
     if (!row) return undefined;
     // Once it rolled into history, the person's conversation of the day takes its place.
     const rolled = row.day !== null && row.day !== (await dayOfPerson(ctx, row.user_id, undefined));
-    return rolled ? dayConversationOf(ctx, { orgId: row.org_id, userId: row.user_id }, row.model) : row.id;
+    return rolled ? (await chiefChat(ctx, { orgId: row.org_id, userId: row.user_id }, row.model))?.id : row.id;
   }
   if (from || (await standingOf(ctx.db, s))) return undefined;
-  return dayConversationOf(ctx, { orgId: s.orgId, userId: s.by });
+  return (await chiefChat(ctx, { orgId: s.orgId, userId: s.by }))?.id;
 }
 
 /** Wakes the chief of staff in Sprout, where that is who hears it: the news goes to the conversation as a message from the hub, with the lines its chat draws, and its host hears it now. */

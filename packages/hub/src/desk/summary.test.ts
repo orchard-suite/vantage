@@ -1,13 +1,16 @@
 /** Summarize with Sprout: words are kept with the facts they were written from, so nobody reads words from facts they may not see, a kept summary is never shown once the facts moved, and no number the facts lack is ever shown. */
 import { expect, test } from 'bun:test';
 import { world } from '../testing.ts';
+import { findItem } from '../tracking/access.ts';
 import { erase } from '../tracking/admin.ts';
+import { fileStep } from '../tracking/step-ask.ts';
 import { link, put } from '../tracking/write.ts';
+import { summaryFacts } from './summary-facts.ts';
 import { summaryPass } from './summary.ts';
 import type { Written } from './summary-words.ts';
 import { todoOf } from '../web/item-todo.ts';
 
-const kind = (prefix: string, name: string): string => `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: work-item }\nviews: []\n`;
+const kind = (prefix: string, name: string): string => `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: work-item, parts: [${prefix}] }\nviews: []\n`;
 const SPROUT_ENV = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' };
 
 const shop = world(async (t) => {
@@ -84,4 +87,19 @@ test('what the reader does names their own steps once, and never a step that is 
   const todo = (steps: ReturnType<typeof step>[]) => todoOf({ agents: undefined, author: true, blockers: { steps } } as unknown as Parameters<typeof todoOf>[0], card as unknown as Parameters<typeof todoOf>[1]);
   expect(todo([step('1', 'Sign in at the store', true), step('2', 'Call the bank', false)])).toBe('One step is yours: <a href="/1">Sign in at the store</a>.');
   expect(todo([step('2', 'Call the bank', false)])).toBe('Nothing right now.');
+});
+
+test('an item that waits for a step someone does is never said to wait for an answer', async () => {
+  const { t, ada, prompts, summary, write } = await open();
+  await fileStep(t.ctx, ada, 'SHP-1', { steps: [{ title: 'Plug in the till', body: 'Use the socket by the door.', needs: 'body', because: 'Only a person in the shop can do it.', blocks: 1, unseen: 'No agent can see a socket.', verify: 'See the till answer.' }] }, 's1');
+  await summary('ada');
+  await write();
+  expect(prompts[0]).toContain('It waits for a person to do its open step.');
+  expect(prompts[0]).not.toMatch(/waits for an answer|A question is open/);
+  // The epic it is a part of says the same of it, to whoever reads it.
+  await put(t.ctx, ada, { kind: 'SHP', title: 'Open the shop' }, 'e1');
+  await put(t.ctx, ada, { item: 'SHP-1', parent: 'SHP-2' }, 'e2');
+  const epic = (await summaryFacts(t.ctx, t.made.bo.principal, await findItem(t.ctx, t.made.bo.principal, 'SHP-2'))).text;
+  expect(epic).toContain('waits for a person to do its step');
+  expect(epic).not.toContain('answer');
 });

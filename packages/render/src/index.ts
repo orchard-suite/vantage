@@ -21,6 +21,7 @@ export { brandAsset } from './brand.ts';
 export { renderDoc, cutSections, sectionText, anchorSlug, type AwayMention, type DocAway, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';
 export { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
+export { PROMPT_CSS, promptFence, visibleText, type DocPrompt } from './doc-prompt.ts';
 export { hasRestricted, RESTRICTED_CSS, withoutRestricted } from './doc-restricted.ts';
 export { docAway, docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles } from './doc-pages.ts';
 export { deckDiagnostics, deckFiles, deckViews, drawDeck, type DrawnDeck, type DrawnSlide, type LiveSlide } from './deck/deck.ts';

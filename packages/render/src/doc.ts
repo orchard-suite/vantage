@@ -26,6 +26,7 @@ import type Token from 'markdown-it/lib/token.mjs';
 import { asideOf, isDocumentPath, isPractice, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
 import { isFilm, stillOf } from './hrefs.ts';
+import { promptHtml, promptOf, type DocPrompt } from './doc-prompt.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
 import { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 
@@ -65,6 +66,8 @@ export interface DocPage {
   readonly files: readonly string[];
   /** Picture paths the page writes that leave the document's folder or are not paths, as written. */
   readonly refused: readonly string[];
+  /** The prompts for Sprout the page holds, in order. */
+  readonly prompts: readonly DocPrompt[];
   /** The page cut at its headings: what each part names and says, for the checks that read a page's coverage. */
   readonly sections: readonly DocSection[];
   /** What the page names in other documents of its workspace, in order of first mention. */
@@ -121,6 +124,7 @@ interface Env {
   readonly keyLinks: KeyLinks | undefined;
   readonly files: string[];
   readonly refused: string[];
+  readonly prompts: DocPrompt[];
   readonly draw: DocFiles | undefined;
   readonly taken: Set<string>;
   readonly awayRefs: AwayMention[];
@@ -181,8 +185,13 @@ function build(): MarkdownIt {
   md.validateLink = (url) => /^(node|view|decision|item|term):/i.test(url) || allowed(url);
   // Pasted terminal output: a code block draws its color codes in the theme's colors, and prose drops them.
   const fence = md.renderer.rules.fence!;
-  md.renderer.rules.fence = (tokens, i, o, env, self) => {
+  md.renderer.rules.fence = (tokens, i, o, env: Env, self) => {
     const t = tokens[i]!;
+    const prompt = promptOf(md.utils.unescapeAll(t.info), t.content);
+    if (prompt) {
+      env.prompts.push(prompt);
+      return promptHtml(prompt);
+    }
     return hasAnsi(t.content) ? `<pre><code class="v-ansi">${ansiHtml(t.content, esc)}</code></pre>\n` : fence(tokens, i, o, env, self);
   };
   const block = md.renderer.rules.code_block!;
@@ -405,10 +414,10 @@ let shared: MarkdownIt | undefined;
  */
 export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks): DocPage {
   shared ??= build();
-  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], draw: files, taken: new Set(), awayRefs: [], away };
+  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], away };
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, sections: sectionsOf(tokens), away: env.awayRefs };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs };
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
@@ -497,7 +506,7 @@ export function sectionText(markdown: string, anchor: string): { readonly headin
 /** Each heading's section as a span of lines: from its heading to the next heading of the same or a higher level. */
 function sectionSpans(markdown: string): { readonly heading: DocHeading; readonly from: number; readonly to: number }[] {
   shared ??= build();
-  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
+  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], prompts: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
   const tokens: Token[] = shared.parse(markdown, env);
   const total = markdown.split('\n').length;
   const starts: { line: number; heading: DocHeading }[] = [];

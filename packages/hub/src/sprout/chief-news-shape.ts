@@ -3,7 +3,7 @@ import type { NewsLine } from '../tracking/wake-words.ts';
 
 /** One thing that happened, or that waits on the person, in one line. */
 export interface ChiefLine {
-  readonly what: NewsLine['what'];
+  readonly what: Exclude<NewsLine['what'], 'chat'>;
   readonly key: string;
   /** The item's title, or the question in the line that asks it. */
   readonly text: string;

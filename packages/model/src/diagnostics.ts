@@ -82,6 +82,8 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'doc-unknown-target': 'doc-a-page-of-prose',
   'doc-unknown-target-before': 'pages-and-decks-across-documents',
   'doc-copied-fact': 'doc-a-page-of-prose',
+  'doc-prompt-hidden': 'a-prompt-a-reader-can-run',
+  'doc-prompt-size': 'a-prompt-a-reader-can-run',
   'deck-source': 'deck-slides',
   'style-contrast': 'styles',
   'style-file': 'styles',

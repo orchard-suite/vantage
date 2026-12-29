@@ -28,7 +28,9 @@ When a feature was removed, its row says so. Press **Put it away** to take the p
 
 Ask an agent that can read your program's code:
 
-> Write a guide for this program in its space. List the features people use, put them in the order someone should learn them, and give each feature a page.
+```prompt
+Write a guide for this program in its space. List the features people use, put them in the order someone should learn them, and give each feature a page.
+```
 
 The guide is one document in the program's space. It has parts, and each part has pages in an order. A new person can read them from the first to the last.
 

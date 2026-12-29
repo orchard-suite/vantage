@@ -141,7 +141,9 @@ An admin adds a job to a space first. Then its owner can turn it on.
 
 A **routine** belongs to one of your agents. It works under that agent's delegation, so make the delegation first. Then ask the agent in a conversation:
 
-> Every Monday at 8, look for bugs that nobody has touched for a month. Propose which ones to close.
+```prompt
+Every Monday at 8, look for bugs that nobody has touched for a month. Propose which ones to close.
+```
 
 It can start at a time, when an item moves, or when you hand it an item. To change it or stop it, ask the same agent. It is listed on the page of its delegation, with each time it ran.
 

@@ -28,6 +28,8 @@ import { adjacentAfterRemoval, deriveShelves, partitionList, SETTLED_INITIAL_COU
 import { searchList } from './search.ts';
 import { selection, useSelection } from './selection.ts';
 import { CustomSnoozeDialog } from './snooze-menu.tsx';
+import { spacePicker } from '../start/picker-store.ts';
+import { useNewChat } from '../start/use-new-chat.ts';
 import { ShelfHead, ShelfMore, SpaceGroups, type Press } from './space-groups.tsx';
 import { NO_SPACE } from './turns.ts';
 import { UndoNotice } from './undo-notice.tsx';
@@ -79,6 +81,7 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
   /** The conversation or the space under the pointer's drag, which the browser hides from a target until the drop. */
   const dragged = useRef<string | null>(null);
   const undoing = useUndoNotice(undoStore) !== null;
+  const newChat = useNewChat(onNew);
 
   const now = useListClock(conversations);
   const list = useMemo(() => partitionList(conversations, now), [conversations, now]);
@@ -130,8 +133,13 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
   const { planForward } = useListKeys({ ordered, rowIds, openId, onOpen, onNew, act: (ids, a) => act(ids, a) });
 
   const act = useCallback(
-    (ids: readonly string[], a: RowAct, sweep = false): Promise<boolean> => {
+    (ids: readonly string[], a: RowAct): Promise<boolean> => {
       if (a.kind === 'delete') return (setDoomed(ids.flatMap((id) => byId.get(id) ?? [])), Promise.resolve(true));
+      if (a.kind === 'pick-space') {
+        const spaces = new Set(ids.map((id) => byId.get(id)?.space?.slug ?? null));
+        spacePicker.ask({ title: ids.length === 1 ? 'Move the conversation to' : `Move ${ids.length} conversations to`, ...(spaces.size === 1 ? { current: [...spaces][0]! } : {}), pick: (space) => void act(ids, { kind: 'move', space }) });
+        return Promise.resolve(true);
+      }
       if (a.kind === 'custom-snooze') return (setSnoozing(ids), Promise.resolve(true));
       const plan = planAct(a);
       if (!plan) return Promise.resolve(false);
@@ -141,7 +149,7 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
       return actions
         .change(
           ids.map((id) => ({ id, change: plan.change })),
-          plan.undo && { ...plan.undo, sweep },
+          plan.undo,
         )
         .then((ok) => (ok && go?.(), ok));
     },
@@ -305,7 +313,7 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
             />
           </div>
           <NotificationMenu />
-          <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" className="sm:size-7.5" onClick={onNew} />} label="New conversation">
+          <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" className="sm:size-7.5" onClick={() => newChat.ask(openId === null ? undefined : (byId.get(openId)?.space?.slug ?? null))} />} label="New conversation">
             <SquarePenIcon className="size-4 text-ink2" />
           </SharedTooltipTrigger>
         </div>
@@ -339,7 +347,7 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
                 </section>
               ) : null}
               <div className={cn(ZONE, 'min-h-6')} {...dropZone('active')}>
-                <SpaceGroups list={groups} now={now} press={ListPress} row={(c) => <ListRow key={c.id} {...rowProps(c, 'active')} inSpace />} onSettle={(ids) => void act(ids, { kind: 'settle' }, true)} wrap={spaceSection} />
+                <SpaceGroups list={groups} now={now} press={ListPress} row={(c) => <ListRow key={c.id} {...rowProps(c, 'active')} inSpace />} onNew={newChat.start} wrap={spaceSection} />
               </div>
               {empty ? <p className="px-2 py-2 text-muted text-s">No conversations yet. Start one with the pen above.</p> : null}
               <div className="mt-auto pt-3.5">

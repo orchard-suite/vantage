@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { renderDoc } from './doc.ts';
+import { promptFence } from './doc-prompt.ts';
 import { docDiagnostics } from './doc-pages.ts';
 import { MapAssetSource, type AssetSource } from './hrefs.ts';
 import { bundleOf } from './bundle.ts';
@@ -59,4 +60,22 @@ test('a page that points at nothing, has two sources, or sits in a diagram is to
   expect(codes(alone, 'Our strategy, in words.')).not.toContain('doc-elsewhere');
   expect(codes(`${alone}  - { id: more, kind: doc, title: More, text: More. }\n`, 'Our strategy, in words.')).toContain('doc-many');
   expect(codes(alone, 'Our strategy, in words.')).not.toContain('doc-many');
+});
+
+test('a prompt hides no words from the reader who sends it: unseen characters go from what is drawn, and a save that holds them is refused', () => {
+  const unseen = '\u200B\u202E\u{E0041}';
+  const page = renderDoc('guide', `\`\`\`prompt Find what is slow\nWhy is **checkout** <b>slow</b>?${unseen}\n\nName each step.\n\`\`\`\n`);
+  expect(page.prompts).toEqual([{ title: 'Find what is slow', words: 'Why is **checkout** <b>slow</b>?\n\nName each step.', hidden: true }]);
+  expect(page.html).toContain('<div class="v-prompt-w">Why is **checkout** &lt;b&gt;slow&lt;/b&gt;?\n\nName each step.</div>');
+  // Letters that join and an emoji's own parts are seen, so they stay.
+  const seen = 'می\u200Cخواهم 👩\u200D🔧 ❤\uFE0F 注文';
+  expect(renderDoc('guide', `\`\`\`prompt\n${seen}\n\`\`\``).prompts).toEqual([{ words: seen, hidden: false }]);
+  const model = loadModelFromText(YAML).model!;
+  const codes = (md: string): string[] => problems(model, files(md)).map((d) => d.code);
+  expect(codes(`\`\`\`prompt\nWhy?${unseen}\n\`\`\``)).toEqual(['doc-prompt-hidden']);
+  expect(codes('```prompt Nothing\n\n```')).toEqual(['doc-prompt-size']);
+  expect(codes('```prompt\nWhy is checkout slow?\n```')).toEqual([]);
+  // What a message copies as a prompt reads back as the same words, fences and all.
+  const words = 'Run this:\n````md\n```sh\nls\n```\n````';
+  expect(renderDoc('guide', promptFence(words)).prompts[0]?.words).toBe(words);
 });

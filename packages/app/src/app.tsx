@@ -17,13 +17,13 @@ import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { pageKey, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { reloadPage } from './lib/page-reload.ts';
-import { settle, takeAsk, useHere } from './lib/router.ts';
+import { navigate, settle, takeAsk, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
 import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
 import { GuideButton, GuideDock } from './frame/guide-dock.tsx';
 import { useGuideOpen } from './frame/guide-store.ts';
-import { useDock } from './frame/dock-store.ts';
+import { dock, NEW_CHAT, useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
 import { ReleaseNotice } from './frame/release-notice.tsx';
@@ -34,6 +34,8 @@ import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
+import { PromptRuns, promptMode } from './frame/prompt-run.tsx';
+import { PromptsContext } from './frame/prompts-context.ts';
 import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
 import { bare as commentPageOf, useCommentLayer } from './frame/comments/model.ts';
 import { CommentMarks, usePlaced } from './frame/comments/marks.tsx';
@@ -43,7 +45,10 @@ import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import type { ItemCall } from './frame/palette-item.ts';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
+import { SPROUT_PAGE } from '../../hub/src/sprout/contract.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
+import { SpacePicker } from './chat/start/space-picker.tsx';
+import { useNewChat } from './chat/start/use-new-chat.ts';
 import { hearPerson } from './lib/person-stream.ts';
 import { useScroll } from './lib/use-scroll.ts';
 
@@ -258,8 +263,10 @@ export function App() {
       .then(() => toast.say(c.done))
       .catch((e: unknown) => toast.say(e instanceof Error ? e.message : 'That did not land.'));
 
+  const newChat = useNewChat(() => (atSprout(path) ? navigate(SPROUT_PAGE) : dock.open(NEW_CHAT)));
   const paletteAct = (a: PaletteAct): void => {
     if (a === 'panel') togglePanel();
+    else if (a === 'chat') newChat.ask(place.kind === 'workspace' ? place.slug : undefined);
     else if (a === 'theme') {
       const root = document.documentElement.getAttribute('data-theme');
       const dark = root === 'dark' || (!root && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -326,8 +333,8 @@ export function App() {
   const recent = useRecent(frame.shell.recent, model?.recent);
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
-    <>
-      <div className={`shell${beside ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${(docks && docked.open) || guided ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
+    <PromptsContext value>
+      <div className={`shell${beside ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${(docks && docked.open) || guided ? ' dock-open' : ''}`} data-prompts={promptMode(frame)} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
         <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} spaces={{ open: shown, within: open !== undefined, toggle: togglePanel }} recent={recent} path={path} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main" ref={scrolls}>
@@ -357,14 +364,16 @@ export function App() {
             ) : null}
           </main>
         </div>
-        {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
+        {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} space={open} /> : null}
         <GuideDock view={model?.view} />
+        <PromptRuns frame={frame} page={pageAt} space={open} docks={docks} loading={loading} say={toast.say} />
         {docks ? <PageCite page={pageAt} /> : null}
         {docks && commentPage ? <CommentMarks placed={placed} /> : null}
         {docks && commentPage ? <LeaveAsk page={commentPage} drafts={commentLayer.drafts.length} /> : null}
       </div>
       <TabBar on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} admin={frame.user.hub} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
+      <SpacePicker />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       {pin ? (
         <ActsContext.Provider value={acts}>
@@ -373,6 +382,6 @@ export function App() {
       ) : null}
       <HoverCards />
       <Toast text={toast.text} />
-    </>
+    </PromptsContext>
   );
 }

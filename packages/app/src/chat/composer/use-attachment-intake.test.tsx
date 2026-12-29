@@ -25,7 +25,7 @@ function box() {
   const files = createAttachmentStore();
   render(
     <ToastProvider>
-      <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} drafts={createDraftStore()} files={files} hostPicker={SANDBOX} />
+      <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} drafts={createDraftStore()} files={files} runsOn={SANDBOX} />
     </ToastProvider>,
   );
   return { files, names: () => files.files('c1').map((f) => f.file.name) };

@@ -26,11 +26,30 @@ It shows what needs you as cards, right in the conversation. They are the same c
 | How is the label work going? | It reads the items and answers in a few lines |
 | Tell the agent on PAY-100 to leave the old labels alone | It sends the message to the agent that is working |
 | We need a way to print a test label | It writes a new item and puts it where it belongs |
+| What is each of my chats working on? | It lists your open chats and what each one does |
+| Tell the label chat that the price list changed | It sends that chat a message. You see one line in both |
 | We decided to keep both price lists until May | It writes the decision down, then changes the work that follows from it |
 
 It never has to guess which item you mean. If it is not sure, it asks.
 
 ---
+
+## Your chats can talk to each other
+
+You may have many chats open at once, each with its own work. When one changes something another needs to know, it tells it. You do not have to copy words from one to the other.
+
+- Chats in the **same space** message each other.
+- Chats in **different spaces** go through your chief of staff. It knows them all, and passes the message on.
+
+![A line in a chat that says another chat sent a message](pictures/chat-message.webp)
+
+You see one line in each chat: **Told** the other one, or **From** the other one. Press the line to read the message. Press **Open chat** to go there.
+
+**Your yes stays yours.** A chat cannot say "they approved it" and be believed. It must link to the place where you said it, and Vantage puts your real words under the message.
+
+**They cannot go around in circles.** After six messages with nothing from you, Vantage stops them. Your chief of staff tells you what they are stuck on.
+
+Nobody else's chats can read yours or write to them.
 
 ## What it will not do without you
 

@@ -8,6 +8,7 @@
  */
 import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, framesOf, glossaryProblems, isPractice, parseGlossary, practiceOf, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources } from './hrefs.ts';
+import { PROMPT_MAX_CHARS, type DocPrompt } from './doc-prompt.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
 import type { ThemeName } from './theme.ts';
@@ -140,6 +141,17 @@ function besideMissing(view: DocView, away: AwaySource | undefined): string[] {
   return walked.kind === 'doc' || walked.kind === 'deck' || isLiveView(walked.kind) || walked.kind === 'walkthrough' ? [`view ${view.beside} as the picture beside the page`] : [];
 }
 
+/** Prompts a reader could not read whole before they send them, or could not send at all. */
+function promptProblems(id: string, prompts: readonly DocPrompt[]): Diagnostic[] {
+  const named = (list: readonly DocPrompt[]): string => list.slice(0, LISTED).map((p) => p.title ?? (p.words.slice(0, 40).trim() || 'one with no words')).join(', ') + (list.length > LISTED ? `, and ${list.length - LISTED} more` : '');
+  const hidden = prompts.filter((p) => p.hidden);
+  const size = prompts.filter((p) => !p.words || p.words.length > PROMPT_MAX_CHARS);
+  return [
+    ...(hidden.length ? [{ severity: 'error' as const, code: 'doc-prompt-hidden', message: `page ${id} holds a prompt with characters a reader cannot see: ${named(hidden)}`, path: `views.${id}`, hint: 'Type the prompt again without them: a reader sends exactly what they read' }] : []),
+    ...(size.length ? [{ severity: 'error' as const, code: 'doc-prompt-size', message: `page ${id} holds a prompt that is empty or over ${PROMPT_MAX_CHARS} characters: ${named(size)}`, path: `views.${id}`, hint: 'Write what Sprout is asked, and leave the detail on the page for it to read' }] : []),
+  ];
+}
+
 /** Boxes, views, headings, and files the pages point at that do not exist, here or in another document of the workspace, picture paths that leave the document, and how well the pages cover the model. */
 export function docDiagnostics(model: Model, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined }): Diagnostic[] {
   const assets = res.assets;
@@ -166,6 +178,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     if (page.refused.length) {
       out.push({ severity: 'error', code: 'doc-file-outside', message: `page ${id} reads pictures outside its document: ${page.refused.slice(0, LISTED).join(', ')}${page.refused.length > LISTED ? ` and ${page.refused.length - LISTED} more` : ''}`, hint: 'A page embeds a web address or a file attached to its document, by a path inside the document folder (assets/screen.png); no `..`, no leading `/`' });
     }
+    out.push(...promptProblems(id, page.prompts));
     for (const n of page.nodes) if (!model.nodes.has(n)) found.push(`box ${n}`);
     for (const d of page.decisions) if (!citableRef(d)) found.push(`decision ${d} (cite it as PREFIX-NNNN or adr:<ULID>)`);
     for (const f of page.figures) if (!kinds.has(f) || kinds.get(f) === 'doc') found.push(`view ${f} as a figure`);

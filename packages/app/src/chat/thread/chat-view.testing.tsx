@@ -23,7 +23,8 @@ import type { ChatShortcutCommands } from "../keys/use-chat-shortcuts.ts";
 import { ToastProvider } from "../ui/toast.tsx";
 import { LIST_KEY } from "../list/use-list.ts";
 import type { SideChat } from "../panel/side-chat.ts";
-import { ChatView, type ChatApi } from "./chat-view.tsx";
+import { ChatView } from "./chat-view.tsx";
+import type { ChatApi } from "./chat-api.ts";
 import { FRAME_KEY, adopt } from "../../lib/frame.ts";
 import { testFrame } from "../../testing/frame.tsx";
 
@@ -64,8 +65,8 @@ export function hub(): Hub {
     pages,
     refuse: null,
     hold: null,
-    start: async (picks: StartPicks = {}, place?: SproutPlace) => {
-      calls.push(["start", picks.model, picks.effort, picks.persona && `as ${picks.persona}`, place?.host && `on ${place.host}`].filter(Boolean).join(" "));
+    start: async (picks: StartPicks = {}, place?: SproutPlace, _about?: string, space?: string) => {
+      calls.push(["start", picks.model, picks.effort, picks.persona && `as ${picks.persona}`, place?.host && `on ${place.host}${place.template ? `/${place.template}` : ''}`, space && `in ${space}`].filter(Boolean).join(" "));
       // The hub answers the conversation as it began: on the picks its place took.
       return summary({ id: `c${++made}`, ...(picks.model ? { model: picks.model } : {}), ...(picks.effort ? { effort: picks.effort } : {}), ...(picks.persona ? { persona: picks.persona } : {}), ...(place?.host ? { host: place.host } : {}) });
     },
@@ -199,8 +200,10 @@ export function mount(
   return {
     f,
     h,
+    drafts,
     files,
     moves,
+    unmount: () => view.unmount(),
     show: (next: string | null) => {
       id = next;
       view.rerender(draw());

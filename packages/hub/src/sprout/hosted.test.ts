@@ -239,7 +239,7 @@ describe('a conversation on a machine of its person', () => {
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).body).toMatchObject(told('open a side chat'));
     // A conversation of today, or one opened from a card, is the hub's own.
     expect((await h.call(ANA, SPROUT_API, 'POST', { host: MACHINE, today: true })).status).toBe(400);
-    // An email a door points at goes with the words, as the line the agent reads it by (VAN-5076): Outlook's Send to Vantage, into a chief of staff that runs on a host.
+    // An email a door points at goes with the words, as the line the agent reads it by (VAN-5076): Outlook's Send to Chief of Staff, into a chief of staff that runs on a host.
     const line = h.connect(ANA);
     expect((await send({ type: 'send', text: '', points: { mail: '<plum@example.com>', subject: 'Plums' } })).status).toBe(202);
     expect(await until(async () => line.down.find((d) => d.do === 'send'), Boolean)).toMatchObject({ words: expect.stringContaining("internetMessageId eq '<plum@example.com>'") });
@@ -450,7 +450,7 @@ describe('the shared host', () => {
     const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
     await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
     expect((await h.call(BEN, SPROUT_API, 'POST', {})).body).toMatchObject({ host: 'sandbox', template: CODER });
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['default']).toEqual({ host: 'sandbox', template: CODER });
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body).toMatchObject({ default: { host: 'sandbox', template: CODER }, templates: [{ name: CODER, sprout: true }] });
     // A chat there starts on the model, level, and persona its person picked, which the runtime reads back, and keeps them once its first message went.
     const picked = (await h.call(BEN, SPROUT_API, 'POST', { model: 'quay-fast', effort: 'high', persona: 'default' })).body as unknown as ConversationSummary;
     expect(picked).toMatchObject({ host: 'sandbox', model: 'quay-fast', effort: 'high', persona: 'default' });

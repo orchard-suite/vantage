@@ -52,6 +52,7 @@ import { OPS, headingOf, isPagesDocument, pagesYaml, refuseOpsJournal } from '..
 import type { AwayData } from '../documents/away.ts';
 import { changeLine } from './change-lines.ts';
 import { standingTogether } from './together.ts';
+import { refuseGovernanceWrite, refusePatch } from './refuse-patch.ts';
 import { markedText, proposalHolds } from '../tracking/held.ts';
 
 export interface ChangeResult {
@@ -405,9 +406,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
   const open = new Map<string, Open>();
   const order: string[] = [];
   const thing = async (a: Address): Promise<Open> => {
-    if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
-    if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
-    if (a.kind === 'governance') refuseGovernanceWrite();
+    refusePatch(a);
     if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'analytics-grants' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'load-budgets' && a.kind !== 'hub-settings' && a.kind !== 'sprout' && a.kind !== 'file' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day' && a.kind !== 'dashboard') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the analytics grants, the favorites, a conflict, an exception, a delegation, a delegation job, the budgets, the time settings, a timesheet, the load budgets, the hub settings, what shapes Sprout, a file in your store, a status edition, a saved query, a journal day, or a dashboard; a new thing is a vantage_write');
     const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'analytics-grants' ? ANALYTICS_GRANTS : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'dashboard' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
@@ -592,9 +591,4 @@ export function changeText(results: readonly ChangeResult[]): { text: string; is
   });
   const failed = notSaved(results);
   return { text: [...mixedLine(results, failed), ...lines].join('\n'), isError: failed.length > 0 };
-}
-
-/** Governance is worked out from the hub; it is never written. */
-function refuseGovernanceWrite(): never {
-  throw badRequest(`governance is worked out from the hub and is never written: change who rules at ${POLICIES}, and who reads a space on its Members tab or in the scope tree (guide#ruling-policies)`);
 }

@@ -4,7 +4,7 @@
  * pages use. The pane signs the person in through a window of the app's
  * own the first time (door-host.ts), and keeps the session after.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Refused } from '../lib/api.ts';
 import { carrySession } from '../lib/door.ts';
@@ -12,6 +12,7 @@ import { FRAME_KEY, fetchFrame } from '../lib/frame.ts';
 import { leadLinks } from '../lib/router.ts';
 import { DockStore } from '../frame/dock-store.ts';
 import { conversationAt } from '../frame/sprout-address.ts';
+import { SpacePicker } from '../chat/start/space-picker.tsx';
 import { SproutDock } from '../frame/dock.tsx';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import type { DoorHost } from './door-host.ts';
@@ -19,8 +20,12 @@ import { keepSession, keptSession } from './sign-in.ts';
 import { pointAt, type Told } from './mail.ts';
 import { useStarters } from './starters.ts';
 import { starterPicked } from '../lib/telemetry.ts';
+import { leavePane } from './pane-left.ts';
 
 type PaneState = { readonly kind: 'checking' } | { readonly kind: 'out'; readonly said?: string } | { readonly kind: 'in'; readonly configured: boolean };
+
+const NEVER = (): (() => void) => () => undefined;
+const NOTHING = (): undefined => undefined;
 
 /** The pane's own dock: always open, and remembered by the pane. */
 const paneDock = new DockStore(typeof localStorage === 'undefined' ? undefined : localStorage);
@@ -78,6 +83,10 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
     return next.points;
   }, [door]);
 
+  // Send to Chief of Staff may take this panel's place; it brings the pane back when it is done.
+  useEffect(() => leavePane(storage), [storage]);
+  // The ideas follow the email as the person picks another beside an open pane.
+  useSyncExternalStore(door?.onOpen ?? NEVER, door?.open ?? NOTHING);
   const offer = useStarters(door, state.kind === 'in', storage);
   const starters = typeof offer === 'object' ? { ...offer, onPick: (id: string) => starterPicked('outlook', id) } : offer;
 
@@ -96,6 +105,7 @@ export function Pane({ door, origin, storage = localStorage }: { readonly door: 
     return (
       <div className="spane">
         <SproutDock configured={state.configured} page={undefined} from={paneDock} inPane pointsNow={pointsNow} starters={starters} />
+        <SpacePicker />
       </div>
     );
   return (

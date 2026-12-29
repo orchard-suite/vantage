@@ -1,67 +1,88 @@
 /**
  * The Outlook add-in that puts Sprout beside a mail (VAN-5030 point 4, the
- * third door). It opens the same pane as Word and PowerPoint, from a
- * button on a message being read or written, and signs in through the
- * same dialog. On a message being read, a second button sends it to
- * Vantage: it opens the hub's front door for the message in the person's
- * browser (VAN-5076), and signs in to nothing itself. Like the others it is
- * written for one hub, with an id of its own.
+ * third door). Its entry is Vantage, with two buttons under it. Sprout
+ * opens the same pane as Word and PowerPoint, signed in through the same
+ * dialog. Send to Chief of Staff opens the hub's front door for the email
+ * in the person's browser (VAN-5076), and signs in to nothing itself. Like
+ * the others it is written for one hub, with an id of its own.
+ *
+ * It is written twice, as Office asks. An Outlook that can say which email
+ * is selected in the list takes the inner one, whose buttons work with the
+ * Reading Pane hidden and with nothing selected. Outlook offers that only
+ * to a button that opens a panel, so Send is one there. An older Outlook
+ * takes the outer one, whose buttons wait for an open email.
  */
+import { button, LABELS } from './buttons.ts';
 import { hubGuid, PANE_PATH, xml } from './manifest.ts';
-import { COMMANDS_PATH, SEND_FUNCTION } from './send.ts';
+import { COMMANDS_PATH, SELECTED_SET, SEND_FUNCTION, SEND_PATH } from './send.ts';
 
 export const OUTLOOK_MANIFEST_PATH = '/office/outlook.xml';
 
 /** The add-in's id: the same every time for one hub, and never the Word and PowerPoint add-in's. */
 export const outlookId = (publicUrl: string): string => hubGuid('vantage-outlook-addin', publicUrl);
 
-/** The button that sends the message being read to Vantage. */
-const send = `
-                <Control xsi:type="Button" id="vantage.read.send">
-                  <Label resid="send.label"/>
-                  <Supertip>
-                    <Title resid="send.label"/>
-                    <Description resid="send.tip"/>
-                  </Supertip>
-                  <Icon>
-                    <bt:Image size="16" resid="sprout.icon"/>
-                    <bt:Image size="32" resid="sprout.icon"/>
-                    <bt:Image size="80" resid="sprout.icon"/>
-                  </Icon>
-                  <Action xsi:type="ExecuteFunction">
-                    <FunctionName>${SEND_FUNCTION}</FunctionName>
-                  </Action>
-                </Control>`;
+type Surface = 'MessageReadCommandSurface' | 'MessageComposeCommandSurface';
 
-/** The buttons on a surface Outlook names, in one group named Vantage, which Outlook shows as one button: the pane's on a message read or one being written, and the send button on one read. */
-function button(surface: 'MessageReadCommandSurface' | 'MessageComposeCommandSurface'): string {
-  const id = surface === 'MessageReadCommandSurface' ? 'read' : 'compose';
+/** A panel's page. Only a button on a message read may open with no email open. */
+const panel = (page: string, unopened: boolean): string => `<Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="${page}"/>${unopened ? '\n                    <SupportsNoItemContext>true</SupportsNoItemContext>' : ''}
+                  </Action>`;
+const call = `<Action xsi:type="ExecuteFunction">
+                    <FunctionName>${SEND_FUNCTION}</FunctionName>
+                  </Action>`;
+
+/** The buttons on a surface Outlook names, in one group, which Outlook shows as one button: Sprout on a message read or being written, and Send on one read. */
+function surface(name: Surface, fromList: boolean): string {
+  const read = name === 'MessageReadCommandSurface';
+  const id = read ? 'read' : 'compose';
+  const sprout = button(`sprout.${id}.open`, 'sprout.label', 'sprout.tip', panel('sprout.pane', read && fromList));
+  const send = read ? button('vantage.read.send', 'send.label', 'send.tip', fromList ? panel('vantage.send', true) : call) : '';
   return `
-          <ExtensionPoint xsi:type="${surface}">
+          <ExtensionPoint xsi:type="${name}">
             <OfficeTab id="TabDefault">
               <Group id="sprout.${id}.group">
-                <Label resid="vantage.label"/>
-                <Control xsi:type="Button" id="sprout.${id}.open">
-                  <Label resid="sprout.label"/>
-                  <Supertip>
-                    <Title resid="sprout.label"/>
-                    <Description resid="sprout.tip"/>
-                  </Supertip>
-                  <Icon>
-                    <bt:Image size="16" resid="sprout.icon"/>
-                    <bt:Image size="32" resid="sprout.icon"/>
-                    <bt:Image size="80" resid="sprout.icon"/>
-                  </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="sprout.pane"/>
-                  </Action>
-                </Control>${id === 'read' ? send : ''}
+                <Label resid="vantage.label"/>${sprout}${send}
               </Group>
             </OfficeTab>
           </ExtensionPoint>`;
 }
 
-/** The manifest for one hub. */
+/** What one version of Outlook's buttons holds: the calls it needs, the buttons, and the pages and words they name. */
+function buttons(at: (path: string) => string, set: string, fromList: boolean): string {
+  return `
+    <Requirements>
+      <bt:Sets DefaultMinVersion="${set}">
+        <bt:Set Name="Mailbox"/>
+      </bt:Sets>
+    </Requirements>
+    <Hosts>
+      <Host xsi:type="MailHost">
+        <DesktopFormFactor>
+          <FunctionFile resid="vantage.commands"/>${surface('MessageReadCommandSurface', fromList)}${surface('MessageComposeCommandSurface', fromList)}
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="vantage.icon" DefaultValue="${at('/icon-192.png')}"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="sprout.pane" DefaultValue="${at(PANE_PATH)}"/>
+        <bt:Url id="vantage.commands" DefaultValue="${at(COMMANDS_PATH)}"/>${fromList ? `\n        <bt:Url id="vantage.send" DefaultValue="${at(SEND_PATH)}"/>` : ''}
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="vantage.label" DefaultValue="${LABELS.group}"/>
+        <bt:String id="sprout.label" DefaultValue="${LABELS.sprout}"/>
+        <bt:String id="send.label" DefaultValue="${LABELS.send}"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="sprout.tip" DefaultValue="Ask Sprout about your mail and your team's work."/>
+        <bt:String id="send.tip" DefaultValue="Opens Vantage, which asks whether to send this email to your chief of staff."/>
+      </bt:LongStrings>
+    </Resources>`;
+}
+
+/** The manifest for one hub. It asks for the whole mailbox because Outlook tells an add-in which email is selected in the list only with that; the add-in reads the email's id, subject, and sender, and writes nothing. */
 export function outlookManifest(publicUrl: string, version: string): string {
   const origin = new URL(publicUrl).origin;
   const at = (path: string): string => xml(`${origin}${path}`);
@@ -73,7 +94,7 @@ export function outlookManifest(publicUrl: string, version: string): string {
   <Version>${four}</Version>
   <ProviderName>Vantage</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="Vantage"/>
+  <DisplayName DefaultValue="${LABELS.group}"/>
   <Description DefaultValue="Send a mail to your chief of staff in Vantage, or ask Sprout beside it, with the same conversations and tools as in your hub."/>
   <IconUrl DefaultValue="${at('/icon-192.png')}"/>
   <HighResolutionIconUrl DefaultValue="${at('/icon-512.png')}"/>
@@ -97,43 +118,15 @@ export function outlookManifest(publicUrl: string, version: string): string {
       </DesktopSettings>
     </Form>
   </FormSettings>
-  <Permissions>ReadItem</Permissions>
+  <Permissions>ReadWriteMailbox</Permissions>
   <Rule xsi:type="RuleCollection" Mode="Or">
     <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read"/>
     <Rule xsi:type="ItemIs" ItemType="Message" FormType="Edit"/>
   </Rule>
   <DisableEntityHighlighting>false</DisableEntityHighlighting>
-  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
-    <Requirements>
-      <bt:Sets DefaultMinVersion="1.5">
-        <bt:Set Name="Mailbox"/>
-      </bt:Sets>
-    </Requirements>
-    <Hosts>
-      <Host xsi:type="MailHost">
-        <DesktopFormFactor>
-          <FunctionFile resid="vantage.commands"/>${button('MessageReadCommandSurface')}${button('MessageComposeCommandSurface')}
-        </DesktopFormFactor>
-      </Host>
-    </Hosts>
-    <Resources>
-      <bt:Images>
-        <bt:Image id="sprout.icon" DefaultValue="${at('/icon-192.png')}"/>
-      </bt:Images>
-      <bt:Urls>
-        <bt:Url id="sprout.pane" DefaultValue="${at(PANE_PATH)}"/>
-        <bt:Url id="vantage.commands" DefaultValue="${at(COMMANDS_PATH)}"/>
-      </bt:Urls>
-      <bt:ShortStrings>
-        <bt:String id="vantage.label" DefaultValue="Vantage"/>
-        <bt:String id="sprout.label" DefaultValue="Sprout"/>
-        <bt:String id="send.label" DefaultValue="Send to Vantage"/>
-      </bt:ShortStrings>
-      <bt:LongStrings>
-        <bt:String id="sprout.tip" DefaultValue="Ask Sprout beside this mail."/>
-        <bt:String id="send.tip" DefaultValue="Opens Vantage with this mail in your chief of staff's draft, for you to send."/>
-      </bt:LongStrings>
-    </Resources>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">${buttons(at, '1.5', false)}
+    <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">${buttons(at, SELECTED_SET, true)}
+    </VersionOverrides>
   </VersionOverrides>
 </OfficeApp>
 `;

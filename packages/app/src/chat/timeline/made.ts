@@ -2,7 +2,8 @@
  * What Sprout made, as cards in the conversation (VAN-5042 point 11): each
  * thing the hub noted a step created or saved, once per thing in a run of
  * steps (the last save wins). The card names the thing and links to it;
- * its text stays on the thing. Under a turn's
+ * its text stays on the thing. A message Sprout sent another of the person's
+ * chats is one line, with its words. Under a turn's
  * answer, one line links each thing the turn read or found, as the hub
  * kept them when it ended (turn.things), so an answer always shows what it
  * rests on (VANW-151).
@@ -55,11 +56,13 @@ export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
     // What the hub noted the step wrote, whatever tool carried it; a step from before it kept them is read from its hub tool's answer.
     const made = entry.ended.made ?? (entry.ended.error || !resolveToolCall(entry.name, entry.input).hub ? [] : madeThings(entry.ended.output));
     for (const thing of made) {
-      const was = by.get(thing.address);
-      by.delete(thing.address);
+      // Each message sent to a chat is a line of its own.
+      const key = thing.says === undefined ? thing.address : `${thing.address} ${by.size}`;
+      const was = by.get(key);
+      by.delete(key);
       // A record made and then saved in one run is still one it made.
       const verb = was?.thing.verb === 'created' ? 'created' : thing.verb;
-      by.set(thing.address, { kind: 'made', id: `made:${entry.id}:${thing.address}`, at: entry.at, thing: { ...thing, verb, ...(was?.thing.title && !thing.title ? { title: was.thing.title } : {}) }, href: pathOf(thing.link) });
+      by.set(key, { kind: 'made', id: `made:${entry.id}:${key}`, at: entry.at, thing: { ...thing, verb, ...(was?.thing.title && !thing.title ? { title: was.thing.title } : {}) }, href: pathOf(thing.link) });
     }
   }
   return [...by.values()];

@@ -20,7 +20,7 @@ import { undoStore } from './use-list.ts';
 
 const MODIFIER_KEYS = new Set(['Alt', 'Control', 'Meta', 'Shift']);
 const MODEL_PICKER_OPEN = '[data-model-picker-content]';
-const PALETTE_OPEN = '#palette[open]';
+const PALETTE_OPEN = 'dialog.pal[open]';
 
 /** Whether a conversation is still in play: neither settled nor asleep. */
 export const inPlay = (c: ConversationSummary, now: string): boolean => c.settledAt === undefined && !effectiveSnoozed(c, { now });

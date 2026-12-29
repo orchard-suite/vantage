@@ -10,7 +10,7 @@ import type { PaneSignIn } from '../../../hub/src/web/office-routes.ts';
 import { TEAMS_SIGN_IN_PATH } from '../../../office/src/teams.ts';
 import { openInBrowser, type OfficeApi } from './office-host.ts';
 import type { Starters } from '../chat/thread/starters.tsx';
-import { openMail } from './mail.ts';
+import { followMail } from './mail.ts';
 import { outlookStarters } from './starters.ts';
 import { readHandBack, signInWithDialog } from './sign-in.ts';
 import type { TeamsApi } from './teams-host.ts';
@@ -22,16 +22,24 @@ export interface DoorHost {
   signIn(origin: string): Promise<PaneSignIn>;
   /** Opens an address in the person's own browser, so the pane keeps its place. */
   openOutside(href: string): void;
-  /** What the person has open in the app beside the pane, which a message points at: in Outlook, the email being read. */
+  /** What the person has open in the app beside the pane, which a message points at: in Outlook, the email being read, or the one selected in the list. The same value until it changes. */
   readonly open?: (() => GoPoints | undefined) | undefined;
+  /** Runs each time what is open changes, while the pane stays open. */
+  readonly onOpen?: ((f: () => void) => () => void) | undefined;
   /** What a new chat beside this app offers to start from, by what the person's Sprout reads. */
   readonly starters?: ((reads: OfficeReads) => Starters) | undefined;
 }
 
 /** `host` is the Office app that holds the pane, as Office names it. */
 export function officeDoor(office: OfficeApi, host: string | null): DoorHost {
-  const about = host === 'Outlook' ? 'this mail' : 'this file';
-  return { invite: `Sign in to your hub to ask Sprout about ${about}.`, signIn: (origin) => signInWithDialog(office, origin), openOutside: (href) => openInBrowser(office, href), ...(host === 'Outlook' ? { open: () => openMail(office.context.mailbox), starters: (reads: OfficeReads) => outlookStarters(openMail(office.context.mailbox), reads) } : {}) };
+  const base = { signIn: (origin: string) => signInWithDialog(office, origin), openOutside: (href: string) => openInBrowser(office, href) };
+  if (host !== 'Outlook') return { ...base, invite: 'Sign in to your hub to ask Sprout about this file.' };
+  const follow = followMail(office);
+  const open = (): GoPoints | undefined => {
+    const p = follow.now();
+    return p?.kind === 'one' ? p.mail : undefined;
+  };
+  return { ...base, invite: 'Sign in to your hub to ask Sprout about your mail.', open, onOpen: follow.onChange, starters: (reads) => outlookStarters(open(), reads) };
 }
 
 export function teamsDoor(teams: TeamsApi): DoorHost {
