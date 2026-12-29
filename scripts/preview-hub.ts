@@ -37,6 +37,7 @@ import { seedStops } from './preview-seed-stops.ts';
 import { seedPictures } from './preview-seed-pictures.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
+import { seedChats } from './preview-seed-chats.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { seedYourSprout } from './preview-seed-your-sprout.ts';
 import { seedWakes } from './preview-seed-wakes.ts';
@@ -48,6 +49,7 @@ import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
+import { seedInsights } from './preview-seed-insights.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
@@ -277,11 +279,20 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'POST', `/workspaces/${comet.slug}/registries`, { prefix: 'CMT', name: 'Comet decisions' });
   const base = { category: 3, decidedOn: '2026-11-20', context: 'Why it was needed.', consequences: 'What follows.' };
   const record = async (who: Headers, prefix: string, extra: Record<string, unknown>): Promise<string> => ((await call(t, who, 'POST', `/registries/${prefix}/decisions`, { ...base, ...extra })) as { decision: { ref: string } }).decision.ref;
-  await record(ada.headers, 'BEA', { title: 'Every release is signed', decision: 'A release carries a signed landing proof.', deciders: [ada.email], position: { line: 'Every release carries a signed landing proof', binding: 'must', binds: ['agents', 'systems'] } });
+  await record(ada.headers, 'BEA', { title: 'Every release is signed',
+    context: 'Last spring a store ran a release for two days that nobody had tested. No one could say who let it out, or what it held.',
+    decision: 'A release carries a signed landing proof.\n\nA store never installs a release that has none.',
+    design: 'The landing check signs the proof when its tests pass. The store reads the signature before it installs.',
+    consequences: '### Benefits\n\n- A store can tell a tested release from any other.\n- Every release names the person who landed it.\n\n### Costs\n\n- A fix waits for the check, about four minutes.\n- A lost signing key stops every release until it is replaced.',
+    alternatives: [{ option: 'Ask each store to test a release itself', rejected: 'Forty stores would do the same work, and a small store has nobody to do it.' }, { option: 'Write the tests that passed in an email', rejected: 'Nothing stops a release when the email is missing.' }],
+    deciders: [ada.email], position: { line: 'Every release carries a signed landing proof', binding: 'must', binds: ['agents', 'systems'] } });
   const spend = await record(sam.headers, 'BEA', {
     title: 'Spend is shown against the budget a person set',
     status: 'proposed',
+    context: 'Two programs went over their budget last month. Both heard of it from the bill.',
     decision: 'Each run shows its spend beside its budget.',
+    consequences: '### Benefits\n\n- A person sees a costly run while it can still be stopped.\n\n### Costs\n\n- One more line on every run.',
+    alternatives: [{ option: 'Send a report each month', rejected: 'The money is gone by then.' }],
     owner: ada.email,
     deciders: [ada.email],
     ask: { question: 'A run spends money, and today no one sees it against the budget they set until the month ends. Should each run show its spend beside its budget?', choices: [{ label: 'Yes, show it', line: 'Every run shows spend beside budget: one more line on each run.', decides: true, pick: true, because: 'Two budgets ran over last month unseen.' }, { label: 'No, monthly is enough', line: 'Nothing changes; spend shows at month end.' }] },
@@ -319,6 +330,11 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' }, people: [{ person: sam.id, amount: 50, currency: 'USD' }] });
   await call(t, ada.headers, 'PUT', '/admin/prefs', { 'dates.clock': '24' });
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
+  // One space put away and one deleted, which an admin can bring back (Data lifecycle).
+  for (const [name, act] of [['Spring window', '/workspaces/spring-window/archive'], ['Old till trial', '/admin/workspaces/old-till-trial/disable']] as const) {
+    await call(t, ada.headers, 'POST', '/workspaces', { name });
+    await call(t, ada.headers, 'POST', act);
+  }
   await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await seedJobs(t, (h, m, path, b) => call(t, h, m, path, b), ada, bob);
   await seedAgents(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam);
@@ -333,6 +349,7 @@ async function seed(t: TestApp): Promise<Stage> {
   const named = (i: number) => ({ key: keys[i]!, title: TITLES[i]! });
   await seedWakes(t, { orgId: DEFAULT_ORG, userId: ada.id }, { shipped: [named(27), named(28)], stopped: named(3), yours: named(20), answered: { key: sizes.key, title: 'The beta group sees sizes in its own units' }, buried: named(24), open: { key: drafted.key, title: 'Draft a reply to the newest message in the inbox' }, step: named(4) });
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
+  await seedChats(t, { orgId: DEFAULT_ORG, userId: ada.id });
   await seedComments(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
@@ -408,6 +425,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const gateway = { ada, bob, cy, dee, sam, ...Object.fromEntries(await Promise.all(['eve', 'fay', 'gus', 'hal'].map(async (s) => [s, await person(t, s, `${s[0]!.toUpperCase()}${s.slice(1)}`)] as const))) };
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });
+  await seedInsights((h, m, path, b) => call(t, h, m, path, b), ada, beacon.slug, { trouble: keys[8]!, size: keys[9]! });
   await seedGuide(t, (m, path, b) => call(t, ada.headers, m, path, b), ada.principal, beacon.slug, keys.slice(6, 10));
   // What the guide's films need that no page above holds.
   const sprout = await agentFor(t, ada.id, 'sprout', 'the runtime');
