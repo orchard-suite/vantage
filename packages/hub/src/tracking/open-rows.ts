@@ -5,6 +5,7 @@
  * a page that draws both pays for it once (VAN-3123).
  */
 import { ASIDE } from './zoom-read.ts';
+import { OFF_THE_LIST } from '../web/off-the-list.ts';
 import type { StateClass } from '@vantage/model';
 import { goStands, NOT_BUILDERS } from './go.ts';
 import type { AppContext } from '../context.ts';
@@ -16,9 +17,15 @@ import { asksOf } from './question-shape.ts';
 import { CHANGED, OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { horizonSql, KEPT, readinessJoined } from './item-facts.ts';
 import { DATE_WAIT, type Readiness } from './facts.ts';
+import type { LabelValue } from './state.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
 export const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
+
+/** Which kinds a read keeps: the work a builder takes, or all a space's list holds, a person's tasks and risks with it (VAN-3201). */
+export type Roots = 'work' | 'listed';
+const ROOTS: Readonly<Record<Roots, string>> = { work: WORK_ROOT, listed: `coalesce(k.root, '') not in (${OFF_THE_LIST.map((r) => `'${r}'`).join(', ')})` };
+export const rootsSql = (roots: Roots): string => ROOTS[roots];
 
 /** An open item as the schedule lays it out: only what a lane, a card, or the lineup reads, since a wide space holds tens of thousands. */
 export interface WorkRow {
@@ -58,19 +65,29 @@ export interface OutlineRow extends Pick<WorkRow, 'id' | 'key' | 'state' | 'clas
   readonly asker: string | null;
   /** The reader owns it, or holds it. */
   readonly mine: boolean;
+  /** The reader holds it. */
+  readonly holds: true | null;
+  /** Its story, bug, or task, as written. */
+  readonly type: string | null;
+  /** Where it stands for a person who wants to start work, by the one rule every list reads (VAN-5084). */
+  readonly ready: Readiness;
 }
 
 /** What a page writes of an open item it draws. */
 export interface RowWords extends Pick<WorkRow, 'title' | 'short' | 'size' | 'horizon'> {
-  /** Its story, bug, or task, and its priority, as written. */
-  readonly type: string | null;
   readonly priority: string | null;
   readonly tags: readonly string[];
   /** What brings it back, for work set aside, and the state it left. */
   readonly until: string | null;
   readonly back: string | null;
-  /** Where it stands for a person who wants to start work, by the one rule every list reads (VAN-5084). */
-  readonly ready: Readiness;
+  /** Who owns it, by user or team id, the first person who holds it, and the agent at work on it now. */
+  readonly owner_kind: 'user' | 'team' | null;
+  readonly owner_id: string | null;
+  readonly holder: string | null;
+  readonly agent: string | null;
+  /** What it says of when it is due, and where it sits in the product. */
+  readonly placed: Readonly<Record<string, LabelValue>> | null;
+  readonly since: Date | null;
 }
 
 /** An open item as a page's list and map draw it. */
@@ -81,9 +98,9 @@ const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kin
 
 const MINE = "((i.owner_kind = 'user' and i.owner_id = $3) or i.holders ? $3)";
 /** The open work of some spaces: the organization is $1, the spaces $2, and the reader $3. */
-const openWhere = (visible: string): string => `i.workspace_id = any($2::text[]) and ${openIn(visible)}`;
+const openWhere = (visible: string, roots: Roots = 'work'): string => `i.workspace_id = any($2::text[]) and ${openIn(visible, roots)}`;
 /** Open work the reader may see, in any space. */
-const openIn = (visible: string): string => `i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${visible}`;
+const openIn = (visible: string, roots: Roots = 'work'): string => `i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOTS[roots]} and ${visible}`;
 
 /** Open items that stand alike: in one space and scope, with open parts in the same places. */
 export interface OpenCount {
@@ -141,19 +158,23 @@ async function liveCounts(ctx: AppContext, reach: Reach, p: Principal, spaces: r
 
 const HELD = `case when i.claim_until > now() then i.claim_run end as claim_run, nullif(i.holders <> '[]'::jsonb, false) as held, nullif(${asksOf('i')}, false) as asked`;
 const FACTS = 'left join item_facts hf on hf.item_id = i.id';
-/** What an outline reads of an item; the reader is $3. */
-const OUTLINE = `i.id, i.key, i.state, i.class, i.parent_id, i.workspace_id, i.scope, i.kind_id, ${HELD}, i.plan_id, i.updated_at, i.created_at, i.ref, i.asker_id as asker, ${MINE} is true as mine`;
+/** What an outline reads of an item, with its facts joined; the reader is $3. */
+const OUTLINE = `i.id, i.key, i.state, i.class, i.parent_id, i.workspace_id, i.scope, i.kind_id, ${HELD}, i.plan_id, i.updated_at, i.created_at, i.ref, i.asker_id as asker, ${MINE} is true as mine,
+                nullif(i.holders ? $3, false) as holds, i.labels ->> 'type' as type, ${readinessJoined('hf')} as ready`;
 const HORIZON = `case when hf.horizon is not null and ${KEPT} then hf.horizon else ${horizonSql('i')} end as horizon`;
 /** What the schedule reads of an item. */
 const WORK = `i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, ${HORIZON}, i.parent_id,
                 i.workspace_id, i.scope, i.kind_id, ${HELD}, i.rank, ${CHANGED} as changed, i.plan_id`;
+/** The few labels a list reads whole: when an item is due, and its place in the product; nothing for most. */
+const PLACED = "case when i.labels ?| array['due', 'quarter', 'feature', 'domain'] then jsonb_strip_nulls(jsonb_build_object('due', i.labels -> 'due', 'quarter', i.labels -> 'quarter', 'year', i.labels -> 'year', 'feature', i.labels -> 'feature', 'domain', i.labels -> 'domain')) end";
 /** What a page writes of an item. */
-const WORDS = `i.title, i.labels ->> 'short' as short, i.labels ->> 'size' as size, ${HORIZON}, i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags,
-                i.labels ->> 'shelf' as until, i.entered_from as back, ${readinessJoined('hf')} as ready`;
+const WORDS = `i.title, i.labels ->> 'short' as short, i.labels ->> 'size' as size, ${HORIZON}, i.labels ->> 'priority' as priority, i.tags,
+                i.labels ->> 'shelf' as until, i.entered_from as back, i.owner_kind, i.owner_id, i.holders ->> 0 as holder, case when i.claim_until > now() then i.claim_agent end as agent,
+                ${PLACED} as placed, i.state_since as since`;
 
 /** The open work of these spaces, as a list and a map draw it. */
-export function openRows(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<readonly OpenRow[]> {
-  return readOnce<readonly OpenRow[]>(ctx, p, spaces, 'open rows', [], (reach, ids) => planned(ctx, p, reach, listedOf(ctx, p, reach, ids)));
+export function openRows(ctx: AppContext, p: Principal, spaces: readonly string[], roots: Roots = 'work'): Promise<readonly OpenRow[]> {
+  return readOnce<readonly OpenRow[]>(ctx, p, spaces, `open rows ${roots}`, [], (reach, ids) => planned(ctx, p, reach, listedOf(ctx, p, reach, ids, roots)));
 }
 
 /** The open work of these spaces, as the schedule lays it out. */
@@ -226,11 +247,11 @@ export interface FirstRows {
 }
 
 /** The open work of these spaces for a page that opens on its first rows: whole up to `most` items, and past them an outline of each, whose words `wordsOf` reads for the ones it draws. Both reads go in one trip, and the database answers the whole one with nothing where there is too much. */
-export function openFirst(ctx: AppContext, p: Principal, spaces: readonly string[], most: number): Promise<FirstRows> {
-  return readOnce<FirstRows>(ctx, p, spaces, `open first ${most}`, { rows: [] }, async (reach, ids) => {
+export function openFirst(ctx: AppContext, p: Principal, spaces: readonly string[], most: number, roots: Roots = 'work'): Promise<FirstRows> {
+  return readOnce<FirstRows>(ctx, p, spaces, `open first ${roots} ${most}`, { rows: [] }, async (reach, ids) => {
     const vis = visibleWhere(reach, 4);
     const few = `(select count(*) from (select 1 from items g where g.org_id = $1 and g.workspace_id = any($2::text[]) and g.class in ('not-started', 'in-progress') limit $4::int + 1) g) <= $4::int`;
-    const [outline, all] = await Promise.all([ctx.dbRead.query<Read<OutlineRow>>(rowsSql(OUTLINE, '', vis.sql), [p.orgId, ids, p.userId, ...vis.params]), listedOf(ctx, p, reach, ids, few, [most])]);
+    const [outline, all] = await Promise.all([ctx.dbRead.query<Read<OutlineRow>>(rowsSql(OUTLINE, FACTS, vis.sql, roots), [p.orgId, ids, p.userId, ...vis.params]), listedOf(ctx, p, reach, ids, roots, few, [most])]);
     if (!all.length) return { rows: await planned<OutlineRow>(ctx, p, reach, outline) };
     const whole = await planned<OpenRow>(ctx, p, reach, all);
     return { rows: whole, whole };
@@ -246,9 +267,9 @@ export async function wordsOf(ctx: AppContext, p: Principal, ids: readonly strin
 }
 
 /** Open work with its words, narrowed by `where`, whose own parameters start at $4. */
-function listedOf(ctx: AppContext, p: Principal, reach: Reach, spaces: readonly string[], where?: string, params: readonly unknown[] = []): Promise<Read<OpenRow>[]> {
+function listedOf(ctx: AppContext, p: Principal, reach: Reach, spaces: readonly string[], roots: Roots, where?: string, params: readonly unknown[] = []): Promise<Read<OpenRow>[]> {
   const vis = visibleWhere(reach, 4 + params.length);
-  return ctx.dbRead.query<Read<OpenRow>>(rowsSql(`${OUTLINE}, ${WORDS}`, FACTS, where ? `${vis.sql} and ${where}` : vis.sql), [p.orgId, spaces, p.userId, ...params, ...vis.params]);
+  return ctx.dbRead.query<Read<OpenRow>>(rowsSql(`${OUTLINE}, ${WORDS}`, FACTS, where ? `${vis.sql} and ${where}` : vis.sql, roots), [p.orgId, spaces, p.userId, ...params, ...vis.params]);
 }
 
 /** A read of some spaces' open work under the reader's reach, once a request; `none` is the answer of no space. */
@@ -266,11 +287,11 @@ const PLAN_DEPTH = 8;
  * nearest planned item above it (`above_plan`). An organization plans few of
  * its items, so the read goes down from them, and never up from every row.
  */
-const rowsSql = (columns: string, joins: string, visible: string): string =>
+const rowsSql = (columns: string, joins: string, visible: string, roots: Roots = 'work'): string =>
   `with above as (
      select distinct on (a.item_id) a.item_id, i.plan_id from items i join item_above a on a.above_id = i.id
       where i.org_id = $1 and i.plan_id is not null and a.depth between 1 and ${PLAN_DEPTH} order by a.item_id, a.depth)
-   select r.*, above.plan_id as above_plan from (with ${itsSql(columns, joins, openWhere(visible))}) r left join above on above.item_id = r.id`;
+   select r.*, above.plan_id as above_plan from (with ${itsSql(columns, joins, openWhere(visible, roots))}) r left join above on above.item_id = r.id`;
 
 /** The items `where` keeps, as the last parts of a statement that starts with `with`: as `columns` say, with their claims, their waits, and what they free, each read once for the whole set, never once an item. */
 const itsSql = (columns: string, joins: string, where: string): string =>

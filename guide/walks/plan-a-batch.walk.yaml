@@ -7,14 +7,14 @@ steps:
   - hold: 0.6
   - press: button "Filter"
   - press: button "Size..."
-  - press: button "Medium..."
+  - press: checkbox "Medium..."
   - key: Escape
   - press: checkbox "Pick PAY-8"
   - press: checkbox "Pick PAY-7"
   - press: checkbox "Pick PAY-6"
   - still: true
   - hold: 0.8
-  - press: css .tray button.btn.p
+  - press: css .wl-tray button.btn.primary
   - hold: 1.5
   - press: button "Refresh"
   - see: button "Apply 1 change"

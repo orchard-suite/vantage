@@ -26,14 +26,18 @@ import { dayOf } from '../day.ts';
 import { isMine, spaceName } from './library.ts';
 import { planPageOf, type PlanPageModel } from './plan-page.ts';
 import { plansOf } from './work-bulk.ts';
-import { narrowedBy, viewNamed } from './orchestrate-filter.ts';
+import { narrowedBy, orderIn, viewNamed } from './orchestrate-filter.ts';
 import { countOf } from './orchestrate-found.ts';
 import { atWorkNow, planLines } from './orchestrate-plans.ts';
 import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
 import { planViews, viewBatch } from './orchestrate-views.ts';
 import { freeEpic } from './free-builders.ts';
-import { readsYours, workOf } from './orchestrate-work.ts';
-import { NOW, TABS, viewOf, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
+import { readsYours, workOf, type WorkAsk } from './orchestrate-work.ts';
+import { shapeOf } from './worklist-model.ts';
+import { ORCHESTRATE_PLACE, viewsKept } from '../prefs/display.ts';
+import { readPrefs } from '../prefs/repo.ts';
+import type { Roots } from '../tracking/open-rows.ts';
+import { NOW, TABS, viewOf, type Kept, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
 
 /** The most saved views the page counts. */
 const COUNTED = 12;
@@ -53,16 +57,28 @@ async function planAt(ctx: AppContext, p: Principal, key: string): Promise<PlanP
 }
 
 /** The reader's saved views, each with how much it finds in the places drawn. */
-async function savedViews(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], saved: readonly SavedQuery[]): Promise<readonly SavedView[]> {
+export async function savedViews(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], saved: readonly SavedQuery[], roots: Roots = 'work'): Promise<readonly SavedView[]> {
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))].sort();
   return Promise.all(saved.map(async (q, i): Promise<SavedView> => {
-    const n = i < COUNTED ? await countOf(ctx, p, spaces, q.text) : undefined;
-    return { slug: q.slug, name: q.name, query: q.text, ...(n === undefined ? {} : { count: n }), ...(q.plans ? { plans: true as const } : {}), ...(q.space ? { space: q.space } : {}) };
+    const n = i < COUNTED ? await countOf(ctx, p, spaces, q.text, roots) : undefined;
+    return { slug: q.slug, name: q.name, query: q.text, ...(n === undefined ? {} : { count: n }), ...(q.plans ? { plans: true as const } : {}), ...(q.space ? { space: q.space } : {}), ...(q.mine ? {} : { theirs: true as const }) };
   }));
 }
 
+/** What the list opens on, as its rows are read: the whole query, the view's own rule, and how the view is drawn. */
+export function firstAsk(ask: PageAsk, saved: readonly SavedQuery[], kept: Kept, program?: string): Pick<WorkAsk, 'query' | 'all'> & { readonly first: NonNullable<WorkAsk['first']> } {
+  const n = narrowedBy(ask.view, ask.query, saved.map((q) => ({ slug: q.slug, query: q.text })));
+  const shape = shapeOf(n.view, ask, kept.mine[n.view], kept.shared[n.view], orderIn(n.query).sort);
+  return { query: n.query, ...(ask.all ? { all: true } : {}), first: { shape, ...(viewNamed(n.view)?.only ? { view: n.view } : {}), ...(program ? { program } : {}) } };
+}
+
+/** The part of an address a page keeps as it was typed. */
+export function keptAsk(ask: PageAsk): Pick<PageAt, 'query' | 'sort' | 'group' | 'cols' | 'rows' | 'all'> {
+  return Object.fromEntries((['query', 'sort', 'group', 'cols', 'rows', 'all'] as const).flatMap((k) => (ask[k]?.trim() ? [[k, ask[k]!.trim()]] : [])));
+}
+
 /** The tree above the places drawn: its top, the departments and teams between, and the lineup of the highest scope that steers. */
-async function treeAbove(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], program: string | undefined): Promise<Pick<OrchestratePage, 'lineup' | 'steer' | 'top' | 'folds' | 'foldOf'> & { readonly quietLine: (id: string) => number }> {
+export async function treeAbove(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], program: string | undefined): Promise<Pick<OrchestratePage, 'lineup' | 'steer' | 'top' | 'folds' | 'foldOf'> & { readonly quietLine: (id: string) => number }> {
   const [steering, tree, scopes] = await Promise.all([steeringOf(ctx.dbRead, p.orgId), treeOf(ctx.dbRead, p.orgId), scopeRows(ctx.dbRead, p.orgId)]);
   const steers = [...steering.values()].filter((s) => s.lineup.length);
   const depth = (scope: string): number => {
@@ -125,7 +141,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
   const listed = ownSaved(ctx, p);
   const standing = buildersStanding(ctx.dbRead, p.orgId, null);
   const at = ask.at ?? (tab === 'plans' ? NOW : undefined);
-  const asked = async (): Promise<string | undefined> => ask.query ?? (ask.view && !viewNamed(ask.view) ? (await listed).find((q) => q.slug === ask.view)?.text : undefined);
+  const prefs = readPrefs(ctx.dbRead, p.userId);
   const [plans, views, house, tree, saved, plan, batch, now, work, facts, goals, epic] = await Promise.all([
     planLines(ctx, p, places, person && mode === 'mine', today, listed),
     tab === 'plans' ? listed.then((l) => planViews(ctx, p, places, l)) : [],
@@ -135,9 +151,10 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     tab === 'plans' && at && at !== NOW && !viewOf(at) ? planAt(ctx, p, at) : undefined,
     tab === 'plans' && at && viewOf(at) ? listed.then((l) => viewBatch(ctx, p, places, l, at)) : undefined,
     tab === 'plans' ? standing.then(({ work }) => atWorkNow(ctx, p, work, places.flatMap((x) => x.workspaces))) : undefined,
-    tab === 'plans' ? undefined : asked().then((asks) => {
-      const { query, view } = narrowedBy(ask.view, asks);
-      return workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query, days: tab === 'map' && lens === 'done', first: { list: tab === 'work', ...(view && viewNamed(view)?.only ? { view } : {}), ...(program ? { program } : {}) } });
+    tab === 'plans' ? undefined : Promise.all([listed, prefs]).then(([l, kept]) => {
+      const { first, ...asks } = firstAsk(ask, l, { place: ORCHESTRATE_PLACE, mine: viewsKept(kept['display.list'], ORCHESTRATE_PLACE), shared: {} }, program);
+      const { shape, ...narrow } = first;
+      return workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), ...asks, days: tab === 'map' && lens === 'done', first: { ...narrow, ...(tab === 'work' ? { shape } : {}) } });
     }),
     placeFacts(ctx, p, places),
     tab === 'plans' ? [] : goalsOf(ctx, p, places),
@@ -153,12 +170,12 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
   // A space's plans go in its own Plans list, for whoever may write there; anyone else's go in their own.
   const here = person ? undefined : spaces.find((w) => w.slug === slug && w.role !== 'viewer');
   const home = here ?? spaces.find((w) => isMine(w, p.userId));
-  const kept = ['in', 'query', 'sort', 'group', 'cols'] as const;
   return {
     tab,
     ...(at ? { at } : {}),
     ...(program ? { program } : {}),
-    ...Object.fromEntries(kept.flatMap((k) => (ask[k]?.trim() ? [[k, ask[k]!.trim()]] : []))),
+    ...(ask.in?.trim() ? { in: ask.in.trim() } : {}),
+    ...keptAsk(ask),
     ...(ask.view && (mine || viewNamed(ask.view)) ? { view: ask.view } : {}),
     mode,
     base,
@@ -174,6 +191,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     ...(now && at === NOW ? { now: { ...now, ...(epic ? { epic } : {}) } } : {}),
     ...(work ? { work } : {}),
     saved,
+    kept: { place: ORCHESTRATE_PLACE, mine: viewsKept((await prefs)['display.list'], ORCHESTRATE_PLACE), shared: {} },
     goals,
     ...(home ? { newPlan: plansOf(home.slug) } : {}),
     ...(yours ? { yours: true as const } : {}),

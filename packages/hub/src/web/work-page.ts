@@ -20,10 +20,8 @@ import { kindWords } from './work-day.ts';
 import { nameOf } from './people.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { allOf } from '../tracking/query.ts';
-import { isRequest } from '../tracking/risk.ts';
-import type { LinePressure } from '../tracking/align.ts';
 import { isMounted, type Display, type Source, type ViewId } from './list/display.ts';
-import type { ListSource, RoadmapMount } from './list/model.ts';
+import type { ListSource } from './list/model.ts';
 import { orchestrateOf, viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import type { Who } from './work-who.ts';
 import { workViews, type WorkViews } from './work-saved.ts';
@@ -43,10 +41,8 @@ export interface WorkTabModel {
     readonly query: string;
     /** The department scope it opens on, for a space whose owner scope has scopes under it (VAN-3086). */
     readonly dept?: string;
-    /** The scope whose lineup the Lineup look shows: the space's owner scope when it steers, else the nearest steering scope above it. */
+    /** The scope whose order the Lineup tab shows: the space's owner scope when it steers, else the nearest steering scope above it. */
     readonly steer?: string;
-    /** It shows the Lineup look. */
-    readonly lineup?: true;
   };
   /** What the engine draws, and how. */
   readonly source?: ListSource;
@@ -61,8 +57,6 @@ export interface WorkTabModel {
   readonly sharedApi?: string;
   /** A view the address named that the reader's own display does not open on yet: the page remembers it. */
   readonly remember?: ViewId;
-  /** The roadmap surface for the lineup, when the tab shows it. */
-  readonly lineupMount?: RoadmapMount;
   /** Every item of the kind, or of the space, before any narrowing. */
   readonly all_items: number;
   /** How many match the query in force. */
@@ -74,8 +68,6 @@ export interface WorkTabModel {
   /** The kind's items by state, or the space's by state class. */
   readonly counts: Readonly<Record<string, number>>;
   readonly facetCounts?: FacetCounts;
-  /** For a request kind its reader writes: its declined items by the line each quotes (VAN-3149). */
-  readonly declines?: readonly LinePressure[];
   /** The people and agents the Holder facet offers. */
   readonly who?: Who;
   /** The reader, by the address their items name them by. */
@@ -88,8 +80,6 @@ export interface WorkTabModel {
   /** For each kind the rows hold, by its address, the agent that starts on an item handed to agents; a kind no delegation covers is absent (VAN-5043). */
   readonly starts?: Readonly<Record<string, { readonly agent: string; readonly name: string }>>;
   readonly filters: WorkFilters;
-  /** The query is Incoming because the address named none. */
-  readonly defaulted?: true;
   /** The saved views the tab lists: the reader's own and those shared in the space. */
   readonly saved: readonly SavedQuery[];
   /** How many each view the hub keeps holds, by its id, and how many were filed today. */
@@ -127,10 +117,6 @@ export interface WorkView {
   readonly views: WorkViews;
   readonly tally?: WorkTally;
   readonly pop?: WorkPop;
-  /** A request kind's front door, by its space (VAN-3029). */
-  readonly door?: { readonly slug: string; /** The lines its declines quote, the most hit first, each with the declined requests that quote it. */ readonly declines?: readonly { readonly ref: string; readonly quote: string; readonly n: number; readonly keys: readonly { readonly key: string; readonly href: string }[] }[] };
-  /** The Lineup look: the scope it orders, or the department that has none. */
-  readonly lineup?: { readonly steer?: string; readonly dept?: string; readonly mount?: RoadmapMount };
   readonly list?: { readonly source: ListSource; readonly display: Display };
   readonly board?: BoardBar;
   readonly bulk?: BulkBar;
@@ -192,16 +178,15 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const today = m.viewCounts?.['today'];
   const words = [ws.name, `${m.all_items.toLocaleString('en-US')} ${word ? (cur && kindWords(cur.name, jobOf(cur.definition)).common ? word.toLowerCase() : word) : m.all_items === 1 ? 'item' : 'items'}`, ...(m.sited ? [`${plural(m.sited.domains, 'domain')}, ${plural(m.sited.features, 'feature')}, read live from the catalog`] : [])].join(' · ');
   const at = (query: string | undefined): string => viewHref(ws, undefined, view, { query });
-  const tabs = workTabList(ws, undefined, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.defaulted ? undefined : m.filters.query } });
+  const tabs = workTabList(ws, undefined, src?.options.views ?? [], view ?? 'list', { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.filters.query } });
   const head = { ...workHeadModel({ spaceName: ws.name, words, tabs }), ...(today ? { today: { text: `${today} filed today`, href: viewHref(ws, undefined, 'list', { query: 'created: today' }) } } : {}) };
-  const bar = filterBar(ws, m.filters, { view, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, m.error);
+  const bar = filterBar(ws, m.filters, { view }, m.error);
   const filter: FilterBar = { ...bar, tokens: bar.tokens.map((t) => ({ ...t, ...tokenWords(m, t.field, t.value) })) };
   const facets = m.facetCounts ? facetsOf({ kinds: m.kinds, current: cur, query: m.filters.query, counts: m.facetCounts, who: m.who, me: m.me, href: at }) : [];
   const views = workViews(ws, undefined, view, m.filters.query, m.viewCounts ?? {}, m.saved);
   const tally = tallyOf(m);
   const base = { head, filter, facets, views, orchestrate: orchestrateOf(ws), ...(tally ? { tally } : {}) };
   if (!cur && !m.all) return { ...base, none: { href: `/w/${encodeURIComponent(ws.slug)}/flow/new` } };
-  if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;
   const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, undefined, 'board', { query: m.filters.query, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
   // Across kinds Assign is shared, and Plan where every kind is work; picked rows all of one kind get that kind's acts.
@@ -215,8 +200,6 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   return {
     ...base,
     pop: { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}), ...(lifecycle ? { lifecycle } : {}) },
-    // A space's request kind has a front door its members and filers file through, named for the space (VAN-3029, VAN-3103, VAN-2027).
-    ...(cur && isRequest(cur.definition) ? { door: { slug: ws.slug, ...(m.declines?.length ? { declines: m.declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })) } : {}) } } : {}),
     list: { source: src, display: d },
     ...(board ? { board } : {}),
     ...(bulk ? { bulk } : {}),

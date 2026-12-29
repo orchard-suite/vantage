@@ -6,6 +6,7 @@
  * is a link. Pure, so the app builds the same addresses.
  */
 import type { MapMode } from '../tracking/scope-map.ts';
+import type { ViewDisplay } from '../prefs/display.ts';
 import type { NewPlan } from './work-bulk.ts';
 import type { PlanPageModel } from './plan-page.ts';
 import type { Lens, OrchestrateWork } from './orchestrate-work-model.ts';
@@ -32,15 +33,19 @@ export interface PageAt {
   readonly sort?: string;
   readonly group?: string;
   readonly cols?: string;
+  /** How tall the list's rows are. */
+  readonly rows?: string;
+  /** Everything a filter found, past the first screens of what is no open row. */
+  readonly all?: string;
 }
 
-const FIELDS = ['tab', 'at', 'in', 'program', 'view', 'query', 'lens', 'sort', 'group', 'cols'] as const;
+export const PAGE_FIELDS = ['tab', 'at', 'in', 'program', 'view', 'query', 'lens', 'sort', 'group', 'cols', 'rows', 'all'] as const;
 
 /** An address of the page, keeping whose work it draws. */
 export function pageHref(base: string, mode: MapMode, to: PageAt): string {
   const q = new URLSearchParams();
   if (mode !== 'mine' && !(mode === 'ours' && base !== '/orchestrate')) q.set('mode', mode);
-  for (const f of FIELDS) if (to[f]) q.set(f, to[f]);
+  for (const f of PAGE_FIELDS) if (to[f]) q.set(f, to[f]);
   return q.size ? `${base}?${q.toString()}` : base;
 }
 
@@ -170,6 +175,26 @@ export interface SavedView {
   readonly plans?: true;
   /** The space it is shared in, by slug. */
   readonly space?: string;
+  /** Another person saved it and shared it: the reader opens it, and changes nothing of it. */
+  readonly theirs?: true;
+}
+
+/** Where the choices a person makes of how a list is drawn are kept, and what is kept there, by the view's id. */
+export interface Kept {
+  /** The list's own name among the places that keep a display; a view's is this, an `@`, and its id. */
+  readonly place: string;
+  readonly mine: Readonly<Record<string, ViewDisplay>>;
+  /** What its space set for everyone; none where the list is a person's own. */
+  readonly shared: Readonly<Record<string, ViewDisplay>>;
+}
+
+/** The space whose own Work page a list is. */
+export interface ListSpace {
+  readonly name: string;
+  /** Where the reader sets how a view opens for everyone; absent where they may not. */
+  readonly sharedApi?: string;
+  /** The place opens on its board unless its address names a view of the list. */
+  readonly board?: true;
 }
 
 /** A saved view as an address names it on Plans, and one the hub keeps for each program: its ready work of high priority in no plan. */
@@ -246,6 +271,9 @@ export interface OrchestratePage extends PageAt {
   /** The open work: on Work and Map, and never read for Plans. */
   readonly work?: OrchestrateWork;
   readonly saved: readonly SavedView[];
+  readonly kept: Kept;
+  /** The list is a space's own Work page. */
+  readonly of?: ListSpace;
   /** The lineup of the highest scope that steers, as item keys in order (VAN-3086); absent when none keeps one. */
   readonly lineup?: { readonly scope: string; readonly name: string; readonly keys: readonly string[] };
   /** The scope a lineup move writes to: the lineup's own, the program in view, else the top of the tree. */

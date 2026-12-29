@@ -149,7 +149,14 @@ piece live.
 
 ## The list engine (`list/`)
 
-One engine draws every list of rows (VAN-5017). The hub builds a
+A space's list and lineup, and Orchestrate's Work, are the one work list
+(VAN-5073): its rows, views, groups, order, and columns are
+`worklist-model.ts`, drawn by `app/src/views/worklist/` in one grid and
+styled in `look-worklist.ts`. A space's page builds it in `space-work.ts`,
+Orchestrate's in `orchestrate-page.ts`.
+
+One engine draws every other list of rows (VAN-5017), a space's board
+among them. The hub builds a
 `ListSource` (`list/model.ts`): rows of any kind, each with its mark, key
 chip, title, a drawn cell per property, the group it falls in under each
 grouping, and its parent; the groupings with their groups (a group may

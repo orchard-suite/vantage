@@ -20,7 +20,7 @@ import { findItem } from '../tracking/access.ts';
 import { isPlan } from '../tracking/plans.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
 import { orchestratePage, type PageAsk } from './orchestrate-page.ts';
-import { pageHref, type OrchestratePage } from './orchestrate-page-model.ts';
+import { PAGE_FIELDS, pageHref, type OrchestratePage } from './orchestrate-page-model.ts';
 
 export type MapPageMode = MapMode;
 
@@ -75,10 +75,9 @@ export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPage
 }
 
 const modeOf = mapModeOf;
-const PARTS = ['tab', 'at', 'in', 'program', 'view', 'query', 'lens', 'sort', 'group', 'cols'] as const;
 
 /** What the address asks of the page. */
-const askOf = (q: (k: string) => string | undefined): PageAsk => Object.fromEntries(PARTS.flatMap((k) => (q(k)?.trim() ? [[k, q(k)!.trim()]] : [])));
+const askOf = (q: (k: string) => string | undefined): PageAsk => Object.fromEntries(PAGE_FIELDS.flatMap((k) => (q(k)?.trim() ? [[k, q(k)!.trim()]] : [])));
 
 /** The key of the outermost item above one, the item itself when nothing is. */
 async function topOf(ctx: AppContext, id: string): Promise<string> {

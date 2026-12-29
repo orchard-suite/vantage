@@ -1463,8 +1463,8 @@ export interface IndexTarget {
   dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
   with the five verbs.
 - Orchestrate's Work tab (VAN-5044; `/mine` and `/work` open it) is
-  every open thing the person works with, in one table they narrow by
-  views and filters picked from lists (see Orchestrate, below).
+  every open thing the person works with, in the one work list they
+  narrow by views and picked filters (VAN-5073; see Orchestrate, below).
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
@@ -3987,11 +3987,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   outside a running plan) that wait, over the day of runs, on top
   (`web/orchestrate-plans.ts`). It opens on At work now when the address
   names no plan; a plan picked draws beside the list as its own page
-  does. Work is every open thing in one table
-  (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
-  filters picked from lists with counts, columns that sort, the lineup
-  as one sort whose rows are dragged, and one bar at the foot for what is
-  picked. A filter is stored as an item query and nobody types one
+  does. Work is every open thing in the one work list
+  (`web/orchestrate-work.ts`, `web/worklist-model.ts`): views that ship,
+  the reader's saved ones, filters picked from lists with counts, groups,
+  columns that sort, the lineup as one order whose rows are dragged, the
+  item beside the list, and one bar at the foot for what is picked. A
+  filter is stored as an item query, and a person may type one in the
+  same menu
   (`web/orchestrate-filter.ts`). Over 2,000 open things the page sends the
   first 400 rows and counts the rest by tile, and the whole set comes in
   one read, `GET /orchestrate/work`, at the first touch
@@ -6808,35 +6810,31 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and the facets beside its bar, and a person
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
-- **One list engine** (VAN-5017, VAN-5073). A space's Work tab is one
+- **One work list** (VAN-5073). A space's Work tab is one
   list of all its work, every kind but the agents' watchlist,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a
   clause of its query, never a place: no panel line, list, or board is
-  named for one. Its looks are drawn by one engine from the same rows:
-  List and Board, and a department's Lineup. A board's card is the row
+  named for one. The list, and the lineup of a space a scope steers, are
+  the same list Orchestrate's Work draws, by the same code
+  (`views/worklist/`, `web/worklist-model.ts`), over the rows of the
+  space alone: views at the left, each with its count; one line with the
+  picked filters, Filter, a sentence, Group, and Display; the rows, each
+  ending in its next step; the item beside them; and the acts on what is
+  picked at the foot. Picked filters lead, and a typed query is one press
+  away, in the same menu. The address holds the view, what is added to
+  it, and how it is drawn; each reader's own choices are kept for each
+  view, and a space may set how its list opens for everyone. The tab
+  opens on What can start (VAN-5084). One rule says where an item
+  stands, and the query field `start:`, the groups, their counts, and the
+  item's own page read it. Incoming groups by the day each item was
+  filed, each day's head a sentence of what was filed and by whom.
+  Planning is the space's Orchestrate, one link below the list (VAN-3180).
+- **One list engine** (VAN-5017) draws a space's board, the page of a
+  saved query, and every other list of rows. A board's card is the row
   folded to a column's width: its mark and key, its title and its line,
-  then its properties with the faces last. Planning is the space's
-  Orchestrate, one link below the list (VAN-3180). A list sorted by rank
-  stands for Ranked. Picking several items for a bulk act works in every look.
-  Views run across the top (What can start, Incoming, Mine,
-  Everything, then saved ones), each with its count; facets beside the
-  bar (Type, Plan, Epic, Owner, Kind, Filed by, State, Working on it,
-  Created) each write one clause.
-  The tab opens on What can start (VAN-5084): the query `start: open`,
-  one sentence that counts what can start, what is blocked, and what is
-  in progress, and the rows in groups (Can start now, Blocked, In
-  progress, New requests, Set aside), each row ending in its next step:
-  Start and what it frees, what it comes after, or who is on it. One
-  rule says where an item stands, and the query field `start:`, the
-  groups, their counts, and the item's own page read it. Every other
-  view groups by the day each item was
-  filed, each day's head a sentence of what was filed and by whom (past
-  three filers, the rest counted together), each name a link to what
-  that person filed, and how many an agent holds; today shows ten rows
-  and other days four before the rest fold into a link. A row's
-  properties share columns down the whole list at size S, where it
-  opens; at M they fold under its title, L adds its labels, and a field
-  the query fixes is left out. A board's columns are its
+  then its properties with the faces last. A list sorted by rank stands
+  for Ranked. Picking several items for a bulk act works in every look.
+  A board's columns are its
   lifecycle for everyone (VAN-3101), its done columns only this
   week's (VAN-3060). A board
   carries shared named views that everyone picks from: each sets a query,

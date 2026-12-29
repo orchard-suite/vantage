@@ -1,6 +1,6 @@
 /**
- * The views across the top of a space's Work tab (VAN-5044, VAN-5073,
- * VAN-5084): four the hub keeps (what can start, what came in this week,
+ * The views across the top of a space's board (VAN-5044, VAN-5073,
+ * VAN-5084); its list keeps its own (space-work.ts): four the hub keeps (what can start, what came in this week,
  * the reader's own, and everything), each with a number, then the saved
  * views: the reader's own and those shared in the space. A view is a
  * query; opening one puts its query in the bar, and Save view keeps the
@@ -17,9 +17,6 @@ export const INCOMING = 'created: -7d';
 
 /** Every piece of work not done, read by what can start (VAN-5084). */
 export const WHAT_CAN_START = 'start: open';
-
-/** The view a space's list opens on: what can start. */
-export const OPENS_ON = WHAT_CAN_START;
 
 /**
  * A list whose query names where work stands reads by what can start

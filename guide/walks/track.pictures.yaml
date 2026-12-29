@@ -98,30 +98,29 @@ pictures:
     crop: {x: 12, y: 12, height: 560}
   # Lists
   - name: lists-list
-    at: '/w/beacon?tab=work&look=list'
+    at: '/w/beacon?tab=work&view=start'
     crop: {height: 700}
   - name: lists-filter
-    at: '/w/beacon?tab=work&look=list'
-    crop: {height: 460}
-    steps: [{press: css main button:has-text("Owner")}]
+    at: '/w/beacon?tab=work&view=start'
+    crop: {height: 640}
+    steps: [{press: 'css main button[data-filter]'}, {press: 'css .wl-pop button:has-text("Owner") >> nth=0'}]
   - name: lists-board
-    at: '/w/beacon?tab=work&look=board'
+    at: '/w/beacon?tab=work&view=board'
     crop: {height: 700}
   - name: lists-lineup
-    at: '/w/beacon?tab=work&look=lineup'
+    at: '/w/beacon?tab=work&sort=lineup'
     crop: {height: 700}
   - name: lists-display
-    at: '/w/beacon?tab=work&look=board'
-    crop: {height: 460}
-    steps: [{press: css main button:has-text("Display")}]
+    at: '/w/beacon?tab=work&view=start'
+    crop: {x: 560, height: 780}
+    steps: [{press: 'css .wl-bar button:has-text("Display")'}]
   - name: lists-tick
-    at: '/w/beacon?tab=work&look=list&query=start%3A%20open'
-    crop: {y: 280, height: 572}
-    steps: [{press: 'css main input[type=checkbox] >> nth=1'}, {press: 'css main input[type=checkbox] >> nth=2'}]
+    at: '/w/beacon?tab=work&view=start'
+    crop: {y: 280}
+    steps: [{press: css .wl-r .wl-box button >> nth=0}, {press: css .wl-r .wl-box button >> nth=1}]
   - name: lists-save
-    at: '/w/beacon?tab=work&look=list&query=owner%3A%20me%20state%3A%20open'
-    crop: {height: 460}
-    steps: [{press: 'text "Save view"'}]
+    at: '/w/beacon?tab=work&query=owner%3A%20me%20state%3A%20open'
+    steps: [{press: 'css main button:has-text("Save this view")'}]
   # Approvals
   - name: approve-card
     at: '/inbox?tab=approve'

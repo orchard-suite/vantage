@@ -38,12 +38,12 @@ export const ORCHESTRATE_CSS = `
 .oz .search input{width:100%;height:32px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:inherit}
 .oz input::placeholder,.oz textarea::placeholder{color:var(--faint)}
 .oz-body{min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
-.oz-body.t-work,.oz-two{display:grid;grid-template:minmax(0,1fr)/264px minmax(0,1fr);min-height:0;min-width:0}
+.oz-two{display:grid;grid-template:minmax(0,1fr)/264px minmax(0,1fr);min-height:0;min-width:0}
 .oz .side{border-right:1px solid var(--line);overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:2px}
 .oz .side section{display:grid;gap:2px}
 .oz h3{margin:0;font:inherit}
-.oz :is(.side,.oz-views) h3{font:var(--w-medium) var(--fs-s)/1 var(--font);color:var(--faint);margin:16px 8px 6px}
-.oz :is(.side,.oz-views) h3:first-child:not(section>h3){margin-top:4px}
+.oz .side h3{font:var(--w-medium) var(--fs-s)/1 var(--font);color:var(--faint);margin:16px 8px 6px}
+.oz .side h3:first-child:not(section>h3){margin-top:4px}
 .oz .side h3.fold{margin:16px 4px 0}
 .oz .fold button{display:flex;align-items:center;gap:5px;width:100%;padding:3px 4px 6px 0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .oz .fold button:hover{color:var(--ink)}
@@ -62,13 +62,6 @@ export const ORCHESTRATE_CSS = `
 .oz .sl:disabled{opacity:.6;cursor:default}
 .oz .none{color:var(--faint);padding:2px 10px 6px;margin:0;font-size:var(--fs-s)}
 .oz .none.pad{padding:10px var(--gap)}
-.oz-mine{position:relative;display:block}
-.oz-mine .sl{padding-right:30px}
-.oz-x{display:inline-grid;place-items:center;width:24px;height:24px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer}
-.oz-x:hover{background:var(--press);color:var(--ink)}
-.oz-mine .oz-x{position:absolute;right:3px;top:4px;opacity:0}
-.oz-mine:is(:hover,:focus-within) .oz-x{opacity:1}
-.oz-mine:is(:hover,:focus-within) .sl b i{visibility:hidden}
 .oz .bar{height:4px;border-radius:var(--r-2xs);background:var(--line2);margin-top:7px;display:flex;overflow:hidden;gap:1px}
 .oz .bar i{display:block;height:100%}
 .oz .oz-work{overflow:auto;min-width:0;position:relative}
@@ -116,12 +109,12 @@ export const ORCHESTRATE_CSS = `
 .oz .gh{display:flex;align-items:center;gap:8px;padding:9px var(--gap);background:var(--sunken);border-block:1px solid var(--line);font-weight:var(--w-strong);position:sticky;top:0;z-index:2}
 .oz .gh span{color:var(--muted);font-weight:400}
 .oz .gh b{font-weight:inherit;white-space:nowrap}
-.oz .gh a:hover,.oz .row .t>a:hover,.oz td.t a:hover{text-decoration:underline;text-underline-offset:3px}
+.oz .gh a:hover,.oz .row .t>a:hover{text-decoration:underline;text-underline-offset:3px}
 .oz .row{position:relative;display:grid;grid-template-columns:22px 82px minmax(0,1fr) 190px 60px 26px;gap:10px;align-items:center;padding:7px var(--gap);border-bottom:1px solid var(--line)}
 .oz .row:hover{background:var(--hover)}
 .oz .row.drag{cursor:grab}
-.oz :is(.row,tr).before{box-shadow:inset 0 2px 0 var(--accent)}
-.oz :is(.row,tr).after{box-shadow:inset 0 -2px 0 var(--accent)}
+.oz .row.before{box-shadow:inset 0 2px 0 var(--accent)}
+.oz .row.after{box-shadow:inset 0 -2px 0 var(--accent)}
 .oz .k{font:12px/1.3 var(--mono);color:var(--muted);white-space:nowrap}
 .oz .n{color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}
 .oz .m{color:var(--muted);font-size:var(--fs-s)}.oz .m.nxt{color:var(--accent-ink)}
@@ -145,23 +138,6 @@ export const ORCHESTRATE_CSS = `
 .oz .fchip button:hover{opacity:1}
 .oz .wkb{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 .oz .tw{overflow:auto;min-height:0}
-.oz .tw table{border-collapse:collapse;width:100%;min-width:760px}
-.oz th{position:sticky;top:0;background:var(--sunken);z-index:2;font-weight:var(--w-medium);color:var(--muted);text-align:left;font-size:var(--fs-s);border-block:1px solid var(--line);height:32px;padding:0 10px;white-space:nowrap}
-.oz th>button:not(.ck){border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;height:30px}
-.oz th>button:not(.ck):hover,.oz th.sorted{color:var(--ink)}
-.oz td{border-bottom:1px solid var(--line);height:34px;padding:4px 10px;vertical-align:middle}
-.oz td:is(.m,.ty){white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-.oz td.t{min-width:260px}
-.oz td.t small{display:block;color:var(--muted);font-size:var(--fs-s)}
-.oz :is(th,td):first-child{padding-left:18px;width:42px}
-.oz td .ck,.oz th .ck{display:grid}
-.oz tbody tr:hover td{background:var(--hover)}
-.oz tbody tr.on td{background:color-mix(in srgb,var(--accent) 9%,var(--bg))}
-.oz table.drag tbody tr{cursor:grab}
-.oz tr.gr td{background:var(--sunken);height:36px;color:var(--muted)}
-.oz tr.gr b{color:var(--ink);font-weight:var(--w-strong);margin-left:9px}
-.oz tr.gr .ck{display:inline-grid;vertical-align:-3px}
-.oz-more{border:0;background:none;color:var(--accent-ink);font:inherit;padding:14px 18px;cursor:pointer}
 .oz .tray{background:var(--raise);border-top:1px solid var(--line2);display:flex;align-items:center;gap:10px;padding:11px 18px;flex-wrap:wrap}
 .oz .tray>div:first-child{flex:1 1 0;min-width:min(130px,100%)}
 .oz .tray small{display:block;color:var(--muted);font-size:var(--fs-s)}
@@ -185,16 +161,6 @@ export const ORCHESTRATE_CSS = `
 .oz-panes .oz-find{margin-bottom:5px}
 .oz-name{display:flex;gap:6px;padding:4px 2px}
 .oz-name .oz-find{height:27px;min-width:0;margin:0}
-.oz .save{padding:12px 8px 14px;display:grid;gap:12px}
-.oz .save>b{font:400 22px/1 var(--display)}
-.oz .save label{display:grid;gap:4px;color:var(--muted);font-size:var(--fs-s)}
-.oz .save :is(input,select){height:32px;width:100%;min-width:0;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:var(--fs-m)/1.4 var(--font)}
-.oz .two{display:flex;flex-wrap:wrap;gap:12px 10px}
-.oz .two label{flex:3 1 126px}
-.oz .two label+label{flex:1 1 84px}
-.oz .save .tk{display:flex;gap:9px;align-items:start;color:var(--ink);font-size:var(--fs-m);cursor:pointer}
-.oz .tk .ck{margin-top:3px}
-.oz .tk small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .oz-ask{display:grid;gap:10px;width:270px;padding:8px}
 .oz-ask p{margin:0;color:var(--ink2)}
 .oz-ask .btn{justify-self:start}
@@ -205,13 +171,14 @@ export const ORCHESTRATE_CSS = `
 .oz .np .r>.m{flex:1 1 200px}
 .oz .ta{width:100%;border:1px solid var(--line2);background:var(--sunken);border-radius:var(--r-m);padding:10px;min-height:62px;resize:vertical;color:var(--ink);font:inherit}
 .oz .ta:focus{border-color:var(--accent);outline:0}
+.oz-x{display:inline-grid;place-items:center;width:24px;height:24px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer}
+.oz-x:hover{background:var(--press);color:var(--ink)}
 .oz-ts{position:absolute;right:18px;bottom:18px;z-index:16;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100% - 36px));background:var(--raise);border:1px solid var(--line2);border-radius:var(--r-l);box-shadow:var(--shadow3);padding:10px 10px 10px 14px}
 .oz:has(.tray) .oz-ts{bottom:76px}
 .oz .oseg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r-s);overflow:hidden}
 .oz .oseg button{padding:5px 10px;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer}
 .oz .oseg button:hover{color:var(--ink)}
 .oz .oseg .on{background:var(--press);color:var(--ink)}
-.oz .mb{display:none}
 .oz-day{padding-bottom:40px}
 .oz-day>:not(.gh){margin-inline:var(--gap)}
 .oz-review{border-top:1px solid var(--line);padding:0 12px 40px}
@@ -219,7 +186,7 @@ export const ORCHESTRATE_CSS = `
 .oz .search{display:none}
 .oz .row{grid-template-columns:22px 82px minmax(0,1fr) 110px 46px 26px}
 .oz .row .el{overflow:hidden;text-overflow:clip}
-.oz-body.t-work,.oz-two{grid-template-columns:220px minmax(0,1fr)}
+.oz-two{grid-template-columns:220px minmax(0,1fr)}
 }
 /* Between a phone and a wide page the bar stays one line: its gaps close, then its title gives way, so New plan is never cut off. */
 @container main (min-width:701px) and (max-width:860px){
@@ -238,7 +205,7 @@ export const ORCHESTRATE_CSS = `
 .oz .fchip{height:36px}
 .oz .fchip button{width:28px;height:34px}
 .oz-body{display:block;overflow:auto}
-.oz-body.t-work,.oz-two{display:block}
+.oz-two{display:block}
 .oz .side{display:none;border:0}
 .oz-two:not(.in) .side{display:flex}
 .oz-two:not(.in) .oz-work{display:none}
@@ -261,22 +228,13 @@ export const ORCHESTRATE_CSS = `
 .oz-out{opacity:1;right:14px;top:auto;bottom:6px;translate:none;width:32px;height:32px}
 .oz .orows .pl-w{padding-left:48px}
 .oz .orows .pr-ask{padding:10px 16px 12px 48px}
-.oz .mb{display:inline-flex}
 .oz .ch{grid-template-columns:20px 50px minmax(0,1fr)}
 .oz .ask{flex-wrap:wrap}
 .oz .ask input{flex:1 1 100%;height:44px}
 .oz .ask .btn{height:44px}
+.oz .dn{display:none}
 .oz .wkb{height:auto;display:block;overflow:visible}
 .oz .tw{overflow:visible;padding-bottom:170px}
-.oz .tw table{min-width:0}
-.oz thead,.oz .dn{display:none!important}
-.oz tbody,.oz table{display:block}
-.oz tbody tr{display:grid;grid-template-columns:34px minmax(0,1fr);padding:9px 14px;border-bottom:1px solid var(--line)}
-.oz tbody tr.on{background:color-mix(in srgb,var(--accent) 9%,var(--bg))}
-.oz tbody tr.gr{display:block}
-.oz td{display:block;height:auto;min-width:0;border:0;padding:0}
-.oz :is(th,td):first-child{padding:0;width:auto}
-.oz td.c1{grid-row:1/4;padding-top:2px}
 .oz-drop{position:static}
 .oz-pop,.oz-pop.right,.oz-pop.up{left:10px;right:10px;top:auto;bottom:10px;width:auto;max-width:none;max-height:75%;overflow:auto;border-radius:var(--r-l)}
 .oz .tray .oz-pop{left:0;right:0;bottom:calc(100% + 8px);max-height:50vh}
@@ -288,8 +246,8 @@ export const ORCHESTRATE_CSS = `
 .oz .tray>div:first-child{flex:1 1 100%}
 .oz-ts{left:10px;right:10px;bottom:10px;max-width:none}
 .oz:has(.tray) .oz-ts{bottom:10px}
-.oz .oz-find,.oz .save :is(input,select){height:44px}
+.oz .oz-find{height:44px}
 .oz .fold button{min-height:44px}
 }
-@media (hover:none){.oz-out,.oz-mine .oz-x{opacity:1}.oz-mine .sl b i{visibility:hidden}}
+@media (hover:none){.oz-out{opacity:1}}
 `;

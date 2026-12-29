@@ -170,7 +170,7 @@ export function MapTab() {
             </button>
           ))}
         </span>
-        <Filters map />
+        <Filters />
         <span className="sp" />
         <span className="m dn">Press a tile to see what is in it</span>
       </div>

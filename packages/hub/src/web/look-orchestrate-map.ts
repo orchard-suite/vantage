@@ -30,11 +30,11 @@ export const ORCHESTRATE_MAP_CSS = `
 .oz .otl .ck{position:absolute;right:6px;top:4px;opacity:0;background:var(--raise)}
 .oz .otl .ck.on{background:var(--accent)}
 .oz .otl:is(:hover,:focus-within) .ck,.oz .otl .ck.on{opacity:1}
-.oz .wl{position:absolute;inset:0;z-index:4;width:100%;height:100%;overflow:visible;pointer-events:none}
-.oz .wl .on{--l:var(--group-waiting)}
-.oz .wl .by{--l:var(--accent)}
-.oz .wl .line{fill:none;stroke:var(--l);stroke-width:2.2}
-.oz .wl :is(circle,marker path){fill:var(--l)}
+.oz .wlines{position:absolute;inset:0;z-index:4;width:100%;height:100%;overflow:visible;pointer-events:none}
+.oz .wlines .on{--l:var(--group-waiting)}
+.oz .wlines .by{--l:var(--accent)}
+.oz .wlines .line{fill:none;stroke:var(--l);stroke-width:2.2}
+.oz .wlines :is(circle,marker path){fill:var(--l)}
 ${tone('build', 'building', 17)}
 ${tone('calm', 'building', 11)}
 ${tone('rest', 'ready', 17)}

@@ -22,6 +22,7 @@ import { FrictionView } from './friction.tsx';
 import { FrictionPersonView, FrictionRoomView } from './friction-room.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
+import { SpaceWorkView } from './space-work.tsx';
 import { TextPageView } from './text-page.tsx';
 import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
@@ -103,6 +104,7 @@ const VIEWS: Views = {
   friction: FrictionView,
   item: ItemView,
   work: WorkView,
+  'space-work': SpaceWorkView,
   text: TextPageView,
   query: QueryView,
   request: RequestView,
@@ -183,8 +185,20 @@ export const VIEW_KINDS = Object.keys(VIEWS) as readonly ViewKind[];
 /** Kinds whose view reads the address itself, and stays mounted as the reader moves between its pages. */
 const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout']);
 
-/** What a page's view is keyed by: its address, so another page starts fresh, or its kind when the view stays. */
-export const viewKey = (kind: ViewKind, href: string | undefined): string | undefined => (STAYS.has(kind) ? kind : href);
+/** Kinds that hold the one work list: another view or filter of it is the same page, so its menus, its place, and an item open beside it stay. */
+const LISTS: ReadonlySet<ViewKind> = new Set<ViewKind>(['map', 'space-work']);
+/** What the work list keeps in the address. */
+const LIST_KEEPS = ['view', 'query', 'group', 'sort', 'cols', 'rows', 'all'] as const;
+
+/** The address of a page that holds the work list, without what only narrows or draws the list. */
+function listPage(href: string): string {
+  const at = new URL(href, location.origin);
+  for (const k of LIST_KEEPS) at.searchParams.delete(k);
+  return at.pathname + at.search;
+}
+
+/** What a page's view is keyed by: its address, so another page starts fresh, or less of it when the view stays. */
+export const viewKey = (kind: ViewKind, href: string | undefined): string | undefined => (STAYS.has(kind) ? kind : href && LISTS.has(kind) ? listPage(href) : href);
 
 /** The page's own body, under the frame. */
 export function PageView({ view }: { readonly view: View }) {

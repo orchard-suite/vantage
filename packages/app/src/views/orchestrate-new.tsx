@@ -10,6 +10,7 @@ import type { OrchestratePage } from '../../../hub/src/web/orchestrate-page-mode
 import { fetchPage } from '../lib/api.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { count, inView, namesOf } from './orchestrate-model.ts';
+import { isWhole } from './worklist/fields.ts';
 import { Drop, hrefOf, Line, useOz, usePlans } from './orchestrate-kit.tsx';
 import { pickedOf } from './orchestrate-picks.ts';
 import { NewFromEpic } from './orchestrate-new-epic.tsx';
@@ -36,7 +37,7 @@ export function NewPlan({ close }: { readonly close: () => void }) {
   const read = useQuery({ queryKey: ['new-plan', all], queryFn: ({ signal }) => pageOf(all, signal), staleTime: 30_000, enabled: !p.work || p.work.rest !== undefined });
   const w = p.work && !p.work.rest ? p : read.data;
   const saved = (w ?? p).saved;
-  const views = [...saved.map((s) => ({ id: s.slug, name: s.name, n: s.count })), ...VIEWS.filter((v) => v.id !== 'open').map((v) => ({ id: v.id, name: v.name, n: undefined }))];
+  const views = [...saved.map((s) => ({ id: s.slug, name: s.name, n: s.count })), ...VIEWS.filter((v) => !v.space && !isWhole(v.id)).map((v) => ({ id: v.id, name: v.name, n: undefined }))];
 
   const fromView = async (id: string, name: string): Promise<void> => {
     close();

@@ -38,7 +38,7 @@ export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | u
   const query = kind ? withClause(keep['query'], ['kind'], `kind: ${kind}`) : keep['query'];
   // An empty query is kept: it asks for everything, where no query at all opens the list on Incoming.
   for (const [k, v] of Object.entries({ ...keep, query })) if (v || (k === 'query' && v === '')) p.set(k, v);
-  if (view === 'lineup') p.set('look', 'lineup');
+  if (view === 'lineup') p.set('sort', 'lineup');
   else if (view) p.set('view', view);
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }

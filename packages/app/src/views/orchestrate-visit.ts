@@ -1,12 +1,14 @@
 /**
- * What a person picked on Orchestrate on this visit, and whether they
- * folded where to start. Work and Map read the one visit, so a pick made on
- * one is a pick on the other (VAN-3180). Picks last as long as the tab, and
- * a reload keeps them; the hub never holds them.
+ * What a person picked on this visit, and whether they folded where to
+ * start. Orchestrate's Work and Map read the one visit, so a pick made on
+ * one is a pick on the other (VAN-3180); a space's Work starts with nothing
+ * picked elsewhere. Picks last as long as the tab, and a reload keeps them;
+ * the hub never holds them.
  */
 import { useSyncExternalStore } from 'react';
 
 const KEY = 'orchestrate.picks';
+const PLACE = 'orchestrate.picks.at';
 const NONE: ReadonlySet<string> = new Set();
 
 function read(): ReadonlySet<string> {
@@ -33,6 +35,16 @@ function set(next: ReadonlySet<string>): void {
 }
 
 export const picks = {
+  /** Lets go of what was picked on another page of work. */
+  on(place: string): void {
+    try {
+      const was = sessionStorage.getItem(PLACE);
+      sessionStorage.setItem(PLACE, place);
+      if (was !== null && was !== place) picks.clear();
+    } catch {
+      picks.clear();
+    }
+  },
   /** Picks these keys, or lets them go when every one is picked. */
   toggle(keys: readonly string[]): void {
     const v = current();

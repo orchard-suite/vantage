@@ -1,18 +1,19 @@
 /**
- * The bar of picks at the foot of Work and Map (VAN-3180): what is picked,
- * what of it a plan would take and how long that is, and the acts on it.
- * It is the one place for acts on several things. The menu that puts work
+ * The bar of picks at the foot of the map (VAN-3180): what is picked, what
+ * of it a plan would take and how long that is, and the acts on it. The
+ * list's own is worklist/tray.tsx. The menu that puts work
  * in a plan is the same one on the map's card.
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
+import type { OrchestratePage, PlanLine } from '../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { startWords } from '../../../hub/src/web/start-words.ts';
-import { send } from '../lib/api.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { count, PRIORITIES, sizeWord, typeWord } from './orchestrate-model.ts';
-import { bringBack, Drop, each, item, Line, Panes, put, setAside, useOz, usePlans, type Oz } from './orchestrate-kit.tsx';
+import { count } from './orchestrate-model.ts';
+import { Drop, Line, Panes, useOz, usePlans } from './orchestrate-kit.tsx';
 import { newPlanOf, pickedOf } from './orchestrate-picks.ts';
+import { SET_WORD, useSets, type SetAsk, type SetBy } from './orchestrate-sets.tsx';
 import { picks, usePicks } from './orchestrate-visit.ts';
 
 /** Puts work in a plan: a new one named from what it was picked by, or one that is open. */
@@ -20,7 +21,7 @@ export function PlanMenu({ keys, from, close }: { readonly keys: readonly string
   const { p, v, n } = useOz();
   const plans = usePlans();
   const fresh = newPlanOf(p, v, n, from);
-  const open = p.plans.filter((x) => x.group === 'ready' || (x.group === 'running' && x.yours));
+  const open = openPlans(p);
   const act = (fn: () => void): void => {
     close();
     fn();
@@ -45,7 +46,10 @@ export function PlanMenu({ keys, from, close }: { readonly keys: readonly string
 }
 
 /** The picks as the chief of staff reads them, for the person to say what they want done. */
-const aboutThese = (keys: readonly string[]): string => (keys.length === 1 ? `About ${keys[0]!}:` : `About these ${keys.length} items, ${keys.join(', ')}:`);
+export const aboutThese = (keys: readonly string[]): string => (keys.length === 1 ? `About ${keys[0]!}:` : `About these ${keys.length} items, ${keys.join(', ')}:`);
+
+/** The plans open for more work: ones ready to start, and the reader's own that run. */
+export const openPlans = (p: OrchestratePage): readonly PlanLine[] => p.plans.filter((x) => x.group === 'ready' || (x.group === 'running' && x.yours));
 
 export function Dock() {
   const { p, v, n, busy } = useOz();
@@ -83,125 +87,36 @@ export function Dock() {
   );
 }
 
-const SETS = ['state', 'type', 'priority', 'size', 'tag', 'assign', 'agents', 'aside', 'lineup'] as const;
-type SetBy = (typeof SETS)[number];
-const SET_WORD: Readonly<Record<SetBy, string>> = { state: 'State', type: 'Type', priority: 'Priority', size: 'Size', tag: 'Tag', assign: 'Assign to', agents: 'Hand to agents', aside: 'Set aside', lineup: 'Lineup' };
-
-/** One call on every picked row, with how it went. */
-function useSet(rows: readonly WorkRow[], close: () => void) {
-  const { run } = useOz();
-  return (what: string, call: (r: WorkRow) => Promise<unknown>, undo?: (r: WorkRow) => Promise<unknown>): void => {
-    close();
-    const by = new Map(rows.map((r) => [r.key, r]));
-    void run(what, async (say) => {
-      const r = await each([...by.keys()], (k) => call(by.get(k)!), (i) => say(`${what}: ${i} of ${by.size}`));
-      return { text: `${what}: ${r.landed} of ${by.size}.${r.refused ? ` Not done: ${r.refused}` : ''}`, ...(undo && r.landed ? { undo: async () => void (await each([...by.keys()], (k) => undo(by.get(k)!))) } : {}) };
-    });
-  };
-}
-
-/** What may be set on the picks: a state where they are all of one kind, and what every kind takes. */
+/** What may be set on the picks: the fields at the left, and what each takes. */
 function SetMenu({ rows, close }: { readonly rows: readonly WorkRow[]; readonly close: () => void }) {
-  const { p } = useOz();
-  const kinds = [...new Set(rows.flatMap((r) => r.kind ?? []))];
-  const kind = kinds.length === 1 ? p.work?.kinds[kinds[0]!] : undefined;
-  const fields = SETS.filter((s) => (s !== 'state' || !!kind?.states.length) && (s !== 'lineup' || p.steer !== undefined));
-  const [at, setAt] = useState<SetBy>(fields[0]!);
-  const set = useSet(rows, close);
-  const label = (name: string, what: string, value: string | null): void => set(what, (r) => put({ item: r.key, labels: { [name]: value } }));
-  const lines: Readonly<Record<SetBy, () => ReactNode>> = {
-    state: () => kind?.states.map((s) => <Line key={s.value} text={s.label} onPick={() => set(`Moving to ${s.label}`, (r) => send('POST', `${item(r.key)}/move`, { to: s.value, note: 'Moved from Orchestrate.' }))} />),
-    type: () => typesOf(p, kinds).map((t) => <Line key={t} text={typeWord(t)} onPick={() => label('type', `Type ${typeWord(t).toLowerCase()}`, t)} />),
-    priority: () => PRIORITIES.map((x) => <Line key={x} text={x.charAt(0).toUpperCase() + x.slice(1)} onPick={() => label('priority', `Priority ${x}`, x)} />),
-    size: () => ['S', 'M', 'L'].map((s) => <Line key={s} text={sizeWord(s)} onPick={() => label('size', `Size ${sizeWord(s).toLowerCase()}`, s)} />),
-    tag: () => <Tags rows={rows} set={set} />,
-    assign: () => (
-      <>
-        <Line text="Me" onPick={() => set('Giving it to you', (r) => put({ item: r.key, owner: 'me' }))} />
-        <Line text="Nobody" onPick={() => set('Taking its owner off', (r) => put({ item: r.key, owner: null }))} />
-        <Typed placeholder="Someone's email" go="Assign" pick={(to) => set(`Giving it to ${to}`, (r) => put({ item: r.key, owner: to }))} />
-      </>
-    ),
-    agents: () => (
-      <>
-        <Line text="My agents take it" small="They pick it up when it is ready" onPick={() => set('Handing it to your agents', (r) => put({ item: r.key, delegate: true }))} />
-        <Line text="Take it back from them" onPick={() => set('Taking it back', (r) => put({ item: r.key, delegate: false }))} />
-      </>
-    ),
-    aside: () => <Aside rows={rows} set={set} />,
-    lineup: () => {
-      const move = (place: 'first' | 'last' | 'out') => (r: WorkRow) => send('POST', `/api/v1/steering/${encodeURIComponent(p.steer!)}/lineup`, { item: r.key, place });
-      return (
-        <>
-          <Line text="First in the lineup" small="Builders take it before anything else" onPick={() => set('Moving it to the front', move('first'))} />
-          <Line text="Last in the lineup" onPick={() => set('Moving it to the end', move('last'))} />
-          <Line text="Out of the lineup" onPick={() => set('Taking it out of the lineup', move('out'))} />
-        </>
-      );
-    },
-  };
+  const sets = useSets(rows, close);
+  const [at, setAt] = useState<SetBy>(sets[0]!.id);
+  const list = sets.find((s) => s.id === at) ?? sets[0]!;
   return (
-    <Panes fields={fields} at={at} set={setAt} word={(f) => SET_WORD[f]}>
-      {lines[at]()}
+    <Panes fields={sets.map((s) => s.id)} at={list.id} set={setAt} word={(f) => SET_WORD[f]}>
+      <div className="oz-list">
+        {list.lines.map((l) => (l.ask ? <Typed key={l.text} ask={l.ask} /> : <Line key={l.text} text={l.text} small={l.small} {...(l.on === undefined ? {} : { tick: true, on: l.on })} {...(l.pick ? { onPick: l.pick } : {})} />))}
+      </div>
+      {list.note ? <p className="none">{list.note}</p> : null}
     </Panes>
   );
 }
 
-/** The types every picked kind takes; where none says, what the rows in view have. */
-function typesOf(p: Oz['p'], kinds: readonly string[]): readonly string[] {
-  const lists = kinds.map((k) => p.work?.kinds[k]?.types ?? []);
-  const [first, ...rest] = lists;
-  return first?.length ? first.filter((t) => rest.every((l) => l.includes(t))) : ['story', 'bug', 'task'];
-}
-
-type SetAll = ReturnType<typeof useSet>;
-
 /** A word typed in, and the press that uses it. */
-function Typed({ placeholder, go, pick, type = 'text' }: { readonly placeholder: string; readonly go: string; readonly pick: (value: string) => void; readonly type?: 'text' | 'date' }) {
+function Typed({ ask }: { readonly ask: SetAsk }) {
   const [text, setText] = useState('');
   return (
     <form
       className="oz-name"
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim()) pick(text.trim());
+        if (text.trim() || ask.empty) ask.pick(text.trim());
       }}
     >
-      <input className="oz-find" type={type} value={text} placeholder={placeholder} aria-label={placeholder} onChange={(e) => setText(e.target.value)} />
-      <button type="submit" className="btn s" disabled={!text.trim()}>
-        {go}
+      <input className="oz-find" type={ask.type ?? 'text'} value={text} placeholder={ask.placeholder} aria-label={ask.placeholder} onChange={(e) => setText(e.target.value)} />
+      <button type="submit" className="btn s" disabled={!text.trim() && !ask.empty}>
+        {ask.go}
       </button>
     </form>
   );
 }
-
-/** A tag the work in view has, put on every pick or taken off every one. */
-function Tags({ rows, set }: { readonly rows: readonly WorkRow[]; readonly set: SetAll }) {
-  const { p } = useOz();
-  const known = [...new Set((p.work?.rows ?? []).flatMap((r) => r.tags ?? []))].sort();
-  return (
-    <div className="oz-list">
-      {known.map((t) => {
-        const all = rows.every((r) => r.tags?.includes(t));
-        return <Line key={t} text={t} tick on={all} onPick={() => set(all ? `Taking off ${t}` : `Tagging ${t}`, (r) => put({ item: r.key, tags: all ? (r.tags ?? []).filter((x) => x !== t) : [...new Set([...(r.tags ?? []), t])] }))} />;
-      })}
-      <Typed placeholder="Another tag" go="Tag" pick={(t) => set(`Tagging ${t}`, (r) => put({ item: r.key, tags: [...new Set([...(r.tags ?? []), t])] }))} />
-    </div>
-  );
-}
-
-/** Out of the way until the reader, a day, or another item brings it back; and back again. */
-function Aside({ rows, set }: { readonly rows: readonly WorkRow[]; readonly set: SetAll }) {
-  const away = rows.filter((r) => r.state === 'aside');
-  if (away.length === rows.length) return <Line text="Bring it back" small="To where it was" onPick={() => set('Bringing it back', bringBack)} />;
-  const until = (to: string, words: string): void => set(`Set aside ${words}`, (r) => setAside(r.key, to), (r) => bringBack({ key: r.key, ...(r.state === 'aside' && r.back ? { back: r.back } : {}) }));
-  return (
-    <>
-      <Line text="Until I bring it back" onPick={() => until('owner', 'until you bring it back')} />
-      <Typed type="date" placeholder="Until a day" go="Until then" pick={(d) => until(d, `until ${d}`)} />
-      <Typed placeholder="Until an item is done, by its key" go="Until then" pick={(k) => until(k.toUpperCase(), `until ${k.toUpperCase()} is done`)} />
-      <p className="none">It stays whole, in the list under Set aside.</p>
-    </>
-  );
-}
-

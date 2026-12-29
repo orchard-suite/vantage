@@ -15,7 +15,8 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
-import { PlaceDisplaySchema, SpaceDisplaysSchema, ViewDisplaySchema, VIEWS } from '../prefs/display.ts';
+import { badRequest } from '../http.ts';
+import { PlaceDisplaySchema, PlaceSchema, SpaceDisplaysSchema, ViewDisplaySchema, VIEWS } from '../prefs/display.ts';
 import { BoardViewInputSchema, boardViewsAt, ViewIdSchema } from '../prefs/board-views.ts';
 import { boardAt, checkBoardView, writeBoardView } from '../prefs/board-view-write.ts';
 import { leadOrPropose } from '../tracking/setup-propose.ts';
@@ -32,12 +33,14 @@ export function displayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ displays: parsed.success ? parsed.data : {} });
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/displays/:list', summary: "Set the default for everyone on one of the space's lists, a kind's slug or all: the view it opens on and that view's choices. Only a person who may author the space sets it", tag: 'workspaces', params: ['workspace', 'list'], body: { view: 'focus, schedule, ranked, timeline, list, board, table, tree, picture, or heat', display: '{ group, order, props, density }' }, auth: 'author', responses: { '200': 'set', '400': 'a list the space does not hold' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/displays/:list', summary: "Set the default for everyone on one of the space's lists, a kind's slug or all: the view it opens on and that view's choices. One view of the Work page is named after an @: all@bugs. Only a person who may author the space sets it", tag: 'workspaces', params: ['workspace', 'list'], body: { view: 'focus, schedule, ranked, timeline, list, board, table, tree, picture, or heat', display: '{ group, order, props, density }' }, auth: 'author', responses: { '200': 'set', '400': 'a list the space does not hold' } });
   app.put('/workspaces/:workspace/displays/:list', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const list = c.req.param('list');
-    const { place } = await boardAt(ctx, p.orgId, ws, list);
+    const [list = '', view] = c.req.param('list').split('@');
+    const { place: whole } = await boardAt(ctx, p.orgId, ws, list);
+    const place = view === undefined ? whole : `${whole}@${view}`;
+    if (!PlaceSchema.safeParse(place).success) throw badRequest(`${list}@${view} names no view of the list`);
     const input = await body(c, SharedBody);
     // One place changes in one statement, so two authors setting two lists never undo each other.
     const current = PlaceDisplaySchema.parse((SpaceDisplaysSchema.safeParse(ws.settings['displays'] ?? {}).data ?? {})[place] ?? {});
