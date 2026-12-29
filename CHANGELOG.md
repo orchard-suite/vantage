@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.51.0](https://github.com/orchard-suite/vantage/compare/v11.50.1...v11.51.0) (2026-12-29)
+
+### Features
+
+* **vantage:** summarize an item with sprout ([72835d1](https://github.com/orchard-suite/vantage/commit/72835d1879f6f748a3c1f3dc461376d43045e8ac))
+
 ## [11.50.1](https://github.com/orchard-suite/vantage/compare/v11.50.0...v11.50.1) (2026-12-29)
 
 ### Bug Fixes
