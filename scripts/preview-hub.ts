@@ -47,7 +47,7 @@ import { guideEndpoint, seedGuide } from './preview-seed-guide.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
-import { seedEpics } from './preview-seed-epic.ts';
+import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
 import { holdStage, seedStage, type Stage } from './preview-agent.ts';
 import { findChrome } from '../packages/renderer/src/index.ts';
@@ -224,7 +224,8 @@ async function seed(t: TestApp): Promise<Stage> {
   const vantageId = (await t.ctx.db.query<{ id: string }>("select id from agents where name = 'beacon'"))[0]!.id;
   await call(t, ada.headers, 'POST', '/delegations', { agent: vantageId, scope: 'beacon', policy: ['file', 'link', 'order', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-01-15` });
   // The runs that still work beat while the preview runs, as a bridge would.
-  setInterval(() => void Promise.all(['run-live', 'run-walk', 'run-paused', 'sess-ask'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
+  const beats = [...['run-live', 'run-walk', 'run-paused', 'sess-ask'].map((r) => vantage(r)), comets('run-away')];
+  setInterval(() => void Promise.all(beats.map((as) => call(t, as, 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
   // Beacon runs one builder until an open item ends: the Schedule's held slot names it, and the cap lifts itself when it ships (VAN-3173).
   await call(t, ada.headers, 'PUT', '/steering', { text: `scopes:\n  platform:\n    programs:\n      beacon:\n        cap: 1\n        why: one chain until the audit lifts\n        until: ${keys[3]}\n` });
   // One of Ada's agents stopped before it finished: the Desk's Check and its Floor show it held for a resume.
@@ -380,16 +381,17 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
   await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
+  beats.push(...EPIC_RUNS.map((r) => vantage(r)));
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
-  await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
+  await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(key)) % 21)) where class in ('in-progress', 'not-started')");
   // Filed over the last two weeks, each on or before the day it entered its state, so the Work tab's days read as a real space's do.
-  await t.ctx.db.query("update item_rows set created_at = least(created_at, state_since, now() - make_interval(days => (abs(hashtext(id || 'filed')) % 14), hours => (abs(hashtext(id)) % 9)))");
+  await t.ctx.db.query("update item_rows set created_at = least(created_at, state_since, now() - make_interval(days => (abs(hashtext(key || 'filed')) % 14), hours => (abs(hashtext(key)) % 9)))");
   // A busy day, so the list folds today past its first rows as a real intake day does.
-  await t.ctx.db.query("update item_rows set created_at = now() - make_interval(mins => 5 + (abs(hashtext(id || 'busy')) % 400)) where class = 'not-started' and abs(hashtext(id || 'busy')) % 3 = 0");
+  await t.ctx.db.query("update item_rows set created_at = now() - make_interval(mins => 5 + (abs(hashtext(key || 'busy')) % 400)) where class = 'not-started' and abs(hashtext(key || 'busy')) % 3 = 0");
   await t.ctx.db.query('update item_rows set state_since = greatest(state_since, created_at)');
   // Filed by several people, one of them often, so the day sentences and Filed by read as a real team's do.
-  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(id || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
-  await t.ctx.db.query("update item_rows set updated_at = greatest(created_at, state_since, now() - make_interval(days => (abs(hashtext(id || 'touched')) % 6)))");
+  await t.ctx.db.query("update item_rows set asker_id = case abs(hashtext(key || 'asker')) % 6 when 0 then $1 when 1 then $1 when 2 then $1 when 3 then $2 when 4 then $3 else asker_id end where asker_id is not null and title <> 'I cannot tell which rows are bugs'", [sam.id, bob.id, dee.id]);
+  await t.ctx.db.query("update item_rows set updated_at = greatest(created_at, state_since, now() - make_interval(days => (abs(hashtext(key || 'touched')) % 6)))");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await seedSessions(t, (h, m, path, b) => call(t, h, m, path, b), { beacon: vantage, closer: await agentFor(t, ada.id, 'close-shipped', 'runtime') }, keys, 'ins_close');

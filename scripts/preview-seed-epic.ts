@@ -24,10 +24,13 @@ const READY: readonly (readonly [title: string, size?: string, priority?: string
 ];
 const SHIPPED = ['The shop keeps one price for each product', 'A till reads its prices at opening', 'A clerk sees yesterday\'s prices', 'A tag prints on the shelf printer', 'A sale ends by itself at closing', 'The web shop shows the shelf price'];
 
+/** The runs at work on the epic under way: they beat while the preview runs. */
+export const EPIC_RUNS = ['run-epic-0', 'run-epic-1', 'run-epic-2'] as const;
+
 export async function seedEpics(t: TestApp, call: Call, ada: { readonly headers: Headers; readonly email: string; readonly principal: Principal }, agent: (run: string) => Headers, space: string): Promise<{ readonly paused: string; readonly moving: string }> {
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Price work kind', yaml: 'title: Price work\nkind: { prefix: PRC, name: Price work, base: agentic-work, parts: [PRC] }\nviews: []\n' });
   const file = async (title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { kind: 'PRC', title, owner: ada.email, ...more })) as { key: string }).key;
-  const set = async (keys: readonly string[], state: string, cls: string): Promise<void> => void (await t.ctx.db.query("update item_rows set state = $2, class = $3, state_since = now() - make_interval(days => 1 + (abs(hashtext(id)) % 20)) where org_id = $4 and key = any($1::text[])", [keys, state, cls, DEFAULT_ORG]));
+  const set = async (keys: readonly string[], state: string, cls: string): Promise<void> => void (await t.ctx.db.query("update item_rows set state = $2, class = $3, state_since = now() - make_interval(days => 1 + (abs(hashtext(key)) % 20)) where org_id = $4 and key = any($1::text[])", [keys, state, cls, DEFAULT_ORG]));
   const waits = (key: string, on: string): Promise<unknown> => call(ada.headers, 'POST', `/items/${key}/links`, { rel: 'waits-on', target: on });
   const epic = async (title: string): Promise<{ epic: string; ready: string[] }> => {
     const top = await file(title, { labels: { size: 'XL' }, body: 'Today a clerk who wants to change a price leaves the till, opens the office computer, and comes back. The till should carry its own price panel, beside whatever sale the clerk is on.\n\nThe price list stays where it is.\n\n## How it works\n\nThe panel reads the one price list, and a change shows on every tag within a minute.\n\n## Done when\n- A clerk changes a price at the till.\n- Every tag shows the new price within a minute.' });
@@ -62,8 +65,9 @@ export async function seedEpics(t: TestApp, call: Call, ada: { readonly headers:
   }
   const moving = await epic('A shopper sees every price on the shop floor screen');
   await call(ada.headers, 'PUT', '/items', { item: moving.epic, start: true });
-  for (const [i, key] of moving.ready.slice(0, 3).entries()) {
-    const run = agent(`run-epic-${i}`);
+  for (const [i, name] of EPIC_RUNS.entries()) {
+    const key = moving.ready[i]!;
+    const run = agent(name);
     await call(run, 'POST', `/items/${key}/hold`, { claim: 120 });
     await call(run, 'POST', '/runs/beat', {});
   }

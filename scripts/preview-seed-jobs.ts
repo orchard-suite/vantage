@@ -129,6 +129,8 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
   await t.ctx.db.query('update job_fires set at = $2 where run = $1', [run, wallAt(day, '12:30')]);
   const versions = await t.ctx.db.query<{ id: string }>("select v.id from journal_versions v join workspaces w on w.id = v.workspace_id where w.slug = $1 and v.day = $2 order by v.created_at, v.id", [home, day]);
   for (const [i, hm] of ['08:15', '13:00', '13:05'].entries()) if (versions[i]) await t.ctx.db.query('update journal_versions set created_at = $2 where id = $1', [versions[i]!.id, wallAt(day, hm)]);
+  // Each run above is over: nothing is left to send to a runtime the preview does not have.
+  await t.ctx.db.query('update job_fires set sent_at = at, last_error = null where sent_at is null and refused is null and held is null');
 }
 
 /** An instant on the preview's wall clock: a day, its hour and minute, and minutes after. */
