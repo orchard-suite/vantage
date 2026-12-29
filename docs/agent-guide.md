@@ -7322,9 +7322,12 @@ same rows, so a chart and an insight never disagree.
     `median_hours`, `waited_hours`;
   - `vantage_spend_weekly`: a row a week, kind, space, and person: `kind`
     is `building` or `talking`, with `usd`, `usd_by_token` (what was paid
-    by the token, and not by a subscription), and `runs`. `space` is empty
-    for spend in no space, and `person` is empty where the numbers are not
-    shared by person;
+    by the token, and not by a subscription), and `runs`. `building` and
+    `talking` hold the same `usd` in its own column, to stack one on the
+    other. `space` says `In no space` for building no space pays for, and
+    `Talking` for talking. `person` is the person's address and `name`
+    their name; where the numbers are not shared by person, `person` is
+    empty and `name` says so;
   - `vantage_spend_totals`: a row a week: `building`, `talking`, `usd`, and
     `talking_part`, the percent of it that was talking;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`.

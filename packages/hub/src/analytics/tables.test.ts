@@ -113,10 +113,10 @@ describe('what AI cost, as tables', () => {
     await spent('run-bob', 'talking', 5, null);
     const rows = async (h: Record<string, string>, id: string): Promise<unknown[][]> => (await t.json(`/api/v1/analytics/tables/${id}`, { headers: h })).body['rows'] as unknown[][];
     const estate = await token(t, boss, 'estate');
-    expect((await rows(estate, 'vantage_spend_weekly')).map((r) => [r[1], r[3], r[4], r[5], r[6]])).toEqual([
-      ['building', null, 30, 0, 1],
-      ['building', null, 12, 0, 1],
-      ['talking', null, 5, 0, 1],
+    expect((await rows(estate, 'vantage_spend_weekly')).map((r) => [r[1], r[3], r[4], r[5], r[6], r[7], r[8], r[9]])).toEqual([
+      ['building', null, 30, 0, 1, 'Not shown by name', 30, 0],
+      ['building', null, 12, 0, 1, 'Not shown by name', 12, 0],
+      ['talking', null, 5, 0, 1, 'Not shown by name', 0, 5],
     ]);
     expect((await rows(estate, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[42, 5, 47]]);
     expect((await rows(estate, 'vantage_spend_totals')).map((r) => r.slice(1))).toEqual([[42, 5, 47, 10.6]]);

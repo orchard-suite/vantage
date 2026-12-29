@@ -35,11 +35,15 @@ export const SPEND_TABLES: readonly TableDef[] = [
       { id: 'usd', title: 'US dollars', type: 'number' },
       { id: 'usd_by_token', title: 'Paid by the token, US dollars', type: 'number' },
       { id: 'runs', title: 'Runs', type: 'number' },
+      { id: 'name', title: 'Name', type: 'string' },
+      { id: 'building', title: 'Building, US dollars', type: 'number' },
+      { id: 'talking', title: 'Talking, US dollars', type: 'number' },
     ],
     sql: (where, person) => `select to_char(date_trunc('week', f.day::timestamp), 'YYYY-MM-DD') as week, f.kind, coalesce(f.space, case when f.kind = 'building' then 'In no space' else 'Talking' end) as space,
-        case when ${person} then coalesce(u.email, u.display_name, u.subject) end as person, ${usd()} as usd, ${usd("f.by_token")} as usd_by_token, count(distinct f.run) as runs
+        case when ${person} then coalesce(u.email, u.display_name, u.subject) end as person, ${usd()} as usd, ${usd("f.by_token")} as usd_by_token, count(distinct f.run) as runs,
+        case when ${person} then coalesce(u.display_name, u.email, u.subject) else 'Not shown by name' end as name, ${usd("f.kind = 'building'")} as building, ${usd("f.kind = 'talking'")} as talking
       from ${spendFacts('$1', '$2')} left join users u on u.id = f.user_id
-      where f.day >= $1::date and f.day < $2::date and ${where} group by 1, 2, 3, 4 having sum(f.usd) > 0 order by 1 desc, 5 desc, 3, 4`,
+      where f.day >= $1::date and f.day < $2::date and ${where} group by 1, 2, 3, 4, 8 having sum(f.usd) > 0 order by 1 desc, 5 desc, 3, 4`,
   },
   {
     id: 'vantage_spend_totals',
