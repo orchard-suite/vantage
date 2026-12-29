@@ -45,7 +45,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
     accounts: {},
     zone: 'UTC',
     version: '0.0.0',
-    sprout: { configured: true },
+    sprout: { configured: true, writes: true },
     ...o,
   };
 }

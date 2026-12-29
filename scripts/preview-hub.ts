@@ -32,6 +32,7 @@ import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { dayEndpoint, seedDay } from './preview-seed-day.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
+import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
 import { seedPictures } from './preview-seed-pictures.ts';
@@ -445,7 +446,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint)))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV, ...SPROUT_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint)))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);
@@ -464,5 +465,6 @@ Bun.serve({
 });
 // The worker keeps drawing what a page or an agent saves while the preview runs, as the hub's own worker would.
 void createWorker(t.ctx).start();
+await startSprout(t);
 await holdStage(stage, `http://localhost:${port}`);
 console.log(`preview hub on http://localhost:${port}, signed in as ${READER.name}, seeded in ${Math.round(performance.now() - started)} ms`);

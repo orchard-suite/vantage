@@ -497,6 +497,8 @@ features:
     - POST /api/v1/items/:item/notes/:note/retract
     - POST /api/v1/items/:item/release
     - POST /api/v1/items/:item/restore
+    - GET /api/v1/items/:item/summary
+    - POST /api/v1/items/:item/summary
     - DELETE /api/v1/items/:key/lock
     - POST /api/v1/items/batch
     - POST /api/v1/items/command

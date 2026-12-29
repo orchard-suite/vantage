@@ -34,16 +34,16 @@ const words = (text: string): string[] => text.split(/\s+/).filter((w) => /[\p{L
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+/).filter(Boolean);
 
 /** What keeps one run of words from being plain, each as a line its writer can act on. */
-export function wordFaults(name: string, text: string, most = PART_WORDS): string[] {
+export function wordFaults(name: string, text: string, most = PART_WORDS, line = SENTENCE_WORDS): string[] {
   const n = words(text).length;
   const bare = text.replace(/https?:\/\/\S+/g, '');
   const key = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/.exec(bare)?.[0];
   const short = [...bare.replace(/\b[A-Z][A-Z0-9]{1,9}-\d+\b/g, '').matchAll(/\b[A-Z]{3,}\b/g)].find((m) => !COMMON.has(m[0]) && !/^\s*\(/.test(bare.slice(m.index + m[0].length)))?.[0];
   const inside = INSIDE.exec(bare)?.[0];
-  const long = sentences(text).find((s) => words(s).length > SENTENCE_WORDS);
+  const long = sentences(text).find((s) => words(s).length > line);
   return [
     ...(n > most ? [`"${name}" has ${n} words; ${most} at most`] : []),
-    ...(long ? [`this sentence has ${words(long).length} words, and ${SENTENCE_WORDS} is the most: "${long}"`] : []),
+    ...(long ? [`this sentence has ${words(long).length} words, and ${line} is the most: "${long}"`] : []),
     ...(key ? [`"${key}" is a key; say what the thing is`] : []),
     ...(short ? [`"${short}" is a short form; say what it does instead, or follow it with the plain words in brackets`] : []),
     ...(inside ? [`"${inside}" is an inside word; say it plainly`] : []),

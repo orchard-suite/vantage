@@ -120,7 +120,7 @@ export interface SplitFrom {
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const low = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
-const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(', and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
+export const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(', and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
 
 /** The priorities a row says. */
 const LOUD = new Set(['high', 'urgent']);
@@ -140,7 +140,7 @@ function owed(steps: readonly StartStep[], keys: ReadonlySet<string>): StartStep
 }
 
 /** The few words of a step or a question: its header, or its first sentence where nobody gave it one. */
-function headerOf(s: StartStep): string {
+export function headerOf(s: { readonly card?: { readonly header: string; readonly text: string } | undefined }): string {
   const c = s.card;
   if (!c) return '';
   if (c.header && !/^(Question|Step|A step for you)$/.test(c.header)) return c.header;

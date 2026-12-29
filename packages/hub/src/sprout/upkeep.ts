@@ -3,7 +3,8 @@
  * estate's skill marketplace (skills/reads.ts), each person's morning
  * read of their Desk (desk-read-run.ts), the studies of how people write
  * (voice/study-run.ts), the explanations of cards no
- * agent is there to write (explain-run.ts), a finished sprint's screens held
+ * agent is there to write and the summaries of items people opened
+ * (explain-run.ts), a finished sprint's screens held
  * against what was approved (review/check.ts), the rewording of a hub's
  * titles while its admin has it on (desk/title-backlog.ts), the rewording
  * of what records' people said (decisions/said-words.ts), the judge of

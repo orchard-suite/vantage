@@ -13,6 +13,23 @@
 
 Every item also has a **key**, here `PAY-100`. Say the key to a teammate, or type it in search, to get to the item.
 
+## Have it summed up
+
+You do not have to read the whole page. Sprout can tell you in a few lines.
+
+1. Open the item. Press **Summarize with Sprout**, right under the title.
+2. Wait a few seconds while Sprout reads it.
+
+   ![A summary of an item: what it is for, where it stands, and what you do](pictures/item-summary.webp)
+
+3. Read what the work is for, **Where it stands**, and what is **In the way**, if anything is. **What you do** is about you alone.
+
+Press the line again to shut it. **Copy** takes the words with you. **Ask Sprout more** opens a chat about the item.
+
+Sprout keeps what it wrote. If nothing has changed since, the next person to open it reads the same words at once, and the line says which day they are from. If the item changes while you read, press **Write it again**.
+
+It works on every kind of item: a task, an epic, a request, a goal. You see the line only where your hub has Sprout.
+
 ## Make an item
 
 1. Press **C** on your keyboard, or **New** at the top right.

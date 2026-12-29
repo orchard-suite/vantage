@@ -29,6 +29,7 @@ import type { Who } from '../auth/address.ts';
 import { photoPath, readPhoto } from '../auth/photos.ts';
 import { requestPeople } from './people.ts';
 import { dayOf, timeZone } from '../day.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { answerTag, holds, tagHeaders, type Versioned } from '../shared/tag.ts';
 
@@ -87,7 +88,7 @@ export interface FrameModel {
   /** The shape of the frame's data, as its release built it (shapes.ts), as a page's is. */
   readonly shape?: string;
   /** Sprout's dock on every page (VAN-5042): whether the hub holds a model credential, so a message can be sent. */
-  readonly sprout: { readonly configured: boolean };
+  readonly sprout: { readonly configured: boolean; /** The hub holds a key Sprout writes on by itself, as when it sums an item up. */ readonly writes: boolean };
   /** The frame's version (shared/tag.ts): the app sends it back, and an unchanged frame is answered 304. Absent where none can be trusted. */
   readonly tag?: string;
 }
@@ -137,7 +138,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     zone: timeZone(),
     version: HUB_VERSION,
     ...(shape ? { shape } : {}),
-    sprout: { configured: chatsOn(await sproutSettings(ctx.db, p.orgId)) },
+    sprout: { configured: chatsOn(await sproutSettings(ctx.db, p.orgId)), writes: sproutConfigured(ctx.config) },
     ...(tag ? { tag } : {}),
   };
 }

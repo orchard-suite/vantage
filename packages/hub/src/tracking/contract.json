@@ -820,5 +820,25 @@
       "q"
     ],
     "body": []
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/summary",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/summary",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "ask"
+    ],
+    "body": []
   }
 ]
