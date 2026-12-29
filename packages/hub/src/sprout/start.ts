@@ -9,7 +9,6 @@
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
-import { allowance, refusal } from '../revise/limits.ts';
 import type { Db } from '../db/db.ts';
 import type { Usable } from '../templates/usable.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
@@ -26,6 +25,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { heldTemplate } from '../templates/usable.ts';
 import { pickModel } from './model-pick.ts';
+import { purseOf } from './purse.ts';
 import { carryOnWords } from './carry-on.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
@@ -154,13 +154,13 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
   return { host: SHARED_HOST, template };
 }
 
-/** Holds a conversation's place to being one that runs a message now: its person is under every limit on the shared host, or the machine is still theirs. */
-export async function mayRun(ctx: AppContext, o: Owner, host: string): Promise<void> {
+/** Holds a conversation's place to being one that runs a message now: what pays for it on the shared host (purse.ts) has some left, or the machine is still theirs. */
+export async function mayRun(ctx: AppContext, o: Owner, host: string, works?: string | null): Promise<void> {
   // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
   if (host !== SHARED_HOST) return heldHost(ctx.db, { ...o, machine: host });
-  // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
-  const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
-  if (no) throw no;
+  // The shared host spends the hub's model: a person past a limit is told now, not after the sandbox opens.
+  const { refusal } = await purseOf(ctx, ctx.db, { org_id: o.orgId, user_id: o.userId, works });
+  if (refusal) throw refusal;
 }
 
 /**

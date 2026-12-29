@@ -11,9 +11,9 @@ import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import type { HostEvent } from '@vantage/host/contract';
 import { hubPolicy } from '../hub-settings.ts';
-import { allowance, left, resetsAt } from '../revise/limits.ts';
 import type { TurnLimit } from './contract.ts';
 import { journalSproutTurn } from './journal-turn.ts';
+import { purseOf, reportBuilder, type Payer } from './purse.ts';
 import { ToolTally } from './tool-tally.ts';
 import { keepTurnThings } from './turn-things.ts';
 import { countTurn, recordTurn, type TurnEnd } from './usage.ts';
@@ -57,21 +57,20 @@ async function tally(tx: Db, conversationId: string, turn: string): Promise<Tool
   return t;
 }
 
-/** The limit that cut the turn: a cost limit is its person's allowance where they had less of it left than the turn may cost, which is a big job's cap once it grew. */
-async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, e: Ended): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
+/** The limit that cut the turn: a cost limit is what pays for it (purse.ts) where less of that was left than the turn may cost, which is a big job's cap once it grew. */
+async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended): Promise<Pick<HostedEnd, 'limit' | 'resetsAt'>> {
   if (e.limit !== 'cost') return e.limit ? { limit: e.limit } : {};
-  const spent = await allowance(tx, ctx.config, at.org_id, at.user_id);
+  const purse = await purseOf(ctx, tx, at);
   const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const grew = await maybe(tx, "select 1 as grew from sprout_events where conversation_id = $1 and body->>'kind' = 'turn.grew' and body->>'turn' = $2 limit 1", [at.id, e.turn]);
   const most = grew ? Math.max(caps.SPROUT_TURN_USD, caps.SPROUT_BIG_JOB_USD) : caps.SPROUT_TURN_USD;
-  // This turn's own cost is not in what they spent yet, so what they have left now is what it was let to spend.
-  if (left(spent) >= most) return { limit: 'cost' };
-  const resets = resetsAt(spent);
-  return { limit: 'allowance', ...(resets ? { resetsAt: resets.toISOString() } : {}) };
+  // This turn's own cost is not in what was spent yet, so what is left now is what it was let to spend.
+  if (purse.usd >= most) return { limit: 'cost' };
+  return { limit: 'allowance', ...(purse.resetsAt ? { resetsAt: purse.resetsAt.toISOString() } : {}) };
 }
 
 /** Keeps the turn's use in the host's transaction, and answers what is kept after it, with the limit that cut it. `shared` is a turn on the shared host. */
-export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, e: Ended, shared: boolean): Promise<HostedEnd> {
+export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string }, e: Ended, shared: boolean): Promise<HostedEnd> {
   const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null }>(
     tx,
     `select q.id, q.resumes, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
@@ -107,6 +106,7 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
     ...(e.outcome === 'failed' ? { why: deadWhy(e.error, limit) } : {}),
   };
   await recordTurn(tx, use);
+<<<<<<< HEAD
   return shared ? { ...base, use } : base;
 }
 
@@ -116,6 +116,10 @@ const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 export async function recordLostTurn(tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, turn: string, error: string, shared: boolean): Promise<void> {
   const [t, did, ranOn] = [await tally(tx, at.id, turn), await describeTurn(tx, at.id, turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
   await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: '', outcome: 'failed', tokens: NO_TOKENS, costUsd: 0, tools: t.calls, toolErrors: t.errors, toolNames: t.byName(), outside: t.outside, turn, did, ranOn, why: deadWhy(error, undefined), ...(shared ? {} : { own: true }) });
+=======
+  if (at.works === 'start') await reportBuilder(tx, at);
+  return { ...base, use };
+>>>>>>> origin/main
 }
 
 /** What a turn keeps once its end is: its counters, the journal line for a turn that answered its person, and the things it rests on. */

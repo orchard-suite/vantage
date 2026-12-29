@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.61.3](https://github.com/orchard-suite/vantage/compare/v11.61.2...v11.61.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** pay builders from the agents' limit ([e4ce405](https://github.com/orchard-suite/vantage/commit/e4ce405bc8d13970a29ac153753721646746c3f8))
+
 ## [11.61.2](https://github.com/orchard-suite/vantage/compare/v11.61.1...v11.61.2) (2026-12-29)
 
 ### Bug Fixes
