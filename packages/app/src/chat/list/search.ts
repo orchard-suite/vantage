@@ -88,6 +88,7 @@ export interface Searchable {
   readonly id: string;
   readonly title: string;
   readonly updatedAt: string;
+  readonly mark?: { readonly tag?: string; readonly key: string } | undefined;
 }
 
 /** The title matches, best first and then the newest, and the conversations listed only for their words, in the hub's order. */
@@ -96,7 +97,8 @@ export function searchList<T extends Searchable>(conversations: readonly T[], qu
   if (tokens.length === 0) return { titleMatches: [], contentMatches: [] };
   const titleMatches = conversations
     .flatMap((c) => {
-      const score = scoreTitle(c.title, tokens);
+      // Its title first, then what its mark says beside it: the job and the item's key.
+      const score = scoreTitle(c.title, tokens) ?? (c.mark ? scoreTitle([c.title, c.mark.tag, c.mark.key].filter(Boolean).join(' '), tokens) : null);
       return score === null ? [] : [{ c, score, at: Date.parse(c.updatedAt) || 0 }];
     })
     .sort((a, b) => b.score - a.score || b.at - a.at)

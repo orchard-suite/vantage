@@ -7,7 +7,7 @@
  * snoozed it comes back. Among the unpinned a drop lands in one day: the
  * order it is given is that day's, between the day's own ends. A snoozed shelf takes no drop: a snooze needs a time.
  */
-import type { ConversationChange, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatMark, ConversationChange, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import type { DayGroup, ListSection } from './sections.ts';
 import { activeOrderKeyAt, activeSortKey, planPinnedReorder } from './sort.ts';
 
@@ -109,6 +109,12 @@ export function dropChanges(plan: DropPlan, moved: string): ReadonlyArray<{ read
   }
 }
 
+/** A mark with one of its facts gone, until the hub reads it again. */
+function without(mark: ChatMark, gone: 'stand' | 'goesAt'): ChatMark {
+  const { [gone]: _, ...rest } = mark;
+  return rest;
+}
+
 /** A conversation as a change leaves it, shown at once while the hub writes it. */
 export function applyChange<T extends ConversationSummary>(c: T, change: ConversationChange, now: string): T {
   const next: Record<string, unknown> = { ...(c as ConversationSummary) };
@@ -122,10 +128,13 @@ export function applyChange<T extends ConversationSummary>(c: T, change: Convers
   if (change.settled === true) {
     next['settledAt'] = now;
     drop('settledWhy');
+    // Put away, its row no longer says what it waits for.
+    if (c.mark?.stand) next['mark'] = without(c.mark, 'stand');
   }
   if (change.settled === false && c.settledAt !== undefined) {
     drop('settledAt', 'settledWhy');
     next['unsettledAt'] = now;
+    if (c.mark?.goesAt) next['mark'] = without(c.mark, 'goesAt');
   }
   if (change.snoozedUntil === null) drop('snoozedUntil', 'snoozedAt');
   else if (change.snoozedUntil !== undefined) Object.assign(next, { snoozedUntil: change.snoozedUntil, snoozedAt: now });

@@ -17,6 +17,7 @@
 
 - **Sprout asked.** Your answer goes to the conversation that asked, and Sprout goes on by itself. If it asked several things, it goes on after the last one.
 - **Where it stands.** The item says what you chose, and whether Sprout works on it, has stopped, or has not picked it up yet.
+- **The chat says it too.** Your list marks it **Needs your answer**, with the item it is about.
 - **It has not picked it up.** Press **Continue in Sprout** on the item. That sends your answer and opens the conversation.
 
 ## Limits

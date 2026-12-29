@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.41.0](https://github.com/orchard-suite/vantage/compare/v11.40.6...v11.41.0) (2026-12-29)
+
+### Features
+
+* **vantage:** settle a step's chat when it ends ([c933cd9](https://github.com/orchard-suite/vantage/commit/c933cd9287c141d40da70cd32b0c236e4ef69fb9))
+
+## [11.40.6](https://github.com/orchard-suite/vantage/compare/v11.40.5...v11.40.6) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** count each item once in a tile's bar ([b91c243](https://github.com/orchard-suite/vantage/commit/b91c24358bfb521b39a7272dac791863686fac4e))
+
 ## [11.40.5](https://github.com/orchard-suite/vantage/compare/v11.40.4...v11.40.5) (2026-12-29)
 
 ### Bug Fixes

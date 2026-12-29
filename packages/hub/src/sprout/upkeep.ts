@@ -30,8 +30,8 @@ import { voiceStudies } from '../voice/study-run.ts';
 
 /** How often a copy looks for conversations that wait on a host it has not heard from. */
 const AWAY_MS = 15_000;
-/** How often a copy tidies its people's conversation lists. */
-const TIDY_MS = 60_000;
+/** How often a copy tidies its people's conversation lists: often enough that one whose step is over is put away soon after its last turn ends. */
+const TIDY_MS = 15_000;
 /** How often a copy looks for turns to resume now that their person's allowance reset. */
 const RESUME_MS = 60_000;
 

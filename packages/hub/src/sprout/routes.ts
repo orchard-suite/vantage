@@ -42,6 +42,7 @@ import { today } from './day.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutChats } from './chats.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
+import { markedSummaries, markedSummary } from './marks.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type Owner } from './store.ts';
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
@@ -168,7 +169,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
 
   app.get(`${SPROUT_PAGE}/:id`, async (c) => {
     const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
-    return sendPage(ctx, c, await page(row.org_id, summaryOf(row), await openedFrom(ctx.db, row.id)));
+    return sendPage(ctx, c, await page(row.org_id, await markedSummary(ctx, c.get('principal')!, row), await openedFrom(ctx.db, row.id)));
   });
 
   // The models a person may pick, the one a conversation that picked none answers with, and whether Claude answered; `fresh` asks again now.
@@ -203,7 +204,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   app.get(SPROUT_API, async (c) => {
     const o = owner(c);
     const rows = await listConversations(ctx.db, o, 200);
-    return c.json({ configured: chatsOn(await sproutSettings(ctx.db, o.orgId)), conversations: rows.map(summaryOf) });
+    return c.json({ configured: chatsOn(await sproutSettings(ctx.db, o.orgId)), conversations: await markedSummaries(ctx, c.get('principal')!, rows) });
   });
 
   app.post(SPROUT_API, async (c) => {
@@ -228,7 +229,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     // A template runs only for a person who holds it, as the hub says now (ORC-0077 point 13, ORC-2008).
     const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
     const { row, again } = await startConversation(ctx, p, o, { model: input.model, ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}), effort: input.effort, persona: input.persona });
-    return c.json(summaryOf(row), again ? 200 : 201);
+    return c.json(await markedSummary(ctx, p, row), again ? 200 : 201);
   });
 
   app.delete(SPROUT_API, async (c) => {
@@ -241,7 +242,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     return c.json({ deleted: removed.length + hidden.length });
   });
 
-  app.get(`${SPROUT_API}/:id`, async (c) => c.json(summaryOf((await joinedConversation(ctx, person(c), c.req.param('id'))).row)));
+  app.get(`${SPROUT_API}/:id`, async (c) => c.json(await markedSummary(ctx, c.get('principal')!, (await joinedConversation(ctx, person(c), c.req.param('id'))).row)));
 
   app.patch(`${SPROUT_API}/:id`, async (c) => {
     const o = owner(c);
@@ -249,7 +250,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const { title, ...place } = await body(c, ChangeSchema);
     if (title !== undefined) await append(ctx.db, row.id, [{ kind: 'titled', title }]);
     await changePlace(ctx.db, o, row.id, place);
-    return c.json(summaryOf(await ownConversation(ctx.db, o, row.id)));
+    return c.json(await markedSummary(ctx, c.get('principal')!, await ownConversation(ctx.db, o, row.id)));
   });
 
   app.delete(`${SPROUT_API}/:id`, async (c) => {

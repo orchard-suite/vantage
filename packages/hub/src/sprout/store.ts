@@ -13,6 +13,7 @@ import { enqueue as enqueueJob } from '../worker/jobs.ts';
 import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type SettledWhy } from './contract.ts';
+import type { ChatMark } from './mark-shape.ts';
 import type { GoPoints } from '../go/acts.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
@@ -46,6 +47,8 @@ export interface ConversationRow {
   /** The item it was opened from, and how it works it: a step's button or Start (VAN-5085); none for a card's Ask. */
   readonly item_id: string | null;
   readonly works: Works | null;
+  /** The state its item stood in as a step's button opened it (VAN-5087); none for any other. */
+  readonly step: string | null;
   /** A bigint: Postgres reads it as a string, PGlite as a number. */
   readonly seq: string | number;
   readonly created_at: Date;
@@ -71,7 +74,8 @@ export interface ConversationRow {
 
 const iso = (d: Date | null | undefined): string | undefined => (d ? d.toISOString() : undefined);
 
-export function summaryOf(r: ConversationRow): ConversationSummary {
+/** A conversation as its list holds it, with the mark of the item it was opened on, for its person (marks.ts). */
+export function summaryOf(r: ConversationRow, mark?: ChatMark): ConversationSummary {
   const list: Record<string, string | undefined> = {
     pinnedAt: iso(r.pinned_at),
     pinKey: r.pin_key ?? undefined,
@@ -89,7 +93,7 @@ export function summaryOf(r: ConversationRow): ConversationSummary {
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}) };
 }
 
 export interface Owner {
@@ -103,7 +107,7 @@ export async function createConversation(db: Db, owner: Owner, model: string, ho
   return db.transaction(async (tx) => {
     // Its template is the one picked, else the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
     const rows = await tx.query<ConversationRow>(
-      'insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run, item_id, works) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7, $8, $9) returning *',
+      `insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run, item_id, works, step) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7, $8, $9, (select state from item_rows where id = $8 and $9::text = 'step')) returning *`,
       [id, owner.orgId, owner.userId, model, host, template ?? null, jobRun ?? null, item?.id ?? null, item?.works ?? null],
     );
     await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);

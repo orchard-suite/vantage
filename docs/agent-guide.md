@@ -4688,7 +4688,8 @@ its proof:
   The page has one way in: while the reader has a conversation on the
   item, its Sprout button says Continue in Sprout and opens it, in any
   state, and a press of the step's button through the API answers that
-  conversation and makes none. When it asked something on the item and
+  conversation and makes none, one the person settled while the step went
+  on included: it comes back to their list. When it asked something on the item and
   has not heard the answer, the press sends it the answer first, and the
   card says so: You chose "Hold them". Sprout has not picked it up yet.
 - The first step, where a type opens on work not yet taken on

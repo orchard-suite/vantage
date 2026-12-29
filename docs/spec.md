@@ -2911,13 +2911,28 @@ export interface IndexTarget {
   clean-up deletes what is untouched longer than an admin keeps (90 days
   unless set, `/api/sprout/retention`). The hub keeps a person's list to
   what they use (VAN-5087), since the work lives on items: a conversation
-  opened on an item whose step moved on, or whose item it worked to done
-  closed, is settled once it is at rest and deleted a day later, unless its
-  person wrote to it after the work ended; a person's conversation for a day,
+  opened on an item's step is settled once the item leaves that step, and
+  one Start began once its item closes, as soon as it is at rest and
+  nothing is owed either way, and is deleted a day later. A turn that
+  ended says nothing about the step: while the item stands in it the
+  conversation stays in the list, however quiet, and an item sent back
+  brings the conversation the hub settled back with it. A message brings a
+  finished one back until Sprout has answered; one its person brings back
+  by hand is theirs, and only the quiet rule takes it. A person's
+  conversation for a day,
   where Sprout is their chief of staff, is settled once that day ends where
-  they are, unless its turn is at work or waits on them; any conversation
-  untouched for three days is settled, and a new message or bringing it back
-  by hand keeps it.
+  they are, unless its turn is at work or waits on them; any other
+  conversation untouched for three days is settled, and a new message or
+  bringing it back by hand keeps it. A conversation opened on an item
+  carries a mark wherever it is named (the list, the dock's header and
+  menu, search): its job, which is the step's own name or Building, and
+  the item's key; one that only asks about the item carries the key. Beside
+  the mark it says how the step stands (needs your answer, paused and what
+  the item still needs, needs your approval, finished and when), and the
+  chat's last line says the same with the one act that goes on. The dock's
+  menu folds what was settled today under the recent ones, the Settled
+  shelf goes by day, and the item's activity holds its person's own line
+  back to the conversation while it is kept.
   Pinned, snoozed, working, and claim-holding conversations are left
   alone. Each settle the hub makes says why (quiet, its work done, or its
   day ended), so
@@ -3988,7 +4003,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that says what it holds and offers acts; nothing moves on a press.
   Pointing at a tile draws the whole line of what its work waits on and
   what it frees, item by item, and fades every other tile; a tile says how
-  many others it holds up. An
+  many others it holds up, and the bar at its foot shows the share being
+  built and the share in a plan that nobody builds yet, each item once. An
   epic may span programs (VAN-3211): each program draws a tile for its own
   part of it, and only work in no epic anywhere reads as in no epic.
   Every piece of work stands in one of five groups on every page: it

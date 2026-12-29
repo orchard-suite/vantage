@@ -8,6 +8,7 @@ import { isPageRef, type PageRef } from './page-ref.ts';
 import { isToolCard, isToolResult, isToolStep, type ToolCard, type ToolResult, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
 import { isHeld, type ActOutcome, type HeldAct } from './held-shape.ts';
+import type { ChatMark } from './mark-shape.ts';
 import { isMadeThing, isTurnThings, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
 
 export type { ActOutcome, HeldAct, VoiceLine } from './held-shape.ts';
@@ -240,6 +241,7 @@ export type EventBody =
 export type EventKind = EventBody['kind'];
 export * from './tool-card-contract.ts';
 export * from './place-contract.ts';
+export type { ChatMark, ChatStand } from './mark-shape.ts';
 
 /** Why a message waits to be let in (`queue.waiting`). */ export type QueueWait = Extract<EventBody, { kind: 'queue.waiting' }>['why'];
 
@@ -331,6 +333,8 @@ export interface ConversationSummary {
   readonly host: string;
   /** The agent it runs in, as its host names it; one with none is Sprout's own. */
   readonly template?: string;
+  /** The item it was opened on and the job it was opened for (VAN-5087); none for one its person started. */
+  readonly mark?: ChatMark;
 }
 
 /**

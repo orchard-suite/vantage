@@ -55,7 +55,6 @@ function TileBox({ t, box, holds, on, picked, open }: { readonly t: Tile; readon
   const lines = Math.floor((box.h - (sub ? 32 : 14) - (holdsSay && holdsFit ? 18 : 0)) / 16);
   const says = `${t.title}: ${t.sub}${holdsSay ? `, ${holdsSay}` : ''}`;
   const share = (n: number): string => `${(100 * n) / t.sum.open}%`;
-  const planned = Object.values(t.sum.plans).reduce((a, b) => a + b, 0);
   return (
     <div
       role="button"
@@ -100,7 +99,7 @@ function TileBox({ t, box, holds, on, picked, open }: { readonly t: Tile; readon
       {t.item ? null : (
         <span className="bar" aria-hidden="true">
           <i style={{ width: share(t.sum.building), background: 'var(--group-building)' }} />
-          <i style={{ width: share(planned), background: 'var(--accent)' }} />
+          <i style={{ width: share(t.sum.planned), background: 'var(--accent)' }} />
         </span>
       )}
     </div>

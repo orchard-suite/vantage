@@ -48,6 +48,7 @@ import { freshSessionArms, freshSessionBannerItem, isClearComposerCommand, useFr
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
 import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } from '../composer/queued-edit.ts';
 import { QueuedRunsControl, type QueuedRunsControlHandle } from '../composer/queued-runs-control.tsx';
+import { ChatEndLine } from './chat-end.tsx';
 import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 import { heroOf, NewChatHeadline, type NewChatOffer } from './new-chat-headline.tsx';
@@ -277,6 +278,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     return observeResize(stack, measure);
   }, [closed]);
 
+  // Nothing runs and nothing is on its way, so the chat's last line may say how it stands.
+  const ended = !isWorking && !held?.loading && onTimeline.length === 0 && saving.length === 0 && !conversation?.queue.length;
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const { focusComposer } = useComposerFocus(box);
   useFocusComposerOnThreadOpen(key, root, !closed, focusComposer);
@@ -536,16 +539,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               find={find.timeline}
               {...{ view, asked, chief }}
               footer={
-                <QueuedRunsControl
-                  ref={queueControl}
-                  queue={conversation?.queue ?? NO_QUEUE}
-                  saving={saving}
-                  editingId={queued.editingId}
-                  onSendNow={acts.sendQueuedNow}
-                  onRemove={acts.removeQueued}
-                  onEdit={queued.begin}
-                  onCancelEdit={queued.cancel}
-                />
+                <>
+                  <ChatEndLine conversationId={shown} quiet={ended} root={root} focusBox={focusComposer} onSay={(words) => void send(words, false)} />
+                  <QueuedRunsControl ref={queueControl} queue={conversation?.queue ?? NO_QUEUE} saving={saving} editingId={queued.editingId} onSendNow={acts.sendQueuedNow} onRemove={acts.removeQueued} onEdit={queued.begin} onCancelEdit={queued.cancel} />
+                </>
               }
             />
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />

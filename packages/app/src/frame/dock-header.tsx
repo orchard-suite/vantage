@@ -1,21 +1,23 @@
 /**
  * The dock's header. Its title opens the menu of conversations: the
  * person's chief of staff on a card of its own, with what is new, then the
- * chats they used last, each with how it stands and when it moved. In any
+ * chats they used last, each with the job and the item it was opened for,
+ * how it stands, and when it moved, and then the ones put away today. In any
  * other chat a briefcase stays in the header, so the chief of staff is one
  * press away with the menu shut: a count on it is what waits on the person,
  * a dot is news they have not seen. The pen starts a new conversation.
  */
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { calendarDay, dayOf, minuteText } from '../../../hub/src/day.ts';
-import { CHIEF, rowTitle } from '../chat/list/list-row.tsx';
+import { CHIEF, pausedWords, rowTitle, settledWords } from '../chat/list/mark.ts';
+import { Mark, MARK_LINE } from '../chat/list/row-parts.tsx';
 import { longDay } from '../chat/list/sections.ts';
 import { resolveStatusPill } from '../chat/list/status.ts';
 import { useConversationList } from '../chat/list/use-list.ts';
 import { cn } from '../chat/ui/cn.ts';
-import { ChevronRightIcon } from '../chat/ui/icons.tsx';
+import { ChevronDownIcon, ChevronRightIcon } from '../chat/ui/icons.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../chat/ui/menu.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { ChiefHead, NewsLines, OpenPill, reasonIn } from './chief-news.tsx';
@@ -37,6 +39,12 @@ function recent(list: readonly ConversationSummary[], today: string | undefined)
     .slice()
     .sort((a, b) => Number(b.pinnedAt !== undefined) - Number(a.pinnedAt !== undefined) || b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, RECENT);
+}
+
+/** The conversations put away today, the last one first: a step that just ended is found here. */
+function settledToday(list: readonly ConversationSummary[]): readonly ConversationSummary[] {
+  const today = dayOf();
+  return list.filter((c) => c.side !== true && c.settledAt !== undefined && dayOf(c.settledAt) >= today).sort((a, b) => b.settledAt!.localeCompare(a.settledAt!));
 }
 
 const DAY_MS = 86_400_000;
@@ -76,21 +84,47 @@ function ChiefCard({ chief, news, here, onOpen, onAsk }: { readonly chief: Conve
   );
 }
 
-/** One chat: its title whole, how it stands, and when it moved. */
+/** One chat: its title whole, the job and item it was opened for, how it stands, and when it moved; one put away says when instead. */
 function ChatRow({ conversation: c, here, onOpen }: { readonly conversation: ConversationSummary; readonly here: boolean; readonly onOpen: () => void }) {
   const pill = resolveStatusPill(c);
   const said = pill && pill.kind !== 'completed';
+  const settled = c.settledAt !== undefined;
+  const words = settled ? settledWords(c, new Date().toISOString()) : pausedWords(c.mark);
   return (
     <MenuItem onClick={onOpen} className={cn('items-start py-1.5 leading-4.5', here && 'bg-press data-highlighted:bg-press')} {...(here ? { 'aria-current': 'true' as const } : {})}>
-      <span className="grid h-4.5 w-2.5 shrink-0 place-items-center">{pill ? <span aria-hidden className={cn('size-1.75 rounded-pill', pill.kind === 'waiting' ? 'bg-(--warn-fill)' : pill.dotClass)} /> : null}</span>
-      <span className={cn('min-w-0 flex-1 wrap-anywhere', pill ? 'font-medium' : 'text-ink2')}>
+      <span className="grid h-4.5 w-2.5 shrink-0 place-items-center">{pill ? <span aria-hidden className={cn('size-1.75 rounded-pill', pill.kind === 'waiting' || pill.kind === 'approval' ? 'bg-(--warn-fill)' : pill.dotClass)} /> : null}</span>
+      <span className={cn('min-w-0 flex-1 wrap-anywhere', settled ? 'text-muted' : pill ? 'font-medium' : 'text-ink2')}>
         {c.day ? c.title : rowTitle(c, false)}
-        {said ? <span className={cn('block font-normal text-s leading-4', pill.colorClass)}>{pill.label}</span> : pill ? <span className="sr-only">{pill.label}</span> : null}
+        {c.mark || said || words ? (
+          <span className={MARK_LINE}>
+            {c.mark ? <Mark mark={c.mark} /> : null}
+            {said ? <span className={pill.colorClass}>{pill.label}</span> : words ? <span>{words}</span> : null}
+          </span>
+        ) : null}
+        {pill && !said ? <span className="sr-only">{pill.label}</span> : null}
       </span>
-      <time dateTime={c.updatedAt} className="shrink-0 text-muted text-s">
-        {movedAt(c.updatedAt)}
-      </time>
+      {settled ? null : (
+        <time dateTime={c.updatedAt} className="shrink-0 text-muted text-s">
+          {movedAt(c.updatedAt)}
+        </time>
+      )}
     </MenuItem>
+  );
+}
+
+/** Today's settled chats, folded under one line with their count. The menu stays open as it folds. */
+function SettledToday({ settled, shown, onOpen }: { readonly settled: readonly ConversationSummary[]; readonly shown: string | null; readonly onOpen: (id: string) => void }) {
+  const [open, setOpen] = useState(true);
+  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <>
+      <MenuSeparator className="mx-0" />
+      <MenuItem closeOnClick={false} aria-expanded={open} className="gap-1.25 text-muted text-s" onClick={() => setOpen((o) => !o)}>
+        <Chevron className="size-3" />
+        Settled today · {settled.length}
+      </MenuItem>
+      {open ? settled.slice(0, RECENT).map((c) => <ChatRow key={c.id} conversation={c} here={c.id === shown} onOpen={() => onOpen(c.id)} />) : null}
+    </>
   );
 }
 
@@ -126,13 +160,15 @@ export interface DockHeaderProps {
 export function DockHeader({ shown, forToday, chief, title, face, from, inPane, onClose, onFull }: DockHeaderProps) {
   const { conversations } = useConversationList();
   const listed = useMemo(() => recent(conversations, chief?.id), [conversations, chief?.id]);
+  const settled = useMemo(() => settledToday(conversations), [conversations]);
   const news = useChiefNews(chief);
   const head = useRef<HTMLElement>(null);
   /** The menu closes on words for the message box, so the keys go there. */
   const toBox = useRef(false);
   const atChief = forToday || (shown !== null && shown === chief?.id);
   const full = title || 'New conversation';
-  const said = atChief ? CHIEF : conversations.find((c) => c.id === shown)?.day ? full : rowTitle({ title: full }, false);
+  const at = conversations.find((c) => c.id === shown);
+  const said = atChief ? CHIEF : at?.day ? full : rowTitle({ title: full }, false);
   return (
     <header ref={head} className="sdock-head">
       <span className="sdock-face" title={FACE_SAYS[face]}>
@@ -140,8 +176,16 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
       </span>
       <Menu>
         <MenuTrigger className="sdock-title" aria-label={`${said}: open another conversation`} title={atChief ? (title ?? CHIEF) : full}>
-          <b dir="auto">{said}</b>
-          <Icon name="chevron" size={12} />
+          <span className="sdock-name">
+            <b dir="auto">{said}</b>
+            <Icon name="chevron" size={12} />
+          </span>
+          {at?.mark && !atChief ? (
+            <span className="sdock-mark">
+              <Mark mark={at.mark} />
+              {at.settledAt ? <span>Settled</span> : at.state === 'working' ? <span className="text-accent-ink">Working</span> : null}
+            </span>
+          ) : null}
         </MenuTrigger>
         <MenuPopup
           align="start"
@@ -172,6 +216,7 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
               ))}
             </MenuGroup>
           ) : null}
+          {settled.length ? <SettledToday settled={settled} shown={atChief ? null : shown} onOpen={(id) => from.show(id)} /> : null}
           {inPane ? null : (
             <>
               <MenuSeparator className="mx-0" />
