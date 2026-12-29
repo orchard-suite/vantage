@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.69.0](https://github.com/orchard-suite/vantage/compare/v11.68.0...v11.69.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show what ai cost on analytics ([c9d8fd7](https://github.com/orchard-suite/vantage/commit/c9d8fd77a8f2035c0588a99f8fec9882a7fdd192))
+
 ## [11.68.0](https://github.com/orchard-suite/vantage/compare/v11.67.0...v11.68.0) (2026-12-29)
 
 ### Features
