@@ -70,6 +70,40 @@ You can also hand out one subject. For example, the Platform team can write the 
 
 Every link to it still works, and the old address opens it too. **Undo** puts it back.
 
+## Put your own pages in this guide {#guide}
+
+Your organization has agents and tools of its own, and its own way to work. You can write pages about them. They stand in this guide, in a part with your name and your logo.
+
+![The part of the guide with an organization's own pages](pictures/org-guide.webp)
+
+Each person sees only what is theirs. A page about an agent shows only to the people who have the agent. Other people do not see its name, not even in a search.
+
+1. Ask Sprout: "Start a guide for our organization, with a page for each agent and tool that people have." It writes the pages in a space.
+2. Read them, and change what you want.
+3. Press **Admin**, then **Organization**, then **Guide**.
+4. Press **Choose the guide**, and pick yours.
+
+When you choose it, everyone who can sign in can read its pages, even if they cannot open the space. For that reason it cannot be in a [restricted](view:who-can-open) space.
+
+The same page then shows what is missing.
+
+![The admin's page: four numbers, and the pages that need a look](pictures/org-guide-admin.webp)
+
+| What you can press | What it does |
+|---|---|
+| **Read the draft** | Opens the words an agent wrote for the page. Change what you want, and save |
+| **Still right** | Keeps the page as it is. Press it when the agent changed, and the page is still true |
+| **Write it** | An agent writes the page. You read it before anyone else does |
+| **Put it away** | Takes out a page about an agent that nobody has any more |
+
+You can also add a note to a page of this guide. For example, a note on [Items](view:items) can say which letters your numbers start with. Ask Sprout: "Add a note to the guide's page on items."
+
+## Show your logo in the guide {#logo}
+
+The logo comes from a [style](view:decks#give-every-deck-one-look). The pages use its square logo. If there is none, they use the wide one.
+
+Ask Sprout: "Make a style with our logo, and use it for our guide." Give it the picture, as an SVG or a PNG. If your logo is hard to see on a dark page, give it a second one for that.
+
 ## See what an area costs
 
 The number under **Spend** is what agents cost in that area this month. Press the area to see it by job and by space. The limits are on another page: [Sprout for everyone](view:sprout-admin#limits).

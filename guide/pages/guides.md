@@ -34,6 +34,12 @@ Write a guide for this program in its space. List the features people use, put t
 
 The guide is one document in the program's space. It has parts, and each part has pages in an order. A new person can read them from the first to the last.
 
+## Let readers do a task on the page {#practices}
+
+People remember what they did. A page can open with a copy of the screen that the reader presses for themselves, as the pages of this guide do. Nothing they press changes real work.
+
+The writer lists the task: the page to open, each thing to press, and what to say to the reader. Vantage makes the copy from the running app. The home of the guide can open with up to three of them.
+
 ## How to build a good page
 
 This guide follows these rules, and yours can too.
@@ -62,7 +68,7 @@ A page says **Up to date** or **May be out of date** at the top, for every reade
 
 The writer lists each picture: the page to open, what to press, and which part to keep. Vantage then takes them from the running app, with made-up people and work. When the app changes, they are taken again. No one has to crop anything.
 
-Short films work the same way, from a list of steps.
+Short films and the copies a reader presses work the same way, from a list of steps.
 
 ## Check your diagrams every night
 
