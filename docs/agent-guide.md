@@ -831,8 +831,8 @@ How to write one:
 - **The details** are everything else: every option, state, limit, and
   shortcut, what a message means and what to do about it, and who can do
   it. A set of options reads best as a table.
-- **A heading names the task or the part**: "Move an order to another
-  store", never "Flexible moves". Each heading is a place a question mark
+- **A heading names the task or the part**: "Move a purchase to
+  another store", never "Flexible moves". Each heading is a place a question mark
   in the app can open, so a part of a screen that has one needs a
   heading of its own.
 - **Steps are numbered**, and each is one thing to do. Name a button in
@@ -843,6 +843,10 @@ How to write one:
   part of a screen the page explains has one. Indent it by three spaces
   to keep it inside its step. A film, a deck, and a diagram stand
   between sections, never in a step.
+- **A picture with numbers on it** has its key right under it: a numbered
+  list with one line for each number, drawn in the same color. So steps
+  never come right after a picture. Put the steps first, or put the
+  picture inside the step it shows.
 - Write to a person with the screen in front of them: everyday words and
   short sentences. Check each fact on the screen.
 
