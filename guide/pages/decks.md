@@ -115,7 +115,7 @@ People can pick a style only after its first edition is published. The owner of 
     - 'It changes too'
     - 'It is locked until they are done'
   why: 'A change made in PowerPoint does not come back.'
-  part: 'Give someone a PowerPoint file'
+  part: 'Give someone the deck as a file'
 - ask: 'You save a draft of a style. How many decks change?'
   right: 'None, until you publish an edition'
   wrong:
