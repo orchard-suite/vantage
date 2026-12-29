@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.46.0](https://github.com/orchard-suite/vantage/compare/v11.45.0...v11.46.0) (2026-12-29)
+
+### Features
+
+* **vantage:** snooze a question in a sprout chat ([fa2a58b](https://github.com/orchard-suite/vantage/commit/fa2a58bb8733050b240fa7ab3ff912bc324906c6))
+
 ## [11.45.0](https://github.com/orchard-suite/vantage/compare/v11.44.3...v11.45.0) (2026-12-29)
 
 ### Features
