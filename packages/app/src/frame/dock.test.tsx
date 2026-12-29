@@ -100,6 +100,24 @@ describe("Sprout's dock", () => {
     expect(await asks('harbor')).toBe('open1');
     expect(composerDrafts.read('open1').prompt).toBe('About harbor ');
   });
+  test('a chat is settled from the menu under the title, which stays open for the next one', async () => {
+    const { store } = kept();
+    const chat = { model: 'harbor-large', host: 'sandbox', state: 'done', seq: 0, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z' };
+    const sent = wire((url) => (url.includes('/models') ? hubAnswers(url) : { configured: true, conversations: [{ ...chat, id: 'a1', title: 'Cache the prices' }, { ...chat, id: 'b1', title: 'Paint the pier' }] }));
+    const c = drawIn(<SproutDock configured page={undefined} from={store} />).container;
+    act(() => store.open('a1'));
+    await settle();
+    fireEvent.click(c.querySelector('.sdock-title')!);
+    await settle();
+    const rows = (): readonly Element[] => [...document.querySelectorAll('[role=menu] li[data-conversation]')];
+    for (const row of rows()) {
+      fireEvent.click(row.querySelector('button[aria-label=Settle]')!);
+      await settle();
+    }
+    const settled = sent.filter((s) => s.method === 'PATCH' && (s.body as { settled?: boolean }).settled === true);
+    expect(settled.map((s) => s.url.split('/').at(-1)).sort()).toEqual(['a1', 'b1']);
+    expect(document.querySelector('[role=menu]')).not.toBeNull();
+  });
   test('a double-click on its button always ends full screen, or hidden from full screen, on the same conversation', () => {
     const { store } = kept();
     wire(hubAnswers);

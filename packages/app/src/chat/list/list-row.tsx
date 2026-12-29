@@ -11,16 +11,14 @@
 import { memo, useState, type DragEvent, type MouseEvent } from 'react';
 import type { ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { cn } from '../ui/cn.ts';
-import { CheckIcon, ClockIcon, SquarePenIcon, UndoIcon } from '../ui/icons.tsx';
-import { Menu, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
-import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
+import { SquarePenIcon } from '../ui/icons.tsx';
 import { reasonIn } from '../../frame/chief-news.tsx';
 import { useChiefNews } from '../../frame/use-chief-news.ts';
 import { CHIEF, rowTitle } from './mark.ts';
+import { RowActions } from './row-actions.tsx';
 import { ConversationHoverCard, HighlightedText, HoverCardTrigger, SearchMatchExcerpt } from './row-parts.tsx';
 import type { ListSection } from './sections.ts';
 import { findSearchTokenRanges } from './search.ts';
-import { resolveSnoozePresets, SnoozeMenuItems } from './snooze-menu.tsx';
 import { ChiefMark, RowEnd, RowLine, titleInk, TurnMark } from './turn-mark.tsx';
 import { chatTurn } from './turns.ts';
 
@@ -53,48 +51,6 @@ export interface RowProps {
   readonly onAct: (id: string, act: RowAct) => void;
   readonly onMenu: (id: string, x: number, y: number) => void;
   readonly onDragStart: (id: string, event: DragEvent) => void;
-}
-
-const ACTION = 'inline-flex size-6 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent text-ink2 hover:bg-press hover:text-ink';
-
-/** A button's name shows past the end of its row, so it never covers the row above, whose buttons come next. Each offset is how far that button stands from there. */
-const TIP = { last: { side: 'right', sideOffset: 8 }, first: { side: 'right', sideOffset: 33 } } as const;
-
-function RowAction({ label, onClick, children }: { readonly label: string; readonly onClick: () => void; readonly children: React.ReactNode }) {
-  return (
-    <SharedTooltipTrigger
-      render={
-        <button
-          type="button"
-          aria-label={label}
-          className={ACTION}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onClick();
-          }}
-        />
-      }
-      label={label}
-      {...TIP.last}
-    >
-      {children}
-    </SharedTooltipTrigger>
-  );
-}
-
-function SnoozeButton({ id, onAct }: { readonly id: string; readonly onAct: RowProps['onAct'] }) {
-  const [presets, setPresets] = useState(() => resolveSnoozePresets(new Date()));
-  return (
-    <Menu onOpenChange={(open) => open && setPresets(resolveSnoozePresets(new Date()))}>
-      <SharedTooltipTrigger render={<MenuTrigger aria-label="Snooze conversation" className={ACTION} onClick={(e) => e.stopPropagation()} />} label="Snooze" {...TIP.first}>
-        <ClockIcon className="size-3.5" />
-      </SharedTooltipTrigger>
-      <MenuPopup align="start">
-        <SnoozeMenuItems presets={presets} onPick={(until) => onAct(id, { kind: 'snooze', until })} onCustom={() => onAct(id, { kind: 'custom-snooze' })} />
-      </MenuPopup>
-    </Menu>
-  );
 }
 
 function RenameField({ title, onDone }: { readonly title: string; readonly onDone: (title: string | null) => void }) {
@@ -197,23 +153,8 @@ export const ListRow = memo(function ListRow(props: RowProps) {
         </div>
       ) : null}
       {props.renaming ? null : (
-        <span className="pointer-events-none absolute top-0.75 right-1 flex items-center gap-px rounded-m bg-linear-to-r from-transparent to-(--row) to-[16px] pl-4.5 opacity-0 [li:focus-within>&]:pointer-events-auto [li:focus-within>&]:opacity-100 [li:hover>&]:pointer-events-auto [li:hover>&]:opacity-100">
-          {section === 'settled' ? (
-            <RowAction label="Un-settle" onClick={() => onAct(c.id, { kind: 'unsettle' })}>
-              <UndoIcon className="size-3.5" />
-            </RowAction>
-          ) : section === 'snoozed' ? (
-            <RowAction label="Wake" onClick={() => onAct(c.id, { kind: 'wake' })}>
-              <ClockIcon className="size-3.5" />
-            </RowAction>
-          ) : (
-            <>
-              <SnoozeButton id={c.id} onAct={onAct} />
-              <RowAction label="Settle" onClick={() => onAct(c.id, { kind: 'settle' })}>
-                <CheckIcon className="size-3.5" />
-              </RowAction>
-            </>
-          )}
+        <span className="pointer-events-none absolute top-0.75 right-1 flex items-center gap-px rounded-m bg-linear-to-r from-transparent to-(--row) to-[16px] pl-4.5 opacity-0 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 [li:focus-within>&]:pointer-events-auto [li:focus-within>&]:opacity-100 [li:hover>&]:pointer-events-auto [li:hover>&]:opacity-100">
+          <RowActions id={c.id} section={section} onAct={onAct} />
         </span>
       )}
     </li>
