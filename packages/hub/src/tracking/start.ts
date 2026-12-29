@@ -52,6 +52,7 @@ import { answerRetry, retryAsked } from './retry.ts';
 import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { startOf } from './start-asks.ts';
+import { startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { startingOf } from './starting.ts';
@@ -92,6 +93,8 @@ export interface StartWarning {
 /** What a person should know before they start an item, and each way to start it. */
 export interface StartAhead {
   readonly warnings: readonly StartWarning[];
+  /** An epic's: the work outside it that it needs and nobody started, with one press for all of it. It holds nothing: its own parts start as what they wait on ships. */
+  readonly first?: StartFirst;
   /** A hard limit is full: the start queues first in line and starts the moment it lets go. Never a warning. */
   readonly queue?: { readonly limit: 'builders' | 'spend'; readonly why: string };
   /** Starts it once the builders on other parts of its parent finish; none when nobody is on one, or when it waits on work nobody does. */
@@ -184,7 +187,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
     startOf(ctx, p, f),
   ]);
   const yes = reach === 'starts' ? undefined : (await whoStarts(db, [s.workspaceId])).get(s.workspaceId);
-  const builders = await buildersStanding(db, p.orgId, facts?.scope ?? null, atWork);
+  const [builders, first] = await Promise.all([buildersStanding(db, p.orgId, facts?.scope ?? null, atWork), facts?.epic ? startFirst(ctx, p, s) : undefined]);
   const spend = spendOf(spent);
   const working = new Set(work.map((w) => w.key));
 
@@ -248,7 +251,7 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
     plan,
     working,
     limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) },
-    ahead: { warnings, ...(queue ? { queue } : {}), ...(after ? { after } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
+    ahead: { warnings, ...(first ? { first } : {}), ...(queue ? { queue } : {}), ...(after ? { after } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
     reach,
     yes,
   };

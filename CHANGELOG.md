@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.42.0](https://github.com/orchard-suite/vantage/compare/v11.41.0...v11.42.0) (2026-12-29)
+
+### Features
+
+* **vantage:** name the epic to start whole ([1699c4a](https://github.com/orchard-suite/vantage/commit/1699c4a6aaa5e2573d20e638fc05189d3553f1c2))
+* **vantage:** show the epic to start and its order ([b348273](https://github.com/orchard-suite/vantage/commit/b34827384d7c8c503fe20422cffc9f1962c448e6))
+
 ## [11.41.0](https://github.com/orchard-suite/vantage/compare/v11.40.6...v11.41.0) (2026-12-29)
 
 ### Features

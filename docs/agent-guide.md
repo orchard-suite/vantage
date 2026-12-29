@@ -10232,11 +10232,20 @@ Orchestrate's own order, and the check that carries started work
   started.
 - Asked for a program, the answer is the free items of each running
   epic (one with an item started or held), in the epics'
-  order. With none running, it is the first epic that has a free item.
+  order. With none running, it is the first epic that may start whole.
+- An epic may start whole when a part of it is free and all it needs is
+  inside it, shipped, or already moving (VAN-3164). One part of a later
+  epic that happens to be free does not make that epic next.
 - The program read also names the next item to hand out: the first
-  epic, in this lineup, that runs nothing yet and has a free item (its
-  epic, or the item where it is under no epic). That is what a chief of
-  staff hands out on their person's word.
+  epic, in this lineup, that runs nothing yet and may start whole (its
+  epic, or the item where it is under no epic), with the part it begins
+  with and how much waits on it. Where no epic holds a place, the one
+  with the most work behind it comes first. That is what a chief of
+  staff hands out on their person's word: the epic, never its first part
+  alone.
+- An epic that needs unstarted work elsewhere says which. Its start
+  answer carries `first`: the parts, by epic, and `goals`, every item to
+  start in order.
 - The program read names, after the epics, each open item in the
   program that no epic reaches: under no open roadmap item and in no
   kind that lines up as epics, such as a person's task left under an epic
@@ -11157,7 +11166,11 @@ At work now over them. A plan opens beside the list:
 
 New plan starts from a sentence Sprout turns into a plan, from a view,
 from an epic, from work picked by hand, or empty. Nothing in it starts
-any work.
+any work. From an epic, it lists one program's epics by what can start now
+and what needs another epic first; one that needs others is planned with
+all it needs, in order, or alone. While builders are free, At work now
+names the first plan that is ready and the epic in no plan to start, and
+Today says the same when nothing is building.
 
 **Work** is every open thing in one table. Its views are at the left:
 Everything open, Needs you, Just came free, "Started, nobody on it", In
@@ -11169,7 +11182,11 @@ stores, so an agent's `query=` link opens the same rows with the same
 filters. A column heading sorts, and the lineup is one of the sorts,
 where a row is dragged to its place. Boxes pick rows, and one bar at the
 foot acts on what is picked: a new plan from it, a plan that is open, or
-a type, priority, size, or state.
+a type, priority, size, or state. Over the list, Start here names the
+epic to start (guide#the-one-order), why it comes first, and starts all of
+it in one press; where several may start whole it names up to three. It
+folds to a line, and takes nothing from the list. Grouped by epic, the
+epics stand in the order they start in.
 
 **Map** is the same work as a picture to look around in. A program is a
 box and an epic a tile, sized by its open work; work in no epic is a tile
@@ -11185,8 +11202,12 @@ whole map, a tile for each item. A tick picks a tile, and the bar at the
 foot is the same one Work has. Pointing at a tile draws a line from
 everything its work waits on, back to the first of it, and to everything
 it frees, down to the last, and fades the rest; a picked tile and one
-with its card open keep their lines. A tile says how many others it
-holds up.
+with its card open keep their lines. A tile says how much work in other
+epics waits behind it, down to the last. With one program in view the
+epics stand in bands: Start now, Next, Then, and Last, each opening as the
+one before it ships. Put this first, on an epic's card, links the
+unstarted parts of the program's other epics to wait on it, never what the
+epic itself needs, and one press undoes it.
 
 Over 2,000 open things the page opens on what waits on the reader and the
 first 400 rows of the list, with the rest counted, so the map is whole

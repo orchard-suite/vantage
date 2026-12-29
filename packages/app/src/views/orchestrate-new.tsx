@@ -4,7 +4,7 @@
  * by hand, or nothing. Nothing here starts any work.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { VIEWS } from '../../../hub/src/web/orchestrate-filter.ts';
 import type { OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { fetchPage } from '../lib/api.ts';
@@ -13,6 +13,8 @@ import { count, inView, namesOf } from './orchestrate-model.ts';
 import { isWhole } from './worklist/fields.ts';
 import { Drop, hrefOf, Line, useOz, usePlans } from './orchestrate-kit.tsx';
 import { pickedOf } from './orchestrate-picks.ts';
+import { NewFromEpic } from './orchestrate-new-epic.tsx';
+import type { EpicAt } from './orchestrate-starts.ts';
 import { picks } from './orchestrate-visit.ts';
 import { wholePage } from './orchestrate-whole.ts';
 
@@ -30,16 +32,10 @@ export function NewPlan({ close }: { readonly close: () => void }) {
   const { p, run, go, today } = useOz();
   const plans = usePlans();
   const [text, setText] = useState('');
+  const [epic, setEpic] = useState(false);
   const all = hrefOf(p, { tab: 'work', program: undefined, at: undefined, view: undefined, query: undefined, sort: undefined, group: undefined, cols: undefined });
   const read = useQuery({ queryKey: ['new-plan', all], queryFn: ({ signal }) => pageOf(all, signal), staleTime: 30_000, enabled: !p.work || p.work.rest !== undefined });
   const w = p.work && !p.work.rest ? p : read.data;
-  const epics = useMemo(() => {
-    if (!w?.work) return [];
-    const n = namesOf(w);
-    const open = new Map<string, number>();
-    for (const r of w.work.rows) if (r.epic && !r.closed && !r.off && !r.request && !r.epicItself && r.state !== 'aside') open.set(r.epic, (open.get(r.epic) ?? 0) + 1);
-    return [...open].map(([key, num]) => ({ key, title: n.epic.get(key) ?? key, num })).sort((a, b) => a.title.localeCompare(b.title));
-  }, [w]);
   const saved = (w ?? p).saved;
   const views = [...saved.map((s) => ({ id: s.slug, name: s.name, n: s.count })), ...VIEWS.filter((v) => !v.space && !isWhole(v.id)).map((v) => ({ id: v.id, name: v.name, n: undefined }))];
 
@@ -56,11 +52,12 @@ export function NewPlan({ close }: { readonly close: () => void }) {
     });
     if (keys.length) await plans.make(name, `view:${id}`, keys);
   };
-  const fromEpic = (key: string, title: string): void => {
-    if (!w) return;
+  const fromEpic = (e: EpicAt, keys: readonly string[]): void => {
     close();
-    void plans.make(title, `epic:${key}`, pickedOf(w, namesOf(w), new Set([key])).go);
+    if (keys.length) return void plans.make(e.at.title, `epic:${e.epic}`, keys);
+    void run('Reading the epic', async () => `Nothing in ${e.at.title} is free to plan: another plan holds its work.`);
   };
+  if (epic) return <NewFromEpic w={w} back={() => setEpic(false)} plan={fromEpic} />;
   return (
     <section className="np" role="dialog" aria-label="New plan">
       <b>New plan</b>
@@ -84,9 +81,9 @@ export function NewPlan({ close }: { readonly close: () => void }) {
             </div>
           )}
         </Drop>
-        <Drop label="An epic" className="btn s">
-          {() => <Epics list={epics} reading={!w} pick={fromEpic} />}
-        </Drop>
+        <button type="button" className="btn s" onClick={() => setEpic(true)}>
+          An epic
+        </button>
         <button
           type="button"
           className="btn s"
@@ -110,23 +107,5 @@ export function NewPlan({ close }: { readonly close: () => void }) {
         </button>
       </div>
     </section>
-  );
-}
-
-function Epics({ list, reading, pick }: { readonly list: readonly { readonly key: string; readonly title: string; readonly num: number }[]; readonly reading: boolean; readonly pick: (key: string, title: string) => void }) {
-  const [find, setFind] = useState('');
-  const words = find.trim().toLowerCase();
-  const shown = list.filter((e) => !words || e.title.toLowerCase().includes(words) || e.key.toLowerCase().includes(words));
-  if (reading) return <p className="none">Reading the epics…</p>;
-  return (
-    <>
-      <input className="oz-find" type="text" value={find} placeholder="Find an epic" aria-label="Find an epic" onChange={(e) => setFind(e.target.value)} />
-      <div className="oz-list">
-        {shown.map((e) => (
-          <Line key={e.key} text={e.title} n={e.num} onPick={() => pick(e.key, e.title)} />
-        ))}
-        {shown.length ? null : <p className="none">No open epic has that name.</p>}
-      </div>
-    </>
   );
 }

@@ -135,6 +135,24 @@ export interface Stopped {
   readonly more?: number;
 }
 
+/** An epic no plan holds that may start whole, for builders with nothing to do. */
+export interface FreeEpic {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  /** The program or space it is in, by name. */
+  readonly place: string;
+  readonly parts: number;
+  readonly behind: number;
+}
+
+/** Nobody builds anything while work is ready: how many builders are free, where a limit says, and what is first for them. */
+export interface Idle {
+  readonly free?: number;
+  readonly plan?: { readonly title: string; readonly href: string; readonly open: number };
+  readonly epic?: FreeEpic;
+}
+
 /** At work now: only builders at work are in `at`, so its rows and the free places add up to the limit. */
 export interface AtWorkNow {
   readonly at: readonly AtWorkGroup[];
@@ -142,6 +160,8 @@ export interface AtWorkNow {
   readonly you: Stopped;
   /** The rest: walk-ins as rows, and a running plan's as a count, since its own page holds them. */
   readonly waiting: Stopped & { readonly plans: readonly { readonly key: string; readonly title: string; readonly n: number }[] };
+  /** The epic in no plan to start next, while builders are free. */
+  readonly epic?: FreeEpic;
 }
 
 /** A view its person saved. */

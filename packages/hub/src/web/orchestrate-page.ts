@@ -31,6 +31,7 @@ import { countOf } from './orchestrate-found.ts';
 import { atWorkNow, planLines } from './orchestrate-plans.ts';
 import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
 import { planViews, viewBatch } from './orchestrate-views.ts';
+import { freeEpic } from './free-builders.ts';
 import { readsYours, workOf, type WorkAsk } from './orchestrate-work.ts';
 import { shapeOf } from './worklist-model.ts';
 import { ORCHESTRATE_PLACE, viewsKept } from '../prefs/display.ts';
@@ -141,7 +142,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
   const standing = buildersStanding(ctx.dbRead, p.orgId, null);
   const at = ask.at ?? (tab === 'plans' ? NOW : undefined);
   const prefs = readPrefs(ctx.dbRead, p.userId);
-  const [plans, views, house, tree, saved, plan, batch, now, work, facts, goals] = await Promise.all([
+  const [plans, views, house, tree, saved, plan, batch, now, work, facts, goals, epic] = await Promise.all([
     planLines(ctx, p, places, person && mode === 'mine', today, listed),
     tab === 'plans' ? listed.then((l) => planViews(ctx, p, places, l)) : [],
     standing,
@@ -157,6 +158,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     }),
     placeFacts(ctx, p, places),
     tab === 'plans' ? [] : goalsOf(ctx, p, places),
+    at === NOW ? standing.then((s) => (s.of === undefined || s.at < s.of ? freeEpic(ctx, p, places) : undefined)) : undefined,
   ]);
   const mine = saved.find((q) => q.slug === ask.view);
   const lanes: PageLane[] = places.map((x) => {
@@ -186,7 +188,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     views,
     ...(plan ? { plan } : {}),
     ...(batch ? { batch } : {}),
-    ...(now && at === NOW ? { now } : {}),
+    ...(now && at === NOW ? { now: { ...now, ...(epic ? { epic } : {}) } } : {}),
     ...(work ? { work } : {}),
     saved,
     kept: { place: ORCHESTRATE_PLACE, mine: viewsKept((await prefs)['display.list'], ORCHESTRATE_PLACE), shared: {} },

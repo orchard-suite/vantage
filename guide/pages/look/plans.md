@@ -16,6 +16,14 @@
 | **Put it away** | Hides the plan and keeps its work. |
 | **Review** | When a sprint ends, shows what shipped, in pictures you can comment on. |
 
+## Plan an epic {#from-an-epic}
+
+1. Press **New plan**, then **An epic**.
+2. Epics that can start stand first. Press **Plan it** on one.
+3. Pick one that needs others, and it says how much of each. **Plan all, in order** brings that work too. **Only its** own work waits until someone starts the rest.
+
+An epic's own page asks the same thing when you press **Start**.
+
 ## What Refresh does {#refreshing-a-plan}
 
 1. Press **Refresh** at the head of the plan. The plan and its work are locked while an agent reads.

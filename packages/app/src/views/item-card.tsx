@@ -75,7 +75,7 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
   const w = useWrite();
   const first = m.start?.default;
   const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
-  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask };
+  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask ?? go.ask };
 }
 
 /** The work type's road to done: what it passed, where it stands, what is ahead. */

@@ -46,16 +46,6 @@ export function mapWaits(work: OrchestratePage['work'], tiles: readonly Tile[]):
   return { waits, tileOf, keysOf };
 }
 
-/** How many tiles have work that waits on each tile's own, by the tile's key. */
-export function holdsUp(m: MapWaits): ReadonlyMap<string, number> {
-  const by = new Map<string, Set<string>>();
-  for (const w of m.waits) {
-    const [a, b] = [m.tileOf.get(w[0])!, m.tileOf.get(w[1])!];
-    if (a !== b) (by.get(a) ?? by.set(a, new Set()).get(a)!).add(b);
-  }
-  return new Map([...by].map(([k, s]) => [k, s.size]));
-}
-
 export interface Line {
   readonly from: string;
   readonly to: string;

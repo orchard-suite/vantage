@@ -120,7 +120,7 @@ export async function unheard(db: Db, s: Pick<Starter, 'orgId' | 'by' | 'from' |
 /** What a program holds once the work closes: its next item, and each open item no initiative reaches; or that it holds nothing. */
 export function aheadLines(a: Pick<ProgramFacts, 'goal' | 'stray'>): string[] {
   const out: string[] = [];
-  if (a.goal) out.push(`${a.goal.key} (${a.goal.title}) is the roadmap's next item.`);
+  if (a.goal) out.push(`${a.goal.key} (${a.goal.title}) is the roadmap's next ${a.goal.start ? `epic, and it begins with ${a.goal.first.key} (${a.goal.first.title})` : 'item'}.`);
   if (a.stray.total) {
     const more = a.stray.total - a.stray.rows.length;
     out.push(`${a.stray.total === 1 ? 'One open item sits' : `${a.stray.total} open items sit`} off the roadmap, where no epic reaches: ${a.stray.rows.map((r) => `${r.key} (${r.title})`).join(', ')}${more > 0 ? `, and ${more} more` : ''}. Sort each under an epic, close it, or name it as your person's to do.`);

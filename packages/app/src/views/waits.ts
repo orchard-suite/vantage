@@ -21,3 +21,13 @@ export function waitsThrough(waits: readonly Wait[], keys: readonly string[]): {
   };
   return { on: walk(1), by: walk(0) };
 }
+
+/** How many open items cannot start until one ships, however far down the line: a wait on an epic is one on everything in it. */
+export function behindOf(work: { readonly rows: readonly { readonly key: string; readonly epic?: string; readonly waits?: readonly string[] }[] } | undefined): (key: string) => number {
+  const rows = work?.rows ?? [];
+  const items = new Set(rows.map((r) => r.key));
+  const waits: Wait[] = rows.flatMap((r) => (r.waits ?? []).map((w): Wait => [w, r.key]));
+  const waitedOn = new Set(waits.map(([front]) => front));
+  for (const r of rows) if (r.epic && waitedOn.has(r.epic)) waits.push([r.key, r.epic]);
+  return (key) => new Set(waitsThrough(waits, [key]).by.flatMap(([, after]) => (items.has(after) && after !== key ? [after] : []))).size;
+}

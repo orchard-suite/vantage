@@ -14,6 +14,7 @@ import { get, send } from '../lib/api.ts';
 import { useHere } from '../lib/router.ts';
 import { BuildersToday } from './floor.tsx';
 import { count, sizeWord, typeWord } from './orchestrate-model.ts';
+import { EpicRow, FreeRow, freeWords } from './free-line.tsx';
 import { Dot, Drop, hrefOf, useOz } from './orchestrate-kit.tsx';
 import { PlanBatch, ViewGroup } from './orchestrate-views.tsx';
 import { PlanCentre } from './plan-centre.tsx';
@@ -63,6 +64,7 @@ function List() {
         </b>
         <small>{you ? <NeedYou n={you} /> : "Every builder, and today's runs"}</small>
       </a>
+      <FreeBuilders />
       {PLAN_GROUPS.map((g) => {
         const list = p.plans.filter((x) => x.group === g);
         return (
@@ -117,8 +119,6 @@ function NowTab() {
   const { p } = useOz();
   const { at, of } = p.house;
   const drawn = (p.now?.at ?? []).reduce((t, g) => t + g.rows.length, 0);
-  const free = of === undefined ? 0 : Math.max(0, of - at);
-  const ready = p.plans.some((x) => x.group === 'ready' && x.open);
   return (
     <>
       <div className="ph">
@@ -128,6 +128,7 @@ function NowTab() {
           <Limit />
         </div>
       </div>
+      <FreeBuilders />
       {p.now?.at.map((g) => (
         <section key={g.plan?.key ?? 'none'}>
           <h3 className="gh">
@@ -139,14 +140,35 @@ function NowTab() {
         </section>
       ))}
       {p.now && at > drawn ? <p className="none pad">{at - drawn} more at work that you may not see.</p> : null}
-      {free ? (
-        <h3 className="gh">
-          {free} free<span>{ready ? `Start a plan to use ${free === 1 ? 'it' : 'them'}.` : `Nothing is ready to start. Fill a plan to use ${free === 1 ? 'it' : 'them'}.`}</span>
-        </h3>
-      ) : null}
       {p.now ? <StoppedWork now={p.now} /> : null}
       <Day />
     </>
+  );
+}
+
+/** Builders with nothing to do, and what is first for them: the first plan that is ready, and the epic in no plan. It leads At work now, and on a phone the list too, where At work now is a press away. */
+function FreeBuilders() {
+  const { p } = useOz();
+  const { at, of } = p.house;
+  const free = of === undefined ? undefined : Math.max(0, of - at);
+  const ready = p.plans.filter((x) => x.group === 'ready' && x.open);
+  const epic = p.now?.epic;
+  if (free === 0 || (free === undefined && !ready.length && !epic)) return null;
+  const [first] = ready;
+  return (
+    <section className="fbl" aria-label="Free builders">
+      <FreeRow
+        head={[free ? freeWords(free) : '', ready.length ? `${count(ready.length, 'plan')} ${ready.length === 1 ? 'is' : 'are'} ready.` : 'No plan is ready.'].filter(Boolean).join(' ')}
+        says={first ? `First in line: ${first.title}, ${count(first.open, 'item')}.` : `${epic ? 'Start the epic below, or fill' : 'Nothing is ready to start. Fill'} a plan${free ? ` to use ${free === 1 ? 'it' : 'them'}` : ''}.`}
+      >
+        {first ? (
+          <a className="btn s" href={hrefOf(p, { at: first.key })}>
+            Open
+          </a>
+        ) : null}
+      </FreeRow>
+      {epic ? <EpicRow e={epic} head="Not in a plan yet" bare /> : null}
+    </section>
   );
 }
 

@@ -15,6 +15,7 @@ import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/kinds.ts';
 import type { HomeTabs } from './dashboard-model.ts';
+import type { Idle } from './orchestrate-page-model.ts';
 import type { Act, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 import type { StateClass } from '@vantage/model';
@@ -306,6 +307,8 @@ export interface TodayModel {
   readonly tabs: HomeTabs;
   /** Each running sprint the reader owns or has work in, one line each; or, when none runs, their drafts dated to start by today (VAN-3211). */
   readonly sprints?: SprintLines;
+  /** Nobody builds anything, and the reader has work that is ready to start. */
+  readonly idle?: Idle;
 }
 
 /** The asks a Today model's asks widget holds; none when it is hidden. */

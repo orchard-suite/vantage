@@ -21,7 +21,8 @@ import { listenerBeat } from './wake.ts';
 import { aheadLines } from './go-wake.ts';
 import { giveGo } from './go-give.ts';
 import { fromLabel } from './go.ts';
-import { startItem } from './start.ts';
+import { startFirst } from './start-first.ts';
+import { startAnswer, startItem } from './start.ts';
 import { deskParts } from '../desk/read.ts';
 import type { EventData } from './state.ts';
 
@@ -173,6 +174,28 @@ describe('the one lineup', () => {
     await startItem(w.t.ctx, w.session, outcome, true, 'start-outcome', 'Ship the prices');
     const [after] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
     expect(after?.free.map((x) => [x.key, x.carried])).toEqual([[waiting, 'go'], [beside, 'go']]);
+  });
+
+  test('the next to hand out is an epic that may start whole, never one whose free item only looks ready; starting it makes the one behind it next (VAN-3164)', async () => {
+    const w = await seeded();
+    const pack = await w.plan('Orders pack themselves', { near: true });
+    const slip = await w.plan('Draw the packing slip', { parent: pack });
+    const paid = await w.plan('A paid order prints its slip', { parent: pack });
+    const prices = await w.plan('Every page reads one price list', { near: true });
+    const row = await w.plan('Hold one row for each product', { parent: prices });
+    const days = await w.plan('Keep the day a price starts', { parent: prices });
+    await link(w.t.ctx, w.p, days, { rel: 'waits-on', target: row }, 'w-days');
+    await link(w.t.ctx, w.p, paid, { rel: 'waits-on', target: days }, 'w-paid');
+    expect(await w.answer()).toEqual([`${prices}:${row}`]);
+    const next = async (): Promise<string> => programPartText(w.t.ctx, w.p, 'shop', 'next');
+    // A press on the epic that waits is told what it needs, all of it, in an order that starts with what waits on nothing.
+    const found = await findItem(w.t.ctx, w.p, pack);
+    expect((await startAnswer(w.t.ctx, w.p, found)).first).toMatchObject({ parts: 2, epics: [{ key: prices, n: 2, of: 2 }], begins: row, own: 2, free: 1, goals: [row, days, pack] });
+    // Work a reader may not open counts, and is never named for them, nor started by them.
+    expect(await startFirst(w.t.ctx, (await w.t.bearer('bob')).principal, found.item)).toEqual({ parts: 2, epics: [], loose: [], own: 2, free: 1 });
+    // The epic that waits comes back named once the work it needs is started, before any of it ships.
+    await startItem(w.t.ctx, w.session, prices, true, 'start-prices', 'Ship the price list');
+    expect(await next()).toMatch(new RegExp(`next item to hand out: \\[?${pack}.* begins with \\[?${slip}`));
   });
 
   test('two running streams: the board, the queue, the program read, the Inbox, and started work all name the same next item of each, and no epic holds a part back', async () => {

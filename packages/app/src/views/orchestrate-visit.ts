@@ -1,8 +1,9 @@
 /**
- * What a person picked on this visit. Orchestrate's Work and Map read the
- * one visit, so a pick made on one is a pick on the other (VAN-3180); a
- * space's Work starts with nothing picked elsewhere. It lasts as long as
- * the tab, and a reload keeps it; the hub never holds it.
+ * What a person picked on this visit, and whether they folded where to
+ * start. Orchestrate's Work and Map read the one visit, so a pick made on
+ * one is a pick on the other (VAN-3180); a space's Work starts with nothing
+ * picked elsewhere. Picks last as long as the tab, and a reload keeps them;
+ * the hub never holds them.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -82,3 +83,36 @@ export const useViewChange = (): string | undefined =>
   );
 
 export const usePicks = (): ReadonlySet<string> => useSyncExternalStore(subscribe, current, current);
+
+const FOLD = 'orchestrate.start.folded';
+let folded: boolean | undefined;
+const folds = new Set<() => void>();
+const readFold = (): boolean => {
+  try {
+    return localStorage.getItem(FOLD) === '1';
+  } catch {
+    return false;
+  }
+};
+/** Whether the reader folded the strip that says where to start: it stays folded on this browser until they open it. */
+export const startFold = {
+  set(next: boolean): void {
+    folded = next;
+    try {
+      if (next) localStorage.setItem(FOLD, '1');
+      else localStorage.removeItem(FOLD);
+    } catch {
+      // A browser that keeps nothing folds it for this visit.
+    }
+    for (const l of folds) l();
+  },
+};
+export const useStartFold = (): boolean =>
+  useSyncExternalStore(
+    (l) => {
+      folds.add(l);
+      return () => void folds.delete(l);
+    },
+    () => (folded ??= readFold()),
+    () => false,
+  );

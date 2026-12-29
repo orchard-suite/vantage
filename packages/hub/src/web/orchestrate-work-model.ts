@@ -7,6 +7,7 @@
 import type { OpenGroup } from '@vantage/layout/groups';
 import type { Lane } from '../desk/words.ts';
 import type { Readiness } from '../tracking/facts.ts';
+import type { EpicStart } from '../tracking/start-order.ts';
 import type { BulkBar } from './work-bulk.ts';
 import type { Head, Shape, Tally, Wide } from './worklist-model.ts';
 
@@ -115,6 +116,10 @@ export interface WorkEpic {
   /** Whole days since something in it last shipped; none when nothing did. */
   readonly age?: number;
   readonly snags?: number;
+  /** The reader may not start builders in its space, and may ask: whose yes its start waits for. */
+  readonly yes?: string;
+  /** The reader only reads its space. */
+  readonly reads?: true;
 }
 
 /** What some open work adds up to: all a tile of the map, and its card, count. */
@@ -164,6 +169,10 @@ export interface OrchestrateWork {
     readonly list?: { readonly shape: Pick<Shape, 'group' | 'sort' | 'turned'>; readonly heads: readonly Head[]; readonly tally: Tally; readonly counts: Readonly<Record<string, number>> };
   };
   readonly epics: readonly WorkEpic[];
+  /** Where each epic stands in the order they start in, first to start first (tracking/start-order.ts); a need with no part named is work the reader may not see. Absent where no epic is in view, and for a reader of their own work alone. */
+  readonly starts?: readonly EpicStart[];
+  /** Work a builder takes in each place, by its id, and how much of it names nothing it waits on. */
+  readonly said?: Readonly<Record<string, { readonly parts: number; readonly alone: number }>>;
   /** The epic of each thing waited on that is no row and no epic here: a part with open parts of its own, or one the filter hides. */
   readonly under?: Readonly<Record<string, string>>;
   /** What the picked rows of one kind may take: its states and its labels, by its address. */

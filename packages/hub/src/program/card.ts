@@ -6,7 +6,7 @@
  */
 import { BUDGET } from '@vantage/mcp';
 import { clip } from '../tracking/notices.ts';
-import { freeWords } from '../tracking/next.ts';
+import { freeWords, needsWords } from '../tracking/next.ts';
 import type { ProfileField } from '../scopes/profile.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { AGING_DAYS, CLOSING_DAYS, PART_ROWS, type ItemLine, type MilestoneLine, type Page, type ProgramFacts } from './facts.ts';
@@ -62,12 +62,12 @@ function nextSection(f: ProgramFacts, goal: ProgramFacts['goal']): Section {
   const loose = f.stray.total ? `${plural(f.stray.total, 'open item')} off the roadmap, which no epic reaches: sort each under an epic, or close it` : '';
   const rows = [
     ...f.next.flatMap((x) => [
-      one(`- ${x.stream}: ${freeWords(x.free.length + x.freeMore)}`),
+      one(`- ${x.stream}: ${freeWords(x.free.length + x.freeMore)}${needsWords(x)}`),
       ...x.free.map((y) => one(`  - free ${y.key} ${y.title} (${y.state})${y.note ? `, ${y.note}` : ''}`)),
       ...(x.freeMore ? [one(`  - and ${x.freeMore} more free${x.top ? `: ${x.top}#frontier names each` : ''}`)] : []),
       ...x.skipped.map((y) => one(`  - skipped ${y.key} ${y.title}: ${y.note ?? ''}`)),
     ]),
-    ...(goal ? [one(`- next item to hand out: ${goal.key} ${goal.title}${goal.first.key === goal.key ? ` (${goal.first.state})` : `, which starts at ${goal.first.key} ${goal.first.title} (${goal.first.state})`}`)] : []),
+    ...(goal ? [one(`- next item to hand out: ${goal.key} ${goal.title}${goal.first.key === goal.key ? ` (${goal.first.state})` : `, the whole epic, which begins with ${goal.first.key} ${goal.first.title} (${goal.first.state})${goal.start?.behind ? `; ${plural(goal.start.behind, 'item')} in ${plural(goal.start.holds, 'other epic')} ${goal.start.behind === 1 ? 'waits' : 'wait'} on it` : ''}`}`)] : []),
     ...f.stray.rows.map((r) => one(`- off the roadmap: ${r.key} ${r.title} (${r.state})${r.note ? `, ${r.note}` : ''}`)),
   ];
   return { part: 'next', title: 'Free to start, by running epic (the lineup)', head: [streams, ...(goal ? [`the next item to hand out is ${goal.key} ${goal.title}`] : []), ...(loose ? [loose] : [])].join('; '), rows, total: f.next.length + (goal ? 1 : 0) + f.stray.total, deeper: 'guide#the-one-order' };
