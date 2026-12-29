@@ -256,12 +256,9 @@ export async function placeGoals(ctx: AppContext, p: Principal, cut: Cut, year: 
       if (depth + 1 < LINE_DEPTH) climb(step.above, depth + 1);
     }
   };
-  await Promise.all(
-    [...new Set(readers.values())].map(async (child) => {
-      const steps = (await sightOf(ctx, p, items.get(child.row.key)!)).above;
-      climb(reach.every ? steps : steps.filter((s) => s.goal?.key === child.parent), 0);
-    }),
-  );
+  const lines = await Promise.all([...new Set(readers.values())].map(async (child) => ({ child, steps: (await sightOf(ctx, p, items.get(child.row.key)!)).above })));
+  // Climbed in the order the goals came, never in the order their lines were read, so two readings stand alike.
+  for (const { child, steps } of lines) climb(reach.every ? steps : steps.filter((s) => s.goal?.key === child.parent), 0);
   for (const key of above.keys()) beside.delete(key);
   const outside = [...above.keys(), ...beside.keys()];
   const kinds = outside.length ? new Map((await ctx.dbRead.query<{ key: string; address: string }>('select i.key, k.address from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])', [p.orgId, outside])).map((r) => [r.key, r.address])) : new Map<string, string>();
