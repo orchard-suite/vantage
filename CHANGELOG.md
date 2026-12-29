@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.64.2](https://github.com/orchard-suite/vantage/compare/v11.64.1...v11.64.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** mark where to start in every program ([40f885c](https://github.com/orchard-suite/vantage/commit/40f885c3e3b66075311e921a5ce426e8c5c2101c))
+
 ## [11.64.1](https://github.com/orchard-suite/vantage/compare/v11.64.0...v11.64.1) (2026-12-29)
 
 ### Bug Fixes
