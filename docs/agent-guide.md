@@ -751,75 +751,105 @@ never reads a glossary from a catalog.
 
 ### A guide
 
-A guide teaches a program's product and looks its parts up. It is a
-document of `doc` pages with a `guide:` block, in the program's own
-space, and the space shows it on its Guide tab. It has two kinds of page:
-
-- **A chapter** teaches one thing. The chapters are the book, and a
-  person picks which comes first: a reader who knows nothing starts at
-  the top, and each chapter builds on the ones before it.
-- **A look-up page** says what one feature does, what each of its parts
-  does, who can use it, and what it does not do. The look-up pages are
-  the shelf.
+A guide teaches people how to use a program's product. It is a document
+of `doc` pages with a `guide:` block, in the program's own space, and the
+space shows it on its Guide tab. It is one guide, never a tutorial beside
+a reference: its pages run in one order, from the first steps to the last
+details, and each feature has one page. A page opens with the basics, and
+goes deeper the further a person reads.
 
 ```yaml
 title: Shop guide
 guide:
   line: The shop's till, its orders, and its prices. Start at the top.
-  parts:                       # the book, in order
-    - { name: Your first day, line: What it is., chapters: [what-the-shop-is, take-an-order] }
-  paths:                       # optional: ways through the book, the first the default
-    - { id: new, name: I am new here }
+  parts:                       # every page, in the order to learn them
+    - { name: Your first day, line: What it is., pages: [what-the-shop-is, take-an-order] }
+    - { name: Behind the till, pages: [refunds] }
+  paths:                       # optional: shorter ways through, each some of the pages
     - id: till
       name: I only work the till
       parts:
-        - { name: At the till, chapters: [take-an-order] }
-  shelf:                       # the look-up pages, in groups
-    - { name: Orders, pages: [order-list, refunds] }
+        - { name: At the till, pages: [take-an-order] }
 views:
   - id: take-an-order
     kind: doc
     title: Take an order
-    line: Take one, and find it again.      # the page in one line, under its title
-    file: pages/learn/take-an-order.md
-    chapter:
-      before: What the shop is.             # what the reader knows by now
-      after: You can take an order.         # what they can do after it
-      teaches: [order]                      # words it teaches: none before it may use one
-      uses: [order-list]                    # the look-up pages it leans on
-  - id: order-list
-    kind: doc
-    title: Order list
-    line: Every order, newest first.
-    file: pages/look/order-list.md
-    features: [orders]                      # the features it documents, as orrery.yaml names them
+    line: Take one, find it again, and change it.   # the page in one line, under its title
+    file: pages/take-an-order.md
+    features: [orders, order-search]   # the features it documents, as orrery.yaml names them
+    teaches: [order]                   # words its basics teach: no basics before it may use one
+    was: [order-list]                  # names it had: their links still come here
 ```
 
 Rules a save and `vantage lint` hold it to:
 
-- Every page is in the book or on the shelf, a feature has one page, and
-  a path never names a chapter twice (`guide-page`).
-- No chapter uses a word that a later chapter teaches, on any path
+- Every page is in a part, a feature has one page, and a path never names
+  a page twice (`guide-page`).
+- No page's basics use a word that a later page teaches, on any path
   (`guide-early-word`). Say it in words the reader has by then, link the
-  words to the page that explains them, or teach the word earlier. A
-  word inside a link or in code does not count.
+  words to the page that explains them, or teach the word earlier. A word
+  inside a link or in code does not count, and neither does one past the
+  basics.
+
+**The shape of a page.** Its `title` and `line` stand above it, so its
+file starts with its first section. A line of `---` alone ends the
+basics:
+
+```markdown
+## Take an order
+
+1. Open **Orders** and press **New order**.
+2. Choose what they want, then press **Save**.
+
+   ![The new order form, with Save marked](pictures/order-new.webp)
+
+The order shows at the top of the list.
+
+---
+
+## What each status means
+
+| Status | What it means |
+|---|---|
+| Held | The payment did not go through. |
+
+## Who can take an order
+```
+
+There the reader is told they know the basics, with the next page one
+press away, and may read on. A page is counted as read there. The rail
+beside it lists the basics and the details apart. A page with nothing
+deeper has no line.
 
 How to write one:
 
-- The page's `title` and `line` stand above it, so its file starts with
-  its first paragraph, never with a heading that says the title again.
-- Write to a person who has the screen in front of them: everyday words,
-  short sentences, what they see, what they press, and what happens. Name
-  a button in **bold**, by the words on it. Check each on the screen.
-- The first chapters show the whole product and press nothing. Later ones
-  each teach one task, then say when to use it and when not.
-- A look-up page keeps the same headings on every feature. A table under
-  `## What each part does` gives each part its row, and a question mark
-  beside that part on the screen can open that row alone.
-- Slides explain an idea best. Write them as a deck in the same document
-  (guide#deck-slides) and put it on a line of its own,
-  `![What an order is](view:what-an-order-is)`: the reader steps through
-  it in the page, or presses Present.
+- **Teach, never sell.** The reader already has the product. Say what a
+  thing is, how to use it, and what happens next. Cut every sentence that
+  says why it is good.
+- **The basics** are what most people do with it, whole: where it is, how
+  to read it, and each common task. A person who stops there can work.
+- **The details** are everything else: every option, state, limit, and
+  shortcut, what a message means and what to do about it, and who can do
+  it. A set of options reads best as a table.
+- **A heading names the task or the part**: "Move an order to another
+  store", never "Flexible moves". Each heading is a place a question mark
+  in the app can open, so a part of a screen that has one needs a
+  heading of its own.
+- **Steps are numbered**, and each is one thing to do. Name a button in
+  **bold**, by the words on it. After the last step, say what the person
+  sees now.
+- **A picture stands under the step or the words it shows**, never at the
+  top as decoration, and shows only that part of the screen. Every
+  part of a screen the page explains has one. Indent it by three spaces
+  to keep it inside its step. A film, a deck, and a diagram stand
+  between sections, never in a step.
+- Write to a person with the screen in front of them: everyday words and
+  short sentences. Check each fact on the screen.
+
+Slides explain an idea best. Write them as a deck in the same document
+(guide#deck-slides) and put it on a line of its own,
+`![What an order is](view:what-an-order-is)`: the reader steps through it
+in the page, or presses Present.
 
 **Films.** `![Take an order](films/take-an-order.mp4)` on a line of its
 own plays a film, with the still beside it, `films/take-an-order.png`,
@@ -840,27 +870,36 @@ steps:
   - hold: 2
 ```
 
-**Pictures.** `![The list of orders](pictures/orders.webp)` on a line of
-its own shows a screen, and a press opens it large. A page about a screen
-opens with one. Nobody takes these either: a list beside the guide,
-`walks/orders.pictures.yaml`, says where each is and what part to keep.
+**Pictures.** `![The order form](pictures/order-new.webp)` on a line of its
+own shows a screen, and a press opens it large. Nobody takes one: a list
+beside the guide, `walks/orders.pictures.yaml`, says where each is, what
+part to keep, and what to mark.
 
 ```yaml
 size: {width: 1300, height: 800}   # the window
 of: css main                       # the part to keep; leave it out for all of it
 hide: ['css .banner']              # what no picture shows
 pictures:
-  - {name: orders, at: /orders}
-  - name: order-status
-    at: /orders/1042
-    of: 'css #status'              # quoted, or YAML reads # as a comment
+  - name: order-new
+    at: /orders
+    steps: [{press: 'button "New order"'}]
+    of: 'css #order-form'          # quoted, or YAML reads # as a comment
     pad: 16                        # room around it
-    steps: [{press: 'button "History"'}]
+    box: ['button "Save"']         # what the step says to press: a line is drawn round it
+  - name: order-list
+    at: /orders
+    of: [heading "Today", 'css .orders']   # the smallest part that holds them all
+    crop: {height: 300}            # and only this much of it
+    marks:                         # numbers, for the numbered list under the picture
+      - heading "Today"
+      - {after: 'text "Held"'}     # or before, above; its corner where it says none
 ```
 
-A picture takes its own `size` and `of` over the list's, and the same
-steps a walk does. A part further down its page is brought into view by
-itself. Keep the part a page talks about: a whole wide window reads small.
+A numbered list right under a picture is its key: its numbers wear the
+picture's color. A picture takes its own `size` and `of` over the list's,
+and the same steps a walk does, and `{drag: ..., to: ..., drop: false}`
+keeps a thing in the hand. A page is about 700 pixels wide, so keep a part
+no wider than that: a whole window reads small.
 
 `vantage film <guide folder> --at <url>` takes every picture and does every
 walk in the running app. It keeps each picture, each film and its still,
@@ -875,9 +914,8 @@ without it (`guide-film-unmade`).
 work finished on a page's feature since its words were last right, a
 feature whose doors or code changed, a film or a picture whose screen
 looks different or that could not be made, and a feature that is gone,
-whose page should go too. A chapter is marked when a look-up page it leans on is, with the
-part that names it. A feature with no page is listed by itself, with the
-chapter nearest to it. On the tab a person says **Still right**, puts a
+whose page should go too. A feature with no page is listed by itself,
+with the page nearest to it, which may be where it belongs. On the tab a person says **Still right**, puts a
 page away, or has it written, which files one item and starts an agent
 on it. The guide job (guide#the-guide-job) drafts each by itself, once an
 admin turns it on.
