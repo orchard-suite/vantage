@@ -88,7 +88,7 @@ export function programsOf(p: OrchestratePage, v: InView, n: Names, W: number, H
     const held = at.get(k);
     at.set(k, held ? { sum: plus(held.sum, sum), rows: [...held.rows, ...rows] } : { sum, rows });
   }
-  const boxes = [...lanes].map(([id, epics]) => ({ id, epics, open: [...epics.values()].reduce((t, h) => t + h.sum.open, 0) }));
+  const boxes = [...lanes].map(([id, epics]) => ({ id, epics, open: [...epics.values()].reduce((t, h) => t + h.sum.open, 0) })).sort((a, b) => byName(a.id, b.id));
   return squarify(boxes, (b) => b.open + 4, W, H).map(({ item: b, ...at }) => {
     const box = scaled(at, W, H);
     const inner = { x: box.x + 7, y: box.y + 29, w: Math.max(0, box.w - 14), h: Math.max(0, box.h - 36) };
@@ -114,8 +114,10 @@ export function itemsOf(p: OrchestratePage, v: InView, n: Names, W: number, H: n
   return laid(tiles, { x: 0, y: 0, w: W, h: H });
 }
 
+/** Tiles of one size keep their places however the rows came. */
+const byName = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true });
 const scaled = (t: Box, w: number, h: number, x = 0, y = 0): Box => ({ x: x + (t.x / 100) * w, y: y + (t.y / 100) * h, w: (t.w / 100) * w, h: (t.h / 100) * h });
-const laid = (tiles: readonly Tile[], b: Box): readonly { readonly tile: Tile; readonly box: Box }[] => (b.w && b.h ? squarify(tiles, (t) => t.value, b.w, b.h).map(({ item, ...at }) => ({ tile: item, box: scaled(at, b.w, b.h, b.x, b.y) })) : []);
+const laid = (tiles: readonly Tile[], b: Box): readonly { readonly tile: Tile; readonly box: Box }[] => (b.w && b.h ? squarify([...tiles].sort((a, b) => byName(a.key, b.key)), (t) => t.value, b.w, b.h).map(({ item, ...at }) => ({ tile: item, box: scaled(at, b.w, b.h, b.x, b.y) })) : []);
 
 /** What an epic's card counts: where its open work stands, adding up to all of it, and the plans it is in. */
 export function cardOf(sum: WorkSum, n: Names): { readonly stands: readonly (readonly [string, number, string])[]; readonly plans: readonly (readonly [string, string, number])[]; /** How much of it no plan holds. */ readonly free: number } {

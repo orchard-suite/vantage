@@ -87,7 +87,7 @@ export async function seedSessions(t: TestApp, call: Call, agents: { readonly be
   // What a run did sits inside its own hours: an act the seed made just now, for a run last heard hours ago, moves back into them.
   for (const { id } of await t.ctx.db.query<{ id: string }>('select id from item_rows'))
     await t.ctx.db.query(
-      `update item_events e set at = r.started_at + (greatest(r.seen_at, r.last_at) - r.started_at) * (0.25 + 0.7 * (abs(hashtext(e.id)) % 100) / 100.0)
+      `update item_events e set at = r.started_at + (greatest(r.seen_at, r.last_at) - r.started_at) * (0.25 + 0.7 * (abs(hashtext(e.position::text)) % 100) / 100.0)
          from runs r
         where e.item_id = $1 and r.org_id = e.org_id and r.id = e.run and e.type not in ('claimed', 'released', 'renewed', 'held')
           and e.at > greatest(r.seen_at, r.last_at) + interval '1 minute'`,

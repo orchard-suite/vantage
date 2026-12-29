@@ -28,7 +28,7 @@ Then look at what it pushed back. Every plan has room for only so much, and the 
 
 Drag an epic up or down. Agents and plans take the top ones first.
 
-![The map of every program at once](pictures/map.webp)
+![The map of every program at once: the bigger the tile, the more is open](pictures/map.webp)
 
 ## Try it
 

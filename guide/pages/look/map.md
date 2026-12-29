@@ -1,4 +1,4 @@
-![Every program on one map](pictures/map.webp)
+![Every program on one map, each epic a tile the size of its open work](pictures/map.webp)
 
 ## What each part does
 

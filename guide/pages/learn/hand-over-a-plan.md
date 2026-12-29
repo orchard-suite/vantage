@@ -1,4 +1,4 @@
-![Pick a batch of work, plan it, and start it](films/plan-a-batch.mp4)
+![Pick three items, make them one plan, and start it](films/plan-a-batch.mp4)
 
 ## The five steps
 
