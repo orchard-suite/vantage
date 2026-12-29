@@ -15,6 +15,8 @@ import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
 import { PLAN_REFRESHED } from './plan-refresh.ts';
 import type { AboutRef, Effort, EventBody } from './contract.ts';
+import { sendOwed } from './answer-back.ts';
+import { stateById } from '../tracking/store.ts';
 import { advance } from './hosted.ts';
 import { canAt, firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -166,7 +168,12 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     // The person's conversation on the item, on this step or working it, is the one the button opens: never a second.
     const mine = (await onItem(ctx.db, o.orgId, itemId)).filter((c) => c.userId === o.userId);
     const held = mine.find((c) => c.works === 'step') ?? mine[0];
-    if (held) return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
+    if (held) {
+      // An answer it asked for and never got goes to it now, so the press goes on with the work (VAN-3146).
+      const item = await stateById(ctx.db, itemId);
+      if (item) await sendOwed(ctx, item, held.id);
+      return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
+    }
   }
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);

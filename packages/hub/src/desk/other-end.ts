@@ -22,6 +22,7 @@ import { asAgentPerson, matching } from '../tracking/routine-fire.ts';
 import { runHref } from '../floor/words.ts';
 import type { Asker } from './queue.ts';
 import { aheadLine, aheadOf, becomes } from './ahead.ts';
+import { chatThatAsked } from '../sprout/answer-back.ts';
 import { answerStarts } from '../tracking/answer-starts.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { freesOnClose } from '../tracking/facts.ts';
@@ -169,6 +170,10 @@ async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outc
   if (!q) return undefined;
   // A yes starts the work, and Not now takes the start back (tracking/start-asks.ts).
   if (q.gate) return { reach: 'queue', before: `Yes starts ${q.gate.items.length === 1 ? s.key : `${s.key} and ${q.gate.items.length - 1} more`} in your name. A builder takes ${q.gate.items.length === 1 ? 'it' : 'each'} as soon as one is free.`, after: `Answered. If you said yes, a builder takes ${q.gate.items.length === 1 ? s.key : 'each'} as soon as one is free.` };
+  // The Sprout conversation that asked hears it as its next message (sprout/answer-back.ts).
+  const chat = await chatThatAsked(ctx.dbRead, s, q);
+  if (chat?.left) return { reach: 'run', before: `${word} is kept for the Sprout chat that asked. It goes on with ${s.key} once its other ${chat.left === 1 ? 'question is' : `${chat.left} questions are`} answered.`, after: `Kept. Sprout goes on with ${s.key} once the rest is answered.` };
+  if (chat) return { reach: 'run', before: `${word} goes back to the Sprout chat that asked, and Sprout goes on with ${s.key} there.`, after: `Sent. Sprout goes on with ${s.key} in the chat that asked.` };
   const carried = !!s.go && !s.go.walkIn && !s.go.paused;
   const starts = carried || (await answerStarts(ctx.dbRead, f, s, q, { ...f.caller, orgId: s.orgId }));
   const left = s.questions.length - 1;

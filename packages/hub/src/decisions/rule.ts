@@ -19,6 +19,7 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { placedById, placedByIds, refOf, setRevision, type PlacedRow } from './repo.ts';
 import { present, recordUrl, requireDecision } from './read.ts';
 import { remember, updateDecision, whoOf } from './write.ts';
+import { tellProposer } from '../sprout/answer-back.ts';
 import { heldBy, settleHeld } from '../tracking/held.ts';
 import { rulePromotion } from './move.ts';
 import type { Decision } from './types.ts';
@@ -211,6 +212,7 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   if (row.status === 'accepted' && row.revision) {
     // A ruler's ruling on a pending revision: accept applies it in place, decline leaves the record as it stands (VAN-3087).
     const d = await ruleRevision(ctx, p, row, ruling, helped);
+    if (!own) await tellProposer(ctx, p, row.id, accept ? undefined : ruling.decline, accept ? 'accepted' : 'declined');
     ctx.metrics.decisionRulings.add(1, { outcome: accept ? 'revision-accepted' : 'revision-declined', via });
     ctx.log.info('decision.ruled', { id: row.id, ref: at, outcome: accept ? 'revision-accepted' : 'revision-declined', via });
     return d;

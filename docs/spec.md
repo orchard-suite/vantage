@@ -5408,7 +5408,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   how many parts are done, and Resume is its main button, which is the
   same Start and wakes that run, never a second. When the run waits on
   the reader's reply, the card says so and its conversation is the main
-  button. The
+  button. While an item is shaped, the card says where Sprout stands:
+  the answer the reader gave and that Sprout works on it, that it has not
+  picked the answer up, or that it has stopped and waits for them.
+  Continue in Sprout opens the conversation, and first sends it an answer
+  it has not heard. The
   move is the reader's when it is theirs, when it is their own agents'
   and none has started, or when a step before the start is theirs. Work
   it waits on that was set aside is said in the card, with no finish
@@ -6129,7 +6133,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   lands on the item as a file in the write that lands the answer, the
   event names it, and an agent's read of `<key>#files/<id>` hands it the
   picture itself. The answer
-  goes back to whoever asked (VAN-3146): the run that holds the item,
+  goes back to whoever asked (VAN-3146): a Sprout conversation that
+  asked, as its next message in the write that lands the answer, with no
+  claim and whatever else the item waits on; the run that holds the item,
   else the session that asked, woken, else, where the item's owner
   answered a step or a question of a run that had claimed it, a new
   session started as their Start starts one, inside the fuses (VAN-3200),

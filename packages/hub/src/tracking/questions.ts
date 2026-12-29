@@ -30,6 +30,7 @@ import { askingSide } from './still-asked.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
 import { answerStarts } from './answer-starts.ts';
+import { answeredIn, chatThatAsked, sendAnswer, turnChat, type AnsweredData, type AskingChat } from '../sprout/answer-back.ts';
 import { landPictures, withPictures } from './answer-pictures.ts';
 import type { StepLook } from './step-checks.ts';
 import { recordMiss, writerOf } from './card-misses.ts';
@@ -481,7 +482,8 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
-  return withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const back: { chat?: AskingChat | undefined } = {};
+  const done = await withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
     if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
@@ -506,13 +508,18 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const chosen = chose.length ? (q.multi ? { picks: chose } : { answer: chose[0]! }) : {};
     // A press says the act is done, never that it worked (VAN-3188): the side that asked hears what to run now. A secret is seen as it is stored.
     const verify = q.step && chose[0] === STEP_DONE && q.needs !== 'secret' ? { verify: q.verify ?? VERIFY_ANYWAY } : {};
-    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}), ...(!gate && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
+    // A Sprout conversation that asked goes on with the answer as its next message, in this same write (VAN-3146).
+    const chat = (back.chat = gate ? undefined : await chatThatAsked(tx, s, q));
+    const data: AnsweredData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}), ...(chat ? answeredIn(chat) : !gate && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
+    if (chat) await sendAnswer(tx, s, q, chat, data);
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
     if (gate) return { events: [...(await landPictures(tx, s.id, kept)).map((d) => ({ id: s.id, data: d })), { id: s.id, data }, ...gate.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${gate.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
     const events: EventData[] = [...(await landPictures(tx, s.id, kept)), data, ...(owner ? [{ type: 'assigned' as const, owner }] : [])];
     return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}${kept.length ? ` with ${kept.length === 1 ? 'a picture' : `${kept.length} pictures`}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   }));
+  if (back.chat && !back.chat.left) await turnChat(ctx, back.chat.id);
+  return done;
 }
 
 /**

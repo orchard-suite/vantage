@@ -17,7 +17,8 @@ const WORDS = 300;
 
 type Answered = Extract<EventData, { type: 'answered' }>;
 
-function lineOf(key: string, asked: string | null, d: Answered): string {
+/** One answer, in a line: what was asked, what was picked and said, and where to look at its pictures. Values a question asked for are never in it. */
+export function lineOf(key: string, asked: string | null, d: Answered): string {
   const what = `"${asked ? clip(headOf(asked), 120) : 'Its question'}"`;
   const words = d.text ? clip(d.text, WORDS) : '';
   if (d.answer === STEP_FOUND) return `The hub found ${what} done${words ? `: ${words}` : '.'}`;
@@ -27,14 +28,37 @@ function lineOf(key: string, asked: string | null, d: Answered): string {
   return `${what} was answered${said ? `: ${said}${/[.!?]$/.test(said) ? '' : '.'}` : '.'}${shown ? ` ${shown}` : ''}`;
 }
 
+/** The newest words of the question an answer row `e` closed. */
+const ASKED_AS = `(select a.data ->> 'text' from item_events a where a.item_id = e.item_id and a.type in ('asked', 'reworded') and coalesce(a.data ->> 'id', a.data ->> 'asked') = e.data ->> 'asked' order by a.position desc limit 1)`;
+
 /** The answers on the item since a run last took it up, oldest first, a line each. */
 export async function answerLines(db: Db, item: { readonly id: string; readonly key: string }): Promise<string[]> {
   const rows = await db.query<{ data: Answered; asked: string | null }>(
-    `select e.data, (select a.data ->> 'text' from item_events a where a.item_id = e.item_id and a.type in ('asked', 'reworded') and coalesce(a.data ->> 'id', a.data ->> 'asked') = e.data ->> 'asked' order by a.position desc limit 1) as asked
+    `select e.data, ${ASKED_AS} as asked
        from item_events e where e.item_id = $1 and e.type = 'answered'
         and e.position > coalesce((select max(c.position) from item_events c where c.item_id = $1 and c.type = 'claimed'), 0)
       order by e.position desc limit ${ANSWERS}`,
     [item.id],
+  );
+  return rows.reverse().map((r) => lineOf(item.key, r.asked, r.data));
+}
+
+/**
+ * The answers to one Sprout conversation's questions on the item, by the
+ * runs it asked under, that no message has carried to it yet, oldest
+ * first, a line each. `quiet` counts only those given since anything was
+ * last sent to it: what a press on its button still owes it.
+ */
+export async function answersOwed(db: Db, item: { readonly id: string; readonly key: string }, chat: { readonly id: string; readonly runs: readonly string[] }, quiet = false): Promise<string[]> {
+  const rows = await db.query<{ data: Answered; asked: string | null }>(
+    `select e.data, ${ASKED_AS} as asked
+       from item_events e join sprout_conversations c on c.id = $2
+      where e.item_id = $1 and e.type = 'answered' and coalesce(e.data ->> 'via', '') <> 'agent' and coalesce(e.data ->> 'when', '') <> 'asked'
+        and (e.data ->> 'chat' = c.id or exists (select 1 from item_events q where q.item_id = e.item_id and q.type = 'asked' and q.data ->> 'id' = e.data ->> 'asked' and q.run = any($3::text[])))
+        and e.position > coalesce((select max(s.position) from item_events s where s.item_id = $1 and s.type = 'answered' and s.data ->> 'chat' = c.id and s.data ->> 'held' is null), 0)
+        and ((e.data ->> 'held' is not null and not $4) or e.at > coalesce(c.sent_at, c.created_at))
+      order by e.position desc limit ${ANSWERS}`,
+    [item.id, chat.id, [...chat.runs], quiet],
   );
   return rows.reverse().map((r) => lineOf(item.key, r.asked, r.data));
 }

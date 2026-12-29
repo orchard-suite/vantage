@@ -66,7 +66,7 @@ const builtIn = (repository: string): string => `Its repository is ${repository}
 const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
 
 /** Where a question of the step's is kept, as a fact (VAN-3147): the opening text carries facts, and how the step is done is the guide's (VAN-5042 point 14). */
-const ASKS_ON_THE_ITEM = "A question asked on the item (vantage_item with ask) leads its page until the person answers it. One asked only in this conversation is not on the page, and is lost to it when the conversation is closed.";
+const ASKS_ON_THE_ITEM = "A question asked on the item (vantage_item with ask) leads its page until the person answers it. One asked only in this conversation is not on the page, and is lost to it when the conversation is closed. The answer comes back here, as this conversation's next message, however long that takes; so does the ruling on a decision record proposed here.";
 
 /** The facts of the step a conversation was opened on (VAN-5043): its job, its plan, the move that ends it, and whether an agent may make that move here. A step that decides whether the work is taken on says the move is the person's own press. */
 function stepFacts(key: string, job: StepJob, plan: PlanReady | undefined, agentMay: boolean): string[] {
