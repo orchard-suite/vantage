@@ -202,6 +202,21 @@ export function comparePlace(a: StreamPlace, b: StreamPlace): number {
   return a[0] - b[0] || byPlace({ rank: a[1], changed: a[2], key: a[3] }, { rank: b[1], changed: b[2], key: b[3] });
 }
 
+/** These initiatives, by id, as their keys in the lineup, first to last. */
+export async function inLineup(db: Db, orgId: string, ids: readonly string[]): Promise<readonly string[]> {
+  if (!ids.length) return [];
+  const [rows, held] = await Promise.all([
+    db.query<Omit<Spot, 'id' | 'parent_id' | 'parts'>>(`select i.key, i.kind_id, ${horizonSql('i')} as horizon, i.rank, ${CHANGED} as changed from items i where i.org_id = $1 and i.id = any($2::text[])`, [orgId, [...ids]]),
+    kinds(db, orgId),
+  ]);
+  const place = (r: (typeof rows)[number]): StreamPlace => {
+    const def = held.byId.get(r.kind_id)?.definition;
+    const at = ((def && horizonOf(def)) ?? []).indexOf(r.horizon ?? '');
+    return [at < 0 ? Number.MAX_SAFE_INTEGER : at, r.rank, r.changed, r.key];
+  };
+  return rows.map(place).sort(comparePlace).map((x) => x[3]);
+}
+
 /** One initiative laid out in the lineup: its top, and its items with no open part, first to last. */
 export interface Laid<N extends Spot = Node> {
   readonly top: N | null;

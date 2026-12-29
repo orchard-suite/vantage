@@ -139,3 +139,37 @@ export function startOrder(parts: readonly OrderPart[], epics: readonly OrderEpi
 
 /** The epics that may start whole now, in the lineup. */
 export const cleanStarts = (order: readonly EpicStart[]): readonly EpicStart[] => order.filter((e) => e.clean);
+
+/** What one epic still needs from outside it, as a person is told: how many parts, the epics that hold them in the order they start in, and the part it all begins at. */
+export interface StillNeeds {
+  readonly parts: number;
+  readonly epics: readonly { readonly key: string; readonly keys: readonly string[]; /** How many open parts it has in all. */ readonly of: number }[];
+  /** Parts in no epic known here, by key; one the reader may not see has none. */
+  readonly loose: readonly (string | undefined)[];
+  readonly begins?: string;
+}
+
+export function stillNeeds(order: readonly EpicStart[], e: EpicStart): StillNeeds {
+  const place = new Map(order.map((s, i) => [s.epic, i]));
+  const epics = e.needs.flatMap((n) => (n.epic ? [{ key: n.epic, keys: n.parts, of: order[place.get(n.epic)!]?.parts ?? n.parts.length }] : [])).sort((a, b) => place.get(a.key)! - place.get(b.key)!);
+  const loose = e.needs.filter((n) => !n.epic).flatMap((n): readonly (string | undefined)[] => (n.parts.length ? n.parts : [undefined]));
+  const wanted = new Set(epics.flatMap((x) => x.keys));
+  const begins = order.find((s) => s.first && wanted.has(s.first))?.first;
+  return { parts: wanted.size + loose.length, epics, loose, ...(begins ? { begins } : {}) };
+}
+
+/** Some work in the order given, but for what waits, which comes after what it waits on: a wait on an epic is one on each of its parts named. */
+export function inWaitOrder(parts: readonly { readonly key: string; readonly waits?: readonly string[] | undefined }[], keys: readonly string[], under: ReadonlyMap<string, readonly string[]> = new Map()): readonly string[] {
+  const byName = new Map(parts.map((p) => [p.key, p]));
+  const wanted = new Set(keys);
+  const out = new Set<string>();
+  const seen = new Set<string>();
+  const add = (key: string): void => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const w of byName.get(key)?.waits ?? []) for (const k of byName.has(w) ? [w] : (under.get(w) ?? [])) add(k);
+    if (wanted.has(key)) out.add(key);
+  };
+  for (const k of keys) add(k);
+  return [...out];
+}

@@ -2,8 +2,11 @@
 import { expect, test } from 'bun:test';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import type { Tile } from './orchestrate-tiles.ts';
-import { holdsUp, linesOf, mapWaits } from './orchestrate-waits.tsx';
-import { waitsThrough, type Wait } from './waits.ts';
+import { linesOf, mapWaits } from './orchestrate-waits.tsx';
+import { epicsIn, heldBehind } from './orchestrate-starts.ts';
+import type { OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { startOrder } from '../../../hub/src/tracking/start-order.ts';
+import { behindOf, waitsThrough, type Wait } from './waits.ts';
 
 const said = (l: readonly Wait[]): string[] => l.map((w) => w.join(' ')).sort();
 
@@ -23,5 +26,18 @@ test('the map follows items through epics: no line from work that only shares a 
   expect(lines('B')).toEqual(['by B loose:x', 'on A B']);
   expect(lines('C')).toEqual(['by C A']);
   expect(lines('loose:x')).toEqual(['on A B', 'on B loose:x']);
-  expect([...holdsUp(m)].sort()).toEqual([['A', 1], ['B', 1], ['C', 1]]);
+});
+
+test('what waits behind an item is counted to the end of the line, through an epic, once each', () => {
+  const behind = behindOf({ rows: [{ key: 'a1', epic: 'A' }, { key: 'a2', epic: 'A' }, { key: 'b1', epic: 'B', waits: ['A'] }, { key: 'b2', epic: 'B', waits: ['b1', 'a1'] }, { key: 'c1', waits: ['b2'] }] });
+  expect(['a1', 'a2', 'b1', 'b2', 'c1'].map(behind)).toEqual([3, 3, 2, 1, 0]);
+});
+
+test('an epic put first never holds back what it needs itself, work somebody started, or a part that waits on one it holds', () => {
+  const row = (key: string, epic: string, waits: readonly string[] = [], more: Partial<WorkRow> = {}): WorkRow => ({ key, title: key, href: '', epic, state: waits.length ? 'waiting' : 'ready', ...(waits.length ? { waits } : {}), ...more });
+  const rows = [row('p1', 'P'), row('p2', 'P', ['s1']), row('s1', 'S'), row('o1', 'O'), row('o2', 'O', ['o1']), row('t1', 'T', [], { started: 'ada' as never, state: 'building' }), row('t2', 'T', ['p2'])];
+  const epics = ['P', 'S', 'O', 'T'].map((key) => ({ key, title: key, href: '', lane: 'shop' }));
+  const starts = startOrder(rows.map((r) => ({ key: r.key, epic: r.epic!, waits: r.waits ?? [], moving: r.state === 'building', free: r.state === 'ready' })), epics);
+  const p = { lanes: [], plans: [], work: { rows, epics, starts } } as unknown as OrchestratePage;
+  expect(heldBehind(p, epicsIn(p, 'shop').find((e) => e.epic === 'P')!)).toEqual({ keys: ['o1', 't2'], epics: 2 });
 });

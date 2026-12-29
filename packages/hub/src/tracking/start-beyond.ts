@@ -32,7 +32,7 @@ export const goingAt = (gos: ReadonlySet<string>, byId: ReadonlyMap<string, { re
  * it, or a go carries it, its own or that of one above it. One with parts
  * counts as started once any of its work did.
  */
-const STARTED = `(jsonb_array_length(i.holders) > 0 or coalesce(i.claim_until > now(), false) or exists ${goesHolding('i.id')}
+export const STARTED = `(jsonb_array_length(i.holders) > 0 or coalesce(i.claim_until > now(), false) or exists ${goesHolding('i.id')}
   or (i.class = 'in-progress' and exists (select 1 from items c where c.parent_id = i.id)))`;
 
 /** The open work some waits name, and what it waits on in turn, for waits no part in hand answers. What no builder takes (a person's task, a request) is nobody's to start, so it is left out. */

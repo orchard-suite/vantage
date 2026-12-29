@@ -1,7 +1,8 @@
 /**
  * The map of Orchestrate (VAN-3180): the open work in view as a picture to
  * look around in. A program is a box, an epic a tile sized by its open
- * work. A press on a tile opens its card beside it and moves nothing; Look
+ * work. One program on its own stands in the order its epics start in:
+ * what may start now, then what each step opens. A press on a tile opens its card beside it and moves nothing; Look
  * inside gives the epic the whole map. A tick picks a tile, and holding
  * one picks it on a touch screen. Lines say what waits on what
  * (orchestrate-waits.tsx).
@@ -14,9 +15,10 @@ import { Tick, useOz } from './orchestrate-kit.tsx';
 import { Filters } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
 import { Card } from './orchestrate-card.tsx';
-import { itemsOf, programsOf, sumsOf, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
+import { onePlace } from './orchestrate-starts.ts';
+import { bandsIn, itemsOf, programsOf, sumsOf, type Bands, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
 import { picks, usePicks } from './orchestrate-visit.ts';
-import { holdsUp, mapWaits, WaitLines } from './orchestrate-waits.tsx';
+import { mapWaits, WaitLines } from './orchestrate-waits.tsx';
 
 const LENS_WORD: Readonly<Record<Lens, string>> = { state: 'State', sitting: 'Sitting', blocked: 'Blocked', friction: 'Friction', done: 'Done by' };
 const LENS_SAYS: Readonly<Record<Lens, string>> = { state: 'Where the work stands', sitting: 'How long since anything in it shipped', blocked: 'How much of it waits on other work', friction: 'Snags agents hit on it lately', done: 'When its plan is likely done' };
@@ -45,22 +47,21 @@ function useRoom(ref: RefObject<HTMLDivElement | null>): { readonly w: number; r
 
 const place = (b: Box, gap: number): CSSProperties => ({ left: b.x + gap / 2, top: b.y + gap / 2, width: Math.max(0, b.w - gap), height: Math.max(0, b.h - gap) });
 
-function TileBox({ t, box, holds, on, picked, open }: { readonly t: Tile; readonly box: Box; /** How many tiles wait on its work. */ readonly holds: number; readonly on: boolean; readonly picked: boolean; readonly open: (key: string) => void }) {
+function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box: Box; readonly on: boolean; readonly picked: boolean; readonly open: (key: string) => void }) {
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
   const letGo = (): void => clearTimeout(hold.current);
-  const sub = box.w > 96;
-  const holdsSay = holds ? `holds up ${holds}` : undefined;
-  const holdsFit = sub && box.h >= 84;
-  const lines = Math.floor((box.h - (sub ? 32 : 14) - (holdsSay && holdsFit ? 18 : 0)) / 16);
-  const says = `${t.title}: ${t.sub}${holdsSay ? `, ${holdsSay}` : ''}`;
+  const sub = box.w > 96 && box.h >= 48;
+  const behind = sub && box.h >= 84 ? t.behind : undefined;
+  const lines = Math.floor((box.h - (sub ? 32 : 14) - (behind ? 18 : 0)) / 16);
+  const says = `${t.title}: ${t.sub}${t.behind ? `, ${t.behind}` : ''}${t.first ? '. Start here' : ''}`;
   const share = (n: number): string => `${(100 * n) / t.sum.open}%`;
   return (
     <div
       role="button"
       tabIndex={0}
       data-tile={t.key}
-      className={`otl ${t.tone}${on ? ' on' : ''}`}
+      className={`otl ${t.tone}${t.first ? ' first' : ''}${on ? ' on' : ''}`}
       style={place(box, 2)}
       title={says}
       aria-label={says}
@@ -92,7 +93,7 @@ function TileBox({ t, box, holds, on, picked, open }: { readonly t: Tile; readon
             {t.title}
           </span>
           {sub ? <small>{t.sub}</small> : null}
-          {holdsSay && holdsFit ? <small className="holds">{holdsSay}</small> : null}
+          {behind ? <small className="holds">{behind}</small> : null}
         </>
       ) : null}
       <Tick on={picked} label={`Pick ${t.title}`} onPick={() => picks.toggle([t.key])} />
@@ -112,12 +113,14 @@ export function MapTab() {
   const frame = useRef<HTMLDivElement>(null);
   const { w, h } = useRoom(box);
   const on = usePicks();
-  const regions = useMemo<readonly Region[]>(() => (p.in ? [] : programsOf(p, v, n, w, h, today)), [p, v, n, w, h, today]);
+  // One place's epics stand in the order they start in; several places stand as boxes.
+  const one = p.in || !p.work?.starts ? undefined : onePlace(p);
+  const bands = useMemo<Bands | undefined>(() => (one ? bandsIn(p, v, n, one, w, h, today, w <= PHONE) : undefined), [p, v, n, one, w, h, today]);
+  const regions = useMemo<readonly Region[]>(() => (p.in || one ? [] : programsOf(p, v, n, w, h, today)), [p, v, n, one, w, h, today]);
   const inside = useMemo(() => (p.in ? itemsOf(p, v, n, w, h, today) : []), [p, v, n, w, h, today]);
-  const tiles = useMemo(() => (p.in ? inside : regions.flatMap((r) => r.tiles)), [p.in, inside, regions]);
+  const tiles = useMemo(() => (p.in ? inside : (bands?.tiles ?? regions.flatMap((r) => r.tiles))), [p.in, inside, bands, regions]);
   const at = tiles.find((t) => t.tile.key === p.at);
   const waits = useMemo(() => mapWaits(p.work, tiles.map((t) => t.tile)), [p.work, tiles]);
-  const holds = useMemo(() => holdsUp(waits), [waits]);
   const kept = useMemo(() => [...new Set([...on, ...(p.at ? [p.at] : [])])], [on, p.at]);
   const open = useCallback((key: string) => go({ in: p.in, at: p.at === key ? undefined : key }, true), [go, p.in, p.at]);
   const shut = useCallback(() => go({ in: p.in, at: undefined }, true), [go, p.in]);
@@ -172,7 +175,13 @@ export function MapTab() {
         <span className="m dn">Press a tile to see what is in it</span>
       </div>
       <div className="tw" ref={box}>
-        <div className="tm" ref={frame} style={{ height: h }}>
+        <div className="tm" ref={frame} style={{ height: bands?.h ?? h }}>
+          {bands?.heads.map((b) => (
+            <h3 key={b.name} className="bandh" style={{ left: b.box.x, top: b.box.y, width: b.box.w }}>
+              {b.name}
+              {b.says ? <span>{b.says}</span> : null}
+            </h3>
+          ))}
           {regions.map((r) => (
             <div key={r.id} className="pg" style={place(r.box, 6)}>
               <button type="button" className="pname" title={`Give ${r.name} the whole map`} onClick={() => go({ program: r.id })}>
@@ -182,7 +191,7 @@ export function MapTab() {
             </div>
           ))}
           {tiles.map((t) => (
-            <TileBox key={t.tile.key} t={t.tile} box={t.box} holds={holds.get(t.tile.key) ?? 0} on={t.tile.key === p.at} picked={on.has(t.tile.key)} open={open} />
+            <TileBox key={t.tile.key} t={t.tile} box={t.box} on={t.tile.key === p.at} picked={on.has(t.tile.key)} open={open} />
           ))}
           <WaitLines map={frame} waits={waits} tiles={tiles} kept={kept} />
           {at && w > PHONE ? <Card key={at.tile.key} t={at.tile} frame={frame} close={shut} /> : null}

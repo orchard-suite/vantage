@@ -170,12 +170,27 @@ export function usePlans(): {
     start: (keys) =>
       void run('Starting', async (say) => {
         const rows: { yes?: string | undefined }[] = [];
-        const r = await each(keys, async (k) => { await put({ item: k, start: true }); rows.push({ yes: n.byKey.get(k)?.yes }); }, (i) => say(`Starting ${i} of ${keys.length}`));
+        const r = await each(keys, async (k) => { await put({ item: k, start: true }); rows.push({ yes: (n.byKey.get(k) ?? p.work?.epics.find((e) => e.key === k))?.yes }); }, (i) => say(`Starting ${i} of ${keys.length}`));
         if (!r.refused) picks.clear();
         const did = splitOf(rows);
         return `${did.asks ? startedWords(did) : `${r.landed} of ${keys.length} started.`}${r.refused ? ` Not started: ${r.refused}` : ''}`;
       }),
   };
+}
+
+/** The most writes the hub takes in one call. */
+const BATCH = 100;
+
+/** Links some work so it waits on one thing, or takes those links off again: which of it changed, and each reason another did not. */
+export async function waitsOn(keys: readonly string[], target: string, remove?: true): Promise<{ readonly changed: readonly string[]; readonly refused: readonly string[] }> {
+  const changed: string[] = [];
+  const refused: string[] = [];
+  for (let i = 0; i < keys.length; i += BATCH) {
+    const some = keys.slice(i, i + BATCH);
+    const { results } = await send<{ results: readonly { status: string; line: string }[] }>('POST', '/api/v1/items/batch', { actions: some.map((k) => ({ verb: 'link', item: k, rel: 'waits-on', target, ...(remove ? { remove } : {}), key: crypto.randomUUID() })) });
+    results.forEach((r, at) => (r.status === 'refused' ? refused.push(r.line) : r.status === 'unchanged' ? undefined : changed.push(some[at]!)));
+  }
+  return { changed, refused };
 }
 
 /** The moves open to the reader on one item now. */

@@ -55,3 +55,9 @@ export async function keptLineups(db: Db, set: ScopeSet, kinds: ReadonlyMap<stri
     }),
   );
 }
+
+/** Every kept initiative of an organization, first to last in the lineup. */
+export async function keptStreams(db: Db, orgId: string): Promise<StreamNext[]> {
+  const rows = await db.query<{ data: LineupData }>('select data from program_lineups where org_id = $1 order by kind_id', [orgId]);
+  return rows.flatMap((r) => r.data.streams.filter((s) => s.place)).sort((a, b) => comparePlace(a.place!, b.place!)).map((s) => s.stream);
+}
