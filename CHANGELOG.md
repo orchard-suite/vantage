@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.44.0](https://github.com/orchard-suite/vantage/compare/v11.43.1...v11.44.0) (2026-12-29)
+
+### Features
+
+* **vantage:** read both work lists one way ([73e01af](https://github.com/orchard-suite/vantage/commit/73e01af0ddb42a944c013d355ccd9c14005ec16d))
+* **vantage:** draw both work lists as one ([b8c10b2](https://github.com/orchard-suite/vantage/commit/b8c10b248180df58e57b7bfa56f575add5239425))
+* **vantage:** teach the one work list everywhere ([1ac8f07](https://github.com/orchard-suite/vantage/commit/1ac8f07003b3063be6f35a94cd2bf60769876b72))
+
 ## [11.43.1](https://github.com/orchard-suite/vantage/compare/v11.43.0...v11.43.1) (2026-12-29)
 
 ### Bug Fixes
