@@ -1,0 +1,28 @@
+# What was decided, and the rules it made.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: find-a-record
+    title: Find a decision
+    at: /w/beacon/records
+    done: Here is what was decided, and why.
+    yours: {label: Find one of yours, href: /library}
+    steps:
+      - {press: 'css main a:has-text("Whoever submitted the work never approves it")', say: 'You want to know who may approve work. Press that line.'}
+  - name: say-yes-to-a-record
+    title: Say yes to a decision
+    at: /w/beacon/records
+    done: It is accepted, and it binds from now on.
+    yours: {label: See what waits for your yes, href: '/inbox?tab=approve'}
+    steps:
+      - {press: 'link "Retries back off three times"', say: 'Read it before you rule. Press its line.'}
+      - {press: 'css main button:has-text("Accept") >> nth=0', say: 'You agree. Press Accept.'}
+  - name: propose-a-rule
+    title: Propose a rule
+    at: /w/platform/standard
+    done: The rule waits for the yes of the person who owns the standard.
+    yours: {label: See your standards, href: /standards}
+    steps:
+      - {press: 'button "Propose a rule"', say: 'Press Propose a rule.'}
+      - {type: 'Every service says who to call at night', into: 'css #create-title', say: 'Write the rule in one sentence. Press the title and we type it.'}
+      - {press: 'button "Create..." in css dialog[open]', say: 'Press Create.'}

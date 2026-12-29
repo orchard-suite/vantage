@@ -1,5 +1,9 @@
 ## Ask a team for something
 
+Do it here first. Then do it in your own space.
+
+![Ask a team for something](pictures/practices/file-a-request.json)
+
 1. Open the link the team sent you. If you are in the team's space, press **Work**. The link is under the list.
 
    ![The form for asking a team for something](pictures/request-form.webp)

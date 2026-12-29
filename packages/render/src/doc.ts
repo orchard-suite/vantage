@@ -23,7 +23,7 @@
 import MarkdownIt from 'markdown-it';
 import cjkFriendly from 'markdown-it-cjk-friendly';
 import type Token from 'markdown-it/lib/token.mjs';
-import { asideOf, isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
+import { asideOf, isDocumentPath, isPractice, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
 import { isFilm, stillOf } from './hrefs.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
@@ -385,6 +385,8 @@ function build(): MarkdownIt {
       const still = env.draw?.(stillOf(path));
       return `<span class="v-film" data-film="${esc(path)}"><video controls muted playsinline preload="${still === undefined ? 'metadata' : 'none'}"${still === undefined ? '' : ` poster="${esc(still)}"`} src="${esc(film)}" aria-label="${esc(alt)}"></video>${alt ? `<span class="v-film-says">${esc(alt)}</span>` : ''}</span>`;
     }
+    // A practice is done on the page of the guide itself; anywhere else its name says where.
+    if (isPractice(path)) return `<span class="v-practice" data-practice="${esc(path)}">${esc(alt)}. Try it in the guide.</span>`;
     const href = env.draw?.(path);
     return href === undefined ? missing : `<img class="v-file" src="${esc(href)}" alt="${esc(alt)}" data-file="${esc(path)}" loading="lazy">`;
   };

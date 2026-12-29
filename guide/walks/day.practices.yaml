@@ -1,0 +1,61 @@
+# The pages you open every morning.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: hide-a-panel
+    title: Hide a panel you do not read
+    at: /
+    done: The panel is gone. Customize brings it back.
+    yours: {label: Change your own Today, href: /}
+    steps:
+      - {press: 'button "Customize"', say: 'Press Customize.'}
+      - {press: 'css main button:text-is("Hide") >> nth=1', say: 'Press Hide on the panel you do not need.'}
+      - {press: 'button "Done"', say: 'Press Done.'}
+  - name: answer-what-waits
+    title: Answer what waits for you
+    at: /inbox
+    done: You answered it, and the work goes on.
+    yours: {label: Open your Inbox, href: /inbox}
+    steps:
+      - {press: 'button "Approve..." in css #desk-stage', say: 'Read what it asks. Then press Approve.'}
+  - name: snooze-a-card
+    title: Put something off until tomorrow
+    at: /inbox
+    done: It is off your list. It comes back tomorrow by itself.
+    yours: {label: Open your Inbox, href: /inbox}
+    steps:
+      - {press: 'css #desk-stage summary', say: 'This one can wait. Press Snooze.'}
+      - {press: 'menuitem "Tomorrow..."', say: 'Press Tomorrow.'}
+  - name: turn-off-an-email
+    title: Turn off an email you do not read
+    at: /settings/notifications
+    done: No more email about that. It still comes to your Inbox.
+    yours: {label: Choose your own, href: /settings/notifications}
+    steps:
+      - {press: 'button "Inbox only" in css main', say: 'Press Inbox only on the first line.'}
+  - name: fill-in-a-day
+    title: Fill in a day on the time sheet
+    at: /time
+    done: The hours are in, and Logged counts them.
+    yours: {label: Open your time sheet, href: /time}
+    steps:
+      - {type: '6', into: 'textbox "BCN-1 on Tuesday..."', say: 'You worked on BCN-1 for six hours. Press its box for Tuesday.'}
+      - {key: Tab}
+  - name: make-a-dashboard
+    title: Make a dashboard
+    at: /
+    done: You made a dashboard. Now fill it with what you want to see.
+    yours: {label: Make your own, href: /}
+    steps:
+      - {press: 'css header.phead .selbtn', say: 'Press the word Today.'}
+      - {press: 'text "New dashboard"', say: 'Press New dashboard.'}
+      - {type: 'Store openings', into: 'textbox "Name a new dashboard"', say: 'Give it a name. Press the box and we type one.'}
+      - {press: 'button "Make it"', say: 'Press Make it.'}
+  - name: see-an-earlier-copy
+    title: See what a day said before
+    at: '/w/ada?tab=journal'
+    done: You see what was added since, line by line.
+    yours: {label: Open your journal, href: '/w/~?tab=journal'}
+    steps:
+      - {press: 'css .jr-tabs button >> nth=1', say: 'Press History.'}
+      - {press: 'link "Compare"', say: 'Press Compare on the newest copy.'}

@@ -41,6 +41,10 @@ It never has to guess which item you mean. If it is not sure, it asks.
 
 ## Put a question off
 
+Do it here first. Then do it for real.
+
+![Put a question of the chief of staff off](pictures/practices/put-a-question-off.json)
+
 1. Press **Snooze** at the top of the card.
 2. Pick **Later today**, **Tomorrow**, **Next week**, or a day and a time.
 

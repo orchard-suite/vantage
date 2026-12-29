@@ -1,0 +1,22 @@
+# How you sign in, and how Vantage looks for you.
+first:
+  - {press: 'button "Hide Spaces"', maybe: true}
+practices:
+  - name: make-a-token
+    title: Make a token for a script
+    at: /settings/tokens#tokens
+    done: Copy it now. Vantage shows it this one time.
+    yours: {label: See your tokens, href: /settings/tokens}
+    steps:
+      - {type: 'release pipeline', into: 'css #tokens input >> nth=0', say: 'Say what it is for. Press the box and we type it.'}
+      - {press: 'button "Make the token"', say: 'Press Make the token.'}
+  - name: turn-the-lights-down
+    title: Turn the lights down
+    at: /goals
+    done: Every page is dark now. Auto goes with your computer.
+    yours: {label: Open your preferences, href: /settings/preferences}
+    steps:
+      - {press: css .me-menu > button, say: 'Press your face at the bottom left.'}
+      - {press: 'button "Dark" in css .me-pop', say: 'Press Dark.'}
+    after:
+      - {press: 'button "Auto" in css .me-pop'}

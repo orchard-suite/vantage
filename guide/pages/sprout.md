@@ -15,6 +15,8 @@ If you want more room, press the button with two arrows at the top. The conversa
 
 Ask for the finished thing. "Make me two slides about this" works better than "how do I make slides?"
 
+![Ask Sprout something](pictures/practices/ask-sprout.json)
+
 | You want to | Ask it like this |
 |---|---|
 | Know what to do | What waits for me, and what should I do first? |

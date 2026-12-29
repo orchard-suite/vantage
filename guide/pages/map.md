@@ -51,6 +51,10 @@ Press **All programs** at the top to go back.
 
 ## Put an epic first {#put-an-epic-first}
 
+Do it here first. Then do it in your own space.
+
+![Put an epic first](pictures/practices/put-an-epic-first.json)
+
 1. Press its tile.
 2. Press **Put this first**. The line under it says what would wait.
 

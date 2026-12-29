@@ -12,6 +12,10 @@ A written decision is called a **decision record**. It has a number, such as BEA
 
 ## Find the records of a space
 
+Do it here first. Then do it in your own space.
+
+![Find a decision](pictures/practices/find-a-record.json)
+
 1. Open the space and press **Records** in the list on the left.
 
    ![Records, in the list of a space](pictures/records-open.webp)

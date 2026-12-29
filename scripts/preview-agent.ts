@@ -88,6 +88,13 @@ async function* refresh(s: Stage, conversation: string): AsyncGenerator<Act> {
   yield { say: '\nEvery item stands. I put them in a better order: one goes first, since the others build on it. Look at the changes on the plan and press Apply.' };
 }
 
+/** Builds an item it was handed. It stays at work, since a screen of an item someone just started shows an agent on it. */
+async function* build(): AsyncGenerator<Act> {
+  yield { say: 'I read the item. I start with the one line of Done when that says how you will know, and I ask you here if I get stuck.\n' };
+  yield { wait: 60_000 };
+  yield { say: `\n${NO_MODEL}` };
+}
+
 const NO_MODEL = 'This is a preview. It has no model behind it, so I can only show you around.';
 
 function play(s: Stage, words: string, conversation: string): AsyncIterable<Act> {
@@ -96,6 +103,7 @@ function play(s: Stage, words: string, conversation: string): AsyncIterable<Act>
   if (/as a short deck/i.test(words)) return explain(s);
   return (async function* (): AsyncGenerator<Act> {
     yield { wait: 400 };
+    if ((await s.t.ctx.db.query("select 1 from sprout_conversations where id = $1 and works = 'start'", [conversation])).length) return yield* build();
     yield { say: /what should I do first/i.test(words) ? 'Answer the two questions in your Inbox first. Three builders have stopped until you do.' : NO_MODEL };
   })();
 }

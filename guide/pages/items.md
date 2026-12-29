@@ -32,6 +32,10 @@ It works on every kind of item: a task, an epic, a request, a goal. You see the 
 
 ## Make an item
 
+Do it here first. Then do it in your own space.
+
+![Make an item](pictures/practices/make-an-item.json)
+
 1. Press **C** on your keyboard, or **New** at the top right.
 2. Check the space at the top left. The item will be kept there.
 3. Write the title. Say what will be true when the work is done.

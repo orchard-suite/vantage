@@ -44,6 +44,8 @@ Everything you decided, or must act on, is in the story itself. A day written be
 
 Every save is kept.
 
+![See what a day said before](pictures/practices/see-an-earlier-copy.json)
+
 1. Press **History** above the list on the left.
 
    ![The history of one day, with Read, Compare, and Roll back](pictures/journal-history.webp)

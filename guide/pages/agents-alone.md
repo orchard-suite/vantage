@@ -18,6 +18,10 @@ A job is a ready-made helper.
 
 Every job starts turned off. Press **Run now** to try it without waiting.
 
+Some jobs can run more than once a day. Press a time to add it, and press it again to take it off. Do it here first.
+
+![Pick when a job runs](pictures/practices/pick-when-a-job-runs.json)
+
 ## Let an agent work alone
 
 A **delegation** says what one agent may do, where, and until when.

@@ -35,6 +35,8 @@ Sprout changes those parts and leaves the rest alone.
 
 Press the triangle at the top right, or the **P** key. The slide fills the screen.
 
+![Present a deck](pictures/practices/present-a-deck.json)
+
 ![A deck on the whole screen](pictures/deck-present.webp)
 
 Go forward with the arrow keys, Page Down, or a clicker. Press Esc to stop.

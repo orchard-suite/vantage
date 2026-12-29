@@ -8,6 +8,10 @@ The four numbers at the top say how many features the program has, and how many 
 
 ## Fix a page that may be out of date
 
+Do it here first. Then do it in your own space.
+
+![Say that a page is still right](pictures/practices/say-a-page-is-right.json)
+
 1. Read the reason. It says what changed, such as "Its code changed on Dec 23."
 2. Press **See the draft**. An agent wrote new words for the page. Read them, change what you want, and save.
 3. If nothing in the page is wrong, press **Still right**.

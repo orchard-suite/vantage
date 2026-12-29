@@ -2,6 +2,8 @@
 
 When work cannot go on without you, the item says **Needs your answer**. The same question is in your [Inbox](view:inbox).
 
+![Answer a question](pictures/practices/answer-a-question.json)
+
 1. Read the question and the line under it, which says why it came up.
 2. Press an answer. That one press sends it, and the work goes on.
 

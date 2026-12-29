@@ -144,7 +144,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
       ...(live ? { live } : {}),
       ...(picture ? { picture } : {}),
       frame,
-      svg: linkSvgText(drawSlide(frame, content.layout === 'cover' ? coverTheme(theme, style) : theme, figure, `s${i}`, { ...(style?.logo ? { logo: style.logo.href } : {}), ...(style?.cover ? { cover: style.cover.href } : {}) }), res.keys),
+      svg: linkSvgText(drawSlide(frame, content.layout === 'cover' ? coverTheme(theme, style) : theme, figure, `s${i}`, { ...(style?.logo ? { logo: theme.name === 'dark' ? (style.logo.dark ?? style.logo.href) : style.logo.href } : {}), ...(style?.cover ? { cover: style.cover.href } : {}) }), res.keys),
     };
     return [drawn];
   });

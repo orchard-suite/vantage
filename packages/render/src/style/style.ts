@@ -27,6 +27,16 @@ export interface StyleSource {
   readonly fallback?: string;
 }
 
+export interface StyleLogo {
+  readonly href: string;
+  readonly ratio: number;
+  /** The logo for a dark page, where the style has one. */
+  readonly dark?: string;
+  /** The logo as a square sign, and the one for a dark page. */
+  readonly mark?: string;
+  readonly markDark?: string;
+}
+
 export interface SlideStyle {
   readonly ref: string;
   readonly edition?: number;
@@ -38,7 +48,7 @@ export interface SlideStyle {
   /** The brand face's file for each weight. */
   readonly faces?: Readonly<Record<FontWeight, Uint8Array>>;
   readonly fonts?: FontMetrics;
-  readonly logo?: { readonly href: string; readonly ratio: number };
+  readonly logo?: StyleLogo;
   /** The cover's picture, as an address a picture draws from. */
   readonly cover?: { readonly href: string; readonly ratio: number };
 }
@@ -72,7 +82,7 @@ export function resolveStyle(asked: string | undefined, source: StyleSource | un
     assets = layered(held.assets, base.assets);
   }
   const font = style.font ? readFont(style.font, assets, problems) : undefined;
-  const logo = style.logo ? readPicture('logo', style.logo.file, assets, problems) : undefined;
+  const logo = style.logo ? readLogo(style.logo, assets, problems) : undefined;
   const coverFile = style.components?.cover?.picture?.file;
   const cover = coverFile !== undefined ? readPicture('cover picture', coverFile, assets, problems) : undefined;
   return {
@@ -93,6 +103,14 @@ function mergeVariant(base: DeckStyle, variant: DeckStyle, ref: string): { style
     else problems.push({ code: 'style-closed', message: `style ${ref} changes ${part}, which the style it extends keeps closed` });
   }
   return { style: out as DeckStyle, problems };
+}
+
+function readLogo(logo: NonNullable<DeckStyle['logo']>, assets: AssetSource, problems: StyleProblem[]): StyleLogo | undefined {
+  const main = readPicture('logo', logo.file, assets, problems);
+  if (!main) return undefined;
+  const more = (what: string, file: string | undefined): string | undefined => (file === undefined ? undefined : readPicture(what, file, assets, problems)?.href);
+  const [dark, mark, markDark] = [more('dark logo', logo.dark), more('square logo', logo.mark), more('dark square logo', logo.markDark)];
+  return { ...main, ...(dark ? { dark } : {}), ...(mark ? { mark } : {}), ...(markDark ? { markDark } : {}) };
 }
 
 function layered(first: AssetSource, then: AssetSource): AssetSource {
