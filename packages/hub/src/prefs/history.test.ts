@@ -70,6 +70,10 @@ describe("a person's own layer", () => {
     const over = await call('PUT', '/me/prefs', signed, { 'sprout.instructions': 'x'.repeat(page.max + 1) });
     expect([over.status, String(over.body['error'])]).toEqual([400, expect.stringContaining('Cut 1 first')]);
     expect((await call('PUT', '/me/prefs', signed, { 'sprout.instructions': 'x'.repeat(page.max) })).status).toBe(200);
+    // A layer above grew and left less room: the person still mends a line of theirs, and only a longer text is refused.
+    await saveLayer(t.ctx.db, me.org_id, ESTATE, 'Speak plainly. '.repeat(520).trim(), null);
+    const put = async (text: string): Promise<number> => (await call('PUT', '/me/prefs', signed, { 'sprout.instructions': text })).status;
+    expect([await put(`y${'x'.repeat(page.max - 1)}`), await put('y'.repeat(page.max + 1))]).toEqual([200, 400]);
   });
 
   test('an import beside instructions the person already saved is kept aside as the original only', async () => {
