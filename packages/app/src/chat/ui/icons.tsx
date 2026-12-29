@@ -78,7 +78,6 @@ export const ListTreeIcon = glyph('tree');
 export const StopIcon = glyph('stop');
 export const PinIcon = glyph('pin');
 export const TrashIcon = glyph('trash');
-export const InboxIcon = glyph('inbox');
 export const PanelIcon = glyph('panel');
 export const LinkIcon = glyph('link');
 export const ListIcon = glyph('list');

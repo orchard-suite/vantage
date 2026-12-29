@@ -3,14 +3,15 @@
  * One conversation in the page's list, on one line: its space where it
  * stands outside it, what kind it is, its title cut to fit, and how it
  * stands or how long since it moved. All the line leaves out is on its card.
- * On hover it offers to pin, snooze, or settle, or to come back from a
- * shelf. A double click renames it in place, a right click opens its menu,
- * and it drags to the pins, the settled, or back among the spaces.
+ * On hover it offers to snooze or settle, or to come back from a shelf. A
+ * double click renames it in place, a right click opens its menu, which
+ * holds the rest, such as Pin, and it drags to the pins, the settled, or
+ * back among the spaces.
  */
 import { memo, useState, type DragEvent, type MouseEvent } from 'react';
 import type { ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { cn } from '../ui/cn.ts';
-import { ClockIcon, InboxIcon, PinIcon, SquarePenIcon, UndoIcon } from '../ui/icons.tsx';
+import { CheckIcon, ClockIcon, SquarePenIcon, UndoIcon } from '../ui/icons.tsx';
 import { Menu, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { reasonIn } from '../../frame/chief-news.tsx';
@@ -112,6 +113,8 @@ function RenameField({ title, onDone }: { readonly title: string; readonly onDon
   );
 }
 
+/** How a row stands gives its place to the buttons while they show; a screen reader still hears it. */
+const END_YIELDS = '[li:focus-within>&>:last-child]:opacity-0 [li:hover>&>:last-child]:opacity-0';
 const LINE = 'pointer-events-none relative flex min-w-0 items-center gap-2 px-2 text-m';
 
 /** The link under a row, which opens its conversation, shows its card, and takes its clicks, drags, and keys. */
@@ -178,7 +181,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
   return (
     <li className={cn('relative list-none rounded-m [--row:var(--hover)]', open && '[--row:var(--raise)]')} data-conversation={c.id} data-section={section}>
       <RowLink row={props} turnedOff={props.renaming} />
-      <div className={cn(LINE, 'min-h-7.5', inSpace && 'pl-8.5')}>
+      <div className={cn(LINE, 'min-h-7.5', inSpace && 'pl-8.5', !props.renaming && END_YIELDS)}>
         <RowLine conversation={c} now={now} flat={!inSpace} shelf={shelf} open={open} title={titleOf(props)}>
           {props.hasDraft && !open ? <Draft /> : null}
         </RowLine>
@@ -189,7 +192,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
         </div>
       ) : null}
       {props.renaming ? null : (
-        <span className={cn('pointer-events-none absolute top-0.75 right-1 flex items-center gap-px rounded-m bg-linear-to-r from-transparent to-(--row) to-[16px] pl-4.5 opacity-0 [li:focus-within>&]:pointer-events-auto [li:focus-within>&]:opacity-100 [li:hover>&]:pointer-events-auto [li:hover>&]:opacity-100', section === 'snoozed' && 'pl-11')}>
+        <span className="pointer-events-none absolute top-0.75 right-1 flex items-center gap-px rounded-m bg-linear-to-r from-transparent to-(--row) to-[16px] pl-4.5 opacity-0 [li:focus-within>&]:pointer-events-auto [li:focus-within>&]:opacity-100 [li:hover>&]:pointer-events-auto [li:hover>&]:opacity-100">
           {section === 'settled' ? (
             <RowAction label="Un-settle" onClick={() => onAct(c.id, { kind: 'unsettle' })}>
               <UndoIcon className="size-3.5" />
@@ -200,12 +203,9 @@ export const ListRow = memo(function ListRow(props: RowProps) {
             </RowAction>
           ) : (
             <>
-              <RowAction label={section === 'pinned' ? 'Unpin' : 'Pin'} onClick={() => onAct(c.id, { kind: section === 'pinned' ? 'unpin' : 'pin' })}>
-                <PinIcon className="size-3.5" />
-              </RowAction>
               <SnoozeButton id={c.id} onAct={onAct} />
               <RowAction label="Settle" onClick={() => onAct(c.id, { kind: 'settle' })}>
-                <InboxIcon className="size-3.5" />
+                <CheckIcon className="size-3.5" />
               </RowAction>
             </>
           )}

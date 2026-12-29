@@ -10,7 +10,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { cn } from '../ui/cn.ts';
-import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, InboxIcon } from '../ui/icons.tsx';
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from '../ui/icons.tsx';
 import { Dot, NARROW_HIDES, SpaceMark } from './turn-mark.tsx';
 import { awayWords, dotOf, needsYou, NO_SPACE, chatTurn } from './turns.ts';
 import type { ShownSpace, SpaceList } from './use-space-groups.ts';
@@ -59,7 +59,7 @@ function SpaceHead({ space, now, press: Press, onToggle, onSettle, offered, drag
             offered && 'pointer-events-auto top-1 min-h-9 opacity-100 sm:min-h-9',
           )}
         >
-          <InboxIcon className="size-3" />
+          <CheckIcon className="size-3" />
           Settle {done.length} done
         </Press>
       ) : null}

@@ -6,7 +6,7 @@
  * with one act.
  */
 import type { ReactNode } from 'react';
-import { InboxIcon, UndoIcon } from '../ui/icons.tsx';
+import { CheckIcon, UndoIcon } from '../ui/icons.tsx';
 import { undoSummary, useUndoNotice, type UndoStore } from './undo.ts';
 
 const isMac = (): boolean => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -20,7 +20,7 @@ export const NOTICE_ACT = 'inline-flex min-h-11 shrink-0 cursor-pointer items-ce
 export function NoticeLine({ words, children }: { readonly words: string; readonly children: ReactNode }) {
   return (
     <div className="flex min-h-8 shrink-0 items-center gap-1.5 border-line border-t px-3 text-muted text-s">
-      <InboxIcon className="size-3 shrink-0 text-accent-ink" />
+      <CheckIcon className="size-3 shrink-0 text-accent-ink" />
       <span className="min-w-0 flex-1 truncate" title={words}>
         {words}
       </span>
