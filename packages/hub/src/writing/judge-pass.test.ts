@@ -18,5 +18,4 @@ test('two workers never pay for the same read, and a read that failed waits its 
   await expect(pass()).rejects.toThrow('the model is away');
   expect(await pass()).toBe(false);
   expect(runs).toBe(2);
-  await h.close();
 });
