@@ -12,6 +12,7 @@
  * Anywhere else they are made at the time it is.
  */
 import { Glob } from 'bun';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { programs } from '../packages/hub/src/db/test-server.ts';
 import { film } from '../packages/film/src/index.ts';
@@ -36,12 +37,13 @@ if (!chrome) throw new Error('no Chrome on this machine: name one in CHROME_PATH
 const slides = serveRenderer({ port: 0, chrome, browsers: 2 });
 const env = { ...process.env, SLIDE_RENDERER_URL: `http://127.0.0.1:${slides.port}`, ...(faketime ? { LD_PRELOAD: faketime, FAKETIME: String(clock), FAKETIME_DONT_FAKE_MONOTONIC: '1' } : {}) };
 const hub = Bun.spawn(['bun', join(root, 'scripts/preview-hub.ts'), String(port)], { cwd: root, env, stdout: Bun.file(join(root, 'out/films-hub.log')), stderr: 'inherit' });
+const said = (): string => readFileSync(join(root, 'out/films-hub.log'), 'utf8').slice(-2000);
 const base = `http://localhost:${port}`;
 try {
   const until = Date.now() + 180_000;
   while (!(await fetch(base, { method: 'HEAD' }).then((r) => r.ok, () => false))) {
-    if (hub.exitCode !== null) throw new Error('the preview hub stopped; out/films-hub.log says why');
-    if (Date.now() > until) throw new Error('the preview hub did not start in three minutes');
+    if (hub.exitCode !== null) throw new Error(`the preview hub stopped. The end of out/films-hub.log:\n${said()}`);
+    if (Date.now() > until) throw new Error(`the preview hub did not start in three minutes. The end of out/films-hub.log:\n${said()}`);
     await Bun.sleep(300);
   }
   const made = await film({ guide: join(root, 'guide'), base, only: process.argv.slice(2), clock: clock * 1000 });
