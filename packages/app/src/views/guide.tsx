@@ -14,6 +14,7 @@ import { MenuButton } from '../kit/controls.tsx';
 import { GuideArt } from '../kit/guide-art.tsx';
 import { Practice } from '../kit/guide-do.tsx';
 import { Blocks } from '../kit/guide-media.tsx';
+import { PageFirsts } from '../kit/badge-parts.tsx';
 import { PageCheck, QuizLink, QuizPage } from '../kit/guide-quiz.tsx';
 import { OrgBand, OrgFoot, OrgGroup, OrgHead, OrgList, OrgNote } from './guide-org.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -399,6 +400,7 @@ function Words({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
       <Blocks blocks={p.blocks} basics={<BasicsEnd m={m} p={p} />} note={(html) => (m.org ? <OrgNote org={m.org} html={html} /> : null)} onDone={(name) => keepDone(m.address, name)} />
       {p.check ? <PageCheck guide={m.address} page={p.id} check={p.check} /> : null}
       {p.quiz ? <QuizLink quiz={p.quiz} /> : null}
+      {p.firsts ? <PageFirsts list={p.firsts} /> : null}
       <Foot m={m} p={p} />
     </article>
   );

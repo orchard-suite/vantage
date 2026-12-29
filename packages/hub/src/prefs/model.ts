@@ -9,6 +9,7 @@ import { CardsSchema } from '../cards/schema.ts';
 import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_ALOUD, CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
+import { ABOUT_MAX, ASK_MAX } from '../people/about.ts';
 import { DAY_LANES } from '../day/lanes.ts';
 import { DayLanesSchema } from '../day/lanes-schema.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
@@ -40,10 +41,6 @@ export const IMPORT_MAX = 400_000;
 export const FACTS_MAX = 40;
 export const FactSchema = z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(300) }).strict();
 export type Fact = z.output<typeof FactSchema>;
-
-/** The longest words about themselves a person's page shows, and how many things to ask them. */
-export const ABOUT_MAX = 280;
-export const ASK_MAX = 8;
 
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */

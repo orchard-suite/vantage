@@ -32,6 +32,9 @@ import { useRecent } from './frame/recent.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
+import { BadgeDefs } from './kit/badge.tsx';
+import { BadgeNewsCard } from './frame/badge-news.tsx';
+import { FaceCards } from './frame/face-cards.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
 import { PromptRuns, promptMode } from './frame/prompt-run.tsx';
@@ -381,6 +384,9 @@ export function App() {
         </ActsContext.Provider>
       ) : null}
       <HoverCards />
+      <BadgeDefs />
+      <FaceCards />
+      {frame.user.viewing ? null : <BadgeNewsCard me={frame.user.id} />}
       <Toast text={toast.text} />
     </PromptsContext>
   );

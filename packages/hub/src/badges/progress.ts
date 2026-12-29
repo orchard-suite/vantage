@@ -8,8 +8,8 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { headingSlug, pagesOf } from '@vantage/model';
-import { guideHref } from '../guide/book.ts';
-import { quizzesOf } from '../guide/quiz.ts';
+import { guideHref, type GuideBook } from '../guide/book.ts';
+import { quizzesOf, type QuizEnd } from '../guide/quiz.ts';
 import { shippedCovered } from '../guide/coverage.ts';
 import { shippedGuide, SHIPPED_KEY } from '../guide/shipped.ts';
 import { can } from '../roles.ts';
@@ -71,6 +71,8 @@ export interface AllBadges {
   /** Levels of everyone's first round, held and there. */
   readonly levels: { readonly held: number; readonly of: number };
   readonly people: number;
+  /** They hold Founding Member, which is given and so is in no count here. */
+  readonly founder: boolean;
   readonly parts: readonly { readonly part: Part; readonly got: number; readonly rows: readonly BadgeRow[] }[];
   readonly firsts: readonly FirstsOf[];
   /** Up to three open firsts, each of another set, the least done first. */
@@ -89,6 +91,7 @@ export interface YearNumbers {
   /** Of what was finished, how much an agent of theirs worked. */
   readonly byAgents: number;
   readonly pages: number;
+  readonly pagesByAgents: number;
   readonly decisions: number;
   readonly runs: number;
   /** The most agents at work at one time. */
@@ -253,7 +256,7 @@ const nextOf = (sets: readonly FirstsOf[]): FirstRow[] =>
 
 export async function allBadges(db: Db, p: Principal): Promise<AllBadges | undefined> {
   if ((await badgeHub(db, p.orgId)).state !== 'on') return undefined;
-  const m = await mineOf(db, p.orgId, p.userId);
+  const [m, given] = await Promise.all([mineOf(db, p.orgId, p.userId), maybe(db, 'select 1 from badge_founders where user_id = $1 and given_at is not null', [p.userId])]);
   const listed = BADGES.filter((b) => b.id !== 'program-graduate' && (!b.retired || m.awards.some((a) => a.badge === b.id)));
   const parts = [...PARTS, ACROSS].map((part) => {
     const rows = listed.filter((b) => b.part === part).map((b) => rowOf(b, m));
@@ -268,6 +271,7 @@ export async function allBadges(db: Db, p: Principal): Promise<AllBadges | undef
     of: listed.length + allFirsts,
     levels: { held: listed.reduce((n, b) => n + Array.from({ length: levelsOf(b) }, (_, i) => first.has(at(b.id, 0, i + 1))).filter(Boolean).length, 0) + gotFirsts, of: listed.reduce((n, b) => n + levelsOf(b), 0) + allFirsts },
     people: m.people,
+    founder: given !== undefined,
     parts,
     firsts,
     tryNext: nextOf(firsts),
@@ -290,9 +294,10 @@ async function yearOf(db: Db, userId: string, m: Mine): Promise<YearNumbers> {
   const year = m.now.getFullYear();
   // Work of theirs that finished with proof, and how much of it an agent had taken on.
   const done = (await db.query<{ n: number; agents: number }>("select count(distinct thing)::int as n, (count(distinct thing) filter (where deed = 'shift'))::int as agents from badge_deeds where user_id = $1 and deed in ('proven', 'shift') and coalesce(until, at) >= make_date($2, 1, 1)", [userId, year]))[0]!;
+  const wrote = (await db.query<{ n: number }>("select count(*)::int as n from badge_deeds p join lateral (select v.surface from versions v where v.document_id = p.thing order by v.created_at limit 1) f on f.surface <> 'browser' where p.user_id = $1 and p.deed = 'page' and p.day >= make_date($2, 1, 1)", [userId, year]))[0]!;
   const things = (deed: string): Set<string> => new Set((m.tally.deeds.get(deed) ?? []).filter((d) => d.day.startsWith(String(year))).map((d) => d.thing));
   const flights = (m.tally.deeds.get('flight') ?? []).filter((d) => d.day.startsWith(String(year)));
-  return { year, finished: done.n, byAgents: done.agents, pages: things('page').size, decisions: things('decided').size, runs: things('flight').size, atOnce: steps('air', flights, m.now).at(-1)?.value ?? 0, read: pagesOf(shippedGuide().guide).filter((x) => m.read.has(x)).length, readOf: pagesOf(shippedGuide().guide).length };
+  return { year, finished: done.n, byAgents: done.agents, pages: things('page').size, pagesByAgents: wrote.n, decisions: things('decided').size, runs: things('flight').size, atOnce: steps('air', flights, m.now).at(-1)?.value ?? 0, read: pagesOf(shippedGuide().guide).filter((x) => m.read.has(x)).length, readOf: pagesOf(shippedGuide().guide).length };
 }
 
 /** The private half of a person's own page. */
@@ -325,8 +330,11 @@ export async function pageFirsts(db: Db, p: Principal, page: string): Promise<Fi
   return here.filter((f) => (SET_NEEDS[f.set] === 'office' ? user?.office : SET_NEEDS[f.set] === 'admin' ? can(p, 'people', 'act') : true)).map((f) => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start }));
 }
 
-/** The quiz each part's badge is for, by the quiz's id: what a reader who passes it earns. */
-export function quizBadge(quiz: string): Badge | undefined {
-  const title = quizzesOf(shippedGuide()).find((q) => q.id === quiz)?.title;
-  return BADGES.find((b) => 'count' in b.measure && b.measure.count === 'part-done' && b.measure.thing === title);
+/** The badge the quiz of a part gives, as whoever just ended that quiz stands on it: earned once every page is read too. */
+export async function partBadge(db: Db, p: Principal, book: GuideBook, run: string, end: Pick<QuizEnd, 'passed' | 'pages'>): Promise<BadgeArt | undefined> {
+  if (book.key !== SHIPPED_KEY || (await badgeHub(db, p.orgId)).state !== 'on') return undefined;
+  const row = await maybe<{ quiz: string }>(db, 'select quiz from guide_quizzes where id = $1 and user_id = $2', [run, p.userId]);
+  const title = quizzesOf(book).find((q) => q.id === row?.quiz)?.title;
+  const badge = BADGES.find((b) => 'count' in b.measure && b.measure.count === 'part-done' && b.measure.thing === title);
+  return badge && artOf(badge, end.passed && end.pages.read >= end.pages.of ? 1 : 0, 0);
 }

@@ -50,11 +50,17 @@ function FaceFill({ who, name }: { readonly who: Who; readonly name: string }) {
   return photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{initials(name)}</span>;
 }
 
+/** Whose face or name this is, for the card over it and the page a press opens (frame/face-cards.tsx); nothing for words that name no one. */
+const whose = (who: Who): { readonly 'data-who'?: string } => {
+  const id = typeof who === 'string' ? who : who.id;
+  return id ? { 'data-who': id } : {};
+};
+
 /** A person's round face: their photo, else their initials on their family's tint; their name on hover. */
 export function PersonFace({ who, size = 'md' }: { readonly who: Who; readonly size?: FaceSize }) {
   const name = whoName(who);
   return (
-    <span className={`avatar face fam-${familyFor(name)}${sized(size)}`} title={name} role="img" aria-label={name}>
+    <span className={`avatar face fam-${familyFor(name)}${sized(size)}`} title={name} role="img" aria-label={name} {...whose(who)}>
       <FaceFill who={who} name={name} />
     </span>
   );
@@ -64,7 +70,7 @@ export function PersonFace({ who, size = 'md' }: { readonly who: Who; readonly s
 export function Face({ who }: { readonly who: Who }) {
   const name = whoName(who);
   return (
-    <span className={`avatar fam-${familyFor(name)}`} title={name} role="img" aria-label={name}>
+    <span className={`avatar fam-${familyFor(name)}`} title={name} role="img" aria-label={name} {...whose(who)}>
       <FaceFill who={who} name={name} />
     </span>
   );
@@ -112,7 +118,7 @@ export function PersonLine({ who, size = 'sm', me }: { readonly who: Who; readon
   const name = me && who === me ? 'You' : whoName(who);
   const show = nameShow();
   return (
-    <span className="who-line">
+    <span className="who-line" {...whose(who)}>
       <PersonFace who={who} size={size} />
       {show === 'face' ? <span className="sr-only">{name}</span> : <span>{show === 'first' ? (name.split(/\s+/)[0] ?? name) : name}</span>}
     </span>
@@ -123,7 +129,7 @@ export function PersonLine({ who, size = 'sm', me }: { readonly who: Who; readon
 export function PersonRail({ who }: { readonly who: Who }) {
   const name = whoName(who);
   return (
-    <span className="rl-who" title={typeof who === 'string' ? who : name}>
+    <span className="rl-who" title={typeof who === 'string' ? who : name} {...whose(who)}>
       <span className={`avatar fam-${familyFor(name)}`} aria-hidden="true">
         <FaceFill who={who} name={name} />
       </span>

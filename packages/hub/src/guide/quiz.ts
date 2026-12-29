@@ -14,6 +14,7 @@ import { guideRoutes, headingSlug, pagesOf } from '@vantage/model';
 import { ulid } from '../decisions/ulid.ts';
 import { someones } from '../badges/keep.ts';
 import { noteDeeds, ownHand } from '../badges/did.ts';
+import type { BadgeArt } from '../badges/shown.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { guideHref, type GuideBook, type GuidePage } from './book.ts';
 import { awayPages, hashOf, readerPlace } from './seen.ts';
@@ -107,6 +108,8 @@ export interface QuizEnd {
   readonly look: readonly { readonly ask: string; readonly page: string; readonly title: string; readonly href: string }[];
   /** The pages it is on, and how many of them they read. */
   readonly pages: { readonly read: number; readonly of: number };
+  /** The badge its part gives, drawn as earned once every page is read and the quiz passed (VAN-5101). */
+  readonly badge?: BadgeArt;
 }
 export interface Answered {
   readonly right: boolean;

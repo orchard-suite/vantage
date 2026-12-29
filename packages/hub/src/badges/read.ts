@@ -91,11 +91,12 @@ export async function badgesOf(db: Db, orgId: string, userId: string, o: { reado
   if (!o.mine && (!row?.looked || hide.all)) return NOTHING;
   const kept = new Set(o.mine ? [] : hide.ids);
   const held = [...tops.flatMap((top) => (badgeOf.has(top.badge) ? [{ badge: badgeOf.get(top.badge)!, top }] : [])), ...(await graduates(db, tops, o.opens))].filter((h) => !kept.has(h.badge.id)).sort(byStanding(hub.people));
-  const shown = [...founder.filter((f) => !kept.has(f.id)), ...held.map(({ badge, top }) => shownBadge(badge, top, hub.people, isRare(top.holders, hub.people), wonWords(badge, top.need)))];
+  const first = founder.filter((f) => !kept.has(f.id));
+  const shown = held.map(({ badge, top }) => shownBadge(badge, top, hub.people, isRare(top.holders, hub.people), wonWords(badge, top.need)));
   const picks = (row?.picks ?? []).flatMap((id) => shown.filter((s) => s.id === id)).slice(0, PICKS);
   const mark = new Set(picks.map((p) => p.id));
   const firsts = tops.flatMap((t) => (firstOf.has(t.badge) && !kept.has(t.badge) ? [{ f: firstOf.get(t.badge)!, t }] : [])).sort((a, b) => FIRSTS.indexOf(a.f) - FIRSTS.indexOf(b.f));
-  return { badges: [...picks, ...shown.filter((s) => !mark.has(s.id))], picked: picks.length, firsts: firsts.map(({ f }) => pinOf(f, true)), total: shown.length + firsts.length };
+  return { badges: [...first, ...picks, ...shown.filter((s) => !mark.has(s.id))], picked: picks.length, firsts: firsts.map(({ f }) => pinOf(f, true)), total: first.length + shown.length + firsts.length };
 }
 
 /** What a first's holder reads, by its id. */

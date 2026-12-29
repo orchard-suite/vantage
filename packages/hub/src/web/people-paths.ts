@@ -4,6 +4,7 @@ export const PEOPLE_ROOM = '/admin/people-and-agents';
 
 export const PEOPLE_TABS = ['people', 'agents', 'teams'] as const;
 export type PeopleTab = (typeof PEOPLE_TABS)[number];
+export const PEOPLE_TAB_WORDS: Readonly<Record<PeopleTab, string>> = { people: 'People', agents: 'Agents', teams: 'Teams' };
 export const PEOPLE_SHOWS = ['all', 'in', 'pending', 'disabled'] as const;
 export type PeopleShow = (typeof PEOPLE_SHOWS)[number];
 
@@ -14,3 +15,6 @@ export function peopleHref(o: { readonly tab?: PeopleTab | undefined; readonly s
   if (o.show && o.show !== 'all') q.set('show', o.show);
   return `${PEOPLE_ROOM}${q.size ? `?${q}` : ''}`;
 }
+
+/** Badges, a tab beside the people who earn them (VAN-5101). */
+export const ADMIN_BADGES = '/admin/badges';

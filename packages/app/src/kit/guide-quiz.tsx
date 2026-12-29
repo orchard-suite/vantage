@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import type { Answered, Asked, QuizEnd, QuizView } from '../../../hub/src/guide/quiz.ts';
 import type { GuideQuiz } from '../../../hub/src/web/guide-model.ts';
 import { send } from '../lib/api.ts';
+import { BadgeArt } from './badge.tsx';
 import { Icon } from './icon.tsx';
 import { BarTitle } from './marks.tsx';
 
@@ -145,6 +146,15 @@ function End({ end, home, again }: { readonly end: QuizEnd; readonly home: strin
           </span>
         </a>
       ))}
+      {end.badge ? (
+        <div className="gq-badge">
+          <BadgeArt art={end.badge} size={60} />
+          <span>
+            <b>{end.badge.name}</b>
+            <small>{end.badge.level ? 'It is yours.' : `${read} of ${of} pages read. ${end.right} of ${end.of} right.`}</small>
+          </span>
+        </div>
+      ) : null}
       {end.passed ? <p>{read < of ? `You passed. You have read ${read} of its ${of} pages: read the rest to finish this part.` : of ? 'You passed, and you have read every page of it.' : 'You passed.'}</p> : <p>You keep the {word(end.right).toLowerCase()}. The {wrong === 1 ? 'other comes' : `${word(wrong).toLowerCase()} come`} back with new words, as soon as you want.</p>}
       <div className="gq-acts">
         {end.passed ? null : (

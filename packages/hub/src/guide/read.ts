@@ -18,6 +18,7 @@ import { coveredFeatures, healthOf, pageOf, shippedCovered } from './coverage.ts
 import { ORG_GUIDE, orgGuide } from './org.ts';
 import { orgSubjects } from './subjects.ts';
 import { SHIPPED_KEY, shippedGuide } from './shipped.ts';
+import { pageFirsts } from '../badges/progress.ts';
 import { pageQuestions, passedQuizzes } from './quiz.ts';
 import { awayPages, readerPlace, type CoveredFeature } from './seen.ts';
 
@@ -52,10 +53,10 @@ export async function guideView(ctx: AppContext, p: Principal, book: GuideBook, 
   const page = pageNamed(book, name)?.id;
   if (!page || ask.away.has(page)) return undefined;
   const tree = { ...guideTree(ask, page), ...org };
-  const [features, links, notes, check] = await Promise.all([guideFeatures(ctx, p, book), linksIn(ctx, p, book.pages.get(page)!.text), own ? orgNotes(ctx, p, own, page) : [], pageQuestions(ctx.dbRead, p, book, page)]);
+  const [features, links, notes, check, firsts] = await Promise.all([guideFeatures(ctx, p, book), linksIn(ctx, p, book.pages.get(page)!.text), own ? orgNotes(ctx, p, own, page) : [], pageQuestions(ctx.dbRead, p, book, page), book.key === SHIPPED_KEY ? pageFirsts(ctx.dbRead, p, page) : []]);
   const health = features ? pageOf(await healthOf(ctx, p, book, features, timeZone()), page) : undefined;
   const view = guidePageView({ ...ask, notes }, tree, page, health, links);
-  return view ? { ...tree, page: { ...view, ...(check ? { check } : {}) } } : undefined;
+  return view ? { ...tree, page: { ...view, ...(check ? { check } : {}), ...(firsts.length ? { firsts } : {}) } } : undefined;
 }
 
 /** One page of the organization's own, beside the tree of Vantage's guide; undefined for one this reader does not have. */

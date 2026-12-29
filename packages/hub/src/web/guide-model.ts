@@ -14,6 +14,7 @@ import { guideBlocks, HEAD, plain, practiceBlock, practicePath, text, type Guide
 export type { GuideArt } from '@vantage/model';
 export type { GuideBlock, GuideSlide } from './guide-blocks.ts';
 import type { OrgOnGuide, OrgOnPage } from './guide-org.ts';
+import type { FirstRow } from '../badges/progress.ts';
 export type { OrgMark, OrgOnGuide, OrgOnPage, OrgSubject } from './guide-org.ts';
 
 export interface GuideLink {
@@ -59,6 +60,8 @@ export interface GuidePageView {
   readonly check?: { readonly questions: readonly Asked[]; readonly right: readonly string[] };
   /** The quiz of its part, on the part's last page. */
   readonly quiz?: GuideQuiz;
+  /** The firsts it teaches, each with whether this reader has it (VAN-5101). */
+  readonly firsts?: readonly FirstRow[];
 }
 
 /** A quiz of a guide, and whether this reader passed it. */

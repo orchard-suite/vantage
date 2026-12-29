@@ -9,6 +9,7 @@ import { adminBadges, setBadgeState } from '../badges/admin.ts';
 import { DOOR_DEEDS, noteDeed, ownHand } from '../badges/did.ts';
 import { closeFounders, foundersOf, giveFounders, saveFounder, withdrawFounder } from '../badges/founders.ts';
 import { badgeNews, noteLooked, noteTold } from '../badges/news.ts';
+import { chiefTry } from '../badges/progress.ts';
 import { pickBadges, pressPrestige } from '../badges/press.ts';
 import { PICKS } from '../badges/read.ts';
 import { cardOf, personNamed } from '../people/profile.ts';
@@ -37,11 +38,17 @@ export function badgeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ ok: true });
   });
 
-  reg.add({ method: 'get', path: '/badges/news', summary: 'What the person was not told yet about their badges: what they earned or were given, each with why, and good news about ones they hold. Empty while badges are off', tag, auth: 'user', responses: { '200': '{ news?: { show, count, away, lines, about, added, upTo } }', ...HAND } });
+  reg.add({ method: 'get', path: '/badges/news', summary: 'What the person was not told yet about their badges: what they earned or were given, each with why, and good news about ones they hold. Empty while badges are off', tag, auth: 'user', responses: { '200': '{ news?: { show, count, away, lines, about, added, unseen, upTo } }', ...HAND } });
   app.get('/badges/news', async (c) => {
     const p = byHand(principal(c), "a person's badge news is theirs");
     const news = await badgeNews(ctx, p);
     return c.json(news ? { news } : {});
+  });
+
+  reg.add({ method: 'get', path: '/badges/try', summary: 'One first the person has not tried with their chief of staff, and the words that would do it, for the card to offer', tag, auth: 'user', responses: { '200': '{ try?: { art, ask } }', ...HAND } });
+  app.get('/badges/try', async (c) => {
+    const next = await chiefTry(ctx.db, byHand(principal(c), "what a person tried is theirs"));
+    return c.json(next ? { try: next } : {});
   });
 
   reg.add({ method: 'post', path: '/badges/told', summary: 'Note that a page showed the person their badge news, so no other device tells it again', tag, auth: 'user', body: { upTo: 'the upTo the news came with' }, responses: { '200': '{ ok }', ...HAND } });
@@ -95,12 +102,12 @@ export function badgeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
 
   /** Founding Member is a person's to give: no agent of an admin's gives it for them. */
   const giver = (p: Principal): Principal => byHand(requirePlatform(p), 'Founding Member is given by a Platform admin');
-  const Words = z.object({ person: z.string().min(1).max(320), words: z.string().trim().min(1).max(200) }).strict();
-  reg.add({ method: 'post', path: '/admin/badges/founders', summary: 'Write what a founding member did, to give now or later. Until it is given, only the admins who may give it see it. Audited', tag: 'admin', auth: 'admin', body: { person: 'their address or account id', words: 'what they did, in a line' }, responses: { '200': '{ founders }', ...PLATFORM, '409': 'the list is closed' } });
+  const Words = z.object({ person: z.string().min(1).max(320), words: z.string().trim().min(1).max(200), waits: z.string().trim().max(120).default('') }).strict();
+  reg.add({ method: 'post', path: '/admin/badges/founders', summary: 'Write what a founding member did, to give now or later. Until it is given, only the admins who may give it see it. Audited', tag: 'admin', auth: 'admin', body: { person: 'their address or account id', words: 'what they did, in a line', waits: 'what it waits for, or nothing when it is ready to give' }, responses: { '200': '{ founders }', ...PLATFORM, '409': 'the list is closed' } });
   app.post('/admin/badges/founders', async (c) => {
     const p = giver(principal(c));
     const a = await body(c, Words);
-    await saveFounder(ctx, p, (await personNamed(ctx, p, a.person)).id, a.words);
+    await saveFounder(ctx, p, (await personNamed(ctx, p, a.person)).id, a.words, a.waits);
     return c.json({ founders: await foundersOf(ctx.db, p.orgId) });
   });
 

@@ -19,6 +19,8 @@ export interface Founder {
   readonly name: string;
   /** What they did, which stands under the badge. */
   readonly words: string;
+  /** What a saved one waits for; nothing for one ready to give. */
+  readonly waits?: string;
   readonly savedBy: string;
   readonly givenBy?: string;
   readonly givenAt?: string;
@@ -32,7 +34,7 @@ export interface Founders {
 
 export async function foundersOf(db: Db, orgId: string): Promise<Founders> {
   const [rows, org, who] = await Promise.all([
-    db.query<{ user_id: string; words: string; saved_by: string; given_by: string | null; given_at: Date | null }>('select user_id, words, saved_by, given_by, given_at from badge_founders where org_id = $1 order by given_at nulls last, saved_at', [orgId]),
+    db.query<{ user_id: string; words: string; waits_for: string; saved_by: string; given_by: string | null; given_at: Date | null }>('select user_id, words, waits_for, saved_by, given_by, given_at from badge_founders where org_id = $1 order by given_at nulls last, saved_at', [orgId]),
     maybe<{ closed: Date | null }>(db, 'select founders_closed_at as closed from badge_orgs where org_id = $1', [orgId]),
     people(db, orgId),
   ]);
@@ -40,7 +42,7 @@ export async function foundersOf(db: Db, orgId: string): Promise<Founders> {
     const x = who.byId.get(id);
     return x ? (x.displayName ?? labelOf(x)) : 'someone who left';
   };
-  const all = rows.map((r) => ({ id: r.user_id, name: name(r.user_id), words: r.words, savedBy: name(r.saved_by), ...(r.given_at ? { givenBy: name(r.given_by ?? r.saved_by), givenAt: r.given_at.toISOString() } : {}) }));
+  const all = rows.map((r) => ({ id: r.user_id, name: name(r.user_id), words: r.words, savedBy: name(r.saved_by), ...(r.waits_for && !r.given_at ? { waits: r.waits_for } : {}), ...(r.given_at ? { givenBy: name(r.given_by ?? r.saved_by), givenAt: r.given_at.toISOString() } : {}) }));
   return { given: all.filter((f) => f.givenAt), saved: all.filter((f) => !f.givenAt), ...(org?.closed ? { closed: org.closed.toISOString() } : {}) };
 }
 
@@ -52,11 +54,11 @@ async function open(tx: Db, orgId: string): Promise<void> {
 const note = (tx: Db, p: Principal, what: string, target: string, details: Record<string, unknown> = {}): Promise<unknown> => auditRow(tx, { orgId: p.orgId, who: p.userId, what, surface: p.surface, target, details });
 
 /** Writes one person's words, for now or for later; the words of one already given may be mended, and nobody else reads the change as news. */
-export async function saveFounder(ctx: AppContext, p: Principal, userId: string, words: string): Promise<void> {
+export async function saveFounder(ctx: AppContext, p: Principal, userId: string, words: string, waits = ''): Promise<void> {
   if (!(await people(ctx.db, p.orgId)).byId.has(userId)) throw notFound('person');
   await ctx.db.transaction(async (tx) => {
     await open(tx, p.orgId);
-    await tx.query('insert into badge_founders (org_id, user_id, words, saved_by) values ($1, $2, $3, $4) on conflict (org_id, user_id) do update set words = excluded.words', [p.orgId, userId, words, p.userId]);
+    await tx.query('insert into badge_founders (org_id, user_id, words, waits_for, saved_by) values ($1, $2, $3, $4, $5) on conflict (org_id, user_id) do update set words = excluded.words, waits_for = excluded.waits_for', [p.orgId, userId, words, waits, p.userId]);
     await note(tx, p, 'badge.founder.save', `user:${userId}`);
   });
 }

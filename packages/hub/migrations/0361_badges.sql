@@ -98,6 +98,8 @@ create table badge_founders (
   org_id text not null references orgs(id) on delete cascade,
   user_id text not null references users(id) on delete cascade,
   words text not null,
+  -- What a saved one waits for, in the admin's words; empty for one ready to give.
+  waits_for text not null default '',
   saved_by text not null references users(id),
   saved_at timestamptz not null default now(),
   given_by text references users(id),

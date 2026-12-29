@@ -5,6 +5,7 @@
  * the Desk, and a few start off (VAN-6007). A pick saves at once through the API. A
  * job's row says that email for it is the reader's opt in (VAN-6006).
  */
+import type { Prefs } from '../prefs/model.ts';
 import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, type Channel, type NotificationKind } from '../notify/notify.ts';
 
 export interface NotifyKind {
@@ -21,6 +22,8 @@ export interface NotifyModel {
   readonly groups: readonly { readonly start: Channel; readonly title: string; readonly line: string; readonly kinds: readonly NotifyKind[] }[];
   /** Where email goes, or none when the account has no address. */
   readonly email: string | null;
+  /** How the reader hears of new badges, while badges are on (VAN-5101). */
+  readonly badges?: Prefs['badges.show'];
 }
 
 const GROUPS: readonly (readonly [Channel, string, string])[] = [

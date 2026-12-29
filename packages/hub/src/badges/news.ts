@@ -10,6 +10,7 @@ import { maybe } from '../db/db.ts';
 import type { Db } from '../db/db.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import type { Prefs } from '../prefs/model.ts';
+import { progress, tallyOf } from './judge.ts';
 import { roundOf, isMetal } from './ladder.ts';
 import type { PrestigeOffer } from './progress.ts';
 import { badgeHub, badgeOf, firstOf, isRare, type Hub } from './read.ts';
@@ -58,6 +59,8 @@ export interface BadgeNews {
   readonly about: readonly AboutLine[];
   /** Badges new to the list since their last look. */
   readonly added: number;
+  /** Something is theirs that their own page has not shown them yet, told or not. */
+  readonly unseen: boolean;
   /** The moment these were read: telling the hub they were shown names it, so one earned since is not lost. */
   readonly upTo: string;
 }
@@ -104,6 +107,7 @@ async function linesOf(ctx: AppContext, p: Principal, hub: Hub, all: readonly Fr
   // One that prestige was pressed on is past this offer.
   const golds = badges.filter(({ badge, top }) => badge.climb && top.level === 3).map((b) => b.top);
   const pressed = new Set(golds.length ? (await ctx.db.query<{ at: string }>("select badge || ' ' || round as at from badge_presses where user_id = $1", [p.userId])).map((r) => r.at) : []);
+  const tally = golds.length ? await tallyOf(ctx.db, p.userId) : undefined;
   return shown.map((top): NewsLine => {
     const thing = why.get(top.badge);
     const first = firstOf.get(top.badge);
@@ -112,7 +116,7 @@ async function linesOf(ctx: AppContext, p: Principal, hub: Hub, all: readonly Fr
     const s = shownBadge(badge, top, hub.people, isRare(top.holders, hub.people), '');
     const needs = roundOf(badge, top.round);
     const next = needs[top.level];
-    const offer = badge.climb && top.level === 3 && !pressed.has(`${badge.id} ${top.round + 1}`) ? { round: top.round + 1, count: top.need, gold: top.need, next: roundOf(badge, top.round + 1)[2]! } : undefined;
+    const offer = tally && badge.climb && top.level === 3 && !pressed.has(`${badge.id} ${top.round + 1}`) ? { round: top.round + 1, count: progress(badge, tally, new Map(), new Date()).count, gold: top.need, next: roundOf(badge, top.round + 1)[2]! } : undefined;
     return {
       art: s,
       ...(s.mark ? { mark: s.mark } : {}),
@@ -133,15 +137,16 @@ export async function badgeNews(ctx: AppContext, p: Principal): Promise<BadgeNew
   const hub = await badgeHub(ctx.db, p.orgId);
   if (hub.state !== 'on') return undefined;
   const now = new Date();
-  const [prefs, fresh, news, founder, added, away] = await Promise.all([
+  const [prefs, fresh, news, founder, added, away, unseen] = await Promise.all([
     readPrefs(ctx.db, p.userId),
     freshOf(ctx.db, p.orgId, p.userId, 'a.told_at is null'),
     ctx.db.query<{ badge: string; kind: 'rare' | 'followed' }>('select badge, kind from badge_news where user_id = $1 and told_at is null order by at', [p.userId]),
     maybe<{ words: string }>(ctx.db, 'select words from badge_founders where org_id = $1 and user_id = $2 and given_at is not null and told_at is null', [p.orgId, p.userId]),
     maybe<{ n: number }>(ctx.db, 'select count(*)::int as n from badge_list l join badge_people b on b.user_id = $1 and l.at > greatest(b.seen_at, b.list_told_at)', [p.userId]),
     maybe<{ away: boolean }>(ctx.db, `select coalesce(min(given_at) < now() - ${AWAY}, false) as away from badge_awards where org_id = $1 and user_id = $2 and told_at is null`, [p.orgId, p.userId]),
+    maybe(ctx.db, `select 1 from badge_people b where b.user_id = $1 and (exists (select 1 from badge_awards a where a.user_id = $1 and a.given_at > coalesce(b.seen_at, '-infinity')) or exists (select 1 from badge_founders f where f.user_id = $1 and f.given_at > coalesce(b.seen_at, '-infinity')))`, [p.userId]),
   ]);
-  const given: NewsLine[] = founder ? [{ art: { id: FOUNDER, name: 'Founding Member', part: 'Across everything', look: 'crest', icon: 'flag', level: 1, metal: false, stars: 0 }, word: 'Given to you', why: founder.words, picks: true }] : [];
+  const given: NewsLine[] = founder ? [{ art: { id: FOUNDER, name: 'Founding Member', part: 'Across everything', look: 'crest', icon: 'flag', level: 1, metal: false, stars: 0 }, word: 'Given to you', why: founder.words, picks: false }] : [];
   const lines = await linesOf(ctx, p, hub, fresh, ON_NEWS - given.length);
   const tops = news.length ? new Map((await freshOf(ctx.db, p.orgId, p.userId, 'true')).map((t) => [t.badge, t])) : new Map<string, Fresh>();
   const about = news.flatMap((n): AboutLine[] => {
@@ -153,7 +158,7 @@ export async function badgeNews(ctx: AppContext, p: Principal): Promise<BadgeNew
       ? [{ art, title: `${badge.name} is now rare`, says: `${shareWords(top.any, hub.people)} ${top.any === 1 ? 'has' : 'have'} it. It moved up on your page.` }]
       : [{ art, title: `Somebody followed you in ${badge.name}`, says: 'You were the only one. Now you are First here, for good.' }];
   });
-  return { show: prefs['badges.show'], count: fresh.length + given.length, away: away?.away ?? false, lines: [...given, ...lines], about, added: added?.n ?? 0, upTo: now.toISOString() };
+  return { show: prefs['badges.show'], count: fresh.length + given.length, away: away?.away ?? false, lines: [...given, ...lines], about, added: added?.n ?? 0, unseen: unseen !== undefined, upTo: now.toISOString() };
 }
 
 /** What is new on a person's own page since they last looked, big; nothing at their very first look, when all of it is. */

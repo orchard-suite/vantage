@@ -11,11 +11,12 @@
  * into More when it does not show, so every place stays a press away. Each
  * place's address is one constant.
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, useSyncExternalStore } from 'react';
 import type { FramePlace } from '../../../hub/src/web/app-page.ts';
 import { READER_THEMES, type ReaderTheme } from '../../../hub/src/theme.ts';
 import { markSvg } from '../../../render/src/kit.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
+import { badgeNews } from './badge-news-store.ts';
 import { PersonFace } from '../kit/marks.tsx';
 import { useDismiss } from '../kit/controls.tsx';
 import { named } from '../lib/people.ts';
@@ -168,11 +169,13 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
   const at = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), at);
   const go = (): void => setOpen(false);
+  const fresh = useSyncExternalStore(badgeNews.listen, badgeNews.unseen);
   return (
     <div className="me-menu" ref={at}>
       <button type="button" className="rb" aria-expanded={open} aria-haspopup="menu" aria-label={`${u.name}: preferences, admin, your account, the guide, and sign out`} {...(on === 'settings' || on === 'hub' ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(!open)}>
         <span className="ri">
           <PersonFace who={u.who} size="lg" />
+          {fresh ? <span className="rb-new" role="img" aria-label="New badges on your page" /> : null}
         </span>
       </button>
       {open ? (
@@ -181,6 +184,10 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
             <b>{named(u.name)}</b>
             {u.email && u.email !== u.name ? <span>{u.email}</span> : null}
           </div>
+          <a role="menuitem" href={`/people/${encodeURIComponent(u.id)}`} onClick={go}>
+            <Icon name="user" size={15} />
+            Your profile
+          </a>
           <a role="menuitem" href={RAIL.settings} onClick={go}>
             <Icon name="sliders" size={15} />
             Preferences
