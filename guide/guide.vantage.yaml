@@ -153,9 +153,9 @@ views:
   - id: meet-sprout
     kind: doc
     title: 'Meet Sprout, and make it yours'
-    line: 'Sprout is the agent inside Vantage. It can read, write, and do almost anything you can. Teach it how you like to be answered.'
+    line: 'Sprout is your helper inside Vantage. It does the legwork, and you make the calls. Tell it about your job, your people, and your week, so its help fits you.'
     file: pages/learn/meet-sprout.md
-    chapter: {before: 'What an item is, and how to find your way around.', after: 'Ask for real work, and get answers the way you like them.', uses: [sprout, your-sprout, voice, instructions]}
+    chapter: {before: 'What an item is, and how to find your way around.', after: 'Ask for real work, and get help that fits your job.', uses: [sprout, your-sprout, voice, instructions]}
   - id: give-an-agent-an-item
     kind: doc
     title: 'Give an agent one item'
