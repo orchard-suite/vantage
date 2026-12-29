@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.72.0](https://github.com/orchard-suite/vantage/compare/v11.71.0...v11.72.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show sprout's cost as money in orrery ([926ce44](https://github.com/orchard-suite/vantage/commit/926ce440ccf5b403eb813113590698f093966c8c))
+
+## [11.71.0](https://github.com/orchard-suite/vantage/compare/v11.70.1...v11.71.0) (2026-12-29)
+
+### Features
+
+* **vantage:** name people in the spend table ([ba21b8f](https://github.com/orchard-suite/vantage/commit/ba21b8fccf6264bd96c08d64d0a7d3eabe6d1f51))
+
+## [11.70.1](https://github.com/orchard-suite/vantage/compare/v11.70.0...v11.70.1) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** wake a chief of staff once per start ([b98907c](https://github.com/orchard-suite/vantage/commit/b98907c5428a8ea5762d1d320b319bb1baf47902))
+
+## [11.70.0](https://github.com/orchard-suite/vantage/compare/v11.69.0...v11.70.0) (2026-12-29)
+
+### Features
+
+* **vantage:** publish ai spend by week as a table ([1d23176](https://github.com/orchard-suite/vantage/commit/1d231761716a08ab1a9a5cd8bac07ec3e3eb0a72))
+
+## [11.69.0](https://github.com/orchard-suite/vantage/compare/v11.68.0...v11.69.0) (2026-12-29)
+
+### Features
+
+* **vantage:** show what ai cost on analytics ([c9d8fd7](https://github.com/orchard-suite/vantage/commit/c9d8fd77a8f2035c0588a99f8fec9882a7fdd192))
+
+## [11.68.0](https://github.com/orchard-suite/vantage/compare/v11.67.0...v11.68.0) (2026-12-29)
+
+### Features
+
+* **vantage:** ask for a prompt's blanks at launch ([9dba825](https://github.com/orchard-suite/vantage/commit/9dba8256fa660586c71dcbddbcbc5aebc2e9c6ff))
+
 ## [11.67.0](https://github.com/orchard-suite/vantage/compare/v11.66.0...v11.67.0) (2026-12-29)
 
 ### Features

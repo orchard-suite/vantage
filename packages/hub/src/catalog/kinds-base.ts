@@ -10,7 +10,12 @@ export interface FieldDef {
   readonly title: string;
   readonly description?: string;
   readonly values?: readonly string[];
+  /** How the catalog shows a number: as money. */
+  readonly format?: { readonly kind: 'currency'; readonly currency: string };
 }
+
+/** The format of a number of US dollars. */
+export const USD: NonNullable<FieldDef['format']> = { kind: 'currency', currency: 'USD' };
 
 export interface RelationDef {
   readonly target: string;

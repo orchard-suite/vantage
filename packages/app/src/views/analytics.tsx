@@ -1,6 +1,6 @@
 /**
  * Analytics (VAN-3081), as analytics-page.ts lays it out: the zoom and
- * whose facts, the week, the tiles, items shipped a day by workspace,
+ * whose facts, the week, the tiles, what AI cost, items shipped a day by workspace,
  * claim to shipped by size, the breakdowns, the load, the hours when a
  * time system is connected, and where Orrery keeps the same numbers. A
  * space's Analytics tab wears the work head; /analytics/<zoom> its own.
@@ -12,6 +12,7 @@ import type { AnalyticsModel, AnTable, AnTile, HoursRow, SegLink } from '../../.
 import { tileRef } from '../../../hub/src/widgets/tiles.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
+import { CostBox } from './analytics-cost.tsx';
 import { SpaceAbove } from './space-head.tsx';
 import { WorkHeader } from './work-head.tsx';
 
@@ -266,6 +267,7 @@ export function AnalyticsBody({ a }: { readonly a: AnalyticsModel }) {
           ))}
         </div>
       </section>
+      {a.cost ? <CostBox c={a.cost} /> : null}
       <div className="an-grid">
         <Shipped s={a.shipped} />
         <Sizes kinds={a.sizes} />

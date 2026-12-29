@@ -18,7 +18,7 @@ import { askedIn } from '../sprout/asked.ts';
 import { chiefNews } from '../sprout/chief-news.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
 import { append, createConversation } from '../sprout/store.ts';
-import { goPass } from './go-check.ts';
+import { goNet, goPass } from './go-check.ts';
 import { workOut } from './go-work.ts';
 import type { Goal } from './go-goals.ts';
 import { fromLabel, type Go, type GoNews } from './go.ts';
@@ -218,6 +218,16 @@ describe("the wake of started work says where each open item stands", () => {
     expect(wake.waits).toBe('Waits on you: nothing.');
     await w.agree(key);
   });
+  test('two checks at once that find the same start tell the Sprout conversation it came from once', async () => {
+    const w = await seeded();
+    const { ctx } = w.t;
+    const c = await createConversation(ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-test', SHARED_HOST);
+    const { id } = (await findItem(ctx, w.p, await w.task('Pick the price source'))).item;
+    await itemTransaction(ctx.db, (tx) => giveGo(tx, w.p.orgId, id, { by: w.p.userId, from: fromLabel({ conversation: c.id })!, words: 'Ship the price cache' }, actorOf(w.p)));
+    await Promise.all([w.pass(), goNet(ctx, w.p.orgId), w.pass()]);
+    expect(await ctx.db.query("select 1 from sprout_events where conversation_id = $1 and body ->> 'kind' = 'queued'", [c.id])).toHaveLength(1);
+  });
+
   test('a goal that waits, held and let go by the session on it each turn, never wakes that session: it takes nothing back, and the move stays', async () => {
     const w = await seeded();
     const { session } = w.t.made;

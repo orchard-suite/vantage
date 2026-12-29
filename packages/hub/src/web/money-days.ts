@@ -65,10 +65,10 @@ export function whole(n: number): string {
   return `$${Math.round(n).toLocaleString('en-US')}`;
 }
 
-/** Whole dollars for rows that add up to the rounded whole: largest remainder, rows under a dollar left as they are. */
-export function wholes(values: readonly number[]): number[] {
+/** Whole dollars for rows that add up to the rounded whole, or to `to` where a figure beside them said it: largest remainder, rows under a dollar left as they are. */
+export function wholes(values: readonly number[], to?: number): number[] {
   const big = values.map((v, i) => ({ v, i })).filter((x) => x.v >= 1);
-  const target = Math.round(values.reduce((s, v) => s + v, 0) - values.filter((v) => v < 1).reduce((s, v) => s + v, 0));
+  const target = Math.round((to ?? values.reduce((s, v) => s + v, 0)) - values.filter((v) => v < 1).reduce((s, v) => s + v, 0));
   const out = values.map((v) => (v >= 1 ? Math.floor(v) : v));
   let left = target - big.reduce((s, x) => s + Math.floor(x.v), 0);
   for (const x of [...big].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v)))) {

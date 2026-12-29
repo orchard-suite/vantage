@@ -215,7 +215,7 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   const said = c.done && speaks && owner && lead.scope ? { ...told, next: [...told.next, ...aheadLines(await programAhead(ctx, owner, lead.scope))] } : told;
   const carrier = plan ?? goals.find((g) => !closed(g)) ?? goals[0]!;
   const starter: Starter = { orgId, by: go.by, ...(go.from ? { from: go.from } : {}), seat, scope: lead.scope, builder: !!go.handed, about: within ?? `${named(lead)}${members.length > 1 ? ` and the rest you started with it` : ''}`, carrier: { id: carrier.id, key: carrier.key } };
-  const news = await itemTransaction(ctx.db, async (tx): Promise<GoNews> => {
+  const news = await itemTransaction(ctx.db, async (tx): Promise<GoNews | undefined> => {
     let acted = false;
     // Two passes at once (the net beside a pass over new events) find the same item to start. Whichever writes first tells of it: the other finds its mark here and says nothing of that item.
     const raced = await markedSince(tx, begun);
@@ -252,12 +252,12 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     if (log.length && speaks) await wakeSession(ctx, tx, starter, parts);
     for (const n of c.nudge) await nudge(tx, orgId, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'go-pass', payload: { look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `go-look:${l.goal.id}:${l.position}` });
-    return parts;
+    return log.length ? parts : undefined;
   });
   for (const g of c.drop) if (owner) await letGo(ctx, owner, g, !!plan);
   // A running plan that stopped moving gets a look from its space's planner (VAN-3211), once for this standstill; work someone else started in it may still move.
   if (plan && running && c.stalled && !(await movesIn(ctx.db, plan.id, grp))) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
-  if (c.log.length && speaks) await wakeHub(ctx, starter, news);
+  if (news && speaks) await wakeHub(ctx, starter, news);
   ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
 }
 

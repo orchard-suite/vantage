@@ -7249,6 +7249,15 @@ same rows, so a chart and an insight never disagree.
   `<zoom>` is a space slug, a scope id (a program, with every scope
   under it), `~` for every space you belong to, or `estate` for every
   space, which is for Platform admins and org readers.
+- **What AI cost** is its own section, in US dollars at list price:
+  `building` (an agent's work, which counts for the space that pays for
+  it) beside `talking` (chats with Sprout, planning, and small helpers,
+  which count for a person and stand in no space). It gives the week and
+  the week before, each day, each person, and what was built in each
+  space. It is a number about people, so it counts only the spaces where
+  you may read everyone's (below); talking shows at `estate` to those who
+  read the whole estate, and in your own numbers (`#mine`). Dollars are
+  the ones the limits count.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -7313,9 +7322,14 @@ same rows, so a chart and an insight never disagree.
     `median_hours`, `waited_hours`;
   - `vantage_spend_weekly`: a row a week, kind, space, and person: `kind`
     is `building` or `talking`, with `usd`, `usd_by_token` (what was paid
-    by the token, and not by a subscription), and `runs`. `space` is empty
-    for spend in no space, and `person` is empty where the numbers are not
-    shared by person;
+    by the token, and not by a subscription), and `runs`. `building` and
+    `talking` hold the same `usd` in its own column, to stack one on the
+    other. `space` says `In no space` for building no space pays for, and
+    `Talking` for talking. `person` is the person's address and `name`
+    their name; where the numbers are not shared by person, `person` is
+    empty and `name` says so;
+  - `vantage_spend_totals`: a row a week: `building`, `talking`, `usd`, and
+    `talking_part`, the percent of it that was talking;
   - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
