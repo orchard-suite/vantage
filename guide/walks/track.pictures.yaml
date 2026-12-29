@@ -124,7 +124,7 @@ pictures:
     crop: {y: 280}
     steps: [{press: css .wl-r .wl-box button >> nth=0}, {press: css .wl-r .wl-box button >> nth=1}]
   - name: lists-save
-    at: '/w/beacon?tab=work&query=owner%3A%20me%20state%3A%20open'
+    at: '/w/beacon?tab=work&look=list&query=owner%3A%20me%20state%3A%20open'
     steps: [{press: 'css main button:has-text("Save this view")'}]
   # Approvals
   - name: approve-card
