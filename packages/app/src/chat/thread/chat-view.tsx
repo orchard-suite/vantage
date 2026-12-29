@@ -72,6 +72,8 @@ import { workspaceAreaProps } from '../keys/workspace-focus.ts';
 import { NO_SIDE_CHAT, parseSideChatCommand, type SideChat } from '../panel/side-chat.ts';
 import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
 import { useConversationActs } from './use-conversation-acts.ts';
+import { tellNotSent } from './ask-more.ts';
+import { useFirstDay } from './first-day.ts';
 import { useThreadDetails } from '../details/use-thread-details.tsx';
 import { handInAnswer, handInAsk, handInQuestion, type HandIn } from '../hand-in/hand-in.ts';
 import { useAgreedSend } from '../hand-in/use-agreed-send.ts';
@@ -238,7 +240,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   // A new chat with no place, where the hub said why, cannot start: Sprout is off for its person.
   const off = shown === null && host === '' ? hostList.off : undefined;
   const talks = configured && off === undefined;
-  const offer = talks ? starters : undefined;
+  const firstDay = useFirstDay(talks && !starters && isNewChatState, agent, api.firstDay);
+  const offer = talks ? (starters ?? firstDay) : undefined;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const { asked, chief, past } = useStanding(shown, conversation, known?.day !== undefined, onTimeline.length > 0);
   const title = conversation?.title || known?.title || about?.title || NEW_TITLE;
@@ -392,7 +395,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         if (!drafts.read(at).prompt) drafts.setPrompt(at, said);
         if (at === fresh) kept.restore(space);
         files.restore(at, sending);
-        toastManager.add({ type: 'error', title: 'The message was not sent', description: words(error) });
+        tellNotSent(error);
       }
     })();
     return true;

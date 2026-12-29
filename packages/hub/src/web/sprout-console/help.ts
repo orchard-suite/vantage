@@ -74,7 +74,7 @@ export async function personHelp(a: At, id: string): Promise<ConsolePage> {
   ];
   const url = `${API}/people/${encodeURIComponent(id)}`;
   const things: Part[] = [
-    row(`Send ${first} the sign-in`, out.length || !who.signed || want.size ? `One link, in ${first}'s own chat.` : 'Nothing wants one now. It does no harm to send it.', { kind: 'call', label: 'Send', main: true, method: 'POST', url: `${url}/signin`, done: `Sent to ${first}.`, ...(link || !who.signed ? {} : { confirm: 'This hub has no sign-in page for people’s own tools, so the note links to Vantage. Send it?' }) }),
+    row(`Send ${first} the sign-in`, out.length || !who.signed || want.size ? `One link, in ${first}'s own chat.` : 'Nothing wants one now. It does no harm to send it.', { kind: 'call', label: 'Send', main: true, method: 'POST', url: `${url}/signin`, done: `Sent to ${first}.`, ...(link || !who.signed ? {} : { confirm: 'This hub has no sign-in page for people\'s own tools, so the note links to Vantage. Send it?' }) }),
     row(`Start ${first}'s Sprout fresh`, 'Ends the stuck answer. Keeps every chat.', { kind: 'call', label: 'Start fresh', method: 'POST', url: `${url}/fresh`, confirm: `End what ${first}'s Sprout is doing now? Every chat stays, and the next message starts clean.`, done: 'Done. The next message starts clean.' }),
     row(`Set up Your Sprout for ${first}`, `${first} sees what you set, and can change it back.`, {
       kind: 'form',

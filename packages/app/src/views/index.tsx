@@ -82,6 +82,7 @@ import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';
 import { KitView } from './kit.tsx';
 import { SproutView } from './sprout.tsx';
+import { SproutConsoleView } from './sprout-console/page.tsx';
 import { FilesView } from './files.tsx';
 import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
@@ -156,6 +157,7 @@ const VIEWS: Views = {
   'admin-friction': FrictionRoomView,
   'admin-friction-person': FrictionPersonView,
   'admin-sprout': AdminSprout,
+  'sprout-console': SproutConsoleView,
   'sprout-records': SproutRecords,
   records: RecordsView,
   record: RecordView,

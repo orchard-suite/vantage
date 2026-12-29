@@ -64,11 +64,13 @@ type RowBody =
       readonly showMeta: boolean;
       /** The person stopped the turn this reply ends. */
       readonly stopped: boolean;
+      /** The turn it answers, when the person may say how it was: one that ran here, not in the conversation this is a copy of. */
+      readonly turn?: string;
       /** The turn it ends, when the conversation may be forked after it. */
       readonly fork?: string;
     }
   /** The time, the copy button, and the Stopped mark of a turn's last reply, moved under the steps that followed it. */
-  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string }
+  | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly turn?: string; readonly text: string; readonly stopped: boolean; readonly fork?: string }
   | WorkTimelineRow
   | ShownRow
   /** A thing Sprout made or changed, as a card under the steps that made it. */
@@ -93,6 +95,8 @@ type RowBody =
   | { readonly kind: 'offer'; readonly id: string; readonly entry: EntryOf<'offer'> }
   /** A card of the person's Sprout that Sprout changed for them, with Undo (VAN-5096). */
   | { readonly kind: 'tuned'; readonly id: string; readonly entry: EntryOf<'tuned'> }
+  /** What an admin had Sprout tell the person. */
+  | { readonly kind: 'note'; readonly id: string; readonly entry: EntryOf<'note'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** A fact of the conversation's life drawn on its own: a subagent at work, a session cleared, a turn resumed or moved. */
@@ -196,6 +200,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
     const terminalReplyIds = new Set(groups.flatMap((group) => group.entries[terminalReplyIndex(group)]?.id ?? []));
     const last = entries[entries.length - 1];
+    const copiedTo = entries.findLast((entry) => entry.kind === 'forked')?.seq ?? -1;
     const working = conversation.state === 'working';
     const active = working ? openTurn(conversation) : undefined;
     const activeAnchorId = active ? groups.find((group) => group.turn === active.id)?.entries[0]?.id : undefined;
@@ -221,7 +226,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           // Each key the reply names reads as its title and opens its page, as the hub resolved it when the turn ended (VAN-0005).
           const links = turns.get(entry.turn)?.things?.links;
           const text = links ? linkEveryKey(entry.text, { get: (key) => links[key] }) : entry.text;
-          return { kind: 'message', role: 'assistant', id: entry.id, text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}) };
+          return { kind: 'message', role: 'assistant', id: entry.id, text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && entry.seq > copiedTo ? { turn: entry.turn } : {}), ...(showMeta && ended?.point ? { fork: entry.turn } : {}) };
         }
         case 'ask': {
           const { body } = entry;
@@ -233,6 +238,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           return { kind: 'offer', id: entry.id, entry };
         case 'tuned':
           return { kind: 'tuned', id: entry.id, entry };
+        case 'note':
+          return { kind: 'note', id: entry.id, entry };
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':
@@ -396,7 +403,7 @@ function metaAfterTrailingWork(rows: readonly MarkedRow[]): MarkedRow[] {
     }
     if (last < 0) return;
     moved.add(row.id);
-    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped, ...(row.fork ? { fork: row.fork } : {}) });
+    metaAfter.set(last, { kind: 'assistant-meta', id: `assistant-meta:${row.id}`, at: row.at, text: row.text, stopped: row.stopped, ...(row.turn ? { turn: row.turn } : {}), ...(row.fork ? { fork: row.fork } : {}) });
   });
   if (moved.size === 0) return [...rows];
   return rows.flatMap((row, index) => {

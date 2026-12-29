@@ -9,7 +9,7 @@ import { doorsFor, givenWith } from '../../sprout/watch/problem-acts.ts';
 import { actDays, problemOf } from '../../sprout/watch/problems.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { bar, link, pill, row, section, when, type Act, type Block, type Cell, type ConsolePage, type Part } from './blocks.ts';
-import { actWords, appTitles, count, countsIn, dayFrom, daysIn, DEAD_WORDS, FAIL_WORDS, lastDays, people, share } from './facts.ts';
+import { actWords, appTitles, count, countsIn, dayFrom, daysIn, DEAD_WORDS, FAIL_WORDS, FEW, lastDays, people, share } from './facts.ts';
 import { API, periods, type At, type Page } from './page-kit.ts';
 import { failsIn, howOften, kindsIn, problemName, since, startOf, troubleIn, withVersion } from './trouble.ts';
 
@@ -128,7 +128,7 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
   const said = (n: string): Act => ({ kind: 'form', label: 'Write it', form: { says: `Sprout tells each of them in their own chat. You do not see who.`, method: 'POST', url: `${API}/notes`, base: { to: `problem:${it.id}` }, fields: [{ kind: 'text', id: 'text', label: 'What to tell them', rows: 3, max: 600, needed: true, value: n }], save: 'Send it', done: 'Sprout told each of them.' } });
   const fixes: Part[] = [
     ...when(open && given, row(`Go back to ${app} tools version ${it.before}`, 'Everyone gets it in their next chat. You can undo this.', { kind: 'call', label: 'Go back', main: true, method: 'POST', url: `${API}/problems/${it.id}/back`, confirm: `Go back to version ${it.before} of ${app} tools for everyone?`, done: `Everyone gets version ${it.before} in their next chat.` })),
-    ...when(hit.ever, row(`Tell the ${people(hit.ever).toLowerCase()} ${hit.ever === 1 ? 'person' : 'people'}`, 'Sprout tells each one in their own chat. You do not see who.', said(open ? `${name} has been failing. We know, and it is being fixed. You did nothing wrong.` : `${name} failed for you lately. It works again.`))),
+    ...when(hit.ever, row(hit.ever < FEW ? 'Tell the people it hit' : `Tell the ${count(hit.ever)} people`, 'Sprout tells each one in their own chat. You do not see who.', said(open ? `${name} has been failing. We know, and it is being fixed. You did nothing wrong.` : `${name} failed for you lately. It works again.`))),
     ...when(open && doors.length, row(`Send it to the owner of ${app}${it.app === HUB_APP || it.app === WEB_APP ? '' : ' tools'}`, 'Files one item with these numbers on it.', { kind: 'form', label: 'Send', form: { method: 'POST', url: `${API}/problems/${it.id}/owner`, fields: [{ kind: 'choice', id: 'kind', label: 'Whose list of requests', value: doors[0]?.kind ?? '', options: doors.map((d) => [d.kind, d.name] as const) }], save: 'Send it' } })),
     ...when(open && own && switched.on, row(`Turn ${app} off for now`, 'Sprout says so when someone asks for it.', { kind: 'call', label: 'Turn off', method: 'POST', url: `${API}/problems/${it.id}/off`, confirm: `Turn ${app} off for everyone? Sprout reaches nothing in it until you turn it on again.`, done: `${app} is off.` })),
     ...when(open, row(it.state === 'fixing' ? 'Someone is on it' : 'Say that someone is on it', it.state === 'fixing' ? 'It closes by itself when calls work again.' : 'It leaves what needs you, and closes by itself when calls work again.', { kind: 'call', label: it.state === 'fixing' ? 'Nobody is' : 'Being fixed', quiet: true, method: 'POST', url: `${API}/problems/${it.id}/state`, body: { state: it.state === 'fixing' ? 'open' : 'fixing' } })),

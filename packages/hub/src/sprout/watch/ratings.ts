@@ -12,11 +12,8 @@ import { dayOf } from '../../day.ts';
 import { maybe, type Db } from '../../db/db.ts';
 import { notFound } from '../../http.ts';
 import { addCounts } from './fold.ts';
+import { RATED_NOTE_MAX, RATED_WHY, type RatedWhy, type Ratings } from './ratings-shape.ts';
 import { trialsOf } from './trials.ts';
-
-export const RATED_WHY = ['wrong', 'unfinished', 'long', 'tool', 'other'] as const;
-export type RatedWhy = (typeof RATED_WHY)[number];
-export const RATED_WORDS: Readonly<Record<RatedWhy, string>> = { wrong: 'Wrong fact', unfinished: 'Did not finish', long: 'Too long', tool: 'Used the wrong tool', other: 'Something else' };
 
 export const RatingSchema = z
   .object({
@@ -24,7 +21,7 @@ export const RatingSchema = z
     /** None takes the thumb away. */
     up: z.boolean().nullable(),
     why: z.enum(RATED_WHY).optional(),
-    note: z.string().trim().min(1).max(600).optional(),
+    note: z.string().trim().min(1).max(RATED_NOTE_MAX).optional(),
   })
   .strict();
 export type Rating = z.output<typeof RatingSchema>;
@@ -54,7 +51,7 @@ export async function rate(ctx: AppContext, o: { readonly orgId: string; readonl
 }
 
 /** What the person said of the answers of one of their conversations, by turn. */
-export async function ratingsOf(db: Db, conversationId: string, userId: string): Promise<Readonly<Record<string, { readonly up: boolean; readonly why?: RatedWhy; readonly note?: string }>>> {
+export async function ratingsOf(db: Db, conversationId: string, userId: string): Promise<Ratings> {
   const rows = await db.query<{ turn: string; up: boolean; why: RatedWhy | null; note: string | null }>('select turn, up, why, note from sprout_ratings where conversation_id = $1 and user_id = $2', [conversationId, userId]);
   return Object.fromEntries(rows.map((r) => [r.turn, { up: r.up, ...(r.why ? { why: r.why } : {}), ...(r.note ? { note: r.note } : {}) }]));
 }

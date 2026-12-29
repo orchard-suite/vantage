@@ -2,7 +2,8 @@
 import { nearDay, shortDay, timeZone } from '../../day.ts';
 import { gapsIn } from '../../sprout/gaps.ts';
 import { checksOf, type Check } from '../../sprout/watch/checks.ts';
-import { RATED_WORDS, sentNotes, type RatedWhy } from '../../sprout/watch/ratings.ts';
+import { RATED_WORDS, type RatedWhy } from '../../sprout/watch/ratings-shape.ts';
+import { sentNotes } from '../../sprout/watch/ratings.ts';
 import { sproutConfigured } from '../../sprout/credential.ts';
 import { bar, row, section, when, type Act, type Block, type Field, type Part, type Stat } from './blocks.ts';
 import { draftsIn, settled } from './drafts.ts';

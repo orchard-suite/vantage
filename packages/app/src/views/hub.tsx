@@ -11,8 +11,11 @@ import { PageHeader } from '../kit/marks.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { COLUMN_WORD, type BoxId, type Column, type MapBox, type Wire } from '../../../hub/src/web/hub-map-shape.ts';
+import { SPROUT_NAME } from '../../../hub/src/sprout/contract.ts';
 import { CallButton } from '../kit/settings.tsx';
 import { Time } from '../kit/time.tsx';
+import { Pill } from './sprout-console/acts.tsx';
+import { Leaf } from './your-sprout.tsx';
 
 type Hub = ViewOf<'hub'>;
 
@@ -169,6 +172,31 @@ function Headline({ m, pick }: { readonly m: Hub; readonly pick: (id: BoxId) => 
   );
 }
 
+/** Sprout, over the map: how many use it, whether it answers, and what is wrong with it. The whole band opens its section. */
+function SproutBand({ b }: { readonly b: Hub['sprout'] }) {
+  return (
+    <a className="hb-sprout" href={b.href}>
+      <span>
+        <Leaf size={24} />
+        {SPROUT_NAME}
+        {b.trouble ? <Pill text={b.trouble} tone="bad" /> : null}
+      </span>
+      {b.on ? (
+        <dl>
+          {b.stats.map((s) => (
+            <div key={s.label}>
+              <dt>{s.label}</dt>
+              <dd>{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <span>It is off here.</span>
+      )}
+    </a>
+  );
+}
+
 function Needs({ m }: { readonly m: Hub }) {
   return (
     <section className="hb-below-s" aria-labelledby="hb-needs">
@@ -267,6 +295,7 @@ export function HubView({ view: m }: { readonly view: Hub }) {
           : {})}
       />
       <Headline m={m} pick={pick} />
+      <SproutBand b={m.sprout} />
       <div className="hb-room">
         <div className="hb-map" ref={map}>
           {phone ? null : <Wires wires={m.wires} />}

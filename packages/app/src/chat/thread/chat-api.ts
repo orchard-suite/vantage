@@ -3,6 +3,8 @@ import type { ConversationSummary, Send, SproutAttachment, SproutPlace } from '.
 import type { OfferFacts } from '../../../../hub/src/sprout/offer-shape.ts';
 import type { StartPicks } from '../../../../hub/src/sprout/abilities.ts';
 import { attachFile, changeConversation, deleteConversation, forkConversation, offerFacts, readAttachment, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
+import type { FirstDay } from '../../../../hub/src/sprout/paths.ts';
+import { readFirstDay } from './first-day.ts';
 import type { RewindApi } from './use-timeline-rewind.ts';
 
 /** What the chat asks of the hub about a conversation. */
@@ -22,9 +24,11 @@ export interface ChatApi extends RewindApi {
   /** What a card that offers work says beside it, read now. */
   offerFacts(id: string): Promise<OfferFacts>;
   remove(id: string): Promise<unknown>;
+  /** What the organization says on a person's first day. */
+  firstDay?(): Promise<FirstDay>;
 }
 
 /** The hub's own answers. */
-export const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, snooze: (id, until) => changeConversation(id, { snoozedUntil: until }), offerFacts, remove: deleteConversation };
+export const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, snooze: (id, until) => changeConversation(id, { snoozedUntil: until }), offerFacts, remove: deleteConversation, firstDay: readFirstDay };
 
 export const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');

@@ -1,6 +1,5 @@
-/** The Sprout room's own parts (VAN-5048 point 4): the tabs, the settings form, and the stack of instruction layers. */
+/** The parts of the pages under the Sprout section (VAN-5021 point 19): the settings form, and the stack of instruction layers. */
 export const SPROUT_ROOM_CSS = `
-.spr .vtabs-at{margin:4px 0 14px}
 .spf{display:flex;flex-direction:column;gap:14px}
 .spf fieldset{margin:0;border:0;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .spf legend{float:left;width:100%;padding:0;margin:0 0 2px;font:var(--w-strong) var(--fs-m)/1.3 var(--font)}

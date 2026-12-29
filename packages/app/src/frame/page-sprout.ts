@@ -138,6 +138,7 @@ export const DECLARATIONS: Declarations = {
   'admin-friction': page('admin'),
   'admin-friction-person': page('admin'),
   'admin-sprout': page('admin'),
+  'sprout-console': page('admin'),
   'admin-health': page('admin'),
   'admin-organization': page('admin'),
   'admin-guide': page('admin'),
