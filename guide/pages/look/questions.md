@@ -13,6 +13,12 @@
 
 ![A step only you can do](pictures/step-card.webp)
 
+## After you answer
+
+- **Sprout asked.** Your answer goes to the conversation that asked, and Sprout goes on by itself. If it asked several things, it goes on after the last one.
+- **Where it stands.** The item says what you chose, and whether Sprout works on it, has stopped, or has not picked it up yet.
+- **It has not picked it up.** Press **Continue in Sprout** on the item. That sends your answer and opens the conversation.
+
 ## Limits
 
 - Never paste a secret into an ordinary answer or a comment. Use the box made for it.

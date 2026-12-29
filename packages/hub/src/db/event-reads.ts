@@ -88,6 +88,8 @@ function firstCaller(where: Error): string {
 
 /** What each statement was found to be, once in a process: a statement is judged by its text alone. */
 const checked = new Map<string, Promise<void>>();
+/** The statements found fine: each goes at once from then on, so it still leaves in the turn it was sent in and its trips count true. */
+const passed = new Set<string>();
 
 /**
  * A database whose reads of the log are checked. Each distinct statement is
@@ -104,7 +106,7 @@ export function eventReadsChecked(db: Db, plans: () => Promise<Db>): Db {
         const on = await plans();
         const rows = await on.query<{ 'QUERY PLAN': { Plan: PlanNode }[] }>(`explain (format json) ${text}`, params);
         const found = searchesOf(rows[0]!['QUERY PLAN'][0]!.Plan);
-        if (!found.length) return;
+        if (!found.length) return void passed.add(text);
         const why = `reads the event log by content across items (VAN-3122): ${found.join('; ')}\n${text.replace(/\s+/g, ' ').trim()}`;
         if (!REPORT) throw new Error(why);
         const at = firstCaller(where).trim().replace(/.*\/hub\/src\//, '');
@@ -117,7 +119,7 @@ export function eventReadsChecked(db: Db, plans: () => Promise<Db>): Db {
   const wrap = (inner: Db): Db => ({
     ...inner,
     async query(text, params) {
-      if (READS_LOG.test(text) && PLANNED.test(text) && !WRITES_LOG.test(text)) {
+      if (READS_LOG.test(text) && PLANNED.test(text) && !WRITES_LOG.test(text) && !passed.has(text)) {
         const where = new Error();
         // A test may read the log any way it likes to see what was written.
         if (!/\.test\.ts:/.test(firstCaller(where))) await check(text, params, where);

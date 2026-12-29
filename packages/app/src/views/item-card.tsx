@@ -181,6 +181,8 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
   const starts = useItemStart(m);
   // An agent of the hub's works on it: its acts wait until that ends (item-lock.tsx).
   const held = !!m.locked;
+  // Its conversation asked, was answered, and has not heard: the press on Continue sends the answer.
+  const owed = m.sprout?.open?.answered?.heard === false;
   const runs = m.agents?.runs;
   const moveTo = (to: string): MoveModel | undefined => m.state.moves.find((o) => o.to === to);
   const open = (p: Panel): void => setPanel((was) => (was && was.kind === p.kind && (was.kind !== 'note' || (p.kind === 'note' && was.to === p.to)) ? null : p));
@@ -229,7 +231,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
           </details>
         );
       case 'sprout':
-        return <SproutStart key="sprout" about={{ item: m.key, step: true }} label={b.label} says={m.sprout?.open ? 'Opens your Sprout conversation on this item, where it stands now.' : STEP_SAYS} lead={b.tone === 'primary'} quiet={b.tone === 'ghost'} small={b.tone !== 'primary'} opens={m.sprout?.open?.id} />;
+        return <SproutStart key="sprout" about={{ item: m.key, step: true }} label={b.label} says={owed ? 'Sends Sprout the answer it waits for, and opens the conversation.' : m.sprout?.open ? 'Opens your Sprout conversation on this item, where it stands now.' : STEP_SAYS} lead={b.tone === 'primary'} quiet={b.tone === 'ghost'} small={b.tone !== 'primary'} opens={owed ? undefined : m.sprout?.open?.id} />;
       case 'link':
         return (
           <a key={`l-${i}`} className={TONES[b.tone]} href={b.href}>

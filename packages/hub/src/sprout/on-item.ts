@@ -17,7 +17,7 @@ import { channelName } from '../db/db.ts';
 import { byId } from '../load/loader.ts';
 import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
-import { hubSession } from '../auth/principal.ts';
+import { HOSTED_RUN, hubSession } from '../auth/principal.ts';
 import { RUN_GONE_SQL } from '../tracking/wake-shape.ts';
 import { SPROUT_AGENT } from './agent.ts';
 
@@ -25,6 +25,13 @@ import { SPROUT_AGENT } from './agent.ts';
 export type OnWorks = 'step' | 'start';
 /** Why a conversation keeps its item: it works it, or, on a plan, it reads the plan again (plan-refresh.ts). One that reads a plan is no run of it, so nothing here counts it. */
 export type Works = OnWorks | 'refresh';
+
+/** The newest answer to a question a conversation asked on its item: what was picked, who picked it, and whether the conversation has heard it. */
+export interface Heard {
+  readonly pick?: string;
+  readonly by: string | null;
+  readonly heard: boolean;
+}
 
 /** One conversation on an item now: whose it is, how it works the item, where it stands, and since when. */
 export interface OnItem {
@@ -36,6 +43,7 @@ export interface OnItem {
   readonly since: string;
   /** When its last turn ended, once one has. */
   readonly ended?: string;
+  readonly answered?: Heard;
 }
 
 /**
@@ -49,9 +57,9 @@ export interface OnItem {
 export async function onItems(db: Db, orgId: string, itemIds: readonly string[]): Promise<Map<string, OnItem[]>> {
   const out = new Map<string, OnItem[]>();
   if (!itemIds.length) return out;
-  const rows = await db.query<{ id: string; item_id: string; user_id: string; works: OnWorks; state: ConversationState; created_at: Date; ended_at: Date | null }>(
+  const rows = await db.query<{ id: string; item_id: string; user_id: string; works: OnWorks; state: ConversationState; created_at: Date; ended_at: Date | null; answered: Heard | null }>(
     // A message the hub queued and no turn took yet is Sprout's to answer: it stands as at work.
-    `select c.id, o.item_id, c.user_id, o.works, case when exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') then 'working' else c.state end as state, c.created_at, c.ended_at
+    `select c.id, o.item_id, c.user_id, o.works, case when exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') then 'working' else c.state end as state, c.created_at, c.ended_at, a.answered
        from (
          select c.id, c.item_id, c.works from sprout_conversations c join item_rows i on i.id = c.item_id
           where c.org_id = $1 and c.item_id = any($2::text[])
@@ -60,11 +68,20 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
          union
          -- The claim names its conversation: Sprout's run is hubSession(sprout, conversation).
          select substr(i.claim_run, $4::int), i.id, 'start' from item_rows i left join runs r on r.org_id = i.org_id and r.id = i.claim_run
-          where i.org_id = $1 and i.id = any($2::text[]) and i.claim_run like $3 and i.claim_until > now() and not coalesce(${RUN_GONE_SQL}, false)
+          where i.org_id = $1 and i.id = any($2::text[]) and i.claim_run like $3 || '%' and i.claim_until > now() and not coalesce(${RUN_GONE_SQL}, false)
        ) o join sprout_conversations c on c.id = o.id and c.org_id = $1
+       -- What its newest answered question was answered with. A Start's run is woken by its item, so its answer is not told here.
+       left join lateral (
+         select jsonb_strip_nulls(jsonb_build_object('pick', case when e.data ->> 'via' is null then coalesce(e.data ->> 'answer', (select string_agg(x, ', ') from jsonb_array_elements_text(e.data -> 'picks') x)) end))
+             || jsonb_build_object('by', e.actor_id, 'heard', (e.data ->> 'chat' is not null and e.data ->> 'held' is null) or e.at <= coalesce(c.sent_at, c.created_at)) as answered
+           from item_events e join item_events q on q.item_id = e.item_id and q.type = 'asked' and q.data ->> 'id' = e.data ->> 'asked'
+          where e.item_id = o.item_id and e.type = 'answered' and coalesce(e.data ->> 'via', '') <> 'agent' and coalesce(e.data ->> 'when', '') <> 'asked'
+            and (e.data ->> 'chat' = c.id or q.run in ($3::text || c.id, $5::text || c.id)) and c.works is distinct from 'start'
+          order by e.position desc limit 1
+       ) a on true
       where c.job_run is null
       order by c.created_at desc`,
-    [orgId, [...new Set(itemIds)], `${CLAIMS}%`, CLAIMS.length + 1],
+    [orgId, [...new Set(itemIds)], CLAIMS, CLAIMS.length + 1, HOSTED_RUN],
   );
   // A conversation both opened on a step and holding the claim works the item to done: its claim says how.
   const claimed = new Set(rows.filter((r) => r.works === 'start').map((r) => `${r.item_id}:${r.id}`));
@@ -72,7 +89,7 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
     if (r.works === 'step' && claimed.has(`${r.item_id}:${r.id}`)) continue;
     const list = out.get(r.item_id) ?? [];
     if (list.some((x) => x.id === r.id)) continue;
-    list.push({ id: r.id, itemId: r.item_id, userId: r.user_id, works: r.works, state: r.state, since: new Date(r.created_at).toISOString(), ...(r.ended_at ? { ended: new Date(r.ended_at).toISOString() } : {}) });
+    list.push({ id: r.id, itemId: r.item_id, userId: r.user_id, works: r.works, state: r.state, since: new Date(r.created_at).toISOString(), ...(r.ended_at ? { ended: new Date(r.ended_at).toISOString() } : {}), ...(r.answered ? { answered: r.answered } : {}) });
     out.set(r.item_id, list);
   }
   return out;
@@ -82,7 +99,7 @@ export async function onItems(db: Db, orgId: string, itemIds: readonly string[])
 const CLAIMS = hubSession(SPROUT_AGENT.id, '');
 
 /** What the read of an item's conversations reads, so a request that wrote one of them reads it again. */
-const ON_READS = ['item_rows', 'runs', 'sprout_conversations', 'sprout_conversation_rows', 'sprout_queue'];
+const ON_READS = ['item_rows', 'item_events', 'runs', 'sprout_conversations', 'sprout_conversation_rows', 'sprout_queue'];
 
 /** The conversations on one item now, read with the request's other items' in one statement (VAN-3123). */
 export async function onItem(db: Db, orgId: string, itemId: string): Promise<OnItem[]> {

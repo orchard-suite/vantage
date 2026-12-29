@@ -23,6 +23,7 @@ import { dueStepChecks, keepStepAnswer } from './step-checks.ts';
 import { stepOfCheck } from './question-shape.ts';
 import { append, HUB, stateById } from './store.ts';
 import { rework, tellReworked } from './worked.ts';
+import { turnAnswered } from '../sprout/answer-back.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
 /** The most calls one run is handed. */
@@ -128,5 +129,6 @@ export async function keepChecks(ctx: AppContext, source: SourceRow, answers: re
     return { kept, moved };
   });
   await tellReworked(ctx, told);
+  await turnAnswered(ctx, told);
   return { ...out, warnings };
 }

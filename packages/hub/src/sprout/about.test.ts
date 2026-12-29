@@ -10,6 +10,8 @@ import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './sto
 import { aboutText, STEP_OPENED, untoldAbout } from './about.ts';
 import { sproutPrincipal } from './principal.ts';
 import { claim } from '../tracking/work.ts';
+import { ask } from '../tracking/questions.ts';
+import { findItem } from '../tracking/access.ts';
 
 /** The orders a text gives Sprout: the opening text carries facts, never what to do with them (VAN-5042 point 14). */
 const ordersIn = (text: string): string[] => ['Explain', 'Never ', 'never ', 'Help them', 'ask them', 'Ask them', 'say what it caused', 'make that move as them'].filter((w) => text.includes(w));
@@ -113,5 +115,50 @@ describe('a conversation opened from a card', () => {
     expect((await untoldAbout(t.ctx.db, (strict.body as unknown as ConversationSummary).id))!.text).toContain("At this step's level only a person makes it: the hub refuses it to an agent.");
     // A step is asked for with true, or not at all.
     expect((await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: 'yes' } })).status).toBe(400);
+  });
+
+  test("an answer reaches the step's chat that asked it, with no claim and while other work blocks the item: once, after the last of its questions; and a press on its button sends one that never reached it", async () => {
+    const { t, call } = await hub();
+    const { ctx } = t;
+    for (const title of ['Queue the orders', 'Print the labels']) expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title, owner: 'me' })).status).toBeLessThan(300);
+    const id = ((await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } })).body as unknown as ConversationSummary).id;
+    const ana = (await ctx.db.query<{ user_id: string }>('select user_id from sprout_conversations where id = $1', [id]))[0]!.user_id;
+    const sprout = (await sproutPrincipal(ctx.db, ana, id))!;
+    // Its first turn asks two questions and ends, and the item waits on other work.
+    const turnEnds = async (): Promise<void> => {
+      await append(ctx.db, id, [{ kind: 'state', state: 'done' }]);
+      await ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [id]);
+    };
+    const question = (text: string) => ask(ctx, sprout, 'ANA-1', text, crypto.randomUUID(), { header: 'A question', why: 'The design waits on it.', choices: [{ label: 'Hold them', line: 'Orders wait for a check.', pick: true, because: 'It is the safe one.' }, { label: 'Send them', line: 'Orders go at once.' }], asks: 'yours' });
+    const open = async () => (await findItem(ctx, sprout, 'ANA-1')).item.questions;
+    const heard = async () => (await ctx.db.query<{ text: string }>("select text from sprout_queue where conversation_id = $1 and scheduled and text <> $2 order by created_at, id", [id, STEP_OPENED])).map((r) => r.text);
+    const talk = async () => ((await call('/api/v1/items/ANA-1')).body['card'] as { talking: { state: string; answered?: { pick?: string; heard: boolean } }[] }).talking[0]!;
+    await question('Should a large order wait for a check?');
+    await question('Should a small order wait too?');
+    expect((await call('/api/v1/items/ANA-1/links', 'POST', { rel: 'waits-on', target: 'ANA-2' })).status).toBeLessThan(300);
+    await turnEnds();
+    const [first, second] = await open();
+    expect((await call('/api/v1/items/ANA-1/answer', 'POST', { question: first!.id, option: 'Hold them' })).status).toBeLessThan(300);
+    expect(await heard()).toEqual([]);
+    expect((await call('/api/v1/items/ANA-1/answer', 'POST', { question: second!.id, option: 'Send them' })).status).toBeLessThan(300);
+    const [told, ...more] = await heard();
+    expect(more).toEqual([]);
+    expect(told).toContain('"Should a large order wait for a check?" was answered: Hold them.');
+    expect(told).toContain('"Should a small order wait too?" was answered: Send them.');
+    // The page says it was picked up, and no agent is offered the answer as well.
+    expect(await talk()).toMatchObject({ state: 'working', answered: { pick: 'Send them', heard: true } });
+    expect((await findItem(ctx, sprout, 'ANA-1')).item.answer).toBeNull();
+
+    // An answer kept without its chat, as one was before answers went back: the page says so, and one press sends it, once.
+    await question('Should a gift order wait?');
+    await turnEnds();
+    await call('/api/v1/items/ANA-1/answer', 'POST', { option: 'Hold them' });
+    await ctx.db.query("delete from sprout_queue where conversation_id = $1 and text like '%gift order%'", [id]);
+    await ctx.db.query("update item_events set data = data - 'chat' where type = 'answered' and position = (select max(position) from item_events where type = 'answered')");
+    await ctx.db.query("update sprout_conversation_rows set sent_at = now() - interval '1 hour' where id = $1", [id]);
+    expect(await talk()).toMatchObject({ state: 'done', answered: { pick: 'Hold them', heard: false } });
+    for (let i = 0; i < 2; i++) expect(((await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } })).body as unknown as ConversationSummary).id).toBe(id);
+    expect((await heard()).filter((x) => x.includes('gift order'))).toHaveLength(1);
+    expect((await talk()).answered!.heard).toBe(true);
   });
 });

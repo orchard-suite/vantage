@@ -8,7 +8,7 @@
 | **The full page** | The same conversations with more room. |
 | **Attach** | Give it a file, a picture, or a part of the page. |
 | **The steps** | What it read and did on the way. You choose how much of this shows. |
-| **A question card** | When it needs you to pick, it asks with buttons. |
+| **A question card** | When it needs you to pick, it asks with buttons. When the question sits on an item, your answer there comes back to this conversation, and Sprout goes on. |
 | **An act that needs your yes** | It shows what it will do before it does it. |
 | **Model and persona** | Pick how strong a model to use, and how it behaves. |
 | **Your conversations** | Find, rename, copy, or delete old ones. |
