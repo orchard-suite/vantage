@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.4](https://github.com/orchard-suite/vantage/compare/v11.40.3...v11.40.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** send answers back to the sprout chat ([b73d770](https://github.com/orchard-suite/vantage/commit/b73d7705b0b4ae28a81debb4199e2e184f43f45b))
+
 ## [11.40.3](https://github.com/orchard-suite/vantage/compare/v11.40.2...v11.40.3) (2026-12-29)
 
 ### Bug Fixes
