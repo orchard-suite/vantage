@@ -80,9 +80,17 @@ jobs:
         run: |
           make films | tee films.txt || true
           { echo '```'; cat films.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          rm -f guide/films/*.stopped.png guide/pictures/*.stopped.png guide/pictures/practices/*.stopped.png
+          mkdir -p stopped
+          find guide/films guide/pictures -name '*.stopped.png' -exec mv {} stopped/ \;
           ls guide/films/looks.json
           echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+      - name: Keep the screen each stopped task stood at
+        uses: actions/upload-artifact@v7
+        with:
+          name: stopped
+          path: stopped
+          if-no-files-found: ignore
+          retention-days: 7
       - id: push
         uses: docker/build-push-action@v6
         with:
