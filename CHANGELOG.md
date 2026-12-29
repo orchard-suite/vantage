@@ -2,6 +2,51 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.65.0](https://github.com/orchard-suite/vantage/compare/v11.64.6...v11.65.0) (2026-12-29)
+
+### Features
+
+* **vantage:** let the reference host rest a chat ([6e178da](https://github.com/orchard-suite/vantage/commit/6e178da62a772177e0424d0d1e98a5866c4d729a))
+
+### Bug Fixes
+
+* **vantage:** press a thing once it stands still ([f568127](https://github.com/orchard-suite/vantage/commit/f568127c8dda0b54bfc6a11af07340761162b221))
+* **vantage:** give each guide task a free chat ([ce36753](https://github.com/orchard-suite/vantage/commit/ce3675369e8e72d32177b63d7e4cd1467c491410))
+
+## [11.64.6](https://github.com/orchard-suite/vantage/compare/v11.64.5...v11.64.6) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** fit a deck's slides to any screen ([dcbb99c](https://github.com/orchard-suite/vantage/commit/dcbb99cbfc3445f1ab033b4bda0ff424e031b01e))
+* **vantage:** export a deck in every slide format ([d00b5c9](https://github.com/orchard-suite/vantage/commit/d00b5c9a24444b77ab070870e26f1f293f9a80fd))
+* **vantage:** say an export's error, never save it ([1df0b31](https://github.com/orchard-suite/vantage/commit/1df0b3191f90bf8b79cf5706b1a54efb7b9991d8))
+* **vantage:** name the guide topic of a deck export ([f5dba2f](https://github.com/orchard-suite/vantage/commit/f5dba2fb757c26f3b33353248f33f1afb813e24e))
+
+## [11.64.5](https://github.com/orchard-suite/vantage/compare/v11.64.4...v11.64.5) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** show every open ask on an item ([5e3fdd7](https://github.com/orchard-suite/vantage/commit/5e3fdd72b0d346e51d51865365b826a1fe4e1991))
+* **vantage:** claim an item for its sandbox builder ([37f6625](https://github.com/orchard-suite/vantage/commit/37f6625033cb774d1f55e41a67a5048ae6dd8e25))
+
+## [11.64.4](https://github.com/orchard-suite/vantage/compare/v11.64.3...v11.64.4) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** space the pulse test's bars apart ([dbbde5b](https://github.com/orchard-suite/vantage/commit/dbbde5b7557ee0d5a5b7356e292976939ceb1402))
+
+## [11.64.3](https://github.com/orchard-suite/vantage/compare/v11.64.2...v11.64.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** keep an item open while a run waits ([f49e846](https://github.com/orchard-suite/vantage/commit/f49e8468c2aa6ca8fce06377b53dae39a6020123))
+
+## [11.64.2](https://github.com/orchard-suite/vantage/compare/v11.64.1...v11.64.2) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** mark where to start in every program ([40f885c](https://github.com/orchard-suite/vantage/commit/40f885c3e3b66075311e921a5ce426e8c5c2101c))
+
 ## [11.64.1](https://github.com/orchard-suite/vantage/compare/v11.64.0...v11.64.1) (2026-12-29)
 
 ### Bug Fixes

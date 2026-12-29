@@ -12,6 +12,9 @@ const AFTER_MS = 650;
 /** The hand's way from one thing to the next, in steps of one frame. */
 const WAY = { steps: 24, stepMs: 16 } as const;
 
+/** How often a thing is looked at until it stands still, for up to three seconds. */
+const STILL = { looks: 30, apartMs: 100 } as const;
+
 /** Moves a browser's clock by this many milliseconds, for an app whose own clock was moved the same way. It runs on from there. */
 export const atClock = (context: BrowserContext, by: number): Promise<unknown> => context.addInitScript((off) => {
   const Real = Date;
@@ -47,10 +50,21 @@ export class Hand {
     // Something that stays put, such as a list's head, may cover it where it stopped: the middle of the page is clear of those.
     const clear = (): Promise<boolean> => l.evaluate((e, [x, y]) => { const b = e.getBoundingClientRect(); const on = document.elementFromPoint(b.x + b.width * x, b.y + b.height * y); return on !== null && (e.contains(on) || on.contains(e)); }, at ?? ([0.5, 0.5] as const));
     if (!(await clear())) await l.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-    const box = await l.boundingBox();
+    const box = await this.still(l);
     if (!box) throw new Error('it has no place on the screen');
     // A wide row is pressed near its start, where its words are.
     await this.move(box.x + (at ? box.width * at[0] : Math.min(box.width / 2, 160)), box.y + box.height * (at?.[1] ?? 0.5));
+  }
+  /** Where a thing is once it stands still: a page that scrolls on by itself carries it out from under a press. */
+  private async still(l: Locator): Promise<Awaited<ReturnType<Locator['boundingBox']>>> {
+    let at = await l.boundingBox();
+    for (let i = 0; at && i < STILL.looks; i++) {
+      await this.page.waitForTimeout(STILL.apartMs);
+      const now = await l.boundingBox();
+      if (now && now.x === at.x && now.y === at.y) return now;
+      at = now;
+    }
+    return at;
   }
   async move(x: number, y: number): Promise<void> {
     if (!this.travels) {

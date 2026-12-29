@@ -41,6 +41,8 @@ Press the triangle at the top right, or the **P** key. The slide fills the scree
 
 Go forward with the arrow keys, Page Down, or a clicker. Press Esc to stop.
 
+On a phone, turn it sideways for the largest slide. Swipe left or right to change slides, and press the cross at the top right to stop.
+
 ---
 
 ## See your notes while you present
@@ -59,9 +61,17 @@ To add notes, ask Sprout: "Write notes for each slide, for a ten minute talk."
 | **C** | Comments on a part of the slide |
 | **?** | Lists every key |
 
-## Give someone a PowerPoint file
+## Give someone the deck as a file
 
-Press the [Export](view:import-export) button and pick **PowerPoint**. The slides can be edited there, and the notes come along. It is a copy: a change made in PowerPoint does not come back.
+Press the [Export](view:import-export) button and pick one.
+
+| Pick | What you get |
+|---|---|
+| **PowerPoint** | The whole deck, with its notes. A slide designed as a page comes as a picture; the words on the others can be edited. |
+| **PDF** | One slide on each page |
+| **PNG** or **SVG** | A picture of each slide, together in a zip file |
+
+Pick **This slide** to get only the slide you are on. A file is a copy: a change made in PowerPoint does not come back.
 
 ## Put live numbers on a slide
 

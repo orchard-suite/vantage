@@ -161,7 +161,7 @@ export const DOCK_STYLES = `
 @media ${SHORT}{
 .v-head{position:fixed;top:0;left:0;right:0;z-index:6;height:auto;min-height:0;padding:6px calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));background:none;border:none;pointer-events:none}
 .v-head>*{pointer-events:auto}
-.v-brand,.v-docbar,.v-tools>:not(.v-dock-btn):not(.v-more){display:none!important}
+.v-brand,.v-docbar,.v-tools>:not(.v-dock-btn):not(.v-more):not(.v-present-btn){display:none!important}
 .v-tools{margin-left:auto}
 .v-head .v-btn{height:34px;width:34px;padding:0;border-color:transparent;background:color-mix(in srgb,var(--raise) 88%,transparent);box-shadow:var(--shadow1)}
 .v-app:not(.v-present) .v-viewcard{display:none}

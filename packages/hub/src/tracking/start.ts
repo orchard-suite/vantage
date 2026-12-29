@@ -34,6 +34,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
+import { plainText } from '../decisions/lead.ts';
 import { money } from '../web/spend-words.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
@@ -53,12 +54,13 @@ import { answerRetry, retryAsked } from './retry.ts';
 import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { startOf } from './start-asks.ts';
+import { headOf } from './question-shape.ts';
 import { startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { startingOf } from './starting.ts';
 import { stateById } from './store.ts';
-import type { ItemState } from './state.ts';
+import type { ItemState, Question } from './state.ts';
 import { actorOf, put, repeat, type PutInput, type WriteAnswer } from './write.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -376,11 +378,13 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
     const others = `${await waiting(fresh)}${left ? `; ${left} ${left === 1 ? 'is' : 'are'} not yours to start` : ''}`;
     const mine = fresh.filter((w) => reach.get(w.id) === 'starts');
     if (!mine.length) return { status: 'done', line: `${s.key} is an epic, so its work is asked for, never the epic${others}`, key: s.key };
-    const free = mine.filter((w) => !w.waits).length;
-    const rest = mine.length - free;
+    const asked = mine.filter((w) => w.asked).length;
+    const free = mine.filter((w) => !w.waits && !w.asked).length;
+    const rest = mine.length - free - asked;
     const held = rest ? `, and ${rest === 1 ? 'one starts' : `${rest} start`} as what ${rest === 1 ? 'it waits' : 'they wait'} on ships` : '';
+    const stuck = asked ? `; ${asked} ${asked === 1 ? 'has an open ask, and starts' : 'have open asks, and start'} once a person answers` : '';
     const now = a.queue ? `are first in line: ${a.queue.why.split('. ')[0]}` : `${free === 1 ? 'starts' : 'start'} now, each with a builder of its own`;
-    return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${mine.length} open ${mine.length === 1 ? 'part' : 'parts'} ${now}${held}${others}`, key: s.key };
+    return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${mine.length} open ${mine.length === 1 ? 'part' : 'parts'} ${now}${held}${stuck}${others}`, key: s.key };
   }
   const go = await itemTransaction(ctx.db, async (tx) => {
     await answerRetry(tx, p.orgId, s.id, actor);
@@ -388,6 +392,9 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   });
   const where = plan ? ` in ${plan.title}` : '';
   if (a.ask) return { status: 'done', line: `${s.key} waits for a yes: only ${a.ask.who} may start builders in ${a.ask.space}, and is asked now. It starts in the name of whoever says yes`, key: s.key };
+  // An open ask holds the start until it is answered, and the answer names each: no builder opens before that.
+  const asks = ((await stateById(ctx.db, s.id))?.questions ?? []).filter((q) => !q.gate);
+  if (asks.length) return { status: 'done', line: `${s.key} is started${where}, and held: no builder opens until ${asks.length === 1 ? 'its open ask is' : `each of its ${asks.length} open asks is`} answered or withdrawn: ${asks.map(askName).join('; ')}`, key: s.key };
   const held = anyway === 'after' && a.warnings.some((w) => w.id === 'waits');
   const line = held ? `${s.key} starts once what it waits on is done${where}` : a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
   // The answer says where it runs: an agent that starts an item for a sandbox reads at once that it went to a machine.
@@ -395,6 +402,15 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const place = on === MACHINE ? await machineOf(ctx, p.orgId, from, p) : `the agent ${on}`;
   const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: on, scope: s.scope, builder: false });
   return { status: 'done', line: [line, ...(place ? [`it runs on ${place}`] : []), ...(deaf ? [deaf] : [])].join('; '), key: s.key };
+}
+
+/** The most of an ask's own words the answer to a start repeats. */
+const ASK_MAX = 80;
+
+/** An open ask in few words: what kind it is, and its header, else its title or the start of its first line. */
+function askName(q: Question): string {
+  const line = plainText(headOf(q.text));
+  return `the ${q.step ? 'step' : 'question'} "${q.header || (line.length > ASK_MAX ? `${line.slice(0, ASK_MAX - 1).trimEnd()}…` : line)}"`;
 }
 
 /** Who may say yes to a start of these items, across their spaces, in a sentence's words. */

@@ -230,7 +230,7 @@ function SpacesEdit({ m, close }: { readonly m: LimitsModel; readonly close: () 
               <tr>
                 <th scope="row">
                   In no space
-                  <small>Only the company limit holds it.</small>
+                  <small>Only the company limit covers it.</small>
                 </th>
                 {use(t.none)}
                 <td />

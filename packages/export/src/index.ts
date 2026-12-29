@@ -4,6 +4,7 @@ export { renderVsdx, vsdxPage, type VsdxOptions } from './vsdx.ts';
 export { clipboardSvg, clipboardPng, type ClipboardOptions } from './clipboard.ts';
 export type { ExportPage, ExportTheme } from './common.ts';
 export { renderPptx, type PptxOptions } from './pptx/pptx.ts';
+export { decksToWrite, isDeckFormat, writeDeck, type DeckFile, type DeckFiles, type DeckFormat } from './deck-files.ts';
 export { renderSlidesPdf } from './pptx/pdf-slides.ts';
 export { buildSite, SITE_HEADERS, type SiteDocument, type SiteFile, type SiteInput, type SiteWorkspace } from './site/site.ts';
 export { telemetryScript as siteTelemetryScript, type SiteTelemetry } from './site/telemetry.ts';

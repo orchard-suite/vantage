@@ -26,7 +26,7 @@ export interface SlidePick {
   readonly anchor: SlideAnchor;
   readonly rect: DOMRect;
   /** A small picture of each part picked, up to three, or of the area. */
-  readonly crops: readonly SVGSVGElement[];
+  readonly crops: readonly HTMLElement[];
   readonly end: () => void;
 }
 
@@ -95,15 +95,6 @@ function middleOf(edge: Element): { x: number; y: number; screen: DOMRect } | un
   return { x: p.x, y: p.y, screen: new DOMRect(s.x - 4, s.y - 4, 8, 8) };
 }
 
-/** The slide's own rectangle on screen inside a frame fitted with `meet`. */
-function slideRect(frame: SVGSVGElement, view: BundleView): DOMRect {
-  const r = frame.getBoundingClientRect();
-  const aspect = view.width / view.deck!.slideHeight;
-  const w = Math.min(r.width, r.height * aspect);
-  const hgt = w / aspect;
-  return new DOMRect(r.left + (r.width - w) / 2, r.top + (r.height - hgt) / 2, w, hgt);
-}
-
 /** Where an anchor's mark sits: the box, the line, or the slide's own corner of a part. */
 function cornerOf(a: CiteMark['anchor']): string {
   if (a.kind === 'box') return `${a.view} box ${a.ids[0] ?? ''}`;
@@ -151,10 +142,11 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
   app.main.addEventListener('pointerdown', pressed, true);
   app.main.addEventListener('click', clicked);
 
-  const shownDeck = (): { view: BundleView; frame: SVGSVGElement; slide: number } | undefined => {
+  const shownDeck = (): { view: BundleView; over: SVGSVGElement; ground: HTMLElement; slide: number } | undefined => {
     const view = app.context.drawn;
-    const frame = app.root.querySelector<SVGSVGElement>('.v-slides-stage > svg');
-    return view?.deck && view.kind === 'deck' && frame ? { view, frame, slide: app.slides.index } : undefined;
+    const ground = app.root.querySelector<HTMLElement>('.v-slides-stage');
+    const over = ground?.querySelector<SVGSVGElement>('.v-slide-over');
+    return view?.deck && view.kind === 'deck' && ground && over ? { view, over, ground, slide: app.slides.index } : undefined;
   };
 
   /** Draws the marks that belong to what is on the stage now: boxes and lines in the diagram, regions on the slide shown. */
@@ -200,7 +192,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
         outlines.push(g);
         numbers.push(mark);
       }
-      deck.frame.append(...outlines, ...numbers);
+      deck.over.append(...outlines, ...numbers);
       return;
     }
     const svg = app.root.querySelector<SVGSVGElement>('.v-stage > svg');
@@ -263,7 +255,7 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     if (!deck || !src) return false;
     pickingOn = deck.slide;
     const parts = partsOfSlide(src, deck.view, deck.slide);
-    picking = pickOnSlide({ view: deck.view, slide: deck.slide, source: src.id, rect: slideRect(deck.frame, deck.view), ground: deck.frame.getBoundingClientRect(), parts, picked: (anchor, rect, crops) => host.picked({ anchor, rect, crops, end: leave }) });
+    picking = pickOnSlide({ view: deck.view, slide: deck.slide, source: src.id, rect: deck.over.getBoundingClientRect(), ground: deck.ground.getBoundingClientRect(), parts, picked: (anchor, rect, crops) => host.picked({ anchor, rect, crops, end: leave }) });
     app.root.classList.add('v-citing');
     return true;
   };

@@ -121,9 +121,12 @@ function play(s: Stage, words: string, conversation: string): AsyncIterable<Act>
   })();
 }
 
+/** A chat gives its place back this long after its turn, as on a real host: every film and practice is one person's, who may hold only a few open. */
+const RESTS_MS = 3000;
+
 /** Puts every chat of the preview on this agent, through the hub at `url`, for as long as the preview runs. */
 export async function holdStage(s: Stage, url: string): Promise<void> {
   const token = await shareHost(s.t.ctx, s.admin);
-  const start = (): ReturnType<ReferenceHost['open']> => new ReferenceHost({ person: '', play: (words, conversation) => play(s, words, conversation) }).open();
+  const start = (): ReturnType<ReferenceHost['open']> => new ReferenceHost({ person: '', idleMs: RESTS_MS, play: (words, conversation) => play(s, words, conversation) }).open();
   void holdShared({ url, token, start, signal: new AbortController().signal });
 }

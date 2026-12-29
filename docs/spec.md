@@ -342,7 +342,9 @@ Required additions:
   notes, and the style as the theme; a view of boxes and lines is native
   shapes, any other view a picture. A deck's `pdf` is one 960 by 540 point
   page per slide, its words selectable, in the style's face where its
-  licence is `web-and-embed`. The style's logo sits on the slide master
+  licence is `web-and-embed`. From the hub and in a publication a deck also
+  leaves as `png` or `svg`, a file per slide, each holding its own pictures;
+  an export may name one slide. The style's logo sits on the slide master
   and the footer words, the fixed line, and the number in footer
   placeholders; a table is a PowerPoint table. Import reads a `.pptx` into
   a deck (titles, bullets at their levels, text, the first picture, a
@@ -6995,6 +6997,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and the facets beside its bar, and a person
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
+  While an item waits on a run or on a record's ruling, the hub never
+  finishes it, whatever landed or was released (VAN-3128): a closing
+  commit is linked as proof and meets no line. A wait that ended well
+  works the item out again from its proof.
 - **One work list** (VAN-5073). A space's Work tab is one
   list of all its work, every kind but the agents' watchlist,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a
@@ -7430,6 +7436,13 @@ same anchors the page draws).
   A run that finds a repository's head moved with no push heard since the
   read before reports a missed event (`forge.events.missed`, on the run's
   warnings). A repository that never heard a push reports nothing.
+- A conversation on the shared host tells its own pushes, as the host
+  contract's `pushed` event (`docs/host-contract.md`). The hub keeps the
+  commits as that conversation's run's in the transaction that takes the
+  event, then runs the same connectors a forge push does, so its commit
+  claims the item it names and is its proof with no word from the forge
+  (VAN-5035). The run is made at the conversation's first turn, and an
+  item's builder holds its item from then (VAN-5085).
 - A change in the estate reaches the event door as
   `vantage.things.changed`, data `{ things }`: the address of each thing
   that changed, as its own system names it, such as a secret's URL. It

@@ -276,6 +276,8 @@ export interface OrchestratePage extends PageAt {
   readonly of?: ListSpace;
   /** The lineup of the highest scope that steers, as item keys in order (VAN-3086); absent when none keeps one. */
   readonly lineup?: { readonly scope: string; readonly name: string; readonly keys: readonly string[] };
+  /** With every place in view, the lineup of each place that `lineup` does not steer, by its id: the one it has when it is opened. */
+  readonly lineups?: Readonly<Record<string, readonly string[]>>;
   /** The scope a lineup move writes to: the lineup's own, the program in view, else the top of the tree. */
   readonly steer?: string;
   /** The goals a filter may pick work toward. */

@@ -11,12 +11,15 @@
  * where its work starts (VAN-3136).
  */
 import { inHand } from '../sprout/chat-step.ts';
+import { beatHosted, hostedRun, hostedTurnRuns, keepHostedRun } from '../sprout/hosted-run.ts';
+import { SPROUT_AGENT } from '../sprout/agent.ts';
+import { SHARED_HOST } from '../sprout/hosts.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { placeRun } from './spend-place.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
-import { backgroundOf, runOf, type Principal } from '../auth/principal.ts';
+import { backgroundOf, HOSTED_RUN, runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { inService } from '../in-service.ts';
 import { clockOf } from '../day.ts';
@@ -72,8 +75,11 @@ export interface MadeCommit {
   readonly files: readonly string[];
 }
 
-/** Keeps the commits a session says it made (VANW-1426), and of each it tells whole, the items it names and the screens it changed (VAN-3135). */
-export async function reportCommits(ctx: AppContext, p: Principal & { readonly run: string }, shas: readonly string[], made: readonly MadeCommit[] = []): Promise<{ readonly kept: number }> {
+/** Keeps the commits a session says it made (VANW-1426). */
+export const reportCommits = (ctx: AppContext, p: Principal & { readonly run: string }, shas: readonly string[], made: readonly MadeCommit[] = []): Promise<{ readonly kept: number }> => keepCommits(ctx.db, p, shas, made);
+
+/** Keeps the commits a run made, and of each told whole, the items it names and the screens it changed (VAN-3135). */
+export async function keepCommits(db: Db, at: { readonly orgId: string; readonly run: string }, shas: readonly string[], made: readonly MadeCommit[] = []): Promise<{ readonly kept: number }> {
   const kept = [...new Set(shas.map((s) => s.toLowerCase()))];
   if (!kept.length) return { kept: 0 };
   const told = new Map(made.map((m) => [m.sha.toLowerCase(), m]));
@@ -82,27 +88,30 @@ export async function reportCommits(ctx: AppContext, p: Principal & { readonly r
     const names = namedKeys({ message: m?.message ?? '' });
     return { sha, work: names.work, closes: names.closes, screens: (m?.files ?? []).filter(drawsScreen) };
   });
-  await ctx.db.query(
+  await db.query(
     `insert into run_commits (org_id, run_id, sha, work, closes, screens)
      select $1, $2, r.sha, r.work, r.closes, r.screens from jsonb_to_recordset($3::jsonb) as r(sha text, work text[], closes text[], screens text[])
      on conflict do nothing`,
-    [p.orgId, p.run, JSON.stringify(rows)],
+    [at.orgId, at.run, JSON.stringify(rows)],
   );
   // An item one names may say what the run's spend was for.
-  if (rows.some((r) => r.work.length)) await placeRun(ctx.db, p.orgId, p.run);
+  if (rows.some((r) => r.work.length)) await placeRun(db, at.orgId, at.run);
   return { kept: kept.length };
 }
 
 /**
  * The live run that said it made this commit (VANW-1426, amending
  * VAN-5035), when one did. A run whose folder only stands on the commit
- * made nothing: another session in the same checkout did.
+ * made nothing: another session in the same checkout did. A conversation
+ * on the shared host is live while a turn of it runs: one that rests holds
+ * nothing (rest.ts).
  */
 export async function runAtCommit(db: Db, orgId: string, sha: string): Promise<{ readonly run: string; readonly userId: string; readonly agentId: string | null } | undefined> {
   const row = await maybe<{ id: string; user_id: string; agent_id: string | null }>(
     db,
     `select r.id, r.user_id, r.agent_id from run_commits c join runs r on r.org_id = c.org_id and r.id = c.run_id
       where c.org_id = $1 and left(c.sha, 7) = left($2, 7) and $2 like c.sha || '%' and r.user_id is not null and not ${RUN_GONE_SQL}
+        and (r.id not like '${HOSTED_RUN}%' or ${hostedTurnRuns('r.org_id', 'r.id')})
       order by c.at desc limit 1`,
     [orgId, sha.toLowerCase()],
   );
@@ -187,21 +196,28 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
  * a turn of the conversation runs: one that rests holds nothing (rest.ts),
  * and an item that waits has nothing to work. Called as a turn starts, and
  * when the session first beats or beats again after its process ended,
- * whichever comes last, so the order of the two never matters. `home` is
+ * whichever comes last, so the order of the two never matters. On the
+ * shared host nothing beats: the conversation is its own run
+ * (hosted-run.ts), made here as its turn starts. `home` is
  * the organization whose host runs it, which serves its proving spaces too.
  */
 export async function claimStarted(ctx: AppContext, home: string, session: string): Promise<void> {
-  const r = await maybe<{ org_id: string; item_id: string; run: string; user_id: string; agent_id: string | null }>(
+  const c = await maybe<{ id: string; org_id: string; item_id: string; user_id: string; shared: boolean; run: string | null; agent_id: string | null }>(
     ctx.db,
-    `select c.org_id, c.item_id, r.id as run, r.user_id, r.agent_id
+    `select c.id, c.org_id, c.item_id, c.user_id, c.host = '${SHARED_HOST}' as shared, r.id as run, r.agent_id
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
        join items i on i.id = c.item_id
-       join runs r on r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session
-      where h.session = $2 and h.turn is not null and not ${WAITS} and ${servedBy('c.org_id', '$1')} and c.works = 'start' and c.item_id is not null and ${inHand()} and c.state <> 'failed' and not ${RUN_GONE_SQL}
-      order by r.started_at desc limit 1`,
+       left join runs r on r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session and not ${RUN_GONE_SQL}
+      where h.session = $2 and h.turn is not null and not ${WAITS} and ${servedBy('c.org_id', '$1')} and c.works = 'start' and c.item_id is not null and ${inHand()} and c.state <> 'failed'
+      order by r.started_at desc nulls last limit 1`,
     [home, session],
   );
-  if (!r) return;
+  if (!c) return;
+  if (!c.run && c.shared) await keepHostedRun(ctx.db, c);
+  const run = c.run ?? (c.shared ? hostedRun(c.id) : undefined);
+  // A machine whose session has not beaten yet claims as it first beats.
+  if (!run) return ctx.log.info('run.start-unheard', { conversationId: c.id });
+  const r = { ...c, run, agent_id: c.run ? c.agent_id : SPROUT_AGENT.id };
   const orgId = r.org_id;
   const told: Appended[] = [];
   const claimed = await itemTransaction(ctx.db, async (tx) => {
@@ -328,6 +344,8 @@ export async function runsLive(db: Db): Promise<{ live: boolean; answers: boolea
  * claim is read again under its row lock before it ends.
  */
 export async function runsPass(ctx: AppContext): Promise<{ lost: number; lapsed: number }> {
+  // What works on the shared host sends no beat of its own.
+  await beatHosted(ctx.db, CLAIM_MINUTES);
   const gone = await ctx.db.query<{ org_id: string; id: string; user_id: string | null }>(
     `update runs r set ended = 'lost', ended_at = now() where r.ended is null and r.beats and greatest(r.seen_at, r.last_at) < now() - make_interval(secs => ${LOST_SECONDS}) returning r.org_id, r.id, r.user_id`,
   );

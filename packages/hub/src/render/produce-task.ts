@@ -4,7 +4,7 @@
  * pictures the hub passes in. The hub adds the stamp and the delivery.
  */
 import { CONTENT_TYPES, filenameFor, type Artifact, type Stamp } from '@vantage/publish';
-import { renderDrawio, renderPdf, renderPptx, renderVsdx } from '@vantage/export';
+import { decksToWrite, isDeckFormat, renderDrawio, renderPdf, renderVsdx, writeDeck, type DeckFormat } from '@vantage/export';
 import { layoutGoals, layoutRoadmap, layoutView, type Layout } from '@vantage/layout';
 import { isLiveView, pictureViews, type ResolvedDeckView } from '@vantage/model';
 import type { LiveItems } from '@vantage/mcp';
@@ -26,6 +26,8 @@ export interface ProduceInput {
   readonly formats: readonly Artifact['kind'][];
   /** View ids the publication names; empty or absent is every view. */
   readonly views?: readonly string[] | undefined;
+  /** One slide of a deck, by its id or number; absent is every slide. */
+  readonly slide?: string | undefined;
   readonly theme?: ThemeName | undefined;
   readonly titleBlock: boolean;
   readonly stamp: Stamp;
@@ -70,7 +72,7 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
     const goals = view.kind === 'goals' ? input.live?.goals?.[view.id] : undefined;
     return goals ? drawGoals(layoutGoals(goals), theme) : undefined;
   };
-  for (const id of input.views ?? []) if (!views.some((v) => v.id === id)) warnings.push(`view ${id} is not in the document`);
+  for (const id of input.views ?? []) if (!views.some((v) => v.id === id) && model.views.find((v) => v.id === id)?.kind !== 'deck') warnings.push(`view ${id} is not in the document`);
   const { stamp } = input;
   const block: TitleBlock | undefined = input.titleBlock ? { title: model.title, ...(model.author ? { author: model.author } : {}), ...(model.updated ? { updated: model.updated } : {}), version: stamp.version, published: input.publishedOn, ...(stamp.liveUrl ? { link: stamp.liveUrl } : {}) } : undefined;
   const res = resourcesFrom(model, input.resources);
@@ -90,7 +92,13 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
   const noteSmaller = (viewId: string, size: { readonly width: number; readonly height: number }, scale: number): void => {
     if (scale < PNG_SCALE) warnings.push(`view ${viewId} is large, so its PNG is drawn at ${scale.toFixed(2)}x instead of ${PNG_SCALE}x (${size.width} by ${size.height} pixels)`);
   };
-  const make = (kind: Artifact['kind'], viewId: string | undefined, bytes: Uint8Array): ProducedFile => ({ kind, ...(viewId !== undefined ? { viewId } : {}), filename: filenameFor(input.slug, viewId, kind), contentType: CONTENT_TYPES[kind], bytes });
+  const make = (kind: Artifact['kind'], viewId: string | undefined, bytes: Uint8Array, slide?: string): ProducedFile => ({ kind, ...(viewId !== undefined ? { viewId } : {}), filename: filenameFor(input.slug, slide === undefined ? viewId : `${viewId}.${slide}`, kind), contentType: CONTENT_TYPES[kind], bytes });
+  const write = async (deck: ResolvedDeckView, format: DeckFormat): Promise<void> => {
+    const out = await writeDeck(model, deck, format, { ...res, theme, slide: input.slide });
+    warnings.push(...out.warnings);
+    for (const f of out.files) files.push(make(format, deck.id, f.bytes, f.slide));
+    rendered += out.files.length;
+  };
   for (const format of input.formats) {
     if (format === 'site') {
       // A page of a bundle's site carries the bundle the viewer reads, and asks the hub for nothing (VAN-3089).
@@ -104,18 +112,15 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
       rendered++;
       continue;
     }
+    const decks = decksToWrite(model, input.views, format);
     if (format === 'pptx') {
-      // A deck leaves as PowerPoint (VAN-5009): the deck named, or the first one.
-      const decks = model.views.filter((v): v is ResolvedDeckView => v.kind === 'deck');
-      const deck = decks.find((v) => input.views?.includes(v.id)) ?? decks[0];
-      if (!deck) {
-        warnings.push('pptx skipped: the document has no deck');
-        continue;
-      }
-      files.push(make('pptx', deck.id, renderPptx(model, deck, { ...res, theme })));
-      rendered++;
+      if (!decks.length) warnings.push('pptx skipped: the document has no deck');
+      for (const deck of decks) await write(deck, format);
       continue;
     }
+    if (isDeckFormat(format)) for (const deck of decks) await write(deck, format);
+    else for (const deck of decks) warnings.push(`deck ${deck.id} left out of the ${format}: export it as pptx, pdf, png or svg`);
+    if (!views.length && decks.length) continue;
     if (format === 'pdf' || format === 'drawio' || format === 'vsdx') {
       if (!views.length) {
         warnings.push(`${format} skipped: the document has no views`);

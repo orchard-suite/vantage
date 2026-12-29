@@ -59,6 +59,8 @@ export interface Goal {
   readonly run: string | null;
   /** The check started it under this go, after a person or an agent last moved it, and no run on it or a part of it let go since; its proof moving it says nothing of that. On a person's machine a start that nothing took up holds for `NUDGE_MINUTES`, and past them only while its conversation is live. */
   readonly ordered: boolean;
+  /** The place in the log of the newest start marked on it under this go, as this read saw it: a newer one under the item's lock is another pass's (go-check.ts). */
+  readonly mark: string | null;
   /** Why the check could not start it: it waits for its person to press Start again. */
   readonly broke?: string;
   /** The check started it once, and a run on it or a part of it let go since. */
@@ -134,7 +136,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
   const rows = await db.query<GoalRow>(
     `select i.id, i.key, i.title, i.class, i.workspace_id as space, i.kind_id, i.org_id, i.go, i.plan_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
             coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0), coalesce(v.at, 0)) and ((not $2::boolean and coalesce(nullif(trim(i.go ->> 'seat'), ''), '${MACHINE}') = '${MACHINE}') or s.time > now() - make_interval(mins => ${NUDGE_MINUTES}) or ${START_LIVE}), false) as ordered,
-            coalesce(s.at < g.at, false) as lapsed,
+            s.at::text as mark, coalesce(s.at < g.at, false) as lapsed,
             coalesce(s.at < g.at and g.at > coalesce(v.at, 0) and coalesce(g.how, '') not in ('rested', 'restarted') and g.time > now() - make_interval(mins => ${NUDGE_MINUTES}), false) as settling,
             -- A start its machine cut off by starting again is the machine's, so it is no try.
             greatest(0, (select count(*)::int from item_events t where t.item_id = i.id and t.type = 'told' and t.data -> 'started' ? i.id and t.position > greatest(${since}, coalesce(gain.at, 0), coalesce(v.at, 0)))
@@ -198,6 +200,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
       run: r.run,
       ordered: r.ordered && !failed.has(r.id) && !spent.has(r.id),
       ...(broke ? { broke } : {}),
+      mark: r.mark,
       lapsed: r.lapsed,
       settling: r.settling,
       starts: r.starts,
