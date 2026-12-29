@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.40.3](https://github.com/orchard-suite/vantage/compare/v11.40.2...v11.40.3) (2026-12-29)
+
+### Bug Fixes
+
+* **vantage:** color a type badge by its word ([a644788](https://github.com/orchard-suite/vantage/commit/a6447882069ddacaf82593f07cde45d84f3d03db))
+
 ## [11.40.2](https://github.com/orchard-suite/vantage/compare/v11.40.1...v11.40.2) (2026-12-29)
 
 ### Bug Fixes
