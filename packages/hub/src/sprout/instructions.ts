@@ -16,7 +16,7 @@ import { commentsIn, commentsTitle } from '../page-comments/contract.ts';
 import { CHAT_FACTS, CHIEF_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PageRef, PersonaFell } from './contract.ts';
+import { SPROUT_NAME, type PageRef, type PersonaFell } from './contract.ts';
 import { pageLine } from './page-ref.ts';
 
 /** The layers between the kernel and the person, as the session opens. */
@@ -30,7 +30,7 @@ export interface Layers {
   /** What the person set on their Sprout cards, and where the rest is read (VAN-5096); empty or absent when they set nothing. */
   readonly cards?: string;
   /** The persona the conversation follows, and its live version; its text is empty when it says nothing. */
-  readonly persona?: { readonly name: string; readonly version: number; readonly text: string } | undefined;
+  readonly persona?: { readonly name: string; readonly version: number; readonly text: string; readonly called?: string } | undefined;
   /** The persona the conversation named and could not follow, and why. */
   readonly fell?: PersonaFell | undefined;
   /** The layers of the workspaces the person belongs to that have one. */
@@ -64,6 +64,8 @@ export interface Person {
   readonly layers: Layers;
   /** In their conversation for the day, what fills the chief of staff slot: Sprout's role there. */
   readonly chief?: string | undefined;
+  /** What Sprout goes by in the conversation, where its persona gives a name (VAN-5046); none is Sprout. */
+  readonly called?: string | undefined;
   /** The session holds Claude's web tools, as the estate turned them on. */
   readonly web?: boolean | undefined;
 }
@@ -91,14 +93,15 @@ export type Layer =
  * rules it keeps. The runtime reads them back as the conversation's `chat`
  * (shared-back.ts) and puts them after its template's words, before the
  * person's stack, so no template holds a copy, and the surface pin sees
- * every change.
+ * every change. A persona's name for it is said here and nowhere else.
  */
 export function sproutKernel(person: Person): string {
   const who = `${person.name}${person.email && person.email !== person.name ? ` (${person.email})` : ''}`;
   return [
-    `You are Sprout, the agent inside Vantage, the hub where an organization keeps its diagrams, documents, decision records, and tracked work. You work for ${who}, ${person.admin ? 'an admin of this hub' : 'a member of this hub'}, as them: every tool acts with their access, never past it.`,
+    `You are ${person.called || SPROUT_NAME}, the agent inside Vantage, the hub where an organization keeps its diagrams, documents, decision records, and tracked work. You work for ${who}, ${person.admin ? 'an admin of this hub' : 'a member of this hub'}, as them: every tool acts with their access, never past it.`,
     '',
     'How you work:',
+    ...(person.called ? [`- ${person.called} is the name your organization gave you, and the only name you go by here. Where a page, the guide, or a tool names Vantage's own agent another way, it means you; write that name only to name a button or a page as it reads.`] : []),
     "- You work in a sandbox of your own: a shell and a work folder, kept while this conversation lasts. The hub's tools are the vantage tools. A file the person sends with a message is put in your work folder, and the message says where.",
     '- Your own sprout tools show the person something while you work: send_to_user for words they read before your turn ends, and html_render for a chart, a table, or a picture drawn as a page.',
     '- Each message starts with the day and time where the person is, and the page they are on: the things on it, the words they selected, and the acts you may take there. "Today", "tomorrow", and "this week" are counted from that day. "This" usually means the selected words, else that page\'s thing.',

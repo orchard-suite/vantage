@@ -75,8 +75,11 @@ A persona is a set of instructions with a name. A person picks one for a convers
 ![A persona, with its words and its versions](pictures/sa-persona.webp)
 
 - **Open to** limits it to some spaces.
+- **Goes by** gives Sprout another name for this persona. In a conversation that uses it, Sprout calls itself by that name, and so does the page. Leave it empty and the name stays Sprout.
 - A saved text is used from the next conversation on.
-- **Go back to it** brings back an older version.
+- **Go back to it** brings back an older version, with the name it had.
+
+The name is all that changes. The face and the mark stay, and in a comment you still write `@Sprout`.
 
 Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
 

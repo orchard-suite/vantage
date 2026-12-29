@@ -10,6 +10,7 @@ import type { Conversation } from '../state/conversation.ts';
 import { nextThreadAnnouncement, type ThreadActivitySnapshot, type ThreadAnnouncementMemory } from './thread-activity-announcement.ts';
 import { nextTurnDetailAnnouncement, NO_TURN_DETAIL, turnDetail, type TurnDetailMemory } from './turn-detail-announcement.ts';
 import { useLiveRegion } from './use-live-region.ts';
+import { useAgentName } from '../state/agent-name.ts';
 
 // Long enough for a screen reader to finish a short label before the next one.
 const ACTIVITY_GAP_MS = 2_000;
@@ -40,6 +41,7 @@ export interface ThreadActivityAnnouncerProps extends ThreadActivitySnapshot {
 }
 
 export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({ threadKey, status, requestId, runId, runStatus, detailBehind, level, conversation }: ThreadActivityAnnouncerProps) {
+  const author = useAgentName();
   const { regionRef, announce, clear } = useLiveRegion();
   const { regionRef: detailRegionRef, announce: announceDetail, clear: clearDetail } = useLiveRegion();
   const memoryRef = useRef<{
@@ -91,7 +93,7 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({ t
       ...(level === 'status' ? NO_TURN_DETAIL : turnDetail(conversation ?? NO_ENTRIES, previousDetail?.tailId ?? null)),
       level,
       status,
-    });
+    }, author);
     memoryRef.current = { threadKey, level, memory: turn.memory, detail: detail.memory };
     if (previous === null) {
       step.quietUntil = 0;

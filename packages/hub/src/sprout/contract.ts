@@ -27,6 +27,11 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+/** What the hub's agent is named (VAN-5025), and goes by in a conversation whose persona gives it no other name. */
+export const SPROUT_NAME = 'Sprout';
+/** A name a persona may give Sprout (VAN-5046): up to 40 letters, digits, spaces, and marks a name holds, from a letter or a digit on. */
+export const PERSONA_CALLED = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N} .'\u2019-]{0,38}[\p{L}\p{M}\p{N}.])?$/u;
+
 /** A persona a conversation named and could not follow: it was turned off, closed to the person, or is gone. */
 export interface PersonaFell {
   readonly from: string;
@@ -388,6 +393,8 @@ export const SPROUT_PERSONAS_API = '/api/sprout/personas';
 export interface SproutPersonas {
   readonly personas: readonly string[];
   readonly follows: string | null;
+  /** What Sprout goes by under each of them that gives it a name of its own. */
+  readonly called?: Readonly<Record<string, string>>;
 }
 
 /** Sprout's page: the new chat at this address, and a conversation at its id under it. */

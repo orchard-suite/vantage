@@ -5,8 +5,10 @@
  * - `instructions`: the estate's layer. Anyone reads it; an admin writes it.
  *   A saved version is live at once.
  * - `instructions/persona/<name>`: a persona's layer (VAN-5046). Anyone
- *   reads it; an admin writes it, live at once. Its header also says
- *   whether it is on and which teams it is open to, which change no text.
+ *   reads it; an admin writes it, live at once. Its header also gives the
+ *   name Sprout goes by under it (`called`), kept with each version of the
+ *   text, and says whether it is on and which teams it is open to, which
+ *   change no text.
  * - `instructions/domain/<name>`: a domain's layer (ORC-0080 point 7), for
  *   everyone who holds the Toolshed pack of that name. Anyone reads it; an
  *   admin writes it, live at once.
@@ -38,7 +40,8 @@ import { workspaceAt } from '../text/workspace-at.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { sproutLayers, type Layers } from './instructions.ts';
 import { DOMAIN_NAME, domainWords, spaceDomains } from './domains.ts';
-import { domainLayer, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveDomains, liveLayers, livePersonaVersions, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
+import { domainLayer, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveDomains, liveLayers, livePersonas, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
+import { PERSONA_CALLED, SPROUT_NAME } from './contract.ts';
 import { followedPersona } from './persona-follow.ts';
 import { factsText } from './stack.ts';
 import { keepPersona, persona as personaRow, personas, PERSONA_NAME, type PersonaRow } from './personas.ts';
@@ -101,7 +104,7 @@ const when = (d: Date | null): string => (d ? d.toISOString().slice(0, 16).repla
 
 /** One version in a line: its number, state, and who wrote it when. */
 function versionLine(r: LayerRow): string {
-  return `${r.version}: ${r.state}, by ${r.author ?? 'the hub'}, ${when(r.created_at)}`;
+  return `${r.version}: ${r.state}${r.called ? `, called ${r.called}` : ''}, by ${r.author ?? 'the hub'}, ${when(r.created_at)}`;
 }
 
 async function layerOf(ctx: AppContext, p: Principal, workspace: string, role: 'viewer' | 'author'): Promise<AccessibleWorkspace> {
@@ -116,9 +119,9 @@ async function orgTeams(ctx: AppContext, orgId: string): Promise<{ id: string; s
 }
 
 /** A persona's state in a line, for the estate's header. */
-function personaLine(r: PersonaRow, slugs: ReadonlyMap<string, string>, live: number | undefined, orgDefault: string): string {
+function personaLine(r: PersonaRow, slugs: ReadonlyMap<string, string>, live: { version: number; called: string } | undefined, orgDefault: string): string {
   const open = r.teams.length ? `open to ${r.teams.map((t) => slugs.get(t) ?? t).join(', ')}` : 'open to everyone';
-  return `${r.name}: ${r.active ? 'on' : 'off'}, ${open}, ${live ? `live version ${live}` : 'no text yet'}${r.name === orgDefault ? ", the organization's default" : ''}`;
+  return `${r.name}: ${r.active ? 'on' : 'off'}, ${open}, ${live ? `live version ${live.version}` : 'no text yet'}${live?.called ? `, goes by ${live.called}` : ''}${r.name === orgDefault ? ", the organization's default" : ''}`;
 }
 
 /** The key of the layer a target names; ws is the workspace it names, when it names one. */
@@ -148,11 +151,12 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
     ? {
         on: row.active,
         teams: row.teams.map((id) => slugs.get(id) ?? id),
+        called: live?.called || SPROUT_NAME,
         default: row.name === settings?.persona ? "yes: a conversation follows it when its person picked none and keeps no default of their own; name another at sprout, persona:" : 'no; name it at sprout, persona:',
       }
     : {};
   const all = t.kind === 'estate' ? await personas(ctx.db, p.orgId) : [];
-  const lives = t.kind === 'estate' ? await livePersonaVersions(ctx.db, p.orgId) : new Map<string, number>();
+  const lives = t.kind === 'estate' ? await livePersonas(ctx.db, p.orgId) : new Map<string, { version: number; called: string }>();
   const domains = t.kind === 'estate' ? await liveDomains(ctx.db, p.orgId) : new Map<string, { version: number }>();
   const named = ws ? spaceDomains(ws.settings) : undefined;
   const header = {
@@ -165,7 +169,7 @@ async function layerThing(ctx: AppContext, p: Principal, t: LayerTarget): Promis
     writes: ws
       ? "this space's owner, or an admin; live as it is saved. domains (by pack name; [] is none, null is every one held) changes no text"
       : row
-        ? "an admin; live as it is saved. on and teams (team spaces by slug; none is everyone) change no text"
+        ? "an admin; live as it is saved. called is the name Sprout goes by in a conversation on it, kept with each version of the text (Sprout is no other name). on and teams (team spaces by slug; none is everyone) change no text"
         : "an admin; live as it is saved",
     'going back': 'write restore: <version> in this header, and nothing below it',
     ...(t.kind === 'estate'
@@ -187,7 +191,7 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
   const who = await maybe<{ name: string; email: string | null }>(ctx.db, 'select coalesce(display_name, subject) as name, email from users where id = $1', [p.userId]);
   const prefs = await readPrefs(ctx.db, p.userId);
   const layers = await sessionLayers(ctx, p);
-  const parts = sproutLayers({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: overrides(p), standing: prefs['sprout.instructions'], layers });
+  const parts = sproutLayers({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: overrides(p), standing: prefs['sprout.instructions'], layers, called: layers.persona?.called });
   const title = (l: (typeof parts)[number]): string =>
     l.layer === 'kernel'
       ? "Kernel: Vantage's own, in its code"
@@ -204,7 +208,7 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
             : l.layer === 'workspace'
             ? `Space ${l.workspace}: set by its owners, at ${instructionsAddress(l.workspace)}`
             : 'You: your own, the sprout.instructions preference on your settings page';
-  const follows = layers.persona ? `A new conversation of yours follows the ${layers.persona.name} persona; pick another in a conversation, or set your default (the sprout.persona preference) on your settings page.` : 'No persona is open to you, so the layers above yours hold alone.';
+  const follows = layers.persona ? `A new conversation of yours follows the ${layers.persona.name} persona${layers.persona.called ? `, and Sprout goes by ${layers.persona.called} in it` : ''}; pick another in a conversation, or set your default (the sprout.persona preference) on your settings page.` : 'No persona is open to you, so the layers above yours hold alone.';
   const text = [`# What Sprout is told when a conversation of yours opens`, '', 'Each part names the layer it came from. A lower layer narrows or adds within the ones above it and never undoes them.', '', follows, '', ...parts.flatMap((l) => [`## ${title(l)}`, '', l.text, ''])].join('\n');
   return { address: instructionsAddress(MINE), version: (await sha256(text)).slice(0, 16), text };
 }
@@ -214,13 +218,22 @@ export async function instructionsThing(ctx: AppContext, p: Principal, rest: str
   return t.kind === 'mine' ? mineThing(ctx, p) : t.kind === 'cards' ? cardsThing(ctx, p, t.card) : layerThing(ctx, p, t);
 }
 
-/** What a write gives: its body, the version its header asks to go back to, a persona's state its header sets, and the domains a space's header names (null clears them). */
+/** What a write gives: its body, the version its header asks to go back to, the name a persona gives Sprout (empty is Sprout's own), a persona's state its header sets, and the domains a space's header names (null clears them). */
 export interface LayerWrite {
   readonly body: string;
   readonly restore?: number;
+  readonly called?: string;
   readonly on?: boolean;
   readonly teams?: readonly string[];
   readonly domains?: readonly string[] | null;
+}
+
+/** The name a header gives Sprout, held to what a name may be; Sprout's own, or none, is kept as empty. */
+function calledOf(v: unknown): string {
+  const name = v === null || v === undefined ? '' : String(v).trim().replace(/ +/g, ' ');
+  if (!name || name === SPROUT_NAME) return '';
+  if (!PERSONA_CALLED.test(name)) throw badRequest("called is the name Sprout goes by under this persona: up to 40 letters, digits, spaces, dots, hyphens, and apostrophes, such as called: Juniper. Sprout, or nothing, is no other name");
+  return name;
 }
 
 /** The body a write gives, and what its header asks. */
@@ -239,11 +252,13 @@ export function layerBody(text: string): LayerWrite {
   if ('on' in h && typeof h.on !== 'boolean') throw badRequest('on is true or false');
   const teams = 'teams' in h ? (h.teams ?? []) : undefined;
   if (teams !== undefined && !(Array.isArray(teams) && teams.every((x) => typeof x === 'string'))) throw badRequest('teams lists team spaces by slug: teams: [shop]');
+  const called = 'called' in h ? calledOf(h.called) : undefined;
   const domains = 'domains' in h ? h.domains : undefined;
   if (domains !== undefined && domains !== null && !(Array.isArray(domains) && domains.every((x) => typeof x === 'string' && DOMAIN_NAME.test(x)))) throw badRequest('domains lists domains by their Toolshed pack name: domains: [engineering]; [] for none, null for every one a person holds');
   return {
     body: text.slice(m[0].length).trim(),
     ...(restore !== undefined ? { restore } : {}),
+    ...(called !== undefined ? { called } : {}),
     ...(typeof h.on === 'boolean' ? { on: h.on } : {}),
     ...(teams !== undefined ? { teams: teams as string[] } : {}),
     ...(domains !== undefined ? { domains: domains === null ? null : [...new Set(domains as string[])] } : {}),
@@ -291,18 +306,21 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
   const w = layerBody(text);
   const { restore } = w;
   if (w.domains !== undefined && !ws) throw badRequest(`${address}: only a space's layer names domains`);
+  if (w.called !== undefined && t.kind !== 'persona') throw badRequest(`${address}: only a persona gives Sprout a name (called)`);
   const state = t.kind === 'persona' ? await writePersonaState(ctx, p, t.name, w) : ws && w.domains !== undefined ? await writeSpaceDomains(ctx, p, ws, w.domains) : undefined;
   let next = w.body;
+  let called = w.called;
   if (restore !== undefined) {
     const old = await layerVersion(ctx.db, p.orgId, key, restore);
     if (!old) throw badRequest(`${address} has no version ${restore}; read ${address} for its versions`);
     next = old.text;
+    called = old.called;
   }
   if (next.length > LAYER_MAX) throw badRequest(`a layer holds at most ${LAYER_MAX} characters; this one has ${next.length}`);
-  const saved = await saveLayer(ctx.db, p.orgId, key, next, p.userId);
+  const saved = await saveLayer(ctx.db, p.orgId, key, next, p.userId, called);
   if (saved.same) return { address, status: state ? 'saved' : 'unchanged', version: String(saved.version), message: state ? `${state}; its text is unchanged, version ${saved.version}` : `${address} already says that; version ${saved.version} is live` };
   const target = ws ? `workspace:${ws.id}` : t.kind === 'persona' ? `persona:${t.name}` : t.kind === 'domain' ? `domain:${t.name}` : 'estate';
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target, details: { before: saved.version > 1 ? saved.version - 1 : null, version: saved.version, ...(restore !== undefined ? { restore } : {}) } });
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target, details: { before: saved.version > 1 ? saved.version - 1 : null, version: saved.version, ...(called !== undefined ? { called: called || SPROUT_NAME } : {}), ...(restore !== undefined ? { restore } : {}) } });
   const said = `saved ${address} as version ${saved.version}${restore !== undefined ? `, the text of version ${restore}` : ''}; it is live, and every Sprout conversation that opens from now on follows it`;
   return { address, status: 'saved', version: String(saved.version), message: state ? `${state}; ${said}` : said };
 }

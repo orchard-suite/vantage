@@ -248,6 +248,9 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .spr-add .field{max-width:280px}
 .spr-given{display:flex;flex-wrap:wrap;gap:6px}.spr-given .pill{gap:4px}.spr-given button{display:inline-grid;place-items:center;padding:2px;margin-right:-4px;border:0;background:none;color:var(--muted);cursor:pointer}.spr-given button:hover{color:var(--ink)}
 .spr-give{display:flex;gap:8px;align-items:center;width:100%}.spr-give .field{flex:1;min-width:0}
+.spr-called{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spr-called .field{width:min(100%,220px)}
+.spr-called small{color:var(--muted)}
 .spr-checks{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .rec-form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:12px}
 .rec-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
