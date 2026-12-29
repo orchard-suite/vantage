@@ -62,7 +62,7 @@ function Panel({ help: h }: { readonly help: GuideHelp }) {
         ) : null}
       </div>
       <div className="g-foot">
-        <button type="button" className="g-ask" onClick={() => dock.handOver(`About ${h.title} in Vantage (${h.address}/${h.id} in the guide):`)}>
+        <button type="button" className="g-ask" onClick={() => dock.ask(`${h.address}/${h.id}`, `About ${h.title} in Vantage (${h.address}/${h.id} in the guide):`)}>
           <SproutFace state="resting" size={16} />
           Ask Sprout about this page
         </button>

@@ -296,7 +296,7 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
           onClick={() => {
             // Leaving the card for a conversation counts against whoever wrote it; the conversation opens whether or not the count lands.
             void post('POST', ways.back, { card: card.id }).catch(() => undefined);
-            dock.handOver(mentionSource(ways.item));
+            dock.ask(ways.item, mentionSource(ways.item));
           }}
         >
           <Icon name="chat" size={14} />

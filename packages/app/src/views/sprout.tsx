@@ -4,7 +4,8 @@
  * the address, so it moves at once and stays mounted between them; the
  * page's model says only what the hub knew of that conversation when asked.
  * `?today` is the chat that stands for today before its first message: it
- * gives way to the day's conversation once there is one.
+ * gives way to the day's conversation once there is one, as `?about` does to
+ * the person's conversation on the thing it names.
  * The person's conversations list beside it on a wide screen, and the
  * conversation's panel of side chats on the other side. An address that
  * names a side chat shows its conversation with the side chat's tab open.
@@ -33,7 +34,8 @@ import { navigate, pageClicked, useHere } from '../lib/router.ts';
 import { TuneButton } from '../frame/tune-button.tsx';
 import { atSprout } from '../frame/rail.tsx';
 import { DockButton, openDocked, useFullConversation } from '../frame/dock.tsx';
-import { atTodayPage, conversationAt, TODAY_PAGE } from '../frame/sprout-address.ts';
+import { useThingChat } from '../frame/thing-chat.ts';
+import { aboutAt, atTodayPage, conversationAt, TODAY_PAGE } from '../frame/sprout-address.ts';
 import { OpenThingCtx } from '../chat/timeline/made-row.tsx';
 
 export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
@@ -46,6 +48,12 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   useEffect(() => {
     if (today) navigate(addressOf(today), { replace: true });
   }, [today]);
+  const thing = useThingChat(aboutAt(here));
+  const on = thing?.conversation?.id;
+  useEffect(() => {
+    if (on) navigate(addressOf(on), { replace: true });
+    else if (thing?.none) navigate(SPROUT_PAGE, { replace: true });
+  }, [on, thing?.none]);
   const docked = useFullConversation();
   const shell = usePageShell();
   useConversationNotices(id, (open) => navigate(addressOf(open)));
@@ -94,7 +102,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
           </aside>
           {/* Hidden, never unmounted, while the panel fills the page. */}
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
-            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><TuneButton /><PanelToggle conversationId={id} /><DockButton /></>} />
+            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} about={thing} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><TuneButton /><PanelToggle conversationId={id} /><DockButton /></>} />
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />
         </div>

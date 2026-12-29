@@ -99,6 +99,17 @@ Type `/` in the box to see what you can do there.
 
 Start a new conversation for each new subject. A long conversation about five things gives worse answers.
 
+## Come back to the same conversation
+
+Each work item, record, document, file, and job run has one conversation of its own with you. **Ask Sprout** always opens that one, so your question lands where you talked about it before.
+
+- The first time, you get a new one with the thing's name. It is saved when you send your first message.
+- One that was put away comes back. If you deleted it, you get a new one.
+- While you shape an item with Sprout, **Ask Sprout** on that item opens the shaping conversation.
+- To talk about several things at once, stay in one conversation. Drag them in, or type `@` and pick them.
+
+The conversation is yours. Someone else who asks about the same thing has their own.
+
 ## Choose where it runs
 
 If your organization has set up more than one kind of Sprout, there is a name under the box in a new conversation. Press it to pick another.

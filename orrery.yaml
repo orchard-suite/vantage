@@ -839,6 +839,7 @@ features:
   status: released
   surfaces:
     api:
+    - GET /api/sprout/about
     - DELETE /api/sprout/conversations
     - GET /api/sprout/conversations
     - POST /api/sprout/conversations

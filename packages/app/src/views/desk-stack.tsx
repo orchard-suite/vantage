@@ -19,6 +19,13 @@ import { AskerLine, DeskGlyph } from './desk-marks.tsx';
 import type { Said } from './desk-stage.tsx';
 import { SnoozeMenu, snoozedUntil } from './snooze-menu.tsx';
 
+/** Asks Sprout for help with the question: in the chat on its one item, or, over several, with the chief of staff. */
+function askSprout(keys: readonly string[], ask: string): void {
+  const words = `About this question on ${keys.join(', ')}: "${ask}" Help me answer it.`;
+  if (keys.length === 1) dock.ask(keys[0], words);
+  else dock.toChief(words);
+}
+
 /** The keys that answer for all, by the choice's place. */
 const KEYS = ['A', 'D'] as const;
 type Item = StackView['items'][number];
@@ -144,7 +151,7 @@ export function StackCard({ s, at, to, of, snooze, onDone, onEach, onOpen }: { r
             <span className="lbl">Add a note</span>
           </button>
         )}
-        <button type="button" className="btn sm" title="Puts this card in Sprout's open conversation, for you to send." onClick={() => dock.handOver(`About this question on ${left.map((i) => i.key).join(', ')}: "${s.ask}" Help me answer it.`)}>
+        <button type="button" className="btn sm" title="Puts this question in your chat with Sprout, for you to send." onClick={() => askSprout(left.map((i) => i.key), s.ask)}>
           <Icon name="chat" size={13} />
           <span className="lbl">Ask Sprout</span>
         </button>

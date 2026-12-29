@@ -24,6 +24,8 @@ If one is missing, ask an admin. They turn it on for everyone at once. A tool al
 
 3. Type your question. Sprout knows which words you mean.
 
+It goes to your one conversation about that item, record, or document. [Come back to the same conversation](view:sprout#come-back-to-the-same-conversation) says more.
+
 ## Have a card explained
 
 A card in your [Inbox](view:inbox) can be hard to understand if you were not there. Press **Explain** on it. Sprout checks the facts again. Then it tells you what the card is about, what you have to do, and what happens after.

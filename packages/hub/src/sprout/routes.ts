@@ -7,6 +7,8 @@
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
 import { askedIn } from './asked.ts';
+import { SPROUT_ABOUT_API, type AskedChat } from './thing-chat-shape.ts';
+import { askedAt, chatOn } from './thing-chat.ts';
 import { chiefNews } from './chief-news.ts';
 import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
 import { OFFICE_TYPES } from '../files/file-model.ts';
@@ -115,7 +117,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
 ]) satisfies z.ZodType<Send>;
 
-const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) })]);
+const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) }), z.object({ thing: z.string().min(1).max(600) })]);
 const NewSchema = z
   .object({ model: z.string().max(100).optional(), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).optional(), persona: z.string().regex(PERSONA_NAME).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
@@ -200,6 +202,14 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   });
 
   app.get(SPROUT_SEARCH_API, async (c) => c.json({ matches: await searchConversations(ctx.db, owner(c), (c.req.query('q') ?? '').slice(0, 200)) }));
+
+  // The person's one conversation on a thing, as Ask Sprout is pressed on it: its name, and the conversation once there is one (VAN-5021 point 7).
+  app.get(SPROUT_ABOUT_API, async (c) => {
+    const [o, p] = [owner(c), c.get('principal')!];
+    const thing = await askedAt(ctx, p, (c.req.query('address') ?? '').slice(0, 600));
+    const row = thing && (await chatOn(ctx.db, o, thing));
+    return c.json({ ...(thing ? { title: thing.title } : {}), ...(row ? { conversation: await markedSummary(ctx, p, row) } : {}) } satisfies AskedChat);
+  });
 
   app.get(SPROUT_API, async (c) => {
     const o = owner(c);

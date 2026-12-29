@@ -49,6 +49,8 @@ export interface ConversationRow {
   readonly works: Works | null;
   /** The state its item stood in as a step's button opened it (VAN-5087); none for any other. */
   readonly step: string | null;
+  /** The thing Ask Sprout opened it on, by its lasting key (thing-chat.ts); a person has one for each. None for any other. */
+  readonly about_key: string | null;
   /** A bigint: Postgres reads it as a string, PGlite as a number. */
   readonly seq: string | number;
   readonly created_at: Date;
@@ -101,14 +103,14 @@ export interface Owner {
   readonly userId: string;
 }
 
-/** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. With `template`, the agent template it runs on, which the caller held to one its person may use. */
-export async function createConversation(db: Db, owner: Owner, model: string, host: string, template?: string, jobRun?: string, item?: { readonly id: string; readonly works?: Works | undefined }): Promise<ConversationRow> {
+/** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. With `template`, the agent template it runs on, which the caller held to one its person may use. With `aboutKey`, its person's one conversation on that thing. */
+export async function createConversation(db: Db, owner: Owner, model: string, host: string, template?: string, jobRun?: string, item?: { readonly id: string; readonly works?: Works | undefined }, aboutKey?: string): Promise<ConversationRow> {
   const id = `cnv_${randomId()}`;
   return db.transaction(async (tx) => {
     // Its template is the one picked, else the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
     const rows = await tx.query<ConversationRow>(
-      `insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run, item_id, works, step) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7, $8, $9, (select state from item_rows where id = $8 and $9::text = 'step')) returning *`,
-      [id, owner.orgId, owner.userId, model, host, template ?? null, jobRun ?? null, item?.id ?? null, item?.works ?? null],
+      `insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run, item_id, works, about_key, step) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7, $8, $9, $10, (select state from item_rows where id = $8 and $9::text = 'step')) returning *`,
+      [id, owner.orgId, owner.userId, model, host, template ?? null, jobRun ?? null, item?.id ?? null, item?.works ?? null, aboutKey ?? null],
     );
     await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
     await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);

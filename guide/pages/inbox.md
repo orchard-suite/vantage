@@ -61,7 +61,7 @@ The card leaves the list and comes back by itself. Until then it is under **Snoo
 
 - Press **Explain**. The card then says in plain words what it is about and what each answer does.
 - Press **Something else** to talk about it with Sprout when no answer fits.
-- Press **Ask Sprout** to put the card into the conversation you already have open.
+- Press **Ask Sprout** to open your conversation about the card. It is the same one each time.
 
 The question stays open while you do any of these.
 

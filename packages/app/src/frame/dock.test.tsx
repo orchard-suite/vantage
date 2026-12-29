@@ -68,6 +68,38 @@ describe("Sprout's dock", () => {
     expect(said()).toEqual([[expect.stringContaining('/chief/send'), 'Catch me up.']]);
     expect(composerDrafts.read('chief').prompt).toBe('What waits on me? ');
   });
+  test("an ask about a thing goes to that thing's own chat, made or not, and only what keeps no chat goes to the open one", async () => {
+    const { store } = kept();
+    const chat = { model: 'harbor-large', host: 'sandbox', state: 'done', seq: 0, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z' };
+    const [open, held] = [{ ...chat, id: 'open1', title: 'Cache the prices' }, { ...chat, id: 'held1', title: 'HAR-12: Fix the dock lights', settledAt: '2026-01-06T09:00:00.000Z' }];
+    const about: Record<string, unknown> = { 'HAR-12': { title: held.title, conversation: held }, 'HAR-13': { title: 'HAR-13: Paint the pier' }, harbor: {} };
+    wire((url) => {
+      const address = /\/about\?address=(.+)$/.exec(url)?.[1];
+      return address ? about[decodeURIComponent(address)] : url.includes('/models') ? hubAnswers(url) : { configured: true, conversations: [open, held] };
+    });
+    const c = drawIn(<SproutDock configured page={undefined} from={store} />).container;
+    const asks = async (address: string): Promise<string | null> => {
+      act(() => store.ask(address, `About ${address}`));
+      await settle();
+      await settle();
+      return store.get().conversation;
+    };
+    act(() => store.open('open1'));
+    await settle();
+    // The one put away opens again.
+    expect(await asks('HAR-12#notes')).toBe('held1');
+    expect(composerDrafts.read('held1').prompt).toBe('About HAR-12#notes ');
+    // One not begun yet has its name and a draft of its own.
+    expect(await asks('HAR-13')).toBe('about:HAR-13');
+    expect(c.querySelector('.sdock-title')?.getAttribute('title')).toBe('HAR-13: Paint the pier');
+    expect(composerDrafts.read('about:HAR-13').prompt).toBe('About HAR-13 ');
+    expect(composerDrafts.read('').prompt).toBe('');
+    act(() => store.open('open1'));
+    await settle();
+    expect(composerDrafts.read('open1').prompt).toBe('');
+    expect(await asks('harbor')).toBe('open1');
+    expect(composerDrafts.read('open1').prompt).toBe('About harbor ');
+  });
   test('a double-click on its button always ends full screen, or hidden from full screen, on the same conversation', () => {
     const { store } = kept();
     wire(hubAnswers);
@@ -89,8 +121,8 @@ describe("Sprout's dock", () => {
     expect(store.get().conversation).toBe('c1');
     click(1);
     expect(now()).toBe('hidden /inbox');
-    // Today's chat and a new one-off each come back as themselves.
-    for (const chat of [null, NEW_CHAT]) {
+    // Today's chat, a new one-off, and one on a thing each come back as themselves.
+    for (const chat of [null, NEW_CHAT, 'about:HAR-12']) {
       act(() => store.show(chat));
       twice();
       click(1);
