@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.48.0](https://github.com/orchard-suite/vantage/compare/v11.47.3...v11.48.0) (2026-12-29)
+
+### Features
+
+* **vantage:** tell a journal day as a story over notes ([f8a4824](https://github.com/orchard-suite/vantage/commit/f8a48244d85911cfa7b6fa1f591fb73a75d2e5aa))
+
 ## [11.47.3](https://github.com/orchard-suite/vantage/compare/v11.47.2...v11.47.3) (2026-12-29)
 
 ### Bug Fixes
