@@ -13,14 +13,19 @@ type Answer = [number, unknown];
 const T0 = Date.now();
 const at = (min: number): string => new Date(T0 + min * 60_000).toISOString();
 const TENANT = 't-example';
+/** A colleague's directory id, made from their name, as Graph writes one. */
+export const idOf = (name: string): string => {
+  const hex = [...name].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').padEnd(32, '0').slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+};
 const people: Readonly<Record<string, { readonly id: string; readonly tenant: string }>> = {
-  Ada: { id: 'u-ada', tenant: TENANT },
-  Dee: { id: 'u-dee', tenant: TENANT },
-  Fay: { id: 'u-fay', tenant: TENANT },
-  Gus: { id: 'u-gus', tenant: TENANT },
-  Cy: { id: 'u-cy', tenant: TENANT },
-  Eve: { id: 'u-eve', tenant: TENANT },
-  Hal: { id: 'u-hal', tenant: 't-globex' },
+  Ada: { id: idOf('Ada'), tenant: TENANT },
+  Dee: { id: idOf('Dee'), tenant: TENANT },
+  Fay: { id: idOf('Fay'), tenant: TENANT },
+  Gus: { id: idOf('Gus'), tenant: TENANT },
+  Cy: { id: idOf('Cy'), tenant: TENANT },
+  Eve: { id: idOf('Eve'), tenant: TENANT },
+  Hal: { id: idOf('Hal'), tenant: 't-globex' },
 };
 const member = (name: string) => ({ displayName: name === 'Ada' ? 'Ada Example' : name, email: `${name.toLowerCase()}@${name === 'Hal' ? 'globex.example' : 'example.com'}`, userId: people[name]!.id, tenantId: people[name]!.tenant });
 const user = (name: string) => ({ user: { id: people[name]!.id, displayName: name === 'Ada' ? 'Ada Example' : name, tenantId: people[name]!.tenant } });
@@ -126,7 +131,7 @@ export function teamsGraph(path: string): Answer | undefined {
   if (chat) {
     const c = CHATS.find((x) => x.id === decodeURIComponent(chat[1]!));
     if (!c) return [404, { error: { code: 'NotFound' } }];
-    const call = c.id === 'chat-dee' ? [{ id: 'call-1', messageType: 'systemEventMessage', createdDateTime: at(-82), eventDetail: { '@odata.type': '#microsoft.graph.callEndedEventMessageDetail', callEventType: 'call', callDuration: 'PT11M', initiator: { user: { id: 'u-ada' } }, callParticipants: [{ participant: { user: { id: 'u-ada', displayName: 'Ada Example' } } }, { participant: { user: { id: 'u-dee', displayName: 'Dee' } } }] } }] : [];
+    const call = c.id === 'chat-dee' ? [{ id: 'call-1', messageType: 'systemEventMessage', createdDateTime: at(-82), eventDetail: { '@odata.type': '#microsoft.graph.callEndedEventMessageDetail', callEventType: 'call', callDuration: 'PT11M', initiator: { user: { id: idOf('Ada') } }, callParticipants: [{ participant: { user: { id: idOf('Ada'), displayName: 'Ada Example' } } }, { participant: { user: { id: idOf('Dee'), displayName: 'Dee' } } }] } }] : [];
     return [200, { value: [...c.lines.filter((l) => l.min <= 0).map((l, i) => message(`${c.id}-m${i}`, l, chatUrl(c.id))), ...call].reverse() }];
   }
   if (path === '/v1.0/me/teamwork/associatedTeams' || path === '/v1.0/me/joinedTeams') return [200, { value: [TEAM] }];

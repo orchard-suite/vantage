@@ -72,6 +72,7 @@ malformed value stops the process with the variable named.
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
 | `INDEX_RECONCILE_CRON` | Five-field cron for the pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`, once a night. It runs in every minute the cron names, never two at once. Runs only while `INDEX_TARGET` is set (see The search index) |
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own |
+| `DAY_CALLS` | The kinds the catalog keeps the calls to a queue under, as JSON (see Calls in a person's day); needs `CATALOG_ASK`. Unset, no day shows a call to a queue |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key (or `AI_KEY_FILE`), and the model a revision, a generation, or Sprout uses unless the person picks another |
 | `AI_KEY_FILE` | A file holding the key in place of `AI_API_KEY`: the key alone, or JSON whose `token` field holds it. The hub reads it on each use, so a key that rotates is followed without a restart. The chart mounts it from `ai.keySecret` |
@@ -1096,6 +1097,58 @@ The estate's catalog names its approvals kind under Access, gives that
 kind `approvers` and `requester` relations to its people, and declares
 the row actions that decide each system's records. Set `CATALOG_ASK` on
 the web and worker pods.
+
+## Calls in a person's day
+
+With `DAY_CALLS` set, Today shows a person who answers or runs a call
+queue their calls, the callers the team still owes a call, and a line for
+each queue they run. The hub reads the catalog of `CATALOG_ASK` with `for`
+set to the reader, so the catalog decides which calls, customers, and
+contacts each person sees. A person on no queue sees no lane.
+
+```json
+{
+  "call": "queue_call",
+  "queue": "call_queue",
+  "customer": { "kind": "store", "relation": "store", "said": "confirmed_store", "noun": "store" },
+  "contact": { "kind": "store_contact", "relation": "contact", "customer": "store" },
+  "none": "no_store",
+  "name": "name_caller",
+  "facts": [
+    {
+      "label": "Open ticket",
+      "icon": "flag",
+      "kind": "ticket",
+      "title": "summary",
+      "filter": { "and": [{ "relation": "store", "target": "{customer}" }, { "field": "status", "op": "neq", "value": "done" }] },
+      "at": "created_at"
+    }
+  ]
+}
+```
+
+| Setting | What it holds |
+|---|---|
+| `call`, `queue` | The kinds of a call and of a queue |
+| `customer` | The kind of a customer, the call's relation to the one the catalog worked out, its relation to the one a person said (`said`, which wins), and what a customer is called in one word (`noun`) |
+| `contact` | The kind of a customer's people, the call's relation to the one who called, and theirs to their customer. Optional |
+| `none` | The call's yes or no field that says the caller is no customer. Optional |
+| `name` | The action that names a caller, on a call, with the inputs `customer`, `contact`, and `none`. Without it nobody is asked who called |
+| `facts` | At most six things a call's card says of the customer: the words, an icon (`monitor`, `flag`, `page`, or `users`), the kind and the filter that finds it, with `{customer}` for the customer's key, and the field for its words (`title`) and its time (`at`). `bad` shows it red. `teams` keeps it to the queues of those teams |
+
+The fields the hub reads are the same in every catalog:
+
+| On | It reads |
+|---|---|
+| A queue | The relations `agents` and `owner`, to the people who answer and run it, and `team` |
+| A call | `started_at`, `answered_at`, `ended_at`, `talk_seconds`, `caller_number` (with its country code), `outcome` (`answered` or `unanswered`), `voicemail` (`left` when there is one), and `repeat` (`repeat` when the number called before) |
+| A call, on the way back | `callback`: `open` while the caller is owed a call, then `called_back`, `emailed`, or `caller_returned`, or a word for one that lapsed; `returned_at` and `returned_talk_seconds` |
+| A call's relations | `queue`, `agents` (who took it), `rang` (whom it rang), and `returned_by` |
+| A customer | `phones` and `shared_phones`; a contact, `phones` and `emails` |
+
+A missed call is owed for four days. The day is read again each minute
+while the person has it open, and it is as fresh as the catalog's own
+read of the phone system. Set `DAY_CALLS` on the web and worker pods.
 
 ## Behind a front door
 

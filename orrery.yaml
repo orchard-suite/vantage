@@ -70,6 +70,11 @@ features:
   surfaces:
     api:
     - GET /api/v1/day
+    - GET /api/v1/day/call
+    - GET /api/v1/day/call/mine
+    - GET /api/v1/day/call/who
+    - POST /api/v1/day/call/who
+    - GET /api/v1/day/last
     - POST /api/v1/day/look
     - GET /api/v1/day/photos
     - GET /api/v1/day/proof

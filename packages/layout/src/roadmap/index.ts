@@ -15,7 +15,7 @@ export { hueName, isUndated, laneFacts, landsWords, nameOf, OUTCOME_HUES, outcom
 export { layoutPath, stopWords } from './path.ts';
 export { flowKind, flowPlan, layoutFlow, type FlowCard, type FlowLane, type FlowPlan } from './flow.ts';
 export { roadmapWindow } from './timeline.ts';
-export { laneLabel, laneScale, runLane, type LaneMark, type LaneRun, type LaneRunState, type RunLaneLayout } from './run-lane.ts';
+export { byState, laneLabel, laneScale, runLane, type LaneMark, type LaneRun, type LaneRunState, type RunLaneLayout, type RunMoment, type RunMomentKind, type RunPiece } from './run-lane.ts';
 
 /** The path when the reader follows one initiative, the flow of waits, or else the timeline. A view that still names lanes draws the timeline. */
 export function layoutRoadmap(data: RoadmapData, opts: RoadmapOptions): RoadmapLayout {

@@ -7,18 +7,19 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { laneScale, runLane, type LaneMark, type LaneRun, type RunLaneLayout } from '@vantage/layout/run-lane';
 import { drawRunLane } from '../../../viewer/src/run-lane.ts';
 
-export function RunLane({ lane, width, bind, cls }: { readonly lane: RunLaneLayout; readonly width: number; readonly bind?: (el: HTMLElement, mark: LaneMark) => void; readonly cls?: string }) {
+export function RunLane({ lane, width, bind, cls, yours }: { readonly lane: RunLaneLayout; readonly width: number; readonly bind?: (el: HTMLElement, mark: LaneMark) => void; readonly cls?: string; readonly yours?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    host.current?.replaceChildren(drawRunLane(lane, { width, ...(bind ? { bind } : {}), ...(cls ? { cls } : {}) }));
-  }, [lane, width, bind, cls]);
+    host.current?.replaceChildren(drawRunLane(lane, { width, ...(bind ? { bind } : {}), ...(cls ? { cls } : {}), ...(yours ? { yours } : {}) }));
+  }, [lane, width, bind, cls, yours]);
   return <div ref={host} className="rl-host" />;
 }
 
-/** The lane across the room it is given, from `from` to `to`, laid out again when that room changes. */
-export function RunLaneFit({ runs, from, to, cls }: { readonly runs: readonly LaneRun[]; readonly from: string; readonly to: string; readonly cls?: string }) {
+/** The lane across the room it is given, from `from` to `to`, laid out again when that room changes; what its rows do not hold opens under them at a press. */
+export function RunLaneFit({ runs, from, to, cls, yours }: { readonly runs: readonly LaneRun[]; readonly from: string; readonly to: string; readonly cls?: string; readonly yours?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [whole, setWhole] = useState(false);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -28,5 +29,6 @@ export function RunLaneFit({ runs, from, to, cls }: { readonly runs: readonly La
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  return <div ref={box} className="rl-fit">{width ? <RunLane lane={runLane(runs, laneScale(from, to, width))} width={width} {...(cls ? { cls } : {})} /> : null}</div>;
+  const lane = width ? runLane(runs, laneScale(from, to, width), ...(whole ? [Infinity] : [])) : undefined;
+  return <div ref={box} className="rl-fit">{lane ? <RunLane lane={lane} width={width} {...(cls ? { cls } : {})} {...(yours ? { yours } : {})} /> : null}{lane?.rest.length ? <button type="button" className="rl-rest" onClick={() => setWhole(true)}>{lane.rest.length} more</button> : null}</div>;
 }

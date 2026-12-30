@@ -5,6 +5,7 @@
  * kept nowhere; the text space answers the same day at `day`.
  */
 import { Hono } from 'hono';
+import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -14,7 +15,12 @@ import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
 import { readSaid } from '../day/said.ts';
 import { photoIds, photosOf } from '../day/photos.ts';
+import { callCard, callMine } from '../day/calls/card.ts';
+import { candidates, findCustomers, nameCaller } from '../day/calls/name.ts';
+import { lastSitting } from '../day/last-sitting.ts';
 import { findProof } from '../tracking/message-find.ts';
+
+const WhoSchema = z.object({ key: z.string().min(1), customer: z.string().min(1).optional(), contact: z.string().min(1).optional(), none: z.literal(true).optional() }).strict();
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -62,6 +68,35 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   app.get('/day/photos', async (c) => {
     const photos = await photosOf(ctx, principal(c), photoIds(c.req.query('ids')));
     return c.json({ photos }, 200, { 'cache-control': 'private, max-age=86400' });
+  });
+
+  const keyOf = (key: string | undefined): string => {
+    if (!key) throw badRequest('key names the call, as the day hands it out');
+    return key;
+  };
+
+  reg.add({ method: 'get', path: '/day/call', summary: "One call to a queue, for its card: who called, what the catalog knows of them, and who talked with them last, read as the caller when the card opens and kept nowhere. key is the call's, as the day hands it out", tag: 'day', query: ['key'], auth: 'user', responses: { '200': '{ key, title, contact?, number?, noun, href?, customer?, facts: [{ label, icon, bad, text?, at?, n?, href? }], last?: { at, by, minutes? }, before?: { n, at } }', '403': 'a call the caller may not see', '404': 'no such call, or a hub that reads none' } });
+  app.get('/day/call', async (c) => c.json(await callCard(ctx, principal(c), keyOf(c.req.query('key'))), 200, { 'cache-control': 'no-store' }));
+
+  reg.add({ method: 'get', path: '/day/call/mine', summary: "What the caller's own mail and calendar say of who rang, read live as them and kept nowhere: a mail of theirs not answered yet and the next meeting with them. A part they cannot read is left out", tag: 'day', query: ['key'], auth: 'user', responses: { '200': '{ wrote?: { at, title, href? }, meets?: { at, title, href? } }', '404': 'no such call, or a hub that reads none' } });
+  app.get('/day/call/mine', async (c) => c.json(await callMine(ctx, principal(c), keyOf(c.req.query('key'))), 200, { 'cache-control': 'no-store' }));
+
+  reg.add({ method: 'get', path: '/day/call/who', summary: 'Who an unnamed call may be from: the customers whose people hold its number or that share it, the likeliest first; with q, the customers whose name holds those words', tag: 'day', query: ['key', 'q'], auth: 'user', responses: { '200': '{ noun, candidates: [{ key, title, why?, contact? }] }', '404': 'no such call, or a hub that reads none' } });
+  app.get('/day/call/who', async (c) => {
+    const key = keyOf(c.req.query('key'));
+    const q = c.req.query('q');
+    return c.json(q === undefined ? await candidates(ctx, principal(c), key) : { candidates: await findCustomers(ctx, principal(c), q) }, 200, { 'cache-control': 'no-store' });
+  });
+
+  reg.add({ method: 'post', path: '/day/call/who', summary: "Say who called: the customer, and the contact of theirs when it is known, or that it was none. Runs the catalog's own action in the caller's name, so the catalog says who may, and the number's other calls take the name too", tag: 'day', auth: 'user', body: { key: "the call's", customer: 'the key of who called', contact: 'the key of their contact, when known', none: 'true: it was none' }, responses: { '200': '{ state, message, link? }', '403': 'the catalog does not let the caller name one', '409': 'the action did not go through' } });
+  app.post('/day/call/who', async (c) => c.json(await nameCaller(ctx, principal(c), WhoSchema.parse(await c.req.json()))));
+
+  reg.add({ method: 'get', path: '/day/last', summary: "The last time a repeating meeting met before this one: when, and its transcript when Teams kept one, read live as the caller and kept nowhere. series is the meeting's, as the day hands it out, and before the instant it starts", tag: 'day', query: ['series', 'before'], auth: 'user', responses: { '200': '{ last?: { at, title, href?, transcriptRef? } }', '400': 'no series, or a before that does not read', '403': 'not signed in for your tools' } });
+  app.get('/day/last', async (c) => {
+    const series = c.req.query('series');
+    const before = c.req.query('before');
+    if (!series || !before || Number.isNaN(Date.parse(before))) throw badRequest('series and before name the meeting, as the day hands it out');
+    return c.json(await lastSitting(ctx, principal(c), series, before), 200, { 'cache-control': 'no-store' });
   });
 
   reg.add({ method: 'get', path: '/day/proof', summary: "Find proof for an item in the caller's own mail and Teams (VAN-3207): the messages since it was filed, sent and received, ranked by the people and words it names, read live as the caller and kept nowhere. Only the person the item is owed by asks. Name one as proof with a proof link to its target", tag: 'day', query: ['item'], auth: 'user', responses: { '200': '{ candidates: [{ target, at, dir: out or in, title, who, href?, preview }], gap? }', '400': 'no item, or not the person it is owed by' } });

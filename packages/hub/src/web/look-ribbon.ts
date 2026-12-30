@@ -10,9 +10,10 @@
  * from outside, a small dot sorted into Other, an amber halo from the
  * manager, a red corner marked important, struck through when deleted or
  * archived since. A Teams chat is a speech bubble, its tail toward the
- * line, and a channel's post a bubble with #. Each lane's name is one line
- * that ends in a small funnel, which opens what the lane shows; it takes
- * the accent and a dot once the person changed it. Over the ribbon, one
+ * line, and a channel's post a bubble with #. Each lane's name has a line
+ * of what needs the person under it and ends in a small funnel, which opens
+ * what the lane shows; it takes the accent and a dot once the person
+ * changed it. The lanes' own marks are `look-day-lanes.ts`. Over the ribbon, one
  * strip: the day's name, now, since, the key, and the day's controls.
  */
 export const RIBBON_CSS = `
@@ -44,15 +45,18 @@ export const RIBBON_CSS = `
 .rb-since b{font-weight:var(--w-medium);color:var(--ink)}
 .rb-sl{padding:0;border:0;border-bottom:1px solid var(--line2);background:none;color:var(--ink2);font:inherit;cursor:pointer}
 .rb-sl:hover{color:var(--ink);border-bottom-color:var(--ink2)}
-.rb-scroll{--name:232px;overflow-x:auto;overflow-y:hidden;border-radius:0 0 var(--r-l) var(--r-l);scrollbar-width:thin}
+.rb-scroll{--name:184px;overflow-x:auto;overflow-y:hidden;border-radius:0 0 var(--r-l) var(--r-l);scrollbar-width:thin}
 .rb-box>.rb-scroll:first-child{border-radius:var(--r-l)}
 .rb-grid{position:relative;display:grid;grid-template-columns:var(--name) auto;min-width:100%}
-.rb-name{position:sticky;left:0;z-index:6;display:flex;align-items:center;gap:7px;min-width:0;min-height:30px;padding:0 6px 0 14px;background:var(--panel);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rb-name{position:sticky;left:0;z-index:6;display:flex;align-items:center;gap:7px;min-width:0;min-height:30px;padding:5px 6px 5px 12px;background:var(--panel);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .rb-name b{display:flex;align-items:center;gap:6px;font:var(--w-medium) var(--fs-s)/1 var(--font);color:var(--ink2);white-space:nowrap}
 .rb-name b svg{flex:none;color:var(--k)}
-.rb-name>.rb-n{min-width:0;overflow:hidden;text-overflow:ellipsis;font:400 var(--fs-xs)/1.3 var(--mono);color:var(--muted);white-space:nowrap}
-.rb-more{color:var(--muted)}
-.rb-more:hover{color:var(--ink)}
+.rb-nm{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.rb-nm b span{min-width:0;overflow:hidden;line-height:1.2;text-overflow:ellipsis}
+.rb-n{min-width:0;font:400 var(--fs-xs)/1.35 var(--font);color:var(--muted)}
+.rb-n>span{display:block}.rb-n>span+span{margin-top:3px}
+.rb-n b{display:inline;font:var(--w-strong) var(--fs-xs)/1.35 var(--font);color:var(--ink);white-space:normal}
+.rb-name>.rb-filt{align-self:flex-start}
 .rb-corner{align-items:center;justify-content:flex-start;min-height:0}
 .rb-back{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 9px;border:0;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-s)/1 var(--font);cursor:pointer}
 .rb-track{position:relative;border-bottom:1px solid var(--line)}
@@ -120,25 +124,12 @@ export const RIBBON_CSS = `
 .rb-dot.m-gone::after{inset:auto -2px;top:50%;height:1.5px;background:var(--ink2);transform:rotate(-35deg)}
 .rb-dot:hover,.rb-dot[aria-expanded=true]{outline:2px solid var(--ink);outline-offset:2px}
 .rb-many{position:absolute;z-index:2;height:16px;min-width:22px;margin-left:-11px;padding:0 2px;border:0;border-radius:var(--r-pill);background:color-mix(in srgb,var(--k) 22%,var(--panel));box-shadow:inset 0 0 0 1px var(--k);color:var(--ink);font:var(--w-medium) var(--fs-xs)/16px var(--mono);cursor:pointer}
-.rb-ask{position:absolute;z-index:2;height:20px;display:flex;align-items:center;gap:6px;padding:0 3px 0 9px;border:0;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-xs)/16px var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
-.rb-ask.open{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,var(--panel)),color-mix(in srgb,var(--accent) 34%,var(--panel)));box-shadow:inset 0 0 0 1px var(--accent)}
-.rb-ask.done{background:color-mix(in srgb,var(--path-slate) 16%,var(--panel));box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2)}
-.rb-aw{position:sticky;left:calc(var(--name) + 6px);overflow:hidden;text-overflow:ellipsis}
 .rb-end{flex:none;display:grid;place-items:center;width:15px;height:15px;margin-left:auto;border-radius:50%;background:var(--accent);color:var(--on-accent)}
-.rb-ask.s-approved .rb-end,.rb-ask.s-answered .rb-end{background:var(--path-emerald);color:var(--panel)}
-.rb-ask.s-declined .rb-end{background:var(--path-red);color:var(--panel)}
-.rb-ask:hover,.rb-ask[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--ink2)}
 .rb-pin{position:absolute;z-index:2;width:22px;height:22px;margin-left:-11px;display:grid;place-items:center;padding:0;border:0;border-radius:var(--r-s);background:color-mix(in srgb,var(--k) 20%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 60%,transparent);color:var(--k);cursor:pointer}
 .rb-pin b{font:var(--w-strong) var(--fs-xs)/1 var(--mono);color:var(--ink)}
 .rb-pin:has(b){width:auto;min-width:38px;margin-left:-19px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 4px}
 .rb-pin:hover,.rb-pin[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--k),0 0 0 2px var(--k)}
-.rb-made{height:36px}
-.rb-runs .rl-run span{position:sticky;left:calc(var(--name) + 6px)}
-.rb-pulse{display:block;overflow:visible}
-.rb-pulse rect{fill:var(--path-slate);cursor:pointer}
-.rb-pulse rect:hover,.rb-pulse rect[aria-expanded=true]{fill:var(--ink)}
-.rb-pulse rect:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.rb-ev:focus-visible,.rb-st:focus-visible,.rb-dot:focus-visible,.rb-many:focus-visible,.rb-ask:focus-visible,.rb-pin:focus-visible,.rb-cap:focus-visible,.rb-fold:focus-visible,.rb-back:focus-visible,.rb-sb:focus-visible,.rb-sl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rb-ev:focus-visible,.rb-st:focus-visible,.rb-dot:focus-visible,.rb-many:focus-visible,.rb-pin:focus-visible,.rb-cap:focus-visible,.rb-fold:focus-visible,.rb-back:focus-visible,.rb-sb:focus-visible,.rb-sl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rb-key{position:relative;flex:none;color:var(--muted);font-size:var(--fs-s)}
 .rb-key summary{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:var(--r-pill);color:var(--ink2);list-style:none;cursor:pointer}
 .rb-key summary:hover,.rb-key[open] summary{background:var(--hover);color:var(--ink)}
@@ -226,12 +217,12 @@ export const RIBBON_CSS = `
 .dd-chip.c-acc{background:var(--accent-soft);box-shadow:none;color:var(--accent-ink)}
 .rb-box.narrow .rb-scroll{--name:52px}
 .rb-box.narrow .rb-name{gap:2px;padding:0 2px 0 8px}
-.rb-box.narrow .rb-name b span,.rb-box.narrow .rb-name>.rb-n{display:none}
+.rb-box.narrow .rb-nm b span,.rb-box.narrow .rb-n{display:none}
 .rb-box.narrow .rb-name b svg{width:16px;height:16px}
 .rb-box.narrow .rb-slot .btn.sm,.rb-box.narrow .rb-pa .btn{min-height:44px}
 .rb-box.narrow>.wg-h{flex-wrap:wrap;padding:6px 6px 6px 12px}
 .rb-box.narrow>.wg-h>.wg-g{flex:1}
 .rb-box.narrow .rb-head{order:9;flex-basis:100%}
 .rb-box.narrow .rb-head :is(.rb-slot,.rb-since){padding-left:0;box-shadow:none}
-.rb-box.narrow .rb-ev,.rb-box.narrow .rb-st,.rb-box.narrow .rb-ask,.rb-box.narrow .rb-hl,.rb-box.narrow .rb-cap,.rb-box.narrow .rb-nowl{font-size:var(--fs-s)}
+.rb-box.narrow .rb-ev,.rb-box.narrow .rb-st,.rb-box.narrow .rb-hl,.rb-box.narrow .rb-cap,.rb-box.narrow .rb-nowl{font-size:var(--fs-s)}
 `;

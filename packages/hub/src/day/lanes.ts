@@ -23,6 +23,8 @@ export interface DayLanes {
   work: { waiting: boolean; settled: boolean; closed: boolean; approve: boolean; answer: boolean; decide: boolean; do: boolean; byAgent: boolean };
   made: { journal: boolean; delivery: boolean; showcase: boolean };
   agents: { pulse: boolean; runs: 'all' | 'needs' };
+  /** The person's own calls, those a teammate took, and the queues they run. */
+  calls: { mine: boolean; peers: boolean; queues: boolean };
 }
 export type LaneName = keyof DayLanes;
 
@@ -33,6 +35,7 @@ export const DAY_LANES: DayLanes = {
   work: { waiting: true, settled: true, closed: true, approve: true, answer: true, decide: true, do: true, byAgent: true },
   made: { journal: true, delivery: true, showcase: true },
   agents: { pulse: true, runs: 'all' },
+  calls: { mine: true, peers: true, queues: true },
 };
 
 /** A meeting this big is a broadcast more than a conversation: the calendar's crowd pick hides it. */
@@ -50,6 +53,9 @@ export interface DayHidden {
 
 /** Whether a lane's picks differ from its defaults: its button says so. */
 export const changed = (lanes: DayLanes, lane: LaneName): boolean => JSON.stringify(lanes[lane]) !== JSON.stringify(DAY_LANES[lane]);
+
+/** Whether a call shows on the person's own row; one to a queue they run shows on the queue's line whether or not it does. */
+export const onRow = (a: Activity, l: DayLanes): boolean => !!a.phone?.mine && l.calls.mine && (a.phone.how !== 'peer' || l.calls.peers);
 
 /** Whether the person's picks show a thing, and whether "Real people only" is what hides it. */
 function shows(a: Activity, l: DayLanes): boolean | 'bot' | 'alert' {
@@ -86,6 +92,8 @@ function shows(a: Activity, l: DayLanes): boolean | 'bot' | 'alert' {
       return l.made[a.made ?? 'delivery'];
     case 'run':
       return l.agents.runs === 'all' || a.run === 'waiting' || a.run === 'stopped';
+    case 'phone':
+      return onRow(a, l) || (!!a.phone?.owned && l.calls.queues);
   }
 }
 

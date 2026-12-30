@@ -8161,23 +8161,37 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   and free time, declined meetings, meetings over 20 people; asks by what
   they ask; what was made; runs that need them). A line `Real people only
   hid ...` says how many bot posts and alert mails it left out.
-- Under `Asks you settled`, each ask the person answered, approved, or
-  declined that day: when it came, how it was settled, and how long it
-  sat. Under `Made for you`, what was written for the person that day:
+- A mail marked `they still wait for your answer` came from a real person
+  to this person, and has no reply. The mark ends when they reply, archive
+  it, or delete it; a mail filed to a folder still waits.
+- Under `Asks that wait on you`, each open ask: when it came, whether an
+  agent waits on it, and how many items it holds up. Under `Asks you
+  settled`, each ask the person answered, approved, or
+  declined that day: when it came, how it was settled, how long it
+  sat, and the item a run started on it. Under `Your agents' work`, each
+  piece of work their agents did, by the item it is for, and whether it is
+  at work, waits on the person, stopped, or is done.
+- Under `Calls to your queues`, for a person who answers or runs a call
+  queue the estate's catalog holds: each call, who called, who took it and
+  for how long, or that it was missed, whether it rang anyone, and whether
+  the caller was reached since (called, emailed, or they called again).
+  `still owed a call back` is a call nobody has answered for yet, for four
+  days at most. It is what the team owes: never tell it as one person's
+  miss. The catalog may be an hour behind.
+- Under `Made for you`, what was written for the person that day:
   their journal, one line for each hour it was written in with how many
   times, each delivery of a job that ran for them or for a space they are
   an admin of (a space's page is named with its space), and each showcase
   on an item they own, each with its link. The journal job's runs are the
-  journal's lines, never deliveries.
+  journal's lines, never deliveries. A job that was due and did not run
+  says why, and what is due next is listed with its time.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
   tools did not answer. Teams says so in its own `Note:` when the person's
   tools read their mail but not their chats or channels.
 - `vantage_outline day` counts each type and lists the chapters.
-- The asks that came to the person and still wait, and the runs of
-  agents that worked for them, are counted on the day's first line and
-  drawn on Today, but sit in no chapter: an ask is read in the Inbox, a
-  run on Agents.
+- The asks and the agents' work sit in no chapter: an ask is answered in
+  the Inbox, a run is opened on Agents.
 - Today draws the same day as a ribbon across the top of the page
   (VAN-5056, VAN-5057, amended for the ribbon's marks): a Now and Next
   line over it with Join while a meeting is on or about to start, and
@@ -8190,9 +8204,11 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   marks (a colleague's mail, in or sent, as their photo ringed in blue
   for in and teal for sent with an arrow for its way, the manager as an
   amber corner badge, an alert as a bell), a Work lane where each ask spans from when it came to when it
-  was settled (asks that came together and stand the same are one span
-  with a count, whose card lists each), a Made for you lane (marks of one kind that crowd
-  are one with a count), and the agents' runs.
+  was settled and says what waits behind it (asks that crowd each other
+  are one mark with a count, whose card lists each), a Calls lane for a
+  person on a call queue and a line for each queue they run, a Made for you
+  lane (one mark for each page, its versions as ticks), and an Agents lane
+  named by the work.
   Each lane's name ends in a small funnel that opens its filter; it
   takes the accent once the person changed it. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press
@@ -8200,7 +8216,8 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   hours as one strip, and the meeting just ended. A person downloads a
   transcript there as a text file; you read it with
   `day#transcript:<ref>`.
-- The day is read only. A phone call outside Teams is not in it.
+- The day is read only. A phone call that came to no queue and not on
+  Teams is not in it.
 
 ### Load and budgets
 

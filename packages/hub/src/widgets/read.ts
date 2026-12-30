@@ -19,7 +19,7 @@ import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { shippedLately, type Shipped } from '../desk/panel.ts';
 import { deliveredBetween, deliveryMark } from '../desk/delivery.ts';
 import { floorRuns } from '../floor/read.ts';
-import { laneRunOf } from '../floor/lane.ts';
+import { workedLanes } from '../floor/lane.ts';
 import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 import { runHref } from '../floor/words.ts';
 import { listScopes } from '../scopes/repo.ts';
@@ -231,7 +231,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
     const from = dayStart();
     const now = Date.now();
     const runs = await floorRuns(env.ctx, env.p, { person: env.p.userId, since: from, limit: LANE_RUNS });
-    return { runs: runs.flatMap((r) => laneRunOf(r, { start: from.getTime(), end: now }, now) ?? []), from: from.toISOString(), to: new Date(now).toISOString() };
+    return { runs: await workedLanes(env.ctx.dbRead, env.p.orgId, runs.filter((r) => r.item && r.job !== 'routine'), { start: from.getTime(), end: now }, now), from: from.toISOString(), to: new Date(now).toISOString() };
   },
   delivered: async (env) => {
     const all = await deliveredBetween(env.ctx, env.p, dayStart(), new Date(Date.now() + 60_000), DELIVERED);

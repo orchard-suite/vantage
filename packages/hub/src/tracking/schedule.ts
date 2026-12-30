@@ -19,7 +19,7 @@ import { placesIn, placesOf, streamKinds, type Place } from './next.ts';
 import { sizeTimesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
 import { asLive, floorRuns, liveOn, startOfToday, type FloorRun, type LiveRun } from '../floor/read.ts';
-import { laneRunOf, type LaneWindow } from '../floor/lane.ts';
+import { workedLanes } from '../floor/lane.ts';
 import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { recordUrl } from '../decisions/read.ts';
@@ -289,6 +289,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: Reach, places: readon
   // An item with no size takes the default, so an item's own schedule reads what sizes took only for a kind with a sized one here.
   const sizedKinds = new Set(items.filter((i) => !top || i.size).map((i) => i.kind_id));
   const sized = await sizeTimesIn(ctx, p, kindRows.filter((k) => sizedKinds.has(k.id)));
+  const worked = await workedLanes(ctx.dbRead, p.orgId, runs, { start: startOfToday().getTime(), end: now }, now);
   const allRuns = facts.live.map(
     (r): PlanRun => ({
       id: r.id,
@@ -376,7 +377,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: Reach, places: readon
       done: planDone,
       now,
     });
-    return withToday(plan, runs, planDone, { start: startOfToday().getTime(), end: now }, now);
+    return withToday(plan, worked, planDone);
   });
   // Each epic names the plans that hold its work (VAN-3211), read from the open rows already in hand.
   const holding = plansUnder(items);
@@ -470,15 +471,10 @@ async function movesOf(ctx: AppContext, p: Principal, programs: readonly Schedul
 }
 
 /** Each lane's builder run today, and the program's runs that shipped its work and hold no lane, as the one lane of runs draws them (VAN-5059 point 8). */
-function withToday(plan: ScheduleProgram, runs: readonly FloorRun[], done: readonly PlanDone[], w: LaneWindow, now: number): ScheduleProgram {
-  const byId = new Map(runs.map((r) => [r.id, r]));
-  const lane = (id: string | undefined): LaneRun[] => {
-    const r = id ? byId.get(id) : undefined;
-    const l = r ? laneRunOf(r, w, now) : null;
-    return l ? [l] : [];
-  };
+function withToday(plan: ScheduleProgram, worked: readonly LaneRun[], done: readonly PlanDone[]): ScheduleProgram {
+  const lane = (id: string | undefined): LaneRun[] => worked.filter((l) => id && l.runs?.includes(id));
   const held = new Set(plan.lanes.flatMap((l) => (l.builder ? [l.builder.run] : [])));
-  const rest = [...new Set(done.flatMap((d) => (d.run && !held.has(d.run) ? [d.run] : [])))].flatMap(lane);
+  const rest = [...new Set(done.flatMap((d) => (d.run && !held.has(d.run) ? [d.run] : [])))].flatMap(lane).filter((l, i, all) => all.indexOf(l) === i);
   return { ...plan, lanes: plan.lanes.map((l) => ({ ...l, today: lane(l.builder?.run) })), ...(rest.length ? { today: rest } : {}) };
 }
 

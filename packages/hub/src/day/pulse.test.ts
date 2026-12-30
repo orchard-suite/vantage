@@ -54,7 +54,7 @@ describe("an agent's pulse", () => {
     const m = minuteOf(at * 1000);
     const said = personEvent(heard[0]!);
     expect(said.startsWith('event: pulse\n')).toBe(true);
-    expect(JSON.parse(said.split('data: ')[1]!)).toEqual({ bins: [[m, 6, [0]]], sources: [{ id: 'run:session-1', title: 'Cache the prices', href: '/runs/session-1' }] });
+    expect(JSON.parse(said.split('data: ')[1]!)).toEqual({ bins: [[m, 6, [0], [6]]], sources: [{ id: 'run:session-1', title: 'Cache the prices', href: '/runs/session-1' }] });
     // Any other notice on the stream is only that something moved.
     expect(personEvent('{"items":true}')).toBe('event: items\ndata: {}\n\n');
 
@@ -63,7 +63,7 @@ describe("an agent's pulse", () => {
     await pulseNow(t.ctx, principal, { conversation: row!.id }, sproutEvents([{ kind: 'turn.started', turn: 't', model: 'm' }, { kind: 'text', turn: 't', block: 0, delta: 'hi' }, { kind: 'tool.started', turn: 't', call: 'c', name: 'Read', input: {} }]), t.ctx.db, at * 1000);
     const day = await dayModel(t.ctx, principal, dayOf(new Date(at * 1000)), true);
     expect(day.pulse).toEqual({
-      bins: [[m, 8, [0, 1]]],
+      bins: [[m, 8, [0, 1], [2, 6]]],
       sources: [
         { id: 'conversation:cnv_1', title: 'Plan the week', href: '/sprout/cnv_1' },
         { id: 'run:session-1', title: 'Cache the prices', href: '/runs/session-1' },
@@ -80,10 +80,10 @@ describe("an agent's pulse", () => {
   });
 
   test('a pulse folded into the day keeps the larger count and both sides\' sources', () => {
-    const was: DayPulse = { bins: [[10, 4, [0]], [11, 2, [0]]], sources: [{ id: 'run:a', title: 'A', href: '/runs/a' }] };
-    const news: DayPulse = { bins: [[11, 5, [0, 1]], [12, 1, [1]]], sources: [{ id: 'run:a', title: 'A', href: '/runs/a' }, { id: 'run:b', title: 'B', href: '/runs/b' }] };
-    expect(foldPulse(was, news)).toEqual({ bins: [[10, 4, [0]], [11, 5, [0, 1]], [12, 1, [1]]], sources: [...news.sources] });
+    const was: DayPulse = { bins: [[10, 4, [0], [4]], [11, 2, [0], [2]]], sources: [{ id: 'run:a', title: 'A', href: '/runs/a' }] };
+    const news: DayPulse = { bins: [[11, 5, [0, 1], [3, 2]], [12, 1, [1], [1]]], sources: [{ id: 'run:a', title: 'A', href: '/runs/a' }, { id: 'run:b', title: 'B', href: '/runs/b' }] };
+    expect(foldPulse(was, news)).toEqual({ bins: [[10, 4, [0], [4]], [11, 5, [0, 1], [3, 2]], [12, 1, [1], [1]]], sources: [...news.sources] });
     // A pulse older than the read never takes a count back.
-    expect(foldPulse(news, { bins: [[11, 3, []]], sources: [] }).bins[0]).toEqual([11, 5, [0, 1]]);
+    expect(foldPulse(news, { bins: [[11, 3, [], []]], sources: [] }).bins[0]).toEqual([11, 5, [0, 1], [3, 2]]);
   });
 });

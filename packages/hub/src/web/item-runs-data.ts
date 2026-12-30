@@ -10,7 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
 import type { LaneRun } from '@vantage/layout';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
-import { laneRunOf } from '../floor/lane.ts';
+import { laneRunOf, withBusy } from '../floor/lane.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import { approvalCards } from '../desk/approval-card.ts';
@@ -79,7 +79,7 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
     delegationOf(ctx, f),
   ]);
   const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
-  const lane = laneOf(floor);
+  const lane = await laneOf(ctx, floor);
   return {
     runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(more.length ? { more } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}), ...(lane ? { lane } : {}) },
     ...(working ? { floor: working } : {}),
@@ -88,9 +88,9 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
 }
 
 /** The runs on the one lane, from the first to start to now. */
-function laneOf(floor: readonly FloorRun[], now: number = Date.now()): RunsPanel['lane'] {
+async function laneOf(ctx: AppContext, floor: readonly FloorRun[], now: number = Date.now()): Promise<RunsPanel['lane']> {
   if (!floor.length) return undefined;
   const start = Math.min(...floor.map((r) => Date.parse(r.started)));
   const runs = floor.flatMap((r) => laneRunOf(r, { start, end: now }, now) ?? []);
-  return runs.length ? { runs, from: new Date(start).toISOString(), to: new Date(now).toISOString() } : undefined;
+  return runs.length ? { runs: await withBusy(ctx.dbRead, floor.map((r) => r.person.id), runs, { start, end: now }), from: new Date(start).toISOString(), to: new Date(now).toISOString() } : undefined;
 }

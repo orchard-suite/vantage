@@ -1,19 +1,20 @@
 /**
  * The Agents lane's pulse (VANW-1378): one bar a minute, its height the
- * events the person's agents made in it, over the runs. A folded hour has
- * less than a bar's room for each minute, so its minutes share a bar, as
- * tall as the busiest of them. A press on a bar opens a card that names
- * the runs and conversations that worked in it (`day-pop.tsx`). It is drawn
- * again on new data only; nothing in it moves by itself.
+ * events made in it by the conversations no line of the lane shows, under
+ * the lines. A folded hour has less than a bar's room for each minute, so
+ * its minutes share a bar, as tall as the busiest of them. A press on a bar
+ * opens a card that names the runs and conversations that worked in it
+ * (`day-pop.tsx`). It is drawn again on new data only; nothing in it moves
+ * by itself.
  */
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayPulse, PulseSource } from '../../../hub/src/day/pulse-model.ts';
-import type { LaneIn } from './day-marks.tsx';
+import type { LaneIn } from './day-lane.ts';
 import { plural } from './day-bits.tsx';
 
 /** The strip's height, and the least width a bar takes, in pixels. */
-const STRIP_H = 28;
+export const PULSE_H = 14;
 const BAR_W = 2;
 /** The mark of a bar: its first minute and the minute after its last. */
 const MARK = 'pulse:';
@@ -83,15 +84,15 @@ function step(e: KeyboardEvent<SVGSVGElement>): void {
 }
 
 /** The strip of bars, each a mark the ribbon's card opens on. Called while the ribbon draws, as each lane is, so every bar has said what it opens before the card looks. */
-export function pulseStrip({ bars, l }: { readonly bars: readonly PulseBar[]; readonly l: LaneIn }): ReactNode {
+export function pulseStrip({ bars, l, top }: { readonly bars: readonly PulseBar[]; readonly l: LaneIn; readonly top: number }): ReactNode {
   const max = Math.max(1, ...bars.map((b) => b.events));
   const lead = bars.length - 1;
   return (
-    <svg className="rb-pulse" width={l.width} height={STRIP_H} role="group" aria-label="How busy your agents were, minute by minute" onKeyDown={step}>
+    <svg className="rb-pulse" style={{ top }} width={l.width} height={PULSE_H} role="group" aria-label="How busy your other conversations were, minute by minute" onKeyDown={step}>
       {bars.map((b, i) => {
-        const h = Math.max(2, Math.round((b.events / max) * (STRIP_H - 4)));
+        const h = Math.max(2, Math.round((b.events / max) * (PULSE_H - 2)));
         const props = l.mark(`${MARK}${b.from}-${b.to}`, rowsOf(b), labelOf(b, l.clock));
-        return <rect key={b.from} x={b.x} y={STRIP_H - h} width={b.w} height={h} rx={0.5} role="button" tabIndex={i === lead ? 0 : -1} {...props} />;
+        return <rect key={b.from} x={b.x} y={PULSE_H - h} width={b.w} height={h} rx={0.5} role="button" tabIndex={i === lead ? 0 : -1} {...props} />;
       })}
     </svg>
   );

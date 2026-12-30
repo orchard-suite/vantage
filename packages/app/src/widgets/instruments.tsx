@@ -347,10 +347,11 @@ export function RunsWidget({ data, size }: { readonly data: WidgetData['runs']; 
   const applies = useApplies('runs');
   const working = data.runs.filter((r) => r.state === 'working').length;
   const stopped = data.runs.filter((r) => r.state === 'stopped').length;
-  const line = data.runs.length ? [`${data.runs.length === 1 ? 'run' : 'runs'} today`, working ? `${working} working now` : '', stopped ? `${stopped} stopped` : ''].filter(Boolean).join(', ') : 'No agent has run for you today.';
+  const waits = data.runs.filter((r) => r.state === 'waiting').length;
+  const line = data.runs.length ? [`${data.runs.length === 1 ? 'piece' : 'pieces'} of work today`, waits ? `${waits} ${waits === 1 ? 'waits' : 'wait'} on you` : '', working ? `${working} working now` : '', stopped ? `${stopped} stopped` : ''].filter(Boolean).join(', ') : 'No agent has run for you today.';
   return (
     <Instrument kind="runs" size={size} icon="bot" empty={!applies && !data.runs.length} n={data.runs.length} line={`${line}.`} warn={stopped > 0} more={{ href: buildersHref(), text: 'Orchestrate' }}>
-      {data.runs.length ? <RunLaneFit runs={data.runs} from={data.from} to={data.to} /> : null}
+      {data.runs.length ? <RunLaneFit yours runs={data.runs} from={data.from} to={data.to} /> : null}
     </Instrument>
   );
 }

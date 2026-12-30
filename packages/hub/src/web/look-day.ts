@@ -7,7 +7,7 @@
  * stay in ink, so they read on either theme. A calendar entry is slate, an
  * ask the accent, what was made for the person pink, and a run wears its
  * state's color (`dr-<state>`), as the Agents page draws it. The ribbon's
- * own look is `look-ribbon.ts`.
+ * own look is `look-ribbon.ts`, and its lanes' `look-day-lanes.ts`.
  */
 export const DAY_CSS = `
 .dk-meeting{--k:var(--path-violet)}.dk-call{--k:var(--path-amber)}.dk-mail-in{--k:var(--path-blue)}.dk-mail-out{--k:var(--path-teal)}.dk-said-in{--k:var(--path-blue)}.dk-said-out{--k:var(--path-teal)}.dk-closed{--k:var(--path-emerald)}

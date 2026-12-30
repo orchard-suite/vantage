@@ -12,6 +12,7 @@ import { hubFetch } from '../lib/door.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { KeyChip, PersonFace } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { reachedText, type PhoneCall } from '../../../hub/src/day/phone.ts';
 
 export type Kind = Activity['kind'];
 
@@ -28,6 +29,7 @@ export const KIND: Readonly<Record<Kind, { readonly word: string; readonly many:
   closed: { word: 'Closed', many: 'closed', icon: 'check' },
   asked: { word: 'Asked of you', many: 'asks', icon: 'inbox' },
   run: { word: 'Agent run', many: 'runs', icon: 'bot' },
+  phone: { word: 'Queue call', many: 'calls', icon: 'phone' },
 };
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -48,13 +50,16 @@ export function spanOf(zone: string): (from: string, to: string) => string {
   };
 }
 
-/** A count of minutes as a length: 45 min, 1 h, 2 h 5 m. */
+/** A count of minutes as a length: 45 min, 1 h, 2 h 5 min. */
 export function minutesWord(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} m` : ''}`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
 
-/** The length between two instants: 45 min, 1 h, 2 h 5 m. */
+/** A wait of minutes: as a length up to two days, then in whole days. */
+export const waitWord = (minutes: number): string => (minutes < 48 * 60 ? minutesWord(minutes) : `${Math.floor(minutes / 1440)} days`);
+
+/** The length between two instants: 45 min, 1 h, 2 h 5 min. */
 export const lengthOf = (from: string, to: string): string => minutesWord((Date.parse(to) - Date.parse(from)) / 60_000);
 
 /** Who was there, as words: 5 people, or with the one other person. */
@@ -220,8 +225,14 @@ export function People({ a }: { readonly a: Activity }) {
   );
 }
 
+/** How a call to a queue went, in a few words: who took it and for how long, or what became of a missed one. */
+function callWord(p: PhoneCall): string {
+  if (p.how !== 'missed') return `${p.how === 'took' ? 'You' : (p.by ?? 'A teammate')} took it${p.minutes ? `, ${p.minutes} min` : ''}`;
+  return ['Missed', p.rang ? '' : 'rang no one', p.voicemail ? 'left a voicemail' : '', p.reached ? reachedText(p.reached) : p.owed ? 'still owed a call' : ''].filter(Boolean).join(', ');
+}
+
 /** One row a mark or a count opens: its time, its kind, and where it lives. */
-export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (at: string) => string }) {
+export function ItemRow({ a, clock, open }: { readonly a: Activity; readonly clock: (at: string) => string; readonly open?: () => void }) {
   const out = a.href && !a.href.startsWith('/');
   const title = a.kind === 'closed' || a.kind === 'meeting' || a.kind === 'call' ? talkName(a) : a.title;
   return (
@@ -229,8 +240,12 @@ export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (a
       <span className="dd-rt">{clock(a.at)}</span>
       <Icon name={KIND[a.kind].icon} size={14} />
       <span className="dd-rl">
-        {(a.kind === 'closed' || a.kind === 'asked') && a.key ? <KeyChip k={a.key} {...(a.href ? { href: a.href } : {})} /> : null}{' '}
-        {a.href ? (
+        {(a.kind === 'closed' || a.kind === 'asked' || (a.kind === 'run' && !a.job)) && a.key ? <KeyChip k={a.key} {...(a.href ? { href: a.href } : {})} /> : null}{' '}
+        {open ? (
+          <button type="button" className="dd-ro" onClick={open}>
+            {title}
+          </button>
+        ) : a.href ? (
           <a href={a.href} {...(out ? { target: '_blank', rel: 'noreferrer' } : {})}>
             {title}
           </a>
@@ -242,7 +257,8 @@ export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (a
         {a.kind === 'said-in' ? <small>{a.channel ? `${a.who[0] ?? 'Someone'} in # ${a.channel}` : `From ${a.who[0] ?? 'someone'}`}</small> : null}
         {a.kind === 'said-out' ? <small>{a.channel ? `You in # ${a.channel}` : `To ${a.who.join(', ') || 'the chat'}`}</small> : null}
         {a.kind === 'closed' && a.byAgent ? <small>By your agent</small> : null}
-        {a.kind === 'made' && a.by ? <small>By {a.by}</small> : null}
+        {a.kind === 'made' && (a.missed || a.by) ? <small>{a.missed ?? `By ${a.by}`}</small> : null}
+        {a.phone ? <small>{callWord(a.phone)}</small> : null}
       </span>
     </li>
   );

@@ -289,6 +289,8 @@ const STATIC = [
   '--bevel:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.18)', '--on-accent-line:rgba(255,255,255,.22)', '--on-ink-press:rgba(255,255,255,.12)',
   '--halo:0 0 0 3px var(--accent-soft)', '--halo-bad:0 0 0 3px var(--bad-bg)',
   '--star:#e8a317',
+  // What is drawn on an amber disc, dark in either look.
+  '--on-amber:#1d1b17',
   // A guide's drawings, the same in either look: flat shapes on a flat ground, and what it lights on a picture.
   '--g-red:#d9483b', '--g-amber:#e8973a', '--g-cream:#fbf6ea', '--g-green:#2f9e6a', '--g-mint:#59b886', '--g-pale:#dfeadd', '--g-violet:#7c5cd6', '--g-teal:#2a9d9d',
   '--g-dot:#cf4033', '--g-dot-ink:#ffffff', '--g-shade:rgba(22,38,74,.5)',

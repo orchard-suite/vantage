@@ -2,34 +2,40 @@
  * Your day's ribbon: the day on an elastic axis (`day-axis.ts`) that fills
  * its box, so the hours that held something or hold now share the width,
  * and a stretch with nothing in it, gone or still to come, folds to a
- * sliver or into the cap at its end of the day, which a press opens. Its lanes (`day-marks.tsx`), each drawn only while a
- * connected source fills it: Calendar, Comms (mail and Teams), Work, Made
- * for you, and Agents, with how busy they were each minute
- * (`day-pulse.tsx`). Each lane's name is one line: the name, its count,
- * and a small filter that opens what the lane shows (`day-lanes.tsx`).
+ * sliver or into the cap at its end of the day, which a press opens. Its
+ * lanes, each a file of its own (`day-lane.ts` names them) and drawn only
+ * while a connected source fills it: Calendar, Comms (mail and Teams),
+ * Calls for a person who answers or runs a call queue, Work, Made for you,
+ * and Agents. Each lane's name carries a line of what needs the person and
+ * a small filter that opens what the lane shows (`day-lanes.tsx`).
  * Over it one strip, drawn by the widget (`strip`): the day's name and
  * controls, and between them, on today, what is on now and next and what
- * came since the person last looked (`day-now.tsx`), then the key. A press on a mark opens its card
- * over the ribbon at the mark (`day-pop.tsx`). The strip opens on now, or
- * on the working day of a past day; when now scrolls out of view, a button
- * brings it back.
+ * came since the person last looked (`day-now.tsx`), then the key
+ * (`day-key.tsx`). A press on a mark opens its card over the ribbon at the
+ * mark (`day-pop.tsx`). The strip opens on now, or on the working day of a
+ * past day; when now scrolls out of view, a button brings it back.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import { COMMS } from '../../../hub/src/day/activity.ts';
-import type { DayLanes, LaneName } from '../../../hub/src/day/lanes.ts';
+import { onRow, type DayLanes, type LaneName } from '../../../hub/src/day/lanes.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { axisOf, type Seg, type Stretch, type Widths } from './day-axis.ts';
 import { WORK_FROM, activityOf, hourWord, isTalk, minutesIn } from './day-plot.ts';
-import { agentsLane, calendarLane, madeLane, commsLane, workLane, runsOf, type LaneIn, type MarkOf } from './day-marks.tsx';
+import type { LaneIn, MarkOf } from './day-lane.ts';
+import { calendarLane, calendarSub } from './day-calendar.tsx';
+import { commsLane, commsSub } from './day-comms.tsx';
+import { callsLane, callsSub, queueLane } from './day-calls.tsx';
+import { workLane, workSub } from './day-work.tsx';
+import { madeLane, madeSub } from './day-made.tsx';
+import { agentsLane, agentsSub } from './day-agents.tsx';
+import { Key } from './day-key.tsx';
 import { Pop, type Picked } from './day-pop.tsx';
-import { pulseBars } from './day-pulse.tsx';
 import { NowNext, Since } from './day-now.tsx';
 import { clockOf, plural } from './day-bits.tsx';
 import { LaneButton, LanePop } from './day-lanes.tsx';
 import { usePhotos } from './day-photos.ts';
-import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** Each stretch's width on a desk and on a phone, in pixels. A desk's least hour is narrow enough that a whole day of busy hours fits the page. */
 const WIDE: Widths = { least: 48, most: 480, open: 120, fold: 26, cap: 64 };
@@ -48,14 +54,17 @@ const EVENING = 17 * 60;
 
 type Tip = { readonly el: HTMLElement; readonly text: string };
 
+/** A lane's name, with what needs the person on the line under it. */
 function Name({ icon, k, name, sub, filter }: { readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly filter?: ReactNode }) {
   return (
     <div className={`rb-name dk-${k}`}>
-      <b>
-        <Icon name={icon} size={13} />
-        <span>{name}</span>
-      </b>
-      <span className="rb-n">{sub}</span>
+      <div className="rb-nm">
+        <b title={name}>
+          <Icon name={icon} size={13} />
+          <span>{name}</span>
+        </b>
+        <span className="rb-n">{sub}</span>
+      </div>
       {filter}
     </div>
   );
@@ -63,30 +72,6 @@ function Name({ icon, k, name, sub, filter }: { readonly icon: IconName; readonl
 
 /** What a cap folds: the night and the evening, or more of the day when its first or last hours hold nothing. */
 const capWord = (s: Seg): string => (s.side === 'before' ? (s.to <= WORK_FROM ? 'Night' : 'Earlier') : s.from >= EVENING ? 'Evening' : 'Later');
-
-/** What each mark on the ribbon means, opened from its strip. */
-function Key() {
-  return (
-    <details className="rb-key">
-      <summary>Key</summary>
-      <div className="rb-keys">
-        <span><i className="rb-dot dk-mail-in m-face"><span>AE</span><i className="rb-way">{'\u2193'}</i></i>A colleague wrote to you</span>
-        <span><i className="rb-dot dk-mail-out m-face"><span>AE</span><i className="rb-way">{'\u2191'}</i></i>You wrote to a colleague</span>
-        <span><i className="rb-dot dk-mail-in m-bell"><Icon name="bell" size={9} /></i>An alert from inside</span>
-        <span><i className="rb-dot dk-mail-in" />Mail</span>
-        <span><i className="rb-dot dk-said-in m-said" />A Teams chat</span>
-        <span><i className="rb-dot dk-said-out m-said m-out" />You wrote in Teams</span>
-        <span><i className="rb-dot dk-said-in m-said m-chan"><span>#</span></i>A post in a channel you are in</span>
-        <span><i className="rb-dot dk-mail-in m-ext" />From or to outside your organization</span>
-        <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
-        <span><i className="rb-dot dk-mail-in m-face m-mgr"><span>AE</span><i className="rb-boss" /></i>From or to your manager</span>
-        <span><i className="rb-dot dk-mail-in m-imp" />Marked important</span>
-        <span><i className="rb-dot dk-mail-in m-gone" />Deleted or archived since</span>
-        <span><i className="rb-dot dk-mail-out" />Sent, with a line to what it answers</span>
-      </div>
-    </details>
-  );
-}
 
 /**
  * `strip` draws the line over the ribbon from its two parts: on today, what
@@ -112,11 +97,13 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   const cal = of('meeting', 'call', 'entry');
   const photos = usePhotos([...of('meeting'), ...of(...COMMS)]);
   const nowAt = now ? min(now) : undefined;
-  const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
+  const onDay = new Intl.DateTimeFormat('en-CA', { timeZone: m.zone });
+  const early = (at: string): boolean => onDay.format(new Date(at)) < m.day;
+  const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed' || a.phone?.how === 'took').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
   const axis = axisOf({
-    // What came before the day began, such as an ask still waiting from yesterday, opens no hour of it.
-    points: acts.filter((a) => a.kind !== 'entry' && a.kind !== 'run').map((a) => min(a.at)).filter((t) => t >= 0),
-    spans: acts.filter((a) => isTalk(a) || (a.kind === 'asked' && a.settled)).map((a) => [min(a.at), min(a.end ?? a.at)] as const),
+    // An hour opens for what came in it, or was settled in it. What came before the day began opens none, and neither does what is only due.
+    points: acts.filter((a) => a.kind !== 'entry' && a.kind !== 'run' && !a.due).flatMap((a) => [a.at, ...(a.kind === 'asked' && a.settled && a.end ? [a.end] : [])]).filter((at) => !early(at)).map(min),
+    spans: acts.filter(isTalk).map((a) => [min(a.at), min(a.end ?? a.at)] as const),
     plans: cal.filter((a) => a.kind === 'entry' && !a.allDay && a.show !== 'free').map((a) => min(a.at)),
     own,
     ...(nowAt !== undefined ? { now: nowAt } : {}),
@@ -126,9 +113,9 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   });
   const opens = new Map<string, readonly Activity[]>();
   const owner = new Map<string, string>();
-  const mark: MarkOf = (id, items, label) => {
+  const mark: MarkOf = (id, items, label, loose) => {
     opens.set(id, items);
-    for (const a of items) if (!owner.has(a.id)) owner.set(a.id, id);
+    if (!loose) for (const a of items) if (!owner.has(a.id)) owner.set(a.id, id);
     return {
       'data-mark': id,
       'aria-label': label,
@@ -145,9 +132,9 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
       },
     };
   };
-  const l: LaneIn = { x: axis.x, min, nowAt, now, width: axis.width, mark, clock, photos };
-  const runs = runsOf(of('run'), l);
-  const pulse = pulseBars(m.pulse, l);
+  const dateIn = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: m.zone });
+  const weekdayIn = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: m.zone });
+  const l: LaneIn = { x: axis.x, min, nowAt, now, width: axis.width, mark, clock, date: (at) => dateIn.format(new Date(at)), weekday: (at) => weekdayIn.format(new Date(at)), early, photos };
   const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
   const nowPx = nowAt !== undefined ? axis.x(nowAt) : undefined;
 
@@ -282,7 +269,8 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   /** Opens the mark that holds a thing, scrolled into view first. */
   const openThing = (id: string): void => {
     const s = scroller.current;
-    const at = owner.get(id);
+    // What no mark of its own shows, such as a run past the lane's last row, opens where a count holds it.
+    const at = owner.get(id) ?? [...opens].find(([, items]) => items.some((a) => a.id === id))?.[0];
     const el = at ? s?.querySelector<HTMLElement>(`[data-mark="${CSS.escape(at)}"]`) : null;
     if (!s || !at || !el) return;
     const name = s.querySelector<HTMLElement>('.rb-name')?.offsetWidth ?? 0;
@@ -296,19 +284,28 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
     if (s) s.scrollTo({ left: toNow(s), behavior: 'smooth' });
   };
 
-  // Each lane is drawn here, before the card, so every mark has said what it opens.
-  const lanes = {
-    cal: sees('meeting', 'call', 'entry') ? calendarLane({ cal, l }) : null,
-    comms: sees(...COMMS) ? commsLane({ ins: of('mail-in', 'said-in'), outs: of('mail-out', 'said-out'), l }) : null,
-    work: workLane({ asks: sees('asked') ? of('asked') : [], closes: of('closed'), l }),
-    made: sees('made') ? madeLane({ made: of('made'), l }) : null,
-    runs: sees('run') || pulse.length ? agentsLane({ runs, of: of('run'), pulse, l }) : null,
-  };
+  // Each lane and the line under its name are drawn here, before the card, so every mark has said what it opens.
+  const asks = sees('asked') ? of('asked') : [];
+  const closes = of('closed');
+  const made = of('made');
+  const runs = of('run');
+  const calls = of('phone');
+  const mine = calls.filter((a) => onRow(a, m.lanes));
+  const queues = m.lanes.calls.queues ? m.lines.filter((q) => q.owned).map((q) => ({ ...q, calls: calls.filter((a) => a.phone!.line === q.id) })).filter((q) => q.calls.length) : [];
+  const rows: { readonly key: string; readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly filter?: LaneName; readonly body: ReactNode }[] = [];
+  if (sees('meeting', 'call', 'entry')) rows.push({ key: 'calendar', icon: 'calendar', k: 'meeting', name: 'Calendar', sub: calendarSub(cal, l), filter: 'calendar', body: calendarLane({ cal, acts, l }) });
+  if (sees(...COMMS)) rows.push({ key: 'comms', icon: 'inbox', k: 'mail-in', name: 'Comms', sub: commsSub(m), filter: 'comms', body: commsLane({ ins: of('mail-in', 'said-in'), outs: of('mail-out', 'said-out'), l }) });
+  const answers = m.lines.some((q) => q.mine) || mine.length > 0;
+  if (answers) rows.push({ key: 'calls', icon: 'phone', k: 'phone', name: 'Calls', sub: callsSub(mine, true), filter: 'calls', body: callsLane({ calls: mine, l }) });
+  queues.forEach((q, i) => rows.push({ key: `queue:${q.id}`, icon: 'phone', k: 'phone', name: q.name, sub: callsSub(q.calls, false), ...(!answers && !i ? { filter: 'calls' as const } : {}), body: queueLane({ id: q.id, calls: q.calls, l }) }));
+  // One who runs queues that were all quiet, or hid them, keeps the lane's name and its filter.
+  if (!answers && !queues.length && m.lines.length) rows.push({ key: 'calls', icon: 'phone', k: 'phone', name: 'Calls', sub: m.lanes.calls.queues ? 'no calls yet' : 'hidden', filter: 'calls', body: <div className="rb-track rb-queue" style={{ width: axis.width }}><i className="rb-mid" /></div> });
+  rows.push({ key: 'work', icon: 'check', k: 'closed', name: 'Work', sub: workSub(asks, closes), filter: 'work', body: workLane({ asks, closes, l }) });
+  if (sees('made')) rows.push({ key: 'made', icon: 'bulb', k: 'made', name: 'Made for you', sub: madeSub(made), filter: 'made', body: madeLane({ made, l }) });
+  if (sees('run') || m.pulse?.bins.length) rows.push({ key: 'agents', icon: 'bot', k: 'run', name: 'Agents', sub: agentsSub(runs, l), filter: 'agents', body: agentsLane({ runs, made, pulse: m.pulse, l }) });
   const items = picked ? opens.get(picked.id) : undefined;
   const all = new Map(acts.map((a) => [a.id, a]));
   const just = m.today && m.fold.justEnded ? all.get(m.fold.justEnded) : undefined;
-  const counted = (k: Activity['kind']) => of(k).length;
-  const waits = of('asked').filter((a) => !a.settled).length;
   const hourLabel = (x: number): boolean => nowPx === undefined || x > nowPx + NOW_ROOM || x + NOW_ROOM / 2 < nowPx - NOW_ROOM / 2;
   return (
     <div className={`rb-box${narrow ? ' narrow' : ''}`} ref={box}>
@@ -319,7 +316,7 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
             {since ? <Since since={since} acts={acts} clock={clock} open={openThing} /> : null}
           </span>
         ) : null,
-        <Key />,
+        <Key calls={m.lines.length > 0} />,
       )}
       <div className="rb-scroll" ref={scroller}>
         <div className="rb-grid" style={{ width: `calc(var(--name) + ${axis.width}px)` }}>
@@ -342,7 +339,7 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
           <div className="rb-track rb-axis" style={{ width: axis.width }}>
             {axis.segs.map((s) => {
               if (s.kind === 'cap' || s.kind === 'fold') {
-                const n = acts.filter((a) => min(a.at) >= s.from && min(a.at) < s.to && a.kind !== 'entry').length;
+                const n = acts.filter((a) => min(a.at) >= s.from && min(a.at) < s.to && a.kind !== 'entry' && !a.due && !early(a.at)).length;
                 const span = `${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}`;
                 const holds = n ? plural(n, 'thing') : 'quiet';
                 return (
@@ -376,46 +373,12 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
               </span>
             ) : null}
           </div>
-          {lanes.cal ? (
-            <>
-              <Name icon="calendar" k="meeting" name="Calendar" sub={counted('meeting') + counted('call')} filter={filterOf('calendar')} />
-              {lanes.cal}
-            </>
-          ) : null}
-          {lanes.comms ? (
-            <>
-              <Name icon="inbox" k="mail-in" name="Comms" sub={`${counted('mail-in') + m.fold.counts.saidIn} in · ${counted('mail-out') + m.fold.counts.saidOut} sent`} filter={filterOf('comms')} />
-              {lanes.comms}
-            </>
-          ) : null}
-          <Name icon="check" k="closed" name="Work" sub={`${waits ? `${waits} wait · ` : ''}${counted('closed')} closed`} filter={filterOf('work')} />
-          {lanes.work}
-          {lanes.made ? (
-            <>
-              <Name icon="bulb" k="made" name="Made for you" sub={counted('made')} filter={filterOf('made')} />
-              {lanes.made}
-            </>
-          ) : null}
-          {lanes.runs ? (
-            <>
-              <Name
-                icon="bot"
-                k="run"
-                name="Agents"
-                sub={
-                  runs.more ? (
-                    <a className="rb-more" href={buildersHref()} title={`${runs.more} not drawn here`}>
-                      {plural(counted('run'), 'run')}
-                    </a>
-                  ) : (
-                    plural(counted('run'), 'run')
-                  )
-                }
-                filter={filterOf('agents')}
-              />
-              {lanes.runs}
-            </>
-          ) : null}
+          {rows.map((r) => (
+            <Fragment key={r.key}>
+              <Name icon={r.icon} k={r.k} name={r.name} sub={r.sub} filter={r.filter ? filterOf(r.filter) : null} />
+              {r.body}
+            </Fragment>
+          ))}
         </div>
       </div>
       {tip && box.current ? <TipAt box={box.current} tip={tip} /> : null}

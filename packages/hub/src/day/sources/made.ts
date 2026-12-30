@@ -4,16 +4,23 @@
  * are an admin of (VAN-5071), and each showcase made of an item they own. Each is a place to go back to, so Today draws it as a mark
  * that opens it. A journal written turn after turn reads as one mark an
  * hour, with how many times it was written. Read from the hub's own rows, so
- * Today draws it before the person's tools answer.
+ * Today draws it before the person's tools answer. A job's page a person
+ * expected, by the clock or by their own press, that did not come says so
+ * with why, and the next ones still to come today say when.
  */
 import type { Activity, DaySource } from '../activity.ts';
 import { journalHref } from '../../web/journal-days.ts';
 import { showcaseHref } from '../../tracking/showcase-rules.ts';
 import { itemHref } from '../../web/item-href.ts';
-import { deliveredBetween, deliveryHref, deliveryMark, type Delivery } from '../../desk/delivery.ts';
+import { deliveryHref, deliveryMark, madeBetween, type Delivery } from '../../desk/delivery.ts';
+import type { DeskRun } from '../../desk/acts.ts';
+import { runHref } from '../../floor/words.ts';
+import { dueBetween, type DueJob } from '../../jobs/due.ts';
 
 /** The most of each kind one day reads. */
 const MADE = 200;
+/** The most jobs still to come that a day names. */
+const DUE = 3;
 
 /** One page of a journal as one hour wrote it: how many times, the last time, and by whom. */
 export interface Written {
@@ -59,27 +66,41 @@ export function journalMarks(written: readonly Written[], day: string): Activity
         by: last.agent ?? 'you',
         href: link(opens),
         times,
+        group: 'journal',
         ...(pages.length > 1 ? { pages: [...pages].sort((a, b) => b.day.localeCompare(a.day)).map((w) => ({ title: w.day === day ? 'Today' : dayWord(w.day), href: link(w), times: w.times })) } : {}),
       };
     });
 }
 
+/** A job by its name, and the space it is for. */
+const jobName = (r: { readonly template: string; readonly space: string | null }): string => (r.space ? `${r.template} for ${r.space}` : r.template);
+
 /** What a job delivered as a mark: a page a space's job wrote says which space it is for, since every space's briefing has one name. */
 function deliveryActivity(d: Delivery): Activity {
   const m = deliveryMark(d);
-  const job = d.space ? `${d.template} for ${d.space}` : d.template;
+  const job = jobName(d);
   const page = !!d.space && d.things.length === 1 && d.things[0]!.kind === 'page' && !!d.things[0]!.href;
   // A mark that names no one thing says which job made what it lists.
   const title = page ? `${d.space}: ${m.title}` : m.href === deliveryHref(d.run) ? `${job} ${m.title}` : m.title;
-  return { id: `delivery:${d.run}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title, href: m.href, who: [], by: page ? d.template : job };
+  return { id: `delivery:${d.run}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title, href: m.href, who: [], by: page ? d.template : job, group: groupOf(d), ...(d.hand ? { hand: true } : {}), ...(d.fresh ? { unread: true } : {}) };
 }
+
+/** What every version of one job's page shares: the job, and the space it is for. */
+const groupOf = (r: { readonly template: string; readonly space: string | null }): string => `${r.template}/${r.space ?? ''}`;
+
+/** A job's page that was due and did not come, with why. */
+const missedActivity = (r: DeskRun): Activity => ({ id: `missed:${r.run}`, kind: 'made', made: 'delivery', at: r.at.toISOString(), title: jobName(r), href: runHref(r.run), who: [], by: r.template, group: groupOf(r), ...(r.hand ? { hand: true } : {}), missed: r.why ?? 'It stopped before it made anything.' });
+
+/** A job still to come today. */
+const dueActivity = (d: DueJob): Activity => ({ id: `due:${d.install}`, kind: 'made', made: 'delivery', at: d.at.toISOString(), title: jobName(d), who: [], by: d.template, group: groupOf(d), due: true });
 
 export const madeSource: DaySource = {
   name: 'made',
   live: false,
   kinds: ['made'],
   async read(ctx, p, w) {
-    const [journal, delivered, showcases] = await Promise.all([
+    const now = new Date();
+    const [journal, { delivered, missed }, showcases, due] = await Promise.all([
       ctx.dbRead.query<Written>(
         `select date_trunc('hour', v.created_at) as hour, max(v.created_at) as at, v.day, ws.slug, (array_agg(v.agent order by v.created_at desc))[1] as agent, count(*)::int as times
            from journal_versions v join workspaces ws on ws.id = v.workspace_id
@@ -87,7 +108,7 @@ export const madeSource: DaySource = {
           group by 1, v.day, ws.slug order by 1, 2 limit $5`,
         [p.orgId, p.userId, w.start, w.end, MADE],
       ),
-      deliveredBetween(ctx, p, w.start, w.end, MADE),
+      madeBetween(ctx, p, w.start, w.end, MADE),
       // Read by item (VAN-3122): the person's own items touched since the day began that hold a showcase (item_rows_owned_showcase), then each one's showcase in it.
       ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; at: Date; file: string; sentence: string; by: string }>(
         `select e.id, i.key, i.title, ws.slug, e.at, e.data ->> 'fileId' as file, e.data ->> 'sentence' as sentence, e.data ->> 'by' as by
@@ -98,12 +119,15 @@ export const madeSource: DaySource = {
           order by e.at limit $5`,
         [p.orgId, w.start, w.end, p.userId, MADE],
       ),
+      now >= w.start && now < w.end ? dueBetween(ctx.dbRead, p.orgId, p.userId, now, w.end) : [],
     ]);
     return {
       activity: [
         ...journalMarks(journal, w.day),
         ...delivered.map(deliveryActivity),
-        ...showcases.map((r): Activity => ({ id: `showcase:${r.id}`, kind: 'made', made: 'showcase', at: r.at.toISOString(), title: r.sentence || r.title, who: [], key: r.key, by: r.by === 'job' ? 'the showcase job' : 'you', href: r.file ? showcaseHref(r.key, r.file) : itemHref(r.slug, r.key) })),
+        ...missed.map(missedActivity),
+        ...due.slice(0, DUE).map(dueActivity),
+        ...showcases.map((r): Activity => ({ id: `showcase:${r.id}`, kind: 'made', made: 'showcase', group: `showcase:${r.key}`, ...(r.by === 'job' ? {} : { hand: true }), at: r.at.toISOString(), title: r.sentence || r.title, who: [], key: r.key, by: r.by === 'job' ? 'the showcase job' : 'you', href: r.file ? showcaseHref(r.key, r.file) : itemHref(r.slug, r.key) })),
       ],
     };
   },

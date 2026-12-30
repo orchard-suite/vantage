@@ -20,7 +20,7 @@
  * the tools are on but Ada never signed in for them, as on a first visit.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
-import { teamsGraph } from './preview-seed-teams.ts';
+import { idOf, teamsGraph } from './preview-seed-teams.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 
@@ -50,11 +50,6 @@ const addressOf = (name: string): string => `${name.split(' ')[0]!.toLowerCase()
 const who = (name: string) => ({ emailAddress: { name, address: addressOf(name) } });
 /** Inside mailboxes that are no person: a shared alerts mailbox in the directory, and a group it does not list as a user. */
 const ALERTS = ['Platform Alerts', 'Build Notices'] as const;
-/** A colleague's directory id, made from their name, as Graph writes one. */
-const idOf = (name: string): string => {
-  const hex = [...name].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').padEnd(32, '0').slice(0, 32);
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
-};
 /** The colleagues with a photo in the directory; the rest draw their initials. */
 const PHOTOS: Readonly<Record<string, readonly [string, string]>> = { 'Sam Sample': ['#c7d2fe', '#4f46e5'], Eve: ['#fde68a', '#b45309'], Cy: ['#bbf7d0', '#047857'], Fay: ['#fecdd3', '#be123c'] };
 const photoOf = ([bg, fg]: readonly [string, string]): string =>
@@ -73,6 +68,8 @@ interface Meeting {
   readonly showAs?: string;
   readonly allDay?: boolean;
   readonly response?: string;
+  /** The series it is a sitting of; one earlier sitting stands behind it. */
+  readonly series?: string;
 }
 
 const EXTREME = process.env['PREVIEW_DAY'] === 'extreme';
@@ -88,8 +85,10 @@ const MEETINGS: readonly Meeting[] = [
   ...(EXTREME ? EXTREMES : []),
   { id: 'm-beacon', subject: 'Beacon roadmap walk', from: -335, to: -305, people: ['Sam Sample', 'Bob', 'Cy'], transcript: true },
   { id: 'm-comet', subject: 'Comet standup', from: -250, to: -235, people: ['Cy', 'Dee', 'Eve', 'Fay', 'Gus'], transcript: true },
-  { id: 'm-globex', subject: 'Globex renewal terms with the account team', from: -233, to: -190, people: ['Hal', 'Bob', 'Sam Sample', 'Eve', 'Dee', 'Fay'], transcript: true },
+  { id: 'm-globex', subject: 'Globex renewal terms with the account team', from: -233, to: -190, people: ['Hal', 'Bob', 'Sam Sample', 'Eve', 'Dee', 'Fay'], transcript: true, series: 's-globex' },
   { id: 'm-delta', subject: 'Delta Portal design review', from: -188, to: -140, people: ['Cy', 'Gus'], transcript: false },
+  // One Ada owes an answer to, over the end of the review.
+  { id: 'm-vendor', subject: 'Umbrella intro', from: -160, to: -112, people: ['Dee', 'Hal'], transcript: false, response: 'notResponded' },
   { id: 'm-ember', subject: 'Ember launch check-in', from: -48, to: -18, people: ['Sam Sample', 'Eve', 'Fay', 'Hal'], transcript: false },
   { id: 'm-acme', subject: 'Acme quarterly review', from: 40, to: 100, people: ['Bob', 'Hal'], transcript: false, app: 'zoom' },
   { id: 'm-focus', subject: 'Focus: Globex pricing model', from: -110, to: -60, people: ['Ada Example'], transcript: false, app: 'none' },
@@ -97,6 +96,8 @@ const MEETINGS: readonly Meeting[] = [
   { id: 'm-office', subject: 'Working from the Beacon office', from: 0, to: 0, people: ['Ada Example'], transcript: false, app: 'none', showAs: 'free', allDay: true },
   { id: 'm-lunch', subject: 'Lunch and learn: agents at work', from: 140, to: 200, people: ['Cy', 'Ada Example', 'Gus'], transcript: false, response: 'tentativelyAccepted', showAs: 'tentative' },
 ];
+/** The sittings before today, read only when a card asks for the last time. */
+const EARLIER: readonly Meeting[] = [{ id: 'm-globex-before', subject: 'Globex renewal terms with the account team', from: -233 - 14 * 1440, to: -190 - 14 * 1440, people: ['Hal', 'Bob', 'Sam Sample'], transcript: true, series: 's-globex' }];
 const join = (m: Meeting): string => `https://teams.example.com/l/meetup-join/${m.id}`;
 
 const SENDERS = ['Fay', 'Fay', 'Gus', 'Fay', 'Hal', 'Gus', 'Fay', 'Eve', 'Fay', 'Gus', 'Fay', 'Bob', 'Fay', 'Gus', 'Dee', 'Fay', 'Hal', 'Fay', 'Gus', 'Fay', 'Cy', 'Fay'];
@@ -109,12 +110,14 @@ interface Came {
   readonly folder?: 'f-inbox' | 'f-deleted' | 'f-archive' | 'f-orders';
   readonly high?: boolean;
   readonly other?: boolean;
+  /** Written to Ada herself, so it waits for her reply. */
+  readonly mine?: true;
 }
 const MAIL_IN: readonly Came[] = [
   { min: -380, from: 'Sam Sample', subject: 'Agenda for the Beacon walk', high: true },
   { min: -362, from: 'Bob', subject: 'Notes from Friday', folder: 'f-archive' },
   { min: -300, from: 'Dee', subject: 'Weekly digest: what shipped', other: true, folder: 'f-deleted' },
-  ...[-245, -228, -200, -170, -150].map((min, i) => ({ min, from: ['Eve', 'Hal', 'Sam Sample', 'Gus', 'Cy'][i]!, subject: ['Standup notes', 'Globex contract, redlined', 'Can you look at this today?', 'Delta Portal sketches', 'Lunch?'][i]!, high: i === 1 })),
+  ...[-245, -228, -200, -170, -150].map((min, i) => ({ min, from: ['Eve', 'Hal', 'Sam Sample', 'Gus', 'Cy'][i]!, subject: ['Standup notes', 'Globex contract, redlined', 'Can you look at this today?', 'Delta Portal sketches', 'Lunch?'][i]!, high: i === 1, ...(i === 2 ? { mine: true as const } : {}) })),
   ...SENDERS.map((from, i) => ({ min: -128 + i * 2.6, from, subject: SUBJECTS[i % SUBJECTS.length]!, ...(i % 5 === 3 ? { folder: 'f-orders' as const } : {}), ...(i % 7 === 6 ? { other: true } : {}) })),
   { min: -8, from: 'Eve', subject: 'Ember launch: the checklist' },
   { min: -342, from: ALERTS[0], subject: 'Disk at 85% on the Beacon build host' },
@@ -150,7 +153,7 @@ function eventOf(m: Meeting) {
   day.setHours(0, 0, 0, 0);
   const allDay = m.allDay ? { start: { dateTime: day.toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: new Date(day.getTime() + 86_400_000).toISOString().slice(0, 19), timeZone: 'UTC' } } : { start: cal(m.from), end: cal(m.to) };
   const app = m.app === 'zoom' ? { isOnlineMeeting: false, location: { displayName: 'https://example.zoom.us/j/5550100' } } : m.app === 'none' ? { isOnlineMeeting: false, location: { displayName: m.showAs === 'oof' ? 'Downtown' : '' } } : { isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness', onlineMeeting: { joinUrl: join(m) } };
-  return { id: m.id, subject: m.subject, ...allDay, isAllDay: !!m.allDay, showAs: m.showAs ?? 'busy', responseStatus: { response: m.response ?? 'accepted' }, organizer: who(m.people[0]!), attendees: m.people.slice(1).map(who), webLink: `https://outlook.example.com/calendar/${m.id}`, ...app };
+  return { id: m.id, subject: m.subject, ...allDay, isAllDay: !!m.allDay, showAs: m.showAs ?? 'busy', responseStatus: { response: m.response ?? 'accepted' }, organizer: who(m.people[0]!), attendees: m.people.slice(1).map(who), webLink: `https://outlook.example.com/calendar/${m.id}`, ...(m.series ? { seriesMasterId: m.series } : {}), ...app };
 }
 
 /** What Graph answers for each path, as the person. */
@@ -162,31 +165,42 @@ function graph(path: string, query: Readonly<Record<string, string>>): [number, 
     return FOLDERS[name] ? [200, { id: FOLDERS[name] }] : [404, { error: { code: 'ErrorFolderNotFound' } }];
   }
   if (path === '/v1.0/organization') return [200, { value: [{ verifiedDomains: [{ name: 'example.com' }] }] }];
+  if (path === '/v1.0/me') return [200, { id: idOf('Ada Example'), mail: addressOf('Ada Example') }];
   if (path === '/v1.0/me/manager') return [200, { mail: 'sam@example.com', userPrincipalName: 'sam@example.com' }];
   if (path === '/v1.0/users') {
     const asked = [...(query['$filter'] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]!);
     const names = [...new Set([...MAIL_IN.map((m) => m.from), ...MEETINGS.flatMap((m) => m.people)])].filter((n) => n !== ALERTS[1]);
     return [200, { value: names.filter((n) => asked.includes(addressOf(n))).map((n) => (n === ALERTS[0] ? { id: idOf(n), givenName: null, surname: null, mail: addressOf(n) } : { id: idOf(n), givenName: n.split(' ')[0], surname: n.split(' ')[1] ?? null, mail: addressOf(n) })) }];
   }
+  // The newest mail some people wrote Ada, as a call's card asks.
+  if (path === '/v1.0/me/messages' && (query['$filter'] ?? '').includes('from/emailAddress')) {
+    const m = MAIL_IN.filter((x) => x.min <= 0 && query['$filter']!.includes(`'${addressOf(x.from)}'`)).sort((a, b) => b.min - a.min)[0];
+    return [200, { value: m ? [{ subject: m.subject, receivedDateTime: at(m.min), conversationId: thread(m.subject), webLink: `${MAIL_SELF}/in-0` }] : [] }];
+  }
+  if (path === '/v1.0/me/mailFolders/sentitems/messages' && (query['$filter'] ?? '').startsWith('conversationId')) return [200, { value: MAIL_OUT.filter((m) => query['$filter']!.includes(`'${thread(m.subject)}'`)).map((_, i) => ({ id: `out-${i}` })) }];
   if (path === '/v1.0/me/messages' || path === '/v1.0/me/mailFolders/inbox/messages')
     return [
       200,
       {
         value: MAIL_IN.filter((m) => m.min <= 0 && (path === '/v1.0/me/messages' || !m.folder || m.folder === 'f-inbox')).map((m, i) => {
           const verb = verbOf(m);
-          return { id: `in-${i}`, subject: m.subject, from: who(m.from), receivedDateTime: at(m.min), webLink: `${MAIL_SELF}/in-${i}`, parentFolderId: m.folder ?? 'f-inbox', importance: m.high ? 'high' : 'normal', inferenceClassification: m.other ? 'other' : 'focused', conversationId: thread(m.subject), ...(verb ? { singleValueExtendedProperties: [{ id: 'Integer 0x1081', value: String(verb) }] } : {}) };
+          return { id: `in-${i}`, subject: m.subject, from: who(m.from), receivedDateTime: at(m.min), webLink: `${MAIL_SELF}/in-${i}`, parentFolderId: m.folder ?? 'f-inbox', importance: m.high ? 'high' : 'normal', inferenceClassification: m.other ? 'other' : 'focused', conversationId: thread(m.subject), ...(m.mine ? { toRecipients: [who('Ada Example')] } : {}), ...(verb ? { singleValueExtendedProperties: [{ id: 'Integer 0x1081', value: String(verb) }] } : {}) };
         }),
       },
     ];
   if (path === '/v1.0/me/mailFolders/sentitems/messages') return [200, { value: MAIL_OUT.map((m, i) => ({ id: `out-${i}`, subject: m.subject, toRecipients: m.to.map(who), sentDateTime: at(m.min), webLink: `${MAIL_SELF}/out-${i}`, conversationId: thread(m.subject) })) }];
-  if (path === '/v1.0/me/calendarView') return [200, { value: MEETINGS.map(eventOf) }];
+  if (path === '/v1.0/me/calendarView') {
+    // A window that starts on an earlier day also holds the sittings before today.
+    const from = Date.parse(query['startDateTime'] ?? at(0));
+    return [200, { value: [...EARLIER.filter((m) => T0 + m.from * 60_000 >= from), ...MEETINGS].filter((m) => !(query['$filter'] ?? '').startsWith('seriesMasterId') || m.series).map(eventOf) }];
+  }
   if (path === '/v1.0/me/onlineMeetings') {
-    const m = MEETINGS.find((x) => (query['$filter'] ?? '').includes(join(x)));
+    const m = [...EARLIER, ...MEETINGS].find((x) => (query['$filter'] ?? '').includes(join(x)));
     return [200, { value: m ? [{ id: `om-${m.id}` }] : [] }];
   }
   const tx = /^\/v1\.0\/me\/onlineMeetings\/om-([^/]+)\/transcripts(?:\/(t1)\/content)?$/.exec(path);
   if (tx) {
-    const m = MEETINGS.find((x) => x.id === tx[1]);
+    const m = [...EARLIER, ...MEETINGS].find((x) => x.id === tx[1]);
     if (!m) return [404, { error: { code: 'NotFound' } }];
     if (tx[2]) return [200, VTT(m)];
     return [200, { value: m.transcript && m.to <= 0 ? [{ id: 't1', createdDateTime: at(m.to + 4) }] : [] }];

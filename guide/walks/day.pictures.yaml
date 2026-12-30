@@ -10,9 +10,14 @@ pictures:
     crop: {width: 720}
   - name: today-day
     at: /
+    size: {width: 1100, height: 1400}
     of: css section#day
     pad: 6
     crop: {width: 790, x: 206}
+  - name: today-calls
+    at: /
+    of: ['css section#day .rb-name:has-text("Calls")', 'css section#day .rb-queue >> nth=2']
+    pad: 6
   - name: today-now
     at: /
     of: css section#day header

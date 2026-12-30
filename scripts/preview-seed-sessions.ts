@@ -22,6 +22,17 @@ const ASKED: readonly (readonly [string, string, number, number])[] = [
   ['sess-notes', 'Check the cache numbers against the last release', 4.2, 3],
 ];
 
+/** The runs that hold items: the hours ago each began to work and stopped, its busy stretches inside its line. */
+const WORKED: readonly (readonly [string, readonly (readonly [number, number])[]])[] = [
+  ['run-early', [[17, 15.6], [15.1, 14.1]]],
+  ['run-stopped', [[5.5, 3.2]]],
+  ['run-held', [[4.5, 3.6], [2.9, 2.1]]],
+  ['run-asked', [[4.1, 3.5]]],
+  ['run-live', [[3, 2.2], [1.6, 1.1], [0.5, 0]]],
+  ['run-away', [[2, 1.4], [1, 0.8]]],
+  ['run-paused', [[1.2, 0.1]]],
+];
+
 /** Each act: the run, the item (an index into the keys), the hours ago it happened, and the note (a link when none). */
 const ACTS: readonly (readonly [string, number, number, string?])[] = [
   ['sess-notes', 3, 4.0, 'The hit rate fell from 94 to 81 percent after the release.'],
@@ -77,6 +88,14 @@ export async function seedSessions(t: TestApp, call: Call, agents: { readonly be
       if (wave > 0.2) counts.set(m, Math.max(1, Math.round(wave * (6 + i * 4) + ((m * 7 + i) % 5))));
     }
     await keepPulse(t.ctx.db, { orgId: who.org_id, userId: who.user_id }, { run }, counts);
+  }
+  for (const [i, [run, stretches]] of WORKED.entries()) {
+    const own = (await t.ctx.db.query<{ org_id: string; user_id: string }>('select org_id, user_id from runs where id = $1', [run]))[0];
+    if (!own?.user_id) continue;
+    const counts = new Map<number, number>();
+    for (const [from, to] of stretches)
+      for (let m = minuteOf(Date.now() - from * 3_600_000); m <= minuteOf(Date.now() - to * 3_600_000); m++) if ((m * 7 + i) % 4) counts.set(m, 1 + ((m * m + i * 13) % 17));
+    await keepPulse(t.ctx.db, { orgId: own.org_id, userId: own.user_id }, { run }, counts);
   }
   for (const [run, , start, end] of ASKED) {
     await t.ctx.db.query('update runs set started_at = now() - make_interval(secs => $2) where id = $1', [run, ago(start)]);

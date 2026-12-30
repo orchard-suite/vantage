@@ -23,9 +23,11 @@ import { teamsSource } from './sources/microsoft-teams.ts';
 import { channelsSource } from './sources/microsoft-channels.ts';
 import { settledSource } from './sources/settled.ts';
 import { madeSource } from './sources/made.ts';
+import { callsSource } from './sources/calls.ts';
+import type { Line } from './phone.ts';
 
 /** Every source of a day, in the order their gaps are told. */
-export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, settledSource, runsSource, madeSource, microsoftSource, teamsSource, channelsSource];
+export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, settledSource, runsSource, madeSource, microsoftSource, teamsSource, channelsSource, callsSource];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -43,12 +45,17 @@ export interface DayGap {
   readonly signIn?: string;
 }
 
+/** The gaps a person is told: a source of the person's own that has nothing for them, such as one on no call queue, is no gap to them. */
+export const toldGaps = (gaps: readonly DayGap[]): readonly DayGap[] => gaps.filter((g) => g.gap !== 'off' || !SOURCES.find((s) => s.name === g.source)?.own);
+
 /** What a day read came to: its activity, and each source that had nothing to say, with why. */
 export interface DayRead {
   readonly day: string;
   readonly activity: readonly Activity[];
   /** Each source that had nothing to say, with why, and where the person signs in when that is why. */
   readonly gaps: readonly DayGap[];
+  /** The call queues the person answers or runs. */
+  readonly lines: readonly Line[];
   /** When it was read. */
   readonly at: string;
 }
@@ -97,7 +104,7 @@ export class SignIn extends Error {
   }
 }
 
-async function readSource(ctx: AppContext, p: Principal, w: DayWindow, s: DaySource, tools: SourceTools): Promise<{ activity: readonly Activity[]; gap?: SourceGap; signIn?: string }> {
+async function readSource(ctx: AppContext, p: Principal, w: DayWindow, s: DaySource, tools: SourceTools): Promise<Omit<LiveRead, 'source'>> {
   const link = (): { signIn?: string } => {
     const at = tools.person ? signInLink(ctx, tools.person) : undefined;
     return at ? { signIn: at } : {};
@@ -106,7 +113,7 @@ async function readSource(ctx: AppContext, p: Principal, w: DayWindow, s: DaySou
   const log = ctx.log.child({ task: 'day.read', source: s.name, userId: p.userId });
   let outcome = 'read';
   try {
-    if (s.live && tools.gap) {
+    if (s.live && !s.own && tools.gap) {
       outcome = tools.gap;
       return { activity: [], gap: tools.gap, ...(tools.gap === 'sign-in' ? link() : {}) };
     }
@@ -144,10 +151,18 @@ export async function readLive(ctx: AppContext, p: Principal, w: DayWindow, live
     Promise.all(
       live.map(async (s): Promise<LiveRead> => {
         const r = await readSource(ctx, p, w, s, tools(s.name));
-        return { source: s.name, activity: r.activity, ...(r.gap ? { gap: r.gap } : {}), ...(r.signIn ? { signIn: r.signIn } : {}) };
+        return { source: s.name, activity: r.activity, ...(r.gap ? { gap: r.gap } : {}), ...(r.signIn ? { signIn: r.signIn } : {}), ...(r.lines ? { lines: r.lines } : {}) };
       }),
     ),
   );
+}
+
+/** Reads one live source again as the person and puts it in the hub's copy of the day, after an act of theirs changed what it says. */
+export async function readAgain(ctx: AppContext, p: Principal, day: string, source: DaySource): Promise<void> {
+  const copy = await copyOf(ctx.db, p, day);
+  if (!copy) return;
+  const [now] = source.own ? [{ source: source.name, ...(await readSource(ctx, p, windowOf(day), source, { reads: () => undefined })) }] : await readLive(ctx, p, windowOf(day), [source]);
+  await keepCopy(ctx.db, p, day, copy.reads.map((r) => (r.source === source.name ? now! : r)), true);
 }
 
 /** The live sources' part of the day: the copy when it holds them all, else read now and kept for the person. */
@@ -177,6 +192,7 @@ export async function readDay(ctx: AppContext, p: Principal, day: string = dayOf
     day: w.day,
     activity: reads.flatMap((r) => r.activity),
     gaps: reads.flatMap((r): DayGap[] => (r.gap ? [{ source: r.source, gap: r.gap, ...(r.signIn ? { signIn: r.signIn } : {}) }] : [])),
+    lines: reads.flatMap((r) => r.lines ?? []),
     at: new Date().toISOString(),
   };
 }

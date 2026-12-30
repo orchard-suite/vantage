@@ -57,12 +57,13 @@ export async function readPulse(db: Db, userId: string, w: { readonly start: Dat
   const ids = [...new Set(rows.map((r) => r.source))];
   const sources = await namesOf(db, rows[0]!.org_id, ids);
   const place = new Map(ids.map((id, i) => [id, i]));
-  const bins = new Map<number, [number, number, number[]]>();
+  const bins = new Map<number, [number, number, number[], number[]]>();
   for (const r of rows) {
     const m = Number(r.m);
-    const b = bins.get(m) ?? [m, 0, []];
+    const b = bins.get(m) ?? [m, 0, [], []];
     b[1] += r.events;
     b[2].push(place.get(r.source)!);
+    b[3].push(r.events);
     bins.set(m, b);
   }
   return { bins: [...bins.values()], sources };
@@ -116,7 +117,7 @@ export class PulseTeller {
         if (!pulse) continue;
         const said = JSON.stringify({ pulse });
         // A notice has a size limit: past it the counts go alone, and the page reads the names with the day.
-        const notice = said.length <= NOTICE_MAX ? said : JSON.stringify({ pulse: { bins: pulse.bins.map(([m, n]): PulseBin => [m, n, []]), sources: [] } });
+        const notice = said.length <= NOTICE_MAX ? said : JSON.stringify({ pulse: { bins: pulse.bins.map(([m, n]): PulseBin => [m, n, [], []]), sources: [] } });
         await this.ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), notice);
       } catch (err) {
         this.ctx.log.warn('pulse.tell.failed', { userId, error: err });

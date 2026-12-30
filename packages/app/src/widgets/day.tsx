@@ -143,7 +143,7 @@ function Strip({ m, now }: { readonly m: DayModel; readonly now: string | undefi
 /** What the day says in the small: its numbers, the strip, and the meeting just ended. */
 function Summary({ m, now, just, read }: { readonly m: DayModel; readonly now: string | undefined; readonly just: Activity | undefined; readonly read: (a: Activity) => void }) {
   const c = m.fold.counts;
-  const line = [c.in ? `${c.in} mail in` : '', c.saidIn ? plural(c.saidIn, 'chat') : '', c.closed ? `${c.closed} closed` : '', c.asked ? `${plural(c.asked, 'ask', 'asks')} came` : ''].filter(Boolean).join(', ');
+  const line = [c.in ? `${c.in} mail in` : '', c.saidIn ? plural(c.saidIn, 'chat') : '', c.closed ? `${c.closed} closed` : '', c.asked ? `${plural(c.asked, 'ask')} ${c.asked === 1 ? 'waits' : 'wait'}` : ''].filter(Boolean).join(', ');
   return (
     <>
       <div className="wg-v">
