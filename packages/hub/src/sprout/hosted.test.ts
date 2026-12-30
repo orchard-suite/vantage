@@ -10,7 +10,7 @@ import { sendFires } from '../jobs/runner.ts';
 import { sharedLineLive } from '../jobs/conversation.ts';
 import { RUN_RESUMED, RUN_STARTED } from './about.ts';
 import { tellAway } from './hosted-away.ts';
-import { ASK_IN_WORDS } from './instructions.ts';
+import { ASK_IN_WORDS, CHAT_HEARD } from './instructions.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -77,8 +77,8 @@ describe('a conversation on a machine of its person', () => {
     expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 2))[1]).toBe('PEAR');
     const [start, first, second] = line.down;
     expect(start).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}` });
-    // The item goes to the agent once, with the first words; the next message is the person's alone.
-    expect(first?.do === 'send' && first.words.startsWith(`${ASK_IN_WORDS}\n\n[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
+    // The item goes to the agent once, with the first words; the next message is the person's alone. How the chat shows its words goes once too: nothing else on the machine says it.
+    expect(first?.do === 'send' && first.words.startsWith(`${ASK_IN_WORDS}\n${CHAT_HEARD}\n\n[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
     expect(second).toMatchObject({ do: 'send', words: `[On the page "X-1 Berths" (/w/x/work/X-1)]\n[On it: item "Berths" (X-1)]\n${ASK_IN_WORDS}\n\n${ASKS.reply('PEAR')}` });
   });
 

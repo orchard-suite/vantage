@@ -247,7 +247,7 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), live: told((x as EntryOf<'tool'>).live) })) };
     }
     case 'tool.ended':
-      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error, ...(e.images ? { images: e.images } : {}), ...(e.made ? { made: e.made } : {}) } })) };
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ...(e.input !== undefined ? { input: e.input } : {}), ended: { at: e.at, output: e.output, error: e.error, ...(e.images ? { images: e.images } : {}), ...(e.made ? { made: e.made } : {}) } })) };
     case 'ask':
       return { ...c, ...at, entries: [...c.entries, { kind: 'ask', id: e.ask, seq: e.seq, at: e.at, turn: e.turn, body: e.body }] };
     case 'ask.answered':

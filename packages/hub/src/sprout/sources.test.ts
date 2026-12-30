@@ -25,6 +25,16 @@ describe('what an answer rests on', () => {
     ]);
   });
 
+  test('is read out of the parts a person\'s own machine hands an answer on in', () => {
+    const parts = (text: string) => JSON.stringify([{ type: 'text', text }]);
+    expect(
+      brief([
+        call('mcp__plugin_vantage_vantage__vantage_read', { addresses: ['SHOP-2001', 'SW-12'] }, parts('=== SHOP-2001  version a1  lines 1-9 of 9  link [SHOP-2001 (Keep the till open)](https://hub.example.com/w/shop/decisions/SHOP-2001) ===\nstatus: accepted\n\n=== SW-12  version b2  lines 1-9 of 9  link [SW-12 (Fix the till)](https://hub.example.com/w/shop/work/SW-12) ===\nstate: shipped')),
+        call('mcp__plugin_orrery_orrery__search_entities', {}, parts('{"total":7,"entities":[{"id":"service:till","title":"Till"}]}')),
+      ]),
+    ).toEqual(['read | Vantage | Keep the till open | Decision', 'read | Vantage | Fix the till | Work item', 'search | Orrery | Entity | 7 found, 0 opened']);
+  });
+
   test('an app that failed once and then answered was reached', () => {
     expect(brief([call('mcp__orrery__get_entity', { id: 'a' }, 'connection reset', true), call('mcp__orrery__get_entity', { id: 'service:cart' }, { id: 'service:cart', title: 'Cart' })])).toEqual(['read | Orrery | Cart | Service']);
   });
