@@ -39,7 +39,8 @@ pictures:
   - {name: now-limit, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 460}, steps: [{press: 'button "Change the limit"'}]}
   - {name: now-steer, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")'], steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}
   # Forecasts
-  - {name: cast-item, at: /w/beacon/work/BCN-1#more, of: css .oi-side, pad: 14, crop: {y: 164, height: 450}}
+  - {name: cast-item, at: /w/beacon/work/BCN-1#more, of: css .oi-side, pad: 14, crop: {y: 164, height: 480}}
+  - {name: forecast-holds, at: /w/ember/work/EMB-47#more, of: css .oi-side, pad: 14, crop: {y: 226, height: 500}}
   - {name: cast-path, at: '/program/beacon?part=critical-path', size: {width: 1100, height: 900}, crop: {width: 800, height: 300}}
   # The roadmap
   - {name: road-open, at: /w/beacon, of: css .spaces, crop: {y: 300, height: 340}, box: ["css nav a:has-text('Overview')"]}
