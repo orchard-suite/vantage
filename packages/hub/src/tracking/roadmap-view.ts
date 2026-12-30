@@ -4,22 +4,24 @@
  * draws: its parts, what it waits on, the age of its proof, when it began
  * and finished and what says so, its forecast, and the milestone it works
  * toward with that milestone's critical chain. A key the reader may not
- * see never leaves here. The answer is capped; past the cap it says how
- * many more there are.
+ * see never leaves here. The answer is capped: open work comes first and
+ * the newest finished work fills the room left, and `past` reads the
+ * finished work before it, a page at a time (VAN-3051).
  */
 import type { RoadmapData, RoadmapItem, RoadmapMilestone, RoadmapPart, EndedBy } from '@vantage/layout';
 import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { dayOf } from '../day.ts';
-import { notFound } from '../http.ts';
+import { dayOf, timeZone } from '../day.ts';
+import { badRequest, notFound } from '../http.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { forecastsWork } from '../forecast/read.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { kindNamed, type KindDef, type KindRow, linesUp } from './kinds.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import { compileQuery } from './query-compile.ts';
+import { levelWhere, type Narrow } from './roadmap-levels.ts';
 import { ownerLabels } from './owner.ts';
 import { dueOf } from './due.ts';
 import { proofAtSql, spanFrom, spanSql, type Span } from './dates.ts';
@@ -77,6 +79,7 @@ interface ItemRow {
   readonly root: string | null;
   readonly span: Span | null;
   readonly horizon: string | null;
+  readonly closed: string | null;
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -99,7 +102,15 @@ function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy; awaitsProof?:
 }
 
 /** What a roadmap is narrowed by: the same filters a list takes, and a milestone to end at. */
-export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due' | 'fact'> & { readonly toward?: string | undefined; /** The item query (VAN-3042), which narrows the kind's items further. */ readonly query?: string | undefined };
+export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due' | 'fact'> & { readonly toward?: string | undefined; /** The item query (VAN-3042), which narrows the kind's items further. */ readonly query?: string | undefined } & RoadmapPlace;
+
+/** Where on a roadmap a read stands (VAN-3051): one kind among its items and all below them, and a page of its finished work. */
+export interface RoadmapPlace {
+  /** A kind's address. */
+  readonly level?: string | undefined;
+  /** `newest`, or the `next` of the page before. */
+  readonly past?: string | undefined;
+}
 
 type ReachOf = Awaited<ReturnType<typeof reachOf>>;
 
@@ -108,9 +119,11 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
   const kind = await kindNamed(ctx.dbRead, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw notFound(`kind ${prefix}`);
-  const { toward, query, ...filters } = opts;
+  const { toward, query, level, past, ...filters } = opts;
   const narrowed = query ? (await compileQuery(ctx, p, reach, query)).find : undefined;
-  const out = await drawRoadmap(ctx, p, reach, [kind], { ...filters, kinds: [kind.address], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, toward, { prefix: kind.address, name: kind.name });
+  const find: FindQuery = { ...filters, kinds: [kind.address], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) };
+  const at = level ? await levelWhere(ctx, p, reach, await itemWhere(ctx, p, find, reach), level) : undefined;
+  const out = await drawRoadmap(ctx, p, reach, at ? await kindsIn(ctx, at) : [kind], find, toward, { prefix: kind.address, name: kind.name }, { at, past: cursorOf(past) });
   if (!out.items.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
   return out;
 }
@@ -124,26 +137,52 @@ const QUERY_KINDS = 50;
  * that names a query and no kind. Its lanes are the horizons when every
  * kind it draws has one, else the state classes.
  */
-export async function queryRoadmap(ctx: AppContext, p: Principal, query: string, opts: { readonly toward?: string | undefined; readonly title?: string | undefined } = {}): Promise<RoadmapData & { more: number }> {
+export async function queryRoadmap(ctx: AppContext, p: Principal, query: string, opts: { readonly toward?: string | undefined; readonly title?: string | undefined } & RoadmapPlace = {}): Promise<RoadmapData & { more: number }> {
   const reach = await reachOf(ctx, p);
   const { find } = await compileQuery(ctx, p, reach, query);
-  const { where, params } = await itemWhere(ctx, p, find, reach);
-  const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) order by address limit ${QUERY_KINDS}`, params);
-  return drawRoadmap(ctx, p, reach, kinds, find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' });
+  const drawn = await itemWhere(ctx, p, find, reach);
+  const at = opts.level ? await levelWhere(ctx, p, reach, drawn, opts.level) : drawn;
+  return drawRoadmap(ctx, p, reach, await kindsIn(ctx, at), find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' }, { at, past: cursorOf(opts.past) });
 }
 
-export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind']): Promise<RoadmapData & { more: number }> {
+/** The kinds of the items a condition holds. */
+const kindsIn = (ctx: AppContext, { where, params }: Narrow): Promise<KindRow[]> =>
+  ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) order by address limit ${QUERY_KINDS}`, params);
+
+/** A place in the finished work: the newest, or just before one item. */
+type PastCursor = 'newest' | { readonly closed: string; readonly id: string };
+
+function cursorOf(text: string | undefined): PastCursor | undefined {
+  if (text === undefined || text === 'newest') return text;
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)~([\w-]{1,64})$/.exec(text);
+  if (!m || Number.isNaN(Date.parse(m[1]!))) throw badRequest('past is newest, or the past.next an answer gave');
+  return { closed: m[1]!, id: m[2]! };
+}
+
+/** When an item closed, as its card says it (VAN-3079): the start of the day a person attested, else the moment it got there. `$n` is the estate's time zone. */
+const closedSql = (n: number): string => `case when i.class = 'done' then coalesce(i.attested::timestamp at time zone $${n}::text, i.state_since) end`;
+
+export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind'], read: { /** The condition that holds its items, when it is not the query's own. */ readonly at?: Narrow | undefined; readonly past?: PastCursor | undefined } = {}): Promise<RoadmapData & { more: number }> {
   const defs = new Map(kinds.map((k) => [k.id, k.definition]));
   const lists = kinds.map((k) => horizonOf(k.definition));
   // Lanes by horizon only when every kind drawn has one: an item with none would have no lane.
   const horizons = lists.length && lists.every((h) => h) ? [...new Set(lists.flatMap((h) => [...h!]))] : undefined;
-  const { where, params } = await itemWhere(ctx, p, find, reach);
+  const held = read.at ?? (await itemWhere(ctx, p, find, reach));
+  const [where, params] = [[...held.where], [...held.params]];
   // A roadmap sorted by a scope's lineup (VAN-3086) draws each lane in the lineup's order; its drag writes the lineup.
   const lineup = find.sort?.by === 'lineup' ? (find.sort.scope ?? find.scope) : undefined;
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
   const order = `${ahead}${orderSql(!!horizons)}`;
   const seen = visibleWhere(reach, params.length + 1);
-  params.push(...seen.params);
+  params.push(...seen.params, timeZone());
+  const closed = closedSql(params.length);
+  if (read.past) where.push("i.class = 'done'");
+  if (read.past && read.past !== 'newest') {
+    params.push(read.past.closed, read.past.id);
+    where.push(`(${closed}, i.id collate "C") < ($${params.length - 1}::timestamptz, $${params.length}::text)`);
+  }
+  // Open work is never left out for finished work: that comes newest first, and what is left of it is a page away.
+  const pick = `case i.class when 'done' then 1 when 'parked' then 2 else 0 end, ${closed} desc nulls last, case when i.class = 'done' then i.id collate "C" end desc, ${order}`;
   // The items drawn are picked and ordered first, and only they are worked out with their kind: never every item that matches.
   const rows = await ctx.dbRead.query<ItemRow>(
     `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits, ${factWhere('waiting')} as asking, ${factWhere('stale')} as stale, ${factWhere('quiet')} as quiet,
@@ -155,14 +194,16 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
               (select max(substring(l.target from '@([^@]+)@[0-9a-f]+$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%')
             ) as proof_at,
             exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket,
-            i.owner_kind, i.owner_id, k.root as root, ${spanSql('i.id')} as span, ${horizonSql('i')} as horizon, ${holdingSql('h.holder', seen.sql)} as plans
-       from (select i.* from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} order by ${order} limit ${ROADMAP_MAX + 1}) i join item_kinds k on k.id = i.kind_id cross join lateral (select i.id as holder) h
+            i.owner_kind, i.owner_id, k.root as root, ${spanSql('i.id')} as span, ${horizonSql('i')} as horizon, to_char(${closed} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as closed, ${holdingSql('h.holder', seen.sql)} as plans
+       from (select i.* from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} order by ${pick} limit ${ROADMAP_MAX + 1}) i join item_kinds k on k.id = i.kind_id cross join lateral (select i.id as holder) h
        order by ${order}`,
     params,
   );
-  const shown = rows.slice(0, ROADMAP_MAX).filter((r) => defs.has(r.kind_id));
+  const { kept, past } = cutOf(rows);
+  const shown = kept.filter((r) => defs.has(r.kind_id));
   const ids = shown.map((r) => r.id);
   const keyOf = new Map(shown.map((r) => [r.id, r.key]));
+  const parentOf = await parentKeys(ctx, reach, shown.flatMap((r) => (r.parent_id && !keyOf.has(r.parent_id) ? [r.parent_id] : [])));
   const parts = await partsOf(ctx, reach, p.orgId, ids);
   const waits = await waitsOf(ctx, reach, p.orgId, ids);
   const unheld = await unheldWaitsOf(ctx, p.orgId, ids);
@@ -183,7 +224,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     const owner = r.owner_kind && r.owner_id ? owners.get(`${r.owner_kind}:${r.owner_id}`) : undefined;
     const due = dueOf(r.labels, r.class, today, ctx.config.DUE_SOON_DAYS);
     const short = r.labels['short'];
-    const parent = r.parent_id ? keyOf.get(r.parent_id) : undefined;
+    const parent = r.parent_id ? (keyOf.get(r.parent_id) ?? parentOf.get(r.parent_id)) : undefined;
     return {
       key: r.key,
       title: r.title,
@@ -213,6 +254,9 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       ...listed('gaps', [open && r.root === 'roadmap-item' && !list.length && 'no-parts', open && !r.began && !f && !start && !end && 'undated', open && unheld.has(r.id) && 'wait-unheld']),
     };
   });
+  const lanes = { byHorizon: horizons !== undefined, lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES };
+  // A page of the past is items alone: the plan around them came with the first read.
+  if (read.past) return { kind: title, ...lanes, items, today, ...(past ? { past } : {}), more: 0 };
   const milestones = await milestonesOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
   const milestone = milestones[0];
   // Started work comes first, by stream, where a kind drawn counts it (VAN-3164).
@@ -232,8 +276,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     kind: title,
     author: lineup ? await maySteer(ctx, p, lineup) : kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
     ...(lineup ? { lineup } : {}),
-    byHorizon: horizons !== undefined,
-    lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES,
+    ...lanes,
     items,
     today,
     ...(milestone ? { milestone } : {}),
@@ -242,8 +285,31 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(nextData ? { next: nextData } : {}),
     ...(pulse ? { pulse: { ...pulse, words: pulseWords(pulse) } } : {}),
     ...(capacity.length ? { capacity } : {}),
+    ...(past ? { past } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
+}
+
+/** The rows a read keeps of one more than it may, in the order they came, and where its finished work stops when some is left. */
+function cutOf(rows: readonly ItemRow[]): { readonly kept: readonly ItemRow[]; readonly past?: { readonly from: string; readonly next: string } } {
+  if (rows.length <= ROADMAP_MAX) return { kept: rows };
+  // The one row too many is the last picked: a parked item, else the oldest finished one, else the last open one.
+  const done = rows.filter((r) => r.closed !== null).sort((a, b) => (a.closed === b.closed ? (a.id < b.id ? 1 : -1) : a.closed! < b.closed! ? 1 : -1));
+  const parked = rows.filter((r) => r.class === 'parked');
+  const over = parked.at(-1) ?? done.at(-1) ?? rows.at(-1)!;
+  const kept = rows.filter((r) => r !== over);
+  if (parked.length) return { kept };
+  const last = done.at(-2);
+  // With no room for any, the past starts at the newest.
+  return { kept, past: last ? { from: endedOf(last).ended!, next: `${last.closed}~${last.id}` } : { from: dayOf(), next: 'newest' } };
+}
+
+/** The keys of the parents a read did not draw, for the reader who may see them. */
+async function parentKeys(ctx: AppContext, reach: ReachOf, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  if (!ids.length) return new Map();
+  const vis = visibleWhere(reach, 2);
+  const rows = await ctx.dbRead.query<{ id: string; key: string }>(`select i.id, i.key from items i where i.id = any($1::text[]) and ${vis.sql}`, [[...new Set(ids)], ...vis.params]);
+  return new Map(rows.map((r) => [r.id, r.key]));
 }
 
 /** A list kept only when it holds something, as one field of an item. */

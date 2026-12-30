@@ -7,7 +7,7 @@
  * A lane is a horizon, which only a plan changes (VAN-3211), so a card
  * dropped in another lane stays where it was.
  */
-import { finishWords, isOpen, proofWords, toneOf, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
+import { dayIn, finishWords, isOpen, proofWords, toneOf, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { pickBox, type Picks } from './pick.ts';
 import type { Place } from './source.ts';
@@ -21,6 +21,8 @@ export interface LanesHost {
   item(key: string): void;
   place(key: string, place: Place): void;
   redraw(): void;
+  /** Reads finished work from before what is held, into the shelves; none when all of it is here. */
+  readonly earlier?: { show(): void; readonly busy: boolean };
 }
 
 /** The pill an item due soon or overdue carries. */
@@ -119,6 +121,13 @@ export function renderLanes(host: LanesHost): HTMLElement {
         host.redraw();
       });
       col.appendChild(shelf);
+      const { earlier } = host;
+      if (earlier && host.shelves.has(lane.id)) {
+        const more = col.appendChild(h('button', 'rm-shelf', earlier.busy ? 'Reading earlier work…' : `Show work finished before ${dayIn(data.past!.from, data.today)}`));
+        more.type = 'button';
+        more.dataset['earlier'] = lane.id;
+        more.addEventListener('click', () => earlier.show());
+      }
     }
     cols.appendChild(col);
     const tab = h('button', undefined, `${lane.text} ${live.length}`);

@@ -244,13 +244,13 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ kind: { address: kind.address, ...kind.definition }, counts });
   });
 
-  reg.add({ method: 'get', path: '/kinds/:kind/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['kind'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query', 'fact'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/kinds/:kind/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>; level and past as on GET /roadmap", tag: 'items', params: ['kind'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query', 'fact', 'level', 'past'], auth: 'viewer' });
   app.get('/kinds/:kind/roadmap', async (c) => {
     const q = c.req.query();
     const label = q['label'] && /^[a-z][a-z0-9_]*:.+$/.test(q['label']) ? q['label'] : undefined;
     const due = q['due'] && (DUE_FILTERS as readonly string[]).includes(q['due']) ? (q['due'] as DueFilter) : undefined;
     const fact = q['fact'] ? factNamed(q['fact']) : undefined;
-    return c.json(await roadmapOf(ctx, principal(c), c.req.param('kind'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'),...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) }));
+    return c.json(await roadmapOf(ctx, principal(c), c.req.param('kind'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'), ...opt(q['level'], 'level'), ...opt(q['past'], 'past'), ...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) }));
   });
 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs; for work a builder takes, start: what starting it now would do, each warning with its fixes, and the two hard limits (VAN-3211)', tag: 'items', params: ['item'], auth: 'viewer' });

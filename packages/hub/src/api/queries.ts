@@ -18,6 +18,7 @@ import { runCommand } from '../tracking/command.ts';
 import { listSaved, savedLink, savedQuery, writeSaved } from '../tracking/saved-query.ts';
 import { QUERY_MAX } from '../tracking/query.ts';
 import { queryRoadmap } from '../tracking/roadmap-view.ts';
+import { roadmapLevels } from '../tracking/roadmap-levels.ts';
 import { itemSchedule, scheduleOf } from '../tracking/schedule.ts';
 import { kindPlace, mapModeOf, mapPlaces } from '../tracking/scope-map.ts';
 import { kindNamed } from '../tracking/kinds.ts';
@@ -41,11 +42,18 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'post', path: '/items/command', summary: 'A query, |, and a change (move, note, label, owner, scope, parent, delegate, watch, hold, release, discard with its note, restore on a query with is: discarded), applied to each item the query found, in key order, at most 50 a call: each change is its own event through the gate; answers a line per change or refusal and, while items are left, next: the command for the next page. It never reports done on a kind its proof moves', tag: 'items', body: { command: 'kind: SW state: todo | label: size=M' }, auth: 'user' });
   app.post('/items/command', async (c) => c.json(await runCommand(ctx, principal(c), (await body(c, CommandBody)).command, idem(c))));
 
-  reg.add({ method: 'get', path: '/roadmap', summary: "Any set of items a query names as a roadmap across their kinds (VAN-3068): the same answer a kind's roadmap gives, its lanes the horizons when every kind drawn has one, else the state classes; a space's own is query=workspace:<slug> parent:none, a saved query's is query=saved:<slug>", tag: 'items', query: ['query', 'toward', 'title'], auth: 'user' });
+  reg.add({ method: 'get', path: '/roadmap', summary: "Any set of items a query names as a roadmap across their kinds (VAN-3068): the same answer a kind's roadmap gives, its lanes the horizons when every kind drawn has one, else the state classes; a space's own is query=workspace:<slug> parent:none, a saved query's is query=saved:<slug>. level names a kind (VAN-3051): the answer is that kind's items among these and all below them, each with its parent. Finished work past the cap is a page away: past.next names it, sent back as past; past=newest reads finished work alone from its newest", tag: 'items', query: ['query', 'toward', 'title', 'level', 'past'], auth: 'user' });
   app.get('/roadmap', async (c) => {
     const query = c.req.query('query');
     if (!query) throw badRequest('a roadmap of a query names its query: /roadmap?query=workspace:shop parent:none');
-    return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title') }));
+    return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title'), level: c.req.query('level') || undefined, past: c.req.query('past') || undefined }));
+  });
+
+  reg.add({ method: 'get', path: '/roadmap/levels', summary: "The levels around a roadmap (VAN-3051), as its level bar shows them, through part-of across kinds: here, the item it stands on when its query says under:<key>; above, the parents; below, the kinds of its items and all under them, each an address GET /roadmap takes as level; into, the items one step down that have parts. Named as the roadmap is, by kind, query, or both", tag: 'items', query: ['kind', 'query'], auth: 'user' });
+  app.get('/roadmap/levels', async (c) => {
+    const [kind, query] = [c.req.query('kind') || undefined, c.req.query('query') || undefined];
+    if (!kind && !query) throw badRequest('the levels are those around a kind or a query: /roadmap/levels?query=under:SW-12');
+    return c.json(await roadmapLevels(ctx, principal(c), { kind, query }));
   });
 
   reg.add({ method: 'get', path: '/orchestrate/work', summary: "Every open row of an Orchestrate, as its Work and Map draw them. Over much open work the page itself opens on the first rows and counts the rest; this is the rest. space and mode (mine, ours, or everything) are Orchestrate's own; of=work reads the space's own Work page, its people's tasks and risks with it. For a few items, ask GET /items?query=", tag: 'items', query: ['space', 'mode', 'of'], auth: 'user' });

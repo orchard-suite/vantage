@@ -125,6 +125,29 @@ The bar at the top of **Overview** shows the running sprint and the day it is li
 
 The Lineup panel shows the space's epics instead of its items. An epic takes its group from its open work. If any of that work is in a running plan, the epic shows under **Now**. Epics with no planned work are counted under **No time yet**.
 
+## Go up and down the levels
+
+Work is made of parts, and a part can have parts of its own. A roadmap shows one place in that tree. The bar at its top says where you are and takes you up or down.
+
+1. Open an epic and press **Open in plan**, under its title.
+2. Look at the bar at the top.
+
+![The bar at the top of a roadmap: where you are, and the types of work in it](pictures/road-levels.webp)
+
+- **The names at the left** are what this work is part of. Press one to go up to it.
+- **The types of work**, such as **Epics** or **Tasks**, are what is in it at any depth. Press one to see only that type. **All levels** brings the rest back.
+- **Open one** lists the parts that have parts of their own. Press one to go down into it.
+
+The address changes with each press. Copy it, and whoever opens it sees the same level.
+
+## Look back at finished work
+
+Scroll the timeline to the left. Finished work is behind the line for today, in a paler color, and more of it comes in as you go back, to the first item that was ever finished. You can also press **Earlier** at the foot.
+
+![A timeline with finished work in a paler color, before the line for today](pictures/road-past.webp)
+
+On a page that shows **Epics**, press an epic to open its lists. **Shipped** starts with the newest ten. Press **Show** at its foot to bring in the earlier ones.
+
 ## See if an owner has too much work {#hours}
 
 A team or a program can say how many hours of work it can do in a week. The roadmap then adds up the work that owner has in **Now** and shows both numbers under the group.
