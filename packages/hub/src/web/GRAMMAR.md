@@ -136,7 +136,7 @@ piece live.
 | Page header | `PageHeader({ tile, title, large?, sub?, actions? })` | The head of every page: the tile, the title in the display face, one subtitle line (parts set apart by gaps, never dots), and the actions at the right. |
 | Ring, seal | `Ring({ cls, look? })`, `Seal({ status })` | A work item's state; a record's status, a diamond so a decision never reads as a work item. A row passes its `look` (`tracking/look.ts`), so the ring says what the class hides: blue and filled while someone builds it, faded and dashed when paused, green and filled when certified, amber and dashed on someone's word. |
 | Person | `PersonFace({ who, size })`, `PersonLine({ who })` | A round face on the person's family tint; the line adds their name as the reader set it. |
-| Agent | `AgentFace({ label, live, size })` | A square face with two lowercase letters from the agent's program word (`agentLetters`), a dot while it works. |
+| Agent | `AgentFace({ label, live, size })` | A square face with two lowercase letters from the agent's program word (`agentLetters`), a dot while it works. An agent whose program has a logo (Graft) wears it whole, with no square behind it. |
 | Another system | `SystemFace({ name, size })` | Orrery, GitHub, Jira, Dispatch: a square outline with two capitals. |
 | Nobody | `Nobody()`, `NobodyFace({ size })` | Where no one owns or holds a thing: a dashed face and "Nobody", never blank or "none". |
 | Menu button | `MenuButton({ label, items, align?, onPick? })` (`controls.tsx`) | Every choice of one among several, and every short menu: bordered, with a chevron, opening a `role=menu`. Never a native select. An item with `href` is a link; one with `checked` makes the menu pick one. |

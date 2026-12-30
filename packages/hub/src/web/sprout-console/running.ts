@@ -183,7 +183,7 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
   const [found, computers, today, spaces] = await Promise.all([roomFacts(a), computersNow(ctx.dbRead, p.orgId), slotsSince(ctx.dbRead, p.orgId, dayStart(now)), accessibleWorkspaces(ctx.dbRead, p)]);
   const own: readonly Block[] = when(computers.length, section('computers', 'On people’s own computers', [{ kind: 'computers', computers: computers.map((c) => computer(c, now)) }], { says: 'These chats take no room on the nodes. Tender tells how each computer is doing.' }));
   const page = { title: 'Running now', says: '', above: { label: 'Service', href: sproutHref('service') }, again: AGAIN_S };
-  if (!found) return { ...page, acts: [], blocks: [{ kind: 'note', text: s.sharedHost ? 'Graft has not told what it runs yet. A Graft that can tells every 30 seconds.' : 'No chat runs on a server here, so there are no nodes to show.' }, ...own] };
+  if (!found) return { ...page, acts: [], blocks: [s.sharedHost ? { kind: 'note', by: 'Graft', text: 'Graft has not told what it runs yet. A Graft that can tells every 30 seconds.' } : { kind: 'note', text: 'No chat runs on a server here, so there are no nodes to show.' }, ...own] };
   const { kept, facts: f } = found;
   const open = new Set(spaces.map((w) => w.id));
   const saw = sawNodes(f.room);
@@ -195,9 +195,9 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
   const day = dayPart(today, { now, ...(f.room.scale ? { max: f.room.scale.max } : {}) });
   const rows = boxRows(f, kept, open, now);
   const blocks: Block[] = [
-    ...when(quiet, { kind: 'note' as const, tone: 'warn' as const, text: `Graft has said nothing for ${ago(age)}. This is the last it told.` }),
+    ...when(quiet, { kind: 'note' as const, tone: 'warn' as const, by: 'Graft', text: `Graft has said nothing for ${ago(age)}. This is the last it told.` }),
     // With no node read, the rest of what is not known of them goes without saying.
-    ...(f.room.unread ?? []).filter((u) => saw || (u !== 'scale' && u !== 'others')).map((u) => ({ kind: 'note' as const, text: UNREAD[u] })),
+    ...(f.room.unread ?? []).filter((u) => saw || (u !== 'scale' && u !== 'others')).map((u) => ({ kind: 'note' as const, by: 'Graft', text: UNREAD[u] })),
     { kind: 'stats', stats: stats(f, state) },
     ...when(look.length, section('look', 'Needs a look', look)),
     ...when(saw, section('nodes', 'Nodes', [{ kind: 'racks', racks: [...f.room.nodes.map((n) => rack(f, n)), ...(next ? [next] : [])] }], { says: state.lead, acts: [pill(state.text, state.tone)] })),
