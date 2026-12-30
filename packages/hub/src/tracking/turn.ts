@@ -138,7 +138,7 @@ function approverOf(t: TurnInput, roles: readonly string[]): Owner | null {
 
 /** Who approves, in the card's words: its owner and asker by name, any other role by its name. */
 function approverWords(t: TurnInput, roles: readonly string[]): string {
-  const words = roles.map((r) => (r === 'owner' ? (t.owner ?? 'its owner') : r === 'asker' ? (t.asker ?? 'its asker') : r === 'author' ? 'anyone who writes its space' : `its ${r}`));
+  const words = roles.map((r) => (r === 'owner' ? (t.owner ?? 'its owner') : r === 'asker' ? (t.asker ?? 'its asker') : r === 'author' ? 'anyone who writes its space' : r === 'lead' ? 'a lead of its space' : `its ${r}`));
   return [...new Set(words)].join(' or ');
 }
 

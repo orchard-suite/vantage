@@ -3,7 +3,7 @@
  * concrete relation list; sequence, flow, and walkthrough views have their
  * node references checked.
  */
-import { OWN_KIND, type Document, type FlowStep, type LifecycleView, type RelationView, type SequenceStep, type StateClass } from './schema.ts';
+import { OWN_KIND, type Document, type FlowStep, type LifecycleMove, type LifecycleView, type RelationView, type SequenceStep, type StateClass } from './schema.ts';
 import type { ModelNode, ModelRelation, ResolvedPath, ResolvedView, ResolvedRelationView } from './model.ts';
 import type { DiagnosticBag } from './diagnostics.ts';
 import { expandRelation, type RefResolver } from './resolve.ts';
@@ -392,7 +392,7 @@ const CLASS_TEXT: Record<StateClass, string> = { 'not-started': 'not started', '
  */
 export function lifecycleAsFlow(view: LifecycleView): ResolvedView {
   const steps: FlowStep[] = view.states.map((s) => ({ id: s.id, text: s.text, shape: CLASS_SHAPE[s.class], description: [CLASS_TEXT[s.class], s.description].filter(Boolean).join('. ') }));
-  const edges = view.moves.map((m) => {
+  const edges = drawnMoves(view).map((m) => {
     // The roles everyone has (author, holder, asker) would crowd every arrow; proof and a role the kind names are worth their words.
     const who = (m.who ?? []).filter((w) => !PEOPLE_ROLES.includes(w));
     const label = [m.label, who.length ? `(${who.join(', ')})` : undefined].filter(Boolean).join(' ');
@@ -400,6 +400,34 @@ export function lifecycleAsFlow(view: LifecycleView): ResolvedView {
   });
   const { states: _states, moves: _moves, kind: _kind, ...base } = view;
   return { ...base, kind: 'flow', steps, edges, layers: lifecycleLayers(view), tags: view.tags ?? [] };
+}
+
+/** The fewest other states a move from every one of them is drawn as one arrow for. */
+const ANYWHERE_MIN = 3;
+
+/**
+ * The moves as the picture draws them: a move into a state from every other
+ * state, the same in name and in who, is one arrow from where work starts,
+ * labelled as open from anywhere, so a cancel does not cross every line.
+ */
+function drawnMoves(view: LifecycleView): LifecycleMove[] {
+  const others = view.states.length - 1;
+  if (others < ANYWHERE_MIN) return view.moves;
+  const mark = (m: LifecycleMove): string => JSON.stringify([m.label ?? '', m.who ?? []]);
+  const anywhere = new Set(
+    view.states.flatMap((s) => {
+      const into = view.moves.filter((m) => m.to === s.id);
+      return into.length === others && into.every((m) => mark(m) === mark(into[0]!)) ? [s.id] : [];
+    }),
+  );
+  const seen = new Set<string>();
+  return view.moves.flatMap((m) => {
+    if (!anywhere.has(m.to)) return [m];
+    if (seen.has(m.to)) return [];
+    seen.add(m.to);
+    const from = view.states.find((s) => s.id !== m.to)!.id;
+    return [{ ...m, from, label: `${m.label ?? 'move'}, from anywhere` }];
+  });
 }
 
 /** Each state's column: how many moves it is from where an item starts, and done last, so work reads left to right and a move back is drawn as one. */
