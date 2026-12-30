@@ -149,6 +149,8 @@ const labelText = (v: unknown): string => (v === undefined || v === null ? '' : 
 const parentOf = (r: ItemRow): string | undefined => (r.columns?.['parent'] && r.columns['parent'] !== 'none' ? r.columns['parent'] : undefined);
 /** The epic a row sits in, from the column the page read. A top item with parts is an epic itself, and groups with its own work. */
 const epicOf = (r: ItemRow): string | undefined => (r.columns?.['epic'] && r.columns['epic'] !== 'none' ? r.columns['epic'] : undefined);
+/** Keys in the order they were given, so sprints stand in turn: SW-9 before SW-10. */
+const byKey = new Intl.Collator('en', { numeric: true });
 /** The plan a row is in (VAN-3211), from the column the page read. */
 const planOf = (r: ItemRow): string => (r.columns?.['plan'] && r.columns['plan'] !== 'none' ? r.columns['plan'] : '');
 const epicGroup = (r: ItemRow): string => epicOf(r) ?? (!parentOf(r) && r.columns?.['parts'] && r.columns['parts'] !== 'none' ? r.key : '');
@@ -181,7 +183,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   // An epic's group says its title where the page read it.
   const titled = (g: Group): Group => ({ ...g, text: opts.titles?.get(g.id) ? `${g.id} ${opts.titles.get(g.id)}` : g.id });
   const epics: Grouping = { id: 'epic', text: 'Epic', groups: [...seen(epicGroup).map(titled), { id: '', text: 'No epic' }] };
-  const plans: Grouping = { id: 'plan', text: 'Plan', groups: [...seen(planOf).map(titled), { id: '', text: 'No plan' }] };
+  const plans: Grouping = { id: 'plan', text: 'Plan', groups: [...seen(planOf).sort((a, b) => byKey.compare(a.id, b.id)).map(titled), { id: '', text: 'No plan' }] };
   // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it. Feature and domain group as one, Domain › Feature (VAN-3211).
   const placed = labelsOf(k).some((l) => l.name === 'feature');
   const open: Grouping[] = labelsOf(k)

@@ -22,6 +22,14 @@ export const PLAN_CSS = `
 .sz-time span{display:block}
 .sz-lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
 .sz-lg>span{display:inline-flex;align-items:center;gap:5px}
+.sc{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px 28px}
+.sc.one{grid-template-columns:minmax(0,1fr)}
+.sc section{display:grid;gap:8px;align-content:start;min-width:0}
+.sc h4{margin:0;font-size:12.5px;color:var(--muted);font-weight:var(--w-strong)}
+.sc p{margin:0;font-size:12.5px;color:var(--muted)}
+.oz .sc .ch{display:flex;border:0;padding:0}
+.oz .sc-fold{margin:0 var(--gap)}
+.oz .sc-fold .sc{padding:2px 0 18px}
 .sz-oc{font-size:var(--fs-s);margin-right:6px}
 .wkg-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--c)}
 .wkg-grp{border-top:1px solid var(--line);padding:8px 12px 10px}
@@ -46,6 +54,7 @@ export const PLAN_CSS = `
 .spl-mini span{display:block}
 .spl-more{font-size:var(--fs-s);color:var(--muted)}
 @container main (max-width:700px){
+.sc{grid-template-columns:minmax(0,1fr)}
 .pl-wr{grid-template-columns:minmax(0,1fr)}
 .pl-wa{justify-content:flex-start}
 }

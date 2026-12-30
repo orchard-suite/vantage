@@ -5500,7 +5500,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`tracking/plan-review.ts`), read from history alone: the work it held
   the moment it started is its promise, then what joined and left while
   it ran, what shipped, what moved on, and where its time went (built,
-  waiting on an answer, waiting on other work). A plan that closed
+  waiting on an answer, waiting on other work). A sprint, running or
+  finished, draws its burndown and its velocity
+  (`tracking/plan-burndown.ts`), read from the same events and kept
+  nowhere: the work left at the end of each day, and what each of
+  the last finished sprints in its list shipped, six at most, in measured hours
+  when every item has a size and in items when one has none. A reader's
+  charts count only the work they may see. Neither feeds the forecast. A plan that closed
   without running promised nothing: its review says it never ran and
   lists its work as still in progress outside any sprint and as shipped
   outside it. Stop asks first, and says what stops and what is kept.

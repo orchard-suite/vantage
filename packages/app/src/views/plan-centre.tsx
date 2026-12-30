@@ -25,6 +25,7 @@ import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestra
 import { Checking, Refresh } from './orchestrate-refresh.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
 import { asksFirst, runFix, StartAsk } from './start-ask.tsx';
+import { ChartsFold } from './sprint-charts.tsx';
 import { SprintReview } from './sprint-review.tsx';
 import { PlanReview, ReviewActs, ReviewFacts } from './plan-review.tsx';
 import { ReviewProvider, useEndReview, useReview } from './plan-review-comments.tsx';
@@ -85,7 +86,10 @@ function Centre(o: PlanProps) {
       ) : empty ? (
         <p className="oz-empty">{rows.length ? 'Everything in it has shipped.' : 'Nothing is in it yet. Pick work on the Work tab, or type a title or a key above.'}</p>
       ) : (
-        <Rows {...o} />
+        <>
+          {m.state === 'running' && m.charts ? <ChartsFold c={m.charts} /> : null}
+          <Rows {...o} />
+        </>
       )}
     </>
   );
