@@ -1,20 +1,25 @@
 /**
  * Reads a Jira project's setup for its mirror (VAN-3052): the statuses
  * each issue type's workflow holds, with the category Jira files each in,
- * and every board on the project with its columns, their limits, and its
- * filter's JQL, every version with its dates and whether it was released or
- * archived, the shared dashboards that show it (`jira-dashboards.ts`), and the custom fields the run reads by id and name. A board whose filter this account may not read keeps its
- * columns and says why its filter is missing, and versions it may not read are
- * said, never a failed setup. It reads only.
+ * the moves each workflow allows (`jira-workflows.ts`), every board on the
+ * project with its columns, their limits, and its filter's JQL, every
+ * version with its dates and whether it was released or archived, the
+ * shared dashboards that show it (`jira-dashboards.ts`), and the custom
+ * fields the run reads by id and name. A board whose filter this
+ * account may not read keeps its columns and says why its filter is
+ * missing, and workflows or versions it may not read are said, never a
+ * failed setup. It reads only.
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import type { JiraSource } from './jira.ts';
 import type { ExtraFields } from './jira-fields.ts';
 import { jiraDashboards } from './jira-dashboards.ts';
+import { readJiraWorkflows } from './jira-workflows.ts';
 import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, SETUP_VERSIONS_MAX, VERSION_DESCRIPTION_MAX, type SetupBoard, type SetupStatus, type SetupVersion, type TrackerSetup } from './setup.ts';
 
 interface JiraTypeStatuses {
+  readonly id: string;
   readonly name: string;
   readonly statuses: readonly { readonly id: string; readonly name: string; readonly statusCategory?: { readonly key?: string } }[];
 }
@@ -94,13 +99,15 @@ async function versionsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Re
   }
 }
 
-/** The project's statuses, boards, versions, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
+/** The project's statuses, workflows, boards, versions, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
 export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields, fresh = false): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
   const h = await jiraHeaders(ctx, ctx.config);
   const project = encodeURIComponent(ctx.config.project);
-  const statuses = statusesOf(await fetchJson<JiraTypeStatuses[]>(ctx, `${base}/rest/api/3/project/${project}/statuses`, { headers: h }));
+  const types = await fetchJson<JiraTypeStatuses[]>(ctx, `${base}/rest/api/3/project/${project}/statuses`, { headers: h });
+  const statuses = statusesOf(types);
+  const { workflows, unread } = await readJiraWorkflows(ctx, base, h, types, extra);
   const listed: JiraBoardPage['values'][number][] = [];
   for (let at = 0; listed.length < SETUP_BOARDS_MAX; ) {
     const page = await fetchJson<JiraBoardPage>(ctx, `${base}/rest/agile/1.0/board?projectKeyOrId=${project}&startAt=${at}&maxResults=50`, { headers: h });
@@ -114,6 +121,6 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   const dashboards = await jiraDashboards(given, fresh);
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
   const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300), ...(f.type === 'array' ? { several: true as const } : {}) }));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length });
-  return { statuses, boards, versions, dashboards, ...(fields.length ? { fields } : {}) };
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length });
+  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), boards, versions, dashboards, ...(fields.length ? { fields } : {}) };
 }

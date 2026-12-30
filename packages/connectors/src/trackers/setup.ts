@@ -1,12 +1,13 @@
 /**
  * A tracker's setup as a mirror's connector reads it (VAN-3052): the
- * statuses its project's work moves through and the boards its people look
- * at. The hub makes the statuses the mirror kind's lifecycle and each board
- * a shared view of that kind's board (VAN-3101), and each version a
+ * statuses its project's work moves through, the moves its workflows allow
+ * and who may make each (VAN-3175), and the boards its people look at. The
+ * hub makes the statuses and moves the mirror kind's lifecycle and each
+ * board a shared view of that kind's board (VAN-3101), and each version a
  * milestone (VAN-3071), and each shared dashboard a dashboard of the
- * mirror's space (`dashboards.ts`). With them come the custom
- * fields the mapping reads, by id and name, as boards' filters name them. It keeps the
- * tracker's own names; the hub decides what each becomes.
+ * mirror's space (`dashboards.ts`). With them come the custom fields the
+ * mapping reads, by id and name, as boards' filters name them. It keeps
+ * the tracker's own names; the hub decides what each becomes.
  */
 import { z } from 'zod';
 import { SetupDashboardsSchema } from './dashboards.ts';
@@ -16,6 +17,9 @@ export const SETUP_STATUSES_MAX = 300;
 export const SETUP_BOARDS_MAX = 100;
 export const SETUP_COLUMNS_MAX = 60;
 export const SETUP_FIELDS_MAX = 2000;
+export const SETUP_WORKFLOWS_MAX = 200;
+export const SETUP_TRANSITIONS_MAX = 1000;
+export const SETUP_RULES_MAX = 100;
 export const SETUP_VERSIONS_MAX = 5000;
 /** The longest a version's description may be; a longer one is cut where it is read. */
 export const VERSION_DESCRIPTION_MAX = 20_000;
@@ -50,6 +54,45 @@ export const SetupBoardSchema = z
   })
   .strict();
 
+/** One way the tracker says who may make a move, in its own words; the hub maps each to a role of its own. */
+export const SetupWhoSchema = z
+  .object({
+    is: z
+      .enum(['role', 'group', 'permission', 'assignee', 'reporter', 'field', 'person', 'rule'])
+      .describe("What it names: a project role, a group, a permission, the ticket's assignee or reporter, whoever a field of the ticket names, people by their accounts, or a rule alone, which keeps every person off the move"),
+    name: z.string().min(1).max(300).describe('As the tracker names it; people named by account are only counted'),
+    id: z.string().min(1).max(200).optional().describe("The tracker's id of a role, a group, or a field"),
+  })
+  .strict();
+
+/** A rule of a transition other than who may make it. */
+export const SetupRuleSchema = z
+  .object({
+    part: z.enum(['condition', 'validator', 'action', 'trigger', 'screen']).describe('Where the tracker keeps it: what must hold before the move shows, what is checked as it is made, what it does after, what makes it by itself, or the form it opens'),
+    key: z.string().min(1).max(300).describe("The tracker's own key of the rule"),
+    says: z.string().min(1).max(500).describe('The rule in a few words'),
+  })
+  .strict();
+
+export const SetupTransitionSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    name: z.string().min(1).max(300),
+    from: z.array(z.string().min(1).max(100)).max(SETUP_STATUSES_MAX).optional().describe('The ids of the statuses it leaves; absent when it leaves any status'),
+    to: z.string().min(1).max(100).describe('The id of the status it enters'),
+    who: z.array(z.array(SetupWhoSchema).min(1).max(100)).max(20).optional().describe('Who may make it: the person must be one of every list; absent when the tracker names nobody'),
+    rules: z.array(SetupRuleSchema).max(SETUP_RULES_MAX).optional(),
+  })
+  .strict();
+
+export const SetupWorkflowSchema = z
+  .object({
+    name: z.string().min(1).max(300),
+    types: z.array(z.string().min(1).max(200)).min(1).max(200).describe('The ticket types that follow it'),
+    transitions: z.array(SetupTransitionSchema).max(SETUP_TRANSITIONS_MAX),
+  })
+  .strict();
+
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const SetupVersionSchema = z
@@ -67,6 +110,8 @@ export const SetupVersionSchema = z
 export const TrackerSetupSchema = z
   .object({
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
+    workflows: z.array(SetupWorkflowSchema).max(SETUP_WORKFLOWS_MAX).optional().describe('The moves each workflow of the project allows, and who may make each; absent when they were not read'),
+    workflows_unread: z.string().min(1).max(500).optional().describe('Why the workflows, or those of some ticket types, were not read'),
     boards: z.array(SetupBoardSchema).max(SETUP_BOARDS_MAX),
     fields: z
       .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300), several: z.literal(true).optional().describe('One ticket holds several of its values') }).strict())
@@ -86,6 +131,10 @@ export const TrackerSetupSchema = z
   .strict();
 
 export type SetupStatus = z.output<typeof SetupStatusSchema>;
+export type SetupWho = z.output<typeof SetupWhoSchema>;
+export type SetupRule = z.output<typeof SetupRuleSchema>;
+export type SetupTransition = z.output<typeof SetupTransitionSchema>;
+export type SetupWorkflow = z.output<typeof SetupWorkflowSchema>;
 export type SetupBoard = z.output<typeof SetupBoardSchema>;
 export type SetupVersion = z.output<typeof SetupVersionSchema>;
 export type TrackerSetup = z.output<typeof TrackerSetupSchema>;

@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.106.0](https://github.com/orchard-suite/vantage/compare/v11.105.2...v11.106.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read a jira project's workflows ([b922ad9](https://github.com/orchard-suite/vantage/commit/b922ad98b157597aa5e6bdd1cfdd0918c16d39a1))
+* **vantage:** draw a mirror's moves from its tracker ([01e6018](https://github.com/orchard-suite/vantage/commit/01e6018f28d50ae8bec8a455708acd964523bc98))
+
+## [11.105.2](https://github.com/orchard-suite/vantage/compare/v11.105.1...v11.105.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say when a start is not in line yet ([de037f3](https://github.com/orchard-suite/vantage/commit/de037f31403d58bac3ce44ea8ab48b7cbe661b0d))
+
+## [11.105.1](https://github.com/orchard-suite/vantage/compare/v11.105.0...v11.105.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** triage takes what already waits ([10ec88a](https://github.com/orchard-suite/vantage/commit/10ec88a6809f20f5fe63ac3dc2627af9fa8f1809))
+
 ## [11.105.0](https://github.com/orchard-suite/vantage/compare/v11.104.2...v11.105.0) (2026-12-30)
 
 ### Features

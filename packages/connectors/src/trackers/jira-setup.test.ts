@@ -24,9 +24,13 @@ const DASHBOARD_ROUTES = [
   { match: /\/dashboard\/23\/gadget$/, json: { errorMessages: ['no'] }, status: 403 },
 ];
 
-/** Jira's setup routes; `refused` answers the project's statuses with that status, and `versions` its versions. */
-export function setupRoutes(o: { refused?: number; versions?: number } = {}) {
+/** Jira's setup routes; `refused` answers the project's statuses with that status, `workflows` its workflows, and `versions` its versions. */
+export function setupRoutes(o: { refused?: number; workflows?: number; versions?: number } = {}) {
   return [
+    o.workflows ? { match: /\/api\/3\/workflows$/, json: { errorMessages: ['no'] }, status: o.workflows } : { match: /\/api\/3\/workflows$/, file: 'jira-workflows.json' },
+    { match: /\/project\/BCN\/role$/, json: { 'QA leads': 'https://example.atlassian.net/rest/api/3/project/10000/role/10100' } },
+    { match: /\/group\/bulk\?/, json: { values: [{ groupId: 'g-qa', name: 'qa-team' }] } },
+    { match: /\/field\/search\?/, json: { values: [] } },
     o.refused ? { match: /\/project\/BCN\/statuses$/, json: { errorMessages: ['no'] }, status: o.refused } : { match: /\/project\/BCN\/statuses$/, file: 'jira-project-statuses.json' },
     o.versions ? { match: /\/project\/BCN\/versions$/, json: { errorMessages: ['no'] }, status: o.versions } : { match: /\/project\/BCN\/versions$/, file: 'jira-project-versions.json' },
     { match: /\/agile\/1\.0\/board\?projectKeyOrId=BCN/, file: 'jira-boards.json' },
@@ -76,5 +80,37 @@ describe('jira setup reader (VAN-3052)', () => {
     const setup = await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }));
     expect(setup.versions).toEqual({ list: [], unread: 'they could not be read: Jira answered 403' });
     expect([setup.statuses.length, setup.boards.length]).toEqual([7, 4]);
+  });
+
+  test("reads each workflow's moves with who Jira lets make them and its other rules, names nobody, and says why when Jira refuses (VAN-3175)", async () => {
+    const read = async (o: { workflows?: number } = {}) => {
+      const f = fixtureFetch(dir, setupRoutes(o));
+      const extra = { read: [{ id: 'customfield_10050', name: 'Client Program', as: 'customfield_10050', type: 'option' }], missing: [] };
+      return { f, setup: TrackerSetupSchema.parse(await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), extra)) };
+    };
+    const { f, setup } = await read();
+    // One call for every type, and one more for the type whose statuses no workflow of the answer holds exactly.
+    expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/workflows')).map((c) => JSON.parse(c.body!) as unknown)).toEqual([['1', '2'], ['2']].map((of) => ({ projectAndIssueTypes: of.map((issueTypeId) => ({ projectId: '10000', issueTypeId })) })));
+    expect(setup.workflows!.map((w) => [w.name, w.types])).toEqual([['BCN delivery', ['Task', 'Bug']]]);
+    const moves = setup.workflows![0]!.transitions;
+    // The move that makes a ticket is no move; one with no status to leave comes from any.
+    expect(moves.map((t) => [t.name, t.from ?? 'any', t.to])).toEqual([
+      ['Plan', ['10000'], '10001'],
+      ['Start', ['10001'], '3'],
+      ['Ready for QA', ['3'], '10002'],
+      ['Pass', ['10002', '10003'], '10004'],
+      ['Shipped by the build', ['3'], '10004'],
+      ['Cancel', 'any', '10005'],
+    ]);
+    expect(moves[1]!.who).toEqual([[{ is: 'assignee', name: 'the assignee' }, { is: 'person', name: '2 people named by account' }]]);
+    expect(JSON.stringify(setup)).not.toContain('acct-');
+    // Either of a role and a group, and a permission besides.
+    expect(moves[3]!.who).toEqual([[{ is: 'role', id: '10100', name: 'QA leads' }, { is: 'group', id: 'g-qa', name: 'qa-team' }], [{ is: 'permission', name: 'CLOSE_ISSUES' }]]);
+    expect(moves[3]!.rules!.map((r) => [r.part, r.says])).toEqual([['condition', 'keeps off whoever made an earlier move']]);
+    expect(moves[4]!.who).toEqual([[{ is: 'rule', name: 'hidden from everyone' }]]);
+    // What Jira does after every move of its own accord is no rule of the team's.
+    expect(moves[2]!.rules!.map((r) => [r.part, r.says])).toEqual([['validator', 'checks a field: Client Program, duedate'], ['action', 'changes the assignee'], ['screen', 'opens a form']]);
+    const refused = (await read({ workflows: 403 })).setup;
+    expect([refused.workflows, refused.workflows_unread, refused.statuses.length]).toEqual([undefined, 'Jira answered 403', 7]);
   });
 });
