@@ -19,8 +19,8 @@ import { link, pill, row, section, when, type Block, type ConsolePage, type Part
 import type { BoxFill, BoxRow, Computer, Gauge } from './blocks-room.ts';
 import type { At, Page } from './page-kit.ts';
 import { dayPart, dayWords } from './room-day.ts';
-import { fillOf, ghost, KIND, rack, readyFor, shapeFor, totals, whoIn, type Facts } from './room-racks.ts';
-import { ago, cores, gb, many, one, pct, ran, share, sum } from './room-words.ts';
+import { fillOf, ghost, KIND, rack, shapeFor, totals, whoIn, type Facts } from './room-racks.ts';
+import { ago, cores, gb, listed, many, one, pct, ran, share, sum } from './room-words.ts';
 
 /** How often an open page is read again: the shared host tells every 30 seconds. */
 const AGAIN_S = 15;
@@ -56,12 +56,13 @@ function stats(f: Facts, state: State): Stat[] {
   const cpuFirst = t.keptCpu / (t.cpu || 1) >= t.keptMemory / (t.memory || 1);
   const known = t.cpu > 0 && !room.unread?.includes('others');
   const max = room.scale?.max;
-  const forWhom = [...new Set(warm.map((b) => readyFor(f, b)))];
+  // Whom any of them could take, each once: one shape may be ready for two.
+  const forWhom = KINDS.filter((k) => warm.some((b) => f.shapes(b.shape).has(k))).map((k) => `a ${NOUN[k]}`);
   const noBuilder = f.builder !== undefined && !warm.some((b) => f.shapes(b.shape).has('builder'));
   return [
     !saw ? { label: 'Nodes', value: 'Not told', says: 'Graft may not read them' } : { label: 'Nodes', value: String(room.nodes.length), says: max === undefined ? (room.unread?.includes('scale') ? 'If it can grow is not told' : 'A fixed number') : room.nodes.length >= max ? 'The most you allow' : `Can grow to ${max}`, ...(max !== undefined && room.nodes.length >= max ? { tone: 'bad' as const } : {}) },
     { label: saw ? 'Running for people' : 'Boxes for people', value: String(people.length), says: KINDS.flatMap((k) => (count(k) ? [many(count(k), NOUN[k])] : [])).join(', ') || 'Nobody has a box now' },
-    { label: 'Warm boxes', value: String(warm.length), says: warm.length ? `${saw ? 'Ready for' : 'For'} ${forWhom.join(' and ')}${noBuilder ? ', none for a builder' : ''}` : room.spares ? 'None is ready' : 'None are kept', ...(noBuilder && room.spares && state.id !== 'adding' ? { tone: 'bad' as const } : {}) },
+    { label: 'Warm boxes', value: String(warm.length), says: warm.length ? `${saw ? 'Ready for' : 'For'} ${listed(forWhom)}${noBuilder ? ', none for a builder' : ''}` : room.spares ? 'None is ready' : 'None are kept', ...(noBuilder && room.spares && state.id !== 'adding' ? { tone: 'bad' as const } : {}) },
     { label: 'Runs out first', value: !known ? 'Not told' : cpuFirst ? 'CPU' : 'Memory', says: !known ? (saw ? 'What other apps keep is not known' : '')  : cpuFirst ? `${share(t.keptCpu, t.cpu)} kept${t.usedCpu === undefined ? '' : `, ${share(t.usedCpu, t.cpu)} used`}` : `${share(t.keptMemory, t.memory)} kept${t.usedMemory === undefined ? '' : `, ${share(t.usedMemory, t.memory)} used`}` },
   ];
 }
