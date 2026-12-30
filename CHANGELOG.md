@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.127.2](https://github.com/orchard-suite/vantage/compare/v11.127.1...v11.127.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** outlive a release that adds a column ([2377883](https://github.com/orchard-suite/vantage/commit/237788392e185faaf0b5631fc80e861b7939063c))
+* **vantage:** read a long turn's calls once as it ends ([12509bd](https://github.com/orchard-suite/vantage/commit/12509bdf4b377f09e4728f5b4bc5ea6957b353a5))
+
 ## [11.127.1](https://github.com/orchard-suite/vantage/compare/v11.127.0...v11.127.1) (2026-12-30)
 
 ### Bug Fixes
