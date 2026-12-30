@@ -47,13 +47,16 @@ export interface HostedEnd {
 /** The turn's tool calls, from the calls its conversation shows. */
 async function tally(tx: Db, conversationId: string, turn: string): Promise<ToolTally> {
   const rows = await tx.query<{ kind: string; call: string; name: string | null; error: boolean | null }>(
-    `with started as (
+    // Each side is read out of its events once, whatever order the database joins them in.
+    `with started as materialized (
        select e.body->>'call' as call, e.body->>'name' as name from sprout_events e
-        where e.conversation_id = $1 and e.body->>'kind' = 'tool.started' and e.body->>'turn' = $2)
+        where e.conversation_id = $1 and e.body->>'kind' = 'tool.started' and e.body->>'turn' = $2),
+          ended as materialized (
+       select e.body->>'call' as call, (e.body->>'error')::boolean as error from sprout_events e
+        where e.conversation_id = $1 and e.body->>'kind' = 'tool.ended')
      select 'started' as kind, call, name, null::boolean as error from started
      union all
-     select 'ended', e.body->>'call', null, (e.body->>'error')::boolean from sprout_events e
-      where e.conversation_id = $1 and e.body->>'kind' = 'tool.ended' and e.body->>'call' in (select call from started)`,
+     select 'ended', call, null, error from ended where call in (select call from started)`,
     [conversationId, turn],
   );
   const t = new ToolTally();
