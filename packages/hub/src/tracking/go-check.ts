@@ -217,13 +217,13 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   const starter: Starter = { orgId, by: go.by, ...(go.from ? { from: go.from } : {}), seat, scope: lead.scope, builder: !!go.handed, about: within ?? `${named(lead)}${members.length > 1 ? ` and the rest you started with it` : ''}`, carrier: { id: carrier.id, key: carrier.key } };
   const news = await itemTransaction(ctx.db, async (tx): Promise<GoNews | undefined> => {
     let acted = false;
-    // Two passes at once (the net beside a pass over new events) find the same item to start. Whichever writes first tells of it: the other finds its mark here and says nothing of that item.
-    const raced = await markedSince(tx, begun);
+    // Two passes at once (the net beside a pass over new events) find the same item to start. Whichever writes first tells of it: the other finds its mark here, says nothing of that item, and keeps nothing it worked out from before that start.
+    const raced = await markedSince(tx, goals.filter((g) => !closed(g)));
     const mine = begun.filter((g) => !raced.has(g.id));
     const stale = new Set([...raced].flatMap((id) => c.about.get(id) ?? []));
     const log = c.log.filter((l) => !stale.has(l));
     for (const g of goals) {
-      if (closed(g)) continue;
+      if (closed(g) || (raced.has(g.id) && !broke[g.id])) continue;
       const move: GoMove | null = broke[g.id] && !begun.includes(g) ? 'person' : (c.moves.get(g.id) ?? null);
       if (await keepGo(tx, orgId, g.id, { move, tries: c.tries.get(g.id) ?? null, held: c.held.get(g.id) ?? null }, HUB)) acted = true;
     }
