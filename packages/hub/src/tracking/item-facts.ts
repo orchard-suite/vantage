@@ -35,6 +35,10 @@ export const SAVE_ROWS = 50;
 const CHUNK = 1_000;
 /** Marks the facts pass reads at once. */
 const MARKS = 2_000;
+/** The rows the facts pass works out in one transaction; the rest wait in `item_fact_rows`, so a migration or a fold gets its turn between two. */
+export const PASS_ROWS = 250;
+/** Events folded at once: a stretch is one transaction, and each event may reach many rows. */
+const FACTS_STRETCH = 250;
 /** The most levels walked up from an item: past any real tree, so a loop of links ends. */
 const DEPTH = 50;
 
@@ -275,6 +279,7 @@ export async function reaching(db: Db, items: readonly string[], marks: readonly
 export const itemFacts: Model = {
   name: FACTS_MODEL,
   version: FACTS_VERSION,
+  stretch: FACTS_STRETCH,
   async fold(tx, from, to) {
     const touched = await tx.query<{ item_id: string }>('select distinct item_id from item_events where position > $1 and position <= $2', [from, to]);
     if (!touched.length) return;
@@ -305,20 +310,32 @@ export interface FactsPass {
  * It holds the model's bookmark while it works, so it never runs beside a
  * fold, and writes at the feed's bound: what it read holds every event up
  * to it. Before the model is first built, there is nothing to keep.
+ *
+ * One pass works out `PASS_ROWS` rows and ends. A mark that reaches more
+ * than that leaves the rest in `item_fact_rows`, in the transaction that
+ * takes the mark away, and the next passes take them from there: a row
+ * marked again while it waits is worked out once.
  */
-export async function factsPass(db: Db): Promise<FactsPass> {
+export async function factsPass(db: Db, size = PASS_ROWS): Promise<FactsPass> {
   return db.transaction(async (tx) => {
     const mark = await tx.query<{ position: string }>('select position from feed_bookmarks where name = $1 and version = $2 for update', [FACTS_MODEL, itemFacts.version]);
     if (!mark.length) return { rows: 0, more: false };
     const bound = await feedBound(tx);
     const marks = await tx.query<{ id: string; thing: string; ref: string }>('select id::text, thing, ref from item_fact_marks order by id limit $1', [MARKS]);
-    const due = await tx.query<{ item_id: string }>('select item_id from item_facts where due_at <= now() order by due_at limit $1', [MARKS]);
+    const due = await tx.query<{ item_id: string }>('select item_id from item_facts where due_at <= now() order by due_at limit $1', [size]);
     const ids = new Set(due.map((d) => d.item_id));
     if (marks.length) for (const id of await reaching(tx, [], marks)) ids.add(id);
-    const rows = ids.size ? (await workOut(tx, [...ids], bound, 'pass')).length : 0;
+    const reached = [...ids];
+    const now = reached.slice(0, size);
+    const later = reached.slice(size);
+    if (later.length) await tx.query('insert into item_fact_rows (item_id) select unnest($1::text[]) on conflict do nothing', [later]);
+    const room = size - now.length;
+    if (room) now.push(...(await tx.query<{ item_id: string }>('select item_id from item_fact_rows order by item_id limit $1', [room])).map((r) => r.item_id));
+    const rows = now.length ? (await workOut(tx, now, bound, 'pass')).length : 0;
+    if (now.length) await tx.query('delete from item_fact_rows where item_id = any($1::text[])', [now]);
     if (marks.length) await tx.query('delete from item_fact_marks where id = any($1::bigint[])', [marks.map((m) => m.id)]);
-    const next = (await tx.query<{ at: Date | null }>('select min(due_at) as at from item_facts where due_at > now()'))[0]?.at;
-    return { rows, more: marks.length === MARKS || due.length === MARKS, ...(next ? { due: next } : {}) };
+    const [next] = await tx.query<{ at: Date | null; waits: boolean }>('select (select min(due_at) from item_facts where due_at > now()) as at, exists (select 1 from item_fact_rows) as waits');
+    return { rows, more: !!next?.waits || marks.length === MARKS || due.length === size, ...(next?.at ? { due: next.at } : {}) };
   });
 }
 
@@ -337,8 +354,8 @@ export async function savedFacts(db: Db, items: ReadonlyMap<string, number>): Pr
   await workOut(db, reached.length <= SAVE_ROWS ? reached : own, position, 'save');
 }
 
-/** How far the facts are behind: marks not read yet, and rows whose clock ran out more than a minute ago. */
+/** How far the facts are behind: marks not read yet and rows a mark reached that wait, and rows whose clock ran out more than a minute ago. */
 export async function factsWaiting(db: Db): Promise<{ readonly marks: number; readonly overdue: number }> {
-  const [row] = await db.query<{ marks: number; overdue: number }>("select (select count(*) from item_fact_marks)::int as marks, (select count(*) from item_facts where due_at < now() - interval '1 minute')::int as overdue");
+  const [row] = await db.query<{ marks: number; overdue: number }>("select ((select count(*) from item_fact_marks) + (select count(*) from item_fact_rows))::int as marks, (select count(*) from item_facts where due_at < now() - interval '1 minute')::int as overdue");
   return { marks: row?.marks ?? 0, overdue: row?.overdue ?? 0 };
 }
