@@ -17,7 +17,7 @@ import { planRefresh } from '../web/plan-refresh.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { abort } from './abort.ts';
-import { itemTransaction } from './feed.ts';
+import { feedBound, itemTransaction } from './feed.ts';
 import { buildersAtWork } from './fuse.ts';
 import { beat } from './liveness.ts';
 import { goNet, goPass } from './go-check.ts';
@@ -30,6 +30,7 @@ import { startingOf } from './starting.ts';
 import { nextUp } from '../floor/next.ts';
 import { append, HUB, stateById } from './store.ts';
 import { claim } from './work.ts';
+import { SEEN_HEADER } from '../web/app-paths.ts';
 import { move, note, put, release } from './write.ts';
 
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
@@ -95,6 +96,22 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
       await append(tx, { orgId: w.p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: w.p.userId, how: 'rested' }, actor: HUB, key: undefined, answer: 'test', named: () => [] });
     });
     expect(startingWords((await w.at(w.one))!)).toBe(`Restarting on ${SEAT.machine}. It ended its turn before the work was done`);
+  });
+
+  test('a Start pressed on a page read before the item was done starts nothing and says so, before it asks anything', async () => {
+    const { t, session, one, two, chats, as } = await pressed();
+    const headers = { ...as, [SEEN_HEADER]: String(await feedBound(t.ctx.db)), 'idempotency-key': 'old-1' };
+    await claim(t.ctx, session, one, undefined, 'c1');
+    await move(t.ctx, session, one, { to: 'doing' }, 'm1');
+    await move(t.ctx, session, one, { to: 'done', note: 'It shipped.' }, 'm2');
+    const say = 'This item is done now, so nothing was started.';
+    for (const [method, path] of [['GET', 'moves'], ['POST', 'start']] as const) {
+      const r = await t.json(`/api/v1/items/${one}/${path}`, { method, headers, ...(method === 'POST' ? { body: '{}' } : {}) });
+      expect([path, r.status, r.body['details']]).toEqual([path, 409, { say, moved: true }]);
+    }
+    expect(await chats(one)).toEqual([]);
+    // Another item that stood still starts from the same old page.
+    expect((await t.json(`/api/v1/items/${two}/start`, { method: 'POST', headers: { ...headers, 'idempotency-key': 'old-2' }, body: '{}' })).status).toBeLessThan(300);
   });
 
   test("two checks at once open one builder, wake one at rest with one message, and write each start once in the item's history", async () => {

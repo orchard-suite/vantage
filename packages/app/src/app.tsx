@@ -55,6 +55,7 @@ import { SpacePicker } from './chat/start/space-picker.tsx';
 import { useNewChat } from './chat/start/use-new-chat.ts';
 import { hearPerson } from './lib/person-stream.ts';
 import { useScroll } from './lib/use-scroll.ts';
+import { SeenContext, useShown } from './lib/seen.ts';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
 const SETTLE_MS = 300;
@@ -192,6 +193,10 @@ export function App() {
   }, [settled, href, bar, client]);
 
   const model: PageModel | undefined = fetched?.kind === 'page' ? fetched.model : undefined;
+  // A chat's cards come over its stream, never with its page, so its page says nothing of when they were read.
+  const seen = fetched?.kind === 'page' && fetched.model.view.kind !== 'sprout' ? fetched.seen : undefined;
+  const cardSeen = (fetched?.kind === 'page' ? fetched.card : undefined) ?? seen;
+  useShown(seen);
   const drawn = fetched?.kind === 'page' ? fetched.href : fetched?.href;
   /** The box the page scrolls in: the window itself never does. */
   const scrolls = useRef<HTMLDivElement>(null);
@@ -356,6 +361,7 @@ export function App() {
               <Refusal status={fetched.status} message={fetched.message} />
             ) : model ? (
               <PageBoundary key={viewKey(model.view.kind, drawn)} kind={model.view.kind}>
+                <SeenContext value={cardSeen}>
                 <ActsContext.Provider value={acts}>
                   {model.settings ? (
                     <SettingsShell nav={model.settings} asks={model.view.kind === 'sprout-console'}>
@@ -365,6 +371,7 @@ export function App() {
                     <PageView view={model.view} />
                   )}
                 </ActsContext.Provider>
+                </SeenContext>
               </PageBoundary>
             ) : null}
           </main>

@@ -112,3 +112,13 @@ export function goalLabels(def: Pick<KindDef, 'base' | 'root'>, key: string, cha
   if ('current' in changed) throw badRequest(`${key}'s current value is set by a measure, with a note: vantage_item {"actions":[{"item":"${key}","measure":42,"note":"why it moved"}]}`);
   if (typeof changed['reads'] === 'string') parseReads(changed['reads']);
 }
+
+/** Labels as they stand once a change lands: a null takes one away. */
+export function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Readonly<Record<string, LabelValue | null>>): Record<string, LabelValue> {
+  const out: Record<string, LabelValue> = { ...before };
+  for (const [k, v] of Object.entries(change)) {
+    if (v === null) delete out[k];
+    else out[k] = v;
+  }
+  return out;
+}

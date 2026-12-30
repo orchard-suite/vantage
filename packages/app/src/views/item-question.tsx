@@ -56,9 +56,10 @@ import type { PendingQuestion } from '../chat/composer/pending-questions.ts';
 import { normalizeSelectedOptionValues, setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from '../chat/composer/pending-user-input.ts';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
 import { useActs } from '../lib/acts.tsx';
+import { useDraft } from '../lib/draft.ts';
 import { useWrite } from '../lib/write.ts';
 import { askAt } from '../lib/anchor.ts';
-import { WriteError } from '../kit/controls.tsx';
+import { KeptNote, WriteError } from '../kit/controls.tsx';
 import { StepList } from './item-steps.tsx';
 import { ItemStartCard } from './item-start-card.tsx';
 import { FieldsQuestion } from './item-fields.tsx';
@@ -105,8 +106,10 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
   );
   const goes = card.outcome?.before ?? card.then;
   const labelOf = useMemo(() => new Map(card.choices.map((c) => [c.pick ? `${c.label}${PICK}` : c.label, c.label])), [card]);
-  const [draft, setDraft] = useState<PendingUserInputDraftAnswer | undefined>(undefined);
   const approval = card.kind === 'approval';
+  // The words in the box are kept in this tab until they are sent, so a reload never takes them.
+  const [typed, setTyped] = useDraft(`answer:${card.api}:${card.id ?? ''}`);
+  const [draft, setDraft] = useState<PendingUserInputDraftAnswer | undefined>(() => (typed && !approval ? setPendingUserInputCustomAnswer(question, undefined, typed) : undefined));
   // Explain is a press of its own: it answers nothing, so the card stays as it is and shows what came back.
   const ex = useWrite();
   const [told, setTold] = useState<Explained | undefined>(undefined);
@@ -137,7 +140,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
     return () => clearInterval(timer);
   }, [writing, ways, card.id]);
   // An approval's words are a note beside its choice; a question's words take the place of a pick, as in the chat.
-  const [note, setNote] = useState('');
+  const note = approval ? typed : '';
   const pics = usePictures('An answer');
   // An approval another system owns takes words alone.
   const takes = !approval || card.pictures === true;
@@ -149,6 +152,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
   const step = card.step === true;
   const picks = words && !approval ? [] : normalizeSelectedOptionValues(question, draft?.selectedOptionValues).map((v) => labelOf.get(v) ?? v);
   const picked = approval ? card.choices.find((c) => c.label === picks[0]) : undefined;
+  const answer = (body: Readonly<Record<string, unknown>>, after?: () => void): Promise<unknown> => w.run('POST', card.api, body, after).then((ok) => ok && setTyped(''));
   const send = (chosen: readonly string[], said: string): void => {
     if (approval) {
       const c = card.choices.find((x) => x.label === chosen[0]);
@@ -156,20 +160,20 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
       if (c.href) return void window.open(c.href, '_blank', 'noopener');
       // A choice that needs words waits for them: Send takes both.
       if (c.note === 'needed' && !said && !showing) return;
-      return void w.run('POST', card.api, { question: card.id, option: c.label, ...(said ? { text: said } : {}), ...withPics }, onDone ? () => onDone(`${c.label}.`) : undefined);
+      return void answer( { question: card.id, option: c.label, ...(said ? { text: said } : {}), ...withPics }, onDone ? () => onDone(`${c.label}.`) : undefined);
     }
     if (!chosen.length && !said && !showing) return;
     const body = { ...(card.id ? { question: card.id } : {}), ...(said ? { text: said } : !chosen.length ? {} : card.multi ? { options: chosen } : { option: chosen[0] }), ...withPics };
     const text = `${said ? 'Answered in your words.' : !chosen.length ? 'Answered with your picture.' : `Answered: ${chosen.join(', ')}.`}${card.outcome ? ` ${card.outcome.after}` : ''}`;
     // A page that says what happened reads itself again; else the write reads the page.
-    void w.run('POST', card.api, body, onDone ? () => onDone(text) : undefined);
+    void answer( body, onDone ? () => onDone(text) : undefined);
   };
   // A step ends two ways (VAN-3188): done, with the box as a note, or not done, with the box saying why.
   const did = card.choices[0]?.label;
   const stepDone = (done: boolean): void => {
     if (!done && !words && !showing) return;
     const body = { ...(card.id ? { question: card.id } : {}), ...(done && did ? { option: did } : {}), ...(words || !done ? { text: words || 'I cannot do this. The picture shows why.' } : {}), ...withPics };
-    void w.run('POST', card.api, body, onDone ? () => onDone(`${done ? 'Marked as done.' : 'Sent why you cannot.'}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined);
+    void answer( body, onDone ? () => onDone(`${done ? 'Marked as done.' : 'Sent why you cannot.'}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined);
   };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -181,9 +185,9 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
   const valueOf = (c: CardChoice): string => (c.pick ? `${c.label}${PICK}` : c.label);
   const toggle = (c: CardChoice): void => setDraft((d) => togglePendingUserInputOptionSelection(question, d, valueOf(c)));
   // A short card's box opens when the reader asks for it, when a choice needs words, or when words are the only answer.
-  const [other, setOther] = useState(false);
+  const [other, setOther] = useState(typed !== '');
   const field = useRef<HTMLTextAreaElement>(null);
-  const boxOpen = !short || (approval ? picked?.note === 'needed' || (short.more && card.choices.some((c) => c.note)) : other || card.multi || !card.choices.length);
+  const boxOpen = !short || (approval ? picked?.note === 'needed' || (short.more && card.choices.some((c) => c.note)) || typed !== '' : other || card.multi || !card.choices.length);
   const asked = approval ? picked?.label : other;
   useEffect(() => {
     if (short && asked) field.current?.focus();
@@ -222,7 +226,8 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
         onChange={(e) => {
           // The updater may run after the event, when React has cleared currentTarget.
           const value = e.currentTarget.value;
-          if (approval) return setNote(value);
+          setTyped(value);
+          if (approval) return;
           setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
         }}
       />
@@ -253,6 +258,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
         )}
       </div>
       {card.silent && !short ? <p className="iq-silent">{card.silent}</p> : null}
+      <KeptNote error={w.error} text={typed} />
       <WriteError text={w.error} />
     </form>
   );

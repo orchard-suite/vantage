@@ -9,8 +9,8 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 
 export function NoBody({ item }: { readonly item?: string | undefined }) {
-  const w = useWrite();
   const [open, setOpen] = useState(false);
+  const w = useWrite({ held: open });
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const body = String(new FormData(e.currentTarget).get('body') ?? '').trim();

@@ -21,6 +21,10 @@ export const DESK_CSS = `
 .sg-acts{display:contents}
 .sg-pin{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:12px;margin:0 -24px;padding:14px 24px;background:var(--raise);border-top:1px solid var(--line)}
 .sg-pin .sg-verdicts{margin-top:0}
+/* A press refused on a page that no longer updates: the refusal takes the place of the verdicts, edge to edge. */
+.stage.behind>.alert{margin:0 -24px;padding:5px 22px 5px 14px;border-width:1px 0;border-radius:0}
+.stage.behind :is(.sg-verdicts,.sg-confirm,.iq-foot){display:none}
+.stage.behind>.alert+.sg-foot{border-top:0;padding-top:0}
 .rc-fold .rc-fold-b .sg-prose{padding:0;background:none;box-shadow:none}
 .rc-fold .rc-fold-b .sg-prose a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
 .rc-fold-b{padding:0 16px 14px;font-size:var(--fs-m);line-height:1.55;color:var(--ink2)}
