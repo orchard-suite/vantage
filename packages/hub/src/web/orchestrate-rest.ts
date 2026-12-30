@@ -19,12 +19,13 @@ export const FIRST_ROWS = 400;
 export const onMap = <R extends CountedRow>(rows: readonly R[]): readonly R[] => rows.filter((r) => !r.request && !r.off && !r.closed && !r.epicItself && r.state !== 'aside');
 
 export function sumUp(rows: readonly CountedRow[]): WorkSum {
-  const s = { open: rows.length, you: 0, building: 0, rest: 0, waiting: 0, snags: 0, planned: 0, plans: {} as Record<string, number> };
+  const s = { open: rows.length, you: 0, building: 0, rest: 0, stopped: 0, waiting: 0, snags: 0, planned: 0, plans: {} as Record<string, number> };
   for (const r of rows) {
     if (r.state === 'you') s.you++;
     else if (r.state === 'building') s.building++;
     else if (r.state === 'waiting') s.waiting++;
     if (resting(r)) s.rest++;
+    if (resting(r) || (r.state === 'you' && r.started)) s.stopped++;
     s.snags += r.snags ?? 0;
     if (!r.plan) continue;
     s.plans[r.plan] = (s.plans[r.plan] ?? 0) + 1;
@@ -37,7 +38,7 @@ export function sumUp(rows: readonly CountedRow[]): WorkSum {
 export function plus(a: WorkSum, b: WorkSum): WorkSum {
   const plans = { ...a.plans };
   for (const [k, n] of Object.entries(b.plans)) plans[k] = (plans[k] ?? 0) + n;
-  return { open: a.open + b.open, you: a.you + b.you, building: a.building + b.building, rest: a.rest + b.rest, waiting: a.waiting + b.waiting, snags: a.snags + b.snags, planned: a.planned + b.planned, plans };
+  return { open: a.open + b.open, you: a.you + b.you, building: a.building + b.building, rest: a.rest + b.rest, stopped: a.stopped + b.stopped, waiting: a.waiting + b.waiting, snags: a.snags + b.snags, planned: a.planned + b.planned, plans };
 }
 
 /** The map's rows by the epic they are in and the place each falls in: an epic that spans places is one of these in each. */
