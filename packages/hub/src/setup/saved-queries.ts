@@ -8,6 +8,7 @@
  */
 import { dayOf } from '../day.ts';
 import { kindNamed } from '../tracking/kinds.ts';
+import { MIRRORED_QUERY } from '../tracking/saved-mirrored.ts';
 import { QUERIES } from '../tracking/saved-query.ts';
 import { queryBreak, queryNames } from './query-names.ts';
 import { takenFrom, type Broken, type SetupReader } from './readers.ts';
@@ -28,8 +29,8 @@ export const savedQueriesReader: SetupReader = {
     const taken = takenFrom(save.before, save.after);
     const words = [...taken.states, ...taken.labels];
     if (!words.length) return [];
-    // Only a query whose text holds one of the words can name it.
-    const rows = await db.query<Row>("select q.slug, q.name, q.text, w.slug as space, q.workspace_id from saved_queries q left join workspaces w on w.id = q.workspace_id where q.org_id = $1 and q.text ilike any($2::text[]) order by q.slug", [save.kind.org_id, words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`)]);
+    // Only a query whose text holds one of the words can name it. A live mirror writes its own again in the run that changes the kind.
+    const rows = await db.query<Row>(`select q.slug, q.name, q.text, w.slug as space, q.workspace_id from saved_queries q left join workspaces w on w.id = q.workspace_id where q.org_id = $1 and q.text ilike any($2::text[]) and not ${MIRRORED_QUERY} order by q.slug`, [save.kind.org_id, words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`)]);
     if (!rows.length) return [];
     // What the space's other lists keep, for a query that names no kind.
     const others = await db.query<{ states: string[]; labels: string[] }>(

@@ -105,7 +105,7 @@ export const GROUPS: readonly Group[] = [
       ['welcomed', "select i.id as thing, i.accepted_at as at from invites i join users u on u.org_id = $1 and lower(u.email) = lower(i.email) where i.org_id = $1 and i.invited_by = $2 and i.accepted_at is not null and exists (select 1 from audit a where a.org_id = $1 and split_part(a.who, ' ', 1) = u.id and a.surface not in ('worker', 'system') and a.what not like 'auth.%')"],
       ['connected', "select connector as thing, min(created_at) as at from sources where org_id = $1 and created_by = $2 and enabled and to_jsonb(last_run)->>'status' = 'ok' group by 1"],
       ['moved-in', did('workspace.mirror.cut')],
-      ['view-saved', "select slug as thing, created_at as at from saved_queries where org_id = $1 and owner_id = $2"],
+      ['view-saved', "select slug as thing, created_at as at from saved_queries where org_id = $1 and owner_id = $2 and origin is null"],
       ['view-saved', did('workspace.board-view')],
       ['dashboard', 'select id as thing, created_at as at from dashboards where org_id = $1 and created_by = $2'],
       ['panel', `select id as thing, created_at as at from dashboards where org_id = $1 and created_by = $2 and widgets::text like '%"panel"%'`],

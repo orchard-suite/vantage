@@ -9,6 +9,7 @@
  * nothing.
  */
 import type { Batch } from './batch.ts';
+import type { TrackerSetup } from './trackers/setup.ts';
 import type { Ticket } from './trackers/ticket.ts';
 import type { Wiki, WikiPage } from './wiki/page.ts';
 
@@ -166,10 +167,20 @@ export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally
     ...(batch.items ? { items: batch.items.map(item) } : {}),
     ...(batch.changes ? { changes: batch.changes.map((c) => ({ ...c, commits: c.commits.map((k) => ({ ...k, ...(k.title !== undefined ? { title: opt(k.title) } : {}), files: k.files.map((f) => ({ ...f, ...(f.patch !== undefined ? { patch: opt(f.patch) } : {}) })) })) })) } : {}),
     ...(batch.tickets ? { tickets: batch.tickets.map((t) => maskTicket(t, tally)) } : {}),
-    ...(batch.setup?.versions ? { setup: { ...batch.setup, versions: { ...batch.setup.versions, list: batch.setup.versions.list.map((v) => ({ ...v, name: m(v.name), ...(v.description !== undefined ? { description: opt(v.description) } : {}) })) } } } : {}),
+    ...(batch.setup ? { setup: maskSetup(batch.setup, m) } : {}),
     ...(batch.wiki ? { wiki: maskWiki(batch.wiki, tally) } : {}),
   };
   return { batch: out, tally };
+}
+
+/** A tracker's setup with every text a person wrote masked: its versions' names and descriptions, and its dashboards' names, titles, and queries. */
+function maskSetup(s: TrackerSetup, m: (text: string) => string): TrackerSetup {
+  const { versions, dashboards } = s;
+  return {
+    ...s,
+    ...(versions ? { versions: { ...versions, list: versions.list.map((v) => ({ ...v, name: m(v.name), ...(v.description !== undefined ? { description: m(v.description) } : {}) })) } } : {}),
+    ...(dashboards ? { dashboards: { ...dashboards, list: dashboards.list.map((d) => ({ ...d, name: m(d.name), tiles: d.tiles.map((t) => ({ ...t, title: m(t.title) })) })), filters: dashboards.filters.map((f) => ({ ...f, name: m(f.name), ...(f.jql !== undefined ? { jql: m(f.jql) } : {}) })) } } : {}),
+  };
 }
 
 /** A wiki's pages with every text masked: each page's title, Markdown, and text fields, counted by page (VAN-3202). */

@@ -25,6 +25,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { parseQuery } from './query.ts';
 import { requireWorkspace } from '../authz.ts';
+import { MIRRORED_QUERY } from './saved-mirrored.ts';
 
 export const QUERIES = 'queries';
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -53,11 +54,12 @@ interface Row {
   readonly workspace_id: string | null;
   readonly space: string | null;
   readonly in_plans: boolean;
+  readonly mirrored: boolean;
 }
 
-const SELECT = "select q.id, q.slug, q.name, q.text, q.owner_id, coalesce(u.email, u.display_name, 'a person') as owner, q.updated_at, q.workspace_id, w.slug as space, q.in_plans from saved_queries q left join users u on u.id = q.owner_id left join workspaces w on w.id = q.workspace_id";
+const SELECT = `select q.id, q.slug, q.name, q.text, q.owner_id, coalesce(u.email, u.display_name, 'a person') as owner, q.updated_at, q.workspace_id, w.slug as space, q.in_plans, ${MIRRORED_QUERY} as mirrored from saved_queries q left join users u on u.id = q.owner_id left join workspaces w on w.id = q.workspace_id`;
 
-const shaped = (p: Principal, r: Row): SavedQuery => ({ slug: r.slug, name: r.name, text: r.text, owner: r.owner, mine: r.owner_id === p.userId, updated: new Date(r.updated_at).toISOString().slice(0, 10), ...(r.space ? { space: r.space } : {}), ...(r.in_plans ? { plans: true as const } : {}) });
+const shaped = (p: Principal, r: Row): SavedQuery => ({ slug: r.slug, name: r.name, text: r.text, owner: r.owner, mine: r.owner_id === p.userId && !r.mirrored, updated: new Date(r.updated_at).toISOString().slice(0, 10), ...(r.space ? { space: r.space } : {}), ...(r.in_plans ? { plans: true as const } : {}) });
 
 export const savedLink = (ctx: Pick<AppContext, 'config'>, slug: string): string => `${ctx.config.PUBLIC_URL}/${QUERIES}/${encodeURIComponent(slug)}`;
 
@@ -121,6 +123,7 @@ export async function writeSaved(ctx: AppContext, p: Principal, slug: string, te
   const given = parseSavedText(text);
   const existing = await maybe<Row>(ctx.db, `${SELECT} where q.org_id = $1 and q.slug = $2`, [p.orgId, slug]);
   if (existing && existing.owner_id !== p.userId) throw forbidden(`${QUERIES}/${slug} is ${existing.owner}'s; save yours under another slug`);
+  if (existing?.mirrored) throw forbidden(`${QUERIES}/${slug} follows a filter in Jira until ${existing.space} cuts over; change the filter there, or save yours under another slug`);
   if (!given.query) {
     if (!existing) throw badRequest('a saved query needs its query under the header');
     await ctx.db.query('delete from saved_queries where id = $1', [existing.id]);
