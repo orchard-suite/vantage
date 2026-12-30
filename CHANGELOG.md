@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.96.1](https://github.com/orchard-suite/vantage/compare/v11.96.0...v11.96.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** show and settle a plan's check as an agent ([94081ed](https://github.com/orchard-suite/vantage/commit/94081ed949a3d0e2e0868c6fa95eb46def6e726f))
+
 ## [11.96.0](https://github.com/orchard-suite/vantage/compare/v11.95.4...v11.96.0) (2026-12-30)
 
 ### Features
