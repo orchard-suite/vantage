@@ -10,7 +10,8 @@ import type { Principal } from '../auth/principal.ts';
 import { askCard } from '../decisions/ask.ts';
 import { present, requireDecision } from '../decisions/read.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
-import { questionOf } from '../desk/stage.ts';
+import { askCardOf, questionOf, questionsOf } from '../desk/stage.ts';
+import type { FloorRun } from '../floor/read.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { asks, type AskCard } from '../tracking/questions.ts';
 
@@ -34,6 +35,21 @@ export async function itemCard(ctx: AppContext, p: Principal, key: string, put =
 export async function cardOn(ctx: AppContext, p: Principal, f: Found, key: string): Promise<AskCard> {
   const q = await questionOf(ctx, p, f);
   return { ...q.card, id: q.card.id || null, api: `/api/v1/items/${encodeURIComponent(key)}/answer` };
+}
+
+/** Each question an agent's run waits on that its reader answers, a card each, whole. */
+export async function runCards(ctx: AppContext, p: Principal, r: FloorRun): Promise<AskCard[]> {
+  if (!r.asks) return [];
+  const on = await ctx.dbRead.query<{ key: string }>("select key from items where org_id = $1 and questions @> $2::jsonb and class not in ('done', 'parked') order by key", [p.orgId, JSON.stringify([{ run: r.id }])]);
+  const cards = async (key: string, own: boolean): Promise<AskCard[]> => {
+    const f = await findItem(ctx, p, key).catch(() => undefined);
+    const questions = f?.item.questions.filter((q) => asks(q, p) && (!own || q.run === r.id)) ?? [];
+    if (!f || !questions.length) return [];
+    return Promise.all((await questionsOf(ctx, p, { ...f, item: { ...f.item, questions } })).map((c) => askCardOf(ctx, f, key, c)));
+  };
+  const own = (await Promise.all(on.map((i) => cards(i.key, true)))).flat();
+  // An item it holds may wait on a question another session asked.
+  return own.length || !r.item ? own : cards(r.item.key, false);
 }
 
 /** The card a thing named by `key` holds for its reader, when it waits on them. */

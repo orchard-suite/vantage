@@ -12,7 +12,8 @@ import { NOW, PLAN_GROUP_WORD, PLAN_GROUPS, type AtWorkNow, type AtWorkRow, type
 import { ActsContext, useActs } from '../lib/acts.tsx';
 import { get, send } from '../lib/api.ts';
 import { useHere } from '../lib/router.ts';
-import { BuildersToday } from './floor.tsx';
+import { BuildersToday, RunPeek } from './floor.tsx';
+import { DeskPeek, usePeek } from './desk-peek.tsx';
 import { count, sizeWord, typeWord } from './orchestrate-model.ts';
 import { EpicRow, FreeRow, freeWords } from './free-line.tsx';
 import { Dot, Drop, hrefOf, useOz } from './orchestrate-kit.tsx';
@@ -117,6 +118,9 @@ function PlanOf({ x, place, on, href }: { readonly x: PlanLine; readonly place: 
 
 function NowTab() {
   const { p } = useOz();
+  const { today, acts, day } = useToday();
+  // One panel for the page: a question's agent, or a run of the day.
+  const [peek, setPeek] = usePeek(day);
   const { at, of } = p.house;
   const drawn = (p.now?.at ?? []).reduce((t, g) => t + g.rows.length, 0);
   return (
@@ -140,8 +144,11 @@ function NowTab() {
         </section>
       ))}
       {p.now && at > drawn ? <p className="none pad">{at - drawn} more at work that you may not see.</p> : null}
-      {p.now ? <StoppedWork now={p.now} /> : null}
-      <Day />
+      {p.now ? <StoppedWork now={p.now} onAnswer={setPeek} /> : null}
+      <ActsContext.Provider value={acts}>
+        <Day today={today} onRun={setPeek} />
+        {!peek ? null : peek.startsWith('/runs/') ? <RunPeek href={peek} m={today.data} onClose={() => setPeek(undefined)} /> : <DeskPeek href={peek} onClose={() => setPeek(undefined)} label="The question, beside the page" title="The question" open="Open item" />}
+      </ActsContext.Provider>
     </>
   );
 }
@@ -173,7 +180,7 @@ function FreeBuilders() {
 }
 
 /** Started work no builder is at: what needs the reader, then what waits on anything else. */
-function StoppedWork({ now: { you, waiting } }: { readonly now: AtWorkNow }) {
+function StoppedWork({ now: { you, waiting }, onAnswer }: { readonly now: AtWorkNow; readonly onAnswer: (href: string) => void }) {
   const { p } = useOz();
   const yours = you.rows.length + (you.more ?? 0);
   const others = waiting.rows.length + (waiting.more ?? 0) + waiting.plans.reduce((t, x) => t + x.n, 0);
@@ -189,7 +196,7 @@ function StoppedWork({ now: { you, waiting } }: { readonly now: AtWorkNow }) {
               Stopped until you {you.rows.every((r) => r.asks) ? 'answer' : 'act'}. {none(yours)}
             </span>
           </h3>
-          <Lines rows={you.rows} yours />
+          <Lines rows={you.rows} onAnswer={onAnswer} />
           {you.more ? <p className="none pad">{you.more} more need you.</p> : null}
         </section>
       ) : null}
@@ -218,7 +225,8 @@ function StoppedWork({ now: { you, waiting } }: { readonly now: AtWorkNow }) {
   );
 }
 
-function Lines({ rows, yours = false }: { readonly rows: readonly AtWorkRow[]; readonly yours?: boolean }) {
+/** Started work, a row each. `onAnswer` opens a question beside the page: in the panel of the agent that asked it, else on its item. */
+function Lines({ rows, onAnswer }: { readonly rows: readonly AtWorkRow[]; readonly onAnswer?: (href: string) => void }) {
   return rows.map((r, i) => (
     <div className="row" key={r.key}>
       <span className="n">{i + 1}</span>
@@ -230,12 +238,12 @@ function Lines({ rows, yours = false }: { readonly rows: readonly AtWorkRow[]; r
         {r.asks ? <span className="j">Asks: {r.asks}</span> : null}
         {r.plan ? <span className="j">In {r.plan}</span> : r.by ? <span className="j">Started by {r.by}</span> : null}
       </span>
-      <span className={`m${r.next ? ' nxt' : ''}${yours ? ' you act' : ''}`}>
+      <span className={`m${r.next ? ' nxt' : ''}${onAnswer ? ' you act' : ''}`}>
         {r.says}
-        {r.asks ? (
-          <a className="btn s" href={r.href} aria-label={`Answer ${r.key}`}>
+        {r.asks && onAnswer ? (
+          <button type="button" className="btn s" aria-label={`Answer ${r.key}`} onClick={() => onAnswer(r.run ?? r.href)}>
             Answer
-          </a>
+          </button>
         ) : null}
       </span>
       <span className="m el">{typeWord(r.type)}</span>
@@ -284,8 +292,8 @@ function Limit() {
 
 const DAY_WORDS = ['owner', 'scope', 'space', 'group', 'day', 'mode'] as const;
 
-/** Every run of the day for this page's address, as a lane with its acts. */
-function Day() {
+/** The day's runs for this page's address, and acts that read the day again beside the page it sits on. */
+function useToday() {
   const here = new URL(useHere(), 'http://hub');
   const q = new URLSearchParams({ at: here.pathname });
   for (const k of DAY_WORDS) {
@@ -294,18 +302,18 @@ function Day() {
   }
   const url = `/orchestrate/today?${q}`;
   const today = useQuery({ queryKey: ['builders-today', url], queryFn: ({ signal }) => get<FloorView>(url, signal), staleTime: 30_000, refetchInterval: 60_000 });
-  // An act on the day reads the day again too, beside the page it sits on.
   const acts = useActs();
   const { refetch } = today;
   const both = useMemo(() => ({ ...acts, refresh: async () => void (await Promise.all([acts.refresh(), refetch()])) }), [acts, refetch]);
+  return { today, acts: both, day: q.get('day') ?? '' };
+}
+
+/** Every run of the day, as a lane with its acts. */
+function Day({ today, onRun }: { readonly today: ReturnType<typeof useToday>['today']; readonly onRun: (href: string) => void }) {
   return (
     <section className="oz-day" aria-label="Today's runs">
       <h3 className="gh">Today's runs</h3>
-      {today.data ? (
-        <ActsContext.Provider value={both}>
-          <BuildersToday m={today.data} />
-        </ActsContext.Provider>
-      ) : <p className="none pad">{today.error ? 'The day could not be read. Open the page again.' : 'Reading the day…'}</p>}
+      {today.data ? <BuildersToday m={today.data} onRun={onRun} /> : <p className="none pad">{today.error ? 'The day could not be read. Open the page again.' : 'Reading the day…'}</p>}
     </section>
   );
 }

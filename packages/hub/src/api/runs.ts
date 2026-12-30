@@ -19,8 +19,10 @@ import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
 import { REPORTED, reportWake } from '../tracking/wake-outcome.ts';
 import { LISTEN_SECONDS, listenerKeyPerson, listenerOn, QUIET_SECONDS, wakeLines } from '../tracking/listener.ts';
 import { HttpError } from '../http.ts';
-import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
+import { resumeRun, steerRun, stopRun } from '../floor/control.ts';
+import { STEER_MAX } from '../floor/words.ts';
 import { pickUp } from '../floor/pick-up.ts';
+import { replyRun } from '../floor/reply.ts';
 import { runOnFloor } from '../floor/agents.ts';
 import { reportSpend, SpendSchema, restateSpend, RestateSchema } from '../tracking/spend.ts';
 import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
@@ -119,6 +121,15 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const f = await runOnFloor(ctx, p, id);
     if (!f) throw new HttpError(404, `no agent run ${id}`);
     return c.json(await pickUp(ctx, p, f));
+  });
+  reg.add({ method: 'post', path: '/runs/:run/reply', summary: "Write to an agent that stopped before it finished and asked nothing: its own conversation reopens on its machine, or in Sprout, with the words, and goes on. Only the person it acted for writes to it", tag: 'floor', params: ['run'], body: { text: 'what the agent does next' }, auth: 'user', responses: { '200': '{ said, machine? }' } });
+  app.post('/runs/:run/reply', async (c) => {
+    const p = principal(c);
+    const id = c.req.param('run');
+    const { text } = await body(c, SteerBody);
+    const f = await runOnFloor(ctx, p, id);
+    if (!f) throw new HttpError(404, `no agent run ${id}`);
+    return c.json(await replyRun(ctx, p, f, text));
   });
   reg.add({ method: 'post', path: '/runs/:run/steer', summary: 'Steer a run with a line: a note on the item it works now, which it hears on its next beat', tag: 'floor', params: ['run'], body: { text: 'what the run should know' }, auth: 'user', responses: { '200': '{ status, line, key }' } });
   app.post('/runs/:run/steer', async (c) => c.json(await steerRun(ctx, principal(c), c.req.param('run'), (await body(c, SteerBody)).text)));

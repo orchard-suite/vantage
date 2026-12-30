@@ -717,6 +717,7 @@ features:
     - POST /api/v1/runs/:id/spend/restate
     - POST /api/v1/runs/:id/turn
     - POST /api/v1/runs/:run/pick-up
+    - POST /api/v1/runs/:run/reply
     - POST /api/v1/runs/:run/resume
     - POST /api/v1/runs/:run/steer
     - POST /api/v1/runs/:run/stop

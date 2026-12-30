@@ -20,7 +20,7 @@ import { Icon } from '../kit/icon.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { AgentFace, KeyChip, PersonLine, PageHeader } from '../kit/marks.tsx';
 import { Day, RestartButton } from './floor-day.tsx';
-import { DeskPeek, usePeek } from './desk-peek.tsx';
+import { DeskPeek } from './desk-peek.tsx';
 import type { DayRow } from '../../../hub/src/web/floor-day.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -91,7 +91,6 @@ function Past({ m, onClose, inside }: { readonly m: FloorView; readonly onClose:
   );
 }
 
-/** Builders' Today: the day's runs, each a lane with its acts, over the schedule of what builds next. */
 /** The run a plain click on a run's link opens beside the day; a modifier, or a new tab, goes to its page. */
 function runLink(e: React.MouseEvent): string | undefined {
   if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return undefined;
@@ -129,10 +128,15 @@ function RunActs({ r }: { readonly r: DayRow }) {
   );
 }
 
-export function BuildersToday({ m }: { readonly m: FloorView }) {
+/** An agent's run beside Orchestrate: its question or the box to write to it, its log, and what it changed. */
+export function RunPeek({ href, m, onClose }: { readonly href: string; readonly m: FloorView | undefined; readonly onClose: () => void }) {
+  const row = m ? [...m.day.rows, ...m.day.jobs].find((r) => r.href === href) : undefined;
+  return <DeskPeek href={href} onClose={onClose} label="The agent's work, beside the day" title="The agent's work" open="Full log" acts={row ? <RunActs r={row} /> : null} />;
+}
+
+/** Builders' Today: the day's runs, each a lane with its acts, over the schedule of what builds next. A run's link opens it beside the page. */
+export function BuildersToday({ m, onRun }: { readonly m: FloorView; readonly onRun: (href: string) => void }) {
   const { shell } = useFrame();
-  const [run, setRun] = usePeek(m.pager.day);
-  const row = run ? [...m.day.rows, ...m.day.jobs].find((r) => r.href === run) : undefined;
   const [past, setPast] = useState(false);
   const [home, setHome] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -171,12 +175,11 @@ export function BuildersToday({ m }: { readonly m: FloorView }) {
             const to = runLink(e);
             if (!to) return;
             e.preventDefault();
-            setRun(to);
+            onRun(to);
           }}
         >
           <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
           {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
-          {run ? <DeskPeek href={run} onClose={() => setRun(undefined)} label="The agent's work, beside the day" title="The agent's work" open="Full log" acts={row ? <RunActs r={row} /> : null} /> : null}
         </div>
       )}
     </section>

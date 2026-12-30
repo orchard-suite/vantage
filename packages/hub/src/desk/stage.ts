@@ -241,6 +241,12 @@ export async function questionsOf(ctx: AppContext, who: Principal | { readonly u
   return Promise.all(cards.map(async (questions) => (await questionOf(ctx, who, { ...f, item: { ...f.item, questions } })).card));
 }
 
+/** A question's card with where its answer goes and what the answer starts, as the Inbox and an agent's panel draw it whole. */
+export async function askCardOf(ctx: AppContext, f: Found, key: string, card: QuestionCard): Promise<AskCard> {
+  const outcome = card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
+  return { ...card, id: card.id || null, api: itemApi(key, 'answer'), ...(card.id && !card.start ? { pictures: true as const } : {}), ...(outcome ? { outcome } : {}) };
+}
+
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */
 export interface LastNote {
   readonly text: string;
@@ -322,8 +328,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     // An answer clears the question and moves nothing (VAN-3137); the chat's question card takes it, a choice or words (VAN-3142).
     const q = await questionOf(ctx, p, f);
     const acts: Act[] = f.item.claim ? [{ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} }] : [];
-    const said = q.card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
-    const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(q.card.id && !q.card.start ? { pictures: true as const } : {}), ...(said ? { outcome: said } : {}) };
+    const card = await askCardOf(ctx, f, row.key, q.card);
     return { form: 'question', row, card, by: q.by, at: q.at, item, note: await x.note(f), acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, q.by)) };
   }
   if (row.form === 'proposal') {

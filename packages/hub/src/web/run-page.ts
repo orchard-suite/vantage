@@ -14,6 +14,8 @@ import { tookText } from '../tracking/took.ts';
 import { agentName, money, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { hubNamed } from '../auth/principal.ts';
 import type { PickUp } from '../floor/pick-up.ts';
+import type { Reply } from '../floor/reply.ts';
+import type { AskCard } from '../tracking/questions.ts';
 import type { DeskRun } from '../desk/acts.ts';
 import { stateWord } from './desk-model.ts';
 import { ended, runStand } from '../jobs/run-state.ts';
@@ -40,6 +42,10 @@ export interface RunInput {
   readonly job?: DeskRun;
   /** Whether the reader can send it back to the work it left. */
   readonly pickUp?: PickUp | null;
+  /** The questions it waits on that the reader answers. */
+  readonly asks?: readonly AskCard[];
+  /** Whether the reader can write to it, when it stopped with work in its hands and asked nothing. */
+  readonly reply?: Reply | null;
 }
 
 /** A key as a chip: where it leads and its title on hover, when the reader may open it. */
@@ -69,6 +75,12 @@ export interface RunView {
   readonly firstSteps: string | null;
   /** The run's last steps, when this page stops before them. */
   readonly lastSteps: string | null;
+  /** The run. */
+  readonly run: string;
+  /** The questions it waits on that the reader answers: first on its page, each a card. */
+  readonly asks: readonly AskCard[];
+  /** Its reader writes to it here, or reads why not, when it stopped with work in its hands and asked nothing. */
+  readonly reply: Reply | null;
   /** How it ended, when it let go of work before it finished: first on its page. */
   readonly ended: RunEnded | null;
   /** The hub gathered these calls because they named no session: not one conversation. */
@@ -205,6 +217,9 @@ export function jobOnlyView(j: DeskRun, reader: string): RunView {
     steps: [],
     firstSteps: null,
     lastSteps: null,
+    run: j.run,
+    asks: [],
+    reply: null,
     ended: null,
     loose: false,
     items: [],
@@ -250,6 +265,9 @@ export function runView(v: RunInput): RunView {
     ...(v.more ? { more: v.more } : {}),
     firstSteps: r.first > 1 ? runHref(r.id) : null,
     lastSteps: shownTo < r.total ? `${runHref(r.id)}?steps=last` : null,
+    run: r.id,
+    asks: v.asks ?? [],
+    reply: v.reply ?? null,
     ended: f ? endedOf(f, r, key, v.pickUp ?? null) : null,
     loose,
     items: r.items.map((i) => ({ key: key(i.key), title: i.title, stands: i.tookMs !== null ? `shipped in ${tookText(i.tookMs)}` : `not shipped, ${i.state}`, releases: i.releases })),

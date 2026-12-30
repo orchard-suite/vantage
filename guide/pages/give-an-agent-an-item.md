@@ -71,7 +71,8 @@ The run says how it ended and what is left.
 
 | Why it stopped | What to do |
 |---|---|
-| It has a question | Answer the card in your Inbox. It goes on by itself |
+| It has a question | Answer the card in your Inbox, or press **Answer** on [At work now](view:start-work#agent-waits). It goes on by itself |
+| It stopped and asked nothing | Press **Reply** on [At work now](view:start-work#agent-waits) and say what to do next |
 | Its session closed | Press **Start** on the item. A new builder reads what the last one left |
 | It ran out of money | Raise the limit, or wait. See [Start work](view:start-work#will-not-start) |
 | You stopped it | Press **Start** when you want it to go on |

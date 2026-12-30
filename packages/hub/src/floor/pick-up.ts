@@ -26,20 +26,31 @@ import type { FloorRun } from './read.ts';
 /** Whether the run's person can send it back to work from its page, and why not when they cannot. */
 export type PickUp = { readonly can: true; readonly machine: string; readonly sent: boolean } | { readonly can: false; readonly why: string };
 
-interface SeatRow {
+export interface SeatRow {
   readonly user_id: string | null;
   readonly agent_id: string | null;
   readonly seat: Seat | null;
 }
 
-const seatOf = (db: Db, orgId: string, id: string): Promise<SeatRow | undefined> => maybe<SeatRow>(db, 'select user_id, agent_id, seat from runs where org_id = $1 and id = $2', [orgId, id]);
+export const seatOf = (db: Db, orgId: string, id: string): Promise<SeatRow | undefined> => maybe<SeatRow>(db, 'select user_id, agent_id, seat from runs where org_id = $1 and id = $2', [orgId, id]);
 
-/** Why this run's conversation cannot be resumed, or none when a listener on its machine can resume it. */
-async function unresumable(db: Db, orgId: string, id: string, r: SeatRow): Promise<string | undefined> {
+/** Why no wake reaches this run's conversation, or none when a listener on its machine can resume it. */
+export async function unreachable(db: Db, orgId: string, id: string, r: SeatRow): Promise<string | undefined> {
+  return unseated(id, r) ?? unwakeable(db, orgId, r.user_id!, r.seat ?? undefined);
+}
+
+/** Why there is no conversation to resume, wherever it ran. */
+function unseated(id: string, r: SeatRow): string | undefined {
   if (hubNamed(id)) return 'these calls named no conversation';
   if (!r.user_id || !r.agent_id) return 'no person started it';
-  if (!targetOf(r.seat ?? undefined)) return 'its session left no conversation the hub can reopen';
-  const why = await unwakeable(db, orgId, r.user_id, r.seat ?? undefined);
+  return targetOf(r.seat ?? undefined) ? undefined : 'its session left no conversation the hub can reopen';
+}
+
+/** Why this run's conversation cannot be resumed, in the words its page says it. */
+async function unresumable(db: Db, orgId: string, id: string, r: SeatRow): Promise<string | undefined> {
+  const none = unseated(id, r);
+  if (none) return none;
+  const why = await unwakeable(db, orgId, r.user_id!, r.seat ?? undefined);
   return why ? `${why}, so nothing there can reopen its conversation` : undefined;
 }
 
