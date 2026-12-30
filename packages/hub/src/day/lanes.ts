@@ -35,7 +35,7 @@ export const DAY_LANES: DayLanes = {
   comms: { mail: { in: true, out: true }, chats: { in: true, out: true }, channels: { in: true, out: true }, people: true, outside: true, posts: 'all', focused: false, direct: false },
   calendar: { meetings: true, calls: true, busy: true, free: false, accepted: true, tentative: true, declined: false, crowd: false },
   work: { waiting: true, settled: true, closed: true, approve: true, answer: true, decide: true, do: true, byAgent: true },
-  made: { journal: true, delivery: true, showcase: true },
+  made: { journal: false, delivery: true, showcase: true },
   agents: { pulse: true, runs: 'all' },
   calls: { mine: true, peers: true, queues: true },
 };

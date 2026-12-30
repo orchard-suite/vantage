@@ -24,7 +24,11 @@ const NAME: Readonly<Record<LaneName, string>> = { comms: 'Comms', calendar: 'Ca
 
 /** What a lane shows, in two words. */
 export function laneWord(lanes: DayLanes, lane: LaneName): string {
-  if (lane !== 'comms') return changed(lanes, lane) ? 'Filtered' : 'All';
+  if (lane !== 'comms') {
+    // Every pick shows a kind while it is on, but the crowd pick, which hides one.
+    const hides = Object.entries(lanes[lane]).some(([pick, v]) => (pick === 'crowd' ? v === true : v === false || v === 'needs'));
+    return !hides ? 'All' : changed(lanes, lane) ? 'Filtered' : 'Default';
+  }
   const c = lanes.comms;
   const mail = c.mail.in || c.mail.out;
   const teams = c.chats.in || c.chats.out || c.channels.in || c.channels.out;

@@ -165,6 +165,8 @@ It says which day of the sprint it is, how much is finished, and when the rest w
 
 The Comms row has the most choices. You can hide messages from bots, mail to lists, mail Outlook sorted into **Other**, and posts in channels where nobody named you.
 
+The Made for you row leaves your [journal](view:journal) out until you ask for it. Press its funnel, then **Journal**, to add it.
+
 ## Open the full day
 
 Press **Full day** to see the day on the whole screen, with everything that came in during each meeting. The arrows beside it go to the day before and the day after.
