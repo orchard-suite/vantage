@@ -11,6 +11,7 @@ import { answerQuestion } from '../tracking/questions.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { ANA, BEN, CODER, HELD, hostBench } from './hosted-bench.ts';
 import type { ChatBuilder } from './mark-shape.ts';
+import { hostedRun } from './hosted-run.ts';
 import { raiseOffer, type OfferInput } from './offer.ts';
 import type { OfferFacts, OfferPress } from './offer-shape.ts';
 import { workDoor } from './offer-tools.ts';
@@ -172,6 +173,17 @@ describe('a card that offers work', () => {
     // Its Lineage names the builder, by its item, with its own conversation and how long it worked; nobody else reads it.
     expect(await s.builders()).toMatchObject([{ key: item!.key, title: ASK.title, stand: 'working', chat: run.id, worked: 5 }]);
     expect((await s.h.call(ANA, `${SPROUT_API}/${s.c.id}/builders`)).status).toBe(404);
+    // Stop on the card ends the builder's turn on its host too, so nothing goes on saying it works.
+    const again = (await until(() => s.next(run.id, 'send'), (x) => x.command.turn !== turn)).command.turn!;
+    await s.ok(await s.next(run.id, 'send'));
+    await s.up(ev(3, { kind: 'turn.started', turn: again, message: 'm2', model: 'claude-test' }));
+    await until(async () => (await at()).claim, (x) => !!x);
+    expect((await s.h.call(BEN, `/api/v1/runs/${encodeURIComponent(hostedRun(run.id))}/stop`, 'POST', {})).status).toBe(200);
+    await s.ok(await s.next(run.id, 'interrupt'));
+    await s.up(ev(4, { kind: 'turn.ended', turn: again, outcome: 'stopped', model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 }));
+    await until(() => s.h.events(run.id), (e) => s.h.ended(e).length === 2);
+    for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
+    expect([(await s.builders())[0]!.stand, await s.line()]).toEqual(['waiting', ['waiting']]);
     // Done is said until its person looks, and never on the list of a chat they put away.
     await s.db.query("update item_rows set class = 'done', state_since = now() where id = $1", [item!.id]);
     expect(await s.line()).toEqual(['done']);

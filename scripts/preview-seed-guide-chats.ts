@@ -9,6 +9,7 @@ import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
 import { personPrincipal } from '../packages/hub/src/models/desk.ts';
 import { countGap } from '../packages/hub/src/sprout/gaps.ts';
 import { pressOffer, raiseOffer, type OfferInput } from '../packages/hub/src/sprout/offer.ts';
+import { claimStarted } from '../packages/hub/src/tracking/liveness.ts';
 import { tick } from '../packages/hub/src/tracking/tick.ts';
 import { append, createConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
@@ -173,5 +174,13 @@ async function startedRun(t: TestApp, owner: Owner, chat: string, s: StartedChat
   await ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [run.id]);
   await tick(ctx, p, key, { criterion: 1, check: s.check }, `tick-${key}`);
   await append(ctx.db, run.id, s.run);
-  if (s.ago) await ctx.db.query("update sprout_events set at = now() - make_interval(secs => $2) where conversation_id = $1 and body ->> 'kind' = 'turn.started'", [run.id, s.ago]);
+  if (s.ago === undefined) return;
+  // Its sandbox is up and its turn runs, so the hub takes the item for it, as it does when a turn starts.
+  await ctx.db.query("insert into sprout_hosted (conversation_id, state, session, turn) values ($1, 'open', $2, $3) on conflict (conversation_id) do update set state = 'open', session = excluded.session, turn = excluded.turn", [run.id, `ses_${s.turn}`, s.turn]);
+  await append(ctx.db, run.id, [{ kind: 'opening', on: null }]);
+  await claimStarted(ctx, owner.orgId, `ses_${s.turn}`);
+  // The preview's own host never had this turn, so nothing asks it for one.
+  await ctx.db.query("update sprout_hosted set state = 'closed', session = null, turn = null where conversation_id = $1", [run.id]);
+  await ctx.db.query('delete from sprout_host_commands where conversation_id = $1', [run.id]);
+  await ctx.db.query("update sprout_events set at = now() - make_interval(secs => $2) where conversation_id = $1 and body ->> 'kind' = 'turn.started'", [run.id, s.ago]);
 }

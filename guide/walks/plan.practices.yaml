@@ -22,7 +22,7 @@ practices:
       - {press: 'css .oz-work button:text-is("Add")', say: 'Press Add.'}
   - name: start-an-item
     title: Start an item
-    at: /w/beacon/work/BCN-108
+    at: /w/beacon/work/BCN-52
     done: An agent has it now. A question of its own comes to your Inbox.
     yours: {label: Find one to start, href: '/orchestrate?tab=work'}
     steps:

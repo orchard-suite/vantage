@@ -30,7 +30,7 @@ pictures:
   - {name: work-set, at: '/orchestrate?tab=work', crop: {x: 204, y: 300}, steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}, {press: 'css .wl-tray button:text-is("Set")'}, {press: 'css .wl-pop button:has-text("State")'}]}
   - {name: work-save, at: '/orchestrate?tab=work&query=type%3A%20bug%20state%3A%20open', steps: [{press: 'css main button:has-text("Save this view")'}]}
   # Start work
-  - {name: start-press, at: /w/beacon/work/BCN-108, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
+  - {name: start-press, at: /w/beacon/work/BCN-52, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
   - {name: start-on, at: /w/beacon/work/BCN-9, crop: {x: 12, y: 60, width: 650, height: 560}, steps: [{press: css .nw-menu summary}]}
   - {name: now-page, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 560}}
   - {name: start-epic, at: /w/ember/work/EMB-4, crop: {height: 600}, box: ['css main button:has-text("Start all")'], steps: [{press: 'css main button:has-text("Start") >> nth=0'}]}

@@ -74,7 +74,7 @@ A feature then has its whole story in one place: why it was made, and each chang
 
 The blue button in the box is the next thing to do. It changes as the work goes on. It may say **Start**, or **Open the conversation**, or ask you a question.
 
-While a builder is on the item, no button is blue. Nothing waits for you, so you can move on. Press **Watch it work** if you want to look.
+While an agent is on the item, no button is blue. Nothing waits for you, so you can move on. Press **Watch it work** if you want to look.
 
 ![The box at the top of an item, with its main button marked](pictures/item-act.webp)
 

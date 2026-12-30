@@ -12,32 +12,6 @@ import { liveWorkEntryLabel } from './presentation.ts';
 /** Before its first step. */
 export const READY = 'Getting ready';
 
-const field = (input: unknown, name: string): string | undefined => {
-  const value = typeof input === 'object' && input !== null ? (input as Readonly<Record<string, unknown>>)[name] : undefined;
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-};
-const cap = (s: string): string => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
-/** A file by its own name, with no folder before it. */
-const fileOf = (input: unknown): string => (field(input, 'file_path') ?? field(input, 'notebook_path'))?.split('/').at(-1) ?? 'a file';
-
-/** An agent's own tools, which no hub serves and whose names say little to a person. */
-const OWN: Readonly<Record<string, (input: unknown) => string>> = {
-  Bash: (i) => cap(field(i, 'description') ?? 'running a program'),
-  Read: (i) => `Reading ${fileOf(i)}`,
-  Edit: (i) => `Changing ${fileOf(i)}`,
-  MultiEdit: (i) => `Changing ${fileOf(i)}`,
-  NotebookEdit: (i) => `Changing ${fileOf(i)}`,
-  Write: (i) => `Writing ${fileOf(i)}`,
-  Grep: () => 'Searching the files',
-  Glob: () => 'Looking for files',
-  WebSearch: () => 'Searching the web',
-  WebFetch: () => 'Reading a web page',
-  Task: (i) => cap(field(i, 'description') ?? 'handing out a part'),
-  Agent: (i) => cap(field(i, 'description') ?? 'handing out a part'),
-};
-
-const toolWords = (entry: EntryOf<'tool'>): string => OWN[entry.name]?.(entry.input) ?? liveWorkEntryLabel(workEntryOf(entry, true, true), true);
-
 /** Its step now, in words. */
 export function stepNow(c: Conversation): string {
   const line = deriveThreadNow(c).line;
@@ -49,7 +23,7 @@ export function stepNow(c: Conversation): string {
   if (last?.kind === 'text') return 'Writing';
   if (last?.kind === 'thinking') return 'Thinking';
   const tool = c.entries.findLast((e): e is EntryOf<'tool'> => e.kind === 'tool');
-  return tool ? toolWords(tool) : READY;
+  return tool ? liveWorkEntryLabel(workEntryOf(tool, true, true), true) : READY;
 }
 
 /** The steps it took itself, not those of its helpers, and when it last began or ended one. */

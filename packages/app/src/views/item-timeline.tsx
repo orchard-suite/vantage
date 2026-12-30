@@ -96,8 +96,8 @@ function NoteFix({ api, note }: { readonly api: string; readonly note: { readonl
 /** What a box that writes to a builder says while it is empty. */
 export const TO_BUILDER = 'Tell the builder something';
 
-/** The box that adds a note, for a person who writes the item: on its page, and on its panel in a chat, where it is one line that opens as the person writes to the builder. */
-export function NoteForm({ api, reach, id = 'work-note', toBuilder = false, onDone }: { readonly api: string; readonly reach?: string | undefined; readonly id?: string; readonly toBuilder?: boolean; /** Said once the note landed, where the history does not show it. */ readonly onDone?: () => void }) {
+/** The box that adds a note, for a person who writes the item: on its page, and on its panel in a chat, where it is one line that opens as the person writes, to the builder while one works. */
+export function NoteForm({ api, reach, id = 'work-note', inChat = false, toBuilder = false, onDone }: { readonly api: string; readonly reach?: string | undefined; readonly id?: string; readonly inChat?: boolean; readonly toBuilder?: boolean; /** Said once the note landed, where the history does not show it. */ readonly onDone?: () => void }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -109,11 +109,11 @@ export function NoteForm({ api, reach, id = 'work-note', toBuilder = false, onDo
     });
   };
   return (
-    <form className={toBuilder ? 'work-note item-say one-line' : 'work-note item-say'} onSubmit={submit}>
+    <form className={inChat ? 'work-note item-say one-line' : 'work-note item-say'} onSubmit={submit}>
       <label className="sr-only" htmlFor={id}>
         {toBuilder ? TO_BUILDER : 'Add a note'}
       </label>
-      <textarea className="field" id={id} name="text" rows={toBuilder ? 1 : 2} maxLength={4000} placeholder={toBuilder ? TO_BUILDER : 'Add a note'} required {...(reach ? { 'aria-describedby': `${id}-reach` } : {})} />
+      <textarea className="field" id={id} name="text" rows={inChat ? 1 : 2} maxLength={4000} placeholder={toBuilder ? TO_BUILDER : 'Add a note'} required {...(reach ? { 'aria-describedby': `${id}-reach` } : {})} />
       <button className="btn sm" disabled={w.busy}>
         {toBuilder ? 'Send' : 'Add note'}
       </button>
