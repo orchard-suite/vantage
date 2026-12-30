@@ -6,7 +6,7 @@
  * page, so no task or picture of the guide has a card of news over it,
  * whatever she earns while they are made. Sam and Bob looked some days ago,
  * and what they earned since is new to them. Cy has not looked yet. It also
- * says where each person sits, what to ask them, and what they build in, for
+ * says where each person sits, who they report to, what to ask them, and what they build in, for
  * the People list and their profiles.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -68,8 +68,11 @@ export async function seedBadges(t: TestApp, orgId: string, people: { readonly a
   await noteTold(db, people.ada, new Date());
   await noteLooked(db, people.ada, new Date());
   await writePrefs(db, people.ada, { 'badges.show': 'page' });
-  const place = [[people.ada, 'Head of store software', 'Store systems'], [people.sam, 'Service designer', 'Store systems'], [people.bob, 'Engineer', 'Payments'], [people.cy, 'Store planner', 'Field'], [people.dee, 'Store trainer', 'Field'], [people.eve, 'Finance lead', 'Payments'], [people.fay, 'Data analyst', 'Store systems']] as const;
-  for (const [id, role, team] of place) await db.query('insert into person_roles (org_id, user_id, role, team) values ($1, $2, $3, $4) on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team', [orgId, id, role, team]);
+  const place = [[people.ada, 'Head of store software', 'Store systems', 'North office'], [people.sam, 'Service designer', 'Store systems', 'North office'], [people.bob, 'Engineer', 'Payments', 'North office'], [people.cy, 'Store planner', 'Field', 'East office'], [people.dee, 'Store trainer', 'Field', 'East office'], [people.eve, 'Finance director', 'Payments', 'North office'], [people.fay, 'Data analyst', 'Store systems', 'West office']] as const;
+  for (const [id, role, team, office] of place) await db.query('insert into person_roles (org_id, user_id, role, team, office) values ($1, $2, $3, $4, $5) on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team, office = excluded.office', [orgId, id, role, team, office]);
+  // Eve leads Ada and Dee; Ada leads Sam, Bob, and Fay; Dee leads Cy.
+  const line = [[people.ada, people.eve], [people.dee, people.eve], [people.sam, people.ada], [people.bob, people.ada], [people.fay, people.ada], [people.cy, people.dee]] as const;
+  for (const [id, manager] of line) await db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3) on conflict do nothing', [orgId, id, manager]);
   // Ada's own page still waits for her words: the guide shows her writing them.
   const asks = [[people.sam, ['Refunds', 'Shelf labels']], [people.bob, ['Card readers']], [people.cy, ['Store layouts']], [people.dee, ['Opening a store']], [people.fay, ['Price data']]] as const;
   for (const [id, ask] of asks) await writePrefs(db, id, { 'profile.about': { text: '', ask: [...ask] } });

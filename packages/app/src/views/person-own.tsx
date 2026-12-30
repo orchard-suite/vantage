@@ -93,7 +93,7 @@ export function AboutForm({ about, ask, done }: { readonly about: string; readon
   return (
     <form className="pf-form" onSubmit={(e) => void save(e)}>
       <label htmlFor="pf-about">What you do</label>
-      <textarea id="pf-about" className="field" rows={4} maxLength={ABOUT_MAX} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      <textarea id="pf-about" className="field" rows={3} maxLength={ABOUT_MAX} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       <label htmlFor="pf-ask">Ask me about, with commas between</label>
       <input id="pf-ask" className="field" value={asks} onChange={(e) => setAsks(e.target.value)} />
       <div className="bp-acts">

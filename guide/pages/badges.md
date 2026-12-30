@@ -5,7 +5,15 @@
 
 ![A profile: who the person is, and the badges they show](pictures/badge-profile.webp)
 
-Your profile says who you are, what you look after, what you did lately, and which badges you hold. Everyone in your organization can open it.
+Everyone in your organization can open your profile. It has three parts.
+
+- **The cover** is at the top. It has your face, your job title, your team, your office, and the person you report to. If people report to you, they are there too. If not, you see who else reports to the same person. Press a face to open that profile.
+- **The showcase** is under it. It has up to six badges, large.
+- **Runs** and **Lately** come next: the spaces you run, with what each one works on now, and what you finished, decided, or wrote in the last 90 days.
+
+The rest of your badges are below. The color of the cover comes from the badge that stands first.
+
+Your job title, team, office, and manager come from your organization's catalog. If one is wrong or missing, tell a Platform admin.
 
 ## Find someone else {#find-people}
 
@@ -39,15 +47,26 @@ Your organization's own space lists everyone, by team, with your team first. Any
 
 To make the list shorter, type a name, a role, or a topic in the box at the top. A space with only one person has no **People** line.
 
+## Write to someone {#reach}
+
+1. Open their profile.
+2. Press **Email**. Your mail opens, with their address in it.
+
+If your organization signs in with Microsoft, press **Chat in Teams** to write to them there.
+
+When someone set a time zone of their own, their profile also says what time it is there.
+
 An admin also sees **Manage access** on a profile. It opens that person's page in Admin.
 
 ## Say what you do
 
-1. Under your name, press **Write it**.
+1. Under your name, press **Say what people can ask you**.
 2. Say what you do. Then name the things that people can ask you about.
 3. Press **Save**.
 
    ![The form for what you do and what to ask you about](pictures/badge-about.webp)
+
+To change it later, press **Change this** in the same place.
 
 ## Know what a badge is
 
@@ -162,8 +181,9 @@ To change it, open **Preferences**, then **Notifications**, and go to **New badg
 | What | Who sees it |
 |---|---|
 | Your name, your role, and what you wrote about yourself | Everyone in your organization, on your profile and in the People list |
+| Your office, who you report to, and who reports to you | Everyone in your organization, on your profile |
 | What you work on, and what you did lately | Each person sees only the lines they may open |
-| The badges you hold | Everyone, after you have looked at them once yourself |
+| The badges you hold | Everyone, from the day you earn them, less any you keep to yourself |
 | Your counts, your progress, and your year | Only you. Not your manager, and not an admin |
 
 To check it, press **See it as others do** on your profile.
@@ -215,7 +235,7 @@ A Platform admin does this under **Admin**, **People and agents**, **Badges**.
 |---|---|
 | **Off** | No badges. What everyone did and holds is kept |
 | **Practice** | Nothing. Admins see how many people would hold each badge |
-| **On** | Their own badges, and those of others who have looked at theirs |
+| **On** | Their own badges, and everyone else's, less any that a person keeps to themselves |
 
 The first time it is turned on, Vantage reads everybody's work from the start, so what people did before counts too.
 

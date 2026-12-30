@@ -75,17 +75,17 @@ describe('what only the person\'s own hand does', () => {
 });
 
 describe('what others see', () => {
-  test('a person\'s badges show before they looked, or their page names a thing the reader may not open', async () => {
+  test('a person\'s badges wait for them to look first, show though they hide them, or their page names a thing the reader may not open', async () => {
     const t = await shop();
     const { ada, bob, ids } = t.made;
     const seen = async () => (await pageModel(t, `/people/${ids.ada}`, bob, 'person').catch(async () => pageModel(t, (await t.app.request(`/people/${ids.ada}`, { headers: bob })).headers.get('location')!, bob, 'person'))).view;
-    const before = await seen();
-    expect(before.profile.badges).toMatchObject({ total: 0, badges: [], firsts: [] });
     const card = (id: string, h: Headers, q = '') => send(t, 'GET', `/badges/${id}/card${q}`, h, undefined);
     const hers = `?of=${ids.ada}`;
+    const hide = async (all: boolean): Promise<void> => expect((await send(t, 'PUT', '/me/prefs', ada, { 'badges.hide': { all, ids: [] } })).status).toBe(200);
+    await hide(true);
+    expect((await seen()).profile.badges).toMatchObject({ total: 0, badges: [], firsts: [] });
     expect((await card('first-draft', bob, hers)).status).toBe(404);
-    expect(await held(t, ids.ada)).toContain('first-draft');
-    expect((await send(t, 'POST', '/badges/looked', ada, { upTo: new Date().toISOString() })).status).toBe(200);
+    await hide(false);
     const after = await seen();
     expect(after.profile.badges!.total).toBeGreaterThan(0);
     // Counts and what comes next are the person's own, on the page and on the card over each badge.
@@ -103,6 +103,27 @@ describe('what others see', () => {
     const text = await send(t, 'GET', `/text/read?address=people/${ids.ada}`, bob, undefined);
     expect(JSON.stringify(text.body)).toContain('## Badges');
     expect(JSON.stringify(text.body)).not.toContain('Till codes');
+  });
+
+  test('a profile leaves out who someone reports to or leads, names one who left as a colleague, or gives a time zone nobody set', async () => {
+    const t = await shop();
+    const { ada, bob, ids } = t.made;
+    const db = t.ctx.db;
+    const [cy, dee] = [(await t.bearer('cy')).principal.userId, (await t.bearer('dee')).principal.userId];
+    const org = (await db.query<{ org_id: string }>('select org_id from users where id = $1', [ids.ada]))[0]!.org_id;
+    for (const id of [ids.bob, cy, dee]) await db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [org, id, ids.ada]);
+    await db.query("insert into person_roles (org_id, user_id, role, team, office) values ($1, $2, 'Floor lead', 'Stores', 'North office')", [org, ids.ada]);
+    await db.query('update users set disabled_at = now() where id = $1', [dee]);
+    const of = async (id: string, h: Headers) => (await pageModel(t, (await t.app.request(`/people/${id}`, { headers: h })).headers.get('location') ?? `/people/${id}`, h, 'person')).view.profile;
+    const hers = await of(ids.ada, bob);
+    expect(hers).toMatchObject({ role: 'Floor lead', team: 'Stores', office: 'North office', email: 'ada@example.com', beside: [] });
+    expect([hers.manager, hers.zone, hers.teams, hers.leads.map((x) => x.id).sort()]).toEqual([undefined, undefined, undefined, [ids.bob, cy].sort()]);
+    const his = await of(ids.bob, bob);
+    expect([his.manager?.id, his.manager?.role, his.email, his.leads, his.beside.map((x) => x.id)]).toEqual([ids.ada, 'Floor lead', undefined, [], [cy]]);
+    await send(t, 'PUT', '/me/prefs', bob, { 'time.zone': 'Europe/Berlin' });
+    expect((await of(ids.bob, ada)).zone).toBe('Europe/Berlin');
+    const text = JSON.stringify((await send(t, 'GET', `/text/read?address=people/${ids.bob}`, ada, undefined)).body);
+    expect(text).toContain('Reports to [');
   });
 
   test('a space\'s People page lists someone only let in, names a space the reader may not open, or holds another count than the panel', async () => {

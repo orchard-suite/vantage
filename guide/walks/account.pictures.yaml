@@ -13,12 +13,12 @@ pictures:
   - {name: prefs-away, at: /settings/preferences, size: {width: 1100, height: 2400}, of: 'css #away', pad: 8}
   - {name: token-make, at: /settings/tokens, size: {width: 1100, height: 2400}, of: 'css #tokens', pad: 8, box: ['button "Make the token"']}
   - {name: token-acts, at: /settings/tokens, size: {width: 1100, height: 2400}, of: 'css #grants', pad: 8}
-  - {name: badge-profile, at: /w/ada, size: {width: 1100, height: 1000}, of: css .pf-top, pad: 16}
+  - {name: badge-profile, at: /w/ada, size: {width: 1300, height: 1000}, crop: {height: 860}}
   - {name: badge-face, at: /w/beacon/work/BCN-14, size: {width: 1100, height: 900}, of: css .fc, pad: 60, steps: [{show: 'css main .who-line[data-who="sam@example.com"]'}, {see: css .fc}]}
   - {name: badge-people, at: /w/acme/people, size: {width: 1100, height: 700}, crop: {height: 640}}
   - {name: badge-space, at: /w/beacon/people, size: {width: 1100, height: 700}, of: css .ppl, pad: 16}
   - {name: badge-search, at: /w/beacon, size: {width: 1100, height: 760}, of: css dialog, steps: [{key: /}, {type: sam, into: 'css dialog input'}, {see: 'css dialog .it.on .avatar'}]}
-  - {name: badge-about, at: /w/ada, size: {width: 1100, height: 1000}, of: css .pf-top, pad: 16, box: ['button "Save"'], steps: [{press: 'button "Write it"'}]}
+  - {name: badge-about, at: /w/ada, size: {width: 1100, height: 1000}, of: css .pf-form, pad: 16, box: ['button "Save"'], steps: [{press: 'button "Say what people can ask you"'}]}
   - {name: badge-all, at: '/w/ada?tab=badges', crop: {height: 760}}
   - {name: badge-part, at: '/w/ada?tab=badges', size: {width: 1100, height: 2000}, of: 'css .ab-part:has-text("Your day")', pad: 8, steps: [{press: 'css .ab-part:has-text("Your day") > button'}]}
   - {name: badge-firsts, at: '/w/ada?tab=badges', size: {width: 1100, height: 2400}, of: 'css .ab-set >> nth=1', pad: 8}

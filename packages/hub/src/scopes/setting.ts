@@ -31,6 +31,7 @@ export const CatalogSettingSchema = z
         timeId: z.string().min(1).optional().describe("The field that holds a person's id in the time system, such as payroll_id (VAN-3097)"),
         role: z.string().min(1).optional().describe("The field that says what a person does, such as title, which their profile shows"),
         team: z.string().min(1).optional().describe("The field, or the relation, that names a person's team, which their profile shows; a relation to a scope also says whose AI spend theirs is"),
+        office: z.string().min(1).optional().describe("The field that says where a person works, such as office, which their profile shows"),
       })
       .strict()
       .optional()

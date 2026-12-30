@@ -29,7 +29,7 @@ export const PHOTO_MAX_BYTES = 1_000_000;
 const PHOTO_WAIT_MS = 4_000;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me';
 /** The size Graph keeps that fills the largest face at twice its pixels, then the photo as it was given. */
-const SIZES = ['/photos/120x120/$value', '/photo/$value'] as const;
+const SIZES = ['/photos/240x240/$value', '/photo/$value'] as const;
 
 /** Whether an issuer is Entra's, whose sign-in can read the person's photo on Graph. */
 export const isEntra = (issuer: string): boolean => new URL(issuer).host === 'login.microsoftonline.com';

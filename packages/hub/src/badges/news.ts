@@ -178,7 +178,7 @@ export async function noteTold(db: Db, userId: string, upTo: Date): Promise<void
   await db.query('update badge_people set list_told_at = $2 where user_id = $1', [userId, upTo]);
 }
 
-/** Notes that a person looked at their own badges: what is new to them starts again here, and from their first look others see them too. */
+/** Notes that a person looked at their own badges: what is new to them starts again here. */
 export async function noteLooked(db: Db, userId: string, upTo: Date): Promise<void> {
   await db.query("update badge_people set looked_at = coalesce(looked_at, now()), seen_at = $2 where user_id = $1", [userId, upTo]);
   await noteTold(db, userId, upTo);

@@ -25,7 +25,7 @@ const SAYS: Readonly<Record<State, string>> = {
   off: 'Off. Nobody sees a badge. What people did and hold is kept.',
   practice: 'Practice. Badges are worked out, and only this page shows how many people would hold each.',
   opening: 'Opening. Each person is being read from the start. Badges show once everyone is in.',
-  on: 'On. Each person sees their own, and others see them once that person has looked.',
+  on: 'On. Everyone sees the badges each person holds, less any that person hides.',
 };
 
 /** One founding member's line: who, what they did, and what it waits for. */

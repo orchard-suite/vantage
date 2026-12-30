@@ -1,7 +1,6 @@
 /**
- * A person's badges, for whoever looks (VAN-5102). Others see them only
- * once badges are on for the hub, and only after the person has seen them
- * first and kept back what they want to keep. Counts and progress are never
+ * A person's badges, for whoever looks (VAN-5102). Others see them once
+ * badges are on for the hub, less any the person keeps to themselves. Counts and progress are never
  * here: those are the person's alone (progress.ts, VAN-3094).
  */
 import type { Db } from '../db/db.ts';
@@ -89,7 +88,7 @@ const founding = (g: { readonly words: string; readonly given_at: Date }): Shown
 export async function badgesOfAll(db: Db, orgId: string, ids: readonly string[], o: { readonly mine?: string | undefined; readonly opens: ReadonlySet<string> }): Promise<Map<string, PersonBadges> | undefined> {
   const [hub, rows, prefs, tops, founders] = await Promise.all([
     badgeHub(db, orgId),
-    db.query<{ id: string; looked: boolean; picks: string[] }>('select user_id as id, looked_at is not null as looked, picks from badge_people where user_id = any($1::text[])', [[...ids]]),
+    db.query<{ id: string; picks: string[] }>('select user_id as id, picks from badge_people where user_id = any($1::text[])', [[...ids]]),
     personalPrefs(db, ids, 'badges.hide'),
     topsOfAll(db, orgId, ids),
     db.query<{ id: string; words: string; given_at: Date }>('select user_id as id, words, given_at from badge_founders where org_id = $1 and user_id = any($2::text[]) and given_at is not null', [orgId, [...ids]]),
@@ -103,7 +102,7 @@ export async function badgesOfAll(db: Db, orgId: string, ids: readonly string[],
       const mine = id === o.mine;
       const row = rowOf.get(id);
       const hide = prefs(id);
-      return [id, !mine && (!row?.looked || hide.all) ? NOTHING : held({ people: hub.people, tops: tops.get(id) ?? [], founder: founder.get(id), picks: row?.picks ?? [], kept: new Set(mine ? [] : hide.ids), mine, guides, opens: o.opens })];
+      return [id, !mine && hide.all ? NOTHING : held({ people: hub.people, tops: tops.get(id) ?? [], founder: founder.get(id), picks: row?.picks ?? [], kept: new Set(mine ? [] : hide.ids), mine, guides, opens: o.opens })];
     }),
   );
 }

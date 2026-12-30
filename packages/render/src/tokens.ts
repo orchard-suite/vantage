@@ -277,7 +277,7 @@ const STATIC = [
   '--fs-xs:11px', '--fs-s:12px', '--fs-m:13px', '--fs-l:14px', '--fs-xl:16px', '--fs-2xl:22px', '--fs-3xl:28px',
   '--caps:500 11px/1.2 var(--font)', '--caps-track:.01em',
   '--tight:-.022em', '--w-medium:510', '--w-strong:590',
-  '--r-2xs:2px', '--r-xs:4px', '--r-s:6px', '--r-m:8px', '--r-node:10px', '--r-ml:10px', '--r-l:12px', '--r-card:14px', '--r-xl:16px', '--r-2xl:24px', '--r-pill:999px',
+  '--r-2xs:2px', '--r-xs:4px', '--r-s:6px', '--r-m:8px', '--r-node:10px', '--r-ml:10px', '--r-l:12px', '--r-card:14px', '--r-xl:16px', '--r-cover:20px', '--r-2xl:24px', '--r-pill:999px',
   '--control-h:32px', '--grid-pitch:48px',
   `--logo-coral:${BRAND.coral}`, `--logo-amber:${BRAND.amber}`, `--logo-blue:${BRAND.blue}`,
   // The mark's three shapes drawn large: the sign-in art and the empty states.
@@ -299,7 +299,7 @@ const STATIC = [
   '--bd-plan:#7f60d8', '--bd-plan-2:#47309a', '--bd-decide:#c94d4d', '--bd-decide-2:#7f1f26', '--bd-agents:#cf4f8f', '--bd-agents-2:#84215a', '--bd-account:#7f8a9b', '--bd-account-2:#454f60',
   '--bd-admin:#5f8d29', '--bd-admin-2:#35560f', '--bd-across:#4a5f8c', '--bd-across-2:#17223a',
   '--bd-m1:#f3cda6', '--bd-m1-2:#b8743c', '--bd-m1-3:#75401b', '--bd-m1-4:#4a2509', '--bd-m2:#ffffff', '--bd-m2-2:#b9bec4', '--bd-m2-3:#747b84', '--bd-m2-4:#3a4048', '--bd-m3:#fff3c4', '--bd-m3-2:#dfae35', '--bd-m3-3:#96690f', '--bd-m3-4:#553905',
-  '--bd-glyph:#fffaf0', '--bd-cut:#1a0f05', '--bd-shine:#ffffff', '--bd-ivory:#fffdf8', '--bd-navy:#1f2c44', '--bd-field:#1b2a49', '--bd-star:#ffe9a6',
+  '--bd-glyph:#fffaf0', '--bd-cut:#1a0f05', '--bd-shine:#ffffff', '--bd-ivory:#fffdf8', '--bd-navy:#1f2c44', '--bd-field:#1b2a49', '--bd-deep:#121c32', '--bd-star:#ffe9a6',
   `--ease:${EASE}`, '--ease-in:cubic-bezier(.4,0,.6,1)',
   '--d-1:120ms', '--d-2:180ms', '--d-3:260ms', `--d-glide:${GLIDE_MS}ms`, '--d-flash:1.6s',
   // A block that arrives in a streaming answer fades in once.

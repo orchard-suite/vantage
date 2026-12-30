@@ -60,9 +60,9 @@ export function badgeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ ok: true });
   });
 
-  reg.add({ method: 'post', path: '/badges/looked', summary: 'Note that the person looked at their own badges. From their first look, others see them too', tag, auth: 'user', body: { upTo: 'when the page they looked at was read' }, responses: { '200': '{ ok }', ...HAND } });
+  reg.add({ method: 'post', path: '/badges/looked', summary: 'Note that the person looked at their own badges, so what is new to them starts again', tag, auth: 'user', body: { upTo: 'when the page they looked at was read' }, responses: { '200': '{ ok }', ...HAND } });
   app.post('/badges/looked', async (c) => {
-    const p = byHand(principal(c), 'only the person looks at their badges first');
+    const p = byHand(principal(c), 'only the person looks at their own badges');
     await noteLooked(ctx.db, p.userId, new Date((await body(c, When)).upTo));
     return c.json({ ok: true });
   });

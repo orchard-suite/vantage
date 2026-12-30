@@ -27,13 +27,13 @@ const picture = (body: Uint8Array<ArrayBuffer>, type = 'image/jpeg'): Response =
 
 describe('reading a photo on Graph', () => {
   test('a person with no photo reads as none, which clears a kept one; a refusal or a strange answer reads as unknown, which keeps it', async () => {
-    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/120x120/$value': picture(new Uint8Array([1, 2, 3])) }).fetcher)).toEqual({ type: 'image/jpeg', bytes: new Uint8Array([1, 2, 3]) });
+    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/240x240/$value': picture(new Uint8Array([1, 2, 3])) }).fetcher)).toEqual({ type: 'image/jpeg', bytes: new Uint8Array([1, 2, 3]) });
     // A photo kept smaller than 120 pixels is read as it was given.
     expect(await readGraphPhoto('tok', silentLogger, graph({ '/photo/$value': picture(new Uint8Array([9]), 'image/png') }).fetcher)).toEqual({ type: 'image/png', bytes: new Uint8Array([9]) });
     expect(await readGraphPhoto('tok', silentLogger, graph({}).fetcher)).toBeNull();
-    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/120x120/$value': new Response('', { status: 401 }) }).fetcher)).toBeUndefined();
-    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/120x120/$value': picture(new Uint8Array([1]), 'text/html') }).fetcher)).toBeUndefined();
-    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/120x120/$value': () => { throw new Error('down'); } }).fetcher)).toBeUndefined();
+    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/240x240/$value': new Response('', { status: 401 }) }).fetcher)).toBeUndefined();
+    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/240x240/$value': picture(new Uint8Array([1]), 'text/html') }).fetcher)).toBeUndefined();
+    expect(await readGraphPhoto('tok', silentLogger, graph({ '/photos/240x240/$value': () => { throw new Error('down'); } }).fetcher)).toBeUndefined();
   });
 });
 

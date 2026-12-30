@@ -1,8 +1,8 @@
 /**
  * Each person's manager, as the catalog relates them (VAN-3088, VAN-3094),
  * and each person's id in the time system, as the catalog carries it
- * (VAN-3097), and what they do and the team they do it in, for their
- * profile (VAN-5102).
+ * (VAN-3097), and what they do, the team they do it in, and where they
+ * work, for their profile (VAN-5102).
  * The scope setting's `people` names the catalog's kind for people and the
  * relation from a person to their manager; each catalog fill reads every
  * present person of that kind, matches both ends to people in the hub by
@@ -21,6 +21,14 @@ export interface PeopleSetting {
   readonly timeId?: string | undefined;
   readonly role?: string | undefined;
   readonly team?: string | undefined;
+  readonly office?: string | undefined;
+}
+
+/** What the catalog says of a person's work: what they do, the team they do it in, and where. */
+interface Work {
+  readonly role?: string;
+  readonly team?: string;
+  readonly office?: string;
 }
 
 /** The addresses an entity's fields list, by the fields the setting names. */
@@ -56,9 +64,9 @@ export function timeIdsInModel(model: ObservedModel, people: PeopleSetting, fiel
   });
 }
 
-/** Each present person of the kind with a role or a team, as the catalog writes them: what their profile says under their name. */
-export function rolesInModel(model: ObservedModel, people: PeopleSetting, fields: readonly string[]): { person: string[]; role?: string; team?: string }[] {
-  if (!people.role && !people.team) return [];
+/** Each present person of the kind with a role, a team, or an office, as the catalog writes them: what their profile says under their name. */
+export function rolesInModel(model: ObservedModel, people: PeopleSetting, fields: readonly string[]): ({ person: string[] } & Work)[] {
+  if (!people.role && !people.team && !people.office) return [];
   const byId = new Map(Object.values(model.entities).map((e) => [e.id, e]));
   // A team may be a field of theirs, or a thing of the catalog they are related to.
   const teams = new Map(Object.values(model.relations).flatMap((r) => (r.missingSince === undefined && r.label === people.team && byId.has(r.to) ? [[r.from, byId.get(r.to)!.name] as const] : [])));
@@ -70,7 +78,8 @@ export function rolesInModel(model: ObservedModel, people: PeopleSetting, fields
     };
     const role = said(people.role);
     const team = said(people.team) ?? teams.get(e.id);
-    return role || team ? [{ person: addressesOf(e.facts, fields), ...(role ? { role } : {}), ...(team ? { team } : {}) }] : [];
+    const office = said(people.office);
+    return role || team || office ? [{ person: addressesOf(e.facts, fields), ...(role ? { role } : {}), ...(team ? { team } : {}), ...(office ? { office } : {}) }] : [];
   });
 }
 
@@ -102,10 +111,10 @@ export async function replacePlaces(db: Db, orgId: string, found: readonly { per
   return found.length;
 }
 
-/** Replaces what the organization's people do, and their teams, with the ones whose person the hub knows; answers how many it kept. */
-export async function replaceRoles(db: Db, orgId: string, found: readonly { person: readonly string[]; role?: string; team?: string }[]): Promise<number> {
+/** Replaces what the organization's people do, their teams, and their offices, with the ones whose person the hub knows; answers how many it kept. */
+export async function replaceRoles(db: Db, orgId: string, found: readonly ({ person: readonly string[] } & Work)[]): Promise<number> {
   const known = await peopleByAddress(db, orgId, found.flatMap((x) => x.person));
-  const rows = new Map<string, { role?: string; team?: string }>();
+  const rows = new Map<string, Work>();
   for (const x of found) {
     const user = x.person.map((a) => known.get(a)).find((id) => id !== undefined);
     if (user) rows.set(user, x);
@@ -115,9 +124,9 @@ export async function replaceRoles(db: Db, orgId: string, found: readonly { pers
   await db.transaction(async (tx) => {
     await tx.query('delete from person_roles where org_id = $1 and user_id <> all($2::text[])', [orgId, ids]);
     await tx.query(
-      `insert into person_roles as r (org_id, user_id, role, team) select $1, * from unnest($2::text[], $3::text[], $4::text[])
-         on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team where (r.role, r.team) is distinct from (excluded.role, excluded.team)`,
-      [orgId, ids, [...rows.values()].map((r) => r.role ?? null), [...rows.values()].map((r) => r.team ?? null)],
+      `insert into person_roles as r (org_id, user_id, role, team, office) select $1, * from unnest($2::text[], $3::text[], $4::text[], $5::text[])
+         on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team, office = excluded.office where (r.role, r.team, r.office) is distinct from (excluded.role, excluded.team, excluded.office)`,
+      [orgId, ids, [...rows.values()].map((r) => r.role ?? null), [...rows.values()].map((r) => r.team ?? null), [...rows.values()].map((r) => r.office ?? null)],
     );
   });
   return rows.size;
