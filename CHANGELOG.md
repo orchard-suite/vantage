@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.92.0](https://github.com/orchard-suite/vantage/compare/v11.91.0...v11.92.0) (2026-12-30)
+
+### Features
+
+* **vantage:** draw graft's agents by its logo ([f22d739](https://github.com/orchard-suite/vantage/commit/f22d7392c0189232f4dfd14d98588e95052cc9b7))
+
 ## [11.91.0](https://github.com/orchard-suite/vantage/compare/v11.90.0...v11.91.0) (2026-12-30)
 
 ### Features
