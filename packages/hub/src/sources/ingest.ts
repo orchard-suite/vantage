@@ -27,7 +27,8 @@ import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
 import { keepMirror, mirrorTickets, settleStandard } from './mirror.ts';
 import { fillMirror } from './mirror-fill.ts';
-import { applyTrackerSetup } from './mirror-setup.ts';
+import { applyTrackerSetup, type SetupResult } from './mirror-setup.ts';
+import { keepMoveReport } from './move-report.ts';
 import { mirrorWiki } from './wiki-mirror.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { keepTime } from '../time/system.ts';
@@ -63,9 +64,10 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     // A Jira mirror's mapping is brought up to the standard labels before anything reads it: a ~ written before it knew of one goes.
     await settleStandard(ctx, source).catch((err: unknown) => warnings.push(`the mapping was not brought up to the standard labels: ${(err as Error).message}`));
   }
+  let kept: SetupResult | undefined;
   if (input.batch.setup) {
     // A mirror's tracker setup comes first (VAN-3052): its workflow and boards, and the mapping its tickets are written by.
-    const kept = await applyTrackerSetup(ctx, source, input.batch.setup).catch((err: unknown) => (warnings.push(`the tracker's setup was not kept: ${(err as Error).message}`), undefined));
+    kept = await applyTrackerSetup(ctx, source, input.batch.setup).catch((err: unknown) => (warnings.push(`the tracker's setup was not kept: ${(err as Error).message}`), undefined));
     if (kept) log.info('ingest.setup', { drawn: kept.drawn, remapped: kept.remapped, views: kept.views, lines: kept.lines.length });
   }
   if (input.batch.tickets?.length) {
@@ -83,6 +85,10 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     const filled = await fillMirror(ctx, source, input.batch.filled);
     warnings.push(...filled.warnings);
     log.info('ingest.filled', { fields: input.batch.filled.fields, filled: filled.filled, unchanged: filled.unchanged, unheld: filled.unheld, done: filled.done.length > 0 });
+  }
+  if (input.batch.setup && kept) {
+    // The move report counts the items, so it comes after the run's tickets are written.
+    await keepMoveReport(ctx, source, input.batch.setup, kept.outcome).catch((err: unknown) => warnings.push(`the move report was not kept: ${(err as Error).message}`));
   }
   let wrote: Pick<RunCounts, 'pagesWritten' | 'pagesAsItems'> = {};
   if (input.batch.wiki) {
