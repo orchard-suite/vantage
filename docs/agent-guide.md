@@ -6506,7 +6506,8 @@ leaves `#notes`, the item page, and every count; its history line stays.
 A note a move carried is retracted the same way, and the move stays. Over
 HTTP: `PATCH /items/SW-12/notes/4821` with `{"text"}`, and `POST
 /items/SW-12/notes/4821/retract` with `{"reason"}`. On the item's page, a
-note you may change has Edit or retract under it.
+note you may change has Edit or retract under it. On a request each note
+also says who reads it (guide#who-reads-a-request).
 
 ### Agents on items
 
@@ -6590,7 +6591,8 @@ note you may change has Edit or retract under it.
   none of). The check that carries started work reads the mover of each item a
   write touched and mends a fault in the same pass. An unowned item takes
   the owner a rule names: its scope's steward, then the person who asked
-  for it, then its space's owner, then the one person its space has.
+  for it (never for a request from outside its space, whose owner would
+  read it whole), then its space's owner, then the one person its space has.
   When no rule picks one, the hub picks one of the space's people itself,
   the last to change the item first, and asks nobody: whoever it picked
   gives the item to its real owner if it is not theirs (VAN-3186). Shipped work whose
@@ -9411,15 +9413,15 @@ kind: { name: Payments risks, base: risk }
   `vantage_workspaces {"action": "members", "slug": "shop", "members":
   [{"who": "lead@example.com", "role": "filer"}]}`: a person, a
   `team:<slug>`, or a `group:<name>`. A filer files requests into the
-  space and opens nothing else in it: they see only the requests they
-  asked. A subject holds one role, so naming a member a filer takes
+  space and opens nothing else in it: they read the public view of the
+  requests they asked and of the open ones (guide#who-reads-a-request). A subject holds one role, so naming a member a filer takes
   their grant away. A space gets the organization as a filer with its
   first request type; that row is the open door, and removing it on the
   Members page closes the door to everyone who is not a member or a
   named filer. A refusal names whom to ask.
-- An asker adds a note, and attaches a file, to their own request, even
-  when they cannot write its space (VAN-3155 point 12). Nothing else on
-  it is theirs to change but the moves its lifecycle gives them.
+- A request filed from outside its space is never owned by its asker by
+  default, since an owner reads the whole of it: with no owner named by
+  its type, the scope's steward or the space's owner takes it.
 - A request, and any item someone other than the reader filed, names who
   asked before its owner (VAN-5039): on its page their name, their face,
   how they stand in the space, when they filed it, and how it came in.
@@ -9501,6 +9503,63 @@ kind: { name: Payments risks, base: risk }
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
 
+### Who reads a request
+
+A request is read whole, in public, or not at all (VAN-3155 points 10 to
+12), the same on the page, in the text, over the API, in a list, in a
+search, in a notice, and through Sprout.
+
+- **Whole:** the people who open its space, its owner, and its holders.
+  Each note is marked `public` or `team`.
+- **In public:** its asker, a person a question on it was put to, a
+  watcher, and, while the request is open, everyone who may file in its
+  space.
+- **Not at all:** everyone else. No list or search holds it, and its key
+  answers as one that does not exist.
+
+The public view is its title, its body, the plain state, the type and
+the labels that type asks, its owner, who works it, the public notes and
+their files, what was asked of its asker, the line it was declined
+against, and the work it became. Work in a restricted space, or in a
+person's own, shows its state alone. Its text says `view: public`, and
+the parts it has are `#notes`, `#history`, `#links`, `#files`, and
+`#stage`. The alignment, the runs, the triage agent's analysis, the
+suggestion, and the body from `## For the agent` on are always the
+team's. Whatever an item gains later is hidden until it is listed.
+
+**Every note on a request says who it is for.** Send `audience` with a
+note, or with a move that carries one:
+
+```json
+{"item": "REQ-4", "note": "It ships with the next price update.", "audience": "public"}
+{"item": "REQ-4", "note": "The export job times out past 10,000 rows."}
+{"item": "REQ-4", "note": "The page it will look like.", "audience": "public", "files": ["<file id>"]}
+{"item": "REQ-4", "note_edit": {"id": 4821, "audience": "team"}}
+```
+
+- Left out, a note is the team's. `public` is a reply the asker is told
+  of: write it to them, and never put a team fact in it.
+- Always public, whatever is sent: the asker's own words, the note on a
+  resolve or a decline, and a question put to the asker. Write those for
+  the asker to read.
+- A file follows its note: name its id in the note's `files`. A file no
+  public note names is the team's.
+- `note_edit` with `audience` changes who reads a note, as an event the
+  history keeps. The asker's words and the answer they were given stay
+  public. Notes from before audiences are the team's.
+
+**Open or private.** The type says which (`open: true`,
+guide#types-of-request). The asker of a type that is open files with
+`"private": true`, or sends it later; only they send `"private": false`
+again, never the team.
+
+**What an asker does on their own request**, though they write nothing
+else in its space: add a note with files (its owner and holders are
+told), change its title and words (the history keeps both; the part for
+the agent stays as it was), make it private or open, withdraw it, answer
+back, and close it as a repeat of another request they can read: link
+`duplicates` to it, then move to `duplicate`.
+
 ### Types of request
 
 A space keeps one request list, and its kind block says which types of
@@ -9541,9 +9600,10 @@ views: []
   `team:<slug>`. An owner named in the write wins. With neither, the
   scope's steward owns it, as any item. A name nobody here has is
   refused as the file is saved.
-- `open: true` marks its requests as open for others to see. A type that
-  does not say is private. Nothing shows a request to more people yet:
-  the kind only keeps the answer.
+- `open: true` lets everyone who may file in the space read its
+  requests' public view (guide#who-reads-a-request). A type that does not
+  say is private. The shipped `change` is open; `question` and `problem`
+  are private.
 - The list takes the place of the base's whole list, so name each type
   the space takes. Leave the `type` label out: its values are the types'
   names. A type taken away while requests hold it needs its requests
