@@ -164,7 +164,7 @@ export type EventBody =
    */
   | { readonly kind: 'tool.progress'; readonly call: string; readonly card?: ToolCard; readonly step?: ToolStep; readonly result?: ToolResult }
   /** A tool's end; `images` names the pictures it returned, kept as files of the conversation, and `made` what the hub noted it wrote for the conversation while it ran (made.ts). */
-  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[]; readonly made?: readonly MadeThing[] }
+  | { readonly kind: 'tool.ended'; readonly call: string; /** The whole input, where its start had less. */ readonly input?: unknown; readonly output: string; readonly error: boolean; readonly images?: readonly string[]; readonly made?: readonly MadeThing[] }
   | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
   | { readonly kind: 'ask.answered'; readonly ask: string; readonly answer: Answer }
   /** An act that reaches other people, held for the person's Send; `tool` is the tool that makes it. */

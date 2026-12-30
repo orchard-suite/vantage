@@ -167,6 +167,19 @@ export const ASK_IN_WORDS = '[Your person reads this conversation in Vantage, wh
 /** The same, told to an item's builder: a question kept on its item leads its person to it, and one asked only in the chat is no question the hub can see. */
 export const ASK_ON_ITEM = '[Your person reads the item, not this conversation, and your question tool never reaches them: ask on the item (vantage_item with ask), then end your turn]';
 
+const HEARD = 'how-the-chat-shows-your-words';
+/**
+ * The chat's facts for an agent on its person's own machine, which has no
+ * kernel of Sprout's to hear them from: once, with the first words of its
+ * session (ORC-0080 point 1).
+ */
+export const CHAT_HEARD = `<${HEARD}>\n${CHAT_FACTS}\n</${HEARD}>`;
+/** Words without the chat's facts before them, as this hub or an older one wrote them. */
+export const unheard = (words: string): string => {
+  const end = `</${HEARD}>`;
+  return words.startsWith(`<${HEARD}>`) && words.includes(end) ? words.slice(words.indexOf(end) + end.length).trim() : words;
+};
+
 /** Where the person is as a message reaches its agent: the day where they are, the page they are on, and whether they can answer its question tool. */
 export interface Place {
   /** On the shared host; a person's own machine tells its agent the time itself. */
@@ -176,13 +189,15 @@ export interface Place {
   readonly acts?: boolean;
   /** The host cannot relay a question (it named `cannot: answer`). */
   readonly inWords?: boolean;
+  /** The session is new, on a machine where nothing told it how the chat shows its words. */
+  readonly unheard?: boolean;
   /** The conversation builds an item: its questions go on the item. */
   readonly onItem?: boolean;
 }
 
 /** The person's words as their agent reads them: where they are, then what they wrote. */
 export function withPlace(text: string, place: Place): string {
-  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts ?? true) : '', place.inWords ? (place.onItem ? ASK_ON_ITEM : ASK_IN_WORDS) : ''].filter((x) => x);
+  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts ?? true) : '', place.inWords ? (place.onItem ? ASK_ON_ITEM : ASK_IN_WORDS) : '', place.unheard ? CHAT_HEARD : ''].filter((x) => x);
   return head.length ? `${head.join('\n')}\n\n${text}` : text;
 }
 

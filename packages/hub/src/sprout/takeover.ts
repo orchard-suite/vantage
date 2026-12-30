@@ -42,7 +42,10 @@ export async function turnSoFar(db: Db, conversationId: string, turns: readonly 
     if (r.kind === 'tool.started' && r.call) calls.set(r.call, { call: r.call, name: r.name ?? '', input: r.input, ended: false });
     if (r.kind === 'turn.ended') limit = r.limit;
     const open = r.kind === 'tool.ended' && r.call ? calls.get(r.call) : undefined;
-    if (open) open.ended = true;
+    if (open) {
+      open.ended = true;
+      open.input = r.input ?? open.input;
+    }
   }
   return { blocks, calls: [...calls.values()], ...(limit ? { limit } : {}) };
 }

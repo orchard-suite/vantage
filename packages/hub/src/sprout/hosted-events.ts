@@ -41,7 +41,7 @@ export function bodyOf(conversationId: string, e: Shows, made: readonly MadeThin
       return { kind: 'tool.started', turn: e.turn, call: e.call, name: e.name, input: e.input, ...(e.parent !== undefined ? { parent: e.parent } : {}) };
     case 'tool.ended': {
       const images = picturesOf(conversationId, e.pictures);
-      return { kind: 'tool.ended', call: e.call, output: e.output, error: e.error, ...(images.length ? { images } : {}), ...(made.length ? { made } : {}) };
+      return { kind: 'tool.ended', call: e.call, ...(e.input !== undefined ? { input: e.input } : {}), output: e.output, error: e.error, ...(images.length ? { images } : {}), ...(made.length ? { made } : {}) };
     }
     case 'todos':
       return { kind: 'todos', turn: e.turn, todos: e.todos };

@@ -192,7 +192,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `text` | `turn`, `block`, `delta` | More of the answer's text. `block` counts the answer's parts from 0. |
 | `thinking` | `turn`, `block`, `delta` | More of the answer's thinking. |
 | `tool.started` | `turn`, `call`, `name`, `input`, `parent` | A tool call. `parent`, when present, is the call of the subagent it runs under. |
-| `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub (see No bytes on the line). |
+| `tool.ended` | `call`, `input`, `output`, `error`, `pictures` | The call ended. `input`, when present, is the call's whole input, from a host that told its start before the agent had written all of it. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub (see No bytes on the line). |
 | `pushed` | `repository`, `branch`, `commits` | The agent's shell pushed commits to a forge. `repository` is `host/owner/name`, and `commits` are those new there, oldest first, at most 20, each with its whole `sha`, its `message`, and its `files` (see A push from a sandbox). |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
 | `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`; or, from a host that named `secrets`, `{"kind": "secret", "name": "...", "label": "...", "reason": "..."}` (see A secret for the agent). |

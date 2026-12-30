@@ -87,6 +87,6 @@ export function whatOf(app: string, act: string, link: string | undefined): stri
   if (app === 'outlook') return /event|calendar/i.test(act) ? 'Meeting' : 'Email';
   if (app === 'teams') return /channel/i.test(act) ? 'Channel post' : 'Chat';
   const noun = act.replace(/^GET /, '').split('/').filter((x) => x && x !== '{}' && !/^v\d/.test(x)).at(-1) ?? '';
-  const said = noun.replace(/^(get|read|open|fetch|list|show|download|view|search|find)_?/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase().replace(/([^s])s$/, '$1').trim();
+  const said = noun.replace(/^(get|read|open|fetch|list|show|download|view|search|find)_?/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase().replace(/ies$/, 'y').replace(/([^s])s$/, '$1').trim();
   return said ? said.charAt(0).toUpperCase() + said.slice(1) : 'Answer';
 }

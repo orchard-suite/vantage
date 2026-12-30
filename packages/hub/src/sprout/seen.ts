@@ -48,7 +48,9 @@ export function answered(output: string): Answered {
   const text = (head ? output.slice(head[0].length) : output).trim().replace(/^(?:event: ?\S+\r?\n)?data: ?(?=\{)/, '');
   const json = /^[[{]/.test(text) ? parsed(text) : undefined;
   const result = fieldsOf(fieldsOf(json)?.['result']);
-  const inner = Array.isArray(result?.['content']) ? result['content'].flatMap((c: unknown) => (typeof fieldsOf(c)?.['text'] === 'string' ? [String(fieldsOf(c)!['text'])] : [])).join('\n') : undefined;
+  // Some hosts hand on the message's content alone: a list of its parts, each saying what it is.
+  const parts = Array.isArray(result?.['content']) ? result['content'] : Array.isArray(json) && json.length && json.every((c) => fieldsOf(c)?.['type'] === 'text' && typeof fieldsOf(c)?.['text'] === 'string') ? json : undefined;
+  const inner = parts?.flatMap((c: unknown) => (typeof fieldsOf(c)?.['text'] === 'string' ? [String(fieldsOf(c)!['text'])] : [])).join('\n');
   if (inner !== undefined) return { ...answered(inner), ...status };
   return { ...status, text, ...(json === undefined ? {} : { json }) };
 }

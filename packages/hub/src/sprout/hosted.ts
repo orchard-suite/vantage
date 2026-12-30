@@ -74,9 +74,10 @@ interface Sending {
 
 /** A message as the conversation's host is handed it (hosted-words.ts): the first of a session new to the conversation carries what was said before. */
 async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> {
-  const past = at.recall ? await recallBefore(o.tx, at.id, m.id, await calledIn({ ...o.ctx, db: o.tx }, at)) : undefined;
-  if (at.recall) await keep(o.tx, at, { recall: false });
-  return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past);
+  const fresh = at.recall;
+  const past = fresh ? await recallBefore(o.tx, at.id, m.id, await calledIn({ ...o.ctx, db: o.tx }, at)) : undefined;
+  if (fresh) await keep(o.tx, at, { recall: false });
+  return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past, fresh);
 }
 
 /** What a conversation on its person's machine runs on, by the hub's own order (model-pick.ts), so work the hub sends there runs on the model the hub means and not on the machine's default. The shared host reads its own back (shared-back.ts). */

@@ -101,7 +101,7 @@ async function toolsOf(ctx: AppContext, orgId: string): Promise<ToolSaid> {
 /** The turn's own tool calls that ended, in order; a subagent's are its own. */
 async function callsOf(db: Db, t: EndedTurn): Promise<Call[]> {
   const rows = await db.query<{ call: string; name: string; input: unknown; output: string; error: boolean; at: Date }>(
-    `select s.body->>'call' as call, s.body->>'name' as name, s.body->'input' as input, e.body->>'output' as output, (e.body->>'error')::boolean as error, e.at
+    `select s.body->>'call' as call, s.body->>'name' as name, coalesce(e.body->'input', s.body->'input') as input, e.body->>'output' as output, (e.body->>'error')::boolean as error, e.at
        from sprout_events s join sprout_events e on e.conversation_id = s.conversation_id and e.body->>'kind' = 'tool.ended' and e.body->>'call' = s.body->>'call'
       where s.conversation_id = $1 and s.body->>'kind' = 'tool.started' and s.body->>'turn' = $2 and not (s.body ? 'parent') order by s.seq`,
     [t.conversationId, t.turn],

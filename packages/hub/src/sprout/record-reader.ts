@@ -105,7 +105,7 @@ export async function readRecord(db: Db, p: Principal, id: string, said: string 
       if (last?.who === 'sprout') last.text += e.delta;
       else lines.push({ at: when, who: 'sprout', text: e.delta });
     } else if (e.kind === 'tool.started') lines.push({ at: when, who: 'tool', text: `${e.name} ${clip(JSON.stringify(e.input ?? {}), 600)}` });
-    else if (e.kind === 'tool.ended') lines.push({ at: when, who: 'tool', text: `${e.error ? 'failed: ' : 'answered: '}${clip(e.output)}` });
+    else if (e.kind === 'tool.ended') lines.push({ at: when, who: 'tool', text: `${e.input === undefined ? '' : `${clip(JSON.stringify(e.input), 600)} `}${e.error ? 'failed: ' : 'answered: '}${clip(e.output)}` });
     else if (e.kind === 'act.held') lines.push({ at: when, who: 'act', text: `held for Send: ${e.tool}` });
     else if (e.kind === 'offer') lines.push({ at: when, who: 'act', text: `offered work: ${e.card.work.title}` });
     else if (e.kind === 'offer.settled') lines.push({ at: when, who: 'act', text: `${e.end.outcome}: ${e.end.title}. ${clip(e.end.text, 400)}` });

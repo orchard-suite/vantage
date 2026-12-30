@@ -219,8 +219,8 @@ export type HostEvent =
   | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
   /** A tool call; `parent` is the call of the subagent it runs under. */
   | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
-  /** `pictures` are those the tool handed the agent, each by its path at the hub, which the host stored it to. */
-  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly pictures?: readonly HostFile[] }
+  /** `input` is the call's whole input, where its start was told before all of it was there. `pictures` are those the tool handed the agent, each by its path at the hub, which the host stored it to. */
+  | { readonly kind: 'tool.ended'; readonly call: string; readonly input?: unknown; readonly output: string; readonly error: boolean; readonly pictures?: readonly HostFile[] }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** The agent waits on its person, in the tool call `call`, until an `answer` names it or the turn ends. */
   | { readonly kind: 'asked'; readonly turn: string; readonly call: string; readonly ask: HostAsk }

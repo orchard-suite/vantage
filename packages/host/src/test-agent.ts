@@ -29,8 +29,8 @@ export const ASKS = {
     `Use your shell tool with run_in_background set to true to run exactly this command: sleep ${LATER_SECONDS} && echo ${word}\nThen reply STARTED and end your turn. When the command finishes, reply with its output and nothing else.`,
 } as const;
 
-/** The head the hub puts on a message for the shared host: the day, then the page its person is on, each in brackets, and a blank line. */
-const HEAD = /^\[[^\n]*\]\n(?:\[[^\n]*\]\n)*\n/;
+/** The head the hub puts on a message for the shared host: the day, then the page its person is on, each in brackets, and a blank line. A person's own machine hears how the chat shows its words there too, once, between tags. */
+const HEAD = /^(?=[[<])(?:\[[^\n]*\]\n)*(?:<([\w-]+)>\n[^]*?\n<\/\1>\n)?\n/;
 const ownWords = (message: string): string => message.replace(HEAD, '');
 
 const REPLY = /^Reply with exactly this one word and nothing else: (\S+)$/;

@@ -86,8 +86,8 @@ export interface HandedIn {
 /** The time zone the person's day is told in. */
 const zoneAt = async (ctx: AppContext, tx: Db, at: HandedIn, m: Handed): Promise<string> => zoneOf((await readPrefs(tx, at.user_id))['time.zone'], ctx.config.TIME_ZONE, m.zone);
 
-/** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
-export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
+/** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts), and `fresh` that its session is new. */
+export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string, fresh = false): Promise<string> {
   const [about, space, told, offers] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id)];
   const read = async (x: Pick<Handed, 'text' | 'points'>): Promise<string> => {
     const linked = await linkedChats(tx, at, x.text);
@@ -105,7 +105,7 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
-  if (!shared) return withPlace(text, { page: m.page, acts: false, inWords, onItem: at.works === 'start' });
+  if (!shared) return withPlace(text, { page: m.page, acts: false, inWords, onItem: at.works === 'start', unheard: fresh && at.works !== 'start' });
   return withPlace(text, { day: { at: new Date(), zone: await zoneAt(ctx, tx, at, m) }, page: m.page, inWords, onItem: at.works === 'start' });
 }
 
@@ -138,8 +138,8 @@ export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: Han
 }
 
 /** A message as its host is handed it: its words, the files it carries, what its turn may take, and, for one that builds an item, that its conversation stays in view until the hub is through with it. The command fits each to what its host can do. */
-export async function handed(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; hold?: true }> {
-  const words = await wordsFor(ctx, tx, at, m, shared, past);
+export async function handed(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string, fresh = false): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; hold?: true }> {
+  const words = await wordsFor(ctx, tx, at, m, shared, past, fresh);
   // A file's path is the shared host's to fetch.
   const files = shared ? filesOf(at.id, m) : [];
   const limits = await limitsFor(ctx, tx, at, shared);
