@@ -56,7 +56,7 @@ export function ParentLine({ p }: { readonly p: Of<'partOf'> }) {
         <span className="key">{up.key}</span>
         <span className="t">{up.title}</span>
         <span className="ic-up-st">
-          {up.state.text}
+          {up.idle ? 'Nothing running' : up.state.text}
           {up.parts ? `, ${up.parts.done} of ${up.parts.total} ${up.parts.total === 1 ? 'part' : 'parts'} done` : ''}
         </span>
         {up.asks ? <span className="ic-up-ask">Waits on you</span> : null}

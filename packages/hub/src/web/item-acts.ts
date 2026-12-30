@@ -59,7 +59,7 @@ export interface CardRow {
 export type CardBtn =
   | { readonly kind: 'move'; readonly to: string; readonly label: string; readonly tone: Tone }
   /** Start: a builder takes it, or it runs on the reader's own place. `waits` says something is in its way or beside it, and the card names it. */
-  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true }
+  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true; /** It is in line, and the press goes past all it waits on. */ readonly now?: true; /** The second choice beside the plan: words alone, with no icon. */ readonly bare?: boolean }
   /** Start it once the builders on other parts of its parent finish (tracking/start.ts). */
   | { readonly kind: 'after'; readonly label: string }
   /** Start on another place of the reader's, where the card has no Start: beside one, the places are in the menu. */
@@ -188,14 +188,14 @@ interface Draft {
   readonly ends: 'both' | 'done' | 'none';
 }
 
-/** The sentence of work that can start: what holds its start, or what is beside it, or that nothing is. */
-function readySays(a: StartAhead | undefined): string {
+/** The sentence of work that can start: what holds its start, or what is beside it, or that nothing is. A `part` could also start with the whole, so it says nobody has put it in line. */
+function readySays(a: StartAhead | undefined, part: boolean): string {
   const landed = a?.warnings.find((w) => w.id === 'landed');
   if (landed) return `${landed.head}. Is there more to build?`;
   if (a?.ask) return `Ready to start, with a yes from ${a.ask.who}.`;
   if (a?.queue) return `Ready to start when ${a.queue.limit === 'spend' ? 'spend allows' : 'a builder is free'}.`;
   const heads = [...new Set((a?.warnings ?? []).map((w) => w.head))];
-  if (!heads.length) return 'Ready to start. Nothing is in its way.';
+  if (!heads.length) return part ? 'Ready to start. It is not in line yet.' : 'Ready to start. Nothing is in its way.';
   return heads.length === 1 ? `Ready to start. ${heads[0]!}.` : `Ready to start. ${num(heads.length)} things to know first.`;
 }
 
@@ -211,6 +211,18 @@ const standing = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.pause
 
 /** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. */
 const inLine = (m: ItemFacts): boolean => standing(m) && !!m.ahead && (!!m.ahead.ask || m.ahead.go.label !== 'Start') && !m.ahead.warnings.some((w) => w.id === 'waits');
+
+/** What work in line starts after: the work it waits on, or the limit that holds it. */
+function startsAfter(m: ItemFacts): string {
+  const steps = m.go?.past ? [] : (m.blockers?.steps ?? []);
+  const keys = steps.flatMap((x) => (x.key ? [x.key] : []));
+  if (steps.length) return keys.length === steps.length && keys.length < 3 ? `after ${keys.join(' and ')}` : `after ${steps.length === 1 ? 'one other piece' : `${num(steps.length).toLowerCase()} other pieces`} of work`;
+  const limit = m.ahead?.queue?.limit;
+  return limit ? `when ${limit === 'spend' ? 'spend allows' : 'a builder is free'}` : 'when its turn comes';
+}
+
+/** Everything in its way is work, which a start carries: no answer, approval, or day. */
+const onlyWork = (m: ItemFacts): boolean => (m.blockers?.steps ?? []).every((x) => x.id.startsWith('w:') && !x.card);
 
 /** What several open asks come to: the answers they need, and the steps. */
 function asksOf(cards: readonly QuestionCard[]): string {
@@ -241,8 +253,10 @@ export function oneCard(m: ItemFacts): OneCard {
   // Whoever may only ask for a start has nothing to ask while one stands, or waits for its yes.
   const press = (!!m.builds || !!m.start?.default) && !(m.ahead?.ask && (standing(m) || m.go?.asks));
   const offers = open && !working && (press || !!m.start?.picks.length);
-  const start = (words: string, tone: Tone, waits = false): CardBtn | undefined => (offers && press ? { kind: 'start', label: words, tone, waits } : undefined);
+  const start = (words: string, tone: Tone, waits = false, bare = false): CardBtn | undefined => (offers && press ? { kind: 'start', label: words, tone, waits, ...(bare ? { bare } : {}) } : undefined);
   const places = offers && (m.start?.picks.length ?? 0) > (m.start?.default ? 1 : 0);
+  // Work in line may go past what it waits on, quietly; whoever may only ask for a start may not.
+  const skip: CardBtn | undefined = offers && press && !m.ahead?.ask ? { kind: 'start', label: WORDS.ahead, tone: 'ghost', waits: true, now: true, bare: true } : undefined;
   const elsewhere: CardBtn | undefined = places && !press ? { kind: 'elsewhere' } : undefined;
   // The reader's Start run with Sprout, and whether it rests between turns: then the conversation of whoever works the item now comes first.
   const mine = startRun(m);
@@ -360,7 +374,7 @@ export function oneCard(m: ItemFacts): OneCard {
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
     if (m.failed && open) return { at: 'release-failed', pill: ['Stopped', 'stop'], say: `It failed at ${m.failed.stage}, so it went back to ${m.state.text}.`, say2: `Failed at ${m.failed.stage}: ${m.failed.what.replace(/[.\s]+$/, '')}. It clears when a newer try at ${m.failed.stage} succeeds.`, bar: [m.failed.link ? { kind: 'link', href: m.failed.link, label: 'See what failed', tone: 'primary' } : undefined, talk('plain'), start('Start again', m.failed.link ? 'plain' : 'primary')], ends: byClass === 'both' ? 'done' : byClass };
     // 11. A go on an item above it holds it: it starts by itself.
-    if (m.go?.above && open) return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', html2: `Started with ${link(m.go.above.url, `${m.go.above.key} (${m.go.above.title})`)}. ${escapeHtml(m.go.says)}`, bar: [{ kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'plain' }, start('Start it now', 'ghost')], ends: byClass };
+    if (m.go?.above && open) return { at: 'in-line', pill: ['In line', 'work'], say: m.go.move === 'person' || !onlyWork(m) ? 'It is in line. It starts by itself when its turn comes.' : `Nothing to do. It starts by itself ${startsAfter(m)}.`, html2: `Started with ${link(m.go.above.url, `${m.go.above.key} (${m.go.above.title})`)}. ${escapeHtml(m.go.says)}`, bar: [{ kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'plain' }, m.go.past ? undefined : skip], ends: byClass };
     // 12. What it waits on was set aside: it cannot be built as written.
     if (m.dropped?.length) return { at: 'blocked-dropped', pill: ['Blocked', 'stop'], say: 'What it waits on was set aside. It cannot be built as written.', rows: m.dropped.map((x) => ({ id: `x:${x.key}`, dot: 'plain' as const, key: x.key, html: link(x.url, x.title ?? x.key), says: `${cap(x.state)}${x.since ? ` ${on(x.since)}` : ''}.`, ...(x.url ? { open: { href: x.url, label: 'Open', tone: 'ghost' as const } } : {}) })), bar: [sprout('primary', 'Change its design'), mv(dropMv, 'plain')], ends: 'done' };
     // 13. Its asker's request is live: what they asked for stands beside what they got.
@@ -442,8 +456,24 @@ export function oneCard(m: ItemFacts): OneCard {
       const when = own.when?.replace(/^By /, 'due ');
       return { at: 'your-part', pill: ['Needs you', 'ask'], say: 'Your part of it is yours to move.', ...(m.owner && m.owner !== m.me ? { say2: `The rest is with ${m.owner}.` } : {}), rows: [{ id: `p:${own.key}`, dot: own.cls === 'in-progress' ? 'work' : 'go', key: own.key, html: link(own.url, own.title), says: `${own.state}.${own.setsDate ? ` It sets the date${when ? `, ${when}` : ''}.` : when ? ` It is ${when}.` : ''}`, open: { href: own.url, label: `Open ${own.key}`, tone: 'primary' } }], bar: [], ends: 'none' };
     }
+    // 19a. It is started, and only work or a limit is ahead of it: it is in line, and leaving it alone is the right move.
+    const waitsWork = !!m.blockers?.steps.length && !m.go?.past;
+    if (inLine(m) && m.cls === 'not-started' && m.go!.move !== 'person' && onlyWork(m)) {
+      const by = `${cap(m.go!.by)} started it`;
+      const plan = m.go!.plan;
+      const why = !waitsWork && m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : '';
+      // A limit holds every start alike, so only work it waits on can be gone past.
+      return { at: 'in-line', pill: ['In line', 'work'], say: `Nothing to do. It starts by itself ${startsAfter(m)}.`, ...(plan ? { html2: `${escapeHtml(named(by))} with the plan ${link(plan.url, plan.title)}.${escapeHtml(why)}` } : { say2: `${by}.${why}` }), bar: [plan ? { kind: 'link', href: plan.url, label: 'Open the plan', tone: 'plain' } : undefined, waitsWork ? skip : undefined, sprout('ghost')], ends: byClass };
+    }
+    // 19b. It is in a plan nobody has run: running the plan is what puts it in line, so the plan leads.
+    if (m.draftPlan && !standing(m) && offers && m.cls === 'not-started' && !m.task && onlyWork(m)) {
+      const d = m.draftPlan;
+      return { at: 'in-plan', pill: ['In a plan', 'plain'], say: 'Its plan has not been started.', html2: `It gets in line when ${m.ahead?.ask ? `the plan ${link(d.url, d.title)} is started` : `you start the plan ${link(d.url, d.title)}`}.`, rows: inWay(false), bar: [{ kind: 'link', href: d.url, label: 'Open the plan', tone: 'primary' }, start(WORDS.alone, 'ghost', waitsWork, true), press ? undefined : elsewhere, sprout('ghost')], ends: byClass };
+    }
     // 20. Things have to finish before it can (VAN-0024): each a row, the root first.
     const sb = m.blockers;
+    // Started with nothing above it: no start of the whole is still to come.
+    const top = sb?.handout && !standing(m) ? link(sb.handout.href, sb.handout.title) : undefined;
     if (sb?.steps.length && m.cls === 'not-started') {
       const one = sb.steps[0]!;
       // The root is a decision the reader makes: it is answered here, and the rest waits under it.
@@ -454,10 +484,10 @@ export function oneCard(m: ItemFacts): OneCard {
       }
       const rows = inWay(true);
       const n = rows.length;
-      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(inLine(m) ? { say2: `${cap(m.go!.by)} started it. It starts by itself when ${n === 1 ? 'that is' : 'they are'} done.` } : sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [inLine(m) ? undefined : start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
+      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(inLine(m) ? { say2: `${cap(m.go!.by)} started it. It starts by itself when ${n === 1 ? 'that is' : 'they are'} done.` } : top ? { html2: `It is not in line yet. Start all of ${top}, and it starts by itself when its turn comes.` } : {}), rows, bar: [inLine(m) ? undefined : start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
     }
     // 21. Nothing is in its way.
-    if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', say2: `${cap(m.go!.by)} started it.${m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : ''}`, bar: [sprout('ghost')], ends: byClass };
+    if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['In line', 'work'], say: 'It is in line. It starts by itself when its turn comes.', say2: `${cap(m.go!.by)} started it.${m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : ''}`, bar: [sprout('ghost')], ends: byClass };
     if (offers && m.cls === 'not-started' && !m.task) {
       // Its work is in already, so a start is there and never pushed.
       const landed = m.ahead?.warnings.some((w) => w.id === 'landed');
@@ -466,7 +496,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const carries = m.run ? (m.run.whole ? ` Start gives one builder its ${plural(m.run.next.length + m.run.more, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
       const queued = m.ahead?.queue ? `${m.ahead.queue.why} ` : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
-      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead), ...(sb?.handout ? { html2: sb.handout.html } : !landed && (queued || says) ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', landed ? 'plain' : 'primary'), elsewhere, sprout('ghost')], ends: byClass };
+      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead, !!top), ...(top ? { html2: m.ahead?.ask ? `It waits until it is started, or all of ${top} is.` : `It waits until you start it, or start all of ${top}.` } : !landed && (queued || says) ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', landed ? 'plain' : 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }
     // 22. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };
@@ -478,9 +508,9 @@ export function oneCard(m: ItemFacts): OneCard {
 
   // Place every move once: on the bar, at its end, or in the menu. One that takes the work by hand is last.
   // What a start should know stands on the card before the press (VAN-5084): the rows say it, and each way to start it is a button of its own.
-  const starts = draft.bar.some((b) => !!b && b.kind === 'start' && !b.own);
+  const starts = draft.bar.some((b) => !!b && b.kind === 'start' && !b.own && !b.now);
   const ahead = starts ? m.ahead : undefined;
-  const bar = draft.bar.filter((b): b is CardBtn => !!b).flatMap((b): CardBtn[] => (ahead && b.kind === 'start' && !b.own ? [{ ...b, label: startLabel(b.label, ahead), waits: b.waits || ahead.warnings.length > 0 }, ...(ahead.after ? [{ kind: 'after' as const, label: ahead.after.label }] : [])] : [b]));
+  const bar = draft.bar.filter((b): b is CardBtn => !!b).flatMap((b): CardBtn[] => (ahead && b.kind === 'start' && !b.own && !b.now ? [{ ...b, label: startLabel(b.label, ahead), waits: b.waits || ahead.warnings.length > 0 }, ...(ahead.after ? [{ kind: 'after' as const, label: ahead.after.label }] : [])] : [b]));
   const rows = [...(draft.rows ?? []), ...knowRows(ahead).filter((r) => !draft.rows?.some((x) => x.key === r.key))];
   const primary = bar.findIndex((b) => 'tone' in b && b.tone === 'primary');
   const one = bar.map((b, i) => ('tone' in b && b.tone === 'primary' && i !== primary ? { ...b, tone: 'plain' as const } : b));

@@ -42,7 +42,7 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Story points | **Size**, from XS to XL. [Forecasts](view:forecasts) use how long each size really took. |
 | Priority | **Priority**. |
 | Labels | **Tags**. |
-| Fix version | None. Vantage reads the release that carried the change and shows it on the item. |
+| Version | A [milestone](view:epics), when you [keep a copy that follows Jira](view:move-work-in#keep-a-copy-that-follows-jira). For work done here, Vantage reads the release that carried the change and shows it on the item. |
 | Linked issues | [Links](view:items#link-it-to-other-things): **Blocked by**, **Duplicates**, and **Relates to**. |
 | Sub-task | A line of **Done when**, or an item under the item when it needs its own owner. |
 | Resolution | The last stage says it: shipped, or not done, with a reason. |

@@ -95,6 +95,9 @@ export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
   return [...out.values()];
 }
 
+/** Adds labels to a kind's own document as the mirror's writer, for a kind no mapping places tickets into. */
+export const declareLabels = async (ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> => void (await declare(ctx, p, kind, labels, undefined, false));
+
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
 export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
   const out = new Map([[home.address, home]]);
@@ -107,12 +110,12 @@ export async function placedKinds(ctx: AppContext, workspaceId: string, home: Ki
 }
 
 /**
- * Adds the labels to the kind's own document, has its proof only show beside
- * its cards, and sets its `stale_days` where the mapping names one for it, keeping the rest of its text as it was;
+ * Adds the labels to the kind's own document, has the proof of one that holds
+ * tickets only show beside its cards, and sets its `stale_days` where the mapping names one for it, keeping the rest of its text as it was;
  * answers what it changed. A label the document names itself stays as it is;
  * one only its base names, as another type, takes the base's place.
  */
-async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[], staleDays: number | undefined): Promise<{ labels: KindLabel[]; staleDays?: number; proof?: 'shows' }> {
+async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[], staleDays: number | undefined, ticketed: boolean): Promise<{ labels: KindLabel[]; staleDays?: number; proof?: 'shows' }> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
@@ -124,13 +127,13 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: rea
   const labels = wanted.filter((l) => !own.has(l.name));
   const days = staleDays !== undefined && block.get('stale_days') !== staleDays ? staleDays : undefined;
   // What its owner wrote for its proof stands.
-  const shows = !showsProof(kind.definition) && !block.has('proof');
+  const shows = ticketed && !showsProof(kind.definition) && !block.has('proof');
   if (!labels.length && days === undefined && !shows) return { labels: [] };
   if (labels.length && !isSeq(have)) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   if (days !== undefined) block.set('stale_days', days);
   if (shows) block.set('proof', 'shows');
-  const said = [...(labels.length ? [`labels the mirror's mapping fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : []), ...(shows ? ['code that lands shows beside its cards, and its people move them'] : [])];
+  const said = [...(labels.length ? [`labels the mirror fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : []), ...(shows ? ['code that lands shows beside its cards, and its people move them'] : [])];
   const r = await saveDocument(ctx, {
     orgId: kind.org_id,
     workspaceId: kind.workspace_id,
@@ -163,7 +166,7 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
     const days = m.stale_days[kind.address];
     // A tracker's kind shows its proof and is moved by its people, while it is mirrored and after its cutover (VAN-3170).
     if (!short.length && (days === undefined || days === kind.definition.staleDays) && showsProof(kind.definition)) continue;
-    const got = await declare(ctx, p, kind, short, days);
+    const got = await declare(ctx, p, kind, short, days, true);
     const parts = [...got.labels.map((l) => `${l.name} (${l.type})`), ...(got.staleDays !== undefined ? [`stale_days ${got.staleDays}`] : []), ...(got.proof ? ['proof shows'] : [])];
     if (parts.length) lines.push(`${kind.address}: ${parts.join(', ')}`);
   }

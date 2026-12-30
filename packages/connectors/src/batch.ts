@@ -321,7 +321,7 @@ export const BatchSchema = z
       .optional()
       .describe("A tracker mirror's read of a few fields alone across every ticket, to fill labels its items do not carry yet; the hub writes only those labels, onto items it already holds"),
     wiki: WikiSchema.optional().describe("A wiki mirror's space (VAN-3202): its whole tree on every run, and the text of the pages that changed; the hub writes them into the mirror's space"),
-    setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses and boards, read on every run; the hub makes them the mirror kind's lifecycle and its board's shared views"),
+    setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses, boards, and versions, read on every run; the hub makes them the mirror kind's lifecycle, its board's shared views, and milestones"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
     full: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run, not only those changed since the last (VAN-3078): it supersedes every push of an earlier run, so a copy whose push failed for good finishes on such a run"),
     time: TimeSchema.optional().describe("A time system's whole periods (VAN-3097): hours, planned hours, and labor cost by project and month, with the people, charge lines, and calendars they name; the hub replaces what it held for those periods"),

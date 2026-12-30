@@ -26,7 +26,7 @@ import type { StartAhead } from '../tracking/start.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { ItemPlan } from '../tracking/schedule.ts';
-import type { GoLead } from './item-go.ts';
+import type { GoLead, Named } from './item-go.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 
@@ -90,6 +90,8 @@ export interface ItemPageModel {
   readonly plan?: ItemPlan | undefined;
   /** The go that holds it, its own or one on an item above it, that the page leads with (VAN-3211). */
   readonly go?: GoLead | undefined;
+  /** The plan it is in that nobody has run. */
+  readonly draftPlan?: Named | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */
   readonly questionKind?: QuestionKind | undefined;
   /** For its owner, an open item that takes parts: Shape this hands it to their agents to chart, stamped with its event count (VAN-0007). */
