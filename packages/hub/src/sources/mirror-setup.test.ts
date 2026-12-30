@@ -130,6 +130,20 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect((await m.views()).map((v) => v.id)).toEqual(['shop-board', 'bob-s-shop-board', 'client-view', 'my-slice']);
   });
 
+  test("code only shows beside its cards while the tracker holds them and after the cutover, until the owner turns moving on (VAN-3170)", async () => {
+    const m = await mirrored();
+    const kind = async () => (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!;
+    expect((await kind()).definition.proof).toBe('shows');
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    expect((await kind()).definition.proof).toBe('shows');
+    const on = async () => (await m.t.json(`/api/v1/kinds/${m.mirror}:shop/proof`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ proof: 'moves', expectedVersion: (await kind()).version_id }) })).status;
+    expect(await on()).toBe(403);
+    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'DELETE', headers: m.ada.headers })).status).toBe(200);
+    expect((await kind()).definition.proof).toBe('shows');
+    expect(await on()).toBe(200);
+    expect((await kind()).definition.proof).toBeUndefined();
+  });
+
   test('a workflow two projects share becomes one base, and each kind builds on it', async () => {
     const m = await mirrored();
     await applyTrackerSetup(m.t.ctx, m.source, SETUP);

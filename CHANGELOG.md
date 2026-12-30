@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.112.0](https://github.com/orchard-suite/vantage/compare/v11.111.0...v11.112.0) (2026-12-30)
+
+### Features
+
+* **vantage:** show code beside a team's cards ([9798320](https://github.com/orchard-suite/vantage/commit/9798320f9a35468748d4a3c404302761b49a59bb))
+
 ## [11.111.0](https://github.com/orchard-suite/vantage/compare/v11.110.0...v11.111.0) (2026-12-30)
 
 ### Features

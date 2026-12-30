@@ -53,6 +53,12 @@ export function levelsOf(kind: SomeLevels | undefined, space: SomeLevels | undef
   return { plan: levelOf('plan', kind, space), check: levelOf('check', kind, space) };
 }
 
+/** A move as a kind holds it. */
+export type KindMove = LifecycleMove & {
+  /** On a kind whose proof only shows (VAN-3170): where a space checks at proof, people make this check. */
+  readonly shown?: true;
+};
+
 /**
  * A move as its step's level shapes it. Outside a step, the move as drawn.
  * The check at proof is the hub's alone; at agent, a review only an agent
@@ -60,16 +66,20 @@ export function levelsOf(kind: SomeLevels | undefined, space: SomeLevels | undef
  * plan at agent is an approval a standing delegation's run may make too;
  * at person, an approval for people.
  */
-export type ShapedMove = LifecycleMove & {
+export type ShapedMove = KindMove & {
   /** An approval a background run under a standing delegation may make (the plan at agent). */
   readonly byStanding?: true;
   /** A review only an agent makes, and never one that held the item (the check at agent). */
   readonly agentsOnly?: true;
 };
 
-export function shapeMove(m: LifecycleMove, levels: StepLevels): ShapedMove {
+export function shapeMove(m: KindMove, levels: StepLevels): ShapedMove {
   if (m.step === 'check') {
     const level = levels.check;
+    if (level === 'proof' && m.shown) {
+      const { step: _check, independent: _review, ...open } = m;
+      return open;
+    }
     if (level === 'proof') return { ...m, who: ['proof'] };
     if (level === 'agent') return { ...m, independent: true, agentsOnly: true };
     return { ...m, independent: true, people: true };

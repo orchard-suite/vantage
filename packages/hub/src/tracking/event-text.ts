@@ -109,6 +109,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     }
     case 'graded':
       return DONE[d.grade];
+    case 'reached':
+      return d.reach ? `its code is now at ${stateWords(d.reach.stage ?? (d.reach.class === 'done' ? 'released' : 'landed'))}` : 'its code is no longer there';
     case 'held':
       return 'started working on it';
     case 'released':

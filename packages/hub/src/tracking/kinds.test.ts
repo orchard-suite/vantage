@@ -56,6 +56,15 @@ describe("what a kind changes from its base's lifecycle (VAN-3179 point 3)", () 
     expect(() => on('{ from: open, to: shaping }')).toThrow('it does not draw shaping');
     expect(() => on('{ from: open, to: done, label: a }, { from: open, to: done, label: b }')).toThrow('there is more than one');
   });
+
+  test('changes over a base whose proof only shows lay over the moves it draws, so the kind goes on showing and gives proof its moves back when moving is turned on (VAN-3170)', () => {
+    const base = kind(`  name: Shared path\n  base: roadmap-item\n  proof: shows\n`);
+    const on = (proof: string) => kindOf(parseDocumentText(`title: Team\nkind:\n  name: Team path\n  base: shop/shared-path\n${proof}  changes: { states: [{ id: building, text: Working }] }\nviews: []\n`).document!, base)!;
+    const byProof = (moves: typeof base.moves) => moves.filter((m) => m.who?.includes('proof')).length;
+    expect([on('').proof, byProof(on('').moves)]).toEqual(['shows', 0]);
+    expect(byProof(base.drawn!)).toBeGreaterThan(0);
+    expect(byProof(on('  proof: moves\n').moves)).toBe(byProof(base.drawn!));
+  });
 });
 
 describe('a delivery path is data the save checks (VAN-3059)', () => {

@@ -415,6 +415,10 @@ export const ViewSchema = z.discriminatedUnion('kind', [
 export const BASE_KINDS = ['agentic-work', 'people-work', 'hybrid-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'order', 'plan', 'task', 'delivery-expedited', 'delivery-gated'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
+/** What an item's proof does to it (VAN-3170): moves it, or only shows beside it. */
+export const PROOF_ACTS = ['moves', 'shows'] as const;
+export type ProofAct = (typeof PROOF_ACTS)[number];
+
 export const KindSchema = z
   .object({
     prefix: z.string().optional().describe('Leave it out. A kind has no prefix: its space holds one key code for all its work, and the kind is named by its address, space/document. A code an older file carries stays a name for the kind, and a team space with no code yet takes it as its own'),
@@ -434,6 +438,7 @@ export const KindSchema = z
     goals: GoalsSchema.optional().describe('For a kind built on goal (VAN-3108, VAN-3161): its review categories, whether personal goals may roll up into its goals, and its checkpoints'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),
+    proof: z.enum(PROOF_ACTS).optional().describe("What code that lands does to this kind's items (VAN-3170). moves: a commit, a release, or a deployment moves them, as the lifecycle draws. shows: it is linked and shown beside them, and people move them; an item that stands behind or ahead of its proof is one insight on its space. Taken from the base unless named here, or its own lifecycle gives proof a move; a kind a tracker's mirror made says shows"),
     template: z.string().regex(/^[a-z0-9][a-z0-9._@-]*$/).max(120).optional().describe("The agent template Start runs this kind's items on when its person picks none (ORC-0077 point 10): a template from the estate's catalog, by name. The program's default for this kind of item"),
     safe_place: z.string().trim().min(1).max(600).optional().describe("Where a builder of this kind's work makes things happen to prove it (VAN-3131): the program's own safe place, in a line or two that name it and how to use it. Start hands it to the builder. Taken from the base unless named here"),
     start_limit: z.number().int().min(0).max(50).optional().describe('Retired (VAN-3211): read and ignored. Only builders at once and spend in a month hold a start'),

@@ -49,6 +49,7 @@ If the facts change later, it can come back. For example, "Labels take twice as 
 | Agents cost much more than usual this week | Look for one item that is running in circles |
 | People take twice as long to answer as last month | Look at who has the questions |
 | Items have waited more than 14 days for a ticket in another tool | Chase the ticket, or take the wait off |
+| Cards do not match how far their code got | Move each card to where the work is, or [let code move them](view:kinds) |
 | A milestone will probably be late | Open it and [shorten the path](view:forecasts) |
 | An item is planned after items that wait for it | Move it earlier |
 | Two items wait for each other | Take one of the links off |

@@ -81,6 +81,22 @@ describe('the flow pages', () => {
     expect(kind.definition.states.find((s) => s.id === 'shipped')!.evidence).toEqual([{ deployment: 'production' }]);
   });
 
+  test("saving a path on a kind whose proof only shows keeps it showing, and keeps the path its file draws", async () => {
+    const t = await shop();
+    const { me, orgId, ws } = t.made;
+    const at = `/api/v1/kinds/${ws}:shop-roadmap`;
+    const send = (path: string, method: string, body: object) => t.json(`${at}/${path}`, { method, headers: me, body: JSON.stringify(body) });
+    const version = async () => (await headOf(t, `${ws}/shop-roadmap`, orgId)).version;
+    expect((await send('proof', 'PUT', { proof: 'shows', expectedVersion: await version() })).status).toBe(200);
+    expect((await send('flow', 'POST', { ...templateSpec('gated'), expectedVersion: await version() })).status).toBe(200);
+    const shows = (await kindNamed(t.ctx.db, orgId, `${ws}/shop-roadmap`))!.definition;
+    expect(shows.proof).toBe('shows');
+    expect(shows.moves.some((m) => (m.who ?? []).includes('proof'))).toBe(false);
+    expect((await send('proof', 'PUT', { proof: 'moves', expectedVersion: await version() })).status).toBe(200);
+    const moves = (await kindNamed(t.ctx.db, orgId, `${ws}/shop-roadmap`))!.definition;
+    expect(moves.moves).toContainEqual({ from: 'delivery', to: 'test', label: 'deployed to test', who: ['proof'] });
+  });
+
   test('a save the path or the kind would refuse comes back with why, and nothing is saved', async () => {
     const t = await shop();
     const { me, orgId } = t.made;
