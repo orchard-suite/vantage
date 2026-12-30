@@ -157,9 +157,14 @@ export async function replaceManagers(db: Db, orgId: string, pairs: readonly { p
     const manager = first(x.manager);
     if (person && manager && person !== manager) rows.set(person, manager);
   }
+  // Only what changed is written: each write here works out again who the managers of a space's owner are.
   await db.transaction(async (tx) => {
-    await tx.query('delete from person_managers where org_id = $1', [orgId]);
-    for (const [person, manager] of rows) await tx.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [orgId, person, manager]);
+    await tx.query('delete from person_managers where org_id = $1 and user_id <> all($2::text[])', [orgId, [...rows.keys()]]);
+    await tx.query(
+      `insert into person_managers as m (org_id, user_id, manager_id) select $1, * from unnest($2::text[], $3::text[])
+         on conflict (org_id, user_id) do update set manager_id = excluded.manager_id where m.manager_id is distinct from excluded.manager_id`,
+      [orgId, [...rows.keys()], [...rows.values()]],
+    );
   });
   return rows.size;
 }

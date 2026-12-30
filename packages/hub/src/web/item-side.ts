@@ -43,6 +43,7 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
     ...(c.asker && c.asker !== c.owner ? [row(c.trackerWords ? 'Reporter' : 'Asked by', { kind: 'people', who: [c.asker] })] : []),
+    ...(c.lane ? [row('Asker group', { kind: 'text', text: c.lane })] : []),
     ...(c.askedBy ? [row(`${c.askedBy.length} ${c.askedBy.length === 1 ? 'person' : 'people'} asked`, { kind: 'people', who: c.askedBy })] : []),
     ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),
   ];

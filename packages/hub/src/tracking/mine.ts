@@ -7,7 +7,7 @@
  * and answers its total beside a page of rows.
  */
 import { jobActsIn } from '../jobs/triage.ts';
-import { stepsIn } from './steps.ts';
+import { stepsFor } from './lanes.ts';
 import type { Elsewhere } from '../catalog/ask.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
@@ -187,7 +187,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   const states = await statesByIds(ctx.dbRead, ids.map((r) => r.id));
   const selfOff = await selfApprovalOffIn(ctx.dbRead, states.map((s) => s.workspaceId));
   const jobs = await jobActsIn(ctx.dbRead, states.map((s) => s.workspaceId));
-  const steps = await stepsIn(ctx.dbRead, states.map((s) => s.workspaceId));
+  const steps = await stepsFor(ctx.dbRead, states);
   // The fold reads what every item needs in a few queries for them all, never a few for each.
   const reads = await allAtOnce(ctx, states);
   // Every kind at once, so their reads go in one statement for them all.
@@ -204,7 +204,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     const def = k.kind.definition;
     // Triage is an agent's job (VAN-3134): an item that waits on triage in a kind that names no job waits on no person (VANR-392).
     if (awaitsTriage(def, item.state)) continue;
-    const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.workspaceId));
+    const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.id));
     const approves = def.moves.some((m) => m.from === item.state && (m.approval || m.step === 'check') && moves.includes(m.label ?? ''));
     const owns = item.owner ? (item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id)) : false;
     if (isInsight(def)) {

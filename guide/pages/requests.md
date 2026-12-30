@@ -8,9 +8,11 @@ Do it here first. Then do it in your own space.
 
    ![The form for asking a team for something](pictures/request-form.webp)
 
-2. Say what you need in one short sentence.
-3. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
-4. Press **File the request**.
+2. Pick what you are asking for. Each team has its own list.
+3. Say what you need in one short sentence.
+4. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
+5. Fill in what is left. The form asks only what your kind of request needs.
+6. Press **File the request**.
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
@@ -72,7 +74,7 @@ Press **Align it with Sprout** on the request. An agent checks what the person s
 
 It decides nothing. You still accept or decline.
 
-A request from someone outside the space has to be checked like this before you can accept it. A question or a problem report does not.
+A request from someone outside the team has to be checked like this before you can accept it. A question or a problem report does not. The space's owner says [who counts as outside](#who-asks).
 
 A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
 
@@ -101,6 +103,50 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 
 A person with that role can send requests and see their own. They cannot open anything else in the space.
 
+## Choose what people can ask for {#types}
+
+A new space takes three types of request: a question, a problem, and a change. You can put your own list in their place, such as "A key to a store" or "A new report".
+
+Ask your agent to do it. Tell it these things about each type:
+
+| What you say | What it does |
+|---|---|
+| Its name, and when to pick it | People see both on the form |
+| If it is a question, a problem, or a change | Only a change is checked against your program's decisions |
+| What the form should ask | Those boxes show when someone picks it, and no others |
+| Who owns it | New requests of this type go to that person or team |
+| If it is open or private | Vantage keeps your choice. For now, every request stays private |
+
+Name every type you want. Your list takes the place of the first three.
+
+## Sort the people who ask into groups {#who-asks}
+
+Each person who sends a request is in one group. The group says how careful the team is with it. The request's page names it beside who asked, and under **More details**, at **Asker group**.
+
+Every space starts with three groups:
+
+| Group | Who is in it | What happens to a request |
+|---|---|---|
+| Team | The owner and everyone who can edit the space | You can say yes or no at once |
+| Managers | The owner's manager, their manager, and so on up | You can say yes or no at once |
+| Outside | Everyone else, also people who can only read the space | It has to be checked against the program before you can say yes |
+
+The space's owner can change them. Open the space's **Settings**, then **Who asks**.
+
+![The groups of people who ask a space for work](pictures/space-lanes.webp)
+
+To change a group, or add one:
+
+1. Press **Edit** on a group, or **Add a group**.
+2. Tick who is in it, or write the emails of the people. For a team, write **team:** and its short name.
+3. Say if each request is checked first.
+4. If you want, say who approves the design and who checks the finished work. This holds for all work that came from the group.
+5. Press **Save**.
+
+Order matters. A person goes into the first group that names them, and the last group takes everyone who is left. Press **Edit**, then **Move up**, to change the order.
+
+Say the shop's owner wants a person to check everything the finance team asked for. They add a group called Finance, name the team, and set **Built work checked by** to **A person**.
+
 ## Requests from other apps {#from-other-apps}
 
 Another app in your organization can send requests too, such as a **Send feedback** button in the shop's own software.
@@ -108,7 +154,7 @@ Another app in your organization can send requests too, such as a **Send feedbac
 1. An admin opens **Admin**, then **Keys and secrets**, and adds the app.
 2. They choose which kinds of item it may make, and which space they go to.
 
-Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
+The app can say which type each request is, and fill in what that type asks. Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
 
 ```quiz
 - word: triage

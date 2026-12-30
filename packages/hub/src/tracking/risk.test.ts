@@ -100,10 +100,10 @@ describe('risks', () => {
 });
 
 describe('requests', () => {
-  test('anyone in the organization files one with a title and a body, never its labels, and nothing else in the space; triage sets the rest', async () => {
+  test('anyone in the organization files one with a title and a body, never its size, and nothing else in the space; triage sets the rest', async () => {
     const { t, carol } = await seeded();
     await put(t.ctx, carol.principal, { kind: 'REQ', title: 'Export the ledger', body: 'Finance needs it monthly.' }, 'q1');
-    expect((await refusal(put(t.ctx, carol.principal, { kind: 'REQ', title: 'Big', labels: { size: 'large' } }, 'q2'))).message).toContain('its labels are set in triage');
+    expect((await refusal(put(t.ctx, carol.principal, { kind: 'REQ', title: 'Big', labels: { size: 'large' } }, 'q2'))).message).toContain('its label size is set in triage');
     expect((await refusal(put(t.ctx, carol.principal, { kind: 'SW', title: 'Not a request' }, 'q3'))).message).toContain('needs the author role');
     expect((await findItem(t.ctx, carol.principal, 'ADA-1')).item.askerId).toBe(carol.principal.userId);
   });

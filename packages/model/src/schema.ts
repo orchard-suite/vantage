@@ -11,12 +11,14 @@ import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { GuideSchema } from './schema-guide.ts';
 import { z } from 'zod';
 import { KindLabelSchema } from './schema-labels.ts';
+import { RequestTypesSchema } from './schema-requests.ts';
 import { GoalsSchema } from './schema-goals.ts';
-import { JOB_ACTS, STATE_REST, STEP_WORK, STEPS, StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
+import { StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
+import { KindChangesSchema, LifecycleMoveSchema, LifecycleStateSchema } from './schema-lifecycle.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
 import { ObserveSchema } from './schema-observe.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
-import { EvidenceEntrySchema, KindChecksSchema } from './schema-evidence.ts';
+import { KindChecksSchema } from './schema-evidence.ts';
 
 /** Agents write `reply: 201` and mean the text; accept numbers wherever a short label goes. */
 const text = z.union([z.string(), z.number()]).transform((v) => String(v));
@@ -384,61 +386,6 @@ export const GoalsViewSchema = viewBase
   })
   .strict();
 
-/** The four classes every state falls in, so a roadmap, a list, or a report reads any kind the same way. */
-export const STATE_CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
-export type StateClass = (typeof STATE_CLASSES)[number];
-
-/** Who a move may name without the kind declaring it: `owner` is the person or team that answers for the item; `proof` is the hub, moving an item when its proof says so. */
-/** `job` is the agent of a job installed in the item's space; a person never holds it (VAN-3134). `lead` is a lead of the item's space; `rule` is a rule of the kind alone, so nobody holds it (VAN-3175). */
-export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof', 'job', 'lead', 'rule'];
-
-/**
- * Who makes a move, beside the roles that narrow it (VAN-3063): `people`,
- * `agents`, or both. A move that names only people keeps agents off it; one
- * that names only agents keeps people off it; one that names neither, or
- * both, is open to both, as its roles allow.
- */
-export const MOVE_ACTORS = ['people', 'agents'] as const;
-export type MoveActor = (typeof MOVE_ACTORS)[number];
-
-export const LifecycleStateSchema = z
-  .object({
-    id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'lower case letters, digits, and dashes'),
-    text: z.string().min(1).describe('The state as people say it: In review'),
-    class: z.enum(STATE_CLASSES).describe('not-started, in-progress, done, or parked'),
-    page: z.string().optional().describe('A Markdown page beside the document that says how to do the work in this state'),
-    ...STEP_WORK,
-    waits: z.boolean().optional().describe('Retired (VAN-3137): read and ignored. A question is a fact on the item, asked in any state, never a state to move into'),
-    evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
-    optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),
-    limit: z.number().int().min(1).max(10000).optional().describe('Work in flight this state holds (VAN-3043): past it, every board that shows it is marked, and the agent queue gives out no item whose next step would be into it. A person\'s move still lands'),
-    ...STATE_REST,
-    description: z.string().optional(),
-  })
-  .strict();
-
-/** One need a move names, or several joined by `|`, any one of which meets it. */
-const NEED_ATOM = '(note|revision|owner|scope|criteria|ticked|answered|aligned|cited|work|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
-const NEED = new RegExp(`^${NEED_ATOM}(\\|${NEED_ATOM})*$`);
-
-export const LifecycleMoveSchema = z
-  .object({
-    from: z.string(),
-    to: z.string(),
-    label: text.optional().describe('The move as people say it: approve, send back'),
-    who: z.array(z.string()).optional().describe('Who may make it (VAN-3063): people, agents, or both (neither named is both); proof (the hub, when the item\'s proof says so); and the roles that narrow who among them: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), lead (a lead of the item\'s space, VAN-3179), job (the agent of a job installed in the item\'s space), rule (a rule alone: no person or agent makes it), or a role the kind names. Default author. who: [owner, people] is the owner alone, never their agent; who: [agents] is any agent acting for a writer of the space, never a person; who: [proof, people] lets proof move it and a person attest it'),
-    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, ticked, answered, aligned, cited, work, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every line of it ticked with its evidence or marked (person) (ticked, VAN-3135), every unknown it waits on answered or dropped (answered), an alignment that stands and fits, or an asker inside the team of its space (aligned, VAN-3148; the hub asks it of every ask accepted and every plan approved), an alignment against a quoted line (cited, VAN-3149), the work a request became, filed from it or named as its proof (work, VAN-3155), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
-    approval: z.boolean().optional().describe('An approval (VAN-2031): never made by a job or a background run; a person makes it on their own submission and their agents\', and an agent in their session for them, unless self_approve is false or the workspace turns self approval off'),
-    self_approve: z.boolean().optional().describe('On an approval or an independent review: false keeps a person from approving or reviewing their own work here; unset, they may (VAN-2031)'),
-    people: z.union([z.boolean(), z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.array(z.string().min(1)).min(1))]).optional().describe('For people only where a label says so: an agent never makes it while one of the item\'s labels holds a value named here, { by: [talk, prototype] }. true is who: [people], the form to write (VAN-3063)'),
-    agents: z.literal(true).optional().describe('Leave it out: the hub marks a move whose who names agents and not people (VAN-3063)'),
-    independent: z.boolean().optional().describe('A review by someone other than the worker: refused to anyone who held or claimed the item, and to agents acting for them'),
-    job: z.enum(JOB_ACTS).optional().describe('Offered only where the item\'s space has a job installed and on that does this (VAN-3134): triage. Elsewhere the move is left out of every list of moves, and the hub refuses it'),
-    step: z.enum(STEPS).optional().describe('A step whose doer the space sets (VAN-3135): plan or check. Who makes the move follows the level the space and the kind set for it, never this move\'s own rules alone: the check at proof is made by the hub alone, at agent by an agent that never held the item, at person by a person who did not work it; the plan at agent by its owner or an agent for them, at person by a person'),
-    free: z.literal(true).optional().describe('Leave it out: the hub marks each move a free lifecycle gives (VAN-3154)'),
-  })
-  .strict();
-
 export const LifecycleViewSchema = viewBase
   .extend({
     kind: z.literal('lifecycle'),
@@ -475,12 +422,14 @@ export const KindSchema = z
     base: z
       .union([z.enum(BASE_KINDS), z.string().regex(KIND_REF, 'a shipped kind (agentic-work, people-work, hybrid-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, order, plan, task, delivery-expedited, delivery-gated) or another kind\'s address, space/kind')])
       .optional()
-      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; people-work, the tracker's workflow for work people do by hand; hybrid-work, for work agents and people share, each move naming who makes it; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
+      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; people-work, the tracker's workflow for work people do by hand; hybrid-work, for work agents and people share, each move naming who makes it; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle; what it does differently in the lifecycle goes in changes"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
+    types: RequestTypesSchema.optional().describe('For a kind built on request (VAN-3155): the types of request its space takes, each with a nature, the labels its form asks, and who owns it. The whole list takes the place of the base\'s, and the type label takes its values from it'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),
     parts: z.array(z.string()).optional().describe('The kinds whose items may be parts of one of these, each by its address, space/kind'),
-    lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow'),
+    lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow. Only for a kind with no base: a kind with one names what it changes, in changes'),
+    changes: KindChangesSchema.optional(),
     checks: KindChecksSchema.optional().describe('Named checks a stage\'s evidence may name as check: <name> (VAN-3063), each a call an http connector makes to the estate\'s own service, passed or failed on a value it reads; a kind adds them to its base\'s, and one it names again takes the base\'s place'),
     goals: GoalsSchema.optional().describe('For a kind built on goal (VAN-3108, VAN-3161): its review categories, whether personal goals may roll up into its goals, and its checkpoints'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),

@@ -142,7 +142,9 @@ export interface ItemPageModel {
   readonly tags?: readonly { readonly name: string; readonly hint: string }[] | undefined;
   /** The reader's address, so the page names them as you. */
   readonly me?: string | undefined;
-  /** It stands in its work type's inbox and was asked from outside the team: its card asks whether to do it (VAN-3214). */
+  /** It is a request that waits on it: its asker's group is checked against the program before an accept (VAN-3155). */
+  readonly weighs?: true | undefined;
+  /** It stands in its work type's inbox and was asked by someone who does not write its space: its card asks whether to do it (VAN-3214). */
   readonly incoming?: true | undefined;
   /** The person who moves it next, when that is not the reader, by name, and whether their move checks the work. */
   readonly mover?: { readonly name: string; readonly checks: boolean } | undefined;

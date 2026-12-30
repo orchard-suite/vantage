@@ -5,6 +5,8 @@
  * registries, so the Spaces panel draws the tree and the open space's
  * lines, and create offers every place the reader may file in.
  */
+import { typeWord } from '../tracking/kind-words.ts';
+import { typeTitle } from '../tracking/request-types.ts';
 import { personalArea, spaceArea } from '../areas/area.ts';
 import { areaDefinitions, type AreaDefinition, type AreaKind } from '../areas/definitions.ts';
 import { spaceName } from './library.ts';
@@ -91,7 +93,7 @@ export interface ShellSpace {
   readonly scope?: string;
   readonly program?: string;
   /** Its kinds, by address and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Orchestrate page (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The types a new one picks from, where its kind requires a type (VAN-3211). */ readonly types?: readonly string[]; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
+  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Orchestrate page (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The types a new one picks from, where its kind requires a type (VAN-3211) or takes types of request (VAN-3155): each by name, as people read it, and whether its form asks more. */ readonly types?: readonly { readonly name: string; readonly text: string; readonly asks?: true }[]; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -233,7 +235,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
         kinds.filter((k) => k.workspace_id === w.id && rootOf(k.definition) !== 'order').map((k) => {
           const job = jobOf(k.definition);
           const agent = starts.get(k.id);
-          const types = k.definition.labels.find((l) => l.name === 'type' && l.required)?.choices;
+          const types = k.definition.types?.map((t) => ({ name: t.name, text: typeTitle(t), ...(t.asks.length ? { asks: true as const } : {}) })) ?? k.definition.labels.find((l) => l.name === 'type' && l.required)?.choices?.map((name) => ({ name, text: typeWord(name) }));
           return { ...(types ? { types } : {}), ...(agent ? { starts: { agent, name: startNames.get(agent) ?? 'an agent' } } : {}), address: k.address, name: k.name, count: counts.items[k.address] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),

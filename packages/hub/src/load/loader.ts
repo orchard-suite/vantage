@@ -82,9 +82,10 @@ export async function byId<T>(kind: string, id: string, reads: readonly string[]
   return loader ? loader.byId(kind, id, reads, readMany) : (await readMany([id])).get(id);
 }
 
-/** Several things of a kind by their ids, gathered as byId gathers them. */
+/** Several things of a kind by their ids, gathered as byId gathers them; outside a request, in one statement for them all. */
 export async function byIds<T>(kind: string, ids: readonly string[], reads: readonly string[], readMany: (ids: readonly string[]) => Promise<ReadonlyMap<string, T>>): Promise<Map<string, T>> {
   const unique = [...new Set(ids)];
+  if (!currentWork()?.loader) return unique.length ? new Map(await readMany(unique)) : new Map();
   const found = await Promise.all(unique.map((id) => byId(kind, id, reads, readMany)));
   return new Map(unique.flatMap((id, i) => (found[i] === undefined ? [] : [[id, found[i]!] as const])));
 }
