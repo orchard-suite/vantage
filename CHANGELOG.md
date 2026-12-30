@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.96.0](https://github.com/orchard-suite/vantage/compare/v11.95.4...v11.96.0) (2026-12-30)
+
+### Features
+
+* **vantage:** answer a waiting agent on Orchestrate ([846b116](https://github.com/orchard-suite/vantage/commit/846b116c928cb6a05422ad78090cee08c93059b6))
+
 ## [11.95.4](https://github.com/orchard-suite/vantage/compare/v11.95.3...v11.95.4) (2026-12-30)
 
 ### Bug Fixes
