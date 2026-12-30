@@ -18,7 +18,7 @@ practices:
     done: They have the tool from their next conversation.
     yours: {label: See who misses a tool, href: '/hub?list=gap'}
     steps:
-      - {press: 'css .wg button.who >> nth=0', say: 'These people miss a tool that their department has. Press a name.'}
+      - {press: 'css .wg button.who:has-text("Bob")', say: 'These people miss a tool that their department has. Press a name.'}
       - {press: 'css .osheet .flag button', say: 'Press Give it.'}
   - name: see-as-someone
     title: See Vantage as someone else sees it

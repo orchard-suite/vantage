@@ -42,6 +42,7 @@ function toolWidth(name: string, people: readonly PanePerson[], id: string, sort
   return Math.round(Math.max(LEAST, twoLines(name) * LETTER + HEAD_PAD + (sorted ? 12 : 0), ...people.map(cell)));
 }
 
+const usedOf = (people: readonly PanePerson[]): string => `${people.filter(usedLately).length} of ${people.length}`;
 const fixed = (of: Fixed, name: string, width: number, end = true): Col => ({ id: of, of, name, width, end, ref: of, day: -1 });
 
 /** The columns, left to right: who, what they use and cost, then a tool, a space, or a day each. */
@@ -57,7 +58,7 @@ export function columnsOf(x: Shown, o: { readonly across: Across; readonly by: G
   return [
     { ...fixed('name', 'Person', (o.narrow ? 150 : 214) + (o.by === 'department' && !o.narrow ? 36 : 0), false), pinned: true },
     ...(m.departments.length && o.by !== 'department' ? [fixed('dept', 'Department', 172, false)] : []),
-    ...(use ? [fixed('used', 'Used AI', 76)] : []),
+    ...(use ? [fixed('used', 'Used AI', Math.max(76, Math.round(usedOf(people).length * 6.6) + 16))] : []),
     fixed('spent', 'Spent', 70),
     fixed('lost', 'Not reported', 78),
     ...(use ? [fixed('failed', 'Failed calls', 66)] : []),
