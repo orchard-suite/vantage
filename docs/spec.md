@@ -6065,7 +6065,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the hub keeps its run and its own page still opens for its person. A
   bar starts where its claim says the work began (`began`), when that was
   before the claim: work a session did before it had an item is filed
-  after, and reads at its real length. An act that is
+  after, and reads at its real length. It ends where the run's record says
+  the work was over (`ended`), when that was before the finish: the hub
+  takes one only for a claim that said `began`, after it and no later than
+  now, and the time the item took ends there too, on the run's page, in
+  its size's times, and in the counted facts. An act that is
   no hold (a note, a link, a move, a tick, a question) is a mark on the
   lane at its time; acts within two minutes are one mark, which names the
   first three. A read narrowed to a program, a space, or an item lists a

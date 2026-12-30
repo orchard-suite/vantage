@@ -71,6 +71,18 @@ describe('the hub times a finished run with the meter', () => {
     expect(await record(u, second!)).toEqual({ summary: 'Rotated it.', proof: [], cost: { amount: 2, currency: 'USD', tokens: 10 } });
   });
 
+  test('work that was over before it was filed counts only the minutes between its two ends', async () => {
+    const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const [began, ended] = [at(100), at(60)];
+    const busy = (from: string, seconds: number) => ({ match: `/v1/runs/sess-1?since=${encodeURIComponent(from)}`, json: { amount: 4.5, currency: 'USD', tokens: 9000, busy_seconds: seconds } });
+    const meter = fakeFetch([busy(began, 1500), busy(ended, 300)]);
+    const t = await base({ env: TALLY, fetch: meter.fetch });
+    const { keys: [first], session } = t.made;
+    await claim(t.ctx, session, first!, undefined, 'c1', undefined, undefined, began);
+    await finish(t.ctx, session, first!, { ended, run: { summary: 'Patched both.', proof: [] } }, 'f1');
+    expect(await record(t, first!)).toMatchObject({ seconds: 1200, cost: { amount: 4.5 } });
+  });
+
   test('a hub with no meter asks nothing', async () => {
     const none = fakeFetch([]);
     const t = await base({ fetch: none.fetch });

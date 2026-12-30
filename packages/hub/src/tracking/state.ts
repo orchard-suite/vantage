@@ -312,6 +312,8 @@ export interface RunRecord {
   /** What the next run must know. */
   readonly handoff?: string;
   readonly seconds?: number;
+  /** When its work ended, where that was before the finish: work filed after it was done (VAN-3169). */
+  readonly ended?: string;
   /** What the run cost, as its runtime reported it. */
   readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
 }
