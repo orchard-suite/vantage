@@ -292,7 +292,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
         <aside className="ag-side">
           {m.floor ? (
             <section aria-label="Now">
-              <FloorCard r={m.floor} reader={m.reader} />
+              <FloorCard r={m.floor} reader={m.reader} own />
             </section>
           ) : null}
           <section aria-labelledby="rn-run">
