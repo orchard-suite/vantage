@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.92.3](https://github.com/orchard-suite/vantage/compare/v11.92.2...v11.92.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep the tree's teams out of areas ([f88fde8](https://github.com/orchard-suite/vantage/commit/f88fde848bbd248adce55d325608ba82ed4182e8))
+
 ## [11.92.2](https://github.com/orchard-suite/vantage/compare/v11.92.1...v11.92.2) (2026-12-30)
 
 ### Bug Fixes
