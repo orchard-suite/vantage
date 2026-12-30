@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.77.0](https://github.com/orchard-suite/vantage/compare/v11.76.1...v11.77.0) (2026-12-30)
+
+### Features
+
+* **vantage:** keep what each Sprout answer did ([4888d11](https://github.com/orchard-suite/vantage/commit/4888d1153c1a8544df98696e181a8532022b3fa7))
+* **vantage:** keep ratings, checks, and trouble ([c4d2fda](https://github.com/orchard-suite/vantage/commit/c4d2fda4bc3e4f4faf916d99ea4dd5b69eb2cb6e))
+* **vantage:** build Sprout's watch pages ([46a55a5](https://github.com/orchard-suite/vantage/commit/46a55a59067f1220f520d5aa0a84264d3a83923b))
+* **vantage:** hold sprout back from an app ([0668648](https://github.com/orchard-suite/vantage/commit/06686488aa92d268c1fbf55db09046ad0c62220b))
+* **vantage:** add sprout setup pages for admins ([ebc091f](https://github.com/orchard-suite/vantage/commit/ebc091fa46ecf07277b18a51af26deba8c463cf4))
+* **vantage:** build the last sprout admin pages ([adcd7ae](https://github.com/orchard-suite/vantage/commit/adcd7ae31a9d0d14d2cd81bccdb7753e87dab57b))
+* **vantage:** route the sprout admin section ([6e6458a](https://github.com/orchard-suite/vantage/commit/6e6458a4679049b8e21235a638969def015ef44c))
+* **vantage:** let admins run sprout from its pages ([3e26cf9](https://github.com/orchard-suite/vantage/commit/3e26cf9888e5396ebd20530878ad360c7abd0f73))
+* **vantage:** draw sprout's admin pages ([f3afd82](https://github.com/orchard-suite/vantage/commit/f3afd82160c9ac0a3e21a39c43c3e15be4d9e8ff))
+* **vantage:** seed the preview's sprout admin ([9c9e1be](https://github.com/orchard-suite/vantage/commit/9c9e1be9650d7d0ab7768acfc8f7ba1cbf7b9901))
+* **vantage:** hold sprout's own sessions to limits ([8386c60](https://github.com/orchard-suite/vantage/commit/8386c60a2aec024e95c7e46c2599cbb6f7352fdb))
+
+### Bug Fixes
+
+* **vantage:** fit sprout's admin pages to a phone ([3ef896d](https://github.com/orchard-suite/vantage/commit/3ef896dbe338890d9fbc7320180f1101d026f8cc))
+* **vantage:** open every sprout page to a reader ([ee2a997](https://github.com/orchard-suite/vantage/commit/ee2a99785d141832c52c145136bdc8c037c9620f))
+* **vantage:** say what an admin did to a card ([b3458f8](https://github.com/orchard-suite/vantage/commit/b3458f8201c164806735ae12138cf2477e7465b2))
+* **vantage:** say how many connectors failed ([e016623](https://github.com/orchard-suite/vantage/commit/e0166230abbf91142a41994b33d8304e3bf67007))
+* **vantage:** name who has an app in plain words ([7d29250](https://github.com/orchard-suite/vantage/commit/7d292508a5851e1bbd62f9edb3eece526e914f63))
+
 ## [11.76.1](https://github.com/orchard-suite/vantage/compare/v11.76.0...v11.76.1) (2026-12-30)
 
 ### Bug Fixes
