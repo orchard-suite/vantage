@@ -184,9 +184,9 @@ export function SettingsShell({ nav, asks = false, children }: { readonly nav: S
   const menu = 'account' in nav.on && nav.on.account === 'menu';
   const admin = 'admin' in nav.on;
   // The Control room is the one page of Admin's own work, so it takes all the width beside the menu (VAN-5048).
-  const room = sameOn({ admin: 'control' }, nav.on);
+  const whole = sameOn({ admin: 'control' }, nav.on);
   return (
-    <div className={`sett${menu ? ' st-menu-page' : ''}${admin ? ' adm-menu' : ''}${room ? ' room' : ''}`}>
+    <div className={`sett${menu ? ' st-menu-page' : ''}${admin ? ' adm-menu' : ''}${whole ? ' adm-wide' : ''}`}>
       <SettingsNav nav={nav} />
       <div className={`st-body${nav.wide ? ' wide' : ''}`}>
         {nav.reads ? (
