@@ -317,6 +317,12 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
             <i aria-hidden="true" />
             {c.pill.word}
           </span>
+          {m.code ? (
+            <span className={`nw-code${m.code.gap ? ' gap' : ''}`} title={m.code.title}>
+              <Icon name="code" size={14} />
+              {m.code.text}
+            </span>
+          ) : null}
           {m.showcaseAsk?.asked ? <ShowcaseMark ask={m.showcaseAsk.asked} /> : null}
           {m.track && !m.got ? <Road steps={m.track} /> : null}
         </div>

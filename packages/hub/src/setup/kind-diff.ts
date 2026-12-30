@@ -7,6 +7,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { isShipped, shippedDef, type KindDef } from '../tracking/kinds.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
 
 export interface KindDiff {
   readonly added: readonly { readonly id: string; readonly text: string }[];
@@ -17,13 +18,14 @@ export interface KindDiff {
   readonly fields: readonly string[];
 }
 
-export function kindDiff(base: Pick<KindDef, 'states' | 'moves' | 'labels'>, def: Pick<KindDef, 'states' | 'moves' | 'labels'>): KindDiff {
+export function kindDiff(base: Pick<KindDef, 'states' | 'moves' | 'drawn' | 'labels'>, def: Pick<KindDef, 'states' | 'moves' | 'drawn' | 'labels'>): KindDiff {
+  // Compared as each is drawn: whether a kind's proof moves or shows is a setting beside its lifecycle, never a move narrowed (VAN-3170).
   const theirs = new Map(base.states.map((s) => [s.id, s]));
   const ours = new Map(def.states.map((s) => [s.id, s]));
   const narrowed: KindDiff['narrowed'][number][] = [];
-  for (const b of base.moves) {
+  for (const b of drawnMoves(base)) {
     if (b.free || !ours.has(b.from) || !ours.has(b.to)) continue;
-    const m = def.moves.find((x) => x.from === b.from && x.to === b.to);
+    const m = drawnMoves(def).find((x) => x.from === b.from && x.to === b.to);
     // A free move is for anyone who writes the space: it narrows nothing.
     if (m?.free) continue;
     const was = b.who ?? [];

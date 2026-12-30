@@ -9,6 +9,7 @@
 import { parseDocumentText } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import { saveDocument } from '../documents/save.ts';
+import { withProofAct } from '../flow/write.ts';
 import { baseOf } from '../setup/kind-diff.ts';
 import { lifecycleKey } from './kind-changes.ts';
 import { asChanges } from './kind-whole.ts';
@@ -28,9 +29,12 @@ export async function convertWhole(ctx: AppContext): Promise<number> {
   for (const r of rows) {
     try {
       const base = await baseOf(ctx.db, r.definition);
-      const yaml = base ? asChanges(r.yaml, base) : undefined;
-      if (!base || yaml === undefined) continue;
+      const changes = base ? asChanges(r.yaml, base) : undefined;
+      if (!base || changes === undefined) continue;
       const laid = (text: string): KindDef => kindOf(parseDocumentText(text, 'kind.vantage.yaml').document!, base)!;
+      // Steps drawn whole said what proof does by drawing its moves; a difference may leave that unsaid, so it is written (VAN-3170).
+      const was = laid(r.yaml).proof;
+      const yaml = laid(changes).proof === was ? changes : withProofAct(changes, was ?? 'moves');
       if (lifecycleKey(laid(yaml)) !== lifecycleKey(laid(r.yaml))) throw new Error('its changes would not lay back as the steps it has');
       const saved = await saveDocument(ctx, {
         orgId: r.org_id,

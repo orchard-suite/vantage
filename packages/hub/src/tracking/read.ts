@@ -64,6 +64,7 @@ import { alignedLine, alignmentOn } from './align.ts';
 import type { Criterion } from './criteria.ts';
 import { planOfItem, type PlanReady } from './plan-ready.ts';
 import { planPlace, type PlanPlace } from './plans.ts';
+import { codeAt, namesProof, type CodeAt } from './proof-reach.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
 import { workspaceById } from '../workspace-by-id.ts';
@@ -72,8 +73,7 @@ export interface Card {
   readonly key: string;
   readonly kind: string; readonly kindName: string;
   readonly title: string;
-  readonly state: string;
-  readonly stateText: string;
+  readonly state: string; readonly stateText: string;
   readonly class: ItemState['class'];
   readonly since: string;
   /** The day it was filed. */
@@ -90,8 +90,7 @@ export interface Card {
   /** Where it sits in the product: the features and the domain its labels name, by name where the catalog answers (VAN-3211). */
   readonly sited?: Sited;
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
-  readonly owner: string | null;
-  /** The scope it serves; its workspace's when it names none. */
+  readonly owner: string | null; /** The scope it serves; its workspace's when it names none. */
   readonly scope: string | null;
   /** Who it is delegated to, and by whom. */
   readonly delegated?: string;
@@ -120,6 +119,7 @@ export interface Card {
   readonly hasBody: boolean;
   /** For a kind the hub moves from its proof: what the proof says, and how old it is. */
   readonly proof?: string;
+  /** Where its proof only shows (VAN-3170): how far its code got. */ readonly code?: CodeAt;
   /** The day a person attested the work was done, on the move into its state (VAN-3038); never proof. */
   readonly attested?: string;
   /** For a done item: how sure it is, proven, approved, or attested (VAN-3079). */
@@ -235,7 +235,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     isRequest(def) && item.askerId ? askerStanding(ctx.db, item.workspaceId, item.askerId) : undefined,
     isRequest(def) || item.links.some((l) => l.rel === 'came-from') ? laneName(ctx.db, item.id) : undefined,
     parentId ? linkText(ctx, 'part-of', parentId) : null,
-    isWorked(def) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
+    (isWorked(def) || namesProof(def, item)) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
     item.class === 'done' ? releaseField(ctx.db, item.id, isRequest(def)) : {},
     item.grade && item.grade !== 'proven' ? hasFact(ctx.db, item.id, 'unproven') : false,
     staleOfItem(ctx, p, item),
@@ -288,7 +288,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     version: item.position,
     hasBody: !def.owner,
     ...(proof !== undefined ? { proof: `${proof}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
-    ...(item.attested ? { attested: item.attested } : {}),
+    ...(item.attested ? { attested: item.attested } : {}), ...codeAt(def, item),
     ...(item.grade ? { grade: item.grade } : {}),
     ...release,
     ...(awaitsProof ? { awaitsProof: true } : {}),

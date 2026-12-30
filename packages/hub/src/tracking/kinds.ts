@@ -10,7 +10,7 @@ import { byId, once } from '../load/loader.ts';
 import { kinds, requestOrg, spaces } from '../shared/facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type ProofAct, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
@@ -18,7 +18,8 @@ import { applyChanges, withFree } from './kind-changes.ts';
 import { wholeOf } from './kind-whole.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
-import { laySteps, type SomeLevels } from './steps.ts';
+import { laySteps, type KindMove, type SomeLevels } from './steps.ts';
+import { byPeople, drawnMoves, withProof } from './proof-shows.ts';
 import { checkTypes, layTypes, typeLabel, type RequestType } from './request-types.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
 
@@ -42,7 +43,7 @@ export interface KindDef {
   /** Where the lifecycle is drawn: a view in the kind's document, a shipped kind's, or the document of the kind it builds on. `changed` is a kind that lays changes of its own over what its base draws there (VAN-3179). */
   readonly drawnIn: { readonly view: string; readonly shipped?: BaseKind; readonly kind?: string; readonly changed?: true };
   readonly states: readonly LifecycleState[];
-  readonly moves: readonly LifecycleMove[];
+  readonly moves: readonly KindMove[];
   /** Its lifecycle binds the kinds built on it (VAN-3071): they keep its states, classes, gates, and proof moves. */
   readonly binding?: true;
   /** Any card goes anywhere (VAN-3154): `moves` holds a free move, marked `free`, for every pair the lifecycle draws none for. */
@@ -67,6 +68,14 @@ export interface KindDef {
   readonly safePlace?: string;
   /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
   readonly checks?: Readonly<Record<string, KindCheck>>;
+  /** Proof is shown beside its items and moves none of them (VAN-3170); absent, proof moves them as its lifecycle draws. */
+  readonly proof?: 'shows';
+  /** While proof only shows: the moves as its lifecycle draws them, where `moves` differs. A kind built on it, and the kind once moving is on, take these. */
+  readonly drawn?: readonly LifecycleMove[];
+  /** On a list the hub ships, which has no file to say it: what its owner chose its proof does. */
+  readonly chosen?: ProofAct;
+  /** When its owner turned moving on (VAN-3170): proof from before then moves nothing. Registration keeps it. */
+  readonly movesSince?: string;
 }
 
 /** What a goal kind may tailor (VAN-3108, VAN-3161, VAN-5054): its review categories, whether personal goals roll up into it, its words for a goal by shape, and its checkpoints, or the review months read as two of them. */
@@ -213,7 +222,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     partIds: base?.partIds ?? [],
     drawnIn,
     states,
-    moves: [...(own ? (whole?.free ? withFree(whole.states, whole.moves) : own.moves) : base!.moves)],
+    moves: [...(own ? (whole?.free ? withFree(whole.states, whole.moves) : own.moves) : drawnMoves(base!))],
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...((own ? own.free : base?.free) ? { free: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
@@ -230,10 +239,12 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   checkKind(def);
   if (k.types) checkTypes(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
-  if (own && base?.binding) checkBinding(def, base);
+  if (own && base?.binding) checkBinding(def, { ...base, moves: drawnMoves(base) });
   checkRestate(def);
   checkRelabel(def);
-  return def;
+  // Steps of its own that give proof a move say it moves, whatever its base says (VAN-3170); a move it leaves as its base has it says nothing.
+  const proof = k.proof ?? ((k.changes ? k.changes.moves : own?.moves)?.some((m) => m.who?.includes('proof')) ? undefined : base?.proof);
+  return proof === 'shows' ? byPeople(def) : def;
 }
 
 /** Where a kind that draws no lifecycle of its own finds its base's: the shipped kind's, the kind its base follows, or its base, when that draws or changes one. */
@@ -506,13 +517,14 @@ export function partsOf(def: Pick<KindDef, 'base' | 'root'>, selfId: string, ids
   return [...out];
 }
 
-/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name, its parts read for the kind of that id. */
-export function builtinDef(base: BaseKind, name: string, id?: string): KindDef {
+/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name, its parts read for the kind of that id, and its proof doing what its owner chose. */
+export function builtinDef(base: BaseKind, name: string, id?: string, chosen?: ProofAct): KindDef {
   const shipped = shippedDef(base);
   const root = shipped.root ?? base;
   const def: KindDef = { ...shipped, name, base, root, partIds: id ? partsOf({ base, root }, id, []) : [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
   // A built-in kind of agent work sizes on the scale as a kind built on its base does (VAN-3174).
-  return onScale(def) ? { ...def, labels: withScale(def.labels) } : def;
+  const sized = onScale(def) ? { ...def, labels: withScale(def.labels) } : def;
+  return chosen ? { ...withProof(sized, chosen), chosen } : sized;
 }
 
 /** The ids of the kinds these names mean, in a space when a name is a bare slug; a name that means no kind is left out. */

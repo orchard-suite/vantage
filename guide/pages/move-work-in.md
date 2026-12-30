@@ -62,6 +62,8 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 
 When the team is ready, open the settings of the mirrored space and end the mirror. The space becomes an ordinary one, and you can change everything in it. This cannot be taken back, so tell the team first.
 
+The cards stay where your people put them, also when their code ships. To let code move them, [choose it for the kind](view:kinds).
+
 ## What to leave behind
 
 Most old backlogs are full of tickets that nobody will ever do. Bring in what was touched in the last few months. The rest stays in Jira, and you can search for it there.

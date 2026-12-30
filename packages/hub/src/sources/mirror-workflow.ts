@@ -24,6 +24,7 @@ import { HttpError } from '../http.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { DAY_LABELS, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
 import type { Lifecycle } from '../tracking/kind-changes.ts';
 import { writeSteps } from '../tracking/kind-whole.ts';
 import type { Mapping } from '../tracking/import-map.ts';
@@ -109,7 +110,7 @@ export const drawsOwn = (kind: KindRow): boolean => !!kind.definition.drawnIn.ch
 function sameMoves(d: KindDef, w: Workflow): boolean {
   if (!w.moves) return !!d.free;
   if (d.free || Object.entries(w.roles ?? {}).some(([role, who]) => d.roles[role]?.join() !== who.join())) return false;
-  return moveMarks(d.moves).join('\n') === moveMarks(w.moves).join('\n');
+  return moveMarks(drawnMoves(d)).join('\n') === moveMarks(w.moves).join('\n');
 }
 
 /** Whether the kind already follows this workflow on this target. */
@@ -171,6 +172,8 @@ export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow,
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   setRoles(text, block, kind, target.own ? (w.roles ?? {}) : {});
   block.set('base', target.base);
+  // Its people move its cards, before and after its cutover, until its owner turns moving on (VAN-3170).
+  if (!block.has('proof')) block.set('proof', 'shows');
   writeSteps(text, base, target.own ? stepsOfWorkflow(w) : base);
   const labels = block.get('labels');
   const own = new Set(isSeq(labels) ? labels.items.flatMap((l) => (isMap(l) ? [String(l.get('name'))] : [])) : []);
