@@ -177,10 +177,10 @@ describe('the triage agent and an outside request', () => {
     expect((await s.cyDoes('POST', '/items/REQ-2/move', { to: 'new', note: 'The cache is two quarters out; search loses sales now.' })).status).toBe(200);
     await jobPass(s.t.ctx, s.org);
     expect(await s.state('REQ-2')).toBe('new');
-    // Whoever declined it hears the answer, with the asker's words: here the person the triage agent acts for.
-    const back = await s.t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'waiting' and title like 'REQ-2 %'", [s.ada.principal.userId]);
-    expect(back.map((n) => n.title)).toEqual(['REQ-2 was answered back: Read prices from the database']);
-    expect(back[0]!.body).toContain('The cache is two quarters out');
+    // Whoever declined it hears the answer once, with the asker's words: here the person the triage agent acts for, who owns it too, and heard of it when it was filed.
+    const back = await s.t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'waiting' and title like 'REQ-2 %' order by created_at, id", [s.ada.principal.userId]);
+    expect(back.map((n) => n.title)).toEqual(Array(2).fill('REQ-2 needs you: Read prices from the database'));
+    expect(back.map((n) => n.body).join('\n')).toContain('The cache is two quarters out');
   });
 });
 

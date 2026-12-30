@@ -261,7 +261,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     // Who reads a request in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item.
     if (f.publicly) {
       const ask = await publicItem(ctx, p, f);
-      return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: { kind: 'work' }, crumbs: [{ label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
+      return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: { kind: 'other' }, crumbs: [{ label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
     }
     // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
     if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {

@@ -6,6 +6,7 @@
  * stream, so it holds no word its team kept to itself.
  */
 import type { AppContext } from '../context.ts';
+import { nearDay } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
 import { notesAsAsker, type Found } from '../tracking/access.ts';
 import { fileLink } from '../tracking/file-preview.ts';
@@ -145,8 +146,8 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     title: v.title,
     state: v.stateText,
     cls: v.class,
-    since: v.since,
-    filed: v.filed,
+    since: nearDay(v.since),
+    filed: nearDay(v.filed),
     yours: v.yours,
     open: v.open,
     ...(v.type ? { type: v.type.title } : {}),
