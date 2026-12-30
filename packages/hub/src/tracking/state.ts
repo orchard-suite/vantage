@@ -1,8 +1,7 @@
 /**
- * An item's state is what its events say (VAN-3006). Every verb
- * makes events, and one pure function folds an event into the state before
- * it. The store writes what the fold answers; a rebuild folds the log from
- * the start and must answer the same. No other code sets an item's state.
+ * An item's state is what its events say (VAN-3006). Every verb makes events, and one pure function
+ * folds an event into the state before it. The store writes what the fold answers; a rebuild folds the
+ * log from the start and must answer the same. No other code sets an item's state.
  */
 import type { StateClass } from '@vantage/model';
 import type { Grade } from './grade.ts';
@@ -22,6 +21,7 @@ import type { Aligned } from './align-shape.ts';
 import { goGiven, goKept, type Go, type GoGiven, type GoKept, type GoNews } from './go.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 import type { ItemLink, LinkRel } from './link-shape.ts';
+import type { RequestSet } from './request-set-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
@@ -286,7 +286,7 @@ export type EventData =
   /** A finished plan's review opened, or its owner ended it (VAN-3211). */
   | ({ readonly type: 'review' } & ReviewEvent)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
-  | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
+  | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string; /** The requests it shares one need with (VAN-3155). */ readonly set?: RequestSet }
   /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */
   | ({ readonly type: 'aligned' } & Aligned)
   /** A piece an item split into (VAN-0007): its source, by id and key, and the links the splitter chose for it. */

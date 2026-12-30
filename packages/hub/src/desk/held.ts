@@ -20,6 +20,7 @@ import { deskQueue, ITEM_FORMS, type Desk, type PlanFacts, type Question } from 
 import { isAsk } from './words.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
 import type { Started } from '../web/go-words.ts';
+import type { RequestSet } from '../tracking/request-set-shape.ts';
 import { meOf, readDesk, type DeskParts } from './read.ts';
 import { currentWork } from '../load/work.ts';
 import { CATCH_UP_MS, reached, waitFor } from '../models/model.ts';
@@ -52,6 +53,8 @@ export interface HeldJson {
   readonly proposalAsks?: readonly (readonly [string, ProposalAsk])[];
   /** Absent in a row built before a card said who started its work. */
   readonly started?: readonly (readonly [string, Started])[];
+  /** Absent in a row built before requests that share one need were read together. */
+  readonly sets?: readonly (readonly [string, RequestSet])[];
 }
 
 export function heldJson(p: DeskParts): HeldJson {
@@ -72,11 +75,12 @@ export function heldJson(p: DeskParts): HeldJson {
     holds: [...(p.holds ?? new Map<string, readonly string[]>())],
     proposalAsks: [...(p.proposalAsks ?? new Map<string, ProposalAsk>())],
     started: [...(p.started ?? new Map<string, Started>())],
+    sets: [...(p.sets ?? new Map<string, RequestSet>())],
   };
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, closes: new Set(j.closes ?? []), freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), since: new Map(j.since ?? []), gates: j.gates, plans: new Map(j.plans ?? []), holds: new Map(j.holds ?? []), proposalAsks: new Map(j.proposalAsks ?? []), started: new Map(j.started ?? []) };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, closes: new Set(j.closes ?? []), freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), since: new Map(j.since ?? []), gates: j.gates, plans: new Map(j.plans ?? []), holds: new Map(j.holds ?? []), proposalAsks: new Map(j.proposalAsks ?? []), started: new Map(j.started ?? []), sets: new Map(j.sets ?? []) };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */

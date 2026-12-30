@@ -23,11 +23,23 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
 2. List the work: `?state: triaging`, oldest first. Only requests wait
    there, and your token reaches only your install's space, so it
    lists exactly what waits on you; the trigger's `first` is the oldest.
-   Each row names its type. Work a page at
-   a time and stop at your budget; what you leave waits for the next
-   run.
-3. Read each request (`REQ-12`), then what it touches: the code it
-   names, the records that govern it (`vantage_find` in the program's
+   Each row names its type. Then **read every one of them before you
+   work one**, all in one `vantage_read`, and list the open requests of
+   the people who asked (`?base: request state: open`, or `asker: <email>`
+   beside it where the space holds many): a person's other request often
+   says what this one means. A need under several requests shows only
+   when you hold them side by side.
+   Say in one line what each asker cannot do today. Requests whose lines
+   say the same thing **share a need**, however different the fixes they
+   ask for; two that touch one page, or that one person asked, with two
+   different problems, do not. Two or more that share a need are one
+   **set**, and you work a set together. Most requests stand alone: never
+   stretch a need to hold one more. One already in `triaged` that shares
+   the need joins the set too.
+   Stop at your budget, a set whole or not at all; what you leave waits
+   for the next run.
+3. For each request, or once for a set, read what it touches: the code
+   it names, the records that govern it (`vantage_find` in the program's
    registry), and the roadmap (`program/<scope>`, its roadmap type).
 4. Find repeats: `vantage_find` its key words in the same type, by the
    type's list (`in: shop/work/requests`; the request's card names its
@@ -94,6 +106,10 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    it would become; where in the order it goes; what it waits on. Write
    that, and why for each value, in one note, then move it to
    `triaged`.
+   A set has **one piece of work**: the one item its requests widen, or
+   the one new item they would become. Each request's note starts with
+   the need, in the same words, and names the others by key ("Shares one
+   need with REQ-9 and REQ-14: ..."), then says what is its own.
 9. Then the decision. With `acts: suggest`, suggest it for the person:
    `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
    or `"move": "decline"` the same way. The request's card on its
@@ -105,13 +121,40 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    "REQ-9"`. Its card names REQ-9, and its owner compares the two side
    by side and keeps one in one press; with no suggestion the card names
    the open item of the type whose title is most alike.
-10. When you cannot work one out, hand it back: move it to `new` with a
+   **A set reaches its owner as one card**, with the need, the work, and
+   each request with its pick, and one press sends them all. Move them
+   all to `triaged` first. Then suggest each one's own decision, the
+   first with the set and every other joining it by the first's key:
+   `{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"..."},"why":{"note":"..."},"set":{"need":"<what they cannot do today, in one or two sentences>","new":{"title":"<the work>","kind":"shop/shop-work"}}}}`,
+   or `"work": "SHOPW-4"` in place of `new` for an item they widen; then
+   `{"item":"REQ-14","suggest":{"move":"accept","values":{...},"why":{...},"set":{"with":"REQ-12"}}}`.
+   Say the work on the set alone, never as a `work` value. A request of
+   the set may have a pick of its own, such as a decline. Its note is
+   what its own asker reads, so answer what that person asked.
+   With `acts: do`, file or widen the one piece of work, link it
+   `came-from` each request, and accept each with its own note.
+10. When requests ask for what the hub or the program's own product
+    already does another way, that is a **habit**: people ask because
+    they do not know it is there. Answer each asker in their note with
+    how to do it now, and suggest `resolve` for each, as a set with no
+    work. Then raise **one insight** for the habit, in the space's
+    insight type (`vantage_outline <space>` lists its types). List
+    the open ones first (`?base: insight state: open`): one that names
+    this habit already takes a note in place of a second. Else
+    `vantage_write` to `<space>/work/<type>` with a title that
+    says the habit, `severity` and `subject` labels, the requests by key,
+    and a line `Help page to write: <its title>`, with what it must show.
+    One insight for one habit, never one for each request. A space that
+    keeps no insight type gets none: say the habit and the page in your
+    summary.
+11. When you cannot work one out, hand it back: move it to `new` with a
     note of what you tried and what you would need. A person works it
     from there. Before you end, list `?state: triaging` again: each
     request you started is moved on, asked of its asker, or handed back.
-11. End with a summary: how many it read, aligned, restated, triaged,
+12. End with a summary: how many it read, aligned, restated, triaged,
     declined on a line, asked, handed back, and sent to a person to
-    decide. The install's meter counts the same from the hub, with how
+    decide; each set, with its need and its requests; and each habit,
+    with its insight. The install's meter counts the same from the hub, with how
     many of its verdicts a person overruled (`installs/<id>`).
 
 **Its rules.**
@@ -127,7 +170,7 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
   `guidance` too: where what it asks for is what the hub refuses, leave
   that out, send the rest, and say so in your summary. When the hub
   still refuses and you cannot tell why, hand the request back (step
-  10) with the refusal's words in the note; one you already moved to
+  11) with the refusal's words in the note; one you already moved to
   `triaged` waits on its owner, so leave it a note with those words.
 - **Never leave one you started.** A request still in `triaging` when
   your run ends goes to a new run; once two runs got to it and left it,
@@ -140,8 +183,13 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
 - **A note on any move.** A suggestion fills the values its move needs,
   and a note on any move, needed or not: accept needs none, and the
   card still shows your note for the person to send.
-- **One card per request.** Suggest one decision, never several; a newer
-  suggestion replaces the last.
+- **One card per request, or per set.** Suggest one decision for each
+  request, never several; a newer suggestion replaces the last, and one
+  sent with no `set` takes the request out of its set.
+- **A set merges nothing.** Each request keeps its own values, its own
+  alignment, its own pick, and its own answer. A set never spans two
+  spaces. A request that repeats another is a duplicate (step 4), never
+  a set.
 - **When the install is turned off or removed,** every request still
   with it goes back to `new`, with a note that says so. Turned on again,
   those requests come back to it.
@@ -152,7 +200,8 @@ the run has:
 | Step | Hub's tools | HTTP |
 |---|---|---|
 | List the work | `vantage_outline ?state: triaging` | `GET /items?query=state%3A%20triaging` |
-| Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
+| Read the requests | `vantage_read` with every key at once | `GET /text/read?address=REQ-12`, for each |
+| See what else they asked | `vantage_outline ?base: request state: open` | `GET /items?query=base%3A%20request%20state%3A%20open` |
 | Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the type its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"type": "problem", "priority": "high", "size": "small"}}` |
@@ -161,5 +210,7 @@ the run has:
 | Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
 | Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |
 | Suggest the decision | `vantage_item` with `suggest` | `POST /items/REQ-12/suggest` `{"move": "accept", "values": {"note": "..."}, "why": {"note": "..."}}` |
+| Suggest a set | `vantage_item` with one `suggest` for each request, the first with `set` and its `need`, the rest `"set": {"with": "REQ-12"}` | `POST /items/REQ-12/suggest` with `"set"`, for each |
+| Raise a habit | `vantage_write` to the insight type's list | `PUT /items` `{"kind": "shop/insights", "title": "...", "labels": {"severity": "low", "subject": "..."}, "body": "..."}` |
 
 An HTTP write sends an `Idempotency-Key` header.

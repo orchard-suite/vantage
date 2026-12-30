@@ -6,7 +6,7 @@
  */
 import type { MouseEvent } from 'react';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
-import { lineId, linesOf, lineSize, stackLine, type Line } from '../../../hub/src/desk/stack.ts';
+import { lineId, linesOf, lineSize, stackCount, stackLine, type Line } from '../../../hub/src/desk/stack.ts';
 import { LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
 import { HINT, deskHref, foldAt, leadOf, lookOf, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -87,7 +87,7 @@ function StackRow({ s, here, open }: { readonly s: NonNullable<Line['stack']>; r
       <DeskGlyph g={first.glyph} tone={first.tone} />
       <a className="dq-open" href={href} onClick={go}>
         {s.head}
-        <span className="dq-cnt">{s.rows.length} items</span>
+        <span className="dq-cnt">{stackCount(s)}</span>
       </a>
       <Meta frees={s.rows.reduce((n, r) => n + r.weight.frees, 0)} at={at} />
       <span className="dq-about">{stackLine(s)}</span>

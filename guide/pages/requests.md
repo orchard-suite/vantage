@@ -97,6 +97,23 @@ A request from someone outside the team has to be checked like this before you c
 
 A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
 
+### Answer requests that share a need
+
+People often ask for different things because of one problem. The agent reads all the waiting requests first, and looks for that. When it finds some that belong together, you get one card in your [Inbox](view:inbox) for all of them.
+
+![Three requests on one card, with one need](pictures/request-set.webp)
+
+The card says the problem once. It names one piece of work that would fix it. Under that is each request, with the answer the agent would give.
+
+1. Read the problem and the work. You can change the work.
+2. Look at each request. Change its answer or its words if you do not agree.
+3. Untick a request that does not belong. It stays in your Inbox, on a card of its own.
+4. Press the button at the bottom. It sends every answer you left ticked.
+
+Each person gets their own answer, on their own request. The requests are never joined into one. If one answer cannot be sent, it stays on the card and says why. The others still go.
+
+Sometimes many people ask for something your team can already do in another way. Then the agent adds one note to the space's insights. It says which help page to write.
+
 When the agent is turned on, it also reads the requests that were already waiting. If it only reads a request when someone presses **Triage**, it takes just the waiting ones from people outside the space. A request the agent gave back stays with you.
 
 Sometimes the agent cannot sort a request. Then the request goes back to **Incoming**, with a note that says why, and a person answers it. This happens when:

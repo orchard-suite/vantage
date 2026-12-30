@@ -24,7 +24,9 @@ import type { SproutPick } from '../sprout/desk-read.ts';
 import type { CaseNote, Rest, Rests } from '../desk/record-case.ts';
 import type { BatchRow } from '../decisions/batch.ts';
 import type { DiffLine } from './record-view.ts';
+import { NEW_WORK } from '../tracking/request-set-shape.ts';
 
+export { NEW_WORK };
 export type { BatchRow };
 
 export type { Act, ChangeCard, Ends, Repeat, SproutPick };
@@ -105,8 +107,33 @@ export interface StackView extends StackWords {
   readonly items: readonly { readonly row: string; readonly key: string; readonly title: string; readonly href: string; readonly meta?: string; readonly question: string }[];
 }
 
+/** One request of a set: who asked, the moves its reader may pick, and the one the agent picked. */
+export interface SetItem {
+  readonly row: string;
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  readonly asker?: string;
+  /** The moves open on it, each with what it needs; the agent's pick carries its suggestion. */
+  readonly acts: readonly Act[];
+}
+
+/** Requests that share one need (VAN-3155): the need, the one piece of work for all of them, and each request with its pick. */
+export interface SetView {
+  readonly id: string;
+  readonly lane: Lane;
+  /** The agent that read them together. */
+  readonly who: Asker;
+  readonly need: string;
+  /** The work it named: an item, or new work by its title and type (`new:<type>`); none when it accepts none of them. */
+  readonly work?: { readonly value: string; readonly title: string; readonly href?: string };
+  /** The types of work the space files. */
+  readonly kinds: readonly { readonly value: string; readonly name: string }[];
+  readonly items: readonly SetItem[];
+}
+
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
-export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly stack: StackView; /** The places its items take in the list, first to last. */ readonly at: number; readonly to: number; readonly of: number; /** The snooze choices every workspace of its items offers. */ readonly snooze: readonly string[] } | { readonly empty: true; readonly gone: boolean };
+export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly stack: StackView | SetView; /** The places its items take in the list, first to last. */ readonly at: number; readonly to: number; readonly of: number; /** The snooze choices every workspace of its items offers. */ readonly snooze: readonly string[] } | { readonly empty: true; readonly gone: boolean };
 
 /** A move in the Inbox: the row it opens and that row's card, which take their place in the page the reader holds. */
 export interface DeskCard {
@@ -222,9 +249,6 @@ export function nextStep(s: StageView): NextStep {
 
 /** The lines a Done when field holds, one criterion each, without list marks. */
 export const criteriaIn = (text: string): string[] => text.split('\n').map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim()).filter(Boolean);
-
-/** The value of a work input that files new work, before the kind it is filed as. */
-export const NEW_WORK = 'new:';
 
 /**
  * The work an act files before its move (VAN-3155): the put that makes it,
