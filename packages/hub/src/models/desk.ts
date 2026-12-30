@@ -85,7 +85,7 @@ export async function wantOrgDesks(db: Db, orgId: string): Promise<void> {
   db.tell(WORK_CHANNEL, 'wanted');
 }
 
-/** One mark for what an organization's Desks read off the feed: records, conflicts, approvals, access, and spaces. */
+/** One mark for what an organization's Desks read off the feed: records, conflicts, approvals, new versions, access, and spaces. */
 export async function orgMarks(db: Db, orgId: string): Promise<string> {
   const row = await db.query<{ mark: string }>(
     `select concat_ws('|',
@@ -93,6 +93,9 @@ export async function orgMarks(db: Db, orgId: string): Promise<string> {
        (select md5(coalesce(string_agg(concat(number, state, ruling, pick::text), ',' order by number), '')) from standard_conflicts where org_id = $1 and state = 'open'),
        (select concat(count(*), '/', coalesce(max(updated_at), 'epoch'::timestamptz)) from sources where org_id = $1 and approval = 'pending'),
        (select concat(count(*), '/', coalesce(max(updated_at), 'epoch'::timestamptz)) from publications where org_id = $1 and approval = 'pending'),
+       (select md5(coalesce(string_agg(concat(name, offered, version, mark, reaches, facts ->> 'tested', approved_version, approved_mark, approved_reaches), ',' order by name), '')) from agent_templates where org_id = $1),
+       (select md5(coalesce(string_agg(concat(template, version, is_on), ',' order by template), '')) from tool_switches where org_id = $1),
+       (select string_agg(id, ',' order by id) from sprout_trials where org_id = $1 and state = 'on'),
        (select concat(count(*), '/', coalesce(max(created_at), 'epoch'::timestamptz)) from grants where org_id = $1),
        (select concat(count(*), '/', coalesce(max(created_at), 'epoch'::timestamptz)) from team_members where org_id = $1),
        (select concat(count(*) filter (where system_role is not null), '/', string_agg(system_role, '' order by id), '/', count(*) filter (where disabled_at is null)) from users where org_id = $1),

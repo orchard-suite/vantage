@@ -209,7 +209,7 @@ function settingOf(k: KindLife, o: RoomOpts): RoomKind['setting'] {
       return { words: 'none: a person starts work' };
     case 'approval':
     case 'gate':
-      return { words: 'none: a new connector or publication waits for an admin' };
+      return { words: 'none: a new connector, publication, or version waits for an admin' };
     default:
       return { words: groupOf(k.need) === 'real' ? 'none: it needs a person' : 'none yet' };
   }

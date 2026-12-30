@@ -96,6 +96,8 @@ export interface PaneNeed extends About {
   readonly tone: 'bad' | 'warn';
   readonly title: string;
   readonly detail: string;
+  /** It waits for a yes. */
+  readonly gated?: true;
   /** `open` is a sheet of this page (`person:<id>`); `href` a page of its own. */
   readonly act?: { readonly label: string; readonly open?: string; readonly href?: string };
 }

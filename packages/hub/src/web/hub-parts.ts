@@ -12,6 +12,8 @@ import type { HubBox, Need, Room } from './hub-parts-shape.ts';
 import { plural } from './library.ts';
 import { dayName } from './money-days.ts';
 import { adminRoom, CONTROL_ROOM, type AdminPage } from './settings-model.ts';
+import { sproutHref } from './sprout-paths.ts';
+import type { Release } from '../templates/releases.ts';
 
 /** How many lines Needs an admin holds. */
 const NEEDS_SHOWN = 8;
@@ -154,7 +156,7 @@ function goesOut(f: HubFacts): HubBox[] {
       small: p.total ? `${plural(p.total, 'publication')} send out` : 'Nothing publishes from this hub',
       tone: p.failed ? 'bad' : p.waiting ? 'warn' : p.total ? 'ok' : 'idle',
       status: p.failed ? `${n(p.failed)} failed last time` : p.waiting ? `${plural(p.waiting, 'waits', 'wait')} for approval` : p.total ? 'Each sent last time' : 'None set up',
-      ...(p.failed ? { issue: { title: `${plural(p.failed, 'publication')} failed the last time ${p.failed === 1 ? 'it' : 'they'} sent`, detail: 'What they send is out of date where people read it.', act: room('connectors'), result: 'Each failed publication shows its error. Send it again or stop it' } } : {}),
+      ...(p.failed ? { issue: { title: `${plural(p.failed, 'publication')} failed the last time ${p.failed === 1 ? 'it' : 'they'} sent`, detail: 'What they send is out of date where people read it.', act: room('connectors'), result: 'Each failed publication shows its error. Send it again or stop it' } } : p.waiting ? { issue: { title: `${plural(p.waiting, 'publication')} ${p.waiting === 1 ? 'waits' : 'wait'} for approval`, detail: 'A publication sends nothing until an admin approves it.', act: room('connectors'), result: 'Each publication waits in your Inbox as an approval', gated: true } } : {}),
       lead: p.total ? `${plural(p.total, 'publication')} send this hub's documents out.` : 'Nothing publishes from this hub.',
       lines: [],
     },
@@ -179,14 +181,35 @@ function runsIt(f: HubFacts): HubBox[] {
   ];
 }
 
-const RANK = { bad: 0, warn: 1 } as const;
+/** The worst first: what is wrong, then what waits for a yes, then the rest. */
+export const rankOf = (n: { readonly tone: 'bad' | 'warn'; readonly gated?: true }): number => (n.tone === 'bad' ? 0 : n.gated ? 1 : 2);
 
 export const hubBoxes = (f: HubFacts): readonly HubBox[] => [...comesIn(f, f.at.getTime()), ...hubDoes(f), ...goesOut(f), ...runsIt(f)];
 
 const ORDER = { high: 0, medium: 1, low: 2 } as const;
 
+/** New versions of one kind that wait for a yes, as one line; broken when people have none of the tools until it comes. */
+function releasesNeed(kind: Release['kind'], all: readonly Release[]): Need | undefined {
+  const of = all.filter((r) => r.kind === kind);
+  if (!of.length) return undefined;
+  const agent = kind === 'agent';
+  const one = of.length === 1 ? of[0]! : undefined;
+  const out = !agent && of.some((r) => r.was === null);
+  return {
+    id: `releases:${kind}`,
+    tone: out ? 'bad' : 'warn',
+    title: one ? (agent && one.was === null ? `A new agent, ${one.title}, waits for your yes` : `Version ${one.version} of ${one.title} waits for your yes`) : `${n(of.length)} new versions of ${agent ? 'agents' : 'tools'} wait for your yes`,
+    detail: `${one ? '' : `${of.slice(0, 3).map((r) => r.title).join(', ')}${of.length > 3 ? `, and ${of.length - 3} more` : ''}. `}${out ? 'Until then, nobody has the tools that wait with no older version.' : 'Until then, people keep what they have.'}`,
+    act: { label: 'Read and approve', href: sproutHref(agent ? 'agents' : 'apps'), page: 'sprout' },
+    result: 'Each one shows what changed, with the button that approves it',
+    gated: true,
+  };
+}
+
 /** What waits on an admin that no part of the hub stands for. */
 const LOOSE: readonly ((f: HubFacts) => Need | undefined)[] = [
+  ({ releases }) => releasesNeed('agent', releases),
+  ({ releases }) => releasesNeed('tools', releases),
   ({ stranded: x }) => (x ? { id: 'people', tone: 'warn', title: `${plural(x, 'personal space')} ${x === 1 ? 'waits' : 'wait'} for a Platform admin`, detail: 'Its person is disabled, and a System admin who disables a person never takes their content.', act: { ...room('people'), label: 'See who', href: paneHref({ list: 'left' }), role: 'platform' }, result: 'Each person who left opens with the act that takes their personal space' } : undefined),
   ({ unpriced: x }) => (x ? { id: 'budgets', tone: 'warn', title: `${plural(x, 'piece')} of agent work ended this month without a cost`, detail: 'A budget cannot hold what is not priced.', act: { ...room('money'), label: 'See who', href: paneHref({ list: 'mute' }) }, result: 'The people whose agents sent no cost show with what each one used' } : undefined),
 ];
@@ -199,5 +222,5 @@ export function hubNeeds(f: HubFacts, boxes: readonly HubBox[] = hubBoxes(f)): r
     ...f.sprout.map((x): Need => ({ id: x.id, tone: x.tone, title: x.title, detail: x.says, act: { label: x.label, href: x.href, page: 'sprout' }, result: x.result })),
     ...[...f.governance.findings].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]).filter((x) => x.severity !== 'low').map((x): Need => ({ id: `${x.kind}:${x.href}`, tone: x.severity === 'high' ? 'bad' : 'warn', title: x.title, detail: x.detail, act: { label: 'Open', href: x.href, page: 'records' }, result: 'The finding opens where you fix it' })),
   ];
-  return all.sort((a, b) => RANK[a.tone] - RANK[b.tone]).slice(0, NEEDS_SHOWN);
+  return all.sort((a, b) => rankOf(a) - rankOf(b)).slice(0, NEEDS_SHOWN);
 }

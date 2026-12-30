@@ -352,14 +352,13 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
       );
     case 'gate': {
       const g = s.gate;
-      const facts: [string, string][] = [[g.kind === 'connector' ? 'Reads' : 'Sends to', g.what], ['Space', g.workspaceName], ...(g.by ? [['Changed by', g.by] as [string, string]] : [])];
       return (
         <>
-          <Facts facts={facts} />
+          <Facts facts={g.facts} />
           <Meta>
-            <span>{g.kind === 'connector' ? 'Until an admin approves it, it reads nothing and its pushes are refused.' : 'Until an admin approves it, it never runs.'}</span>
+            <span>{g.says}</span>
             <a className="link" href={s.row.href}>
-              See every connector and publication
+              {g.see}
             </a>
           </Meta>
         </>
