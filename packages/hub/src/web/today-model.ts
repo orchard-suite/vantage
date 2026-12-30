@@ -260,7 +260,7 @@ export interface WidgetData {
   readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed' | 'ruling' | 'latest'> | Unread;
   readonly 'space-incoming': SpacePart<never, 'incoming' | 'incomingTotal'> | Unread;
   readonly 'space-lead': SpacePart<never, 'lead'> | Unread;
-  readonly 'space-next': (SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> & Partial<Pick<SpaceFacts, 'lineup' | 'sprintLineup' | 'elsewhere'>>) | Unread;
+  readonly 'space-next': (SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> & Partial<Pick<SpaceFacts, 'lineup' | 'sprintLineup' | 'capacity' | 'elsewhere'>>) | Unread;
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
   readonly 'space-orders': SpacePart<'started'> | Unread;
   readonly 'space-docs': SpacePart<'docs' | 'docsTotal' | 'library'> | Unread;

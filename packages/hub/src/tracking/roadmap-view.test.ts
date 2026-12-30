@@ -7,6 +7,11 @@ import { kindNamed } from './kinds.ts';
 import { KIND_CHANNEL_PREFIX } from './store.ts';
 import { link, move, put } from './write.ts';
 import { tellFeed } from './feed-teller.ts';
+import { finish } from './work.ts';
+import { queryRoadmap, roadmapOf } from './roadmap-view.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+import { kindOutline } from '../text/items.ts';
+import { write } from '../text/change.ts';
 
 /** A roadmap item's cost seen in use, as ORC-0072 asks of work filed from use. */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
@@ -93,5 +98,48 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     await new Promise((r) => setTimeout(r, 50));
     await stop();
     expect(heard).toEqual(['{"items":true}']);
+  });
+
+  test("an owner that holds more hours in now than it stated is over: split, finished, unsized, and unplanned work adds none, and its team's work elsewhere counts", async () => {
+    const { t, me, p, ws } = await seeded();
+    const scope = (id: string, name: string, kind: string, parent?: string) => ({ id, name, kind, ...(parent ? { parent } : {}), steward: 'author@example.com', facets: [], topics: {}, profile: {} });
+    await replaceScopes(t.ctx.db, p.orgId, 'hub', [scope('team:deck', 'Deck', 'team'), scope('checkout', 'Checkout', 'program', 'team:deck'), scope('billing', 'Billing', 'program')]);
+    await t.ctx.db.query("insert into teams (id, org_id, slug, name) values ('tm-deck', $1, 'deck', 'Deck')", [p.orgId]);
+    let n = 0;
+    const work = async (into: string | undefined, given: Record<string, unknown>): Promise<string> => (await put(t.ctx, p, { kind: 'SW', title: `Work ${++n}`, ...(into ? { plan: into } : {}), ...given }, `w${n}`)).key;
+    // Five finished runs of an hour and a half: what an L takes here.
+    for (let i = 0; i < 5; i++) {
+      const key = await work(undefined, { labels: { size: 'L' }, scope: 'billing', owner: 'me' });
+      await move(t.ctx, p, key, { to: 'doing' }, `go${i}`);
+      await finish(t.ctx, p, key, { move: 'done', run: { summary: 'Built it.', proof: [], seconds: 5400 } }, `f${i}`);
+    }
+    const sprint = await work(undefined, { kind: `${ws.slug}/plans`, title: 'Sprint 1' });
+    const L = { labels: { size: 'L' } };
+    const split = await work(undefined, { ...L, kind: 'PLAN', body: SEEN, scope: 'checkout' });
+    await work(sprint, { ...L, scope: 'checkout', parent: split });
+    await work(sprint, { ...L, scope: 'checkout' });
+    await work(sprint, { scope: 'checkout' });
+    await work(sprint, { labels: { size: 'S' }, scope: 'checkout' });
+    await work(undefined, { ...L, scope: 'checkout' });
+    // Built, and waiting only on its release.
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: 'title: Shop delivery\nkind: { prefix: DL, name: Shop delivery, base: delivery-gated }\nviews: []\n' }) })).status).toBe(201);
+    const built = await work(sprint, { ...L, kind: 'DL', body: SEEN, scope: 'checkout' });
+    await t.ctx.db.query("update item_rows set state = 'delivery', class = 'in-progress' where key = $1", [built]);
+    // Deck's own team holds one in Billing.
+    await work(sprint, { ...L, scope: 'billing', owner: 'team:deck' });
+    await move(t.ctx, p, sprint, { to: 'running' }, 'run');
+    expect((await roadmapOf(t.ctx, p, 'SW')).capacity).toBeUndefined();
+    const saved = await write(t.ctx, p, [{ address: 'steering', text: 'scopes:\n  checkout: { hours: 2 }\n  team:deck: { hours: 4.5 }\n  billing: { hours: 40 }\n' }], undefined, { surface: 'mcp' });
+    expect(saved[0]!.message).toStartWith('saved');
+    const data = await roadmapOf(t.ctx, p, 'SW');
+    expect(data.capacity?.map((o) => [o.scope, o.words])).toEqual([
+      ['checkout', '3 of 2 hours a week, over by 1 h (1 not sized, 1 not measured yet)'],
+      ['billing', '1½ of 40 hours a week'],
+      ['team:deck', '4½ of 4½ hours a week (1 not sized, 1 not measured yet)'],
+    ]);
+    // An agent reads the same words; an epic is in now by its part, and adds no hours of its own.
+    expect(await kindOutline(t.ctx, p, 'SW', 'now')).toContain('hours in now: Checkout (checkout) 3 of 2 hours a week, over by 1 h');
+    expect((await roadmapOf(t.ctx, p, 'PLAN')).capacity?.map((o) => [o.scope, o.need])).toEqual([['checkout', 3], ['team:deck', 4.5]]);
+    expect((await queryRoadmap(t.ctx, p, 'scope: checkout state: open')).capacity).toHaveLength(3);
   });
 });
