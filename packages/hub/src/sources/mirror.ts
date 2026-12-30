@@ -8,8 +8,8 @@
  * one it has gets a `mirrored` event with what changed, its new comments
  * as notes, its new history entries as `tracked` events, and its new
  * attachments as files, each once, by its id in the tracker. Every person a
- * ticket names is a hub person, pending until they sign in (VAN-3090). Links are kept as the tracker said them, so a link to a ticket
- * that arrives in a later batch is made when it arrives. A ticket deleted
+ * ticket names is a hub person, pending until they sign in (VAN-3090). Its
+ * links and its parent are `mirror-links.ts`. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
 import { parseDocument } from 'yaml';
@@ -22,23 +22,22 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import { classOf, kindById, kindNamed, startState, stateOf, takesPart, type KindRow } from '../tracking/kinds.ts';
+import { classOf, kindById, kindNamed, startState, stateOf, type KindRow } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { commit, saveBody } from '../tracking/write.ts';
 import { defaultsFor, ownerOf } from '../tracking/owner.ts';
 import { trackedOf, trackerPeople, type Tracked, type TrackerPeople } from '../tracking/tracker-people.ts';
 import { isWorked } from '../tracking/worked.ts';
 import { trackerName } from '../tracking/mirrored.ts';
-import { stateById } from '../tracking/store.ts';
-import { isVersionRef, versionRef } from '../tracking/version-ref.ts';
 import { bodyOf } from '../tracking/import-tickets.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
 import { addUnmapped, keepLabels, parseMapping, personKey, placeTicket, type Mapping, type Unmapped } from '../tracking/import-map.ts';
-import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
+import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type Owner } from '../tracking/state.ts';
 import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
 import { declareMissingLabels, STANDARD_LABELS, staleLeftOut, withStandardLabels } from './mirror-kind.ts';
 import type { MirrorSetup } from './mirror-setup.ts';
+import { keepLinks, reconcileLinks, settleParents } from './mirror-links.ts';
 import { missedChanges, readHeard } from './mirror-heard.ts';
 import { maskMirror } from './mirror-mask.ts';
 
@@ -90,9 +89,6 @@ export interface MirrorResult {
   readonly missed: readonly string[];
   readonly warnings: readonly string[];
 }
-
-/** The links a mirror keeps between its own items, read from the tracker's side of each ticket. */
-const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates', 'toward'];
 
 /** The tracker's own words for where the mirror reads, as an item's body says it came from. */
 export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): string => `${trackerName(m.tracker)} ${m.site} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project}`;
@@ -286,67 +282,6 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
   out.files += files.rows.length;
 }
 
-/** Keeps each ticket's links as the tracker last said them, and the versions it names: `toward` each it is to ship in, `relates` to each it was found in. */
-async function keepLinks(db: Db, workspaceId: string, tickets: readonly Ticket[]): Promise<void> {
-  for (const t of tickets) {
-    await db.query('delete from workspace_mirror_links where workspace_id = $1 and from_ref = $2', [workspaceId, t.key]);
-    const versions = [...(t.versions?.fixes ?? []).map((id) => ({ type: 'toward', key: versionRef(id) })), ...(t.versions?.affects ?? []).map((id) => ({ type: 'relates', key: versionRef(id) }))];
-    for (const l of [...t.links, ...versions]) await db.query('insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, $2, $3, $4) on conflict do nothing', [workspaceId, t.key, l.type, l.key]);
-  }
-}
-
-/**
- * Makes the mirror's links between its own items match what the tracker
- * says, for the tickets of this batch and every item that names one of
- * them: a parent is `part-of` where the parent's kind takes the part, else
- * `relates`; a block is `waits-on`; a duplicate is `duplicates`; a pair
- * that relates is one link, from the lower key; a version is `toward` where
- * the ticket is to ship in it, and `relates` where it was found in it.
- */
-export async function reconcileLinks(r: Pick<Run, 'ctx' | 'p' | 'm'>, keys: readonly string[]): Promise<number> {
-  const ws = r.m.workspace_id;
-  const named = await r.ctx.db.query<{ from_ref: string }>('select distinct from_ref from workspace_mirror_links where workspace_id = $1 and to_ref = any($2::text[])', [ws, [...keys]]);
-  const refs = [...new Set([...keys, ...named.map((x) => x.from_ref)])];
-  const items = await r.ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref is not null', [ws]);
-  const byRef = new Map(items.map((i) => [i.ref, i.id]));
-  const mine = new Set(items.map((i) => i.id));
-  const rows = await r.ctx.db.query<{ from_ref: string; type: string; to_ref: string }>('select from_ref, type, to_ref from workspace_mirror_links where workspace_id = $1 and from_ref = any($2::text[])', [ws, refs]);
-  let linked = 0;
-  for (const ref of refs) {
-    const id = byRef.get(ref);
-    const s = id ? await stateById(r.ctx.db, id) : undefined;
-    if (!s) continue;
-    const kind = await kindById(r.ctx.db, s.kindId);
-    if (!kind) continue;
-    const want: { rel: LinkRel; target: string }[] = [];
-    for (const l of rows.filter((x) => x.from_ref === ref)) {
-      const target = byRef.get(l.to_ref);
-      if (!target || target === s.id) continue;
-      if (l.type === 'subtask-of') {
-        const parent = await stateById(r.ctx.db, target);
-        const pk = parent ? await kindById(r.ctx.db, parent.kindId) : undefined;
-        want.push({ rel: pk && takesPart(pk, kind) ? 'part-of' : 'relates', target });
-      } else if (l.type === 'depends-on') want.push({ rel: 'waits-on', target });
-      else if (l.type === 'duplicates') want.push({ rel: 'duplicates', target });
-      else if (l.type === 'toward') want.push({ rel: 'toward', target });
-      else if (l.type === 'relates' && (isVersionRef(l.to_ref) || ref < l.to_ref)) want.push({ rel: 'relates', target });
-    }
-    const have = s.links.filter((l) => MIRRORED.includes(l.rel) && mine.has(l.target));
-    const events: EventData[] = [
-      ...have.filter((h) => !want.some((x) => x.rel === h.rel && x.target === h.target)).map((h) => ({ type: 'unlinked' as const, rel: h.rel, target: h.target })),
-      ...want.filter((x, i) => !have.some((h) => h.rel === x.rel && h.target === x.target) && want.findIndex((y) => y.rel === x.rel && y.target === x.target) === i).map((x) => ({ type: 'linked' as const, rel: x.rel, target: x.target })),
-    ];
-    // An item is part of one parent: a part-of a foreign link holds goes first.
-    const old = s.links.find((l) => l.rel === 'part-of' && !mine.has(l.target));
-    if (old && events.some((e) => e.type === 'linked' && e.rel === 'part-of')) events.unshift({ type: 'unlinked', rel: 'part-of', target: old.target });
-    if (!events.length) continue;
-    const members = await membersOf(r.ctx.db, r.m.org_id, kind.definition);
-    await commit({ ctx: r.ctx, p: r.p, key: undefined, quiet: true }, s.id, async () => ({ events: events.map((data) => ({ id: s.id, data })), line: `linked ${s.key} as its tracker does`, key: s.key, named: (x) => namedBy(kind.definition, x, members) }));
-    linked += events.filter((e) => e.type === 'linked').length;
-  }
-  return linked;
-}
-
 /** What a mirror keeps of what its mapping could not place: every value met since the mapping changed, each with its newest count. */
 export function keptUnmapped(before: Unmapped, run: Unmapped): Unmapped {
   const out: Unmapped = Object.fromEntries(Object.entries(before ?? {}).map(([k, v]) => [k, { ...v }]));
@@ -389,16 +324,20 @@ export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> 
 }
 
 /**
- * Declares on the Jira mirror's kinds each label its mapping fills that they
- * lack, for a run that brought no ticket: a label new to the mirror reaches
- * its kinds, and its items are owed a fill, however quiet the project.
+ * Brings the Jira mirror's kinds and items up to what the hub carries now,
+ * for a run that brought no ticket: a label new to the mirror reaches its
+ * kinds, its kinds take each other's items as parts, and an item whose
+ * tracker's parent it is not yet part of becomes its part, however quiet the
+ * project. Answers what it declared and how many items gained their parent.
  */
-export async function keepMirrorLabels(ctx: AppContext, source: SourceRow): Promise<string[]> {
+export async function keepMirror(ctx: AppContext, source: SourceRow): Promise<{ readonly declared: readonly string[]; readonly linked: number }> {
   const m = await liveMirrorBySource(ctx.db, source.id);
   const home = m?.tracker === 'jira' && m.kind_id ? await kindById(ctx.db, m.kind_id) : undefined;
-  if (!m || !home) return [];
+  if (!m || !home) return { declared: [], linked: 0 };
+  const p = writerOf(source, m);
   const { mapping } = await inKindTerms(ctx.db, m.org_id, mirrorMapping(m), home.address.split('/')[0]);
-  return declareMissingLabels(ctx, writerOf(source, m), m.workspace_id, home, mapping, []);
+  const declared = await declareMissingLabels(ctx, p, m.workspace_id, home, mapping, []);
+  return { declared, linked: await settleParents({ ctx, p, m }) };
 }
 
 /**
@@ -416,7 +355,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const { mapping } = await inKindTerms(ctx.db, m.org_id, rule ?? mirrorMapping(m), found.address.split('/')[0]);
   const warnings: string[] = [];
   // A label the kinds lack is declared before any ticket is written with it: a custom field's by the first value Jira sends for it.
-  const declared = await declareMissingLabels(ctx, p, m.workspace_id, found, mapping, tickets).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
+  const declared = await declareMissingLabels(ctx, p, m.workspace_id, found, mapping, tickets, m.tracker === 'jira').catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
   if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
   const home = declared.length ? ((await kindById(ctx.db, m.kind_id)) ?? found) : found;
   const u: Unmapped = {};
@@ -451,7 +390,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
     ctx.log.warn('mirror.events.missed', { workspaceId: m.workspace_id, sourceId: source.id, missed: missed.length, keys: missed.slice(0, 20) });
   }
   await keepLinks(ctx.db, m.workspace_id, tickets);
-  const linked = await reconcileLinks(r, tickets.map((t) => t.key));
+  const linked = (await reconcileLinks(r, tickets.map((t) => t.key))) + (await settleParents(r));
   // What the mapping could not place stays said until the mapping changes: each value with the count from the last run that met it.
   if (!rule) await ctx.db.query("update workspace_mirrors set unmapped = $2 where workspace_id = $1", [m.workspace_id, JSON.stringify(keptUnmapped(m.unmapped, r.u))]);
   ctx.log.info('mirror.written', { workspaceId: m.workspace_id, sourceId: source.id, tickets: tickets.length, ...out, linked, unmapped: Object.keys(r.u).length, failed: warnings.length });

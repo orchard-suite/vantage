@@ -4,7 +4,7 @@ import { world } from '../testing.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { ingestBatch } from './ingest.ts';
-import { keepMirrorLabels, mirrorFields, mirrorTickets } from './mirror.ts';
+import { keepMirror, mirrorFields, mirrorTickets } from './mirror.ts';
 import { parseMapping } from '../tracking/import-map.ts';
 import { sourceById } from './repo.ts';
 import { owedFillOf } from './mirror-fill.ts';
@@ -15,7 +15,6 @@ const SHOP = `title: Shop
 kind:
   name: Shop
   base: work-item
-  parts: [shop]
 views: []
 `;
 
@@ -29,6 +28,7 @@ owner: Assignee
 people: { acct-ada: ada@example.com }
 labels:
   Components: { label: components }
+  Issue Type: ~
   Priority: ~
 `;
 /** The same mapping, as every mapping that does not name the priority reads now. */
@@ -89,7 +89,7 @@ describe("a Jira mirror carries each ticket's priority", () => {
     const s = await seeded();
     await s.carry();
     // a run that brought no ticket still declares it, and owes its items the fill
-    expect(await keepMirrorLabels(s.t.ctx, await s.source())).toEqual([`${s.t.made.mirror}/shop: priority (text)`]);
+    expect((await keepMirror(s.t.ctx, await s.source())).declared).toEqual([`${s.t.made.mirror}/shop: priority (text)`]);
     expect(await s.fill()).toEqual(['Priority']);
     expect((await servedConfig(s.t.ctx, await s.source())) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
     const was = { one: await s.itemOf('SHOP-1'), two: await s.itemOf('SHOP-2'), three: await s.itemOf('SHOP-3') };
@@ -124,9 +124,9 @@ describe("a Jira mirror carries each ticket's priority", () => {
     const s = await seeded();
     await s.carry();
     // an earlier release declared the priority and owed nothing: the label is on the kind, and no item carries it
-    expect(await keepMirrorLabels(s.t.ctx, await s.source())).toEqual([`${s.t.made.mirror}/shop: priority (text)`]);
+    expect((await keepMirror(s.t.ctx, await s.source())).declared).toEqual([`${s.t.made.mirror}/shop: priority (text)`]);
     await s.t.ctx.db.query("update workspace_mirrors set fill = '{}' where workspace_id = $1", [s.t.made.workspaceId]);
-    expect(await keepMirrorLabels(s.t.ctx, await s.source())).toEqual([]);
+    expect((await keepMirror(s.t.ctx, await s.source())).declared).toEqual([]);
     expect(await s.t.ctx.db.query("select key from items where key like 'SHOP-%' and labels ? 'priority'")).toEqual([]);
     // the next run is asked for the priority alone
     expect((await servedConfig(s.t.ctx, await s.source())) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
@@ -148,6 +148,28 @@ describe("a Jira mirror carries each ticket's priority", () => {
     expect(r.warnings).toEqual([]);
     expect(await s.itemOf('SHOP-1')).toEqual(was);
     expect(await s.fill()).toEqual([]);
+  });
+
+  test('items mirrored before the hub kept issue types and parents gain both on runs that read no ticket whole', async () => {
+    const s = await seeded();
+    // SHOP-3 is a sub-task of the story SHOP-2, under the epic SHOP-1: the hub kept their links, and made no part and no type of them.
+    await s.t.ctx.db.query("insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, 'SHOP-3', 'subtask-of', 'SHOP-2'), ($1, 'SHOP-2', 'subtask-of', 'SHOP-1')", [s.t.made.workspaceId]);
+    await s.t.ctx.db.query("update workspace_mirrors set standard = '{Priority}' where workspace_id = $1", [s.t.made.workspaceId]);
+    const parents = async () => Object.fromEntries((await s.t.ctx.db.query<{ key: string; parent: string | null }>('select i.key, p.key as parent from items i left join items p on p.id = i.parent_id where i.workspace_id = $1', [s.t.made.workspaceId])).map((r) => [r.key, r.parent]));
+
+    expect((await s.ingest({ tickets: [], setup: { ...SETUP, statuses: SETUP.statuses.map((x) => ({ ...x, types: ['Epic', 'Story', 'Sub-task', 'Chore'] })) } })).warnings).toEqual([]);
+    expect(await parents()).toEqual({ 'SHOP-1': null, 'SHOP-2': 'SHOP-1', 'SHOP-3': 'SHOP-2' });
+    expect(await s.fill()).toContain('Issue Type');
+
+    const typed = (key: string, type: string) => ({ key, fields: { 'Issue Type': f(type) } });
+    expect((await s.ingest({ filled: { fields: ['Issue Type'], tickets: [typed('SHOP-1', 'Epic'), typed('SHOP-2', 'Story')] } })).warnings).toEqual([]);
+    expect((await s.ingest({ filled: { fields: ['Issue Type'], tickets: [typed('SHOP-3', 'Sub-task')], done: true } })).warnings).toEqual([]);
+    expect([(await s.labelsOf('SHOP-1'))['type'], (await s.labelsOf('SHOP-2'))['type'], (await s.labelsOf('SHOP-3'))['type']]).toEqual(['Epic', 'Story', 'Sub-task']);
+    expect(await s.fill()).not.toContain('Issue Type');
+    // The kind offers the types its items have, never one the project only allows, and takes its own items as parts once the space is the team's.
+    const kind = (await kindNamed(s.t.ctx.db, s.t.made.orgId, `${s.t.made.mirror}/shop`))!;
+    expect(kind.definition.labels.find((l) => l.name === 'type')?.choices).toEqual(['Epic', 'Story', 'Sub-task']);
+    expect(kind.definition.partIds).toContain(kind.id);
   });
 });
 
@@ -214,7 +236,7 @@ describe('a mirror made before the hub carried the priority', () => {
     expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('text');
     const after = await row();
     expect(after.fill).toEqual(['Priority']);
-    expect(after.standard).toEqual(['Priority']);
+    expect(after.standard).toEqual(['Priority', 'Issue Type']);
     expect(parseMapping(after.mapping).labels).not.toHaveProperty('Priority');
     expect((await servedConfig(t.ctx, source)) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
     expect(await mirrorFields(t.ctx.db, 'jm2')).toContain('Priority');
