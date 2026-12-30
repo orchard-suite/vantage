@@ -38,9 +38,10 @@ async function chiefBeside({ ctx, p }: At, old: Reminded): Promise<Block> {
     ? [{ kind: 'words', text: 'No answer yet this month.', quiet: true }]
     : rows.some((r) => r.people < FEW)
       ? [{ kind: 'words', text: `Fewer than ${FEW} people used one of the two this month, so its cost would point at somebody.`, quiet: true }]
-      : rows.map((r) => bar(r.chief ? 'The daily chief' : 'Every other chat', r.usd, most, `${dollars(r.usd)}, ${count(r.answers)} answers`));
+      : rows.map((r) => bar(r.chief ? 'The daily chief' : 'Every other chat', r.usd, most, dollars(r.usd)));
+  const shown = parts[0]?.kind === 'bar' && rows.length === 2;
   const items = (n: number): string => `${count(n)} old ${n === 1 ? 'item' : 'items'}`;
-  return section('chief', 'The daily chief of staff, beside every other chat', parts, { says: old.mentioned ? `The chief brought ${items(old.mentioned)} back up this month, and people acted on ${count(old.acted)} within ${ACTED_DAYS} days.` : 'The chief brought no old item back up this month.' });
+  return section('chief', 'The daily chief of staff, beside every other chat', parts, { says: `${shown ? `The chief gave ${count(rows[0]!.answers)} of the ${count(rows[0]!.answers + rows[1]!.answers)} answers. ` : ''}${old.mentioned ? `The chief brought ${items(old.mentioned)} back up this month, and people acted on ${count(old.acted)} within ${ACTED_DAYS} days.` : 'The chief brought no old item back up this month.'}` });
 }
 
 const seatBox = (label: string, text: string, seat: SeatSettings | undefined, fields: readonly Field[]): Act => ({ kind: 'value', label, text, form: { says: 'The hub cannot see what you bought, so an admin writes it here.', method: 'PATCH', url: SETTINGS, into: 'seat', base: { ...seat }, fields, save: 'Save' } });

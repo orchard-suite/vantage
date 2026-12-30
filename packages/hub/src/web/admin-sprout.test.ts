@@ -84,8 +84,8 @@ describe("Sprout's admin page", () => {
       await deleteConversations(t.ctx.db, who, [chief]);
     }
     const page = JSON.stringify((await pageModel(t, '/admin/sprout/cost', admin, 'sprout-console')).view);
-    expect(page).toContain('$10.00, 5 answers');
-    expect(page).toContain('8 answers');
+    expect(page).toContain('The chief gave 5 of the 13 answers.');
+    expect(page).toContain('$10.00');
     expect(await (await t.app.request('/api/v1/admin/sprout-use.csv', { headers: admin })).text()).toMatch(/,chief,1,/);
   });
 
