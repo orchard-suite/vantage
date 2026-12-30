@@ -185,6 +185,17 @@ Press **More details** under the facts to see the rest.
 | Duplicates | Someone already asked for the same thing |
 | Relates to | It helps to know about, and nothing more |
 
+## Read a file on an item
+
+1. Under the item, press **Files**, then the file's name. It opens over the page.
+
+   ![A file opened from an item, with its Copy button marked](pictures/item-file.webp)
+
+2. If the item has more than one file, press the arrows at the sides to see the others.
+3. Press **Download** to keep the file.
+
+A text file, such as Markdown or a script, also has **Copy**. It copies the whole file as it was written, ready to paste.
+
 ## Say something is wrong with finished work
 
 1. Open the finished item. Press the three dots, then **Something is wrong**.

@@ -3,7 +3,8 @@
  * size, a strip of every file beside it, and arrows that step through them.
  * A picture zooms and pans, a PDF opens in the browser's own reader, a page
  * opens in a frame where nothing in it runs, and Markdown and text read as
- * they are. A file the browser cannot draw is not here: its link downloads.
+ * they are, with a button that copies the file as it was written. A file the
+ * browser cannot draw is not here: its link downloads.
  *
  * `useFileViewer` takes over a plain click on any link to one of the files,
  * wherever on the page it stands: in the list, beside the line it proves, or
@@ -14,11 +15,12 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent,
 import { PLAIN } from '../../../render/src/theme.ts';
 import { downloadOf, type PreviewKind } from '../../../hub/src/tracking/file-preview.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { useCopy } from '../chat/lib/use-copy.ts';
 import { ZoomableImage, type ZoomableImageHandle } from '../chat/media/zoomable-image.tsx';
 import { Button } from '../chat/ui/button.tsx';
 import { cn } from '../chat/ui/cn.ts';
 import { Dialog, DialogPopup, DialogTitle } from '../chat/ui/dialog.tsx';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, DownloadIcon, FileIcon, OpenIcon } from '../chat/ui/icons.tsx';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileIcon, OpenIcon } from '../chat/ui/icons.tsx';
 import { hubFetch } from '../lib/door.ts';
 import { Alert } from './alert.tsx';
 
@@ -69,8 +71,9 @@ function Picture({ file, handle }: { readonly file: ViewedFile; readonly handle:
   );
 }
 
-function Written({ file }: { readonly file: ViewedFile }) {
-  const text = useQuery({
+/** A written file's text, read once for the page that shows it and the button that copies it. */
+const useFileText = (file: ViewedFile) =>
+  useQuery({
     queryKey: ['file-text', file.href],
     queryFn: async ({ signal }) => {
       const r = await hubFetch(file.href, { signal });
@@ -80,6 +83,27 @@ function Written({ file }: { readonly file: ViewedFile }) {
     staleTime: Infinity,
     retry: false,
   });
+
+/** Copies the whole file as it was written: Markdown keeps its marks. It waits for the text, so the copy starts inside the click. */
+function CopyFile({ file }: { readonly file: ViewedFile }) {
+  const text = useFileText(file).data;
+  const [refused, setRefused] = useState(false);
+  const { copy, copied } = useCopy(() => setRefused(true));
+  const press = (): void => {
+    if (!text) return;
+    setRefused(false);
+    copy(text);
+  };
+  return (
+    <Button size="sm" variant="outline" disabled={!text} onClick={press}>
+      {copied ? <CheckIcon className="text-accent-ink" /> : <CopyIcon />}
+      <span aria-live="polite">{refused ? 'Could not copy' : copied ? 'Copied' : 'Copy'}</span>
+    </Button>
+  );
+}
+
+function Written({ file }: { readonly file: ViewedFile }) {
+  const text = useFileText(file);
   if (text.isError) return <Unshown href={file.href} name={file.name} />;
   if (text.data === undefined) return <p className="m-0 text-m text-muted">Opening the file.</p>;
   return (
@@ -175,6 +199,7 @@ function FileViewer({ files, start, onClose }: { readonly files: readonly Viewed
           <Button size="sm" variant="ghost" aria-label="Open in a new tab" title="Open in a new tab" render={<a href={file.href} target="_blank" rel="noopener" />}>
             <OpenIcon />
           </Button>
+          {file.preview === 'markdown' || file.preview === 'text' ? <CopyFile key={file.href} file={file} /> : null}
           <Button size="sm" variant="outline" render={<a href={downloadOf(file.href)} download={file.name} />}>
             <DownloadIcon />
             Download
