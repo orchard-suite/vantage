@@ -12,7 +12,7 @@
  * wait, and the host sends again what the hub missed.
  */
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
-import { HOST_CONTRACT, isEvent, isHello, isReply, isRoom, frameFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
+import { HOST_CONTRACT, isEvent, isHello, isNamed, isReply, isRoom, frameFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -22,13 +22,12 @@ import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts'
 import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
-import { titleFrom } from './instructions.ts';
 import { keepRoom } from './room/keep.ts';
-import { plainWords } from './chat-links.ts';
 import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { isChatNews } from '../tracking/wake-words.ts';
-import { HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
+import { HANDED, handed, handedOf, type Handed } from './hosted-words.ts';
+import { firstTitle, nameOn, takeName } from './hosted-names.ts';
 import { ENDED } from './takeover.ts';
 import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
@@ -87,14 +86,14 @@ async function runsOn(tx: Db, at: Hosted): Promise<{ readonly model?: string; re
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
-async function open(o: Sending, at: Hosted, text: string, anew = false): Promise<'start' | 'resume' | undefined> {
+async function open(o: Sending, at: Hosted, first: Parameters<typeof firstTitle>[0], anew = false): Promise<'start' | 'resume' | undefined> {
   const { tx } = o;
   if (await full(tx, at)) {
     await tellFull(tx, at);
     return undefined;
   }
   const person = await personOf(tx, at.user_id);
-  const name = await hostName(tx, at, text);
+  const called = nameOn(at, first);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
   const repository = await runRepository(o.ctx, tx, at.id);
   const on = { ...(at.host === SHARED_HOST ? (at.template ? { template: at.template } : {}) : await runsOn(tx, at)), ...(repository ? { repository } : {}) };
@@ -103,7 +102,7 @@ async function open(o: Sending, at: Hosted, text: string, anew = false): Promise
   if (from && from.at === null && !from.fork) await keep(tx, at, { session: null });
   const session = from?.fork ? from.session : at.session;
   const goesOn = from && (from.at !== null || from.fork) ? { from: { at: from.at, ...(from.fork ? { fork: from.fork } : {}) } } : {};
-  await put(tx, at, session !== null ? { do: 'resume', conversation: at.id, person, name, session, ...on, ...goesOn } : { do: 'start', conversation: at.id, person, name, ...on });
+  await put(tx, at, session !== null ? { do: 'resume', conversation: at.id, person, ...called, session, ...on, ...goesOn } : { do: 'start', conversation: at.id, person, ...called, ...on });
   await keep(tx, at, { state: 'opening', n: 0 });
   await appendIn(tx, at.id, [{ kind: 'opening', on: at.host }]);
   // The start is timed from the person's ask that waits for it, kept through a resume that becomes a start.
@@ -172,7 +171,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     const m = await handedOf(tx, at.id, at.held);
     const turn = at.held;
     if (m && at.state === 'closed') {
-      await open(o, at, m.text);
+      await open(o, at, m);
       return;
     }
     await keep(tx, at, { held: null });
@@ -192,7 +191,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   }
   if (at.state === 'closed') {
     // The shared host takes a conversation's commands in the order they come (docs/host-contract.md): the message goes right behind its open, not a round trip later.
-    const opened = await open(o, at, next.text);
+    const opened = await open(o, at, next);
     if (opened === undefined || at.host !== SHARED_HOST) return;
     if (opened === 'start') await keep(tx, at, { recall: true });
   }
@@ -202,7 +201,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
     ...(next.steered !== null ? [] : [{ ...sentOf(next), ...(next.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}) }]),
-    ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(plainWords(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
+    ...(at.title ? [] : [{ kind: 'titled' as const, title: firstTitle(next) }]),
     { kind: 'state', state: 'working' },
   ]);
   await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, ...(await handedTo(o, at, { ...next, resumes: from })) });
@@ -320,7 +319,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
       if (c.do === 'resume' && r.why === 'no-session') {
         // The host let the session go, its own or the one it was to fork: the conversation goes on in a new one, told what was said before.
         await keep(tx, at, { state: 'closed', session: null });
-        await open({ ctx, tx }, at, (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '', true);
+        await open({ ctx, tx }, at, (await maybe<Handed>(tx, `select ${HANDED} from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1`, [at.id])) ?? { text: '', points: null, attachments: null }, true);
         return;
       }
       await keep(tx, at, { state: 'closed' });
@@ -501,7 +500,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
  * anywhere else there is lost and ends failed; a message whose send the old
  * process never took goes to the new one; and every command still on its
  * way to those was the old process's, so it goes, but that the hub is
- * through with one, which any process of the host does. A conversation it holds
+ * through with one, or what one is called, which any process of the host takes. A conversation it holds
  * keeps its turn and its commands, which go to it again (GRF-1005).
  */
 async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> {
@@ -519,7 +518,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       [...whoseArgs(key), holds],
     );
     const kept = held.map((r) => r.id);
-    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[])) and command ->> 'do' <> 'settle'`, [...whoseArgs(key), kept]);
+    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[])) and command ->> 'do' not in ('settle', 'rename')`, [...whoseArgs(key), kept]);
     const rows = await tx.query<{ id: string }>(
       `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
         where ${whose(key, 1, 'c')} and not (c.id = any($3::text[]))
@@ -528,7 +527,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       [...whoseArgs(key), kept],
     );
     // A message sent since the first delete queued a start of its own; with the rows held, none can come after this one.
-    await tx.query("delete from sprout_host_commands where conversation_id = any($1::text[]) and command ->> 'do' <> 'settle'", [rows.map((r) => r.id)]);
+    await tx.query("delete from sprout_host_commands where conversation_id = any($1::text[]) and command ->> 'do' not in ('settle', 'rename')", [rows.map((r) => r.id)]);
     for (const { id } of rows) {
       const at = await lock(tx, id, ctx.config.SPROUT_HOSTED_PER_PERSON);
       if (!at) continue;
@@ -575,6 +574,7 @@ export async function hostSaid(ctx: AppContext, key: Line, lines: readonly strin
   // Each conversation goes on beside the others, in its own order (hosted-lanes.ts).
   const went = await Promise.allSettled(lanes.map(async (parts) => { for (const p of parts) await ('reply' in p ? replied(ctx, key, p.reply) : happened(ctx, key, p.events[0]!.conversation, p.events)); }));
   for (const w of went) if (w.status === 'rejected') throw w.reason;
+  for (const f of frames.filter(isNamed)) await takeName(ctx, key, f);
   // Here means heard: a machine whose words the hub could not keep sends them again, and reads as away until they are kept.
   await hostHere(ctx, key);
   if (key.userId === undefined) await letIn(ctx, key.orgId);

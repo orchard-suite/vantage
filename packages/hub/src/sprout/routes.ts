@@ -36,6 +36,7 @@ import { fillFromDirectory } from './admin/person.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
+import { tellName } from './hosted-names.ts';
 import { defaultPlace, keptPicks, mayRun, placeIfAny, startConversation } from './start.ts';
 import { cannot, PICKED_AT_START, type Ability } from './abilities.ts';
 import { pickModel } from './model-pick.ts';
@@ -287,7 +288,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
     const { title, space, ...place } = await body(c, ChangeSchema);
     if (space !== undefined) await moveTo(ctx, c.get('principal')!, row, space);
-    if (title !== undefined) await append(ctx.db, row.id, [{ kind: 'titled', title }]);
+    if (title !== undefined) await append(ctx.db, row.id, [{ kind: 'titled', title }]).then(() => tellName(ctx, row.id));
     await changePlace(ctx.db, o, row.id, place);
     return c.json(await markedSummary(ctx, c.get('principal')!, await ownConversation(ctx.db, o, row.id)));
   });

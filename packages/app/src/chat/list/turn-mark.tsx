@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { chatKind, KIND_EMOJI, type ChatKind } from '../../../../hub/src/sprout/chat-kind.ts';
 import { SpaceTile } from '../../kit/marks.tsx';
 import { cn } from '../ui/cn.ts';
 import { BriefcaseIcon, ChatIcon } from '../ui/icons.tsx';
@@ -13,21 +14,13 @@ import { isIndefiniteSnooze, snoozeWakeLabel } from './snooze.ts';
 import { resolveActivityTimestamp } from './sort.ts';
 import { ageText, isAway, NO_SPACE, chatTurn, type DotKind, type Turn } from './turns.ts';
 
-/** What a conversation is for: the day, building an item, shaping one, or whatever its person asks. */
-export type ChatKind = 'chief' | 'build' | 'shape' | 'sprout';
+export const kindOf = (c: Pick<ConversationSummary, 'day' | 'mark'>): ChatKind => chatKind({ day: c.day, works: c.mark?.works });
 
-export const kindOf = (c: Pick<ConversationSummary, 'day' | 'mark'>): ChatKind => (c.day ? 'chief' : c.mark?.works === 'start' ? 'build' : c.mark?.works === 'step' ? 'shape' : 'sprout');
-
-const KIND: Record<ChatKind, { readonly emoji: string; readonly name: string }> = {
-  chief: { emoji: '💼', name: CHIEF },
-  build: { emoji: '🤖', name: 'Builder' },
-  shape: { emoji: '💭', name: 'Shaping' },
-  sprout: { emoji: '🌱', name: 'Sprout chat' },
-};
+const KIND_NAME: Record<ChatKind, string> = { chief: CHIEF, build: 'Builder', shape: 'Shaping', sprout: 'Sprout chat' };
 
 /** The kind in words: a step goes by its own name, so a team that renames one reads its own word. */
-export const kindWords = (c: Pick<ConversationSummary, 'day' | 'mark'>): string => (kindOf(c) === 'shape' ? (c.mark?.tag ?? KIND.shape.name) : KIND[kindOf(c)].name);
-export const kindEmoji = (c: Pick<ConversationSummary, 'day' | 'mark'>): string => KIND[kindOf(c)].emoji;
+export const kindWords = (c: Pick<ConversationSummary, 'day' | 'mark'>): string => (kindOf(c) === 'shape' ? (c.mark?.tag ?? KIND_NAME.shape) : KIND_NAME[kindOf(c)]);
+export const kindEmoji = (c: Pick<ConversationSummary, 'day' | 'mark'>): string => KIND_EMOJI[kindOf(c)];
 
 function KindMark({ conversation: c, dim }: { readonly conversation: ConversationSummary; readonly dim: boolean }) {
   return (
