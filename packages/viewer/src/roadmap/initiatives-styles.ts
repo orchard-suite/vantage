@@ -66,6 +66,9 @@ button.in-stop:disabled{cursor:default}
 .in-col li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:var(--fs-s);line-height:1.35}
 .in-entry{min-width:0;color:var(--ink);text-decoration:none}a.in-entry:hover{text-decoration:underline}
 .in-quiet{color:var(--muted)}
+.in-shipped{max-height:420px;overflow:auto}
+.in-earlier{padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;font-weight:590;cursor:pointer}
+.in-earlier:hover{text-decoration:underline}
 .in-loose{margin:10px 0 0 44px;color:var(--muted);font-size:var(--fs-s)}
 .in-none{margin:28px 0 0;color:var(--muted);font-size:var(--fs-s)}
 

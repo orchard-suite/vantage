@@ -10,11 +10,13 @@
  * initiative whole, Open opens the plan or item that started it, and
  * Answer opens the part that asks a question; a chip starts its part from
  * the top (VAN-5063). Opening a line lists what runs next, what shipped
- * and when, and what crosses other work.
+ * and when, and what crosses other work; what shipped opens to its full
+ * history (VAN-3051).
  */
-import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, type Crossing, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream } from '@vantage/layout/core';
+import { dayIn, minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, type Crossing, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { matches, type Find } from './schedule.ts';
+import type { ShelfPage } from './shelf.ts';
 
 export interface InitiativesHost {
   readonly data: ScheduleData;
@@ -26,6 +28,8 @@ export interface InitiativesHost {
   readonly opened?: string;
   /** Opens or closes a line. */
   toggle(stream: string): void;
+  /** Everything an epic shipped, once its shelf is open, and what opens it or reads on (VAN-3051). */
+  readonly shelf?: { of(epic: string): ShelfPage | undefined; open(epic: string): void };
   /** Opens the start sheet: the initiative whole, or from its top up to `upTo`. */
   start?(program: string, stream: string, upTo?: string): void;
   /** The bands: each program in its lineup, or each horizon across programs. */
@@ -281,10 +285,25 @@ function lists(host: InitiativesHost, s: ScheduleStream, run: readonly ScheduleC
   next.appendChild(ol);
 
   const shipped = column('Shipped');
-  const ul = h('ul');
-  for (const r of s.recent.slice(0, LISTED)) ul.appendChild(entry(r.title, day(r.at), r.url));
-  const earlier = s.shipped - Math.min(LISTED, s.recent.length);
-  if (earlier > 0) ul.appendChild(h('li', 'in-quiet', `${earlier} earlier`));
+  const ul = h('ul', 'in-shipped');
+  ul.dataset['shelf'] = s.key;
+  const shelf = host.shelf?.of(s.key);
+  const held = new Set(shelf?.items.map((i) => i.key));
+  // What shipped since the shelf was read stands above it.
+  const fresh = s.recent.filter((r) => !held.has(r.key));
+  for (const r of shelf?.items.length ? fresh : s.recent.slice(0, LISTED)) ul.appendChild(entry(r.title, day(r.at), r.url));
+  const today = host.data.now.slice(0, 10);
+  for (const i of shelf?.items ?? []) ul.appendChild(entry(i.title, i.ended ? dayIn(i.ended, today) : i.stateText, i.url));
+  const earlier = s.shipped - (shelf?.items.length ? fresh.length + shelf.items.length : Math.min(LISTED, s.recent.length));
+  if (earlier > 0 && (!shelf || shelf.more)) {
+    const li = ul.appendChild(h('li', 'in-quiet'));
+    if (host.shelf) {
+      const b = li.appendChild(h('button', 'in-earlier', shelf?.busy ? 'Reading…' : `Show ${earlier} earlier`));
+      b.type = 'button';
+      b.dataset['earlier'] = s.key;
+      b.addEventListener('click', () => host.shelf!.open(s.key));
+    } else li.textContent = `${earlier} earlier`;
+  }
   if (!s.shipped) ul.appendChild(h('li', 'in-quiet', 'Nothing yet'));
   shipped.appendChild(ul);
 

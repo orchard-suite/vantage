@@ -23,6 +23,9 @@ export function shortDay(day: string): string {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
+/** The same day, with its year when that is not `today`'s: a past scrolled far enough back meets the same month twice. */
+export const dayIn = (day: string, today: string): string => (day.slice(0, 4) === today.slice(0, 4) ? shortDay(day) : `${shortDay(day)}, ${day.slice(0, 4)}`);
+
 /** The text cut with an ellipsis so it fits the width at this size and weight. */
 export function fit(text: string, size: number, weight: FontWeight, width: number): string {
   if (textWidth(text, size, weight) <= width) return text;

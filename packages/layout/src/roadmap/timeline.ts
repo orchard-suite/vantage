@@ -8,7 +8,7 @@
  */
 import { RULES } from '../style.ts';
 import { dayNumber, dayText, fit, isOpen, shortDay } from './common.ts';
-import { laneFacts, outcomeLanes, spanOf } from './outcomes.ts';
+import { laneFacts, outcomeLanes, spanOf, type Span } from './outcomes.ts';
 import { milestonesOf, undatedOf, waitLines } from './plan.ts';
 import type { Mark, RoadmapData, RoadmapLayout } from './types.ts';
 
@@ -19,21 +19,41 @@ const WEEK = 7;
 /** A span longer than this many days ticks by month, not by week. */
 const WEEKLY_MAX_DAYS = 120;
 
-/** The first and last day on the scale, as day numbers: the recent past the bars reach, to the furthest forecast or promise. */
-export function roadmapWindow(data: RoadmapData): { start: number; end: number } {
+/** Where each bar sits: only what stands as a bar sets the scale, a part of a drawn item, or an item with no drawn parts. An initiative's own span is its lane's. */
+function barSpans(data: RoadmapData): Span[] {
   const today = dayNumber(data.today);
-  const recent = today - TL.history;
-  // Only what stands as a bar sets the scale: a part of a drawn item, or an item with no drawn parts. An initiative's own span is its lane's.
   const keys = new Set(data.items.map((i) => i.key));
   const parents = new Set(data.items.flatMap((i) => (i.parent && keys.has(i.parent) ? [i.parent] : [])));
   const bars = data.items.filter((i) => (i.parent && keys.has(i.parent)) || !parents.has(i.key));
-  const spans = bars.map((i) => spanOf(i, today)).filter((s) => s !== undefined && (s.kind !== 'done' || s.end > recent));
-  const start = Math.max(today - TL.reach, Math.min(today - WEEK, ...spans.map((s) => s!.start))) - 1;
-  const ends = data.items.flatMap((i) => (isOpen(i) ? [i.promised, i.planned?.end] : [])).concat(milestonesOf(data).flatMap((m) => [m.date, m.p85]));
-  const end = Math.min(today + TL.reach, Math.max(today + TL.ahead, ...spans.map((s) => s!.end), ...ends.filter((d): d is string => d !== undefined).map(dayNumber))) + 1;
-  return { start, end };
+  return bars.map((i) => spanOf(i, today)).filter((s): s is Span => s !== undefined);
 }
 
+/** The first of these days, or `least` when none is before it: a long past has more bars than a call takes arguments. */
+const firstOf = (days: readonly number[], least: number): number => days.reduce((a, b) => Math.min(a, b), least);
+
+/** The first day a timeline can go back to with the finished work it holds (VAN-3051): the day the oldest bar began, or, while older work is still to be read, the first day it holds whole. */
+export function pastEdge(data: RoadmapData): number {
+  if (data.past) return dayNumber(data.past.from) + 1;
+  return firstOf(barSpans(data).map((s) => s.start), dayNumber(data.today)) - 1;
+}
+
+/**
+ * The first and last day on the scale, as day numbers: the recent past the
+ * bars reach, to the furthest forecast or promise. A reader who went back
+ * further names the day, `since`. It never opens on a day whose finished
+ * work is not all here, which would draw busy days as empty ones.
+ */
+export function roadmapWindow(data: RoadmapData, since?: number): { start: number; end: number } {
+  const today = dayNumber(data.today);
+  const recent = today - TL.history;
+  const spans = barSpans(data).filter((s) => s.kind !== 'done' || s.end > recent);
+  const near = Math.max(today - TL.reach, firstOf(spans.map((s) => s.start), today - WEEK)) - 1;
+  const wanted = Math.min(near, since ?? near);
+  const start = data.past ? Math.max(wanted, Math.min(today - 1, pastEdge(data))) : wanted;
+  const ends = data.items.flatMap((i) => (isOpen(i) ? [i.promised, i.planned?.end] : [])).concat(milestonesOf(data).flatMap((m) => [m.date, m.p85]));
+  const end = Math.min(today + TL.reach, Math.max(today + TL.ahead, -firstOf(spans.map((s) => -s.end), 0), ...ends.filter((d): d is string => d !== undefined).map(dayNumber))) + 1;
+  return { start, end };
+}
 
 export function layoutTimeline(data: RoadmapData): RoadmapLayout {
   const { start, end } = roadmapWindow(data);

@@ -1,9 +1,10 @@
-/** Hash routes: `#view`, `#view/node`, `#view/node?open=container`, and `#view/node?since=<time>`, which shows what changed in the view since then. */
+/** Hash routes: `#view`, `#view/node`, `#view/node?open=container`, `#view?level=<kind>`, a roadmap narrowed to one level (VAN-3051), and `#view/node?since=<time>`, which shows what changed in the view since then. */
 export interface Route {
   readonly view?: string;
   readonly node?: string;
   readonly open?: string;
   readonly since?: string;
+  readonly level?: string;
 }
 
 export function parseRoute(hash: string): Route {
@@ -14,11 +15,13 @@ export function parseRoute(hash: string): Route {
   const [view, node] = path.split('/').map((s) => decodeURIComponent(s));
   const open = params.get('open');
   const since = params.get('since');
+  const level = params.get('level');
   return {
     ...(view ? { view } : {}),
     ...(node ? { node } : {}),
     ...(open ? { open } : {}),
     ...(since ? { since } : {}),
+    ...(level ? { level } : {}),
   };
 }
 
@@ -26,8 +29,8 @@ export function formatRoute(r: Route): string {
   if (!r.view) return '#';
   let out = `#${encodeURIComponent(r.view)}`;
   if (r.node) out += `/${encodeURIComponent(r.node)}`;
-  if (r.open) out += `?open=${encodeURIComponent(r.open)}`;
-  return out;
+  const kept = (['open', 'level'] as const).flatMap((k) => (r[k] ? [`${k}=${encodeURIComponent(r[k])}`] : []));
+  return kept.length ? `${out}?${kept.join('&')}` : out;
 }
 
 /**
