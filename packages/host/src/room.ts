@@ -1,8 +1,8 @@
 /**
  * The room a host runs its conversations in, as it tells the hub: the
  * nodes, each box on them, the shapes it keeps warm, and whether the
- * cluster is adding a node. A host says it about every 30 seconds to a hub
- * that takes `room`, and leaves out what it may not read. It names a box by
+ * cluster is adding a node. A host says it about once a minute to a hub that
+ * takes `room`, and more often while the hub says someone looks, and leaves out what it may not read. It names a box by
  * its conversation and never by its person: the hub knows whose it is.
  * CPU is in cores, memory in bytes.
  */

@@ -49,6 +49,9 @@ export const SPROUT_TABS = {
 export type SproutTabbed = keyof typeof SPROUT_TABS;
 export const isTabbed = (path: string): path is SproutTabbed => Object.hasOwn(SPROUT_TABS, path);
 
+/** The stream an open Running now page holds. */
+export const ROOM_LIVE = '/service/running/live';
+
 /** A page of the section, or one under it. */
 export const sproutHref = (page: SproutPage | SproutUnder | 'service/running' | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
   const query = Object.entries(q).flatMap(([k, v]) => (v ? [`${k}=${encodeURIComponent(v)}`] : [])).join('&');

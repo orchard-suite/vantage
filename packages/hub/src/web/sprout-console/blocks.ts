@@ -147,6 +147,8 @@ export interface ConsolePage {
   readonly leaf?: true;
   /** It shows this minute: an open one is read again after this many seconds. */
   readonly again?: number;
+  /** The stream that says it moved, held open while someone looks. */
+  readonly live?: string;
   readonly acts: readonly Act[];
   readonly blocks: readonly Block[];
   readonly roster?: Roster;
