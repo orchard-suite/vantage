@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.7](https://github.com/orchard-suite/vantage/compare/v11.84.6...v11.84.7) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** draw no style from a name no token has ([8ed9661](https://github.com/orchard-suite/vantage/commit/8ed96619714884151f2d2af76cc9b4f76ac71e64))
+* **vantage:** give every sprout setting its control ([eb5d94e](https://github.com/orchard-suite/vantage/commit/eb5d94eb1e8114e725b5d58a64eaceee536457b2))
+
 ## [11.84.6](https://github.com/orchard-suite/vantage/compare/v11.84.5...v11.84.6) (2026-12-30)
 
 ### Bug Fixes
