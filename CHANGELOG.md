@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.87.3](https://github.com/orchard-suite/vantage/compare/v11.87.2...v11.87.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** name the epic being built on a profile ([861a988](https://github.com/orchard-suite/vantage/commit/861a988cc7c63889e3d0dc8db16484e6f7a9773f))
+
 ## [11.87.2](https://github.com/orchard-suite/vantage/compare/v11.87.1...v11.87.2) (2026-12-30)
 
 ### Bug Fixes
