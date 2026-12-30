@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.94.3](https://github.com/orchard-suite/vantage/compare/v11.94.2...v11.94.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** done agents no longer wait on you ([9a3d4ce](https://github.com/orchard-suite/vantage/commit/9a3d4ce5596df66aac4e681cf523981a0afc7ce6))
+
 ## [11.94.2](https://github.com/orchard-suite/vantage/compare/v11.94.1...v11.94.2) (2026-12-30)
 
 ### Bug Fixes
