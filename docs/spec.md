@@ -6038,8 +6038,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   every five minutes, the messages they typed (a turn a hub wake started
   is not typed), the questions asked of them in chat (the `asked` count a
   journal turn carries) and on items, the steps asked of them by kind,
-  the items they and their agents filed with how many closed that day,
-  and how their runs ended (finished, stopped, sent back, restarted). The
+  the items they and their agents filed with how many closed that day
+  (shown, and held to nothing), the commits their sessions made with how
+  many name an item or a feature, and how their runs ended (finished, stopped, sent back, restarted). The
   hub keeps each release as its first process runs it (`hub_releases`),
   and a number whose days after a release are worse than the three days
   before by more than a fifth names it. Each upkeep finder's made, acted,

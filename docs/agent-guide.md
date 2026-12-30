@@ -11338,7 +11338,8 @@ person reads their own, at `/friction` or `vantage_read friction`.
   named, and not named from before steps said), and how each ended,
   `not-needed` among them, a miss against its writer; and a Yes column
   beside the other kinds of question; items filed each day, by
-  them or their agents, and how many closed that same day; each
+  them or their agents, and how many closed that same day; the
+  commits their sessions made, and how many name an item or a feature; each
   upkeep finder's made, acted, dismissed, and ignored counts; and
   how their runs ended: finished, stopped, sent back, restarted.
 - A number turns the wrong way when the days after a release, or
@@ -11379,8 +11380,8 @@ start: {n: 29, of: 38, note: counted by hand}  # leave out to keep today's
 ```
 
 - `from: score` counts a number the score keeps: `metric:` one of
-  its ten (`upkeep`, `gate`, `chatRate`, `itemRate`, `steps`,
-  `filed`, `sameDayShare`, `stopped`, `restarted`, `sentBack`), or
+  its own (`upkeep`, `gate`, `chatRate`, `itemRate`, `steps`,
+  `named`, `stopped`, `restarted`, `sentBack`), or
   `measure:` a measure it keeps by day with an optional `part:` (the
   write names them when one is wrong), and an optional `of:`, the
   measure it is a share of.
@@ -11400,8 +11401,9 @@ point, or whoever acts in the Friction room, changes it. The points
 Vantage ships change only their target, scope, and fixed by.
 
 No upkeep cards, fewer gates, fewer questions, fewer steps, fewer
-items filed and closed the same day, and fewer stopped runs are
-better. A gate stays only where someone chose that a person makes the
+stopped runs, and a larger share of changes that name their work are
+better. Items filed, and closed the day they were filed, are neither:
+a finished item is the trail of the work. A gate stays only where someone chose that a person makes the
 move. Read `friction` before you change how agents ask, file, or run,
 and again after it ships.
 

@@ -20,6 +20,7 @@ import type { WorkRule } from '../decisions/policy-schema.ts';
 import { maybe } from '../db/db.ts';
 import { allPlaces } from '../catalog/features.ts';
 import { featuresIn } from '../catalog/feature-ties.ts';
+import { NO_WORK } from './commit-words.ts';
 import { itemsByKey } from './keys.ts';
 import { jobKindOf } from './kinds.ts';
 
@@ -29,9 +30,6 @@ export interface Judged {
   readonly item: boolean;
   readonly feature: boolean;
 }
-
-/** The words of a commit that brings others in, or that a release tool writes: it is no work of its own. */
-const NO_WORK = /^(Merge |chore(\([^)]*\))?: release )/;
 
 /** What a commit still owes under a space's rule: an item, the feature it fixed, or nothing. */
 export function owes(rule: WorkRule, c: Judged): 'item' | 'feature' | undefined {

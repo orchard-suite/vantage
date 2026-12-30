@@ -12,10 +12,10 @@ The numbers at the top are about you and your agents:
 - **Cards that truly need you.** The line under it says how many others there were.
 - **Questions** you were asked, for each 100 messages you typed.
 - **Steps asked of you.** Things an agent could not do by itself.
-- **Items filed today**, and how many of them were closed the same day.
+- **Items filed today**, and how much of what your agents changed names its item or its feature.
 - **Times your agents' work stopped** or was sent back.
 
-For all of these, lower is better.
+Lower is better, with one exception. More items filed is not worse: each one says why something was made. And the more changes that name their work, the better.
 
 ## Find the worst one
 
@@ -97,7 +97,7 @@ You get one card in your Inbox, for the kind that comes up most. Press **Make it
   wrong:
     - 'The high ones'
     - 'The ones that never change'
-  why: 'For all of them, lower is better.'
+  why: 'Lower is better for all but items filed.'
   part: 'Open it'
 - ask: 'A number says "Missing". What does that mean?'
   right: 'Nothing was counted'

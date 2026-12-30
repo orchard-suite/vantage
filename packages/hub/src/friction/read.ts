@@ -35,6 +35,8 @@ export interface Day {
   readonly stepsSeen: Readonly<Record<string, number>>;
   readonly filed: number;
   readonly sameDay: number;
+  /** Commits their sessions made that are work of their own, and how many of them name an item or a feature. */
+  readonly changes: { readonly made: number; readonly named: number };
   readonly runs: { readonly finished: number; readonly stopped: number; readonly restarted: number; readonly sentBack: number };
   /** Every kept count of the day as `measure|part`, so a friction point reads any of them. */
   readonly raw: Readonly<Record<string, number>>;
@@ -66,8 +68,7 @@ export const METRICS = {
   chatRate: { words: 'Questions in chat per 100 messages you typed', better: 'lower' },
   itemRate: { words: 'Questions agents asked on items per 100 messages you typed', better: 'lower' },
   steps: { words: 'Steps asked of you', better: 'lower' },
-  filed: { words: 'Items filed', better: 'lower' },
-  sameDayShare: { words: 'Share of items closed the day they were filed', better: 'lower' },
+  named: { words: 'Share of changes that name an item or a feature', better: 'higher' },
   stopped: { words: "Agents' work stopped before it finished", better: 'lower' },
   restarted: { words: "Agents' work started again", better: 'lower' },
   sentBack: { words: "Agents' work sent back", better: 'lower' },
@@ -87,10 +88,8 @@ export function metricOf(m: Metric, d: Day): number | null {
       return d.typed ? (100 * agentAsked(d.items)) / d.typed : null;
     case 'steps':
       return Object.values(d.steps).reduce((s, n) => s + n, 0);
-    case 'filed':
-      return d.filed;
-    case 'sameDayShare':
-      return d.filed ? d.sameDay / d.filed : null;
+    case 'named':
+      return d.changes.made ? d.changes.named / d.changes.made : null;
     case 'stopped':
       return d.runs.stopped;
     case 'restarted':
@@ -123,7 +122,7 @@ const mean = (xs: readonly (number | null)[]): number | null => {
 };
 
 /** The smallest move that counts as a turn: one whole thing, or five points of a share. */
-const floorOf = (m: Metric): number => (m === 'sameDayShare' ? 0.05 : 1);
+const floorOf = (m: Metric): number => (m === 'named' ? 0.05 : 1);
 
 /**
  * Each metric that turned the wrong way after a day with releases: the
@@ -196,6 +195,7 @@ export function daysOf(rows: readonly KeptRow[], first: string, today: string): 
       stepsSeen: parts(MEASURE.stepSeen),
       filed: sum(MEASURE.filed),
       sameDay: sum(MEASURE.sameDay),
+      changes: { made: sum(MEASURE.changed), named: sum(MEASURE.changeNamed) },
       runs: { finished: sum(MEASURE.run, 'finished'), stopped: sum(MEASURE.run, 'stopped'), restarted: sum(MEASURE.run, 'restarted'), sentBack: sum(MEASURE.run, 'sent-back') },
       raw: Object.fromEntries(rs.filter((r) => r.measure !== CARD).reduce((m, r) => m.set(`${r.measure}|${r.part}`, (m.get(`${r.measure}|${r.part}`) ?? 0) + Number(r.n)), new Map<string, number>())),
     };
@@ -274,6 +274,7 @@ export interface Headline {
   readonly filedToday: number;
   readonly filed: number;
   readonly sameDay: number;
+  readonly changes: Day['changes'];
   readonly runs: Day['runs'];
 }
 
@@ -294,6 +295,7 @@ export function headlineOf(s: Pick<Score, 'days'>, days = RATE_DAYS): Headline {
     filedToday: s.days.at(-1)?.filed ?? 0,
     filed: sum((d) => d.filed),
     sameDay: sum((d) => d.sameDay),
+    changes: { made: sum((d) => d.changes.made), named: sum((d) => d.changes.named) },
     runs: { finished: sum((d) => d.runs.finished), stopped: sum((d) => d.runs.stopped), restarted: sum((d) => d.runs.restarted), sentBack: sum((d) => d.runs.sentBack) },
   };
 }

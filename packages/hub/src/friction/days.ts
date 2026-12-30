@@ -11,6 +11,7 @@ import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
+import { NO_WORK } from '../tracking/commit-words.ts';
 import { CARD } from './cards.ts';
 import { personRows } from '../models/person-events.ts';
 import { TURNED_BACK } from '../sprout/corrections-read.ts';
@@ -40,6 +41,9 @@ export const MEASURE = {
   filed: 'filed',
   /** Of those, the ones closed the day they were filed. */
   sameDay: 'same-day',
+  /** Commits the person's sessions made, a merge and a release left out, and of them the ones that name an item or a feature: how much of the code has a trail (VAN-3201). */
+  changed: 'changed',
+  changeNamed: 'change-named',
   /** How the claims runs made for the person ended. */
   run: 'run',
   /** Waits linked late (VAN-3218): a wait between two items one conversation filed, linked only after the person had spoken in it again. What had to be done first was not on the hub when the agent's turn ended. */
@@ -152,6 +156,16 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
       group by 1`,
     args,
   );
+  // A commit two runs report is one change; one kept before commits said what they name is not counted.
+  const changed = await db.query<{ day: string; made: number; named: number }>(
+    `select ${DAY('c.at')} as day, count(*)::int as made, count(*) filter (where c.names)::int as named
+       from (select left(rc.sha, 7) as sha, min(rc.at) as at, bool_or(cardinality(rc.work) + cardinality(rc.features) > 0) as names
+               from run_commits rc join runs r on r.org_id = rc.org_id and r.id = rc.run_id
+              where rc.org_id = $1 and r.user_id = $2 and rc.at >= $4 and rc.title is not null and rc.title !~ '${NO_WORK.source}'
+              group by 1) c
+      group by 1`,
+    args,
+  );
   const answered = await db.query<{ day: string; n: number }>(`select ${DAY('created_at')} as day, count(*)::int as n from sprout_turns where org_id = $1 and user_id = $2 and created_at >= $4 and outcome = 'done' group by 1`, args);
   const corrected = await db.query<{ day: string; n: number }>(`select ${DAY('k.at')} as day, count(*)::int as n from sprout_corrections k where k.org_id = $1 and k.user_id = $2 and k.at >= $4 and ${TURNED_BACK} group by 1`, args);
   // Each point counted from item history, and what the hub's judge read for the person (VAN-3196).
@@ -188,6 +202,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   for (const e of stepsEnded) out.push({ day: e.day, measure: MEASURE.stepEnded, part: e.part, n: e.n });
   for (const e of stepsSeen) out.push({ day: e.day, measure: MEASURE.stepSeen, part: e.part, n: e.n });
   for (const f of filed) out.push({ day: f.day, measure: MEASURE.filed, part: f.part, n: f.n }, { day: f.day, measure: MEASURE.sameDay, part: f.part, n: f.same });
+  for (const c of changed) out.push({ day: c.day, measure: MEASURE.changed, part: '', n: c.made }, { day: c.day, measure: MEASURE.changeNamed, part: '', n: c.named });
   for (const e of ended) out.push({ day: e.day, measure: MEASURE.run, part: e.part, n: e.n });
   for (const r of restarted) out.push({ day: r.day, measure: MEASURE.run, part: 'restarted', n: r.n });
   for (const s of sentBack) out.push({ day: s.day, measure: MEASURE.run, part: 'sent-back', n: s.n });
