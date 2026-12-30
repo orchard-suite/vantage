@@ -101,11 +101,13 @@ export interface PersonUse {
   readonly usd: number;
 }
 
-/** What a month's answers cost for each person who asked for one in it; undefined with nobody. */
-export function costEach(month: Counts, folk: readonly PersonUse[], first: string): { readonly people: number; readonly usd: number | undefined } {
-  const n = folk.filter((u) => u.last !== null && u.last >= first).length;
-  return { people: n, usd: n ? month.total('turn') / n : undefined };
+/** What some days' answers cost for each person who asked for one in them, somebody who left since among them; undefined with nobody. */
+export function costEach(counts: Counts, used: ReadonlySet<string>): { readonly people: number; readonly usd: number | undefined } {
+  return { people: used.size, usd: used.size ? counts.total('turn') / used.size : undefined };
 }
+
+/** How many of the people who have Sprout used it, so the number is always a part of the people it stands beside. */
+export const usedOf = (folk: readonly PersonUse[], used: ReadonlySet<string>): number => folk.filter((u) => u.has && used.has(u.id)).length;
 
 export async function peopleUse(db: Db, orgId: string, s: Pick<SproutConfig, 'waves' | 'rest'>, today = dayOf()): Promise<PersonUse[]> {
   const [rows, waves] = await Promise.all([

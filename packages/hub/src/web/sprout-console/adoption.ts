@@ -41,7 +41,7 @@ export const adoptionPage: Page = async (a) => {
   const spans: Span[] = Array.from({ length: bars }, (_, i) => lastDays(days, bars - 1 - i, today));
   const [folk, used, counts] = await Promise.all([peopleUse(db, p.orgId, s, today), usedIn(db, p.orgId, spans), countsIn(db, p.orgId, spans.at(-1)!)]);
   const has = folk.filter((u) => u.has);
-  const waveOf = new Map(folk.map((u) => [u.id, u.wave]));
+  const waveOf = new Map(has.map((u) => [u.id, u.wave]));
   const live = s.waves.filter((w) => begun(w.starts, today));
   const shown = live.slice(0, WAVES).map((w) => w.name);
   const rest = folk.some((u) => u.has && !shown.includes(u.wave));
@@ -64,11 +64,14 @@ export const adoptionPage: Page = async (a) => {
     section('used', `Used it each ${word}`, [
       {
         kind: 'stack',
-        says: `People who used Sprout each ${word}, by wave`,
+        says: `Of the people who have Sprout now, who used it each ${word}, by wave`,
         names: names.map((n, i) => `${n}, ${count(size(i))} people`),
         bars: spans.map((span, i) => {
           const by = names.map(() => 0);
-          for (const id of used[i]!) by[Math.max(0, shown.includes(waveOf.get(id) ?? '') ? shown.indexOf(waveOf.get(id)!) : names.length - 1)]!++;
+          for (const id of used[i]!) {
+            const wave = waveOf.get(id);
+            if (wave !== undefined) by[shown.includes(wave) ? shown.indexOf(wave) : names.length - 1]!++;
+          }
           return { label: calendarDay(span.to, span.to), values: by };
         }),
       },
