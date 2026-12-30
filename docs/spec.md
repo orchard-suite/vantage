@@ -984,9 +984,14 @@ export interface IndexTarget {
   `dryRun`). The twin's row becomes the area named `area`, so its id, its
   address, and every key, history, and link stay; the documents and
   registries `split` names go into another area of the space first, made
-  when there is none, each document under its folder's path. Everyone the
-  twin's grants name is cleared for each area it fills, its owner
-  stewards them, and it leaves the scope tree. The old address answers
+  when there is none, each document under its folder's path. Each area it fills clears
+  the people and teams the twin cleared by hand, waiting invites with
+  them; a grant the scope tree made, or one to the whole organization,
+  never carries into an area. `clears` (`[{ area, members }]`) names who
+  an area clears instead. The twin's owner stewards each area the fold
+  makes, an area that is there already keeps everyone it cleared, and
+  `dryRun` lists who each area would clear and who would not carry. The
+  twin leaves the scope tree. The old address answers
   with the area for the cleared and with nothing for anyone else. An
   agent folds only with `dryRun`.
 - Roles: org admin (everything), org reader, workspace author, workspace

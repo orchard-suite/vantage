@@ -144,7 +144,7 @@ export function FoldSection({ offer, slug }: { readonly offer: FoldOffer | undef
     }
   };
   return (
-    <AdmSec id="s-fold" title="Fold into a space" note="This space keeps what another space protects. Folded in, it becomes that space's area at the same address: every key and link keeps working, and the same people read it.">
+    <AdmSec id="s-fold" title="Fold into a space" note="This space keeps what another space protects. Folded in, it becomes that space's area at the same address: every key and link keeps working. People cleared by hand still read it. A team that read it through the organization tree does not.">
       <div className="st-ctl">
         <select className="field" aria-label="Space" value={into} onChange={(e) => setInto(e.target.value)}>
           <option value="">Pick a space</option>

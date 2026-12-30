@@ -13619,8 +13619,12 @@ team's own scope (VAN-3075).
   into another area (`[{"thing": "contracts", "area": "Security"}]`, a
   document by its slug or a registry by its prefix). Run it with
   `dryRun: true` and show your person what it says: a Platform admin
-  applies it. Every key and link stays, the twin's readers are cleared,
-  and its old address opens the area. What was never secret, the
+  applies it. Every key and link stays, and its old address opens the
+  area. Each area clears the people the twin cleared by hand. A team that
+  read the twin through the scope tree is never cleared. To name who an
+  area clears instead, give `clears` (`[{"area": "Security", "members":
+  [{"who": "user@example.com", "role": "viewer"}]}]`). The dry run lists
+  who each area would clear, and who would not carry. What was never secret, the
   steward moves out after.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
