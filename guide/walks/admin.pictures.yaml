@@ -37,6 +37,7 @@ pictures:
   - {name: sa-tools, at: /admin/sprout/apps/all, size: {width: 1300, height: 1200}, of: 'css #personal', pad: 8, crop: {height: 440}}
   - {name: sa-shelf, at: /admin/sprout/apps/all, size: {width: 1300, height: 2000}, of: 'css #shelf', pad: 8}
   - {name: sa-spend, at: /admin/sprout/limits, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
+  - {name: sa-own-limit, at: /admin/sprout/limits, size: {width: 1300, height: 1200}, of: 'css #own', pad: 8, steps: [{press: 'button "Change"'}, {see: 'button "Use everyone''s"'}]}
   - {name: sa-adoption, at: /admin/sprout/adoption, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
   - {name: sa-cost, at: /admin/sprout/cost, size: {width: 1300, height: 1200}, crop: {x: 236, height: 640}}
   - {name: sa-answers, at: /admin/sprout/answers, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
