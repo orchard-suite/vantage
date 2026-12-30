@@ -53,6 +53,7 @@ const HORIZON_WHY: Readonly<Record<string, string>> = { now: 'in a running plan'
 const EDIT_AT = 'edit at';
 const CAME_FROM = 'came from';
 const ASKER_STANDS = 'asker stands';
+const LANE = 'lane';
 const ASKED_FOR = 'asked for by';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
@@ -65,6 +66,7 @@ const FIXED: Readonly<Record<string, string>> = {
   reporter: 'the reporter is who made the item',
   [ASKED_FOR]: 'read from the requests this work answers (VAN-3211): a request joins it when its accept names this item as its work',
   [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
+  [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
   watchers: 'a person watches for themselves: vantage_item {"actions":[{"item":"<key>","watch":true}]}',
@@ -115,6 +117,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     // On the base for people's work, a tracker's words (VAN-3154): its asker is its reporter, its owner its assignee.
     [c.trackerWords ? 'reporter' : 'asker']: c.asker ?? 'nobody',
     ...(c.askerStands ? { [ASKER_STANDS]: c.askerStands } : {}),
+    ...(c.lane ? { [LANE]: c.lane } : {}),
     ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy] } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
     ...(c.scope ? { scope: c.scope } : {}),

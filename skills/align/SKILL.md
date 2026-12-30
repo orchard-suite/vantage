@@ -16,7 +16,7 @@ weigh its fix. Never do both at once: the door designs nothing.
 ## 1. Find the thing and where it stands
 
 - An item (`REQ-12`, `SW-12`): `vantage_read` it. Its card says its
-  state, how its asker stands (`asker stands:`), and any alignment
+  state, the group its asker is in (`lane:`), and any alignment
   already on it (`alignment:`; `REQ-12#alignment` gives it in full).
   One that still stands is not written again unless the facts changed.
 - Words in the conversation with no item: weigh them the same way and
