@@ -1,16 +1,16 @@
 You need to be an admin for this page. Press your face at the bottom left, then **Admin**. The [control room](view:hub-settings#control-room) opens, and everyone is on it.
 
-![Who has what: each team, with the tools its people hold](pictures/one-who.webp)
+![Who has what: each person, with their department and their tools](pictures/one-who.webp)
 
 ## Find a person
 
-1. Press the box **Find a person, team, tool, or space**, and type a name.
+1. Press the box **Find a person, department, tool, or space**, and type a name.
 2. Press the name. The whole page now shows this person alone.
 3. Press **Open them**.
 
 ![One person, with their money, their tools, and their spaces](pictures/one-person.webp)
 
-You can also press the arrow beside a team, and then a name in it.
+You can also press a name in the list.
 
 **Never signed in** means that somebody gave this person access, but they have not come yet. You do not have to make accounts. A person gets one when they sign in for the first time.
 
@@ -18,7 +18,7 @@ You can also press the arrow beside a team, and then a name in it.
 
 Under **Tools** you see each tool they have, how often they used it in 30 days, and how often it failed. Under **Spaces** you see each space they can open. Press **Change** beside a space to change what they may do there.
 
-A square with a dashed edge is a tool that most of their team has, and they do not.
+A square with a dashed edge is a tool that most of their department has, and they do not.
 
 ## Give someone a tool, or take it back {#tools}
 
@@ -27,7 +27,7 @@ A square with a dashed edge is a tool that most of their team has, and they do n
 
 ![Give someone a tool](pictures/practices/give-a-tool.json)
 
-To give a tool to many people at once, press the name of the tool at the top of the list, then **Open** and its name. **Give it to a team or person** takes both.
+To give a tool to many people at once, type the name of the tool in the box, press it, then press **Open** and its name. **Give it to a team or person** takes both.
 
 ![One tool, with who holds it and who it fails for](pictures/one-tool.webp)
 
@@ -115,8 +115,8 @@ Press **Agents** under **What runs**. Each one shows the person it works for, an
     - 'Copy yours'
   why: 'A person gets one when they sign in for the first time.'
   part: 'Find a person'
-- ask: 'A square in the list has a dashed edge. What does it say?'
-  right: 'Most of the team has this tool, and this person does not'
+- ask: 'A square beside a tool has a dashed edge. What does it say?'
+  right: 'Most of the department has this tool, and this person does not'
   wrong:
     - 'The tool is broken'
     - 'The person never used it'

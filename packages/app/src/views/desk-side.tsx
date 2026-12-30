@@ -88,8 +88,8 @@ function ShippedRow({ s }: { readonly s: ShippedView }) {
             <ol className="crit-list">
               {s.lines.map((l) => (
                 <li key={l.n} className={`crit${l.evidence ? ' met' : ''}`}>
-                  <span className="crit-t">{l.text}</span>
-                  <span className="crit-ev">{l.evidence ?? 'open'}</span>
+                  <span className="crit-t" dangerouslySetInnerHTML={{ __html: l.line.html }} />
+                  {l.evidence ? <span className="crit-ev" dangerouslySetInnerHTML={{ __html: l.evidence.html }} /> : <span className="crit-ev">open</span>}
                   {l.picture ? <CritPicture src={l.picture.src} name={l.picture.name} /> : null}
                 </li>
               ))}

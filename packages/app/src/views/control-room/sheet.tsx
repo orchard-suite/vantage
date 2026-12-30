@@ -12,7 +12,7 @@ import { get } from '../../lib/api.ts';
 import { useReads } from '../sprout-console/do.ts';
 import { CallText, giving, HeadActs, SheetLine } from './acts.tsx';
 import { Days, Mk } from './bits.tsx';
-import { calls, fails, lastWords, markOf, money, nameOf, pl, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { calls, deptPath, fails, inTeam, kin, lastWords, markOf, money, nameOf, pl, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
 
 const ROLE = { owner: 'Owns', edit: 'Can edit', read: 'Can read' } as const;
@@ -56,7 +56,7 @@ const forPerson = (m: PaneModel, t: PaneTool): boolean => m.gives && !!t.gives;
 const forTeam = (m: PaneModel, t: PaneTool, team: PaneTeam): boolean => forPerson(m, t) && team.id !== NO_TEAM;
 
 function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson; readonly sheet: Sheet | undefined }) {
-  const team = nameOf(m, 'team', p.team);
+  const teams = p.teams.flatMap((t) => nameOf(m, 'team', t) ?? []);
   const have = m.tools.filter((t) => p.hold[t.id]);
   const not = m.tools.filter((t) => !p.hold[t.id]);
   const open = m.spaces.filter((w) => p.spaces[w.id]);
@@ -70,7 +70,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
   return (
     <>
       <p className="mut">
-        {[p.title, team, ...(p.also ?? [])].filter(Boolean).join(', ')}. {p.role}.{p.left ? '' : `${p.invited ? ' Never signed in.' : ''}${use && (p.last !== null || !p.invited) ? ` Last used AI: ${lastWords(p)}.` : ''}`}
+        {[p.title, deptPath(m, p), ...teams].filter(Boolean).join(', ')}. {p.role}.{p.left ? '' : `${p.invited ? ' Never signed in.' : ''}${use && (p.last !== null || !p.invited) ? ` Last used AI: ${lastWords(p)}.` : ''}`}
       </p>
       {sheet?.says ? <p className="mut">{sheet.says}</p> : null}
       {p.left && (have.length || open.length) ? (
@@ -80,7 +80,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
       ) : null}
       {gaps.length ? (
         <p className="flag">
-          The rest of {team} has {both(gaps.map((t) => t.name))}. They do not. {gives.length ? <CallText className="lnk" label="Give it" call={giving(me, { give: gives.map((t) => t.id) })} /> : null}
+          {kin(m) === 'department' ? <>The rest of {nameOf(m, 'dept', p.depts[0])}</> : 'The rest of their team'} has {both(gaps.map((t) => t.name))}. They do not. {gives.length ? <CallText className="lnk" label="Give it" call={giving(me, { give: gives.map((t) => t.id) })} /> : null}
         </p>
       ) : null}
       <Big of={[[money(used(p)), limit], [money(untold(p)), 'not reported'], ...(use ? [[fails(p).toLocaleString('en-US'), `of ${pl(calls(p), 'call')} failed`] as const] : [])]} />
@@ -129,7 +129,7 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
       {sheet ? <HeadActs acts={sheet.acts} roster={sheet.roster ?? {}} /> : null}
       <H3 note="by team">Who holds it</H3>
       {m.teams.map((team) => {
-        const mine = all.filter((p) => p.team === team.id);
+        const mine = all.filter((p) => inTeam(p, team.id));
         const have = mine.filter((p) => p.hold[t.id]);
         const used = have.filter((p) => p.hold[t.id]![0]).length;
         const can = forTeam(m, t, team);
@@ -139,9 +139,9 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
       })}
       {gap.length ? (
         <>
-          <H3 note={gap.length}>Their team has it, they do not</H3>
+          <H3 note={gap.length}>Their {kin(m)} has it, they do not</H3>
           {gap.map((p) => (
-            <SheetLine key={p.id} mark={<Mk is="gap" />} name={person(p)} line={nameOf(m, 'team', p.team)} act={forPerson(m, t) ? <CallText label="Give" call={giving([`user:${p.id}`], { give: [t.id] })} /> : null} />
+            <SheetLine key={p.id} mark={<Mk is="gap" />} name={person(p)} line={nameOf(m, 'dept', p.depts[0]) ?? p.teams.flatMap((x) => nameOf(m, 'team', x) ?? []).join(', ')} act={forPerson(m, t) ? <CallText label="Give" call={giving([`user:${p.id}`], { give: [t.id] })} /> : null} />
           ))}
         </>
       ) : null}

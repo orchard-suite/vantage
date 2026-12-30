@@ -37,6 +37,9 @@ export interface HeldPerson {
 }
 
 export interface People {
+  /** Everybody, once each: what a page that lists or counts people reads. */
+  readonly everyone: readonly HeldPerson[];
+  /** Who an id names. A placeholder's id, once its person came, names that person, so what was written under it reads as them. */
   readonly byId: ReadonlyMap<string, HeldPerson>;
   /** Every address with its person, in address order. */
   readonly addresses: readonly { readonly address: string; readonly userId: string }[];
@@ -47,22 +50,35 @@ export interface People {
 export function people(db: Db, orgId: string): Promise<People> {
   return shared(db, orgId, ['people'], 'people', async () => {
     const [users, addresses] = await Promise.all([
-      db.query<{ id: string; email: string | null; display_name: string | null; subject: string; disabled: boolean; pending: boolean; photo: string | null; can_create_workspaces: boolean }>(
-        'select id, email, display_name, subject, disabled_at is not null as disabled, pending_since is not null as pending, photo, can_create_workspaces from users where org_id = $1',
+      db.query<{ id: string; email: string | null; display_name: string | null; subject: string; disabled: boolean; pending: boolean; photo: string | null; can_create_workspaces: boolean; merged_into: string | null }>(
+        'select id, email, display_name, subject, disabled_at is not null as disabled, pending_since is not null as pending, photo, can_create_workspaces, merged_into from users where org_id = $1',
         [orgId],
       ),
       db.query<{ address: string; user_id: string }>('select address, user_id from person_addresses where org_id = $1 order by address', [orgId]),
     ]);
-    const byId = new Map(users.map((u) => [u.id, { id: u.id, email: u.email, displayName: u.display_name, subject: u.subject, disabled: u.disabled, pending: u.pending, photo: u.photo, makesSpaces: u.can_create_workspaces }]));
+    const everyone = users.flatMap((u): HeldPerson[] => (u.merged_into ? [] : [{ id: u.id, email: u.email, displayName: u.display_name, subject: u.subject, disabled: u.disabled, pending: u.pending, photo: u.photo, makesSpaces: u.can_create_workspaces }]));
+    const byId = new Map(everyone.map((u) => [u.id, u]));
+    for (const u of users) if (u.merged_into && byId.has(u.merged_into)) byId.set(u.id, byId.get(u.merged_into)!);
     const all = addresses.map((a) => ({ address: a.address, userId: a.user_id }));
-    return { byId, addresses: all, byAddress: new Map(all.map((a) => [a.address, a.userId])) };
+    return { everyone, byId, addresses: all, byAddress: new Map(all.map((a) => [a.address, a.userId])) };
   });
 }
+
+/** Every mail address each person is known by, by their id, the one their account goes by first: another system may know them by any of them (VAN-3024). */
+export function mailOf(all: People): ReadonlyMap<string, readonly string[]> {
+  const out = new Map(all.everyone.map((u) => [u.id, new Set<string>(normalAddress(u.email) ? [normalAddress(u.email)!] : [])]));
+  for (const a of all.addresses) if (normalAddress(a.address)) out.get(a.userId)?.add(a.address);
+  return new Map([...out].map(([id, set]) => [id, [...set]]));
+}
+
+/** Whose an address is: anyone's who is known by it, else the account that goes by it. */
+export const personAt = (all: People, address: string): HeldPerson | undefined =>
+  all.byId.get(all.byAddress.get(address.toLowerCase()) ?? '') ?? all.everyone.find((u) => u.email?.toLowerCase() === address.toLowerCase());
 
 /** Who a name written on a record or a page is: a person by their address, or the one person here who goes by that name; else only the words, as two people with one name are. */
 export function whoNamed(all: People): (raw: string) => Who {
   const byName = new Map<string, HeldPerson | null>();
-  for (const x of all.byId.values()) {
+  for (const x of all.everyone) {
     const name = x.displayName?.trim().toLowerCase();
     if (name && !x.disabled) byName.set(name, byName.has(name) ? null : x);
   }

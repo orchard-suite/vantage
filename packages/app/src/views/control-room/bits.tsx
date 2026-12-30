@@ -1,17 +1,18 @@
 /** The small parts every piece of the Control room draws with: a mark, a bar, and the days of a month. */
 import type { ReactNode } from 'react';
-import type { Mark } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { kin, type Mark } from '../../../../hub/src/web/admin-pane/facts.ts';
+import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
 
 export const Mk = ({ is }: { readonly is: Mark | '' }) => (is ? <i className={`mk ${is}`} /> : <i />);
 
-export const MARK_SAYS: Readonly<Record<Mark, string>> = {
+const SAYS: Readonly<Record<Exclude<Mark, 'gap'>, string>> = {
   use: 'holds it and used it',
   idle: 'holds it, not used in 30 days',
   fail: 'fails for them',
-  gap: 'the team has it, they do not',
   held: 'holds it, use not counted',
   none: 'does not hold it',
 };
+export const markSays = (is: Mark, m: PaneModel): string => (is === 'gap' ? `their ${kin(m)} has it, they do not` : SAYS[is]);
 
 export const Quiet = ({ children }: { readonly children: ReactNode }) => <span className="mut op-small">{children}</span>;
 

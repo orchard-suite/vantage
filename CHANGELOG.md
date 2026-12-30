@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.102.0](https://github.com/orchard-suite/vantage/compare/v11.101.1...v11.102.0) (2026-12-30)
+
+### Features
+
+* **vantage:** list every person on their own row ([27c334e](https://github.com/orchard-suite/vantage/commit/27c334e358be86a39d4215f703cd0911a9fae873))
+* **vantage:** count who used AI as the rows say ([e2c6b7e](https://github.com/orchard-suite/vantage/commit/e2c6b7ea7984380159706b37cf7d70d372110892))
+
+### Bug Fixes
+
+* **vantage:** show each person only once ([821c30a](https://github.com/orchard-suite/vantage/commit/821c30a6bc3ac96a8b76342bfcda7c2c1051fff5))
+* **vantage:** count told commits, not tries, in test ([06986d9](https://github.com/orchard-suite/vantage/commit/06986d9429ae140665a11a0f45bacdc94a644491))
+
+## [11.101.1](https://github.com/orchard-suite/vantage/compare/v11.101.0...v11.101.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** draw links in done when lines ([8d0e100](https://github.com/orchard-suite/vantage/commit/8d0e100247621dea59ca6cf788853fae4c7c0aab))
+
+## [11.101.0](https://github.com/orchard-suite/vantage/compare/v11.100.1...v11.101.0) (2026-12-30)
+
+### Features
+
+* **vantage:** hold a given tool at once, and show what waits ([27c5e09](https://github.com/orchard-suite/vantage/commit/27c5e099b198d5a93df53de83685c0642900bc8d))
+
 ## [11.100.1](https://github.com/orchard-suite/vantage/compare/v11.100.0...v11.100.1) (2026-12-30)
 
 ### Bug Fixes

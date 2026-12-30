@@ -2,13 +2,13 @@
 first:
   - {press: 'button "Hide Spaces"', maybe: true}
 practices:
-  - name: look-at-one-team
-    title: Narrow the page to one team
+  - name: look-at-one-department
+    title: Narrow the page to one department
     at: /hub
-    done: The whole page is about that team. Show everyone brings the rest back.
+    done: The whole page is about that department. Show everyone brings the rest back.
     yours: {label: See your control room, href: /hub}
     steps:
-      - {press: 'css .g .who:has-text("Web")', say: 'Press the name of the team.'}
+      - {press: 'css .wg .dp:has-text("Platform") >> nth=0', say: 'Press the name of the department.'}
       - {see: 'button "Show everyone"', within: 20}
     after:
       - {press: 'button "Show everyone"'}
@@ -18,7 +18,7 @@ practices:
     done: They have the tool from their next conversation.
     yours: {label: See who misses a tool, href: '/hub?list=gap'}
     steps:
-      - {press: 'css .g tr.p .who >> nth=0', say: 'These people miss a tool that their team has. Press a name.'}
+      - {press: 'css .wg button.who:has-text("Bob")', say: 'These people miss a tool that their department has. Press a name.'}
       - {press: 'css .osheet .flag button', say: 'Press Give it.'}
   - name: see-as-someone
     title: See Vantage as someone else sees it

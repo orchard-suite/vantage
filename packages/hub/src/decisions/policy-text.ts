@@ -196,7 +196,7 @@ async function rulersByWorkspace(db: Db, orgId: string): Promise<Map<string, Set
     regs.map(async (r, i) => ({ id: `preview-${i}`, deciders: [], workspace_id: r.workspace_id, owner: await scopeOwner(db, orgId, await workspaceScope(db, r.workspace_id)), promotion: null, status: 'proposed' as const, position: null })),
   );
   const authority = await authorityOf(db, orgId, rows);
-  const labels = new Map([...(await people(db, orgId)).byId.values()].map((u) => [u.id, labelOf(u)]));
+  const labels = new Map([...(await people(db, orgId)).byId].map(([id, u]) => [id, labelOf(u)]));
   return new Map(regs.map((r, i) => [r.slug, new Set((authority.get(`preview-${i}`)?.rulers ?? []).map((id) => labels.get(id) ?? id))]));
 }
 

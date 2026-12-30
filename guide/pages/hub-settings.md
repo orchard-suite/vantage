@@ -8,7 +8,7 @@ The sentence at the top says how many people and tools there are, what they cost
 
 | Part | What it answers |
 |---|---|
-| **Who has what** | Which team and which person has each tool, and if they use it |
+| **Who has what** | Which tools each person has, and if they use them |
 | **Needs you** | What only an admin can put right, the worst first |
 | **Money** | What AI cost, by day, person, space, model, or job |
 | **Use** | How many people ask, who went quiet, and how good the answers are |
@@ -30,35 +30,46 @@ A yellow number says how many things wait on that page, such as a new version of
 
 Some pages have tabs at the top, such as **Personas** beside **Voice and rules**. On a phone, the menu is one list at the top of the page.
 
-## Look at one team, one person, or one tool
+## Look at one department, one person, or one tool
 
 Press a name, and the whole page shows only that. The money, the failures, and the list of what needs you all follow.
 
-![Narrow the page to one team](pictures/practices/look-at-one-team.json)
+![Narrow the page to one department](pictures/practices/look-at-one-department.json)
 
-1. Press the name of a team or a tool, or type a name in the box at the top.
+1. Press the name of a department beside a person, or type a name in the box at the top.
 2. Read the page. The sentence at the top is about them now.
 3. Press **Show everyone** to go back.
 
-![The page for one team](pictures/one-team.webp)
+![The page for one department](pictures/one-department.webp)
 
-The buttons beside the box are lists that are ready to use, such as **Missing a tool their team has** or **Uses AI, reports nothing**. Each says how many people are on it. A list with nobody on it is not shown.
+The buttons beside the box are lists that are ready to use, such as **Missing a tool** or **Uses AI, reports nothing**. Each says how many people are on it. A list with nobody on it is not shown.
 
 Copy the address of the page to show somebody else the same thing.
 
 ## Read who has what
 
-**Tools** shows a square for each person and each tool.
+Each person is on one line, with their department beside their name. Then comes when they last used AI, what they spent, and one column for each tool.
 
-| Square | What it means |
+| In a tool's column | What it means |
 |---|---|
-| Dark | They have it, and used it in the last 30 days |
-| Empty | They have it, and did not use it |
-| Light | They have it, and nothing counted if they used it |
-| Red | It fails for them |
-| Dashed | Most of their team has it, and they do not |
+| A green check and a number | They have it, and used it that many times in the last 30 days |
+| A gray check and 0 | They have it, and did not use it |
+| A gray check alone | They have it, and nothing counted if they used it |
+| A red cross and two numbers | It fails for them: how many times, out of how many |
+| A yellow plus | Most of their department has it, and they do not |
+| Nothing | They do not have it |
 
-**Spaces** shows who can open what. **Money by day** shows when each person used AI, and if their agents told Vantage. Press any square to open the person.
+Press a line to open the person. The last line adds everybody up. Press a tool's number there to see only the people who have it.
+
+**Spaces** shows who can open what. **Money by day** shows when each person used AI, and if their agents told Vantage.
+
+### Sort, group, and choose the columns
+
+- Press the name of a column to sort by it. Press it again to turn the order around.
+- Press **Group** and **Department** to put people under their departments, as the organization has them. Press a department's line to close or open it. **Team** puts each person under every team they are in, and **None** is one plain list.
+- Press **Columns** to hide the tools you do not follow. Your choice stays when you come back, on any computer.
+
+![People under their departments](pictures/one-grouped.webp)
 
 [People and roles](view:people) shows how to give a tool, take one back, and change what a person may do.
 
@@ -144,13 +155,13 @@ If somebody goes past a limit, Vantage tells them what is hard to read. It does 
     - 'Empty spots'
   why: 'The sentence at the top says what is wrong now.'
   part: 'control room'
-- ask: 'You press the name of a team in the control room. What changes?'
-  right: 'The whole page is about that team'
+- ask: 'You press the name of a department in the control room. What changes?'
+  right: 'The whole page is about that department'
   wrong:
     - 'Only the list of tools'
-    - 'The team opens for others'
+    - 'The department opens for others'
   why: 'The money, the failures, and what needs you all follow. Show everyone brings you back.'
-  part: 'Look at one team, one person, or one tool'
+  part: 'Look at one department, one person, or one tool'
 - ask: 'You pin a space for everyone. Who can open it now?'
   right: 'The same people as before'
   wrong:

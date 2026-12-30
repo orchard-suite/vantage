@@ -87,7 +87,7 @@ const CHANGES_SHOWN = 30;
 
 /** Every person's address, by id, for the page to name rulers. */
 async function addresses(db: Db, orgId: string): Promise<Map<string, string>> {
-  return new Map([...(await people(db, orgId)).byId.values()].map((u) => [u.id, labelOf(u)]));
+  return new Map([...(await people(db, orgId)).byId].map(([id, u]) => [id, labelOf(u)]));
 }
 
 export async function governance(db: Db, orgId: string, now = Date.now()): Promise<Governance> {

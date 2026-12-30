@@ -69,7 +69,7 @@ export const repOf = (l: Line): number => sum(l.rep);
 export const machOf = (l: Line): number => sum(l.mach);
 /** Every person and app with use, machine work, reports, or runs in the month, people first, each by what they used. */
 export function linesOf(f: Pick<MoneyFacts, 'members' | 'gateway' | 'days'>, keys: readonly GatewayKey[], machines: readonly MachinePerson[] = []): Line[] {
-  const byEmail = new Map(f.members.flatMap((m) => (m.email ? [[m.email, m] as const] : [])));
+  const byEmail = new Map(f.members.flatMap((m) => m.addresses.map((a) => [a, m] as const)));
   const byName = new Map(f.members.map((m) => [m.name.toLowerCase(), m]));
   const byId = new Map(f.members.map((m) => [m.id, m]));
   const people = new Map<string, Line>();

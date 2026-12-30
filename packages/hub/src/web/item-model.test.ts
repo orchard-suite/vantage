@@ -1,3 +1,4 @@
+import { criteriaOf } from '../tracking/criteria.ts';
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import type { ItemPageModel } from './item-page.ts';
 import { parentAsk } from './item-parent.ts';
@@ -195,6 +196,17 @@ describe('an item page in plain words', () => {
     expect(JSON.stringify(b)).not.toContain('Done when');
     expect(JSON.stringify(b)).not.toContain('reason: r');
     expect(m.criteria?.rows.map((r) => r.text)).toEqual(['The kit answers']);
+  });
+
+  test("a Done when line's link stays a link with its whole address, in the line and its proof, and markup in it never runs", () => {
+    const [line] = criteriaOf('## Done when\n\n- [Prices as Built](https://docs.example.com/prices_as_built) says **so** <img src=x>.', []);
+    const m = itemModel(WS, base(card({ criteria: [{ ...line!, tick: { text: line!.text, evidence: { check: '[the run](https://ci.example.com/run_8_8)' }, at: '2026-12-01T12:00:00Z' } }, { ...line!, n: 2 }] })));
+    const row = m.criteria!.rows[0]!;
+    expect(row.text).toBe('Prices as Built says so <img src=x>.');
+    expect(row.line.html).toContain('href="https://docs.example.com/prices_as_built"');
+    expect(row.line.html).toEndWith('Prices as Built</a> says <strong>so</strong> &lt;img src=x&gt;.');
+    expect(row.met!.html).toContain('href="https://ci.example.com/run_8_8"');
+    expect(m.move.open).toEqual([row.line]);
   });
 
   test('a forecast whose two dates agree says the day once', () => {

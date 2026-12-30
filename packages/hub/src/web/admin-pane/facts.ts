@@ -4,8 +4,8 @@
  * changes are about them. Plain functions, so every part of the page, and
  * its text, say the same number for the same people.
  */
-import { LISTS, type ListId, type Scope } from './paths.ts';
-import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson, PaneTeam } from './shape.ts';
+import { LISTS, NO_DEPARTMENT, NO_TEAM, type ListId, type Scope } from './paths.ts';
+import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson } from './shape.ts';
 
 export const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
 export const pl = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -44,15 +44,19 @@ const IS: Readonly<Record<ListId, (p: PanePerson) => boolean>> = {
   idle: (p) => !p.left && !p.invited && Object.keys(p.hold).length > 0 && Object.values(p.hold).every(([n]) => n === 0),
   mute: (p) => used(p) >= 1 && told(p) < used(p) * 0.1,
   near: (p) => !!p.limit && p.counted / p.limit > NEAR,
+  none: (p) => !p.depts.length,
   new: (p) => !!p.invited,
 };
-export const LIST_IDS = Object.keys(LISTS) as readonly ListId[];
+/** The lists this hub has: nobody is without a department where it knows none. */
+export const listsOf = (m: PaneModel): readonly ListId[] => (Object.keys(LISTS) as ListId[]).filter((l) => l !== 'none' || m.departments.length > 0);
 export const inList = (p: PanePerson, l: ListId): boolean => IS[l](p);
 
-export const scoped = (s: Scope): boolean => !!(s.team !== undefined || s.person || s.tool || s.space || s.list);
+export const scoped = (s: Scope): boolean => !!(s.dept || s.team || s.person || s.tool || s.space || s.list);
+const inDept = (p: PanePerson, dept: string): boolean => (dept === NO_DEPARTMENT ? !p.depts.length : p.depts.includes(dept));
+export const inTeam = (p: PanePerson, team: string): boolean => (team === NO_TEAM ? !p.teams.length : p.teams.includes(team));
 /** Whether the page shows this person: everyone who is here or left something behind, and whoever was searched for. */
 export const inScope = (p: PanePerson, s: Scope): boolean =>
-  (!p.away || p.id === s.person) && (!s.list || inList(p, s.list)) && (s.team === undefined || p.team === s.team) && (!s.person || p.id === s.person) && (!s.tool || !!p.hold[s.tool]) && (!s.space || !!p.spaces[s.space]);
+  (!p.away || p.id === s.person) && (!s.list || inList(p, s.list)) && (!s.dept || inDept(p, s.dept)) && (!s.team || inTeam(p, s.team)) && (!s.person || p.id === s.person) && (!s.tool || !!p.hold[s.tool]) && (!s.space || !!p.spaces[s.space]);
 
 export interface Shown {
   readonly m: PaneModel;
@@ -73,7 +77,7 @@ function about(x: About | PaneNeed, m: PaneModel, s: Scope, people: readonly Pan
   if (x.tool) return people.some((p) => markOf(p, x.tool!) === 'fail') || x.tool === s.tool;
   if (s.person) return false;
   if (x.spaces) return s.space ? true : m.people.some((p) => inScope(p, s) && x.spaces!.some((w) => p.spaces[w] && p.spaces[w] !== 'read'));
-  return s.team !== undefined && x.team === s.team;
+  return (!!s.team && x.team === s.team) || (!!s.dept && x.dept === s.dept);
 }
 
 export function shownOf(m: PaneModel, s: Scope): Shown {
@@ -83,10 +87,15 @@ export function shownOf(m: PaneModel, s: Scope): Shown {
 export const changesOf = ({ m, s, people }: Shown): PaneModel['changes'] => m.changes.filter((c) => about(c, m, s, people));
 
 const named = (list: readonly { readonly id: string; readonly name: string }[], id: string | undefined): string | undefined => (id === undefined ? undefined : list.find((x) => x.id === id)?.name);
-export const nameOf = (m: PaneModel, k: 'team' | 'person' | 'tool' | 'space', id: string | undefined): string | undefined => named(k === 'team' ? m.teams : k === 'person' ? m.people : k === 'tool' ? m.tools : m.spaces, id);
+export type Named = 'dept' | 'team' | 'person' | 'tool' | 'space';
+export const nameOf = (m: PaneModel, k: Named, id: string | undefined): string | undefined => (k === 'dept' && id === NO_DEPARTMENT ? LISTS.none : named({ dept: m.departments, team: m.teams, person: m.people, tool: m.tools, space: m.spaces }[k], id));
+/** A person's department and those over it, from the top: Finance › Applied Technology. Empty where they have none. */
+export const deptPath = (m: PaneModel, p: Pick<PanePerson, 'depts'>): string => p.depts.flatMap((d) => nameOf(m, 'dept', d) ?? []).reverse().join(' › ');
+/** Whom a missing tool is judged by: a person's department, or their team on a hub that knows no departments. */
+export const kin = (m: PaneModel): 'department' | 'team' => (m.departments.length ? 'department' : 'team');
 
 /** What the page is narrowed to, as a name. */
-export const scopeName = (m: PaneModel, s: Scope): string => [s.list && LISTS[s.list], nameOf(m, 'person', s.person), s.person ? undefined : nameOf(m, 'team', s.team), nameOf(m, 'tool', s.tool), nameOf(m, 'space', s.space)].filter(Boolean).join(', ');
+export const scopeName = (m: PaneModel, s: Scope): string => [s.list && LISTS[s.list], nameOf(m, 'person', s.person), ...(s.person ? [] : [nameOf(m, 'dept', s.dept), nameOf(m, 'team', s.team)]), nameOf(m, 'tool', s.tool), nameOf(m, 'space', s.space)].filter(Boolean).join(', ');
 
 /** The page's first sentence: how many, how much, and what waits. */
 export function sentence(x: Shown): string {
@@ -99,11 +108,6 @@ export function sentence(x: Shown): string {
   const name = scopeName(m, s);
   return `${name ? `${name}: ` : ''}${pl(people.length, 'person', 'people')}, ${pl(tools, 'tool')}, ${spent} ${m.month === m.months[0]?.key ? 'this month' : `in ${m.monthName}`}. ${tail ? `${tail}.` : 'Nothing is broken and nothing waits for you.'}`;
 }
-
-/** A team's people as their rows stand: who left first, then who misses a tool, then who spends the most. */
-export const ordered = (people: readonly PanePerson[], gaps: boolean): PanePerson[] => [...people].sort((a, b) => Number(!!b.left) - Number(!!a.left) || (gaps ? b.gaps.length - a.gaps.length : 0) || used(b) - used(a) || a.name.localeCompare(b.name, 'en', { numeric: true }));
-
-export const byTeam = (x: Shown): readonly { readonly team: PaneTeam; readonly people: readonly PanePerson[] }[] => x.m.teams.map((team) => ({ team, people: x.people.filter((p) => p.team === team.id) })).filter((t) => t.people.length > 0);
 
 /** Each day of the month, added up over the rows given. */
 export const perDay = (m: PaneModel, rows: readonly (readonly number[])[]): number[] => m.days.map((_, i) => sum(rows.map((r) => r[i] ?? 0)));
@@ -149,17 +153,20 @@ export function failing(x: Shown): { readonly tools: readonly Failing[]; readonl
 }
 
 /** When somebody last used AI, as a cell says it. */
-export const lastSaid = (p: PanePerson): string => (p.left ? 'Left' : p.last === null ? 'Never' : p.last === 0 ? 'Today' : `${p.last}d`);
+export const lastSaid = (p: PanePerson): string => (p.left ? '' : p.last === null ? 'Never' : p.last === 0 ? 'Today' : `${p.last}d ago`);
+/** They used AI in the last 30 days, as their row's own cell says. */
+export const usedLately = (p: PanePerson): boolean => !p.left && p.last !== null && p.last <= 30;
 /** The same, in a sheet's sentence. */
 export const lastWords = (p: PanePerson): string => (p.last === null ? 'never' : p.last === 0 ? 'today' : p.last === 1 ? 'yesterday' : `${p.last} days ago`);
 
 /** What a search finds, the ones that start with the words first. */
-export function findIn(m: PaneModel, words: string): readonly { readonly key: 'team' | 'person' | 'tool' | 'space'; readonly id: string; readonly name: string; readonly what: string }[] {
+export function findIn(m: PaneModel, words: string): readonly { readonly key: Named; readonly id: string; readonly name: string; readonly what: string }[] {
   const q = words.trim().toLowerCase();
   if (!q) return [];
   const all = [
+    ...m.departments.map((x) => ({ key: 'dept' as const, id: x.id, name: x.name, what: 'Department' })),
     ...m.teams.map((x) => ({ key: 'team' as const, id: x.id, name: x.name, what: 'Team' })),
-    ...m.people.map((x) => ({ key: 'person' as const, id: x.id, name: x.name, what: x.away ? 'Left' : (nameOf(m, 'team', x.team) ?? '') })),
+    ...m.people.map((x) => ({ key: 'person' as const, id: x.id, name: x.name, what: x.away ? 'Left' : (nameOf(m, 'dept', x.depts[0]) ?? '') })),
     ...m.tools.map((x) => ({ key: 'tool' as const, id: x.id, name: x.name, what: 'Tool' })),
     ...m.spaces.map((x) => ({ key: 'space' as const, id: x.id, name: x.name, what: 'Space' })),
   ];

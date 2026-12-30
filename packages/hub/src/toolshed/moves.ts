@@ -9,7 +9,7 @@ import type { AppContext } from '../context.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { HOMES } from '../proving/org.ts';
-import { labelOf, people } from '../shared/facts.ts';
+import { labelOf, people, personAt } from '../shared/facts.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { HUB, personSheetHref } from '../web/admin-pane/paths.ts';
 import { DIRECTORY } from '../web/change-words.ts';
@@ -28,10 +28,9 @@ export async function readMoves(ctx: AppContext, orgId: string): Promise<{ reado
   const moves = await movesAfter(ctx, after);
   if (!moves.length) return { moves: 0 };
   const [folk, title] = await Promise.all([people(ctx.db, orgId), appTitles(ctx.db, orgId)]);
-  const byAddress = new Map([...folk.byId.values()].flatMap((u) => (u.email ? [[u.email.toLowerCase(), u] as const] : [])));
   const idsOf = (tools: readonly string[] | null | undefined): string[] => [...new Set((tools ?? []).map((t) => nameOf(t)))];
   const seen = moves.map((m) => {
-    const u = byAddress.get(m.person.toLowerCase());
+    const u = personAt(folk, m.person);
     return { serial: m.serial, id: u?.id, name: u ? (u.displayName ?? labelOf(u)) : m.person, got: idsOf(m.gained), lost: idsOf(m.lost) };
   });
   const last = seen.at(-1)!.serial;

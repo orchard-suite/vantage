@@ -14,9 +14,9 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, conflict, notFound } from '../http.ts';
 import { requirePlatform } from '../roles.ts';
-import { labelOf, people, teams } from '../shared/facts.ts';
+import { labelOf, people, personAt, teams, type People, type Teams } from '../shared/facts.ts';
 import { appTitles } from '../web/sprout-console/facts.ts';
-import { byItself, changeTools, holdingsOf, nameOf, type Holdings, type ToolChange } from './holdings.ts';
+import { byItself, changeTools, everybodyHolds, nameOf, type Holdings, type ToolChange } from './holdings.ts';
 
 /** The most changes one call of the Toolshed takes. */
 const MOST = 200;
@@ -37,21 +37,20 @@ export interface GiveAsk {
   readonly take?: readonly string[] | 'all';
 }
 
-async function subjects(ctx: AppContext, orgId: string, refs: readonly string[]): Promise<readonly Subject[]> {
-  const [folk, all] = await Promise.all([people(ctx.db, orgId), teams(ctx.db, orgId)]);
-  const everyone = [...folk.byId.values()];
+function subjects(folk: People, all: Teams, as: ReadonlyMap<string, string>, refs: readonly string[]): readonly Subject[] {
   return refs.map((ref): Subject => {
     if (ref.startsWith('team:')) {
       const key = ref.slice(5);
       const t = all.byId.get(key) ?? all.byId.get(all.bySlug.get(key) ?? '');
       if (!t) throw notFound('that team');
-      const emails = everyone.flatMap((u) => (u.email && !u.disabled && (all.ofPerson.get(u.id) ?? []).includes(t.id) ? [u.email.toLowerCase()] : []));
+      const emails = folk.everyone.flatMap((u) => (!u.disabled && (all.ofPerson.get(u.id) ?? []).includes(t.id) ? (as.get(u.id) ?? []) : []));
       return { target: `team:${t.id}`, name: t.name, emails, ...(t.externalGroup ? { group: t.externalGroup } : {}) };
     }
-    const u = ref.startsWith('user:') ? folk.byId.get(ref.slice(5)) : everyone.find((x) => x.email?.toLowerCase() === ref.toLowerCase());
+    const u = ref.startsWith('user:') ? folk.byId.get(ref.slice(5)) : personAt(folk, ref);
     if (!u) throw notFound('that person');
-    if (!u.email) throw conflict(`${u.displayName ?? u.subject} has no address, and the Toolshed knows people by theirs.`);
-    return { target: `user:${u.id}`, name: u.displayName ?? labelOf(u), emails: [u.email.toLowerCase()] };
+    const at = as.get(u.id);
+    if (!at) throw conflict(`${u.displayName ?? u.subject} has no address, and the Toolshed knows people by theirs.`);
+    return { target: `user:${u.id}`, name: u.displayName ?? labelOf(u), emails: [at] };
   });
 }
 
@@ -76,13 +75,14 @@ interface Act {
 
 export async function giveTools(ctx: AppContext, p: Principal, ask: GiveAsk): Promise<{ readonly message: string }> {
   requirePlatform(p);
-  const [whom, folk, title] = await Promise.all([subjects(ctx, p.orgId, ask.who), people(ctx.db, p.orgId), appTitles(ctx.db, p.orgId)]);
+  const [folk, groups, title] = await Promise.all([people(ctx.db, p.orgId), teams(ctx.db, p.orgId), appTitles(ctx.db, p.orgId)]);
   const by = folk.byId.get(p.userId)?.email;
   if (!by) throw conflict('You have no address here, and the Toolshed keeps who made each change by theirs.');
-  const read = await holdingsOf(ctx, p.orgId, [...folk.byId.values()].flatMap((u) => (u.email ? [u.email] : [])));
+  const { shed: read, as } = await everybodyHolds(ctx, p.orgId, folk);
   if (read.state === 'off') throw conflict('This hub reads no Toolshed, so it cannot give or take a tool.');
   if (read.state === 'failed') throw conflict(`The Toolshed could not be read. ${read.error}`);
   const { holds } = read;
+  const whom = subjects(folk, groups, as, ask.who);
   const asked: Act[] = [];
   const changes: ToolChange[] = [];
   for (const s of whom) {

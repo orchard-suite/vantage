@@ -16,7 +16,7 @@ import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/kinds.ts';
 import type { HomeTabs } from './dashboard-model.ts';
 import type { Idle } from './orchestrate-page-model.ts';
-import type { Act, StageView } from './desk-stage-model.ts';
+import type { Act, Prose, StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 import type { StateClass } from '@vantage/model';
 import type { PanelData, PanelStat } from '../widgets/panel/frame.ts';
@@ -135,7 +135,7 @@ export interface PinnedItem {
   readonly turn?: string;
   readonly goal?: { readonly progress: number; readonly pace?: number; readonly behind: boolean };
   /** Its Done when, each line met or not. */
-  readonly criteria?: readonly { readonly text: string; readonly met: boolean }[];
+  readonly criteria?: readonly { readonly line: Prose; readonly met: boolean }[];
 }
 
 /** An Orrery self-service action a person may run (VAN-5058 point 8), as Orrery lists it for them. */

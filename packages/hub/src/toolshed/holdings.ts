@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
+import { mailOf, type People } from '../shared/facts.ts';
 
 const FRESH_MS = 10 * 60_000;
 /** While something waits for a second yes, so a yes shows soon after it is given. */
@@ -245,6 +246,19 @@ export async function holdingsOf(ctx: AppContext, orgId: string, addresses: read
   if ((!k.good || moved) && k.reading) await Promise.race([k.reading, new Promise((r) => setTimeout(r, PATIENCE_MS).unref?.())]);
   if (k.good) return { state: 'read', at: k.good.at, holds: k.good.holds, ...(k.error ? { error: k.error.message } : {}) };
   return k.error ? { state: 'failed', error: k.error.message } : { state: 'failed', error: 'It is still being read. Look again in a minute.', coming: true };
+}
+
+/** What everybody holds, and the address the Toolshed knows each person by. */
+export interface EverybodyHolds {
+  readonly shed: HoldingsRead;
+  /** By the person's id: of the addresses they go by, the one packs name the most tools for, else their account's own. */
+  readonly as: ReadonlyMap<string, string>;
+}
+export async function everybodyHolds(ctx: AppContext, orgId: string, folk: People): Promise<EverybodyHolds> {
+  const mail = mailOf(folk);
+  const shed = await holdingsOf(ctx, orgId, [...mail.values()].flat());
+  const named = (at: string): number => (shed.state === 'read' ? (shed.holds.people.get(at)?.named.size ?? 0) : 0);
+  return { shed, as: new Map([...mail].flatMap(([id, all]) => (all.length ? [[id, all.reduce((best, a) => (named(a) > named(best) ? a : best))] as const] : []))) };
 }
 
 /** A tool given to, or taken from, a person or a group of the estate's directory. */

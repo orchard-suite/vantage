@@ -79,6 +79,8 @@ export const PREFS = {
   'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
   /** The notes under a journal day show beside its story (JNL-5005): off until the person turns them on, then on every day. */
   'journal.notes': { schema: z.enum(['show', 'hide']), fallback: 'hide' },
+  /** The columns of the Control room's grid the person hid, each a tool or a space (VAN-5048). */
+  'control.columns': { schema: z.array(z.string().max(120)).max(500), fallback: [] as readonly string[] },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. Orchestrate and Goals: shown once they apply to the person (VAN-5066 point 2), always, or never. Library, and Starred in the Spaces panel: shown or hidden. */

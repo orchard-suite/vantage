@@ -64,7 +64,7 @@ describe('the widgets that point at one thing', () => {
     const small = await pinnedItem(t.ctx, ada.principal, key, 's');
     expect(small).toMatchObject({ key, title: 'Cache the prices', href: `/w/${ws.slug}/work/${key}`, kindName: 'Shop work', cls: 'not-started' });
     expect('criteria' in small).toBe(false);
-    expect(await pinnedItem(t.ctx, ada.principal, key, 'm')).toMatchObject({ criteria: [{ text: 'The cache warms on deploy.', met: true }, { text: 'Pages load fast.', met: false }] });
+    expect(await pinnedItem(t.ctx, ada.principal, key, 'm')).toMatchObject({ criteria: [{ line: { html: 'The cache warms on deploy.' }, met: true }, { line: { html: 'Pages load fast.' }, met: false }] });
     expect(await pinnedItem(t.ctx, ada.principal, 'SW-999', 's')).toMatchObject({ missing: expect.stringContaining('SW-999') });
     await t.ctx.db.close();
   });

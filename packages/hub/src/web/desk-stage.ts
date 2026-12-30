@@ -8,6 +8,7 @@ import type { ItemFacts, Stage } from '../desk/stage.ts';
 import { excerptOf } from '../desk/stage.ts';
 import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
+import { lineView } from './criteria-view.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { diffLines } from './record-view.ts';
 import { fixAlso, fixCards, fixHeadline } from './conflict-fix.ts';
@@ -23,7 +24,7 @@ function history(h: RunHistory | null): HistoryView | null {
 }
 
 function item(i: ItemFacts): ItemView {
-  return { key: i.key, title: i.title, state: i.state, href: i.href, owner: i.owner, holders: i.holders, excerpt: i.excerpt, done: i.done, history: history(i.history) };
+  return { key: i.key, title: i.title, state: i.state, href: i.href, owner: i.owner, holders: i.holders, excerpt: i.excerpt, done: i.done.map((c) => lineView(i.key, c)), history: history(i.history) };
 }
 
 /** A record's case with its prose rendered: an empty section is none, so the card leaves it out. */

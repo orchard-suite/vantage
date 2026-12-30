@@ -1,7 +1,7 @@
 /**
  * The Control room's shape (VAN-5048): who has what, what it costs, what
- * fails, and what runs, whole for the month, so the page narrows to a team,
- * a tool, or a person without asking the hub again. Types alone.
+ * fails, and what runs, whole for the month, so the page narrows to a
+ * department, a tool, or a person without asking the hub again. Types alone.
  */
 import type { Act, Roster } from '../sprout-console/blocks.ts';
 
@@ -21,6 +21,13 @@ export interface PaneTeam {
   readonly name: string;
 }
 
+/** A department, as the organization's tree names it. `parent` is the one it is part of; none at the top, under the organization itself. */
+export interface PaneDepartment {
+  readonly id: string;
+  readonly name: string;
+  readonly parent?: string;
+}
+
 export interface PaneSpace {
   readonly id: string;
   readonly slug: string;
@@ -37,10 +44,10 @@ export interface PanePerson {
   readonly id: string;
   readonly name: string;
   readonly title?: string;
-  /** Their home team, or `NO_TEAM`. */
-  readonly team: string;
-  /** Their other teams, by name. */
-  readonly also?: readonly string[];
+  /** The department they work in, then each one over it; none where the hub was never told. */
+  readonly depts: readonly string[];
+  /** The teams they are in. */
+  readonly teams: readonly string[];
   /** Their system role, in words. */
   readonly role: string;
   readonly left?: true;
@@ -51,7 +58,7 @@ export interface PanePerson {
   readonly last: number | null;
   /** Each tool they hold: its uses in the last 30 days, null where nothing counted them, and how many failed. */
   readonly hold: Readonly<Record<string, readonly [number | null, number]>>;
-  /** Tools most of their team holds, and they do not. */
+  /** Tools most of their department holds, and they do not; most of a team of theirs, on a hub that knows no departments. */
   readonly gaps: readonly string[];
   /** Each day of the month: dollars used, dollars the hub was told of, and questions asked. Empty for a month with none. */
   readonly spend: readonly number[];
@@ -83,6 +90,7 @@ export interface Apart {
 /** What a need, a change, or a failure is about, so a scope can keep or drop it. */
 export interface About {
   readonly person?: string;
+  readonly dept?: string;
   readonly team?: string;
   readonly tool?: string;
   readonly spaces?: readonly string[];
@@ -144,6 +152,8 @@ export interface PaneModel {
   readonly months: readonly { readonly key: string; readonly label: string }[];
   /** The month's days up to today, each as people say it: Dec 1. */
   readonly days: readonly string[];
+  /** Each department somebody works in and those over it, as the tree reads, each under the one it is part of. Empty where the hub knows nobody's. */
+  readonly departments: readonly PaneDepartment[];
   readonly teams: readonly PaneTeam[];
   readonly tools: readonly PaneTool[];
   readonly spaces: readonly PaneSpace[];

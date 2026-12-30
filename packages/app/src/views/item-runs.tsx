@@ -102,7 +102,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         {m.move.open.map((t, i) => (
           <li key={i}>
             <span className="ym-o" aria-hidden="true" />
-            <span>{t}</span>
+            <span dangerouslySetInnerHTML={{ __html: t.html }} />
           </li>
         ))}
       </ul>
@@ -156,7 +156,7 @@ function RunResultView({ x }: { readonly x: RunResult }) {
         <ul className="run-evidence">
           {x.lines.map((l, i) => (
             <li key={i} className={l.proofs.length ? 'run-ok' : 'run-bad'}>
-              <span>{l.text}</span>
+              <span dangerouslySetInnerHTML={{ __html: l.line.html }} />
               {l.proofs.length ? <small dangerouslySetInnerHTML={{ __html: l.proofs.map((p) => p.html).join(', ') }} /> : <small>no evidence yet</small>}
             </li>
           ))}
