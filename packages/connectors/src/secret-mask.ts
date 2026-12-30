@@ -2,11 +2,13 @@
  * The secret guard on every text a source brings in (VANW-909). The hub must
  * never become a second store of a secret another system leaked: a ticket
  * note that quotes a token, a fact that holds a connection string. Each text
- * passes three shapes: a token with a known prefix or a private key block,
- * a value a label names as secret (`password: ...`, `AccountKey=...`), and a
- * long run of letters and digits as random as a generated key. What matches
- * is replaced by MASK, which matches nothing, so masking twice changes
- * nothing.
+ * passes four shapes: a token with a known prefix or a private key block, the
+ * password in an address, a value a label names as secret (`password: ...`,
+ * `AccountKey=...`), and a long run of letters and digits as random as a
+ * generated key. What an app sends for a person passes it
+ * too (VANW-1435). What matches is replaced by MASK, which matches nothing,
+ * so masking twice changes nothing. Every shape has a longest gap it looks
+ * across, so a text made to be slow to read is not.
  */
 import type { Batch } from './batch.ts';
 import type { TrackerSetup } from './trackers/setup.ts';
@@ -15,26 +17,53 @@ import type { Wiki, WikiPage } from './wiki/page.ts';
 
 export const MASK = '[masked secret]';
 
-/** A token with a prefix its issuer gives every one, or a private key block. */
-const PREFIXED = new RegExp(
-  [
-    String.raw`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`,
-    String.raw`\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,})`,
-    String.raw`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`,
-    String.raw`\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}`,
-    String.raw`\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`,
-    String.raw`\bATATT[A-Za-z0-9_=-]{20,}`,
-    String.raw`\bAIza[0-9A-Za-z_-]{35}`,
-    String.raw`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`,
-  ].join('|'),
-  'g',
-);
+/** The lines of a private key after its first: a header, or a run of base64, each on a line of its own or after a written `\n`. */
+const KEY_LINES = String.raw`(?:(?:\s|\\[nr])*(?:(?:Proc-Type|DEK-Info):[^\n]*|[A-Za-z0-9+/=]{16,}))`;
+
+/** A token with a prefix its issuer gives every one, or a private key block, each by what a person calls it. */
+const PREFIXED: readonly (readonly [string, RegExp])[] = [
+  ['a private key', new RegExp(String.raw`-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]{0,10000}?-----END [A-Z ]*PRIVATE KEY-----|${KEY_LINES}+)`, 'g')],
+  ['a GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g],
+  ['a GitLab token', /\bgl(?:pat|ptt|rt|dt)-[A-Za-z0-9_-]{20,}/g],
+  ['a Slack token', /\bxox[abprs]-[A-Za-z0-9-]{10,}/g],
+  ['an AWS access key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
+  ['an API key', /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/g],
+  ['a Stripe key', /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g],
+  ['an Atlassian token', /\bATATT[A-Za-z0-9_=-]{20,}/g],
+  ['a Google API key', /\bAIza[0-9A-Za-z_-]{35}/g],
+  ['a signed token', /\beyJ[A-Za-z0-9_-]{10,4000}\.eyJ[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10,}/g],
+];
+
+/** A private key's first line and all that follows it: in what a person sent, a key cut short is still a key. */
+const KEY_START = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*/g;
+
+/** The name and password an address carries before its host. */
+const IN_ADDRESS = /(\b[a-z][a-z0-9+.-]{0,20}:\/\/)([^\s/:@"'<>]{1,200}:([^\s/@"'<>]{3,}))(?=@)/gi;
+
+const LABELS = String.raw`password|passwd|pwd|passphrase|secret|client[ _-]?secret|consumer[ _-]?(?:key|secret)|api[ _-]?(?:key|token|secret)|access[ _-]?(?:key|token)|secret[ _-]?key|auth[ _-]?token|bearer|token|license[ _-]?key|private[ _-]?key|shared[ _-]?(?:access[ _-]?)?key|account[ _-]?key|connection[ _-]?string`;
 
 /** A value a label says is secret: the label stays, the value goes. A value ends where a link's words end, so a link keeps its address. */
-const LABELLED = new RegExp(
-  String.raw`(\b(?:password|passwd|pwd|passphrase|secret|client[ _-]?secret|consumer[ _-]?(?:key|secret)|api[ _-]?(?:key|token|secret)|access[ _-]?(?:key|token)|secret[ _-]?key|auth[ _-]?token|bearer|token|license[ _-]?key|private[ _-]?key|shared[ _-]?(?:access[ _-]?)?key|account[ _-]?key|connection[ _-]?string)s?\b["']?\s*(?:[:=]|=>|\bis\b)?\s*["']?)((?:(?!\]\()[^\s"'<>,;]){8,})`,
-  'gi',
-);
+const LABELLED = new RegExp(String.raw`(\b(${LABELS})s?\b["']?\s{0,20}(?:[:=]|=>|\bis\b)?\s{0,20}["']?)((?:(?!\]\()[^\s"'<>,;]){8,})`, 'gi');
+
+/** The same in what a person sent: any eight characters set to a label, however plain, and a label inside a longer name (`DB_PASSWORD=`). */
+const SET = new RegExp(String.raw`((${LABELS})s?["']?\s{0,20}(?:=>|[:=])\s{0,20}["']?)([^\s"']{8,})`, 'gi');
+
+/** What a person calls the value a label names. */
+const NAMED: readonly (readonly [RegExp, string])[] = [
+  [/^pass|^pwd/, 'a password'],
+  [/^api/, 'an API key'],
+  [/token$|^bearer/, 'a token'],
+  [/^accountkey/, 'a storage account key'],
+  [/^shared/, 'a shared access key'],
+  [/^access/, 'an access key'],
+  [/^connection/, 'a connection string'],
+  [/^private/, 'a private key'],
+  [/^license/, 'a license key'],
+];
+const nameOf = (label: string): string => {
+  const plain = label.toLowerCase().replace(/[ _-]/g, '');
+  return NAMED.find(([re]) => re.test(plain))?.[1] ?? 'a secret';
+};
 
 /** A run as long and as random as a generated key; a slash ends it, so a path or a resource id is never one. */
 const RANDOM = /[A-Za-z0-9+=_-]{32,}/g;
@@ -58,37 +87,76 @@ function isPointer(v: string): boolean {
   return /^(?:https?:\/\/|\$|\{|<|\*{3}|x{4}|\.{3})/i.test(v) || v.includes(MASK.slice(1, -1));
 }
 
+/** A value drawn as dots or stars, as a form shows a password it hides. */
+const isDrawnOver = (v: string): boolean => new Set(v).size <= 2;
+
+/** A password in an example address, which names what goes there. */
+const isExample = (v: string): boolean => isPointer(v) || /^(?:pass|password|pwd|secret|token)$/i.test(v);
+
 export interface Masked {
   readonly text: string;
   /** How many values it masked. */
   readonly count: number;
+  /** What each kind of value it masked is called, such as `a GitHub token`; never the value. */
+  readonly kinds: readonly string[];
+}
+
+export interface MaskOptions {
+  /**
+   * The text came from a person outside, in a form or a file, so nobody has
+   * read it: a plain word set to `password=` is masked too, and a private
+   * key cut short goes with all that follows it. What a source copies is
+   * masked where the hub keeps it, so it is held to the closer shapes.
+   */
+  readonly outside?: boolean;
+  /** Leaves a long random run alone, for words read out of a picture, where such a run is as often an address or a misread line. */
+  readonly known?: boolean;
 }
 
 /** Masks every value in a text shaped like a secret. */
-export function maskSecrets(text: string): Masked {
-  if (!text) return { text, count: 0 };
+export function maskSecrets(text: string, opts: MaskOptions = {}): Masked {
+  if (!text) return { text, count: 0, kinds: [] };
   let count = 0;
-  let out = text.replace(PREFIXED, () => {
+  const kinds = new Set<string>();
+  const cut = (kind: string): string => {
     count++;
+    kinds.add(kind);
     return MASK;
-  });
+  };
+  let out = text;
+  for (const [kind, shape] of PREFIXED) out = out.replace(shape, () => cut(kind));
+  if (opts.outside) out = out.replace(KEY_START, () => cut('a private key'));
+  out = out.replace(IN_ADDRESS, (all, scheme: string, _both: string, password: string) => (!opts.outside && isExample(password) ? all : `${scheme}${cut('a password in an address')}`));
   // A mask's own words are no label: the text between masks is read alone, so `secret]` never masks what follows it.
   out = out
     .split(MASK)
     .map((part) =>
-      part.replace(LABELLED, (all, label: string, value: string) => {
+      part.replace(LABELLED, (all, before: string, label: string, value: string) => {
         if (isPointer(value) || !(/\d/.test(value) || value.length >= 16)) return all;
-        count++;
-        return `${label}${MASK}`;
+        return `${before}${cut(nameOf(label))}`;
       }),
     )
     .join(MASK);
-  out = out.replace(RANDOM, (run) => {
-    if (!looksRandom(run)) return run;
-    count++;
-    return MASK;
-  });
-  return { text: out, count };
+  if (opts.outside)
+    out = out
+      .split(MASK)
+      .map((part) => part.replace(SET, (all, before: string, label: string, value: string) => (isDrawnOver(value) ? all : `${before}${cut(nameOf(label))}`)))
+      .join(MASK);
+  if (!opts.known) out = out.replace(RANDOM, (run) => (looksRandom(run) ? cut('a long random key') : run));
+  return { text: out, count, kinds: [...kinds] };
+}
+
+/** The kinds of token of a known shape in a text, such as the bytes of a picture read as letters, where a label means nothing. */
+export const tokensIn = (text: string): readonly string[] => PREFIXED.filter(([, shape]) => text.search(shape) >= 0).map(([kind]) => kind);
+
+/**
+ * The kinds of secret in words read out of a file: as they were read, and
+ * with the spaces in each line taken out, since a picture's reader breaks a
+ * long token where the letters stand apart. Without spaces only a token of a
+ * known shape counts, or a form's own labels would read as passwords.
+ */
+export function secretsRead(text: string): readonly string[] {
+  return [...new Set([...maskSecrets(text, { outside: true, known: true }).kinds, ...tokensIn(text.replace(/[^\S\n]+/g, ''))])];
 }
 
 /** A tally kept while masking a batch: how many values, and how many in each ticket by its key. */
