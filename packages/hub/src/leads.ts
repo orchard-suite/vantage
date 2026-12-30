@@ -10,6 +10,7 @@
 import type { AppContext } from './context.ts';
 import type { Db } from './db/db.ts';
 import { maybe } from './db/db.ts';
+import { once } from './load/loader.ts';
 import type { Principal } from './auth/principal.ts';
 import { isWorkspaceOwner, requireWorkspace, type WorkspaceRow } from './authz.ts';
 import { audit } from './audit.ts';
@@ -41,8 +42,12 @@ export const writesForHub = (p: Pick<Principal, 'module' | 'connector' | 'mirror
 
 /** Whether the principal may change the space's setup: a lead, its owner, a Platform admin, or the hub writing for itself. */
 export async function leads(db: Db, p: Principal, ws: Space): Promise<boolean> {
-  if (writesForHub(p) || isWorkspaceOwner(p, ws)) return true;
-  return !!(await maybe(db, 'select 1 as x from space_leads where workspace_id = $1 and user_id = $2', [ws.id, p.userId]));
+  return writesForHub(p) || (await isLead(db, p, ws));
+}
+
+/** Whether the principal is a lead of the space: named as one, its owner, or a Platform admin; a person's agent where its person is. A move for the space's leads asks it (tracking/gate.ts). */
+export async function isLead(db: Db, p: Pick<Principal, 'userId' | 'system'>, ws: Pick<Space, 'id' | 'owner_user_id'>): Promise<boolean> {
+  return isWorkspaceOwner(p, ws) || (await once(`space-lead\n${ws.id}\n${p.userId}`, ['space_leads'], () => maybe<{ x: number }>(db, 'select 1 as x from space_leads where workspace_id = $1 and user_id = $2', [ws.id, p.userId]))) !== undefined;
 }
 
 /** The leads, named for a person: by address, or by how many when none has one. */
