@@ -4,13 +4,12 @@ of: css main
 hide: ['.rail-recent']
 pictures:
   # People
-  - {name: admin-menu, at: /admin/people-and-agents, crop: {width: 236, height: 640}}
-  - {name: people-list, at: /admin/people-and-agents, size: {width: 1400, height: 900}, crop: {x: 236, height: 620}}
-  - {name: people-one, at: /admin/people-and-agents, size: {width: 1400, height: 900}, crop: {x: 236, height: 740}, steps: [{press: 'link "Cy"'}, {see: 'button "Disable"'}]}
-  - {name: people-teams, at: '/admin/people-and-agents?tab=teams', crop: {x: 236, height: 480}}
-  - {name: people-agents, at: '/admin/people-and-agents?tab=agents', crop: {x: 236, height: 540}}
-  - {name: people-access, at: '/admin/organization?scope=acme&tab=access', crop: {x: 236, height: 560}, box: ['css button:has-text("View as") >> nth=1']}
-  - {name: people-as, at: /admin/people-and-agents, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{press: 'link "Cy"'}, {press: 'button "View as"'}, {see: css .view-as}, {open: /w/beacon}, {see: 'css .view-as'}]}
+  - {name: one-who, at: /hub, size: {width: 1700, height: 1100}, of: 'css .gridbox', pad: 10}
+  - {name: one-person, at: /hub, size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 820}, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {see: 'button "Change role"'}]}
+  - {name: one-tool, at: '/hub?sheet=tool%3Atickets', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 760}, steps: [{see: 'button "Give it to a team or person"'}]}
+  - {name: people-teams, at: '/admin/organization?tab=teams', crop: {x: 236, height: 480}}
+  - {name: one-agents, at: '/hub?sheet=part%3Aagents', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 620}, steps: [{see: 'css .osheet h3:has-text("Every agent")'}]}
+  - {name: people-as, at: /hub, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as them"'}, {see: css .view-as}, {open: /w/beacon}, {see: 'css .view-as'}]}
   # Organization
   - {name: org-tree, at: /admin/organization, crop: {x: 236, y: 140, width: 404, height: 420}}
   - {name: org-open, at: '/admin/organization?scope=technology', size: {width: 1600, height: 1000}, crop: {x: 645, y: 140, height: 490}}
@@ -19,15 +18,17 @@ pictures:
   - {name: org-guide, at: /guide, of: css .go-band, pad: 12}
   - {name: org-guide-admin, at: /admin/organization/guide, crop: {x: 236, y: 60, height: 560}}
   # The hub
-  - {name: control-map, at: /admin, size: {width: 1300, height: 1000}, crop: {x: 236, height: 860}}
-  - {name: control-needs, at: /admin, size: {width: 1300, height: 2300}, of: 'css section:has(> h2:has-text("Needs an admin")), section:has(> * h2:has-text("Needs an admin"))', pad: 8, crop: {height: 490}}
+  - {name: one-page, at: /hub, size: {width: 1700, height: 1240}, of: 'css .op', pad: 14, crop: {height: 1150}}
+  - {name: one-team, at: /hub, size: {width: 1700, height: 1100}, of: 'css .op', pad: 14, crop: {height: 900}, steps: [{press: 'css .g .who:has-text("Web")'}, {see: 'button "Show everyone"'}]}
+  - {name: one-needs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("Needs you"))', pad: 10}
+  - {name: one-runs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("What runs"))', pad: 10}
+  - {name: one-setup, at: /hub, size: {width: 1300, height: 900}, of: 'css .op', pad: 14, crop: {x: 480, height: 440}, steps: [{press: 'button "Set up"'}, {see: 'link "Voice and rules"'}]}
   - {name: hub-limits, at: /admin/settings, crop: {x: 236, height: 700}}
   - {name: hub-notices, at: '/admin/settings?tab=notices', crop: {x: 236, y: 70, height: 260}}
   - {name: hub-pins, at: '/admin/settings?tab=pins', crop: {x: 236, y: 70, height: 270}}
   - {name: hub-defaults, at: '/admin/settings?tab=defaults', crop: {x: 236, y: 70, height: 480}}
   - {name: hub-empty, at: '/admin/settings?tab=empty', crop: {x: 236, y: 70, height: 440}}
   # Sprout
-  - {name: sa-overview, at: /admin/sprout, crop: {x: 236, height: 700}}
   - {name: sa-people, at: /admin/sprout/people, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
   - {name: sa-voice, at: /admin/sprout/voice, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
   - {name: sa-rules, at: /admin/sprout/voice/card/rules, size: {width: 1300, height: 1200}, crop: {x: 236, height: 720}}
@@ -38,8 +39,8 @@ pictures:
   - {name: sa-shelf, at: /admin/sprout/apps/all, size: {width: 1300, height: 2000}, of: 'css #shelf', pad: 8}
   - {name: sa-spend, at: /admin/sprout/limits, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
   - {name: sa-own-limit, at: /admin/sprout/limits, size: {width: 1300, height: 1200}, of: 'css #own', pad: 8, steps: [{press: 'button "Change"'}, {see: 'button "Use everyone''s"'}]}
-  - {name: sa-adoption, at: /admin/sprout/adoption, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
-  - {name: sa-cost, at: /admin/sprout/cost, size: {width: 1300, height: 1200}, crop: {x: 236, height: 640}}
+  - {name: one-use, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("Use"))', pad: 10}
+  - {name: one-money, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("Money"))', pad: 10}
   - {name: sa-answers, at: /admin/sprout/answers, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
   - {name: sa-failures, at: /admin/sprout/failures, size: {width: 1300, height: 1200}, crop: {x: 236, height: 700}}
   - {name: sa-problem, at: /admin/sprout/failures, size: {width: 1300, height: 1200}, crop: {x: 236, height: 800}, steps: [{press: 'link "Mail: search"'}, {see: 'button "Go back"'}]}
@@ -50,9 +51,8 @@ pictures:
   - {name: sa-models, at: /admin/sprout/models, size: {width: 1300, height: 1200}, crop: {x: 236, height: 640}}
   - {name: sa-versions, at: /admin/sprout/versions, size: {width: 1300, height: 1200}, crop: {x: 236, height: 760}}
   - {name: sa-safety, at: /admin/sprout/safety, size: {width: 1300, height: 1200}, crop: {x: 236, height: 700}}
-  - {name: money-limits, at: /admin/money, size: {width: 1300, height: 2000}, crop: {x: 236, y: 1230, height: 425}}
-  - {name: money-spaces, at: /admin/money, size: {width: 1300, height: 2400}, steps: [{press: 'text "Change" in css .mn-limits > li:has-text("Builder spend, each space")'}], of: 'css .mn-limits > li:has-text("Builder spend, each space")', pad: 8}
-  - {name: money-used, at: /admin/money, size: {width: 1300, height: 1400}, crop: {x: 236, y: 132, height: 340}}
+  - {name: every-limit, at: '/admin/money/limits', size: {width: 1300, height: 1400}, crop: {x: 236, height: 560}}
+  - {name: money-spaces, at: /admin/money/limits, size: {width: 1300, height: 2400}, steps: [{press: 'text "Change" in css .mn-limits > li:has-text("Builder spend, each space")'}], of: 'css .mn-limits > li:has-text("Builder spend, each space")', pad: 8}
   - {name: kept-list, at: /sprout/records, crop: {height: 330}}
   # Health
   - {name: health-top, at: /admin/health, crop: {x: 236, height: 560}}

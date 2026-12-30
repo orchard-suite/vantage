@@ -2,14 +2,34 @@
 first:
   - {press: 'button "Hide Spaces"', maybe: true}
 practices:
+  - name: look-at-one-team
+    title: Narrow the page to one team
+    at: /hub
+    done: The whole page is about that team. Show everyone brings the rest back.
+    yours: {label: See your control room, href: /hub}
+    steps:
+      - {press: 'css .g .who:has-text("Web")', say: 'Press the name of the team.'}
+      - {see: 'button "Show everyone"', within: 20}
+    after:
+      - {press: 'button "Show everyone"'}
+  - name: give-a-tool
+    title: Give someone a tool
+    at: '/hub?list=gap'
+    done: They have the tool from their next conversation.
+    yours: {label: See who misses a tool, href: '/hub?list=gap'}
+    steps:
+      - {press: 'css .g tr.p .who >> nth=0', say: 'These people miss a tool that their team has. Press a name.'}
+      - {press: 'css .osheet .flag button', say: 'Press Give it.'}
   - name: see-as-someone
     title: See Vantage as someone else sees it
-    at: /admin/people-and-agents
+    at: /hub
     done: You see what they see. Exit, at the top, brings you back.
-    yours: {label: See your people, href: /admin/people-and-agents}
+    yours: {label: See your people, href: /hub}
     steps:
-      - {press: 'link "Cy"', say: "Press the person's name."}
-      - {press: 'button "View as"', say: 'Press View as.'}
+      - {type: 'Cy', into: 'css .scope input', say: "Type the person's name. We type one for you."}
+      - {press: 'css .op-pop[aria-label="What was found"] button >> nth=0', say: 'Press the name.'}
+      - {press: 'button "Open them"', say: 'Press Open them.'}
+      - {press: 'button "See Vantage as them"', say: 'Press See Vantage as them.'}
       - {see: css .view-as, within: 20}
     after:
       - {press: 'button "Exit" in css .view-as'}
@@ -22,9 +42,9 @@ practices:
       - {pick: 'bob@example.com', from: 'combobox "Who"', say: 'You want to know what Bob did. Press Who, and pick Bob.'}
   - name: make-a-team
     title: Put people in a team
-    at: /admin/people-and-agents?tab=teams
+    at: /admin/organization?tab=teams
     done: The team is there. Now add its people.
-    yours: {label: See your teams, href: '/admin/people-and-agents?tab=teams'}
+    yours: {label: See your teams, href: '/admin/organization?tab=teams'}
     steps:
       - {type: 'Store openings', into: "textbox \"A new team's name\"", say: 'Press the name. We type one for you.'}
       - {press: 'button "Make a team"', say: 'Press Make a team.'}
