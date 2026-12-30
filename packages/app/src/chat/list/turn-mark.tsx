@@ -160,6 +160,26 @@ export const ChiefMark = () => (
   </span>
 );
 
+/** Which chat a name is of, where the name stands by itself: its space's tile and its kind, as its row in the list has them, at the size of the words it stands in. */
+export function ChatMarks({ conversation: c, className }: { readonly conversation: Pick<ConversationSummary, 'day' | 'mark' | 'space'>; readonly className?: string | undefined }) {
+  return (
+    <span className={cn('inline-flex shrink-0 items-center gap-1 leading-none [&_.spacetile]:size-[1.2em]! [&_.spacetile]:text-[0.75em]!', className)} data-chat-marks={kindOf(c)}>
+      {c.day ? (
+        <span className="me-0.5 flex">
+          <ChiefMark />
+        </span>
+      ) : (
+        <>
+          {c.space ? <SpaceTile slug={c.space.slug} name={c.space.name} small /> : null}
+          <span role="img" aria-label={kindWords(c)} className="kindmark leading-none">
+            {kindEmoji(c)}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
 const DOT: Record<DotKind, { readonly says: string; readonly fill: string }> = {
   need: { says: 'needs you', fill: 'bg-(--warn-fill)' },
   failed: { says: 'failed', fill: 'bg-(--bad-fill)' },
