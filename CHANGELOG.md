@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.91.0](https://github.com/orchard-suite/vantage/compare/v11.90.0...v11.91.0) (2026-12-30)
+
+### Features
+
+* **vantage:** a chat's line speaks of its work ([c831fdc](https://github.com/orchard-suite/vantage/commit/c831fdc941470b238c84083bcfd8dac46169f6fe))
+
 ## [11.90.0](https://github.com/orchard-suite/vantage/compare/v11.89.5...v11.90.0) (2026-12-30)
 
 ### Features
