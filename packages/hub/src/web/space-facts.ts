@@ -47,6 +47,8 @@ import { mirrorCounts, spacePulse, type SpacePulse } from './space-pulse.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { spaces as heldSpaces } from '../shared/facts.ts';
 import { itemHref } from './item-href.ts';
+import type { OwnerHours } from '@vantage/layout';
+import { capacityOf } from '../steering/capacity.ts';
 import { spaceSprints, type SprintLineup, type SprintLines } from './sprint-lines.ts';
 
 /** A record the space lists as decided this week. */
@@ -102,6 +104,8 @@ export interface SpaceFacts {
   readonly sprints?: SprintLines;
   /** Its lineup from its sprints: Now the running one's work, Next the first draft's, Later the backlog; absent while it has no open sprint. */
   readonly sprintLineup?: SprintLineup;
+  /** Each owner with stated hours that holds this space's now work, and how it stands against them (VAN-3050). */
+  readonly capacity?: readonly OwnerHours[];
   /** Its lineup's work in other spaces, when its own runs in another tracker. */
   readonly elsewhere?: BuiltElsewhere;
   /** The scopes directly under it, worst first, and where the program read lists them all. */
@@ -157,7 +161,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const live = b.source.mirrors.filter((c) => c.live);
   // With spaces under it, its moves read its own work alone; its health still grades the whole tree.
   // Its own work, and the areas under it, whole and their own, are one program read.
-  const [press, goals, room, started, [view, under, ownFacts], edition, counts, sprints] = await Promise.all([
+  const [press, goals, room, started, [view, under, ownFacts], edition, counts, sprints, capacity] = await Promise.all([
     pressIn(ctx, p, [ws.id]).then((m) => m.get(ws.id)),
     keepsGoals ? goalsWorkspace(ctx, p, ws.slug).then(async (g) => (await roomGoalsOf(ctx, p, [g], today)).get(g.id)) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
@@ -171,6 +175,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
     live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
     b.holdsItems ? spaceSprints(ctx, p, ws, today) : Promise.resolve<Awaited<ReturnType<typeof spaceSprints>>>({}),
+    b.holdsItems ? capacityOf(ctx, p, { space: ws.id }) : Promise.resolve([]),
   ]);
   const copies = b.holdsItems ? [] : live;
   const pace = goals ? paceGoals(goals.shown, today) : undefined;
@@ -219,6 +224,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     ...(facts ? { lineup: facts.roadmap } : {}),
     ...(sprints.lines ? { sprints: sprints.lines } : {}),
     ...(sprints.lineup ? { sprintLineup: sprints.lineup } : {}),
+    ...(capacity.length ? { capacity } : {}),
     ...(elsewhere?.rows.length ? { elsewhere } : {}),
     ...(under ? { under } : {}),
     library: { records: room.records, ...(edition?.v ? { standard: Number(edition.v) } : {}) },

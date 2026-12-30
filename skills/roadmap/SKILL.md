@@ -153,15 +153,17 @@ Each step is a proposal the person can change, never a silent choice.
    settled, `later` stays one item.
 7. **Dates only from people.** `promised` is set only when someone
    promised it. `start` and `end` are the plan, set only from what a
-   person said or from capacity the estate's rules state (how much each
-   owner can carry, laid along the order and the `waits-on` links). Never
+   person said or from the hours an owner states (`hours` at `steering`,
+   `guide#steering-a-department`), laid along the order and the
+   `waits-on` links. Never
    invent one, and never fill dates to make a timeline look whole. Set
    them on the leaves: a parent's span is worked out from its parts. When
    the estate's rules name a date nothing may start before, nothing in the
    plan may start earlier, and that date is a floor, never a value to copy
-   onto everything. When they name how much each owner can carry, check
-   the running plans' work against it and say which owner is over. Without such
-   a number, say that capacity was not checked, and set no `start` or
+   onto everything. The roadmap type's outline says how each owner that
+   stated hours stands (`hours in now:`): say which one is over, and
+   never add it up yourself. With no such line, say that capacity was
+   not checked, and set no `start` or
    `end` a person did not give.
 8. **Phases are milestones.** Where a set of items must land together by
    a date, propose a milestone: its `date`, and a body saying what must be

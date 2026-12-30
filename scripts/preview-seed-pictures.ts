@@ -8,6 +8,7 @@
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { agent as mcpAgent } from '../packages/hub/src/mcp/testing.ts';
 
 type Headers = Record<string, string>;
 type Call = (headers: Headers, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
@@ -83,7 +84,7 @@ views:
       - { title: The store prints it, highlight: [printer] }
 `;
 
-export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person }, agent: (run: string) => Headers, space: string): Promise<void> {
+export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person }, agent: (run: string) => Headers, bobs: (run: string) => Headers, space: string): Promise<void> {
   const { ada, bob } = people;
   const { key } = (await call(ada.headers, 'PUT', '/items', { kind: 'PRC', title: 'The label shows the new address when a customer moves', owner: ada.email, body: BODY, labels: { size: 'S' } })) as { key: string };
   await t.ctx.db.query("update item_rows set state = 'building', class = 'in-progress' where org_id = $1 and key = $2", [DEFAULT_ORG, key]);
@@ -92,7 +93,9 @@ export async function seedPictures(t: TestApp, call: Call, people: { readonly ad
   await call(run, 'POST', `/items/${key}/ticks`, { criterion: 1, note: 'A test order for a customer who moved prints the new address.' });
   await call(run, 'POST', `/items/${key}/ticks`, { criterion: 2, note: 'The reprint of that order matches it.' });
   const asks: string[] = [];
-  for (const [title, body] of ASKS) asks.push(((await call(bob.headers, 'PUT', '/items', { kind: 'REQ', title, body })) as { key: string }).key);
+  // Bob has his agent file them, so each page says who asked, and through what.
+  const mine = await mcpAgent(t, bobs('run-asks'));
+  for (const [title, body] of ASKS) asks.push(/BCN-\d+/.exec(await mine.call('vantage_write', { writes: [{ address: 'REQ', text: `---\ntitle: ${JSON.stringify(title)}\n---\n\n${body}\n` }] }))![0]);
   await call(agent('run-weigh'), 'POST', `/items/${asks[0]!}/align`, {
     verdict: 'fits',
     brief: '**Who asked:** a clerk who packs large parcels. **Is it true:** yes. An order holds one label, whatever its size. **Who else has it:** two other stores copy labels by hand. **The problem under it:** the shop does not know how many boxes an order has. **On the roadmap:** nothing plans it yet.',

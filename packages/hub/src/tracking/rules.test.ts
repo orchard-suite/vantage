@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { headVersionOf, world } from '../testing.ts';
 import { unusedSetup } from '../setup/unused.ts';
+import { findItem } from './access.ts';
+import { filingOf } from './came-in.ts';
 import { people } from './item-turn.ts';
 import { kindNamed } from './kinds.ts';
 import { pressRule, restartRule, rulePass, runScheduled } from './rule-pass.ts';
@@ -118,6 +120,8 @@ describe('a rule runs its acts through the gate, as the rule', () => {
     const made = await t.ctx.db.query<{ key: string }>("select key from items where title = 'Check New sign'");
     expect(made).toHaveLength(1);
     expect(await byRules(made[0]!.key)).toContain('app created: Hand it over');
+    const f = await findItem(t.ctx, p, made[0]!.key);
+    expect((await filingOf(t.ctx, { ...f, caller: { ...f.caller, userId: 'someone-else' } }))?.how).toBe('through the rule "Hand it over"');
     expect(await byRules(key)).toEqual(['app noted: Hand it over']);
   });
 

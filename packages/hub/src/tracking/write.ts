@@ -3,6 +3,7 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { cameNow } from './came-in.ts';
 import { intakeAsker } from './intake-asker.ts';
 import { kindToFile } from './projects.ts';
 import { rekind } from './rekind.ts';
@@ -210,8 +211,7 @@ export interface PutInput {
   readonly kind?: string | undefined;
   /** With another kind alone: why the item leaves an area of its space (VAN-2033). */
   readonly why?: string | undefined;
-  /** An item to change, by its key (VAN-12) or owner's key (VAN:forms/1842). */
-  readonly item?: string | undefined;
+  /** An item to change, by its key (VAN-12) or owner's key (VAN:forms/1842). */ readonly item?: string | undefined;
   /** The owner's own key for an item another system keeps: put by it is safe to send twice. */
   readonly ref?: string | undefined;
   readonly title?: string | undefined;
@@ -234,8 +234,8 @@ export interface PutInput {
   readonly delegate?: boolean | string | undefined;
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
-  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */
-  readonly copied?: boolean | undefined;
+  /** With `asker`: they asked by mail, and the module filed it from there (VAN-5039). */ readonly mailed?: boolean | undefined;
+  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */ readonly copied?: boolean | undefined;
   /** The hub wrote the title for the caller, from its own words or a person's (an order, a proposal it files): never refused as an agent's (VAN-0023). */
   readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
@@ -342,7 +342,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (!!p.rule || (await filedByTeam(tx, kind.workspace_id, askerId))));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(tagged ? [{ id, data: tagged }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),

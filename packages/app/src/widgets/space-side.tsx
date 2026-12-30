@@ -55,6 +55,14 @@ export function PulseWidget({ data }: { readonly data: WidgetData['space-pulse']
   );
 }
 
+/** What each owner holds in now against the hours a week it stated (VAN-3050); one that is over reads as a warning. */
+const Hours = ({ owners }: { readonly owners: Ok<'space-next'>['capacity'] }) =>
+  owners?.map((o) => (
+    <p key={o.scope} className="sd-foot" {...(o.over ? { 'data-over': '' } : {})}>
+      {`${o.name}: ${o.words}`}
+    </p>
+  ));
+
 /** Its lineup: from its sprints while it has any open (VAN-3211), else each horizon's open epics in the order they are worked, then how many have none. */
 export function LineupSide({ data }: { readonly data: Ok<'space-next'> }) {
   if (data.elsewhere) return <ElsewhereSide data={data} e={data.elsewhere} />;
@@ -63,7 +71,7 @@ export function LineupSide({ data }: { readonly data: Ok<'space-next'> }) {
   if (data.sprintLineup)
     return (
       <Part kind="space-next" size="s" space={data.space} more={{ href: `${data.space.href}/orchestrate`, text: 'Orchestrate' }}>
-        {data.sprintLineup.map((b) => (
+        {data.sprintLineup.map((b, i) => (
           <div key={b.head} className="sd-hz">
             <p className="sd-hn">{b.head}</p>
             {b.rows.length ? (
@@ -81,6 +89,7 @@ export function LineupSide({ data }: { readonly data: Ok<'space-next'> }) {
             ) : (
               <None>Nothing here yet.</None>
             )}
+            {i === 0 ? <Hours owners={data.capacity} /> : null}
           </div>
         ))}
       </Part>
@@ -91,7 +100,7 @@ export function LineupSide({ data }: { readonly data: Ok<'space-next'> }) {
   return (
     <Part kind="space-next" size="s" space={data.space} more={{ href: `${data.space.href}/orchestrate`, text: 'Orchestrate' }}>
       {placed.length ? (
-        placed.map((h) => (
+        placed.map((h, i) => (
           <div key={h.horizon} className="sd-hz">
             <p className="sd-hn">{h.horizon}</p>
             <ul className="sd-rows">
@@ -103,6 +112,7 @@ export function LineupSide({ data }: { readonly data: Ok<'space-next'> }) {
                 </li>
               ))}
             </ul>
+            {i === 0 ? <Hours owners={data.capacity} /> : null}
           </div>
         ))
       ) : (

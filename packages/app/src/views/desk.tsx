@@ -1,7 +1,8 @@
 /**
  * The Inbox (VAN-5017, VAN-5024, VAN-5044): only what asks the reader for
  * something, grouped by lane, beside the open row's card; items that ask
- * one question are one row and one card. Upkeep is a tab of batches, each
+ * one question are one row and one card, and so are requests that share
+ * one need. Upkeep is a tab of batches, each
  * cleared by one act; Updates holds what the hub told the reader and what
  * their agents and jobs did; Snoozed what comes back later. An admin reads
  * in one line that something waits on an admin, and the Admin tab holds it.
@@ -363,7 +364,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (what: Said): void => {
     setSaid(what);
-    for (const id of own) gone.hide(id);
+    for (const id of own) if (!what.kept?.includes(id)) gone.hide(id);
     const to = next && lineId(next);
     pass(hrefOf(here, to), to);
     // The act changed the queue, so the page is read again, once it stands at the address it moved to.

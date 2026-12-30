@@ -44,6 +44,7 @@ import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedStepChats } from './preview-seed-chats.ts';
 import { seedSources } from './preview-seed-sources.ts';
 import { seedChats } from './preview-seed-guide-chats.ts';
+import { seedSet } from './preview-seed-set.ts';
 import { seedSproutAdmin } from './preview-seed-sprout-admin.ts';
 import { seedRoom } from './preview-seed-room.ts';
 import { seedCorrections, seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
@@ -448,7 +449,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPanels((h, m, path, b) => call(t, h, m, path, b), ada, platform.slug);
   await seedDrift(t);
   // What the guide's pictures need, before the money below spends the house's cap and no agent may take an item.
-  await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob }, vantage, payments.slug);
+  await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob }, vantage, await agentFor(t, bob.id, 'claude', 'shop-laptop'), payments.slug);
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const [eve, fay, gus, hal] = await Promise.all([person(t, 'eve', 'Eve'), person(t, 'fay', 'Fay'), person(t, 'gus', 'Gus'), person(t, 'hal', 'Hal')]);
   const gateway = { ada, bob, cy, dee, sam, eve, fay, gus, hal };
@@ -464,6 +465,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // Last: the items it files take numbers, and the guide's pictures name items by theirs.
   await seedStepChats(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutAdmin(t, (h, m, path, b) => call(t, h, m, path, b), press, ada, dee);
+  await seedSet((h, m, path, b) => call(t, h, m, path, b), triage('run-set'), { bob: bob.headers, cy: cy.headers, dee: dee.headers }, { requests: `${beacon.slug}/beacon-requests`, work: `${beacon.slug}/beacon-builds-kind` }, ada.email);
   await seedToolUses(t.ctx.db, DEFAULT_ORG);
   await seedPlaces(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
