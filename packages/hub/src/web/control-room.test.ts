@@ -13,6 +13,7 @@ import { SPROUT_TABS, sproutHref } from './sprout-paths.ts';
 import type { PaneModel, PaneNeed, PanePerson } from './admin-pane/shape.ts';
 import { keepCards } from '../friction/cards.ts';
 import type { DeskRow } from '../desk/queue.ts';
+import { readMoves } from '../toolshed/moves.ts';
 import { NO_WEIGHT } from '../desk/weight.ts';
 
 /** An admin, a System reader, an org reader, a person with no role, and the Harbor space the admin archived. */
@@ -99,39 +100,74 @@ describe('the Control room (VAN-5048)', () => {
     expect((await (await agent(t, plain)).attempt('vantage_read', { addresses: ['hub'] })).text).toContain('for System readers, System admins, and Platform admins');
   });
 
-  test('only a Platform admin gives a tool: a team as its group, a person by themself, shown at once, and undone; a take that a viewer’s token may not make changes nothing', async () => {
-    const sent: { path: string; body: { changes?: unknown[] } }[] = [];
+  test('only a Platform admin gives a tool: a team as its group, a person by themself, held at once, and undone; one that needs a second yes waits and is not said to be held; a take that a viewer’s token may not make changes nothing', async () => {
+    type Change = { person?: string; group?: string; tool?: string; give: boolean };
+    const sent: { changes: Change[]; by: string }[] = [];
+    const given = new Set<string>();
+    const waiting: unknown[] = [];
+    const moves = [{ serial: 7, at: '2026-12-01T00:00:00Z', person: 'plain@example.com', gained: ['cli/press'], lost: ['plugin/mail'] }];
     let refuse = false;
     const shed = async (url: string, init?: RequestInit): Promise<Response> => {
-      const path = new URL(url).pathname;
-      if (path === '/v1/shed') return Response.json({ tools: [{ kind: 'plugin', name: 'mail' }, { kind: 'program', name: 'press' }], packs: [{ name: 'post', tools: ['plugin/mail'], rings: [{ name: 'some', people: ['admin@example.com'] }] }] });
-      const body = JSON.parse(String(init?.body)) as { people?: string[]; changes?: unknown[] };
-      if (path === '/v1/holdings') return Response.json({ shedDigest: 'd1', changes: true, people: body.people!.map((person) => ({ person, laptop: [], session: person === 'admin@example.com' ? [{ pack: 'post', ring: 'some' }] : [] })) });
+      const at = new URL(url);
+      if (at.pathname === '/v1/moves') return Response.json({ items: moves.filter((m) => m.serial > Number(at.searchParams.get('after'))) });
+      if (at.pathname === '/v1/shed')
+        return Response.json({
+          tools: [{ kind: 'plugin', name: 'mail' }, { kind: 'cli', name: 'press' }, { kind: 'app', name: 'desk' }, { kind: 'plugin', name: 'vault' }],
+          packs: [
+            { name: 'post', tools: ['plugin/mail', 'app/desk', 'plugin/vault'], rings: [{ name: 'some', people: ['admin@example.com'] }] },
+            { name: 'given', given: true, tools: ['plugin/mail'], rings: [{ name: 'mail', people: [...given] }] },
+          ],
+        });
+      const body = JSON.parse(String(init?.body)) as { people: string[]; changes: Change[]; by: string };
+      if (at.pathname === '/v1/holdings')
+        return Response.json({ changes: true, waiting, people: body.people.map((person) => ({ person, unkept: true, laptop: given.has(person) ? [{ pack: 'given', ring: 'mail' }] : [], session: [...(person === 'admin@example.com' ? [{ pack: 'post', ring: 'some' }] : []), ...(given.has(person) ? [{ pack: 'given', ring: 'mail' }] : [])] })) });
       if (refuse) return Response.json({ error: 'no' }, { status: 403 });
-      sent.push({ path, body });
-      return Response.json({});
+      sent.push(body);
+      const asks = body.changes.filter((c) => c.tool === 'plugin/vault');
+      if (asks.length) waiting.push({ id: 'ask1', askedAt: '2026-12-01T00:00:00Z', by: body.by, changes: asks, reasons: ['vault is meant for other people.'], state: 'waiting', url: 'https://runs.example.com/1' });
+      for (const c of body.changes) if (c.person && c.tool === 'plugin/mail') given[c.give ? 'add' : 'delete'](c.person);
+      return Response.json({ changed: asks.length < body.changes.length, laptop: body.changes.filter((c) => !asks.includes(c)).map((c) => c.tool), asked: waiting[0] && asks.length ? waiting[0] : null });
     };
     const t = await control({ fetch: shed as typeof fetch, env: { TOOLSHED_URL: 'https://shed.example.com', TOOLSHED_TOKEN: 'shed-token' } });
     const { admin, reader, plain } = t.made;
     const who = (await t.bearer('plain')).principal;
     const act = (headers: Record<string, string>, body: unknown, path = '') => t.json(`/api/v1/admin/tools${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
-    const holds = async () => (await pageModel(t, '/hub', admin, 'hub')).view.people.find((x) => x.id === who.userId)?.hold['mail'] !== undefined;
+    const page = async () => (await pageModel(t, '/hub', admin, 'hub')).view;
+    const holds = async (tool = 'mail') => (await page()).people.find((x) => x.id === who.userId)?.hold[tool] !== undefined;
+    const acts = async () => (await t.ctx.db.query<{ what: string }>("select what from audit where what like 'tool.%' order by at, id")).map((r) => r.what);
     const one = { who: [`user:${who.userId}`], give: ['mail'] };
     for (const headers of [reader, plain]) expect((await act(headers, one)).status).toBe(403);
     for (const sheet of [`person/${who.userId}`, 'tool/mail', 'part/keys']) expect([sheet, (await t.app.request(`/api/v1/admin/pane/${sheet}`, { headers: plain })).status, (await t.app.request(`/api/v1/admin/pane/${sheet}`, { headers: reader })).status]).toEqual([sheet, 403, 200]);
     expect([sent.length, await holds()]).toEqual([0, false]);
-    expect((await act(admin, one)).status).toBe(200);
-    expect([sent.at(-1)?.body.changes, await holds()]).toEqual([[{ person: 'plain@example.com', name: 'plain@example.com', tool: 'plugin/mail', give: true }], true]);
+    const said = (await act(admin, one)).body as { message: string };
+    expect([sent.at(-1)?.by, sent.at(-1)?.changes, await holds()]).toEqual(['admin@example.com', [{ person: 'plain@example.com', name: 'plain@example.com', tool: 'plugin/mail', give: true }] as never, true]);
+    // Their computer does not follow yet, so the page never says the tool is there.
+    expect([said.message.includes('in Sprout alone'), (await page()).tools.find((x) => x.id === 'mail')?.on]).toEqual([true, 'sprout']);
     const done = (await t.ctx.db.query<{ id: string }>("select id from audit where what = 'tool.give'"))[0]!.id;
     expect((await act(admin, {}, `/undo/${done}`)).status).toBe(200);
     expect(await holds()).toBe(false);
     await t.ctx.db.query("insert into teams (id, org_id, slug, name, external_group) values ('tm', $1, 'deck', 'Deck', 'group-1')", [who.orgId]);
     expect((await act(admin, { who: ['team:deck'], give: ['press'] })).status).toBe(200);
-    expect(sent.at(-1)?.body.changes).toEqual([{ group: 'group-1', name: 'Deck', tool: 'program/press', give: true }]);
-    // A program comes with a pack, so one person alone is never given it.
-    expect((await act(admin, { ...one, give: ['press'] })).status).toBe(409);
+    expect(sent.at(-1)?.changes).toEqual([{ group: 'group-1', name: 'Deck', tool: 'cli/press', give: true }] as never);
+    // An app is installed with its whole pack, so nobody is given it by itself.
+    expect((await act(admin, { ...one, give: ['desk'] })).status).toBe(409);
+
+    const asked = (await act(admin, { ...one, give: ['vault', 'mail'] })).body as { message: string };
+    expect(asked.message).toContain('Vault for plain waits for a second yes. vault is meant for other people.');
+    const need = (await page()).needs.find((n) => n.id === 'tools:ask1');
+    expect([await holds('vault'), await holds(), need?.person, need?.act?.href]).toEqual([false, true, who.userId, 'https://runs.example.com/1']);
     refuse = true;
-    expect([(await act(admin, one)).status, await holds(), (await t.ctx.db.query("select id from audit where what like 'tool.%'")).length]).toEqual([409, false, 3]);
+    expect([(await act(admin, { who: one.who, take: ['mail'] })).status, await holds()]).toEqual([409, true]);
+    expect((await acts()).sort()).toEqual(['tool.ask', 'tool.give', 'tool.give', 'tool.give', 'tool.take']);
+
+    // A move in the directory is told once, however often it is read, and is nobody's to undo.
+    expect([(await readMoves(t.ctx, who.orgId)).moves, (await readMoves(t.ctx, who.orgId)).moves]).toEqual([1, 0]);
+    expect((await page()).changes.filter((c) => c.who === 'The directory').map((c) => [c.what, c.person, c.undo]).sort()).toEqual([
+      ['gave Press to plain', who.userId, undefined],
+      ['took Mail back from plain', who.userId, undefined],
+    ]);
+    const told = await t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where org_id = $1 and kind = 'insight'", [who.orgId]);
+    expect(told.map((n) => [n.title, n.body.split('\n')[0]])).toEqual([['plain changed teams, and their tools changed too', 'They got Press. They lost Mail.']]);
   });
 
   test('a number the page narrows is about somebody else, a person stands twice or under a department that is not theirs, or its cuts lose money; and an old address leads nowhere', async () => {

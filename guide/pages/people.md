@@ -31,9 +31,13 @@ To give a tool to many people at once, type the name of the tool in the box, pre
 
 ![One tool, with who holds it and who it fails for](pictures/one-tool.webp)
 
-They have it from their next conversation. A program on a computer comes with a whole pack, so only a team can get one. **Undo** under **Changed by people** takes your last change back.
+They have it from their next conversation. Their computer gets it a few minutes later, or loses it, when Tender keeps the tools there. Until then the line you see after you press says what the computer still holds. **Undo** under **Changed by people** takes your last change back.
 
-When you see no **Give**, your tools come from somewhere that this hub cannot write to. Ask the people who installed Vantage.
+Some tools need a second yes: one that signs in with a key of its own, or one meant for other people. You press **Give** the same way, and the tool waits under **Needs you**. **Decide** opens the place where somebody says yes or no. Taking a tool back never waits.
+
+When a person changes teams, their tools change with them. Nobody presses anything. You get a notice, and **Changed by people** shows what they got and lost.
+
+When you see no **Give** beside a tool, it is installed with a whole pack of others. The people who keep your tools change that pack.
 
 ## Let someone into a space
 

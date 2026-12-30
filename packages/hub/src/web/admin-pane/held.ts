@@ -51,7 +51,7 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
   const all = folk.everyone;
   const mail = mailOf(folk);
   const [{ shed, as }, told, sprout, groups, templates, sw, counts] = await Promise.all([
-    everybodyHolds(ctx, folk),
+    everybodyHolds(ctx, orgId, folk),
     seesUse ? usesRead(ctx) : undefined,
     peopleUse(db, orgId, s, today),
     teams(db, orgId),

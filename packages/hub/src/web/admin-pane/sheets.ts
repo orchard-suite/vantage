@@ -13,7 +13,7 @@ import { orgLimits, personLimits } from '../../revise/limits.ts';
 import { reachOf } from '../../governance/access.ts';
 import { people } from '../../shared/facts.ts';
 import { WEB_APP } from '../../sprout/watch/act-name.ts';
-import { everybodyHolds } from '../../toolshed/holdings.ts';
+import { everybodyHolds, givable } from '../../toolshed/holdings.ts';
 import { adminFootprint, EVERYONE } from '../admin-data.ts';
 import type { AdminCall } from '../admin-flows.ts';
 import { adminPersonModel } from '../admin-person.ts';
@@ -120,11 +120,11 @@ const KIND: Readonly<Record<string, string>> = { plugin: 'Plugin', skill: 'Skill
 export async function toolSheet(ctx: AppContext, p: Principal, id: string): Promise<Sheet> {
   const a = await at(ctx, p);
   const folk = await people(ctx.dbRead, p.orgId);
-  const [rows, { shed }] = await Promise.all([appRows(a), everybodyHolds(ctx, folk)]);
+  const [rows, { shed }] = await Promise.all([appRows(a), everybodyHolds(ctx, p.orgId, folk)]);
   const app = rows.find((r) => r.id.toLowerCase() === id);
   const tool = shed.state === 'read' ? shed.holds.tools.get(id) : undefined;
   if (!app && !tool) throw notFound('that tool');
-  const gives = !!tool && overrides(p) && shed.state === 'read' && shed.holds.changes;
+  const gives = !!tool && givable(tool) && overrides(p) && shed.state === 'read' && shed.holds.changes;
   const url = `${API}/apps/${encodeURIComponent(app?.id ?? id)}`;
   const off = app ? `Turn ${app.name} ${app.on ? 'off' : 'on'} in Sprout for everyone` : '';
   const flip: readonly Act[] = !app || !a.acts

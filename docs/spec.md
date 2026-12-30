@@ -1921,7 +1921,13 @@ export interface IndexTarget {
     act (`sprout_person_counts`) and from what their computers told Tally. A
     Platform admin gives a tool or takes one back there (`POST
     /api/v1/admin/tools`, `packages/hub/src/toolshed/give.ts`), audited,
-    with its undo. The hub keeps no list of its own.
+    with its undo. The Toolshed judges each press: it holds at once, or it
+    waits for a second yes among what needs an admin, with its link. A
+    person whose teams changed in the directory has their tools moved with
+    them; the hub reads each such move, lists it with the changes, and
+    tells the Platform admins once (`moves.ts`). The hub keeps no list of
+    its own, only how many changes it knows of (`toolshed_reads`), so each
+    of its processes reads again after one.
   - Numbers about a person are in the model only for a reader who may see
     them (VAN-3094); anyone else gets the hub's counts together, and the
     page says so. An org reader with no system role opens no part of it.

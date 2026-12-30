@@ -12,15 +12,13 @@ export interface PaneTool {
   readonly id: string;
   readonly name: string;
   readonly on: RunsIn;
-  /** Whom it can be given to here: anyone, or only a team the directory keeps, as a program is. None where the Toolshed cannot give it. */
-  readonly to?: 'anyone' | 'group';
+  /** The Toolshed gives and takes it. */
+  readonly gives?: true;
 }
 
 export interface PaneTeam {
   readonly id: string;
   readonly name: string;
-  /** The directory keeps it, so it is given a tool as one. */
-  readonly group?: true;
 }
 
 /** A department, as the organization's tree names it. `parent` is the one it is part of; none at the top, under the organization itself. */

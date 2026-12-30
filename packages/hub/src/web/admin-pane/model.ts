@@ -12,7 +12,7 @@ import { clockText, type PersonAct } from '../changes-data.ts';
 import { saidOf } from '../change-words.ts';
 import { can, overrides, ROLE_WORDS, type SystemRole } from '../../roles.ts';
 import { orgLimits, personLimits } from '../../revise/limits.ts';
-import { grants, people, spaces, teams, type HeldPerson } from '../../shared/facts.ts';
+import { grants, mailOf, people, spaces, teams, type HeldPerson } from '../../shared/facts.ts';
 import { lastUsedSql } from '../../auth/agents.ts';
 import { sproutSettings } from '../../sprout/settings.ts';
 import { thumbsIn } from '../../sprout/corrections-read.ts';
@@ -28,7 +28,7 @@ import { setupNeed } from '../sprout-console/setup.ts';
 import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
-import { forAPerson } from '../../toolshed/holdings.ts';
+import { givable } from '../../toolshed/holdings.ts';
 import { departmentsOf } from './departments.ts';
 import { gapsOf, heldBy, type Held } from './held.ts';
 import { needsOf } from './needs.ts';
@@ -210,14 +210,15 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const n = new Map<string, number>();
   for (const r of rows) for (const id of Object.keys(r.hold)) n.set(id, (n.get(id) ?? 0) + 1);
   const gives = overrides(p) && held.shed.state === 'read' && held.shed.holds.changes;
-  const tools: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives ? givable(held, id) : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
+  const tools: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives && canGive(held, id) ? { gives: true as const } : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
   const present = rows.filter((r) => !r.away);
   const used = new Set(present.flatMap((r) => (r.teams.length ? r.teams : [NO_TEAM])));
-  const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name, ...(t.externalGroup ? { group: true as const } : {}) })).sort((a, b) => a.name.localeCompare(b.name));
+  const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
   const base = { departments: depts.list.filter((d) => present.some((r) => r.depts.includes(d.id))), teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
   const boxes = hubBoxes(facts);
   const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
-  const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(folk.byId.get(r.id)?.email ? [[folk.byId.get(r.id)!.email!.toLowerCase(), r] as const] : [])]));
+  const mail = mailOf(folk);
+  const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(mail.get(r.id) ?? []).map((a) => [a, r] as const)]));
   const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? x) : '');
   const changes = facts.changes.map((a): PaneChange => {
     const u = a.undo && can(p, 'changes', 'act') && (!a.undo.platform || gives) ? a.undo : undefined;
@@ -233,7 +234,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     apart: cost.apart,
     ...(spent.computers.state === 'read' && spent.gateway.state === 'read' ? { computers: overSaid(spent.computers.over) } : {}),
     ...(today.startsWith(key) ? { runs: monthDays(key, today).all.length } : {}),
-    needs: needsOf({ hub: hubNeeds(facts, boxes), facts, problems, people: present, held, spent, gives, asks: seesUse ? asks : [], stranded, ...(setup ? { setup } : {}), spaceId: (slug) => bySlug.get(slug) }),
+    needs: needsOf({ title, whom: (c) => (c.person ? named(c.person) : [...groups.byId.values()].find((t) => t.externalGroup && t.externalGroup === c.group)?.name) ?? c.name ?? 'somebody', hub: hubNeeds(facts, boxes), facts, problems, people: present, held, spent, gives, asks: seesUse ? asks : [], stranded, ...(setup ? { setup } : {}), spaceId: (slug) => bySlug.get(slug) }),
     parts: partsOf(boxes, computersPart(room, computers)),
     changes,
     seats: seatsOf(s.seat, can(p, 'sprout', 'act')),
@@ -246,10 +247,10 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   };
 }
 
-/** Whom the Toolshed can give a tool to, where it can. */
-function givable(held: Held, id: string): Pick<PaneTool, 'to'> {
+/** Whether the Toolshed gives and takes this tool. */
+function canGive(held: Held, id: string): boolean {
   const t = held.shed.state === 'read' ? held.shed.holds.tools.get(id) : undefined;
-  return !t ? {} : t.shelf || t.parts.some(forAPerson) ? { to: 'anyone' } : t.parts.length ? { to: 'group' } : {};
+  return !!t && givable(t);
 }
 
 const lastDay = (spend: readonly number[]): number => spend.reduce((last, v, i) => (v > 0 ? i : last), -1);

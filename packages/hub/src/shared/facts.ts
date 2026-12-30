@@ -71,6 +71,10 @@ export function mailOf(all: People): ReadonlyMap<string, readonly string[]> {
   return new Map([...out].map(([id, set]) => [id, [...set]]));
 }
 
+/** Whose an address is: anyone's who is known by it, else the account that goes by it. */
+export const personAt = (all: People, address: string): HeldPerson | undefined =>
+  all.byId.get(all.byAddress.get(address.toLowerCase()) ?? '') ?? all.everyone.find((u) => u.email?.toLowerCase() === address.toLowerCase());
+
 /** Who a name written on a record or a page is: a person by their address, or the one person here who goes by that name; else only the words, as two people with one name are. */
 export function whoNamed(all: People): (raw: string) => Who {
   const byName = new Map<string, HeldPerson | null>();
