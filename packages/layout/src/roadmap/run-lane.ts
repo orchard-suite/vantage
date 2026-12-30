@@ -73,8 +73,10 @@ export interface LaneMark {
   readonly width: number;
   readonly row: number;
   readonly label: string;
-  /** The room its title may take before the next line on its row. */
-  readonly room: number;
+  /** Where its title sits, from its own left edge, and the room it may take: before the next line on its row, and clear of every mark on it. */
+  readonly words: { readonly left: number; readonly width: number };
+  /** Where the word for its end sits, from its own left edge, when nothing else stands there. */
+  readonly endWord?: number;
   /** Wide enough to show its title. */
   readonly titled: boolean;
   readonly parts: readonly LanePart[];
@@ -158,23 +160,44 @@ function barsOf(r: LaneRun, left: number, right: number, x: (at: string) => numb
   return out;
 }
 
-/** The room a line's words ask for: its title and its item, up to a limit. */
-const wordsRoom = (r: LaneRun): number => {
-  const k = RULES.roadmap.runLane;
-  return Math.min(k.words, k.ends + (r.title.length + (r.key ? r.key.length + 1 : 0) + (r.began ? 2 : 0)) * k.char);
-};
+/** The marks a line draws, in pixels: of two of one kind that would cover each other, the later. */
+function marksOn(r: LaneRun, left: number, right: number, x: (at: string) => number): (RunMoment & { x: number })[] {
+  const all = (r.moments ?? []).filter((m) => MARKED.has(m.kind)).map((m) => ({ ...m, x: x(m.at) })).filter((m) => m.x >= left && m.x <= right + 1);
+  return all.filter((m, i) => !all.some((o, j) => j > i && o.kind === m.kind && o.x - m.x < RULES.roadmap.runLane.mark));
+}
 
-/** Places runs on one lane: `x` turns an instant into pixels; `rows` caps the rows drawn. */
-export function runLane(runs: readonly LaneRun[], x: (at: string) => number, rows: number = RULES.roadmap.runLane.rows): RunLaneLayout {
+/** Where words of `want` pixels sit on a line with room for `room`: the first stretch between its marks that holds them, else the widest. */
+function wordsAt(marks: readonly { readonly x: number }[], left: number, want: number, room: number): { left: number; width: number } {
+  const half = RULES.roadmap.runLane.mark / 2;
+  const open: { left: number; width: number }[] = [];
+  let from = 0;
+  for (const m of [...marks].sort((a, b) => a.x - b.x)) {
+    open.push({ left: from, width: Math.min(room, m.x - left - half) - from });
+    from = m.x - left + half;
+  }
+  open.push({ left: from, width: room - from });
+  return open.find((s) => s.width >= want) ?? open.reduce((a, b) => (b.width > a.width ? b : a));
+}
+
+/** The room a line's title and its item take, whole. */
+export const wordsWide = (r: LaneRun): number => RULES.roadmap.runLane.ends + (r.title.length + (r.key ? r.key.length + 1 : 0) + (r.began ? 2 : 0)) * RULES.roadmap.runLane.char;
+
+/** The room a line's words ask for: its title and its item, up to a limit. */
+const wordsRoom = (r: LaneRun): number => Math.min(RULES.roadmap.runLane.words, wordsWide(r));
+
+/** Places runs on one lane: `x` turns an instant into pixels; `rows` caps the rows drawn; `width` is where the lane ends, which no words pass. */
+export function runLane(runs: readonly LaneRun[], x: (at: string) => number, rows: number = RULES.roadmap.runLane.rows, width = Infinity): RunLaneLayout {
   const k = RULES.roadmap.runLane;
   const taken: { l: number; r: number }[][] = [];
-  const placed: (Omit<LaneMark, 'room' | 'titled'> & { until: number })[] = [];
+  const placed: (Omit<LaneMark, 'words' | 'endWord' | 'titled'> & { until: number })[] = [];
   const rest: LaneRun[] = [];
   for (const run of [...runs].sort((p, q) => byState(p.state, q.state) || p.start.localeCompare(q.start) || p.id.localeCompare(q.id))) {
     const left = x(run.start);
     const right = Math.max(left + k.min, x(run.end));
     // A line holds the room its words and the word for its end take, so no other line covers them.
-    const until = Math.max(right + (run.ended ? run.ended.length * k.char + k.mark : 0), left + wordsRoom(run));
+    const moments = marksOn(run, left, right, x);
+    const words = wordsAt(moments, left, wordsRoom(run), Infinity);
+    const until = Math.max(right + (run.ended ? run.ended.length * k.char + k.mark : 0), left + words.left + wordsRoom(run));
     let row = taken.findIndex((t) => t.every((s) => s.l >= until + k.gap || s.r + k.gap <= left));
     if (row < 0) row = taken.length;
     if (row >= rows) {
@@ -182,11 +205,15 @@ export function runLane(runs: readonly LaneRun[], x: (at: string) => number, row
       continue;
     }
     (taken[row] ??= []).push({ l: left, r: until });
-    placed.push({ run, left, width: right - left, row, until, label: laneLabel(run), parts: partsOf(run, left, right, x), bars: barsOf(run, left, right, x), moments: (run.moments ?? []).filter((m) => MARKED.has(m.kind)).map((m) => ({ ...m, x: x(m.at) })).filter((m) => m.x >= left && m.x <= right + 1) });
+    placed.push({ run, left, width: right - left, row, until, label: laneLabel(run), parts: partsOf(run, left, right, x), bars: barsOf(run, left, right, x), moments });
   }
   const marks = placed.map(({ until, ...m }): LaneMark => {
-    const next = Math.min(Infinity, ...placed.filter((o) => o.row === m.row && o.left > m.left).map((o) => o.left));
-    return { ...m, room: next - m.left - k.gap, titled: until - m.left > k.title / 2 };
+    const next = Math.min(width, ...placed.filter((o) => o.row === m.row && o.left > m.left).map((o) => o.left - k.gap));
+    const titled = until - m.left > k.title / 2;
+    const words = wordsAt(m.moments, m.left, wordsRoom(m.run), next - m.left);
+    const end = m.width + (m.moments.some((o) => o.x > m.left + m.width - k.mark) ? k.mark - k.pad : k.pad);
+    const clear = !titled || words.left + Math.min(words.width, wordsWide(m.run)) <= end;
+    return { ...m, words, titled, ...(m.run.ended && m.run.state === 'finished' && clear ? { endWord: end } : {}) };
   });
   const drawn = Math.max(1, Math.min(taken.length, rows));
   return { marks, rows: drawn, rest, height: drawn * k.row + k.pad };

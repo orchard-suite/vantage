@@ -72,9 +72,9 @@ function laneRunOf(a: Activity, busy: Busy | undefined): LaneRun {
 }
 
 /** The day's pieces placed on the one lane, on the day's own axis, each with its busy minutes. */
-export function piecesOn(runs: readonly Activity[], pulse: DayPulse | undefined, l: Pick<LaneIn, 'x' | 'min'>): RunLaneLayout {
+export function piecesOn(runs: readonly Activity[], pulse: DayPulse | undefined, l: Pick<LaneIn, 'x' | 'min' | 'width'>): RunLaneLayout {
   const busy = pulse?.bins.length ? busyBySource(pulse) : undefined;
-  return runLane(runs.filter((a) => !a.job).map((a) => laneRunOf(a, busy)), (at) => l.x(l.min(at)));
+  return runLane(runs.filter((a) => !a.job).map((a) => laneRunOf(a, busy)), (at) => l.x(l.min(at)), undefined, l.width);
 }
 
 /** The pulse of what no line on the lane shows: conversations on no item, and the work past the last row. */

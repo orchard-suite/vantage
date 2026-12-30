@@ -110,6 +110,12 @@ describe('the Inbox queue', () => {
     }
   });
 
+  test('an ask is as old as its wait, never as the last change to its item, and still is from the stored row', () => {
+    const m = mine({ waitRows: [row('SW-1', '2026-12-01'), row('SW-2', '2026-12-01')], why: { 'SW-1': ['answer its question'], 'SW-2': ['approve'] }, approvals: ['SW-2'] });
+    const parts = { proposals: new Set<string>(), insights: new Set<string>(), mentions: [], orphan: [], freed: [], since: new Map([['SW-1', '2026-11-29T15:04:00.000Z'], ['SW-2', '2026-12-01T18:30:00.000Z']]) };
+    for (const p of [parts, partsOf(heldJson(parts))]) expect(new Map(deskQueue({ ...p, mine: m, names: (s) => s }).rows.map((r) => [r.key, r.at]))).toEqual(parts.since);
+  });
+
   test('a proposal that says what it holds up leads the approvals, above an older one that holds nothing (VANW-6609)', () => {
     const m = mine({ waitRows: [row('SW-5', '2026-11-20T10:00:00Z', { class: 'not-started' }), row('SW-6', '2026-12-01T10:00:00Z', { class: 'not-started' })], why: { 'SW-5': ['approve'], 'SW-6': ['approve'] } });
     const proposalAsks = new Map([['SW-5', { changes: 2, adds: 2 }], ['SW-6', { changes: 1, adds: 1, holds: 'every agent stays on an older plugin' }]]);

@@ -29,6 +29,6 @@ export function RunLaneFit({ runs, from, to, cls, yours }: { readonly runs: read
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const lane = width ? runLane(runs, laneScale(from, to, width), ...(whole ? [Infinity] : [])) : undefined;
+  const lane = width ? runLane(runs, laneScale(from, to, width), whole ? Infinity : undefined, width) : undefined;
   return <div ref={box} className="rl-fit">{lane ? <RunLane lane={lane} width={width} {...(cls ? { cls } : {})} {...(yours ? { yours } : {})} /> : null}{lane?.rest.length ? <button type="button" className="rl-rest" onClick={() => setWhole(true)}>{lane.rest.length} more</button> : null}</div>;
 }

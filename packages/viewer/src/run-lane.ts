@@ -6,7 +6,7 @@
  * are drawn inside it.
  */
 import { RULES } from '@vantage/layout/style';
-import { minutesText, type LaneMark, type RunLaneLayout, type RunMomentKind } from '@vantage/layout/run-lane';
+import { minutesText, wordsWide, type LaneMark, type RunLaneLayout, type RunMomentKind } from '@vantage/layout/run-lane';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 
@@ -48,11 +48,11 @@ function barsOf(m: LaneMark): SVGSVGElement | undefined {
 }
 
 /** A line's words: what it works on, and its item; with a mark that it began before the lane does. */
-function titleOf(m: LaneMark, width: number): HTMLElement {
+function titleOf(m: LaneMark): HTMLElement {
   const el = h('span', 'rl-tt');
   el.setAttribute('aria-hidden', 'true');
-  // Up to the next line on its row, and never past the lane's own end.
-  el.style.maxWidth = px(Math.max(0, Math.min(m.room - RULES.roadmap.runLane.gap, width - m.left)));
+  el.style.left = px(m.words.left);
+  el.style.maxWidth = px(Math.max(0, m.words.width));
   if (m.run.began) el.appendChild(h('em', undefined, '\u2039 '));
   el.appendChild(h('b', undefined, m.run.title));
   if (m.run.key) el.append(` ${m.run.key}`);
@@ -76,10 +76,11 @@ export function drawRunLane(lane: RunLaneLayout, o: RunLaneDraw): HTMLElement {
     bar.style.width = px(m.width);
     bar.style.top = px(k.pad + m.row * k.row);
     // The thin line stops short of the title and goes on past it, so it never strikes through the words.
-    const said = m.titled ? Math.min(m.room, o.width - m.left, STUB + (m.run.title.length + (m.run.key ? m.run.key.length + 1 : 0) + (m.run.began ? 2 : 0)) * k.char + k.gap) : 0;
+    const stub = m.words.left + STUB;
+    const said = m.titled ? m.words.left + Math.min(m.words.width, wordsWide(m.run)) : 0;
     for (const p of m.parts) {
       const from = p.left - m.left;
-      const spans = p.kind === 'quiet' && from < said ? [[from, Math.min(STUB, from + p.width)], [Math.max(from, said), from + p.width]] : [[from, from + p.width]];
+      const spans = p.kind === 'quiet' && from < said ? [[from, Math.min(stub, from + p.width)], [Math.max(from, said), from + p.width]] : [[from, from + p.width]];
       for (const [a, b] of spans as [number, number][]) {
         if (b <= a) continue;
         const part = h('i', `rl-${p.kind}`);
@@ -90,12 +91,12 @@ export function drawRunLane(lane: RunLaneLayout, o: RunLaneDraw): HTMLElement {
     }
     const bars = barsOf(m);
     if (bars) bar.appendChild(bars);
-    if (m.titled) bar.appendChild(titleOf(m, o.width));
+    if (m.titled) bar.appendChild(titleOf(m));
     const wait = m.parts.find((p) => p.kind === 'wait');
     if (wait && m.run.waits) {
       const word = `${m.run.moments?.some((x) => x.kind === 'asked' && x.at === m.run.waits) ? `waits on ${o.yours ? 'your' : 'an'} answer` : `waits on ${o.yours ? 'you' : 'its person'}`} · ${minutesText(Math.max(0, (Date.parse(m.run.end) - Date.parse(m.run.waits)) / 60_000))}`;
       // The words sit in the wait when it holds them clear of the title.
-      if (wait.width > word.length * k.char + k.mark && wait.left - m.left > (m.run.title.length + (m.run.key?.length ?? 0) + 2) * k.char) {
+      if (wait.width > word.length * k.char + k.mark && wait.left - m.left > said) {
         const w = h('span', 'rl-w', word);
         w.style.left = px(wait.left - m.left + k.mark);
         w.setAttribute('aria-hidden', 'true');
@@ -110,9 +111,9 @@ export function drawRunLane(lane: RunLaneLayout, o: RunLaneDraw): HTMLElement {
       dot.setAttribute('aria-hidden', 'true');
       bar.appendChild(dot);
     }
-    if (m.run.ended && m.run.state === 'finished') {
+    if (m.endWord !== undefined) {
       const end = h('span', 'rl-e', m.run.ended);
-      end.style.left = px(m.width + (m.moments.some((x) => x.x > m.left + m.width - k.mark) ? k.mark - 4 : 4));
+      end.style.left = px(m.endWord);
       end.setAttribute('aria-hidden', 'true');
       bar.appendChild(end);
     }
