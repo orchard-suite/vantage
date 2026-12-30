@@ -13000,16 +13000,44 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, by, kind, labels }`: the asker is
-  a person of the hub by email, `by` is `mail` when they sent it as mail
-  and is left out otherwise, so the page says how it came in, `kind` is
-  needed only when the app works more than one request list, and `labels`
-  hold the request's `type` and the
+  `data` is `{ title, body, scope, asker, by, kind, labels, files }`: the
+  asker is the person signed in to the app, by the email its server knows,
+  never one a browser sent. An email the hub has not met files for a
+  pending person, who finds the request when they first sign in. `by` is
+  `mail` when they sent it as mail and is left out otherwise, so the page
+  says how it came in. `kind` is needed only when the app works more than
+  one request list, and `labels` hold the request's `type` and the
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
+- **Feedback typed in an app carries its page and version as labels.** Give
+  the space's request list a type that asks for them, and the app sends
+  `"labels": {"type": "feedback", "page": "https://shop.example.com/refunds",
+  "version": "4.2.0"}`:
+
+  ```yaml
+  labels:
+    - { name: page, type: text, title: Page }
+    - { name: version, type: text, title: Version }
+  types:
+    - { name: feedback, title: Feedback, nature: problem, hint: Something to say about a page., asks: [page, version] }
+  ```
+
+  `files` is at most 5 of `{ name, data }`, `data` the bytes in base64, 10
+  MB each and 25 MB together.
+- **What the door files is swept for secrets before anything reads it.** A
+  value shaped like a secret in the title, the body, a text label, or a
+  file's name is stored as `[masked secret]`, and the answer names each kind
+  it cut (`"secrets": ["a GitHub token"]`), so the app can tell the person to
+  change it. A file waits apart, on no item, until a job has read it: a
+  text file loses only the value, a picture or a PDF that shows a secret is
+  deleted, and so is a file nothing can read (any other type, text over 2
+  MB, a moving picture, a PDF that is locked, holds files, or is over 20
+  pages, or any picture or PDF on a hub with no renderer). The card's
+  `secrets` line and the item's history say which kind and which file, never
+  the value: have that secret changed, and never ask for it again.
 - **A tracker's change reaches a mirror the same way.** An event of type
   `vantage.tracker.changed` with `data` `{ site, keys }` (the tracker's
   address and the tickets that changed) has each live mirror of their

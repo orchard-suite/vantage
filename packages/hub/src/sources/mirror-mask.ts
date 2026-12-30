@@ -16,7 +16,7 @@ import { commit } from '../tracking/write.ts';
 import { reindexMasked } from '../tracking/store.ts';
 
 /** The version of the guard's rules; raising it sweeps every mirror again on its next run. */
-export const MASK_RULES = 1;
+export const MASK_RULES = 2;
 
 const CHUNK = 200;
 const TEXT_EVENTS = ['created', 'mirrored', 'changed', 'noted', 'note-edited', 'tracked'];

@@ -7208,9 +7208,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   module app an admin registered: its `source` must be `app:<client
   id>` of the app that signs it, and the app must work the request kind
   it files into, or nothing is filed (Orchard decision 1008, point 4).
-  `vantage.request.filed` files a request for the asker it names, a
-  person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
-  (VAN-3029). Its data says `by: mail` for one that came as mail. `vantage.tracker.changed` has each live mirror of the
+  `vantage.request.filed` files a request for the asker it names, who
+  files into the space (VAN-2027), in the scope it names; one source and id files once
+  (VAN-3029). Its data says `by: mail` for one that came as mail. An asker the hub has not met becomes a pending person. Its
+  words are swept for secrets before they are stored, and each file waits
+  under `held/` in the blob store until the `file-sweep` job has read it:
+  text in the hub, a picture or a PDF by the renderer's `/read`, which
+  holds no secret and reaches no network. A hit is masked in text and
+  deletes any other file, as does a file nothing could read; a `masked` or
+  `withheld` event says the kind and never the value (Orchard decision
+  1026). `packages/connectors/src/secret-mask.ts` is the one scanner. `vantage.tracker.changed` has each live mirror of the
   tickets it names read them again from the tracker (VAN-3076).
 - **A person's own work** (`@me`), drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it supersedes; a review, a question for the

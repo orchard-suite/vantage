@@ -1,8 +1,8 @@
 {{- if .Values.renderer.enabled }}
 {{- $sel := dict "root" . "component" "renderer" }}
 # The slide renderer (VAN-3033): headless Chromium that draws a deck's HTML
-# slides for the hub. It runs apart from the hub because it draws HTML an
-# agent wrote: it mounts no secret, holds no service account token, reaches
+# slides for the hub, and reads the words in a file a person sent. It runs
+# apart from the hub because it opens what others wrote: it mounts no secret, holds no service account token, reaches
 # no network, and answers only the hub's pods.
 apiVersion: apps/v1
 kind: Deployment
