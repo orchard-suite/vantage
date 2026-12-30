@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.95.1](https://github.com/orchard-suite/vantage/compare/v11.95.0...v11.95.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** apply a plan's changes past a block ([386d6e8](https://github.com/orchard-suite/vantage/commit/386d6e81495a6a1d2ee0a5cf71f15a4e389095eb))
+
 ## [11.95.0](https://github.com/orchard-suite/vantage/compare/v11.94.3...v11.95.0) (2026-12-30)
 
 ### Features
