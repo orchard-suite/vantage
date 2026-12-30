@@ -6,7 +6,7 @@
  */
 import { listAddress } from '../../text/address.ts';
 import type { Detector, Finding } from '../detector.ts';
-import { ESTIMATE_HIGH, estimatesHigh, SIZE_DAYS, timesText } from '../../tracking/sizes.ts';
+import { ESTIMATE_HIGH, estimatesHigh, SIZE_DAYS, timesText } from '../../tracking/size-scale.ts';
 
 export const estimateHigh: Detector = {
   id: 'estimate-high',

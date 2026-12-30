@@ -31,7 +31,8 @@ import { once } from '../load/loader.ts';
 import { horizonSql } from '../tracking/item-facts.ts';
 import { ownersOf, type Owners } from '../scopes/owning.ts';
 import { entriesOf } from '../steering/rules.ts';
-import { ITEM_TIME_SQL, SIZE_DAYS, SIZE_SAMPLE } from '../tracking/sizes.ts';
+import { SIZE_DAYS, SIZE_SAMPLE } from '../tracking/size-scale.ts';
+import { ITEM_TIME_SQL } from '../tracking/sizes.ts';
 
 /** A wait on something outside the plan: a ticket in another tracker, a catalog run, or a record. */
 export const OUTSIDE = /^(ticket|run|record):/;
