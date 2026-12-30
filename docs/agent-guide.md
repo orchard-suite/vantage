@@ -13400,6 +13400,28 @@ to that link.
   owner has left Jira. A dashboard its owner keeps private is in no list
   Jira gives, an admin's sign-in included, and the report says that too:
   its owner shares it, and the next day's read brings it.
+- **Move report.** About once a day a run also reads what the team uses in
+  Jira (VAN-3175): its workflows, custom fields, filters, sprints,
+  automations, and add-ons, and a service project's request types, queues,
+  targets, and approvals. With the boards, versions, and dashboards of the
+  setup, each thing has one answer: `comes across`, `comes across in
+  part`, `no answer yet`, `the estate rebuilds it`, `Vantage takes it on`,
+  `dropped`, or `not used`, and a line that says what Vantage does in its
+  place. The report is in the mirror's answer as `uses`, with the people
+  who have no account here, the open items they hold, `notes` on a
+  workflow (each who and rule on its moves, and what became of it) and on a
+  dashboard (each tile that did not come), and each part the
+  sign-in could not read (`unread`) with the reach that opens it. Its
+  number, `carried`, counts the things that come across whole of the things
+  in use; what is dropped or not used is not counted. The space's page and
+  the page of the space it sits under show it, and Settings holds the
+  report. An add-on's answer comes from its signs of use in the project: a
+  field of its own that tickets hold, a dashboard tile, a workflow move, a
+  ticket its account changed, or a ticket of the last year that names it.
+  With none it is dropped; with signs only inside Jira, Vantage takes it
+  on; else the estate rebuilds it as a listener on the hub's changes. To
+  answer one yourself, name it by its key in the mapping: `addons:
+  { com.example.stamper: estate }`, or `vantage`, or `dropped`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and
