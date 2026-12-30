@@ -55,6 +55,7 @@ import { seedHandbook } from './preview-seed-handbook.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
+import { SHED_ENV, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
@@ -453,6 +454,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // Last: the items it files take numbers, and the guide's pictures name items by theirs.
   await seedStepChats(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutAdmin(t, (h, m, path, b) => call(t, h, m, path, b), press, ada, dee);
+  await seedToolUses(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   return stage;
@@ -462,7 +464,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SPROUT_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(approvalsEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint)))))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 const stage = await seed(t);

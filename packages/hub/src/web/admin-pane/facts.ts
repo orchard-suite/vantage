@@ -101,7 +101,7 @@ export function sentence(x: Shown): string {
 }
 
 /** A team's people as their rows stand: who left first, then who misses a tool, then who spends the most. */
-export const ordered = (people: readonly PanePerson[], gaps: boolean): PanePerson[] => [...people].sort((a, b) => Number(!!b.left) - Number(!!a.left) || (gaps ? b.gaps.length - a.gaps.length : 0) || used(b) - used(a) || a.name.localeCompare(b.name));
+export const ordered = (people: readonly PanePerson[], gaps: boolean): PanePerson[] => [...people].sort((a, b) => Number(!!b.left) - Number(!!a.left) || (gaps ? b.gaps.length - a.gaps.length : 0) || used(b) - used(a) || a.name.localeCompare(b.name, 'en', { numeric: true }));
 
 export const byTeam = (x: Shown): readonly { readonly team: PaneTeam; readonly people: readonly PanePerson[] }[] => x.m.teams.map((team) => ({ team, people: x.people.filter((p) => p.team === team.id) })).filter((t) => t.people.length > 0);
 
@@ -149,7 +149,7 @@ export function failing(x: Shown): { readonly tools: readonly Failing[]; readonl
 }
 
 /** When somebody last used AI, as a cell says it. */
-export const lastSaid = (p: PanePerson): string => (p.invited || (p.last === null && !p.left) ? 'Never' : p.left ? 'Left' : p.last === 0 ? 'Today' : `${p.last}d`);
+export const lastSaid = (p: PanePerson): string => (p.left ? 'Left' : p.last === null ? 'Never' : p.last === 0 ? 'Today' : `${p.last}d`);
 /** The same, in a sheet's sentence. */
 export const lastWords = (p: PanePerson): string => (p.last === null ? 'never' : p.last === 0 ? 'today' : p.last === 1 ? 'yesterday' : `${p.last} days ago`);
 

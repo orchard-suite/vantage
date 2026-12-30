@@ -16,6 +16,7 @@ export const HUB_CSS = `
 .op .warn{color:var(--lane-approve)}
 .op .num{font-variant-numeric:tabular-nums}
 .op .lnk{color:var(--accent-ink);font-weight:510;background:none;border:0;cursor:pointer;font-size:inherit}
+.op a.lnk{text-decoration:none}
 .op .lnk:hover{text-decoration:underline}
 .op .cap{font:500 12px/1.2 var(--font);color:var(--muted)}
 .op :focus-visible,.osheet :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-xs)}
@@ -31,11 +32,12 @@ export const HUB_CSS = `
 .op .legend span{display:inline-flex;align-items:center;gap:7px}
 /* the sheet: everything about one thing, over the page */
 .osheet{position:fixed;inset:0 0 0 auto;width:min(520px,100vw);height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--panel);box-shadow:var(--shadow3);overflow-y:auto;overscroll-behavior:contain;color:var(--ink);font:400 var(--fs-m)/1.45 var(--font);transition:transform var(--d-2) var(--ease)}
+.osheet:focus-visible{outline:none;box-shadow:var(--shadow3);border-radius:0}
 .osheet::backdrop{background:var(--scrim);opacity:.55;transition:opacity var(--d-2)}
 @starting-style{.osheet[open]{transform:translateX(100%)}.osheet[open]::backdrop{opacity:0}}
 .osheet>.in{position:relative;min-height:100%;padding:22px 26px 40px}
 .osheet *{box-sizing:border-box}
-.osheet h2{font:400 30px/1.08 var(--display);letter-spacing:-.015em;margin:0;overflow-wrap:anywhere;padding-right:40px}
+.osheet h2{font:400 30px/1.08 var(--display);letter-spacing:-.015em;margin:0 40px 0 0;overflow-wrap:anywhere}
 .osheet h3{font:590 13px/1.3 var(--font);margin:26px 0 6px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .osheet h3 small{font-weight:400;color:var(--muted);font-size:12px}
 .osheet p{margin:4px 0 0}
@@ -49,7 +51,7 @@ export const HUB_CSS = `
 .osheet .r .nm small{display:block;font-size:12px;line-height:1.4}
 .osheet .r .nm .who{color:inherit;font-weight:400;padding:0}
 .osheet .r a{font:510 13px/1.3 var(--font)}
-.osheet .gap,.osheet .under{margin-top:18px}
+.osheet div.gap,.osheet .under{margin-top:18px}
 .osheet .r button,.osheet .lnk{font:510 13px/1.3 var(--font);color:var(--accent-ink);background:none;border:0;cursor:pointer;padding:6px 0;text-align:left}
 .osheet .r button:hover,.osheet .lnk:hover{text-decoration:underline}
 .osheet .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -67,7 +69,7 @@ export const HUB_CSS = `
 .op-pop :is(button,a):is(:hover,:focus-visible,[aria-current]){background:var(--hover)}
 .op-pop small{color:var(--muted);font-size:12px}
 .op-pop .pg{padding:10px 10px 4px;color:var(--muted);font-size:12px}
-@media (max-width:640px){.osheet>.in{padding:18px 16px 90px}.osheet h2{font-size:26px}.osheet .r{min-height:44px}.op .lnk,.op button{min-height:32px}}
+@media (max-width:640px){.osheet .acts .btn{min-height:0;position:relative}.osheet .acts .btn::after{content:"";position:absolute;inset:-7px -4px}.osheet>.in{padding:18px 16px 90px}.osheet h2{font-size:26px}.osheet .r{min-height:44px}.op .lnk,.op button{min-height:32px}}
 @media (prefers-reduced-motion:reduce){.osheet,.osheet::backdrop{transition:none}}
 .op{container-type:inline-size}
 .op .hd{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;flex-wrap:wrap}
@@ -151,8 +153,8 @@ export const HUB_CSS = `
 .op .says{margin:-6px 0 14px;color:var(--muted)}
 .op .chg{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}
 .op .bnone{color:var(--muted);padding:10px 0}
-.op .whole{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:13px}
-.op .whole a{color:var(--accent-ink);font-weight:510;text-decoration:none}
+.op .whole{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:9px;font-size:13px}
+.op .whole a{padding:3px 0;color:var(--accent-ink);font-weight:510;text-decoration:none}
 .op .whole a:hover{text-decoration:underline}
 @container (min-width:1340px){.op .pane{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr}.op .bside{grid-column:2;grid-row:1/3}.op .brest{grid-column:1}.op .base{grid-column:1/-1}.op .bside{border-top:1px solid var(--line2);padding-top:12px;margin:0}.op .bside .bpans{margin-top:0;grid-template-columns:1fr}.op .bside .bpan:first-child{border-top:0;padding-top:0}}
 @container (max-width:760px){.op .bpans{grid-template-columns:minmax(0,1fr)}.op .runs{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -164,7 +166,7 @@ export const HUB_CSS = `
 .op .g .chev[aria-expanded=true] svg{transform:rotate(90deg)}
 .op .lists{display:flex;flex-wrap:wrap;gap:6px}
 .op .lists .chip b{font-weight:640;font-variant-numeric:tabular-nums}
-@media (max-width:640px){.op .scope .chip{height:40px}}
+@media (max-width:640px){.op .scope .chip{height:40px}.op .cuts button{min-width:24px}.op .g thead .day{min-width:25px}}
 .cg-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;margin:18px 0 26px}
 .cg-pick{display:grid;gap:4px;font-size:var(--fs-xs);color:var(--muted)}
 .cg-pick .field{min-width:170px}

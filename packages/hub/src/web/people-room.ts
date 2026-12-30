@@ -33,7 +33,7 @@ export interface AgentLine {
 
 /** A name a person cannot read: one long run of letters and digits with no space, such as an app's client id. */
 const appId = (name: string, client: string): boolean => name === client || /^[A-Za-z0-9_.:-]{16,}$/.test(name);
-const RUNTIME = { held: 'The runtime has their grant', none: 'The runtime lacks their grant until their next visit', unknown: 'Nobody asked the runtime for their grant yet' } as const;
+const RUNTIME = { held: 'Agents can start in their name', none: 'Agents cannot start in their name until they visit again' } as const;
 
 export function personFacts(f: PeopleFacts, p: PersonRow): PersonFacts {
   const x = f.people.get(p.id);
@@ -43,7 +43,7 @@ export function personFacts(f: PeopleFacts, p: PersonRow): PersonFacts {
   return {
     addresses: (x?.addresses ?? []).filter((ad) => ad !== p.label),
     ...(deputy ? { deputy } : {}),
-    ...(p.disabled || p.pending ? {} : { runtime: RUNTIME[x?.runtime ?? 'unknown'] }),
+    ...(p.disabled || p.pending || !x?.runtime ? {} : { runtime: RUNTIME[x.runtime] }),
   };
 }
 

@@ -1508,6 +1508,12 @@ features:
   domain: administration
   status: released
   surfaces:
+    api:
+    - GET /api/v1/admin/pane/part/:part
+    - GET /api/v1/admin/pane/person/:user
+    - GET /api/v1/admin/pane/tool/:tool
+    - POST /api/v1/admin/tools
+    - POST /api/v1/admin/tools/undo/:change
     pages: [/hub, /admin]
 - id: people
   title: People and teams
@@ -1577,7 +1583,7 @@ features:
     - GET /api/v1/admin/ai-usage
     - GET /api/v1/admin/ai-usage.csv
     - PUT /api/v1/admin/limits
-    pages: [/admin/money, /admin/money/jobs.csv, /admin/money/jobs/:job, /admin/money.csv, /admin/spend, /admin/revisions]
+    pages: [/admin/money, /admin/money/limits, /admin/money/jobs.csv, /admin/money/jobs/:job, /admin/money.csv, /admin/spend, /admin/revisions]
     jobs: [gateway-read]
 - id: health
   title: Health and load

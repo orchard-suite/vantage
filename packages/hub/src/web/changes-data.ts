@@ -234,7 +234,7 @@ function targetName(r: Pick<Row, 'target' | 'details'>, names: Names): string | 
   if (key) return key;
   const kind = /^([a-z_-]+):/.exec(r.target)?.[1];
   if (!kind || kind === 'org' || kind === 'estate') return undefined;
-  return `a ${kind.replace(/_/g, ' ')}`;
+  return `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind.replace(/_/g, ' ')}`;
 }
 
 /**

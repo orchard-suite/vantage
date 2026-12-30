@@ -27,6 +27,8 @@ export interface Held {
   readonly people: ReadonlyMap<string, ReadonlyMap<string, Uses>>;
   /** Where each tool runs. */
   readonly on: ReadonlyMap<string, { readonly sprout: boolean; readonly computer: boolean }>;
+  /** The day each person's computers last sent a use, by the person's id. */
+  readonly seen: ReadonlyMap<string, string>;
   readonly sprout: readonly PersonUse[];
 }
 
@@ -70,10 +72,13 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
   };
   const on = new Map<string, { sprout: boolean; computer: boolean }>();
   const out = new Map<string, Map<string, Uses>>();
+  const last = new Map<string, string>();
   const read = shed.state === 'read';
   const mine = told?.state === 'read' ? told.value : undefined;
   for (const u of all) {
     const at = u.email?.toLowerCase() ?? '';
+    const there = mine?.get(at);
+    if (there?.last) last.set(u.id, there.last);
     const given = read ? shed.holds.people.get(at) : undefined;
     const tools = new Map<string, { sprout: boolean; computer: boolean }>();
     for (const [id, w] of given?.tools ?? []) if (!u.disabled || given!.named.has(id)) tools.set(id, { sprout: w.sprout && allowed(id, u), computer: w.computer });
@@ -86,12 +91,11 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
       const seen = on.get(id) ?? { sprout: false, computer: false };
       on.set(id, { sprout: seen.sprout || w.sprout, computer: seen.computer || w.computer });
       const c = used.get(u.id)?.get(id) ?? { n: 0, fails: 0 };
-      const there = mine?.get(at);
-      const n = c.n + (there?.get(id) ?? 0);
+      const n = c.n + (there?.tools.get(id) ?? 0);
       // A tool their computer holds was used an unknown number of times where that computer told nothing.
       kept.set(id, seesUse ? [n || !w.computer || there ? n : null, c.fails] : [null, 0]);
     }
     if (kept.size) out.set(u.id, kept);
   }
-  return { shed, ...(told?.state === 'failed' ? { computers: told.error } : {}), people: out, on, sprout };
+  return { shed, ...(told?.state === 'failed' ? { computers: told.error } : {}), people: out, on, seen: last, sprout };
 }

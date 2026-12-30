@@ -51,7 +51,7 @@ function personLine(m: PaneModel, p: PanePerson): string {
     lacks.length ? `misses ${lacks.join(', ')}` : '',
     `opens ${open.length ? open.join(', ') : 'no team space'}`,
     used(p) ? `used ${money(used(p))}${untold(p) >= 1 ? `, the hub was told of ${money(told(p))}` : ''}` : '',
-    m.everybody || p.left || p.invited ? '' : `last used AI ${lastWords(p)}`,
+    m.everybody || p.left || (p.invited && p.last === null) ? '' : `last used AI ${lastWords(p)}`,
     p.limit !== null && p.counted ? `${money(p.counted)} counts against $${p.limit}` : '',
   ];
   return `- ${p.name} (${p.id}; ${[p.title, p.role].filter(Boolean).join(', ')}): ${facts.filter(Boolean).join('; ')}.`;

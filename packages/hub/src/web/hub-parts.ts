@@ -4,11 +4,13 @@
  * Control room draws the parts under What runs, opens each as a sheet, and
  * lists what they need under Needs you; the Inbox's Admin lane asks the same.
  */
+import { dayOf } from '../day.ts';
 import { paneHref } from './admin-pane/paths.ts';
 import { bytes } from './admin-view.ts';
 import type { HubFacts } from './hub-facts.ts';
 import type { HubBox, Need, Room } from './hub-parts-shape.ts';
 import { plural } from './library.ts';
+import { dayName } from './money-days.ts';
 import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
 
 /** How many lines Needs an admin holds. */
@@ -103,7 +105,7 @@ function hubDoes(f: HubFacts): HubBox[] {
     {
       id: 'database',
       n: h.dbMs === null ? 'down' : `${h.dbMs}ms`,
-      small: census ? `${bytes(census.database)}, counted ${census.day}` : 'Not counted yet',
+      small: census ? `${bytes(census.database)}, counted ${census.day === dayOf(f.at) ? 'today' : dayName(census.day)}` : 'Not counted yet',
       tone: h.dbMs === null ? 'bad' : h.dbMs > 250 ? 'warn' : 'ok',
       status: `up ${span(h.upSeconds)}`,
       ...(h.dbMs === null ? { issue: { title: 'The database does not answer', detail: 'Nothing the hub keeps can be read or written.', act: room('health'), result: "The database's health shows when it last answered" } } : {}),
@@ -115,8 +117,8 @@ function hubDoes(f: HubFacts): HubBox[] {
       n: census ? bytes(disk) : '-',
       small: census ? `${plural(census.spaces.length, 'space')} keep files` : 'Not counted yet',
       tone: off.length ? 'warn' : census ? 'ok' : 'idle',
-      status: off.length ? `${plural(off.length, 'archived space')} keep ${bytes(offBytes)}, no purge date` : 'Nothing kept past its time',
-      ...(off.length ? { issue: { title: `${plural(off.length, 'archived space')} keep ${bytes(offBytes)} with no purge date`, detail: 'Purge what nobody restores, or keep it on purpose.', act: room('data'), result: 'Each archived space shows its size and its purge date, with Restore and Delete' } } : {}),
+      status: off.length ? `${plural(off.length, 'archived space')} ${off.length === 1 ? 'keeps' : 'keep'} ${bytes(offBytes)}, no purge date` : 'Nothing kept past its time',
+      ...(off.length ? { issue: { title: `${plural(off.length, 'archived space')} ${off.length === 1 ? 'keeps' : 'keep'} ${bytes(offBytes)} with no purge date`, detail: 'Purge what nobody restores, or keep it on purpose.', act: room('data'), result: 'Each archived space shows its size and its purge date, with Restore and Delete' } } : {}),
       lead: census ? `The hub keeps ${bytes(disk)} across its spaces.` : 'The census has not counted the store yet.',
       lines: off.slice(0, 5).map((w) => ({ text: w.name, note: `${bytes(w.disk)}, archived ${w.disabledAt?.slice(0, 10) ?? ''}`, tone: 'warn' as const })),
     },
@@ -183,8 +185,8 @@ const ORDER = { high: 0, medium: 1, low: 2 } as const;
 
 /** What waits on an admin that no part of the hub stands for. */
 const LOOSE: readonly ((f: HubFacts) => Need | undefined)[] = [
-  ({ stranded: x }) => (x ? { id: 'people', tone: 'warn', title: `${plural(x, 'personal space')} ${x === 1 ? 'waits' : 'wait'} for a Platform admin`, detail: 'Its person is disabled, and a System admin who disables a person never takes their content.', act: { ...room('people'), href: paneHref({ list: 'left' }), role: 'platform' }, result: 'Each person who left opens with the act that takes their personal space' } : undefined),
-  ({ unpriced: x }) => (x ? { id: 'budgets', tone: 'warn', title: `${plural(x, 'piece')} of agent work ended this month without a cost`, detail: 'A budget cannot hold what is not priced.', act: { ...room('money'), href: paneHref({ list: 'mute' }) }, result: 'The people whose agents sent no cost show with what each one used' } : undefined),
+  ({ stranded: x }) => (x ? { id: 'people', tone: 'warn', title: `${plural(x, 'personal space')} ${x === 1 ? 'waits' : 'wait'} for a Platform admin`, detail: 'Its person is disabled, and a System admin who disables a person never takes their content.', act: { ...room('people'), label: 'See who', href: paneHref({ list: 'left' }), role: 'platform' }, result: 'Each person who left opens with the act that takes their personal space' } : undefined),
+  ({ unpriced: x }) => (x ? { id: 'budgets', tone: 'warn', title: `${plural(x, 'piece')} of agent work ended this month without a cost`, detail: 'A budget cannot hold what is not priced.', act: { ...room('money'), label: 'See who', href: paneHref({ list: 'mute' }) }, result: 'The people whose agents sent no cost show with what each one used' } : undefined),
 ];
 
 /** What waits on an admin: a part that is wrong, what Sprout's settings say to tell of, and what governance found; the worst first. */

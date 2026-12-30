@@ -190,7 +190,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     const at = home.get(u.id);
     const role = roles.get(u.id);
     const also = (groups.ofPerson.get(u.id) ?? []).flatMap((id) => (id === at?.id ? [] : (groups.byId.get(id)?.name ?? [])));
-    const used = [seen.get(u.id), spent.days[lastDay(m.spend)]].filter((d): d is string => !!d).sort().at(-1);
+    const used = [seen.get(u.id), held.seen.get(u.id), spent.days[lastDay(m.spend)]].filter((d): d is string => !!d).sort().at(-1);
     const work = places.get(u.id)?.role;
     const cap = own.get(u.id)?.monthlyUsd;
     return {

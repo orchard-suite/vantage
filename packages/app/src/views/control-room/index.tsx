@@ -82,9 +82,8 @@ function ScopeLine({ x, go }: { readonly x: Shown; readonly go: Go }) {
           </button>
         ),
       )}
-      {s.list ? null : (
-        <div className="lists">
-          {LIST_IDS.map((l) => {
+      <div className="lists">
+          {(s.list ? [] : LIST_IDS).map((l) => {
             const n = x.people.filter((p) => inList(p, l)).length;
             return n ? (
               <button key={l} type="button" className="chip" onClick={() => go({ list: l })}>
@@ -92,8 +91,7 @@ function ScopeLine({ x, go }: { readonly x: Shown; readonly go: Go }) {
               </button>
             ) : null;
           })}
-        </div>
-      )}
+      </div>
       {scoped(s) ? (
         <button type="button" className="lnk" onClick={() => go(NOTHING)}>
           Show everyone

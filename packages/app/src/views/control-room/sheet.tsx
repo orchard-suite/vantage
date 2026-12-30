@@ -70,7 +70,7 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
   return (
     <>
       <p className="mut">
-        {[p.title, team, ...(p.also ?? [])].filter(Boolean).join(', ')}. {p.role}.{p.left ? '' : p.invited ? ' Never signed in.' : use ? ` Last used AI: ${lastWords(p)}.` : ''}
+        {[p.title, team, ...(p.also ?? [])].filter(Boolean).join(', ')}. {p.role}.{p.left ? '' : `${p.invited ? ' Never signed in.' : ''}${use && (p.last !== null || !p.invited) ? ` Last used AI: ${lastWords(p)}.` : ''}`}
       </p>
       {sheet?.says ? <p className="mut">{sheet.says}</p> : null}
       {p.left && (have.length || open.length) ? (
@@ -214,11 +214,13 @@ export function SideSheet({ m, at, go, close }: { readonly m: PaneModel; readonl
   useEffect(() => {
     const el = box.current;
     el?.showModal();
+    // The sheet itself takes the focus: the name is read first, and no button starts out ringed.
+    el?.focus();
     return () => el?.close();
   }, []);
   useEffect(() => box.current?.scrollTo(0, 0), [at]);
   return (
-    <dialog ref={box} className="osheet" aria-label={name ?? 'Not found'} onCancel={(e) => (e.preventDefault(), close())} onClick={(e) => e.target === e.currentTarget && close()}>
+    <dialog ref={box} className="osheet" tabIndex={-1} aria-label={name ?? 'Not found'} onCancel={(e) => (e.preventDefault(), close())} onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="in">
         <button type="button" className="x" aria-label="Close" onClick={close}>
           ×

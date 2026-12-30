@@ -5,7 +5,7 @@ import type { Act } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import { useDo, useReads } from '../sprout-console/do.ts';
 import { ConsoleForm } from '../sprout-console/form.tsx';
 import { Bar, Days, Mk, Quiet } from './bits.tsx';
-import { active, asks, changesOf, cutOf, failing, lately, money, nameOf, paceOf, pct, perDay, pl, scoped, sum, told, used, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { active, asks, changesOf, cutOf, failing, lately, money, nameOf, paceOf, pct, perDay, pl, scoped, sum, told, untold, used, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
 
 interface PanelProps {
@@ -113,10 +113,10 @@ export function Money({ x }: { readonly x: Shown }) {
   const [u, r] = [sum(rows.map(used)), sum(rows.map(told))];
   const days = perDay(m, rows.map((p) => p.spend));
   const pace = paceOf(m, days);
-  const dark = m.computers ? x.people.filter((p) => used(p) >= 0.005 && !p.sent) : [];
+  const dark = m.computers ? x.people.filter((p) => untold(p) >= 0.005 && !p.sent) : [];
   const says = [
-    ...(pace === undefined ? [] : [`About ${money(pace)} by the end of ${m.monthName} at this pace.`]),
-    ...(dark.length ? [`${money(sum(dark.map(used)))} was used by ${pl(dark.length, 'person', 'people')} whose computers send Tally nothing.`] : []),
+    ...(!pace ? [] : [`About ${money(pace)} by the end of ${m.monthName} at this pace.`]),
+    ...(dark.length ? [`${money(sum(dark.map(untold)))} of what was not reported is from ${pl(dark.length, 'person', 'people')} whose computers send Tally nothing.`] : []),
     ...(m.computers?.over && !scoped(x.s) ? [m.computers.over] : []),
   ];
   const body = (): ReactNode => {
@@ -143,7 +143,7 @@ export function Money({ x }: { readonly x: Shown }) {
   return (
     <Panel title="Money" whole={m.whole.money} side={<Cuts of={MONEY} on={cut} label="How the money is cut" onPick={setCut} />}>
       <p className="lead">
-        {money(u)} <Quiet>used in {m.monthName}, {u - r >= 1 ? <span className="bad">{money(u - r)} never reported</span> : 'all of it reported'}</Quiet>
+        {money(u)} <Quiet>used in {m.monthName}{u - r >= 1 ? <>, <span className="bad">{money(u - r)} never reported</span></> : u ? ', all of it reported' : ''}</Quiet>
       </p>
       {body()}
     </Panel>
@@ -239,7 +239,7 @@ export function Fails({ x, go }: PanelProps) {
           <Bar name={t.name} v={t.fails} most={top[0]!.fails} says={`${pl(t.fails, 'call')}${t.hit === undefined ? '' : `, ${pl(t.hit, 'person', 'people')}`}`} bad />
         </button>
       ))}
-      {top.length ? null : <None>Nothing failed.</None>}
+      {top.length ? null : <None>{f.n ? 'Nothing failed.' : 'No calls were counted.'}</None>}
     </Panel>
   );
 }
