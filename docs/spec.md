@@ -4438,6 +4438,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ship in and `relates` to those it was found in, by the version's id; the
   milestones number in a series of their own until the cutover, so none takes a
   ticket's number; and a mirror that first learns of versions owes a full read.
+  Each dashboard shared with the connection that shows the project is a
+  dashboard of the mirror's space (VAN-3175 point 7, VAN-5058 point 7): a tile
+  that lists tickets is a panel over a saved query made from its Jira filter, a
+  tile that counts them is a panel that names its source and its chart, and the
+  tracker alone changes either while the mirror is live. A tile with no form
+  here, and a dashboard whose owner is gone, are named in what did not come
+  across; a dashboard a person keeps private cannot be read, and the report
+  says so.
   What does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
