@@ -1,6 +1,6 @@
 /**
  * What the fold of an item's next turn reads beyond the item (VAN-3129,
- * ORC-4026): the items, runs, releases, and records it waits on, its space's steps,
+ * ORC-4026): the items, runs, releases, and records it waits on, who does each step of it,
  * whether a standing delegation covers it, whether it is an orphan, the
  * names it says, when it was claimed or its check last moved it, and its body.
  * The card reads one item at a time; a list (the Desk, the catalog) reads
@@ -18,7 +18,8 @@ import { recordsWaitedOn, type WaitedRecord } from './record-waits.ts';
 import { shipsWaitedOn, type WaitedShip } from './ship-waits.ts';
 import { heldNames } from './held.ts';
 import { heldOf } from './ground.ts';
-import { stepsIn, type SomeLevels } from './steps.ts';
+import type { SomeLevels } from './steps.ts';
+import { stepsFor, stepsOf } from './lanes.ts';
 import { anyCovering, anyInForce } from './standing.ts';
 import { factWhere, openPartsOf } from './facts.ts';
 import { ownerLabels } from './owner.ts';
@@ -38,7 +39,7 @@ export interface TurnReads {
   shipsWaitedOn(item: ItemState): Promise<WaitedShip[]>;
   /** The waiting decisions that hold it, by name (VAN-0025). */
   heldBy(item: ItemState): Promise<string[]>;
-  steps(workspaceId: string): Promise<SomeLevels | undefined>;
+  steps(item: ItemState): Promise<SomeLevels | undefined>;
   /** Whether a standing delegation in force covers it. */
   covered(item: ItemState): Promise<boolean>;
   orphan(item: ItemState): Promise<boolean>;
@@ -97,7 +98,7 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
     recordsWaitedOn: (item) => recordsWaitedOn(ctx.dbRead, item.orgId, item.links),
     shipsWaitedOn: async (item) => (await shipsWaitedOn(ctx.dbRead, [item.id], item.links)).get(item.id) ?? [],
     heldBy: (item) => heldOf(ctx, item.id),
-    steps: async (id) => (await stepsIn(ctx.dbRead, [id])).get(id),
+    steps: (item) => stepsOf(ctx.dbRead, item),
     covered: (item) => anyCovering(ctx.dbRead, item),
     orphan: async (item) => (await byId('orphan', item.id, PART_READS, (ids) => orphansIn(ctx.dbRead, ids))) === true,
     openParts: async (item) => (await byId('open-parts', item.id, PART_READS, (ids) => openPartsIn(ctx.dbRead, ids))) ?? [],
@@ -137,7 +138,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
-    stepsIn(db, items.map((i) => i.workspaceId)),
+    stepsFor(db, items),
     orphansIn(db, ids),
     ownerLabels(db, items.flatMap((i) => [i.owner, ...i.questions.flatMap((q) => q.to)])),
     people(ctx, items.flatMap((i) => [i.askerId, ...i.holders, i.claim?.userId ?? null])),
@@ -166,7 +167,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     recordsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (recordBy.has(l.target) ? [recordBy.get(l.target)!] : [])),
     shipsWaitedOn: async (item) => ships.get(item.id) ?? [],
     heldBy: async (item) => held.get(item.id) ?? [],
-    steps: async (id) => steps.get(id),
+    steps: async (item) => steps.get(item.id),
     covered: (item) => {
       if (!standing) return Promise.resolve(false);
       const key = `${item.workspaceId} ${item.kindId}`;

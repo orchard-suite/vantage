@@ -26,6 +26,56 @@ export const StepLevelsSchema = z
   })
   .strict();
 
+/** Who a lane may name beside a person or a team: the space's owner and writers, its owner's managers up the org tree, the filers it names, or everyone in the organization. */
+export const LANE_GROUPS = ['writers', 'managers', 'filers', 'org'] as const;
+export type LaneGroup = (typeof LANE_GROUPS)[number];
+
+/** The most lanes a space keeps, and the most holders one names. */
+export const LANES_MAX = 8;
+const HOLDERS_MAX = 50;
+
+/** What a lane asks of a change its people send: whether it is weighed when it arrives, and the least its plan and its check take. */
+export const LaneGateSchema = z
+  .object({
+    weigh: z.boolean().describe("Whether a change from this lane is weighed against the program's lines before anyone accepts it (VAN-3148)"),
+    plan: z.enum(STEP_LEVELS.plan).optional().describe('Who approves the plan of work that came from this lane, at least'),
+    check: z.enum(STEP_LEVELS.check).optional().describe('Who checks work that came from this lane, at least'),
+  })
+  .strict();
+
+/** One group of askers a space's owner names (VAN-3155 point 1): who is in it, and its gate. */
+export const LaneSchema = z
+  .object({
+    name: z.string().trim().min(1).max(40).describe('What the space calls this group of askers: Managers'),
+    holders: z.array(z.string().trim().min(1).max(254)).max(HOLDERS_MAX).describe('Who is in it: an email, team:<slug>, writers, managers, filers, or org. The last lane takes everyone the others leave, so it may name nobody'),
+    gate: LaneGateSchema,
+  })
+  .strict();
+export type LaneGate = z.infer<typeof LaneGateSchema>;
+export type Lane = z.infer<typeof LaneSchema>;
+
+/** A space's lanes, highest first: an asker is in the first that holds them, else the last. */
+export const LanesSchema = z
+  .array(LaneSchema)
+  .min(1)
+  .max(LANES_MAX)
+  .superRefine((lanes, at) => {
+    const names = new Set<string>();
+    lanes.forEach((l, i) => {
+      const name = l.name.toLowerCase();
+      if (names.has(name)) at.addIssue({ code: 'custom', path: [i, 'name'], message: `two lanes are named ${l.name}` });
+      names.add(name);
+      if (!l.holders.length && i < lanes.length - 1) at.addIssue({ code: 'custom', path: [i, 'holders'], message: `${l.name} names nobody; only the last lane may, since it takes everyone else` });
+    });
+  });
+
+/** The lanes of a space that names none: its team, its owner's managers, and everyone else, who alone are weighed. */
+export const DEFAULT_LANES: readonly Lane[] = [
+  { name: 'Team', holders: ['writers'], gate: { weigh: false } },
+  { name: 'Managers', holders: ['managers'], gate: { weigh: false } },
+  { name: 'Outside', holders: [], gate: { weigh: true } },
+];
+
 /** A kind's own word on Sprout's work at one of its steps (VAN-5043 point 7), laid over the step it keeps from its lifecycle or its base. */
 export const StepSproutSchema = z
   .object({

@@ -2,7 +2,8 @@
  * A space's settings at /settings/spaces/:slug, under the one Settings nav
  * (VAN-5017): its name and where it sits, its members (authors only, as in
  * the API), its kinds of work, its connectors and publications, its
- * journal, who does each step of its work (VAN-3135), what agents may
+ * journal, who does each step of its work (VAN-3135), its groups of
+ * askers (VAN-3155), what agents may
  * spend building in it, who rules its
  * records (VAN-2017), its source and access, and
  * its activity. Its owner reaches it from Spaces you own; anyone who may
@@ -23,6 +24,7 @@ import { activityLines, connectorCards, journalModel, membersModel, publicationL
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
 import type { BuilderLimitsModel } from './builder-limits.ts';
 import type { StepLevels } from '@vantage/model';
+import type { LaneView } from '../tracking/lanes.ts';
 import { instructionsAddress } from '../sprout/layers-text.ts';
 import { when } from './library.ts';
 
@@ -37,6 +39,13 @@ export interface StepsModel {
   readonly owner: boolean;
   readonly triage: 'agent' | 'person';
   readonly levels: StepLevels;
+}
+
+/** The groups of people who ask the space for work, highest first (VAN-3155); `own` when its owner set them, else the three every space starts with. */
+export interface LanesModel {
+  readonly owner: boolean;
+  readonly own: boolean;
+  readonly list: readonly LaneView[];
 }
 
 /** The space's own layer of Sprout's instructions (VAN-5042): its live text, its version, and who saved it. Owners change it; members read it. */
@@ -68,6 +77,7 @@ export interface SpaceSettingsModel {
   readonly notify?: SpaceNotifyModel;
   readonly journal?: JournalModel;
   readonly steps?: StepsModel;
+  readonly lanes?: LanesModel;
   readonly sprout?: SpaceSproutModel;
   /** What agents may spend building in it, for its owner and admins. */
   readonly builders?: BuilderLimitsModel;
@@ -106,6 +116,8 @@ export interface SpaceSettingsData {
   readonly triage: boolean;
   /** The level each step stands at in the space (VAN-3135). */
   readonly levels: StepLevels;
+  /** Its lanes, each holder by name (VAN-3155). */
+  readonly lanes: readonly LaneView[];
   /** Its builder limits, for a reader who may see them. */
   readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
@@ -117,6 +129,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Members', id: 'sp-members' },
   { label: 'Kinds of work', id: 'sp-kinds' },
   { label: 'Who does each step', id: 'sp-steps' },
+  { label: 'Who asks', id: 'sp-lanes' },
   { label: 'Builder limits', id: 'sp-builders' },
   { label: 'Sprout', id: 'sp-sprout' },
   { label: 'Publishing voice', id: 'sp-voice' },
@@ -136,6 +149,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-members': m.members !== undefined,
     'sp-kinds': m.kinds !== undefined,
     'sp-steps': m.steps !== undefined,
+    'sp-lanes': m.lanes !== undefined,
     'sp-builders': m.builders !== undefined,
     'sp-sprout': m.sprout !== undefined,
     'sp-voice': m.voice !== undefined,
@@ -171,6 +185,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
+          lanes: { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
           ...(d.builders ? { builders: d.builders } : {}),
           sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
           ...(ws.kind === 'team' ? { voice: teamVoiceHref(ws.slug) } : {}),

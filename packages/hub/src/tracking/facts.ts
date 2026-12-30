@@ -45,7 +45,7 @@ import type { Db } from '../db/db.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { goesHolding } from './go.ts';
-import { ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, WAIT_WORDS, stepPartSql } from './sql-rules.ts';
+import { ASKED_BY_READER, ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, WAIT_WORDS, stepPartSql } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear'] as const;
 export type Fact = (typeof FACTS)[number];
@@ -183,8 +183,8 @@ const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and no
 /** The item stands in its kind's inbox, as the gate reads one: its first state, not started, with a move on to another state not started. */
 const IN_INBOX = `(i.class = 'not-started' and i.state = k.definition -> 'states' -> 0 ->> 'id' and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') im join jsonb_array_elements(k.definition -> 'states') ib on ib ->> 'id' = im ->> 'to' where im ->> 'from' = i.state and ib ->> 'class' = 'not-started'))`;
 
-/** A request from outside the team that nobody has answered (VAN-3214): the one item that is asked "Should we do this?". */
-export const INCOMING = `(${IN_INBOX} and ${ASKED_OUTSIDE})`;
+/** A request from someone who does not write the space, or whose lane is weighed, that nobody has answered (VAN-3214): the one item that is asked "Should we do this?". */
+export const INCOMING = `(${IN_INBOX} and (${ASKED_BY_READER} or ${ASKED_OUTSIDE}))`;
 
 /** Not started, and the way on from its state is an approval or a check (VAN-5043): nobody builds it until it has that yes. */
 export const UNAPPROVED = `(i.class = 'not-started' and ${AT_A_GATE})`;

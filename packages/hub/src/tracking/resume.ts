@@ -4,11 +4,12 @@
  * session stood in git, its last notes, and the item's last handoff, so
  * the next run starts from where the last one stopped.
  */
+import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { clockOf } from '../day.ts';
-import { UNFINISHED, type EventData, type ReleaseHow } from './state.ts';
+import { UNFINISHED, type EventData, type ItemState, type ReleaseHow } from './state.ts';
 import type { GitFacts } from './liveness.ts';
 import { EDITED, UNRETRACTED } from './note-sql.ts';
 
@@ -52,4 +53,11 @@ export async function resumeCard(db: Db, itemId: string, run: string): Promise<s
   const handoff = await maybe<{ text: string }>(db, "select data -> 'run' ->> 'handoff' as text from item_events where item_id = $1 and type = 'ran' and data -> 'run' ? 'handoff' order by position desc limit 1", [itemId]);
   if (handoff?.text) lines.push(`last handoff: ${clip(handoff.text)}`);
   return `\n${lines.map((l, i) => (i ? `  ${l}` : l)).join('\n')}`;
+}
+
+/** Who an item is held for after a run ended unfinished, while the hold lasts. */
+export async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { agent: string; until: string } } | Record<string, never>> {
+  const r = item.resume;
+  if (!r || Date.parse(r.until) <= Date.now() || item.claim) return {};
+  return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
 }

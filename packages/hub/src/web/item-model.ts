@@ -154,7 +154,11 @@ export interface ItemModel {
   readonly sinceBy?: string;
   /** The agent that can pick a paused run of it up again. */
   readonly resume?: string;
-  /** It is a request from outside the team, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
+  /** Its asker's group, as its space names it (VAN-3155). */
+  readonly lane?: string;
+  /** A request whose asker's group is checked against the program before an accept (VAN-3155). */
+  readonly weighs?: true;
+  /** It is a request from someone who does not write its space, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
   readonly incoming?: true;
   /** The person who moves it next, when that is not the reader, and whether their move is a check of the work. */
   readonly mover?: { readonly name: string; readonly checks: boolean };
@@ -475,6 +479,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
     ...(c.resume ? { resume: c.resume.agent } : {}),
     ...(m.incoming ? { incoming: true as const } : {}),
+    ...(m.weighs ? { weighs: true as const } : {}),
+    ...(c.lane ? { lane: c.lane } : {}),
     ...(m.mover ? { mover: m.mover } : {}),
     ...(shaped.shape ? { shape: shaped.shape } : {}),
     ...(m.task ? { task: true as const } : {}),

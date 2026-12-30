@@ -226,7 +226,7 @@ async function triageHits<E extends { item_id: string; kind_id: string; type: st
   return hits;
 }
 
-/** Whether an item's asker stands outside the team of its space, read now. */
+/** Whether an item's asker is in a lane its space weighs (VAN-3155), read now. */
 async function fromOutside(db: Db, itemId: string): Promise<boolean> {
   const item = await stateById(db, itemId);
   return !!item && (await weighedOf(db, item)).outside;

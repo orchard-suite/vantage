@@ -152,7 +152,7 @@ function approverWords(t: TurnInput, roles: readonly string[]): string {
 async function planTurn(r: TurnReads, t: TurnInput, owner: string): Promise<Whose_ | undefined> {
   const { item } = t;
   if (!t.def.moves.some((m) => m.from === item.state && m.step === 'plan')) return undefined;
-  if (levelOf('plan', t.def.steps, await r.steps(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its design: this space has a person approve designs`, person: { as: 'owner', who: item.owner }, plan: true };
+  if (levelOf('plan', t.def.steps, await r.steps(item)) === 'person') return { whose: 'owner', text: `${owner}, to approve its design: this space has a person approve designs`, person: { as: 'owner', who: item.owner }, plan: true };
   if (await r.covered(item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its design under a standing delegation`, plan: true };
   return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its design: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner }, plan: true, guess: 'plan' };
 }
@@ -167,7 +167,7 @@ async function checkTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   const move = t.def.moves.find((m) => m.from === item.state && m.step === 'check');
   if (!move) return undefined;
   const label = move.label ?? `move it to ${move.to}`;
-  const level = levelOf('check', t.def.steps, await r.steps(item.workspaceId));
+  const level = levelOf('check', t.def.steps, await r.steps(item));
   if (level === 'proof') return { whose: 'proof', text: `the hub, to ${label} once every line is ticked and its commits are released: this space checks by proof` };
   if (level === 'agent') return { whose: 'agents', text: `a second agent that never held it, to ${label}: this space has an agent check`, checker: true };
   const roles = (move.who ?? []).filter((r) => r !== 'holder' && r !== 'proof');

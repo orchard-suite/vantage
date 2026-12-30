@@ -160,6 +160,11 @@ pictures:
     size: {width: 1100, height: 2400}
     of: 'css #sp-steps'
     pad: 8
+  - name: space-lanes
+    at: /settings/spaces/beacon
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-lanes'
+    pad: 8
   - name: writing-limits
     at: /admin/writing
     size: {width: 1300, height: 1300}

@@ -14,7 +14,7 @@
  * way, and stands quiet beside the row that clears what is. A move that
  * ends the work is never hidden: it sits at the bar's end, or in the menu
  * while an answer or a step is owed. "Should we do this?" is asked only
- * of a request from outside the team (VAN-3214). Nothing is said to work
+ * of a request the team did not file (VAN-3214). Nothing is said to work
  * while nothing does (VAN-5085): the reader's Start run with Sprout counts
  * only while its turn runs or it waits on their reply. Between turns it
  * rests, the card says Paused, and Resume is the same Start.
@@ -416,15 +416,16 @@ export function oneCard(m: ItemFacts): OneCard {
       const again = floor?.state === 'stopped' && floor.stop?.resumable && (!m.ahead?.ask || floor.person.id === m.reader) ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
       return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
     }
-    // 17. A request from outside the team: the one place that asks whether to do it (VAN-3214).
+    // 17. A request the team did not file: the one place that asks whether to do it (VAN-3214).
     if (m.incoming) {
       const al = m.alignment?.stands ? m.alignment : undefined;
       const against = al?.verdict === 'against';
       const ons = moves.filter((o) => o.way === 'on' && !o.done);
       const asides = moves.filter((o) => o.way === 'aside');
       const no = asides.find((o) => o.to !== 'duplicate');
-      const checked = al ? (against ? 'Checked against the program: it goes against one line.' : 'Checked against the program: it fits.') : 'Not checked against the program yet.';
-      return { at: 'request', pill: ['New request', 'ask'], say: 'Should we do this?', say2: `${m.asker ? `Asked by ${you(m.asker)}, from outside the team, ${m.filed}` : `Asked from outside the team, ${m.filed}`}. ${checked}`, rows: against && al.line ? [{ id: 'line', dot: 'stop', html: al.line.html, says: 'The request goes against this line of the program.', open: { href: '#alignment', label: 'Read the check', tone: 'ghost' } }] : [], bar: against ? [mv(no, 'primary'), ...ons.map((o, i) => mv(o, 'plain', i ? undefined : `${label(o)} anyway`)), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))] : [...ons.map((o, i) => mv(o, i ? 'plain' : 'primary')), mv(no, 'plain'), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))], ends: 'none' };
+      const from = m.lane ? `from the ${m.lane} group` : 'from outside the team';
+      const checked = !al && !m.weighs ? '' : al ? (against ? 'Checked against the program: it goes against one line.' : 'Checked against the program: it fits.') : 'Not checked against the program yet.';
+      return { at: 'request', pill: ['New request', 'ask'], say: 'Should we do this?', say2: `${m.asker ? `Asked by ${you(m.asker)}, ${from}, ${m.filed}` : `Asked ${from}, ${m.filed}`}.${checked && ` ${checked}`}`, rows: against && al.line ? [{ id: 'line', dot: 'stop', html: al.line.html, says: 'The request goes against this line of the program.', open: { href: '#alignment', label: 'Read the check', tone: 'ghost' } }] : [], bar: against ? [mv(no, 'primary'), ...ons.map((o, i) => mv(o, 'plain', i ? undefined : `${label(o)} anyway`)), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))] : [...ons.map((o, i) => mv(o, i ? 'plain' : 'primary')), mv(no, 'plain'), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))], ends: 'none' };
     }
     // 18. Its design: what it still needs, or its approval (VAN-5043).
     const sh = m.shape;

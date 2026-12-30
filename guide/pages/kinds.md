@@ -65,6 +65,8 @@ Under **Who does each step** in the space's settings, three choices hold for all
 - **Design approved by**: the agent goes ahead when you tell it to work, or a person has to say yes.
 - **Built work checked by**: the proof is enough, or a second agent looks at it, or a person does.
 
+A [group of people who ask](view:requests#who-asks) can need more. The strictest choice holds.
+
 ## Share a kind between teams
 
 A kind can build on another one. It then takes over that one's stages, and later changes to them. Its page says what it adds and what it leaves out.
