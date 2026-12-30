@@ -71,6 +71,9 @@ export interface MirrorRow {
   readonly carried: string[];
   /** The tracker's own fields its mapping was written knowing the hub carries as standard labels (mirror-kind.ts). */
   readonly standard: string[];
+  /** Of the things its team uses in the tracker, how many come across, and how many there are (move-report.ts); null until a report is kept. */
+  readonly uses_across: number | null;
+  readonly uses_total: number | null;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => once(`mirror\n${workspaceId}`, ['workspace_mirrors'], () => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]));

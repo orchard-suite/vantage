@@ -57,7 +57,8 @@ export function accessModel(ws: AccessibleWorkspace, v: MirrorView, user: { read
             project: m.project,
             line: `${m.site}${live ? '. It updates from there on a schedule.' : `. Switched over ${m.cutAt ? m.cutAt.toISOString().slice(0, 10) : ''}. Every item keeps its ${trackerName(m.tracker)} key and link.`}`,
             ...(gaps.length ? { notCopied: `Not copied: ${gaps.map(([what, values]) => `${what} (${Object.keys(values).slice(0, 6).join(', ')})`).join('; ')}.` } : {}),
-            notCarried: m.notCarried,
+            // The move report says it whole, once there is one.
+            notCarried: m.carried ? [] : m.notCarried,
             ...(live && owner ? { switchOver: `Switch over from ${trackerName(m.tracker)} ${m.project}? Copying stops for good, and you can edit here right away.` } : {}),
           },
         }

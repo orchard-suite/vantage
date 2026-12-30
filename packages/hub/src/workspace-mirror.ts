@@ -208,17 +208,36 @@ export async function setSister(ctx: AppContext, p: Principal, slug: string, sis
   await say(ctx, p, 'workspace.sister', ws, { sister });
 }
 
+/** How much of what a team uses in its tracker comes across: things that do, of things in use (move-report.ts). */
+export interface Carried {
+  readonly across: number;
+  readonly total: number;
+}
+
+const carriedOf = (m: { readonly uses_across: number | null; readonly uses_total: number | null } | undefined): { readonly carried?: Carried } => (m?.uses_total ? { carried: { across: m.uses_across ?? 0, total: m.uses_total } } : {});
+
+/** A mirror that sits under a workspace. */
+export interface MirrorUnder {
+  readonly slug: string;
+  readonly name: string;
+  readonly tracker: string | null;
+  readonly project: string | null;
+  readonly live: boolean;
+  readonly carried?: Carried;
+}
+
 /** The mirrors that sit under a workspace, for its page and outline. */
-export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<{ slug: string; name: string; tracker: string | null; project: string | null; live: boolean }[]> {
+export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<MirrorUnder[]> {
   const held = await heldSpacesOf(ctx.db, workspaceId);
   if (held) {
     const under = held.rows.filter((w) => w.sister_id === workspaceId && !w.disabled_at).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     return under.map((w) => {
       const m = held.mirrors.get(w.id);
-      return { slug: w.slug, name: w.name, tracker: m?.tracker ?? null, project: m?.project ?? null, live: m?.live ?? false };
+      return { slug: w.slug, name: w.name, tracker: m?.tracker ?? null, project: m?.project ?? null, live: m?.live ?? false, ...carriedOf(m) };
     });
   }
-  return ctx.db.query('select w.slug, w.name, m.tracker, m.project, coalesce(m.live, false) as live from workspaces w left join workspace_mirrors m on m.workspace_id = w.id where w.sister_id = $1 and w.disabled_at is null order by w.name', [workspaceId]);
+  const rows = await ctx.db.query<Omit<MirrorUnder, 'carried'> & { uses_across: number | null; uses_total: number | null }>('select w.slug, w.name, m.tracker, m.project, coalesce(m.live, false) as live, m.uses_across, m.uses_total from workspaces w left join workspace_mirrors m on m.workspace_id = w.id where w.sister_id = $1 and w.disabled_at is null order by w.name', [workspaceId]);
+  return rows.map(({ uses_across, uses_total, ...r }) => ({ ...r, ...carriedOf({ uses_across, uses_total }) }));
 }
 
 /** One act on a workspace's setup, as an agent asks for it through MCP, answered in a line or two. */
@@ -269,9 +288,9 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
 
 /** What a workspace's pages show of its source, its sister, and the mirrors under it. */
 export interface MirrorView {
-  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>; readonly notCarried: readonly string[] };
+  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>; readonly notCarried: readonly string[]; readonly carried?: Carried };
   readonly sister?: { readonly slug: string; readonly name: string };
-  readonly mirrors: readonly { readonly slug: string; readonly name: string; readonly tracker: string | null; readonly project: string | null; readonly live: boolean }[];
+  readonly mirrors: readonly MirrorUnder[];
 }
 
 /** What a workspace mirrors and what mirrors it, asked once a request. */
@@ -285,5 +304,5 @@ async function readMirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id
   const m = !held || held.mirrors.has(ws.id) ? await mirrorOfWorkspace(ctx.db, ws.id) : undefined;
   const sisterRow = ws.sister_id ? (held?.byId.get(ws.sister_id) ?? (await workspaceById(ctx.db, ws.sister_id))) : undefined;
   const sister = sisterRow ? { slug: sisterRow.slug, name: sisterRow.name } : undefined;
-  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped, notCarried: [...(m.setup?.lines ?? []), ...(m.tracker === 'confluence' ? wikiLines(await wikiFacts(ctx.db, ws.id)) : [])] } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
+  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped, notCarried: [...(m.setup?.lines ?? []), ...(m.tracker === 'confluence' ? wikiLines(await wikiFacts(ctx.db, ws.id)) : [])], ...carriedOf(m) } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
 }

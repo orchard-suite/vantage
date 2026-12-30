@@ -312,12 +312,27 @@ function ruleFor(a: SetupAutomation, id: string, at: RulePlace, here: RuleKind, 
   }
 }
 
+/** What became of one of the tracker's rules, for the move report. */
+export interface RuleOutcome {
+  /** The rule's id there, with a number after it for each more start it has. */
+  readonly id: string;
+  /** The kinds that hold it. */
+  readonly on: Set<string>;
+  /** Whether a kind it starts on did not take it: a step has no form here, or the save was refused. */
+  lost: boolean;
+  /** Whether it does something outside the tracker, which the estate builds. */
+  readonly outside: boolean;
+  /** What did not come across, each in a few words. */
+  readonly notes: string[];
+}
+
 /** Every rule the setup carries, for each kind it can start on, and a line for each thing about them that did not come across. */
-export function kindRules(at: RulePlace): { readonly rules: ReadonlyMap<string, readonly KindRule[]>; readonly lines: readonly string[] } {
+export function kindRules(at: RulePlace): { readonly rules: ReadonlyMap<string, readonly KindRule[]>; readonly lines: readonly string[]; readonly became: readonly RuleOutcome[] } {
   const lines: string[] = [];
+  const became: RuleOutcome[] = [];
   const got = at.setup.automations;
   const rules = new Map<string, KindRule[]>(at.kinds.map((k) => [k.kind.address, []]));
-  if (!got) return { rules, lines };
+  if (!got) return { rules, lines, became };
   if (got.unread) lines.push(`automation rules: ${got.unread}`);
   if (got.off) lines.push(`automation rules: ${got.off} that ${got.off === 1 ? 'is' : 'are'} off in Jira ${got.off === 1 ? 'does' : 'do'} not come across`);
   const taken = new Set(at.kinds.flatMap((k) => (k.kind.definition.rules ?? []).filter((r) => !r.from?.startsWith(RULE_FROM)).map((r) => r.id)));
@@ -329,19 +344,36 @@ export function kindRules(at: RulePlace): { readonly rules: ReadonlyMap<string, 
     const each = at.kinds.map((k) => ({ address: k.kind.address, r: ruleFor(a, id, at, k, outside) }));
     const lost = each.flatMap((x) => (x.r && 'why' in x.r ? [{ address: x.address, why: x.r.why }] : []));
     for (const { address, r } of each) if (r && !('why' in r)) rules.get(address)!.push(r);
-    const written = each.some((x) => x.r && !('why' in x.r));
+    const on = new Set(each.flatMap((x) => (x.r && !('why' in x.r) ? [x.address] : [])));
+    const written = on.size > 0;
+    const notes: string[] = [];
     const reasons = new Set(lost.map((l) => l.why));
-    if (lost.length && !written && reasons.size === 1) lines.push(`rule ${quote(a.name)}: not written, as one of its steps has no form here: it ${lost[0]!.why}`);
-    else for (const l of lost) lines.push(`rule ${quote(a.name)}: not written on ${l.address}, as one of its steps has no form here: it ${l.why}`);
-    for (const o of outside) lines.push(`rule ${quote(a.name)}: it ${o}, which no rule here does; the estate builds that part as its own listener (guide#events-on-the-broker)${written ? ', and the rest of the rule is written' : ''}`);
-    if (!written && !lost.length && !outside.size) lines.push(`rule ${quote(a.name)}: not written, as nothing it does lands on what the mirror holds`);
+    if (lost.length && !written && reasons.size === 1) notes.push(`not written, as one of its steps has no form here: it ${lost[0]!.why}`);
+    else for (const l of lost) notes.push(`not written on ${l.address}, as one of its steps has no form here: it ${l.why}`);
+    for (const o of outside) notes.push(`it ${o}, which no rule here does; the estate builds that part as its own listener (guide#events-on-the-broker)${written ? ', and the rest of the rule is written' : ''}`);
+    if (!written && !lost.length && !outside.size) notes.push(`not written, as nothing it does lands on what the mirror holds`);
+    lines.push(...notes.map((n) => `rule ${quote(a.name)}: ${n}`));
+    became.push({ id: a.id, on, lost: lost.length > 0, outside: outside.size > 0, notes });
   }
   for (const [address, held] of rules) {
     const own = (at.kinds.find((k) => k.kind.address === address)!.kind.definition.rules ?? []).filter((r) => !r.from?.startsWith(RULE_FROM)).length;
     const over = held.length + own - KIND_RULES_MAX;
-    if (over > 0) lines.push(`automation rules: ${over} not written on ${address}, as a kind keeps at most ${KIND_RULES_MAX}: ${held.splice(held.length - over).map((r) => r.name).join(', ')}`);
+    if (over <= 0) continue;
+    const cut = held.splice(held.length - over);
+    lines.push(`automation rules: ${over} not written on ${address}, as a kind keeps at most ${KIND_RULES_MAX}: ${cut.map((r) => r.name).join(', ')}`);
+    missed(became, address, cut, `not written on ${address}, as a kind keeps at most ${KIND_RULES_MAX}`);
   }
-  return { rules, lines };
+  return { rules, lines, became };
+}
+
+/** Marks rules a kind did not take after all. */
+function missed(became: readonly RuleOutcome[], address: string, rules: readonly KindRule[], why: string): void {
+  const ids = new Set(rules.map((r) => r.from?.slice(RULE_FROM.length)));
+  for (const b of became) {
+    if (!ids.has(b.id) || !b.on.delete(address)) continue;
+    b.lost = true;
+    b.notes.push(why);
+  }
 }
 
 /** Writes a kind's rules from its tracker into its own document, in place of those the mirror wrote before; one that changes nothing writes nothing. */
@@ -377,10 +409,10 @@ async function keepRules(ctx: AppContext, p: Principal, kind: KindRow, made: rea
 }
 
 /** Writes the tracker's rules into the mirror's kinds, and answers what did not come across. Rules that could not be read leave the ones written before. */
-export async function mirrorRules(ctx: AppContext, p: Principal, at: RulePlace): Promise<{ readonly written: number; readonly lines: readonly string[] }> {
+export async function mirrorRules(ctx: AppContext, p: Principal, at: RulePlace): Promise<{ readonly written: number; readonly lines: readonly string[]; readonly became?: readonly RuleOutcome[] }> {
   const got = at.setup.automations;
   if (!got) return { written: 0, lines: [] };
-  const { rules, lines } = kindRules(at);
+  const { rules, lines, became } = kindRules(at);
   if (got.unread && !got.list.length) return { written: 0, lines };
   const said = [...lines];
   let written = 0;
@@ -392,7 +424,8 @@ export async function mirrorRules(ctx: AppContext, p: Principal, at: RulePlace):
     } catch (err) {
       if (!(err instanceof HttpError) || err.status >= 500) throw err;
       said.push(`automation rules of ${kind.address}: not written: ${err.message}`);
+      missed(became, kind.address, made, `not written on ${kind.address}: ${err.message}`);
     }
   }
-  return { written, lines: said };
+  return { written, lines: said, became };
 }

@@ -17,11 +17,19 @@ import { hubWho, mappedWho, teamOfRole, trackerWho, type SpaceTeam } from './mir
 
 export type KindRoles = Readonly<Record<string, readonly string[]>>;
 
+/** One workflow whose moves a kind took: what became of each who and rule, and whether every move came over just as the tracker has it. */
+export interface FlowRead {
+  readonly name: string;
+  readonly whole: boolean;
+  readonly lines: readonly string[];
+}
+
 /** A kind's moves as its tracker has them: the moves drawn and the roles they name, or neither where every move is open to any member. */
 export interface ReadMoves {
   readonly moves?: readonly LifecycleMove[];
   readonly roles?: KindRoles;
   readonly lines: readonly string[];
+  readonly flows: readonly FlowRead[];
   /** Why the tracker's moves are not known; then nothing is drawn from them. */
   readonly unread?: string;
 }
@@ -38,19 +46,21 @@ function namesOf(names: readonly string[], most = 8): string {
 }
 
 /** One line for each who a workflow names and each rule it holds that no move carries, with the moves it is on. */
-function linesOf(w: SetupWorkflow, drawn: readonly SetupTransition[], teams: readonly SpaceTeam[]): string[] {
+function readOf(w: SetupWorkflow, drawn: readonly SetupTransition[], teams: readonly SpaceTeam[]): FlowRead {
+  let near = false;
   const who = new Map<string, string[]>();
   const rules = new Map<string, string[]>();
   const add = (to: Map<string, string[]>, key: string, move: string): void => void to.set(key, [...(to.get(key) ?? []), move]);
   for (const t of drawn) {
     if (t.who?.length) {
       const m = mappedWho(t.who, teams);
+      near ||= m.notes.length > 0;
       add(who, `the tracker lets ${trackerWho(t.who)}; here it is ${hubWho(m)}${m.notes.length ? ` (${m.notes.join('; ')})` : ''}`, t.name);
     }
     for (const r of t.rules ?? []) add(rules, `${PART_WORDS[r.part]} that does not come across: ${r.says}`, t.name);
   }
-  const line = (on: Map<string, string[]>): string[] => [...on].map(([says, moves]) => `workflow ${w.name}, ${new Set(moves).size === 1 ? 'move' : 'moves'} ${namesOf(moves)}: ${says}`);
-  return [...line(who), ...line(rules)];
+  const line = (on: Map<string, string[]>): string[] => [...on].map(([says, moves]) => `${new Set(moves).size === 1 ? 'move' : 'moves'} ${namesOf(moves)}: ${says}`);
+  return { name: w.name, whole: !near && !rules.size, lines: [...line(who), ...line(rules)] };
 }
 
 /** The ticket types of a kind's tickets that the statuses name. */
@@ -64,10 +74,11 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
   const types = typesOf(setup, isOf);
   const flows = (setup.workflows ?? []).filter((w) => w.types.some((t) => types.includes(t)));
   const missed = types.filter((t) => !flows.some((w) => w.types.includes(t)));
-  if (!flows.length || missed.length) return { lines: [], unread: `${setup.workflows_unread ?? 'its connector did not say them'}${flows.length ? ` (${missed.join(', ')})` : ''}` };
+  if (!flows.length || missed.length) return { lines: [], flows: [], unread: `${setup.workflows_unread ?? 'its connector did not say them'}${flows.length ? ` (${missed.join(', ')})` : ''}` };
   const pairs = new Map<string, { labels: string[]; who: Set<string> }>();
   const roles: Record<string, readonly string[]> = {};
   const lines: string[] = [];
+  const reads: FlowRead[] = [];
   for (const w of flows) {
     const inFlow = setup.statuses.filter((s) => s.types.some((t) => w.types.includes(t))).map((s) => s.id);
     const drawn: SetupTransition[] = [];
@@ -86,7 +97,9 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
       }
       Object.assign(roles, m.roles);
     }
-    lines.push(...linesOf(w, drawn, teams));
+    const read = readOf(w, drawn, teams);
+    reads.push(read);
+    lines.push(...read.lines.map((l) => `workflow ${w.name}, ${l}`));
   }
   if (flows.length > 1) lines.push(`${flows.map((w) => `${w.types.join(', ')} follow ${w.name}`).join('; ')}: one kind holds them, so it draws the moves of each`);
   const moves = states.flatMap((a) =>
@@ -98,9 +111,9 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
     }),
   );
   const open = moves.length === states.length * (states.length - 1) && moves.every((m) => m.who?.[0] === 'author');
-  if (open) return { lines };
+  if (open) return { lines, flows: reads };
   const named = new Set(moves.flatMap((m) => m.who ?? []));
-  return { moves, roles: Object.fromEntries(Object.entries(roles).filter(([r]) => named.has(r))), lines };
+  return { moves, roles: Object.fromEntries(Object.entries(roles).filter(([r]) => named.has(r))), lines, flows: reads };
 }
 
 /**
