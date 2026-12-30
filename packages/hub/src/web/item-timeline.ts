@@ -16,7 +16,8 @@ import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, maskedWords, taggedText } from '../tracking/event-text.ts';
+import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, taggedText } from '../tracking/event-text.ts';
+import { maskedWords, withheldWords } from '../tracking/masked.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
@@ -107,6 +108,8 @@ export interface RawEvent {
 }
 
 const label = (v: LabelValue | null | undefined): string | undefined => (v === null || v === undefined || v === '' ? undefined : Array.isArray(v) ? v.join(', ') : String(v));
+/** What the hub's own sweep does, whoever's write it guards. */
+const KEPT_OUT: ReadonlySet<string> = new Set(['masked', 'withheld']);
 /** The hub's own label names, as a page says them (VAN-0010); a label a space made keeps its own name. */
 const PLAIN_LABELS: Readonly<Record<string, string>> = { horizon: 'When' };
 const fieldName = (k: string): string => PLAIN_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
@@ -340,7 +343,10 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('erased part of its history', [], { text: d.reason });
         break;
       case 'masked':
-        push(maskedWords(d.count));
+        push(maskedWords(d));
+        break;
+      case 'withheld':
+        push(withheldWords(d));
         break;
       case 'discarded':
         push('discarded it', [], { text: d.note });
@@ -428,6 +434,8 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
     ownerLabels(ctx.dbRead, rows.map((r) => (r.data.type === 'created' || r.data.type === 'assigned' || r.data.type === 'mirrored' ? (r.data.owner ?? null) : null))),
   ]);
   const pressed = await pressedBy(ctx, rows.flatMap((r) => (r.surface?.startsWith(RULE_SURFACE) ? [r.surface.slice(RULE_SURFACE.length)] : [])));
+  const sent = rows.some((r) => r.actor_id?.startsWith('app:'));
+  const apps = new Map(sent ? (await ctx.dbRead.query<{ id: string; name: string }>("select 'app:' || client_id as id, name from item_apps where org_id = $1", [f.item.orgId])).map((a) => [a.id, a.name]) : []);
   const targets = new Map<string, string>();
   for (const r of rows) {
     if ((r.data.type === 'linked' || r.data.type === 'unlinked') && !targets.has(r.data.target)) targets.set(r.data.target, await linkText(ctx, r.data.rel as LinkRel, r.data.target).catch(() => r.data.type === 'linked' || r.data.type === 'unlinked' ? r.data.target : ''));
@@ -438,7 +446,7 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
     at: new Date(r.at).toISOString(),
     position: Number(r.position),
     data: r.data,
-    ...(tracker && r.actor_id?.startsWith('connector:') ? { tracker } : r.actor_id ? { actor: names.get(r.actor_id) ?? 'a person' } : {}),
+    ...(tracker && r.actor_id?.startsWith('connector:') ? { tracker } : r.actor_id && !KEPT_OUT.has(r.data.type) ? { actor: names.get(r.actor_id) ?? apps.get(r.actor_id) ?? 'a person' } : {}),
     ...(r.surface?.startsWith(RULE_SURFACE) ? { rule: { pressed: pressed.get(r.surface.slice(RULE_SURFACE.length)) } } : {}),
     ...(r.agent_id ? { agent: agents.get(r.agent_id) ?? 'an agent' } : {}),
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),

@@ -31,6 +31,15 @@ const MAGIC: Readonly<Record<string, readonly (readonly number[])[]>> = {
   pdf: [[0x25, 0x50, 0x44, 0x46]],
 };
 
+/** The type a file's own first bytes give it, whatever it is called: a picture, a PDF, or plain text; none for anything else. */
+export function typeByBytes(bytes: Uint8Array): string | undefined {
+  const ext = Object.keys(MAGIC).find((k) => MAGIC[k]!.some((m) => m.every((b, i) => bytes[i] === b)));
+  // A WebP says so after the length of the RIFF file it is; a sound says something else there.
+  if (ext === 'webp' && String.fromCharCode(...bytes.subarray(8, 12)) !== 'WEBP') return undefined;
+  if (ext) return SERVED[ext]!.type;
+  return bytes.length && isUtf8(bytes) ? 'text/plain' : undefined;
+}
+
 const ID = /^[0-9a-f]{64}\.(png|jpg|gif|webp|pdf|txt)$/;
 const prefix = (conversationId: string): string => `sprout/${conversationId}/`;
 /** Where a file of a conversation is kept: every key under it goes when the conversation does. */
