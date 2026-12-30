@@ -92,6 +92,14 @@ export function PolicyForm({ layer, own, lockable }: { readonly layer: string; r
         <input className="field" name="lines_rulers" defaultValue={(p.lines?.rulers ?? []).join(', ')} placeholder="As for any record" />
       </label>
       <Num name="lines_needs" value={p.lines?.needs} label="How many must accept a line" max={20} />
+      <label className="pol-f">
+        <span>Work that needs an item</span>
+        <select className="field" name="work" defaultValue={p.work ?? ''}>
+          <option value="">As the layer above</option>
+          <option value="features">Every new feature</option>
+          <option value="all">Every change</option>
+        </select>
+      </label>
       {lockable ? (
         <label className="pol-f pol-check">
           <input type="checkbox" name="locked" defaultChecked={p.locked === true} /> Lock: every layer under this one takes this policy
