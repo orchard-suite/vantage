@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.5](https://github.com/orchard-suite/vantage/compare/v11.84.4...v11.84.5) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say when nodes were not told ([832649e](https://github.com/orchard-suite/vantage/commit/832649e6fb2c287824defb13be97395027097445))
+
 ## [11.84.4](https://github.com/orchard-suite/vantage/compare/v11.84.3...v11.84.4) (2026-12-30)
 
 ### Bug Fixes
