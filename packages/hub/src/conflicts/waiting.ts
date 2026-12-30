@@ -9,7 +9,6 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { placedByIds, refOf } from '../decisions/repo.ts';
 import { rulersOf } from '../decisions/authority.ts';
-import { dayOf } from '../day.ts';
 import type { ConflictRow } from '../standards/repo.ts';
 import { isChallenge } from './challenge.ts';
 import { BY_AGENT } from './settle.ts';
@@ -25,6 +24,7 @@ export interface WaitingConflict {
   readonly confidence: string;
   /** Whether its rulers declined its pick, so it waits for a better one. */
   readonly declined: boolean;
+  /** The moment it was filed, so its row ages from then. */
   readonly filed: string;
   /** Its compare view, from the hub's root. */
   readonly url: string;
@@ -56,7 +56,7 @@ export async function conflictsWaitingOn(ctx: AppContext, p: Principal, limit: n
   const mine = all.filter((c) => !isChallenge(c) || (!seen.has(c.lines[0]!) && !!seen.add(c.lines[0]!)));
   return {
     total: mine.length,
-    rows: mine.slice(0, limit).map((c) => ({ number: c.number, records: c.lines.map((id) => refOf(byId.get(id)!)), way: c.pick?.way ?? 'none', confidence: c.pick?.confidence ?? 'split', declined: c.ruling === 'declined', filed: dayOf(c.filed_at), url: `/conflicts/${c.number}`, ...(isChallenge(c) ? { challenges: behind.get(c.lines[0]!)! } : {}), ...finderOf(c) })),
+    rows: mine.slice(0, limit).map((c) => ({ number: c.number, records: c.lines.map((id) => refOf(byId.get(id)!)), way: c.pick?.way ?? 'none', confidence: c.pick?.confidence ?? 'split', declined: c.ruling === 'declined', filed: c.filed_at.toISOString(), url: `/conflicts/${c.number}`, ...(isChallenge(c) ? { challenges: behind.get(c.lines[0]!)! } : {}), ...finderOf(c) })),
   };
 }
 
@@ -69,7 +69,7 @@ export async function conflictsSettledAlone(ctx: AppContext, p: Principal): Prom
   const rulers = await rulersOf(ctx.dbRead, p.orgId, rows);
   return done
     .filter((c) => c.lines.every((id) => byId.has(id) && rulers.get(id)?.includes(p.userId)))
-    .map((c) => ({ number: c.number, records: c.lines.map((id) => refOf(byId.get(id)!)), way: c.pick?.way ?? 'none', confidence: c.pick?.confidence ?? 'sure', declined: false, filed: dayOf(c.filed_at), url: `/conflicts/${c.number}`, settled: (c.ruled_at ?? c.filed_at).toISOString(), ...finderOf(c) }));
+    .map((c) => ({ number: c.number, records: c.lines.map((id) => refOf(byId.get(id)!)), way: c.pick?.way ?? 'none', confidence: c.pick?.confidence ?? 'sure', declined: false, filed: c.filed_at.toISOString(), url: `/conflicts/${c.number}`, settled: (c.ruled_at ?? c.filed_at).toISOString(), ...finderOf(c) }));
 }
 
 /** What a waiting conflict asks, in a few words. */
