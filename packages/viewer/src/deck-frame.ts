@@ -16,6 +16,7 @@
  */
 import type { BundleView, LiveSlide } from './bundle.ts';
 import { h } from './dom.ts';
+import { moveLook, placeOf, wholeSlide, type Look, type Size } from './slide-look.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -59,22 +60,24 @@ function aim(s: Shell, view: BundleView, i: number): void {
   s.picture.setAttribute('viewBox', slideBox(view, i));
 }
 
-/** Fits each frame's slide whole in the room the frame has, and keeps it fitted as the room changes. */
+const sizeOf = (view: BundleView): Size => ({ w: view.width, h: view.deck!.slideHeight });
+
+/** Lays a frame's slide in its room, as closely as `look` says. */
+function place(s: Shell, slide: Size, look: Look, room: Size): ReturnType<typeof placeOf> {
+  const at = placeOf(look, slide, room);
+  s.plane.style.transform = `translate(${at.x}px,${at.y}px) scale(${at.scale})`;
+  return at;
+}
+
+/** Tells each frame the room it has, now and as it changes. */
 let fitter: ResizeObserver | undefined;
-const fits = new WeakMap<Element, (w: number, h: number) => void>();
-function fit(s: Shell, view: BundleView, placed?: (box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }) => void): void {
-  const W = view.width, H = view.deck!.slideHeight;
-  fits.set(s.el, (w, hgt) => {
-    if (!w || !hgt) return;
-    const k = Math.min(w / W, hgt / H);
-    const x = (w - W * k) / 2, y = (hgt - H * k) / 2;
-    s.plane.style.transform = `translate(${x}px,${y}px) scale(${k})`;
-    placed?.({ x, y, w: W * k, h: H * k });
-  });
+const fits = new WeakMap<Element, (room: Size) => void>();
+function fit(el: HTMLElement, sized: (room: Size) => void): void {
+  fits.set(el, sized);
   fitter ??= new ResizeObserver((entries) => {
-    for (const e of entries) fits.get(e.target)?.(e.contentRect.width, e.contentRect.height);
+    for (const e of entries) if (e.contentRect.width && e.contentRect.height) fits.get(e.target)?.({ w: e.contentRect.width, h: e.contentRect.height });
   });
-  fitter.observe(s.el);
+  fitter.observe(el);
 }
 
 function still(source: string, view: BundleView, i: number): Shell {
@@ -87,7 +90,8 @@ function still(source: string, view: BundleView, i: number): Shell {
 /** A frame that shows one slide and never turns: a thumbnail. */
 export function frame(source: string, view: BundleView, i: number): HTMLElement {
   const s = still(source, view, i);
-  fit(s, view);
+  const slide = sizeOf(view);
+  fit(s.el, (room) => place(s, slide, wholeSlide(slide), room));
   return s.el;
 }
 
@@ -100,7 +104,7 @@ export function cutOf(source: string, view: BundleView, i: number, at: { readonl
   return s.el;
 }
 
-/** A frame that turns from slide to slide, keeping each page it loaded. */
+/** A frame that turns from slide to slide, keeping each page it loaded, and shows a slide whole until its reader looks closer. */
 export class SlideFrame {
   readonly el: HTMLElement;
   /** Lies over the slide exactly, in the slide's own units: what is drawn over a slide (a comment's region) goes here. */
@@ -109,19 +113,49 @@ export class SlideFrame {
   private readonly pages = new Map<number, HTMLIFrameElement>();
   private readonly loaded = new Set<number>();
   private at = 0;
+  private readonly slide: Size;
+  private look: Look;
+  private room: Size | undefined;
 
   constructor(source: string, private readonly view: BundleView) {
+    this.slide = sizeOf(view);
+    this.look = wholeSlide(this.slide);
     this.shell = shell(source, view, 0);
     this.el = this.shell.el;
     this.over = document.createElementNS(SVG, 'svg');
     this.over.setAttribute('class', 'v-slide-over');
     this.over.setAttribute('viewBox', `0 0 ${view.width} ${view.deck!.slideHeight}`);
     this.el.appendChild(this.over);
-    fit(this.shell, view, (b) => Object.assign(this.over.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` }));
+    fit(this.el, (room) => {
+      this.room = room;
+      this.lay();
+    });
   }
 
-  /** Shows slide `i`; `ahead` loads the slides on either side too. */
+  get zoomed(): boolean {
+    return this.look.zoom > 1;
+  }
+
+  /** Zooms by `by` and carries what was at `from` to `to`, in the window's pixels. */
+  move(by: number, from: { readonly x: number; readonly y: number }, to: { readonly x: number; readonly y: number }): void {
+    if (!this.room) return;
+    const r = this.el.getBoundingClientRect();
+    this.look = moveLook(this.look, this.slide, this.room, by, { x: from.x - r.left, y: from.y - r.top }, { x: to.x - r.left, y: to.y - r.top });
+    this.lay();
+  }
+
+  private lay(): void {
+    if (!this.room) return;
+    const { x, y, scale } = place(this.shell, this.slide, this.look, this.room);
+    Object.assign(this.over.style, { left: `${x}px`, top: `${y}px`, width: `${this.slide.w * scale}px`, height: `${this.slide.h * scale}px` });
+  }
+
+  /** Shows slide `i`, whole when it is another one; `ahead` loads the slides on either side too. */
   turn(i: number, ahead: boolean): HTMLElement {
+    if (i !== this.at && this.zoomed) {
+      this.look = wholeSlide(this.slide);
+      this.lay();
+    }
     this.at = i;
     aim(this.shell, this.view, i);
     for (const k of ahead ? [i, i + 1, i - 1] : [i]) this.page(k);

@@ -297,7 +297,9 @@ Required additions:
   words to cut. A render draws one slide (`deck#slide`) or every slide on
   one sheet. The viewer shows a deck in its own slide view, never on the
   diagram canvas: one slide fitted whole, a strip of every slide beside it
-  (under it on a phone), its number, buttons, and a swipe to move, and
+  (under it on a phone), its number, buttons, and a swipe to move, two
+  fingers to zoom in on it (a zoomed slide moves under one finger and
+  never turns under a touch), and
   each slide's notes in the view card. The keys slide software uses turn
   the slides, in the slide view and while presenting: every arrow, Page
   Up and Page Down (what a presenter's clicker sends), Space, Home, and
