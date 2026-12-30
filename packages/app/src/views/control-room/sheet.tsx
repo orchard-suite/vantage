@@ -218,7 +218,8 @@ export function SideSheet({ m, at, go, close }: { readonly m: PaneModel; readonl
     el?.focus();
     return () => el?.close();
   }, []);
-  useEffect(() => box.current?.scrollTo(0, 0), [at]);
+  // Newer browsers answer a scroll with a promise, which an effect may not return.
+  useEffect(() => void box.current?.scrollTo(0, 0), [at]);
   return (
     <dialog ref={box} className="osheet" tabIndex={-1} aria-label={name ?? 'Not found'} onCancel={(e) => (e.preventDefault(), close())} onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="in">
