@@ -13,7 +13,9 @@ import { dock } from '../frame/dock-store.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
+import { isMovedOn, noteMovedOn, useSeen } from '../lib/seen.ts';
 import { typing } from '../lib/keys.ts';
 import { AskerLine, DeskGlyph } from './desk-marks.tsx';
 import type { Said } from './desk-stage.tsx';
@@ -35,6 +37,8 @@ export function StackCard({ s, at, to, of, snooze, onDone, onEach, onOpen }: { r
   const [said, setSaid] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const seen = useSeen();
+  const { refresh } = useActs();
   const [noting, setNoting] = useState(false);
   const note = useRef<HTMLTextAreaElement>(null);
   const left = s.items.filter((i) => !said.has(i.key));
@@ -45,18 +49,25 @@ export function StackCard({ s, at, to, of, snooze, onDone, onEach, onOpen }: { r
     setErr(null);
     const text = note.current?.value.trim();
     const failed: string[] = [];
+    let behind = false;
     const landed = new Map(said);
     for (const i of of) {
       try {
-        await send('POST', `/api/v1/items/${encodeURIComponent(i.key)}/answer`, { question: i.question, option: c.label, ...(text ? { text } : {}) });
+        await send('POST', `/api/v1/items/${encodeURIComponent(i.key)}/answer`, { question: i.question, option: c.label, ...(text ? { text } : {}) }, seen);
         landed.set(i.key, c.each);
         setSaid(new Map(landed));
         onEach(i.row);
       } catch (e) {
-        failed.push(`${i.key}: ${e instanceof Error ? e.message : 'that did not land'}`);
+        const why = e instanceof Error ? e.message : 'that did not land';
+        behind ||= isMovedOn(why);
+        failed.push(`${i.key}: ${why}`);
       }
     }
     setBusy(false);
+    if (behind) {
+      noteMovedOn(failed.join(' '));
+      void refresh().catch(() => undefined);
+    }
     if (failed.length) setErr(failed.join(' '));
     else if (landed.size === s.items.length) onDone({ text: of.length > 1 ? `Answered ${of.length} items: ${c.each}.` : `Answered every item. The last one: ${c.each}.` });
   };

@@ -6,7 +6,10 @@ import { drawIn } from '../testing/frame.tsx';
 import { ItemQuestion } from './item-question.tsx';
 
 withDom();
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 const card: AskCard = { id: 'q1', header: 'Question', text: 'Skip it or build it?', choices: [], multi: false, api: '/api/items/SW-1/answer' };
 

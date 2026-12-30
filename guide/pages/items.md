@@ -80,6 +80,17 @@ While an agent is on the item, no button is blue. Nothing waits for you, so you 
 
 Other steps are behind the three dots at the right of the box.
 
+### When someone else changed it first {#changed-first}
+
+You can press a button on a page you opened a while ago. Vantage first checks that nothing it depends on has changed since you opened it.
+
+- **Nothing that matters changed.** Your press goes through. A new note from someone does not get in the way.
+- **Something that matters changed.** Say the plan was written again, or someone finished the item. Nothing is sent, and one line at the foot of the box says why. Where the line has a **Reload** button, press it to see the item as it is now. Then choose again.
+
+The same goes for a change you make to the title, the owner, a tag, or a date. If someone changed that same thing after you opened the page, yours is not saved, and the line tells you. What you typed stays in the box, so you can look at theirs and decide.
+
+A note you were writing is safe. It is still there after you press **Reload**.
+
 ## See who has it and when it will be done
 
 ![The facts at the side of an item](pictures/item-facts.webp)

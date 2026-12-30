@@ -18,7 +18,7 @@ import { saveDocument } from '../documents/save.ts';
 import { badRequest } from '../http.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
-import { builtinDef, kindNamed, kindsIn, rootOf, type KindRow } from './kinds.ts';
+import { builtinDef, kindNamed, kindsIn, rootOf, standsOn, type KindRow } from './kinds.ts';
 import { registerBuiltin } from './register.ts';
 import { requireLead } from '../leads.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
@@ -45,9 +45,9 @@ export const PROPOSAL_LIST = 'Proposals';
 /** The list a space gets when it connects a repository (VAN-3135, VAN-3154): work an agent builds and proof ships. */
 export const AGENTIC_LIST = 'Agentic work';
 
-/** Whether a kind is on a shipped base: it builds on it, or follows its lifecycle through another kind. */
-const onBase = (def: KindRow['definition'], base: 'agentic-work' | 'people-work' | 'hybrid-work'): boolean => def.base === base || def.drawnIn.shipped === base;
-const baseSql = (base: string): string => `(k.definition->>'base' = '${base}' or k.definition->'drawnIn'->>'shipped' = '${base}')`;
+/** Whether a kind is on a shipped base: by itself or through the kinds it builds on. */
+const onBase = (def: KindRow['definition'], base: 'agentic-work' | 'people-work' | 'hybrid-work'): boolean => standsOn(def) === base;
+const baseSql = (base: string): string => `coalesce(k.definition->>'stands', case when k.definition->>'base' = '${base}' then '${base}' end, k.definition->'drawnIn'->>'shipped') = '${base}'`;
 
 /** The connectors that read a repository, so a space that has one gets the agentic list. */
 const repositoryConnectors = (ctx: Pick<AppContext, 'connectors'>): string[] => ctx.connectors.list().filter((c) => c.readsRepository).map((c) => c.id);

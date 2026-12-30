@@ -7926,6 +7926,20 @@ same anchors the page draws).
   the app draws a newer release's answer when that shape is the one it was
   built for. Where a release changed the shape, the page keeps what it
   shows, says it stopped updating, and shuts an answer already sent.
+- A press on a page that is behind never acts on something its reader did
+  not see. Each page the app reads says where in the item feed it was read
+  (`x-vantage-seen`), a page that stopped updating keeps the place it was
+  read at, and every write the app sends says that place back. The hub
+  checks it in the write's own transaction against what others did to the
+  thing since. A move, an approval, or a start is refused when the item
+  took another step or its text was rewritten; an edit is refused when
+  someone else wrote the same field; a ruling is refused when its record
+  changed. A note, a claim, or a person's own change stops nothing. The
+  refusal is a 409 whose details hold the words to show and `moved: true`.
+  No button is shut for being on an old page: the refusal is one line at
+  the card's foot, with a Reload where the page stopped updating, and a
+  note being typed is kept in the browser across that reload. A call that
+  names no place, such as an agent's or a script's, is taken as before.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 

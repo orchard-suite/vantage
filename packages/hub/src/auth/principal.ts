@@ -87,6 +87,8 @@ export interface Principal {
   readonly ungranted?: true;
   /** The agent of a judge Vantage ships (VAN-3216): it reads, and writes only the grade of the run it was fired for. */
   readonly grader?: true;
+  /** The feed position of the page a person pressed this write on, as the app says it (SEEN_HEADER in web/app-paths.ts): what changed after it, they never saw (tracking/seen.ts). */
+  readonly seen?: number;
   /** A Platform admin views the hub as this person (VAN-2019): by is the admin's own user id. Such a principal only reads. */
   readonly viewAs?: { readonly by: string };
 }

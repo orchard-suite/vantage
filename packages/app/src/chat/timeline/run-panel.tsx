@@ -13,6 +13,7 @@ import type { ItemModel } from '../../../../hub/src/web/item-model.ts';
 import { ActsContext, useActs, type Acts } from '../../lib/acts.tsx';
 import { fetchPage, pageKey } from '../../lib/api.ts';
 import { hearPerson } from '../../lib/person-stream.ts';
+import { SeenContext } from '../../lib/seen.ts';
 import { ItemCard } from '../../views/item-card.tsx';
 import { DoneLines, Meter } from '../../views/item-done-when.tsx';
 import { NoteForm } from '../../views/item-timeline.tsx';
@@ -21,7 +22,7 @@ import { NoteForm } from '../../views/item-timeline.tsx';
 const SETTLE_MS = 250;
 
 /** The item as its page has it now; nothing until it is read, or when the reader may not open it. */
-function useItem(href: string): { readonly item: ItemModel | undefined; readonly again: () => Promise<void> } {
+function useItem(href: string): { readonly item: ItemModel | undefined; readonly seen: number | undefined; readonly again: () => Promise<void> } {
   const client = useQueryClient();
   const { data } = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), staleTime: 30_000, retry: false });
   const again = useMemo(() => () => client.invalidateQueries({ queryKey: pageKey(href) }), [client, href]);
@@ -36,13 +37,13 @@ function useItem(href: string): { readonly item: ItemModel | undefined; readonly
       stop();
     };
   }, [again]);
-  return { item: data?.kind === 'page' && data.model.view.kind === 'item' ? data.model.view.item : undefined, again };
+  return { item: data?.kind === 'page' && data.model.view.kind === 'item' ? data.model.view.item : undefined, seen: data?.kind === 'page' ? data.seen : undefined, again };
 }
 
 /** `stuck`: why the press could not start it, said while nothing has. `otherwise`: what stands in its place until the item is read. */
 export function RunPanel({ href, stuck, otherwise }: { readonly href: string; readonly stuck: string | undefined; readonly otherwise: ReactNode }) {
   const acts = useActs();
-  const { item: m, again } = useItem(href);
+  const { item: m, seen, again } = useItem(href);
   const id = useId();
   // What an act here changes is read again here, as well as on the page around the chat.
   const own = useMemo((): Acts => ({ ...acts, refresh: async () => void (await Promise.all([again(), acts.refresh()])) }), [acts, again]);
@@ -55,6 +56,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
   const ended = m.cls === 'done' || m.cls === 'parked';
   return (
     <ActsContext value={own}>
+      <SeenContext value={seen}>
       <section className="run-panel" data-row="offer" data-run={m.key} aria-labelledby={`${id}-h`}>
         <h3 className="rp-h" id={`${id}-h`}>
           <a href={href}>
@@ -80,6 +82,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
           </div>
         ) : null}
       </section>
+      </SeenContext>
     </ActsContext>
   );
 }

@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { readPage, send, type Fetched } from './api.ts';
 import { builtFor, forgetRelease, hasStopped, releaseReady } from './release.ts';
-import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
+import { PAGE_HEADER, RELEASE_HEADER, SEEN_HEADER } from '../../../hub/src/web/app-paths.ts';
 
 const real = globalThis.fetch;
 afterEach(() => {
@@ -10,10 +10,10 @@ afterEach(() => {
   forgetRelease();
 });
 
-const answering = (release: string, title = 'A record', shape?: string): void => {
+const answering = (release: string, title = 'A record', shape?: string, seen?: number): void => {
   globalThis.fetch = (async () =>
     new Response(JSON.stringify({ title, view: { kind: 'record' }, ...(shape ? { shape } : {}) }), {
-      headers: { 'content-type': 'application/json', [PAGE_HEADER]: '1', [RELEASE_HEADER]: release },
+      headers: { 'content-type': 'application/json', [PAGE_HEADER]: '1', [RELEASE_HEADER]: release, ...(seen ? { [SEEN_HEADER]: String(seen) } : {}) },
     })) as unknown as typeof fetch;
 };
 
@@ -25,14 +25,15 @@ test('a page open across a release goes on updating, and one whose shape changed
   answering('1.0.0', 'Asked', 'r1');
   const asked: Fetched = await readPage(href, undefined);
   // The reader answers after a release that left this page's shape alone: they see it answered.
-  answering('1.1.0', 'Answered', 'r1');
+  answering('1.1.0', 'Answered', 'r1', 7);
   const drawn = await readPage(href, asked);
-  expect(drawn).toMatchObject({ kind: 'page', model: { title: 'Answered' } });
+  expect(drawn).toMatchObject({ kind: 'page', model: { title: 'Answered' }, seen: 7 });
   expect(releaseReady()).toBe(true);
   expect(hasStopped()).toBe(false);
   // A release that changed the shape, or names none, is never drawn with this code.
   for (const shape of ['r2', undefined]) {
-    answering('1.2.0', 'New', shape);
+    // The page that stays says the place it was read at, never where the hub is now.
+    answering('1.2.0', 'New', shape, 9);
     expect(await readPage(href, drawn)).toBe(drawn);
     expect(hasStopped()).toBe(true);
   }
