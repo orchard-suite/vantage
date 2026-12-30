@@ -1616,7 +1616,13 @@ export interface IndexTarget {
   proposed for a move's needs, each with one line of why, the item it may
   repeat, and what it could not tell; it changes nothing and stands until
   the item moves), the card fills its inputs with them and says who
-  proposed them, so one press sends them (VANR-391). A row lands in
+  proposed them, so one press sends them (VANR-391). Suggestions on
+  requests that share one need may name one set (VAN-3155): the need and
+  the one piece of work they become. The Inbox folds a set of two or more
+  into one card, with each request and its pick; the owner may change a
+  pick or take a request out, and one press files or links the work once
+  and sends each pick through the gate as its own move. A refused pick
+  stays on the card with why, and the rest go (VANW-1280). A row lands in
   Approve only when its move is an approval the reader may make.
   Triage is an agent's job, installed per space (VAN-3134). A kind that
   marks its triage moves `job: triage`, as the request does, shows them
@@ -4440,8 +4446,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
-  OR, and parentheses over the fields the mapping maps, a filter over other
-  projects keeping this project's part); a
+  OR, and parentheses over the fields the mapping maps, a filter over several
+  projects showing the items of each one a mirror here holds, and what it leaves
+  out said on the board itself); a
   board of only one person's items that folds like another brings nothing. Each
   of the project's versions is a milestone in the mirror's space (VAN-3175 point
   1), with its name, dates, description, and archived state, shipped only when
@@ -6874,7 +6881,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   agent alone, and the agent sets its type, priority, scope, owner, and size, finds
   duplicates, asks the asker, fits it to the roadmap, or hands it back
   with what it needs. A person sees only the decision, as one card with
-  the agent's pick and analysis (VANR-391). Turning the install off or
+  the agent's pick and analysis (VANR-391). It reads every request that
+  waits on it, and the same askers' other open ones, before it works
+  one. Requests that share a need become one set on one card (VAN-3155),
+  and asks for what the hub already does another way raise one insight on
+  the space, naming the help page to write. Turning the install off or
   removing it brings its requests back to new. Turning it on, or setting
   it to triage by itself, sends it the requests already in new by the
   same rule, except one it handed back itself.

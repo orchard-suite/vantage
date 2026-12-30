@@ -49,6 +49,8 @@ export interface WorkTabModel {
   readonly display?: Display & { readonly source: Source };
   /** A board's shared views, and which is open (VAN-3101). */
   readonly boardViews?: BoardViews;
+  /** The kinds the open view shows, when a tracker's board spans several: its tally is by state class, and its acts by each row's kind. */
+  readonly across?: readonly KindRow[];
   /** Where the display is kept, `<space>/<address>`. */
   readonly place: string;
   /** Everyone's default, in words, for the Display popover. */
@@ -147,7 +149,7 @@ export function startSentence(counts: Readonly<Record<string, number>>, oneRoot:
 export function tallyOf(m: WorkTabModel): WorkTally | undefined {
   if (m.stands) return { text: startSentence(m.stands.counts, m.stands.oneRoot), parts: [], line: true };
   if (!m.tally) return undefined;
-  const states = m.current?.definition.states;
+  const states = m.across ? undefined : m.current?.definition.states;
   const parts = (states ? states.map((s) => ({ text: s.text.toLowerCase(), n: m.tally![s.id] ?? 0, cls: s.class })) : CLASS_ORDER.map((c) => ({ text: CLASS_TEXT[c], n: m.tally![c] ?? 0, cls: c }))).filter((x) => x.n);
   // The bar counts the list; the sentence says only how it splits.
   if (!parts.length) return undefined;
@@ -191,11 +193,11 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, undefined, 'board', { query: m.filters.query, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
   // Across kinds Assign is shared, and Plan where every kind is work; picked rows all of one kind get that kind's acts.
   const byKind = (): BulkBar => {
-    const bars = m.kinds.filter((k) => src.rows.some((r) => r.groups['kind'] === k.address)).map((k) => [k.address, bulkBar(k, m.starts?.[k.address], m.plans, m.newPlan)] as const);
+    const bars = (m.across ?? m.kinds).filter((k) => src.rows.some((r) => r.groups['kind'] === k.address)).map((k) => [k.address, bulkBar(k, m.starts?.[k.address], m.plans, m.newPlan)] as const);
     const plannable = bars.length && bars.every(([, b]) => b.plans);
     return { ...SHARED_ACTS, ...(plannable ? { plans: m.plans ?? [], ...(m.newPlan ? { newPlan: m.newPlan } : {}) } : {}), byKind: Object.fromEntries(bars) };
   };
-  const bulk = src.pick && (d.view === 'list' || d.view === 'board' || isMounted(d.view)) ? (cur ? bulkBar(cur, m.starts?.[cur.address], m.plans, m.newPlan) : byKind()) : undefined;
+  const bulk = src.pick && (d.view === 'list' || d.view === 'board' || isMounted(d.view)) ? (cur && !m.across ? bulkBar(cur, m.starts?.[cur.address], m.plans, m.newPlan) : byKind()) : undefined;
   const lifecycle = cur && m.author ? `/w/${encodeURIComponent(ws.slug)}/flow/${encodeURIComponent(cur.address.slice(cur.address.indexOf('/') + 1))}` : undefined;
   return {
     ...base,

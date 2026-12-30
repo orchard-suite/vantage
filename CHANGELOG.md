@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.115.0](https://github.com/orchard-suite/vantage/compare/v11.114.0...v11.115.0) (2026-12-30)
+
+### Features
+
+* **vantage:** suggest a set of requests at once ([c734383](https://github.com/orchard-suite/vantage/commit/c73438382198e6900f6662a435fe7147cdc0ffeb))
+* **vantage:** requests that share a need go as one ([ebb4c95](https://github.com/orchard-suite/vantage/commit/ebb4c9582607ebc1d5f403fd711d2a24a1016a19))
+* **vantage:** show one card for a set of requests ([8c1de98](https://github.com/orchard-suite/vantage/commit/8c1de9809ff3624e4ee48203eae42ad2741a74a6))
+* **vantage:** judge how triage reads a set ([abbae33](https://github.com/orchard-suite/vantage/commit/abbae334df5767c107de8db3c5d910f9e03ad12c))
+
+## [11.114.0](https://github.com/orchard-suite/vantage/compare/v11.113.1...v11.114.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read jira filters by people and parent ([7f7df0b](https://github.com/orchard-suite/vantage/commit/7f7df0b9b553094599886d714d1640874f6154be))
+* **vantage:** show every project a jira board spans ([9bc093c](https://github.com/orchard-suite/vantage/commit/9bc093c2d4ead661754fcc8e542ceb5cfdb08661))
+
 ## [11.113.1](https://github.com/orchard-suite/vantage/compare/v11.113.0...v11.113.1) (2026-12-30)
 
 ### Bug Fixes

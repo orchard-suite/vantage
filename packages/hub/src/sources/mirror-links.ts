@@ -36,8 +36,8 @@ export interface Linking {
 }
 
 /** The items mirrored from the same tracker site as `$1` (org), `$2` (tracker), and `$3` (site), in whichever space holds them. */
-const SITE_ITEMS = `(select i.id, i.ref, i.workspace_id, i.parent_id from items i join workspace_mirrors sm on sm.workspace_id = i.workspace_id where sm.org_id = $1 and sm.tracker = $2 and sm.site = $3 and i.ref is not null)`;
-const siteOf = (m: MirrorRow): readonly unknown[] => [m.org_id, m.tracker, m.site];
+export const SITE_ITEMS = `(select i.id, i.ref, i.workspace_id, i.parent_id from items i join workspace_mirrors sm on sm.workspace_id = i.workspace_id where sm.org_id = $1 and sm.tracker = $2 and sm.site = $3 and i.ref is not null)`;
+export const siteOf = (m: MirrorRow): readonly unknown[] => [m.org_id, m.tracker, m.site];
 
 /** Keeps each ticket's links as the tracker last said them. A ticket has one parent, the first it names; any other reads as related. The versions it names are kept too: `toward` each it is to ship in, `relates` to each it was found in. */
 export async function keepLinks(db: Db, workspaceId: string, tickets: readonly Ticket[]): Promise<void> {

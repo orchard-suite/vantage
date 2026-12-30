@@ -3,35 +3,59 @@
  * ask the reader one question, with one set of choices, the Inbox lists
  * them as one row and answers them on one card, each by its own two
  * buttons or all of them at once. The count stays the items': a stack of
- * five is five asks. Nothing is kept, so a stack is as true as the queue
- * it is folded from. Pure, so the Inbox in the browser folds the same.
+ * five is five asks. Requests an agent read as one need (VAN-3155) stack
+ * from two up, by the set they were suggested in. Nothing is kept, so a
+ * stack is as true as the queue it is folded from. Pure, so the Inbox in
+ * the browser folds the same.
  */
 import { DONE, LEFT, LET_GO, ORPHAN_HEAD, STARTS_NOW, STOPPED_HEAD, stopsIn, TRY_AGAIN } from '../tracking/hub-questions.ts';
+import type { RequestSet } from '../tracking/request-set-shape.ts';
 import type { DeskRow } from './queue.ts';
 import type { Lane } from './words.ts';
 
 /** How many items ask one question before they stack. */
 export const STACK_MIN = 3;
+/** How many requests share one need before one card decides them. */
+const SET_MIN = 2;
 
-/** Items that ask one question, in their order in the lane. */
+/** Items that ask one question, or requests that share one need, in their order in the lane. */
 export interface Stack {
-  /** `stack:<the question>`, its address in the Inbox. */
+  /** `stack:<the question>` or `set:<lane>:<its id>`, its address in the Inbox. */
   readonly id: string;
   readonly lane: Lane;
-  /** The question, in the few words it was asked with. */
+  /** The question, in the few words it was asked with, or the need the requests share. */
   readonly head: string;
   /** The choices every one of them offers. */
   readonly labels: readonly string[];
   readonly rows: readonly DeskRow[];
+  /** For requests that share one need: the set they were suggested in. */
+  readonly set?: RequestSet;
 }
 
 /** One line of the Inbox: an ask, or a stack of asks. */
 export type Line = { readonly row: DeskRow; readonly stack?: undefined } | { readonly stack: Stack; readonly row?: undefined };
 
-/** What two asks share when they are one question; none for an ask that is no question with choices. */
-const sameOf = (r: DeskRow): string | undefined => (r.form === 'question' && r.lane === 'answer' && r.head && (r.labels?.length ?? 0) > 1 ? JSON.stringify([r.head, r.labels]) : undefined);
+const setId = (r: DeskRow): string | undefined => (r.set && r.form === 'move' ? `set:${r.lane}:${r.set.id}` : undefined);
 
-/** The rows as lines: three or more that ask one question are one line, where the first of them stood. */
+/** What two asks share when they are one question or one need; none for an ask that stands alone. */
+const sameOf = (r: DeskRow): string | undefined => setId(r) ?? (r.form === 'question' && r.lane === 'answer' && r.head && (r.labels?.length ?? 0) > 1 ? JSON.stringify([r.head, r.labels]) : undefined);
+
+const setStack = (id: string, rows: readonly DeskRow[]): Stack => ({ id, lane: rows[0]!.lane, head: rows[0]!.set!.need, labels: [], rows, set: rows[0]!.set! });
+
+/** The card of a set by its address, however few of its requests still wait: what one press could not send stays on it. */
+export function setAt(rows: readonly DeskRow[], id: string): Line | undefined {
+  const of = rows.filter((r) => setId(r) === id);
+  return of.length ? { stack: setStack(id, of) } : undefined;
+}
+
+/** The set a row is one line with, when others of it wait too. */
+export function setOf(rows: readonly DeskRow[], row: DeskRow): Stack | undefined {
+  const id = setId(row);
+  const of = id ? rows.filter((r) => setId(r) === id) : [];
+  return of.length < SET_MIN ? undefined : setStack(id!, of);
+}
+
+/** The rows as lines: three or more that ask one question are one line, and two or more that share one need, where the first of them stood. */
 export function linesOf(rows: readonly DeskRow[]): Line[] {
   const by = new Map<string, DeskRow[]>();
   for (const r of rows) {
@@ -41,8 +65,9 @@ export function linesOf(rows: readonly DeskRow[]): Line[] {
   return rows.flatMap((r): Line[] => {
     const same = sameOf(r);
     const of = same ? by.get(same)! : [];
-    if (of.length < STACK_MIN) return [{ row: r }];
+    if (of.length < (setId(r) ? SET_MIN : STACK_MIN)) return [{ row: r }];
     if (of[0] !== r) return [];
+    if (setId(r)) return [{ stack: setStack(same!, of) }];
     return [{ stack: { id: `stack:${[r.head, ...r.labels!].join('|')}`, lane: r.lane, head: r.head!, labels: r.labels!, rows: of } }];
   });
 }
@@ -51,6 +76,9 @@ export function linesOf(rows: readonly DeskRow[]): Line[] {
 export const lineId = (l: Line): string => (l.stack ? l.stack.id : l.row.id);
 /** How many asks a line stands for. */
 export const lineSize = (l: Line): number => l.stack?.rows.length ?? 1;
+
+/** What a stack counts, in words: the items one question is asked of, or the requests of a set. */
+export const stackCount = (s: Pick<Stack, 'rows' | 'set'>): string => `${s.rows.length} ${s.set ? (s.rows.length === 1 ? 'request' : 'requests') : 'items'}`;
 
 /** One choice of a stack: its words on an item's own button, and on the button that answers for every one. */
 export interface StackChoice {
