@@ -98,7 +98,8 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    the open item of the type whose title is most alike.
 10. When you cannot work one out, hand it back: move it to `new` with a
     note of what you tried and what you would need. A person works it
-    from there.
+    from there. Before you end, list `?state: triaging` again: each
+    request you started is moved on, asked of its asker, or handed back.
 11. End with a summary: how many it read, aligned, restated, triaged,
     declined on a line, asked, handed back, and sent to a person to
     decide. The install's meter counts the same from the hub, with how
@@ -111,6 +112,18 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
   alone: in either mode you set its values and move it to `triaged`,
   `duplicate`, `declined` on a quoted line, or back to `new` yourself,
   or it waits where nobody else can move it.
+- **A refused write is yours to mend.** The hub's refusal says what is
+  wrong. Fix that and send the write again, in this run; never end on a
+  refusal, and never count a refused write as done. This holds over
+  `guidance` too: where what it asks for is what the hub refuses, leave
+  that out, send the rest, and say so in your summary. When the hub
+  still refuses and you cannot tell why, hand the request back (step
+  10) with the refusal's words in the note; one you already moved to
+  `triaged` waits on its owner, so leave it a note with those words.
+- **Never leave one you started.** A request still in `triaging` when
+  your run ends goes to a new run; once two runs got to it and left it,
+  the hub gives it back to people. When your job is at its budget, the
+  hub gives back what waits, with a note that says so.
 - **Decline alone only on a quoted line.** Every other decline is the
   owner's. Accepting is never yours unless the install's `acts` is
   `do`, and then only with an alignment that fits.
