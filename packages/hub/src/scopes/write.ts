@@ -13,6 +13,7 @@ import { isWorkspaceOwner, requireWorkspace } from '../authz.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { fillFromCatalog } from './catalog.ts';
+import { mayTake } from './level.ts';
 import { adoptScopes, listScopes, replaceScopes, setWorkspaceLevel, setWorkspaceProgram, setWorkspaceScope, setWorkspaceWorkKind, type Scope } from './repo.ts';
 import { syncAccess } from './access.ts';
 import { answerText, changeGovernance, governanceChanges } from './governance-write.ts';
@@ -108,6 +109,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     const ws = await workspaceAt(ctx, p, slug, 'author');
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets its level`);
     unplaced(ws, 'level of its own');
+    mayTake(ws, want);
     await setWorkspaceLevel(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} is internal, the level a space has when it states none` : `${slug} is ${want}`);
   }

@@ -54,7 +54,9 @@ Under **Settings**, **Level** has three choices.
 |---|---|
 | General | Everyone in the organization |
 | Internal | Its owner, its department, and the people of its program |
-| Restricted | Only the people you name |
+| Restricted | Only the people you name. Nothing in it can be exported or sent to a guest. |
+
+Your own space is different. Only you and the admins can open it, at either level, and you can export anything in it. It cannot be Restricted. What must never leave goes in your restricted area, if an admin has turned one on for you.
 
 ## Let someone start agents
 

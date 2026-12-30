@@ -44,7 +44,7 @@ You own the space you make. If the line is not there, only admins can make space
 
 ## Your own space
 
-**Your space**, at the top of the list, is yours. Use it for notes, first drafts, and your [journal](view:journal). No one else can open it.
+**Your space**, at the top of the list, is yours. Use it for notes, first drafts, and your [journal](view:journal). Only you and the admins can open it. You can [export](view:import-export) anything in it.
 
 ---
 

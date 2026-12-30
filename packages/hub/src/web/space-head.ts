@@ -9,7 +9,7 @@ import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../
 import { personalArea, spaceArea } from '../areas/area.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
-import { LEVEL_WHO, levelOf } from '../scopes/level.ts';
+import { levelOf, whoSees } from '../scopes/level.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { spaceName } from './library.ts';
@@ -72,7 +72,7 @@ export function spacePills(ws: AccessibleWorkspace): SpacePill[] {
   const level = levelOf(ws.level);
   const work = ws.work_kind ? `. Its work goes in ${ws.work_kind}` : '';
   const access = accessWord(ws);
-  return [{ word: level.charAt(0).toUpperCase() + level.slice(1), ...(level === 'restricted' ? { warn: true as const } : {}), title: `Who can see it: ${LEVEL_WHO[level]}${work}` }, ...(access ? [{ word: access }] : [])];
+  return [{ word: level.charAt(0).toUpperCase() + level.slice(1), ...(level === 'restricted' ? { warn: true as const } : {}), title: `Who can see it: ${whoSees(ws, level)}${work}` }, ...(access ? [{ word: access }] : [])];
 }
 
 /** Where a scope sits; a space named for its own scope reads from the one above it, so it never says it is part of itself. */
