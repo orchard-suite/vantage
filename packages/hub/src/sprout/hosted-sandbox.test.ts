@@ -15,6 +15,7 @@ import { advance } from './hosted.ts';
 import { commandsUnsent } from './hosted-line.ts';
 import { resumeDue } from './resume.ts';
 import { SHARED_HOST, sharedLine } from './hosts.ts';
+import { CUT_OPENING } from './hosted-cut.ts';
 import { until } from './testing.ts';
 import { monthStart } from '../day.ts';
 import { allowance } from '../revise/limits.ts';
@@ -117,7 +118,7 @@ describe('a conversation on the shared host', () => {
       s.event(c.id, 1, { kind: 'turn.started', turn, message: 'Draw the shop.', model: 'claude-test' }),
       s.event(c.id, 2, { kind: 'tool.started', turn, call: 'k1', name: 'Bash', input: { command: 'draw shop' } }),
       s.event(c.id, 3, { kind: 'tool.ended', turn, call: 'k1', output: 'drawn', error: false, pictures: [shot, foreign] }),
-      s.event(c.id, 4, { kind: 'task.started', task: 'b1', description: 'Count the till', call: 'k2', background: true }),
+      s.event(c.id, 4, { kind: 'task.started', task: 'b1', description: 'Count the till', call: 'k2', background: true, link: 't3code://threads/env/b1' }),
       s.event(c.id, 5, { kind: 'task.ended', task: 'b1', status: 'completed', summary: 'Counted.' }),
       s.event(c.id, 6, { kind: 'compacted', trigger: 'auto', before: 90000, after: 12000 }),
       s.event(c.id, 7, { kind: 'limits', status: 'allowed_warning', window: 'five_hour', used: 0.8, resetsAt: '2026-12-23T20:00:00.000Z' }),
@@ -130,7 +131,7 @@ describe('a conversation on the shared host', () => {
     const id = shot.path.split('/').at(-1)!;
     expect(e.filter((x) => x.kind === 'tool.ended')).toEqual([expect.objectContaining({ call: 'k1', output: 'drawn', images: [id] })]);
     expect(e.filter((x) => ['task.started', 'task.ended', 'compacted', 'limits', 'suggestion'].includes(x.kind)).map(({ seq: _s, at: _a, ...x }) => x)).toEqual([
-      { kind: 'task.started', task: 'b1', description: 'Count the till', call: 'k2', background: true },
+      { kind: 'task.started', task: 'b1', description: 'Count the till', call: 'k2', background: true, link: 't3code://threads/env/b1' },
       { kind: 'task.ended', task: 'b1', status: 'completed', summary: 'Counted.' },
       { kind: 'compacted', trigger: 'auto', before: 90000, after: 12000 },
       { kind: 'limits', status: 'allowed_warning', window: 'five_hour', used: 0.8, resetsAt: '2026-12-23T20:00:00.000Z' },
@@ -139,6 +140,48 @@ describe('a conversation on the shared host', () => {
     expect(s.h.ended(e)[0]).toMatchObject({ outcome: 'stopped', limit: 'steps', resumable: true, point: 'p1' });
     // The picture shows from the conversation's own files, for its person.
     expect((await s.h.t.app.request(`${SPROUT_API}/${c.id}/attachments/${id}`, { headers: { ...BEN, origin: new URL(s.h.t.ctx.config.PUBLIC_URL).origin } })).status).toBe(200);
+  });
+
+  test('work cut off with its session never shows as running, and the chat wakes once to be told', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    const left = async (row: Row, task: string, description: string, end: object) => {
+      await s.up(
+        s.event(c.id, 1, { kind: 'turn.started', turn: row.command.turn, message: row.command.message, model: 'claude-test' }),
+        s.event(c.id, 2, { kind: 'task.started', task, description, background: true }),
+        s.ended(c.id, 3, row.command.turn!, { running: true }),
+        s.event(c.id, 4, { kind: 'session.ended', ...end }),
+      );
+      return (await s.events(c.id)).findLast((x) => x.kind === 'task.ended');
+    };
+    await s.h.say(BEN, c.id, 'Count the shop.');
+    expect(await left(await s.take(c.id, 'start'), 'b1', 'Count the till', { why: 'idle' })).toMatchObject({ task: 'b1', status: 'stopped', cut: true });
+    // Nobody wrote: the hub wakes it, in the session it had, with what was lost.
+    const wake = await s.take(c.id, 'resume');
+    expect(wake.command.words).toContain(`${CUT_OPENING}, and it was cut off:\n- Count the till\n`);
+    // Cut off again before anyone wrote: it waits for its person, and their next words carry it.
+    expect(await left(wake, 'b2', 'Count the dock', { why: 'exited' })).toMatchObject({ task: 'b2', status: 'stopped', cut: true });
+    expect(await s.waiting(c.id)).toEqual([]);
+    await s.h.say(BEN, c.id, 'How is it going?');
+    const words = (await s.take(c.id, 'resume')).command.words!;
+    expect([words.includes('- Count the dock'), words.includes('Count the till'), words.endsWith('How is it going?')]).toEqual([true, false, true]);
+  });
+
+  test('a host that starts again keeps the work left running in what it holds, is asked for what followed, and stops what the hub let go of', async () => {
+    const s = await sandbox();
+    const [held, lost, over] = [await s.chat(BEN), await s.chat(ANA), await s.chat(BEN)];
+    for (const c of [held, lost, over]) {
+      await s.h.say(c === lost ? ANA : BEN, c.id, 'Count the till.');
+      const { turn, message } = (await s.take(c.id, 'start')).command;
+      await s.up(s.event(c.id, 1, { kind: 'turn.started', turn, message, model: 'claude-test' }), s.event(c.id, 2, { kind: 'task.started', task: 'b1', description: 'Count the till', background: true }), s.ended(c.id, 3, turn!, { running: true }));
+    }
+    await s.up(s.event(over.id, 4, { kind: 'task.ended', task: 'b1', status: 'completed', summary: '' }), s.event(over.id, 5, { kind: 'session.ended', why: 'idle' }));
+    await s.up({ hello: 1, agent: 'claude-code', person: '', can: ALL, holds: [held.id, over.id] });
+    const ends = async (id: string) => (await s.events(id)).flatMap((x) => (x.kind === 'task.ended' ? [x.status] : []));
+    expect([await ends(held.id), await ends(lost.id), await ends(over.id)]).toEqual([[], ['stopped'], ['completed']]);
+    expect((await s.waiting(held.id)).map((r) => r.command)).toMatchObject([{ do: 'stream', after: 3 }]);
+    expect((await s.waiting(over.id)).map((r) => r.command)).toMatchObject([{ do: 'stop' }]);
+    expect((await s.next(lost.id, 'send')).command.words).toContain(CUT_OPENING);
   });
 
   test('going back opens the next session from the point gone back to, and a fork opens from its source\'s session', async () => {

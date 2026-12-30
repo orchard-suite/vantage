@@ -202,8 +202,8 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `turn.grew` | `turn`, `why`, `usd`, `steps`, `costUsd` | The turn neared the limit `why` (`cost` or `steps`) and goes on, on the bigger budget its send named (see Limits on a turn). `costUsd`, when present, is what it had spent by then. |
 | `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error`, `point`, `limit`, `resumable`, `running` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. `point` is where the session stood after it, `limit` (`cost` or `steps`) the limit that stopped it, `resumable` a turn the host cut short, which its person may go on with, and `running`, from a host that named `hold`, that a command or a subagent the agent left going still runs. |
 | `suggestion` | `turn`, `text` | What the person might say next, after the turn ended. |
-| `task.started` | `task`, `description`, `call`, `background` | The agent set work going in a subagent or in the background. |
-| `task.ended` | `task`, `status`, `summary` | That work ended: `completed`, `failed`, or `stopped`. |
+| `task.started` | `task`, `description`, `call`, `background`, `link` | The agent set work going in a subagent or in the background. `link`, when present, opens the subagent's own conversation, where the host keeps it one, such as `t3code://threads/<environment>/<thread>`; the hub's page follows only `t3code:` and `https:`. |
+| `task.ended` | `task`, `status`, `summary` | That work ended: `completed`, `failed`, or `stopped`. Work with no end when its conversation closes is ended by the hub, as cut off. |
 | `compacted` | `trigger`, `before`, `after` | The session's context was summed up, `auto` at its ceiling or `manual` when asked, with its size in tokens before and after. |
 | `limits` | `status`, `window`, `used`, `resetsAt` | The usage limits of the credential the host spends changed: `allowed`, `allowed_warning`, or `rejected`. |
 | `steered` | `message`, `taken` | A steer's message: the agent read it in the turn (`taken` true), or the turn ended before it did (`false`), and the hub sends it as the next turn. Each steer the host took is told once, before its turn ends. |
@@ -329,7 +329,8 @@ named `hold`.
   where the session was stopped. A conversation never shows as working for
   a session that is gone.
 - The host does not close a session as idle while such work runs, up to a
-  limit of its own.
+  limit of its own. A host whose conversations live in an app that goes on
+  without it, such as T3 Code, needs no limit.
 - A host that starts again while a builder works cuts it off. That is the
   machine's doing, never the item's: the hub lets go of the item, starts
   the builder again, and does not count that start among the item's
@@ -383,8 +384,17 @@ conversation open: its hello tells the hub that every conversation it had
 open there is closed, and a turn that was under way is lost. A host whose
 conversations outlive its process names those it still holds in its
 hello's `holds`: `{"hello": 1, "agent": "claude-code", "person": "", "holds": ["conv-1"]}`.
-Each keeps its turn and its commands, which the hub sends again; Graft
-does this through a release (GRF-1005). It keeps enough of a conversation's
+Each keeps its turn, the work left running in it, and its commands, which
+the hub sends again; Graft does this through a release (GRF-1005), and its
+runner for each T3 Code thread it follows: the thread and its agents work
+on while no runner is there, and the next one tells what they did. The hub
+asks each it holds for what followed the last event it took (`stream`),
+and sends a `stop` for one it let go of meanwhile.
+
+Work left running in a conversation that is closed, however it closed, was
+cut off with its session. The hub ends each piece itself, as stopped, tells
+the agent with the next words it is handed, and wakes a chat once to tell
+it; a builder is started again by its item. It keeps enough of a conversation's
 newest events to answer a stream after a dropped line. It keeps nothing
 else of the conversation: the words are the hub's.
 

@@ -48,7 +48,7 @@ export function bodyOf(conversationId: string, e: Shows, made: readonly MadeThin
     case 'suggestion':
       return { kind: 'suggestion', turn: e.turn, text: e.text };
     case 'task.started':
-      return { kind: 'task.started', task: e.task, description: e.description, ...(e.call !== undefined ? { call: e.call } : {}), background: e.background };
+      return { kind: 'task.started', task: e.task, description: e.description, ...(e.call !== undefined ? { call: e.call } : {}), background: e.background, ...(e.link !== undefined ? { link: e.link } : {}) };
     case 'task.ended':
       return { kind: 'task.ended', task: e.task, status: e.status, summary: e.summary };
     case 'compacted':

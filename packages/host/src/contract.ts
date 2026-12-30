@@ -235,8 +235,8 @@ export type HostEvent =
   | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly point?: string; readonly limit?: LimitHit; readonly resumable?: true; readonly running?: true }
   /** The agent's guess at its person's next message. */
   | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
-  /** Work the agent handed a subagent or a command in the background, and its end. */
-  | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
+  /** Work the agent handed a subagent or a command in the background, and its end. `link` opens the subagent's own conversation, where the host keeps it one. */
+  | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean; readonly link?: string }
   | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
   /** The session's context was compacted: by the agent at its ceiling, or by a command. */
   | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
@@ -312,7 +312,7 @@ export interface Hello {
   /** What it can do, each name as the host said it, one this side does not know yet included; none is a host that does the contract's verbs alone, and still runs a conversation. */
   readonly can?: readonly string[];
   readonly cannot?: readonly string[];
-  /** The conversations a host that started again still holds open, their turns and commands with them: Graft picks up those its last copy left going (GRF-1005). Every other one is closed. */
+  /** The conversations a host that started again still holds open, their turns, the work left running in them, and their commands with them: Graft picks up those its last copy left going (GRF-1005). Every other one is closed. */
   readonly holds?: readonly string[];
 }
 
@@ -429,7 +429,7 @@ function eventFits(o: Fields): boolean {
     case 'suggestion':
       return filled(o, 'turn') && filled(o, 'text');
     case 'task.started':
-      return filled(o, 'task') && str(o, 'description') && optStr(o, 'call') && typeof o['background'] === 'boolean';
+      return filled(o, 'task') && str(o, 'description') && optStr(o, 'call') && typeof o['background'] === 'boolean' && optStr(o, 'link');
     case 'task.ended':
       return filled(o, 'task') && ['completed', 'failed', 'stopped'].includes(String(o['status'])) && str(o, 'summary');
     case 'compacted':

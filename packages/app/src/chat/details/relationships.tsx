@@ -5,7 +5,8 @@
  * agents it started (running first, finished ones folded under "Previous
  * agents"), and its side chats. A long group shows six and then twelve more
  * at a time. A fork or the parent opens in this chat's place; a side chat
- * opens beside it in the panel, or in its place with the modifier held.
+ * opens beside it in the panel, or in its place with the modifier held; an
+ * agent with a conversation of its own opens where its host keeps it.
  */
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ConversationState, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
@@ -14,7 +15,7 @@ import type { Task } from '../state/conversation.ts';
 import { cn } from '../ui/cn.ts';
 import { ArrowIcon, BotIcon, ChatIcon, ChevronDownIcon, ForkIcon, PlusIcon } from '../ui/icons.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
-import { DETAILS_ICON_CLASS, RowStatus, ThreadDetailsRow, ThreadDetailsSection } from './details-parts.tsx';
+import { DETAILS_ICON_CLASS, RowStatus, ThreadDetailsLink, ThreadDetailsRow, ThreadDetailsSection } from './details-parts.tsx';
 
 export const THREAD_LINEAGE_INITIAL_COUNT = 6;
 export const THREAD_LINEAGE_PAGE_COUNT = 12;
@@ -24,7 +25,10 @@ export function resolveThreadLineageWindow<Row>(rows: readonly Row[], visibleCou
   return { visibleRows, hiddenCount: rows.length - visibleRows.length };
 }
 
-export type RelationRow = { readonly kind: 'parent' | 'fork' | 'side'; readonly id: string; readonly title: string; readonly state: ConversationState } | { readonly kind: 'agent'; readonly id: string; readonly title: string; readonly status: 'running' | NonNullable<Task['ended']>['status'] };
+export type RelationRow = { readonly kind: 'parent' | 'fork' | 'side'; readonly id: string; readonly title: string; readonly state: ConversationState } | { readonly kind: 'agent'; readonly id: string; readonly title: string; readonly status: 'running' | NonNullable<Task['ended']>['status']; readonly link?: string };
+
+/** The addresses an agent's row may open: T3 Code's app, and the web. A host says the link, so no other scheme is followed. */
+const OPENS = /^(?:t3code|https):\/\//i;
 
 export interface Relationships {
   readonly related: readonly RelationRow[];
@@ -41,7 +45,7 @@ export function threadRelationships(id: string, list: readonly ConversationSumma
   const parent = self?.forkedFrom === undefined ? undefined : list.find((c) => c.id === self.forkedFrom);
   const children = list.filter((c) => c.forkedFrom === id && c.id !== id).toSorted(byNewest);
   const row = (kind: 'parent' | 'fork' | 'side', c: ConversationSummary): RelationRow => ({ kind, id: c.id, title: c.title || 'Untitled conversation', state: c.state });
-  const agent = (t: Task): RelationRow => ({ kind: 'agent', id: t.id, title: t.description || 'Agent', status: t.ended?.status ?? 'running' });
+  const agent = (t: Task): RelationRow => ({ kind: 'agent', id: t.id, title: t.description || 'Agent', status: t.ended?.status ?? 'running', ...(t.link && OPENS.test(t.link) ? { link: t.link } : {}) });
   return {
     related: [...(parent ? [row('parent', parent)] : []), ...children.filter((c) => c.side !== true).map((c) => row('fork', c))],
     active: tasks.filter((t) => t.ended === undefined).map(agent),
@@ -60,10 +64,10 @@ const isRunning = (row: RelationRow): boolean => (row.kind === 'agent' ? row.sta
 const isFailed = (row: RelationRow): boolean => (row.kind === 'agent' ? row.status === 'failed' : row.state === 'failed');
 
 function hint(row: RelationRow): string {
+  if (row.kind === 'agent') return row.link === undefined ? 'An agent this conversation started, with no page of its own to open' : row.link.startsWith('https:') ? "Open this agent's conversation" : "Open this agent's conversation in T3 Code";
   if (row.kind === 'side') return 'Open side chat';
   if (row.kind === 'parent') return 'Open parent conversation in this chat';
-  if (row.kind === 'fork') return 'Open fork in this chat';
-  return 'An agent this conversation started';
+  return 'Open fork in this chat';
 }
 
 function RowList({ hiddenCount, onShowMore, children }: { readonly hiddenCount: number; readonly onShowMore: () => void; readonly children: ReactNode }) {
@@ -169,7 +173,11 @@ export function ThreadRelationshipsPanel({ conversationId, list, tasks, showLine
             </span>
           }
           render={
-            row.kind === 'agent' ? (
+            row.kind === 'agent' && row.link !== undefined ? (
+              <ThreadDetailsLink href={row.link} {...(row.link.startsWith('https:') ? { target: '_blank', rel: 'noreferrer' } : {})}>
+                {content}
+              </ThreadDetailsLink>
+            ) : row.kind === 'agent' ? (
               <div tabIndex={0} className="flex h-8 w-full min-w-0 cursor-default items-center gap-2.5 rounded-l px-2.5 font-medium text-s outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset">
                 {content}
               </div>

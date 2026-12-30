@@ -23,7 +23,7 @@ import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts'
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { keepRoom } from './room/keep.ts';
-import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
+import { appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { isChatNews } from '../tracking/wake-words.ts';
 import { HANDED, handed, handedOf, type Handed } from './hosted-words.ts';
@@ -32,7 +32,7 @@ import { ENDED } from './takeover.ts';
 import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
-import { tellAway } from './hosted-away.ts';
+import { hostHere, tellAway } from './hosted-away.ts';
 import { full, tellFull } from './hosted-full.ts';
 import { keepPeak } from './watch/peaks.ts';
 import { sessionStart } from './rewind.ts';
@@ -49,6 +49,7 @@ import { rest } from '../tracking/rest.ts';
 import { putAway } from './put-away.ts';
 import { servedBy } from '../proving/org.ts';
 import { NO_TOKENS, owedBy } from './hosted-lost.ts';
+import { wakeCut } from './hosted-cut.ts';
 import { takeMade } from './made.ts';
 import { noteSaved } from '../files/saved.ts';
 import { keepPushed, readAfter, type Pushed } from './hosted-pushed.ts';
@@ -473,6 +474,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           case 'session.ended':
             await flush();
             await keep(tx, at, { state: 'closed', n: 0, turn: null });
+            if (e.why !== 'stopped') await wakeCut(tx, at);
             place = 0;
             rests = e.error ? { why: e.error } : (rests ?? {});
             await step(o, at);
@@ -501,7 +503,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
  * process never took goes to the new one; and every command still on its
  * way to those was the old process's, so it goes, but that the hub is
  * through with one, or what one is called, which any process of the host takes. A conversation it holds
- * keeps its turn and its commands, which go to it again (GRF-1005).
+ * keeps its turn, the work left running in it, and its commands, which go to it again (GRF-1005), and the
+ * hub asks for what was said there since. One it holds that the hub let go of meanwhile is stopped.
  */
 async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> {
   if (key.userId === undefined) {
@@ -518,7 +521,8 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       [...whoseArgs(key), holds],
     );
     const kept = held.map((r) => r.id);
-    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[])) and command ->> 'do' not in ('settle', 'rename')`, [...whoseArgs(key), kept]);
+    const olds = (at: number): string => `command ->> 'do' not in ('settle', 'rename') and not (command ->> 'do' = 'stop' and conversation_id = any($${at}::text[]))`;
+    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[])) and ${olds(4)}`, [...whoseArgs(key), kept, holds]);
     const rows = await tx.query<{ id: string }>(
       `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
         where ${whose(key, 1, 'c')} and not (c.id = any($3::text[]))
@@ -527,7 +531,12 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       [...whoseArgs(key), kept],
     );
     // A message sent since the first delete queued a start of its own; with the rows held, none can come after this one.
-    await tx.query("delete from sprout_host_commands where conversation_id = any($1::text[]) and command ->> 'do' not in ('settle', 'rename')", [rows.map((r) => r.id)]);
+    await tx.query(`delete from sprout_host_commands where conversation_id = any($1::text[]) and ${olds(2)}`, [rows.map((r) => r.id), holds]);
+    const asked = (what: string): string => `exists (select 1 from sprout_host_commands q where q.conversation_id = c.id and q.command ->> 'do' = '${what}')`;
+    const through = await tx.query<Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host'>>(`select c.id, c.org_id, c.user_id, c.host from sprout_conversation_rows c where ${whose(key, 1, 'c')} and c.id = any($3::text[]) and not (c.id = any($4::text[])) and not ${asked('stop')}`, [...whoseArgs(key), holds, kept]);
+    for (const c of through) await put(tx, c, { do: 'stop', conversation: c.id });
+    const behind = await tx.query<Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host' | 'n'>>(`select c.id, c.org_id, c.user_id, c.host, h.n from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.id = any($1::text[]) and h.state = 'open' and h.n >= 0 and not ${asked('stream')}`, [kept]);
+    for (const c of behind) await put(tx, c, { do: 'stream', conversation: c.id, after: c.n });
     for (const { id } of rows) {
       const at = await lock(tx, id, ctx.config.SPROUT_HOSTED_PER_PERSON);
       if (!at) continue;
@@ -541,23 +550,13 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
         if (mine && taken) await finishMessage(tx, taken.id);
         await keep(tx, at, { state: 'closed', n: 0, turn: null, held: mine ? null : (taken?.turn ?? null) });
       } else await keep(tx, at, { state: 'closed', n: 0, held: taken?.turn ?? null });
+      await wakeCut(tx, at);
     }
     return { ids: rows.map((r) => r.id), kept };
   });
   ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, contract: hello.hello, ...(hello.hello === HOST_CONTRACT ? {} : { speaks: HOST_CONTRACT }), can: hello.can ?? [], conversations: ids.length, held: kept.length });
   // A builder the restart cut off lets go of its item, unless a message took it up again.
   for (const id of ids) await advance(ctx, id).then(() => rest(ctx, id, `${key.userId === undefined ? 'the shared host' : `the runner on ${key.machine}`} started again while it worked`, 'restarted'));
-}
-
-/** The machine's line carried something the hub kept: it is here, and each conversation that said it waits on the machine says it no longer does. */
-export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
-  if (key.userId === undefined) await ctx.db.query('insert into sprout_shared_hosts (org_id, seen_at) values ($1, now()) on conflict (org_id) do update set seen_at = now()', [key.orgId]);
-  else await ctx.db.query('update sprout_hosts set seen_at = now() where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine]);
-  const back = await ctx.db.query<{ id: string }>(
-    `update sprout_hosted h set away = false from sprout_conversations c where c.id = h.conversation_id and ${whose(key, 1, 'c')} and h.away returning c.id`,
-    whoseArgs(key),
-  );
-  for (const b of back) await append(ctx.db, b.id, [{ kind: 'host', machine: key.machine, waits: false }]);
 }
 
 /** What a machine's line carried up: each line one frame of the contract, in the order the host wrote them. A line that is no frame is passed over. */

@@ -4,7 +4,8 @@
  * host, until the line carries something again.
  */
 import type { AppContext } from '../context.ts';
-import { HOST_AWAY_MS, SHARED_HOST, type HostKey } from './hosts.ts';
+import { HOST_AWAY_MS, SHARED_HOST, type HostKey, type Line } from './hosts.ts';
+import { whose, whoseArgs } from './hosted-line.ts';
 import { append } from './store.ts';
 import { queueGoPass } from '../tracking/go-queue.ts';
 import { servedBy } from '../proving/org.ts';
@@ -39,4 +40,15 @@ export async function hostBehind(ctx: AppContext, key: HostKey, why: string): Pr
   ctx.log.warn('sprout.host.behind', { userId: key.userId, machine: key.machine, why });
   const waiting = await ctx.db.query<{ id: string }>('select c.id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.org_id = $1 and c.user_id = $2 and c.host = $3 and h.away', [key.orgId, key.userId, key.machine]);
   for (const { id } of waiting) await append(ctx.db, id, [{ kind: 'host', machine: key.machine, waits: true, why }]);
+}
+
+/** The machine's line carried something the hub kept: it is here, and each conversation that said it waits on the machine says it no longer does. */
+export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
+  if (key.userId === undefined) await ctx.db.query('insert into sprout_shared_hosts (org_id, seen_at) values ($1, now()) on conflict (org_id) do update set seen_at = now()', [key.orgId]);
+  else await ctx.db.query('update sprout_hosts set seen_at = now() where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine]);
+  const back = await ctx.db.query<{ id: string }>(
+    `update sprout_hosted h set away = false from sprout_conversations c where c.id = h.conversation_id and ${whose(key, 1, 'c')} and h.away returning c.id`,
+    whoseArgs(key),
+  );
+  for (const b of back) await append(ctx.db, b.id, [{ kind: 'host', machine: key.machine, waits: false }]);
 }
