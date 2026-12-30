@@ -382,7 +382,7 @@ function checkKind(def: KindDef): void {
   for (const m of def.moves) {
     if (m.people && m.agents) throw badRequest(`the move from ${m.from} to ${m.to} is for people only and for agents only; name who: [people], who: [agents], or both for either`);
     for (const w of m.who ?? []) {
-      if (!BUILT_IN_ROLES.includes(w) && !(w in def.roles)) throw badRequest(`the move from ${m.from} to ${m.to} names role ${w}, which kind ${def.name} does not declare; declare it under kind.roles, or use author, holder, or asker`);
+      if (!BUILT_IN_ROLES.includes(w) && !(w in def.roles)) throw badRequest(`the move from ${m.from} to ${m.to} names role ${w}, which kind ${def.name} does not declare; declare it under kind.roles, or use ${BUILT_IN_ROLES.join(', ')}`);
     }
     for (const n of (m.needs ?? []).flatMap((x) => x.split('|'))) {
       if (n.startsWith('label:') && !labels.has(n.slice(6))) throw badRequest(`the move from ${m.from} to ${m.to} needs label ${n.slice(6)}, which kind ${def.name} does not have`);

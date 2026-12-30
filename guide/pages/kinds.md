@@ -37,7 +37,7 @@ Start with few stages. Add one only when work really waits there for something.
    ![The stages of a kind, open for editing](pictures/kinds-edit.webp)
 
 2. For each stage, set its name, its class, and what it means.
-3. Under **Moves**, set which stage can follow which, and who may make that move.
+3. Under **Moves**, set which stage can follow which, and who may make that move: any editor (**author**), the space's leads (**lead**), the item's **owner**, or a team.
 4. Save. Vantage first shows which items the change touches.
 
 The class tells Vantage how to count a stage: **To do**, **In progress**, **Done**, or put away. Lists and dates use it, so it matters more than the name.

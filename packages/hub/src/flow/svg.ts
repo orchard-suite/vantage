@@ -73,7 +73,7 @@ export function chipsFor(state: LifecycleState, into: readonly LifecycleMove[], 
       continue;
     }
     for (const w of m.who ?? ['author']) {
-      const text = w === 'proof' ? 'its commits land' : w === 'author' ? `${m.label ?? 'a move'} by a writer` : `${m.label ?? 'a move'} by ${w}`;
+      const text = w === 'proof' ? 'its commits land' : w === 'author' ? `${m.label ?? 'a move'} by a writer` : `${m.label ?? 'a move'} by ${w === 'lead' ? 'a lead of the space' : w === 'rule' ? 'a rule alone' : w}`;
       if (!out.some((c) => c.text === text)) out.push({ kind: w === 'proof' ? 'proof' : 'person', text });
     }
   }
