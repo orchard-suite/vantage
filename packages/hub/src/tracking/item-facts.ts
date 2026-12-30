@@ -28,7 +28,7 @@ import { horizonFrom, horizonRule } from './horizon.ts';
 
 export const FACTS_MODEL = 'item-facts';
 /** The shape the rows are kept in; a change works every row out again. */
-const FACTS_VERSION = 6;
+const FACTS_VERSION = 7;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */

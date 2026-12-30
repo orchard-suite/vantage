@@ -98,7 +98,8 @@ import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
 import { runSheet } from './item-run.ts';
-import { levelOf, shownStates, spaceSteps } from '../tracking/steps.ts';
+import { askedOutside } from '../tracking/align-read.ts';
+import { levelOf, shownStates } from '../tracking/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { insightView } from './insight-view.ts';
@@ -295,9 +296,11 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const ends = working.runs.rounds.flatMap((r) => (r.end ? [r.end] : []));
     const keys = await linksFor(ctx, p, [...keysOf(body, alignment?.brief ?? '', alignment?.line?.ref ?? '', ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.text ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []), ...(card.proposal?.evidence ?? [])), ...(card.proposal ? keysOf(card.proposal.reason ?? '', ...card.proposal.cards.flatMap((x) => [x.lead ?? '', x.rest ?? ''])) : [])]);
     const def = f.kind.definition;
-    const shown = new Set(shownStates(def, levelOf('check', def.steps, spaceSteps(ws?.settings))).map((x) => x.id));
+    const shown = new Set(shownStates(def, levelOf('check', def.steps, f.caller.steps)).map((x) => x.id));
     const up = card.related.chain[card.related.chain.length - 1];
     const parent = up && parentId ? await parentTurn(ctx, p, parentId) : undefined;
+    // Only an item in its kind's inbox can be a request that waits on an answer, so no other page pays for the read.
+    const incoming = isInbox(def, f.item.state) && (await readinessOf(ctx.dbRead, f.item.id)) === 'incoming';
     const page: ItemPageModel = {
       card,
       parent,
@@ -313,8 +316,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       moves,
       // A state the space's check hides (In review at proof, VAN-3154) is left off the path, unless the item stands in it.
       lifecycle: { states: def.states.filter((s) => shown.has(s.id) || s.id === f.item.state).map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.rest || s.aside ? { side: true as const } : {}), ...(isInbox(def, s.id) ? { inbox: true as const } : {}) })), at: f.item.state },
-      // Only an item in its kind's inbox can be one, so no other page pays for the read.
-      incoming: (isInbox(def, f.item.state) && (await readinessOf(ctx.dbRead, f.item.id)) === 'incoming') || undefined,
+      incoming: incoming || undefined,
+      weighs: (incoming && (await askedOutside(ctx.dbRead, f.item.id))) || undefined,
       mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       timeline: tl.entries,
       older: tl.older,

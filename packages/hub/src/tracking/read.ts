@@ -15,6 +15,8 @@ import { maybe, type Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, moveText, openMoves } from './gate.ts';
+import { laneName } from './lanes.ts';
+import { resumeOf } from './resume.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
@@ -81,6 +83,8 @@ export interface Card {
   readonly trackerWords?: true;
   /** For a request: how its asker stands in its space now, a member, a filer, or neither (VAN-2027). */
   readonly askerStands?: AskerStanding;
+  /** The lane of its space's askers a request is in, worked out now, and the one work took from the request it came from (VAN-3155). */
+  readonly lane?: string;
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
   readonly askedBy?: readonly string[];
   /** Where it sits in the product: the features and the domain its labels name, by name where the catalog answers (VAN-3211). */
@@ -205,20 +209,13 @@ export function proofText(p: Proof, release: ReturnType<typeof releaseUnder> = n
 /** An attested day in the words every surface uses for it (VAN-3038). */
 export const attestedText = (day: string): string => `done on ${day}, attested`;
 
-/** Who an item is held for after a run ended unfinished, while the hold lasts. */
-async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { agent: string; until: string } } | Record<string, never>> {
-  const r = item.resume;
-  if (!r || Date.parse(r.until) <= Date.now() || item.claim) return {};
-  return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
-}
-
 /** One item's card; `parts` caps the parts it lists, a page by default. */
 export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, askerStands, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, askerStands, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
     people(ctx, item.watchers),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -236,6 +233,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     isWork(def) ? askedFor(ctx, p, item) : [],
     sitedOf(ctx, p, item.labels),
     isRequest(def) && item.askerId ? askerStanding(ctx.db, item.workspaceId, item.askerId) : undefined,
+    isRequest(def) || item.links.some((l) => l.rel === 'came-from') ? laneName(ctx.db, item.id) : undefined,
     parentId ? linkText(ctx, 'part-of', parentId) : null,
     isWorked(def) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
     item.class === 'done' ? releaseField(ctx.db, item.id, isRequest(def)) : {},
@@ -270,6 +268,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     asker,
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
     ...(askerStands ? { askerStands } : {}),
+    ...(lane ? { lane } : {}),
     owner,
     scope,
     ...(delegated ? { delegated } : {}),

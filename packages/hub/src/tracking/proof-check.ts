@@ -16,7 +16,8 @@ import { allMet, criteriaOf } from './criteria.ts';
 import type { KindDef } from './kinds.ts';
 import { hasDeliveryPath } from './delivery.ts';
 import type { ItemState } from './state.ts';
-import { levelOf, stepsIn } from './steps.ts';
+import { levelOf } from './steps.ts';
+import { stepsOf } from './lanes.ts';
 import type { CommitProof, ReleaseProof, VerifiedProof } from './commit-target.ts';
 
 /** The proof the check reads: the item's commits, and what carried them. */
@@ -51,7 +52,7 @@ export async function notGreen(db: Db, orgId: string, p: CheckProof): Promise<Co
 export async function proofPass(db: Db, orgId: string, def: KindDef, s: ItemState, p: CheckProof): Promise<KindDef['moves'][number] | undefined> {
   const move = checkMoveFrom(def, s.state);
   if (!move) return undefined;
-  if (levelOf('check', def.steps, (await stepsIn(db, [s.workspaceId])).get(s.workspaceId)) !== 'proof') return undefined;
+  if (levelOf('check', def.steps, await stepsOf(db, s)) !== 'proof') return undefined;
   const body = s.bodyId ? ((await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
   const lines = criteriaOf(body, s.ticks);
   // With no Done when there is nothing to check on a kind with no delivery path: the word of whoever moved it to the check stands, graded attested. One made or brought in there waits, and on a delivery path the plan needed a Done when, so one with none waits too.
