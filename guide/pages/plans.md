@@ -108,7 +108,7 @@ The line beside the word says it in short: what is left now, what was there at t
 | Chart | How to read it |
 |---|---|
 | **Work left each day** | The solid line is the work that is left. The dashed line is an even pace, flat on days off. Solid above dashed means you are behind |
-| **Shipped by each sprint** | One bar for each sprint before this one, up to six. This is your **velocity**: how much you usually finish |
+| **Shipped by each sprint** | One bar for each finished sprint, up to the last six. This is your **velocity**: how much you usually finish |
 
 The solid line goes up when somebody adds work. It goes down when work ships, is dropped, or is taken out.
 

@@ -5470,8 +5470,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waiting on an answer, waiting on other work). A sprint, running or
   finished, draws its burndown and its velocity
   (`tracking/plan-burndown.ts`), read from the same events and kept
-  nowhere: the work left at the end of each day, and what each of up to
-  six finished sprints before it in the list shipped, in measured hours
+  nowhere: the work left at the end of each day, and what each of
+  the last finished sprints in its list shipped, six at most, in measured hours
   when every item has a size and in items when one has none. A reader's
   charts count only the work they may see. Neither feeds the forecast. A plan that closed
   without running promised nothing: its review says it never ran and

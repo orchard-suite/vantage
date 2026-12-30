@@ -5483,7 +5483,7 @@ the item that replaced it.
   Proposed, then Accepted, its last. Read many in one call, and copy each
   line whole into a list of what your work touched.
   A sprint's `SW-40#burndown` is its work left each day and what the
-  sprints before it shipped (guide#plans).
+  last finished sprints shipped (guide#plans).
   A parent's `SW-12#frontier` is where its shaping stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
   on (an unknown, most often), split three ways. An epic still being
@@ -9799,8 +9799,8 @@ is the backlog.
 - A sprint that runs, or ran, draws two charts on its page, read from the
   items' events alone (VAN-3044): its burndown, the work left at the end
   of each day beside an even pace that rests on days off, and its
-  velocity, what each of up to six finished sprints before it in the same
-  list shipped. They count agent time when every item in them has a size,
+  velocity, what each of the last finished sprints in the same list
+  shipped, six at most, itself among them once it ends. They count agent time when every item in them has a size,
   and items when one has none; the text says which. `SW-40#burndown` is
   the same as text: read it before you say how a sprint goes. Neither is
   a forecast: an item's likely day comes from measured flow, and a
