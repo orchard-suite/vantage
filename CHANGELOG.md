@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.78.1](https://github.com/orchard-suite/vantage/compare/v11.78.0...v11.78.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep the chief's cost on one line ([576ad14](https://github.com/orchard-suite/vantage/commit/576ad14365a829d150680567b144a7488b815752))
+
 ## [11.78.0](https://github.com/orchard-suite/vantage/compare/v11.77.0...v11.78.0) (2026-12-30)
 
 ### Features
