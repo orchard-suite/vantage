@@ -1,7 +1,8 @@
 /**
  * The Inbox (VAN-5017, VAN-5024, VAN-5044): only what asks the reader for
  * something, grouped by lane, beside the open row's card; items that ask
- * one question are one row and one card. Upkeep is a tab of batches, each
+ * one question are one row and one card, and so are requests that share
+ * one need. Upkeep is a tab of batches, each
  * cleared by one act; Updates holds what the hub told the reader and what
  * their agents and jobs did; Snoozed what comes back later. An admin reads
  * in one line that something waits on an admin, and the Admin tab holds it.
@@ -15,7 +16,7 @@
  */
 import { AskChief } from '../frame/ask-chief.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, use, useEffect, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import { lineId, linesOf, type Line } from '../../../hub/src/desk/stack.ts';
@@ -28,6 +29,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useGone } from '../lib/gone.ts';
 import { navigate } from '../lib/router.ts';
+import { SeenContext } from '../lib/seen.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
@@ -325,12 +327,14 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   const here: Here = { tab: m.tab, lane: m.lane, view: m.view !== kept ? m.view : undefined };
   const rowHere: Here = m.view === 'list' ? { ...here, view: 'focus' } : here;
 
+  const seen = use(SeenContext);
   const move = useCardMove();
   const pass = useCardPass();
   // With no card on the stage and rows left, a row's card is opening: the one the address names, else the first.
   const cards = m.tab === 'needs' || m.tab === 'upkeep' || m.open !== undefined;
   const coming = over && cards ? (rowLines.find((l) => lineId(l) === m.open) ?? rowLines[0]) : undefined;
-  const opening = useCardAhead(coming, (id) => hrefOf(here, id))?.stage;
+  const ahead = useCardAhead(coming, (id) => hrefOf(here, id));
+  const opening = ahead?.stage;
   const stage = stageOf(m, coming, opening, gone.ids.size > 0);
   const own = new Set(!stage || 'empty' in stage ? (m.open ? [m.open] : []) : 'stack' in stage ? stage.stack.items.map((x) => x.row) : [stage.stage.row.id]);
   // The line after the open card, whose card is read while the reader reads this one.
@@ -360,7 +364,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (what: Said): void => {
     setSaid(what);
-    for (const id of own) gone.hide(id);
+    for (const id of own) if (!what.kept?.includes(id)) gone.hide(id);
     const to = next && lineId(next);
     pass(hrefOf(here, to), to);
     // The act changed the queue, so the page is read again, once it stands at the address it moved to.
@@ -396,7 +400,12 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
               }}
             >
               {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
-              {coming && !stage ? <ComingCard line={coming} {...placeOf(list, coming)} /> : <DeskStage at={stage ?? m.stage} unread={m.elsewhere} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />}
+              {coming && !stage ? <ComingCard line={coming} {...placeOf(list, coming)} /> : (
+                // A card read ahead says where it was read; one that came with the page says the page's.
+                <SeenContext value={coming ? ahead?.seen : seen}>
+                  <DeskStage at={stage ?? m.stage} unread={m.elsewhere} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />
+                </SeenContext>
+              )}
             </div>
           )}
         </section>

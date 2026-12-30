@@ -21,6 +21,10 @@ export const DESK_CSS = `
 .sg-acts{display:contents}
 .sg-pin{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:12px;margin:0 -24px;padding:14px 24px;background:var(--raise);border-top:1px solid var(--line)}
 .sg-pin .sg-verdicts{margin-top:0}
+/* A press refused on a page that no longer updates: the refusal takes the place of the verdicts, edge to edge. */
+.stage.behind>.alert{margin:0 -24px;padding:5px 22px 5px 14px;border-width:1px 0;border-radius:0}
+.stage.behind :is(.sg-verdicts,.sg-confirm,.iq-foot){display:none}
+.stage.behind>.alert+.sg-foot{border-top:0;padding-top:0}
 .rc-fold .rc-fold-b .sg-prose{padding:0;background:none;box-shadow:none}
 .rc-fold .rc-fold-b .sg-prose a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
 .rc-fold-b{padding:0 16px 14px;font-size:var(--fs-m);line-height:1.55;color:var(--ink2)}
@@ -43,6 +47,17 @@ export const DESK_CSS = `
 .sg-2 button:hover:not(:disabled){background:var(--hover)}
 .sg-2 button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sg-2 button:disabled{color:var(--faint);cursor:default}
+/* Requests that share one need: a tick, the request, its pick, and under them the note its asker reads. */
+.sg-set>li{grid-template-columns:auto minmax(0,1fr) minmax(120px,auto)}
+.sg-set>li>svg{color:var(--ok-ink)}
+.sg-set>li[data-out] .tt{color:var(--muted)}
+.sg-set-more{grid-column:2/-1;margin:0;display:flex;flex-direction:column;gap:8px;padding-top:6px}
+.sg-set-more .sg-note textarea{min-height:44px;max-height:220px;field-sizing:content}
+.sg-set-out{display:block;color:var(--muted);font-size:var(--fs-s)}.sg-set-out .link{padding:0;border:0;background:none;font:inherit;cursor:pointer}
+.sg-set-why{color:var(--bad-ink);font-size:var(--fs-s)}
+.sg-set-work{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:center;padding:12px 14px;border-radius:var(--r-l);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.sg-set-work .sg-nl{grid-column:1}.sg-set-work .btn{grid-column:2;grid-row:1/span 2}
+.sg-set-wt{color:var(--ink);font-size:var(--fs-l);line-height:1.38;overflow-wrap:anywhere}.sg-set-wt em{margin-left:8px;color:var(--muted);font-size:var(--fs-s);font-style:normal}
 .sg-was{display:inline-flex;align-items:center;gap:6px;color:var(--ok-ink);font-size:var(--fs-m)}
 /* A finished sprint's screens, a few of them, over the acts that open or end its review (VAN-3211). */
 .sg-lead:has(+.rc-strip){margin-block:11px}
@@ -169,6 +184,7 @@ export const DESK_CSS = `
 .sg-card>header,.sg-board>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-s)}
 .sg-board>header b{color:var(--ink);font-weight:var(--w-medium)}
 .sg-t{margin:0;font-weight:var(--w-medium);line-height:1.45;overflow-wrap:anywhere}
+.sg-whose{margin:4px 0 -4px;font-size:var(--fs-s);font-weight:var(--w-medium);color:var(--muted)}
 .sg-ex{margin:0;color:var(--ink2);line-height:1.5;overflow-wrap:anywhere}
 .sg-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .sg-pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--sunken);color:var(--ink2);font-size:var(--fs-xs);font-weight:var(--w-medium)}
@@ -261,6 +277,7 @@ export const DESK_CSS = `
 .sg-verdicts,.sg-st>li{grid-template-columns:minmax(0,1fr)}
 .rc-strip{grid-template-columns:1fr 1fr}
 .sg-2{width:100%}.sg-2 button{flex:1;min-height:44px}
+.sg-set>li{grid-template-columns:auto minmax(0,1fr)}.sg-set>li>:is(select,.sg-was){grid-column:2}.sg-set>li>select{min-height:44px}
 .sg-v{min-height:52px}
 .sg-v kbd,.sg-keys,.sg-foot kbd{display:none}
 .cmp-pair{grid-template-columns:minmax(0,1fr)}

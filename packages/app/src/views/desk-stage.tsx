@@ -14,7 +14,7 @@
  * Enter opens the full page; none of them fires while the reader types.
  */
 import { AskChief } from '../frame/ask-chief.tsx';
-import { WriteError } from '../kit/controls.tsx';
+import { KeptNote, WriteError } from '../kit/controls.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { typing } from '../lib/keys.ts';
@@ -26,13 +26,18 @@ import type { Act, Ends, StageAt, StageView } from '../../../hub/src/web/desk-st
 import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
-import type { Line } from '../../../hub/src/desk/stack.ts';
+import { stackCount, type Line } from '../../../hub/src/desk/stack.ts';
+import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
+import { useDraft } from '../lib/draft.ts';
+import { useStopped } from '../lib/release.ts';
+import { isMovedOn, noteMovedOn, useSeen } from '../lib/seen.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph, WhereChip } from './desk-marks.tsx';
 import { StackCard } from './desk-stack.tsx';
+import { SetCard } from './desk-set.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
@@ -120,13 +125,19 @@ function Verdicts({ s, on, all, busy, picked, choose }: { readonly s: StageView;
 function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly snooze?: readonly string[] | undefined; readonly onDone: (said: Said) => void }) {
   const r = s.row;
   const [err, setErr] = useState<string | null>(null);
+  const seen = useSeen();
+  const { refresh } = useActs();
+  // Its press was refused because the item moved on, on a page that no longer updates: nothing here is sure to stand until it is read again.
+  const behind = useStopped() && isMovedOn(err);
   const [busy, setBusy] = useState(false);
   const all = tickable(s);
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(all));
   const keys = useRef(new Map<Act, string>());
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [vals, setVals] = useState<NeedValues>(() => suggestedValues(s.acts));
-  const [noted, setNoted] = useState(() => suggestedNote(s.acts).trim() !== '');
+  // What the reader typed is kept in this tab until it is sent.
+  const [typed, keep] = useDraft(`card:${r.key}`);
+  const [noted, setNoted] = useState(() => (typed || suggestedNote(s.acts)).trim() !== '');
   // The verdict whose form is open, a note the reader asked for, and the side-by-side of a repeat.
   const [picked, setPicked] = useState<Act | null>(null);
   const [noting, setNoting] = useState(false);
@@ -150,9 +161,10 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     setErr(null);
     // An act whose move needs values sends them and the move as one request; a refusal the card could not know shows its reason.
     const batch = (actions: readonly Record<string, unknown>[]) =>
-      send<{ readonly results: readonly { readonly status: string; readonly key?: string; readonly line: string }[] }>('POST', '/api/v1/items/batch', { actions }).then((b) => {
+      send<{ readonly results: readonly { readonly status: string; readonly key?: string; readonly line: string; readonly moved?: string }[] }>('POST', '/api/v1/items/batch', { actions }, seen).then((b) => {
         const refused = b.results.find((x) => x.status === 'refused');
-        if (refused) throw new Error(refused.line);
+        if (refused?.moved) noteMovedOn(refused.moved);
+        if (refused) throw new Error(refused.moved ?? refused.line);
         return b.results;
       });
     // Work a request becomes is filed first, and links came-from it beside the move (VAN-3155).
@@ -161,16 +173,18 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
       ? (file ? batch([file]).then((made) => made[0]?.key) : Promise.resolve(undefined)).then((made) =>
           batch([...(made ? [{ verb: 'link', key: `${key}:link:came-from`, item: made, rel: 'came-from', target: r.key }] : []), ...needsBatch(a, r.key, words, vals, key).actions]).then(() => ({})),
         )
-      : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
+      : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key, ...seen });
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
+        keep('');
         onDone(said(a.outcome ? `${a.label}: ${a.outcome.after}` : `${a.label}: done.`, a));
       })
       .catch((e: Error) => {
         keys.current.delete(a);
         setBusy(false);
         setErr(e.message);
+        if (isMovedOn(e.message)) void refresh().catch(() => undefined);
       });
   };
   // A verdict that needs words or values opens its form; one that needs nothing goes now.
@@ -185,6 +199,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   chooseRef.current = choose;
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
+      if (behind) return;
       if (e.key === 'Escape' && picked) return setPicked(null);
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
       const a = s.acts.find((x) => x.key === e.key);
@@ -204,12 +219,12 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [s, busy, on, picked, box, r.href]);
+  }, [s, busy, on, picked, box, r.href, behind]);
 
   const lead = leadOf(s);
   const showNote = Boolean(box) && (noting || Boolean(picked?.note) || noted);
   return (
-    <article className="stage" aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
+    <article className={behind ? 'stage behind' : 'stage'} aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
       <header className="sg-head">
         <span className={`sg-tag t-${look.tone}`}>
           <DeskGlyph g={look.glyph} tone={look.tone} size={13} />
@@ -259,7 +274,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           {showNote && box ? (
             <label className="sg-note">
               <span className="sg-nl">{picked?.noteAsk ? picked.noteAsk.label : picked?.needsNote ? 'Why? (needed)' : box.label}</span>
-              <textarea ref={noteRef} className="field" rows={picked?.noteAsk ? 1 : 3} maxLength={4000} placeholder={picked?.noteAsk ? picked.noteAsk.placeholder : picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} autoFocus={Boolean(picked)} />
+              <textarea ref={noteRef} className="field" rows={picked?.noteAsk ? 1 : 3} maxLength={4000} placeholder={picked?.noteAsk ? picked.noteAsk.placeholder : picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={typed || suggestedNote(s.acts)} onInput={(e) => (keep(e.currentTarget.value), setNoted(e.currentTarget.value.trim() !== ''))} autoFocus={Boolean(picked)} />
             </label>
           ) : null}
           {picked ? (
@@ -279,6 +294,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </div>
         </>
       )}
+      <KeptNote error={err} text={typed} />
       <WriteError text={err ?? null} />
       <div className="sg-foot">
         {box && !showNote ? (
@@ -330,6 +346,8 @@ export interface Said {
   /** The one item it was about; none when it answered for several. */
   readonly key?: string;
   readonly keyHref?: string;
+  /** Rows of the card the act left alone, which stay in the list. */
+  readonly kept?: readonly string[];
 }
 
 /** The line that says what the last act did, with the run or the Floor to open when one started. */
@@ -361,7 +379,10 @@ const EMPTY_ASK = 'Nothing waits on me. What should I work on next?';
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
 export function DeskStage({ at, unread, onDone, onEach, onOpen }: { readonly at: StageAt; /** Why approvals from other systems are not in the list, when they are not. */ readonly unread?: string | undefined; readonly onDone: (said: Said) => void; /** One item of a stack was answered: its row leaves, and the card stays. */ readonly onEach: (row: string) => void; /** One item of a stack opens on a card of its own. */ readonly onOpen: (row: string) => void }) {
   if ('empty' in at) return <Clear gone={at.gone === true} unread={unread} />;
-  if ('stack' in at) return <StackCard key={at.stack.id} s={at.stack} at={at.at} to={at.to} of={at.of} snooze={at.snooze} onDone={onDone} onEach={onEach} onOpen={onOpen} />;
+  if ('stack' in at) {
+    const { stack: s, ...place } = at;
+    return 'need' in s ? <SetCard key={s.id} s={s} {...place} onDone={onDone} onEach={onEach} onOpen={onOpen} /> : <StackCard key={s.id} s={s} {...place} onDone={onDone} onEach={onEach} onOpen={onOpen} />;
+  }
   return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
 }
 
@@ -374,7 +395,7 @@ export function ComingCard({ line, at, to, of }: { readonly line: Line; readonly
       <header className="sg-head">
         <span className={`sg-tag t-${look.tone}`}>
           <DeskGlyph g={look.glyph} tone={look.tone} size={13} />
-          <span>{line.stack ? `One question, ${line.stack.rows.length} items` : look.word}</span>
+          <span>{line.stack ? `${line.stack.set ? 'One need' : 'One question'}, ${stackCount(line.stack)}` : look.word}</span>
         </span>
         {line.stack || r.form === 'approval' ? null : <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />}
         <span className="sg-of">{to > at ? `${at} to ${to} of ${of}` : `${at} of ${of}`}</span>

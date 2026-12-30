@@ -11,6 +11,7 @@ import { paneAddress } from '../../../hub/src/web/admin-pane/paths.ts';
 import { hubFetch } from './door.ts';
 import { writeStarted } from './telemetry.ts';
 import { knowsPage, updated } from './release.ts';
+import { noteMovedOn, seenIn, seenOnScreen } from './seen.ts';
 
 let csrf: string | undefined;
 
@@ -44,17 +45,21 @@ export class Refused extends Error {
 
 /** What the hub says when it refuses: its `say`, its error, or a plain line. */
 function refusal(status: number, body: { error?: string; details?: { say?: string } & Record<string, unknown> }): Refused {
-  return new Refused(status, body.details?.say ?? body.error ?? 'That did not work.', body.details);
+  const said = new Refused(status, body.details?.say ?? body.error ?? 'That did not work.', body.details);
+  if (body.details?.['moved'] === true) noteMovedOn(said.message);
+  return said;
 }
 
 /**
  * The headers every write carries: the session's CSRF token, and an
  * Idempotency-Key, which the hub asks of an item's writes so one sent twice
  * lands once. Each write gets a key of its own; a control that may send the
- * same write again passes the key it holds in `extra`.
+ * same write again passes the key it holds in `extra`. Each also says where
+ * in the feed its page was read (seen.ts): the oldest on screen, or the
+ * control's own in `extra`.
  */
 function writeHeaders(base: Readonly<Record<string, string>>, extra: Readonly<Record<string, string>> = {}): Record<string, string> {
-  const headers: Record<string, string> = { 'idempotency-key': crypto.randomUUID(), ...base, ...extra };
+  const headers: Record<string, string> = { 'idempotency-key': crypto.randomUUID(), ...seenOnScreen(), ...base, ...extra };
   if (csrf) headers['x-csrf-token'] = csrf;
   return headers;
 }
@@ -92,8 +97,8 @@ export function sendForm<T>(url: string, form: FormData, extra: Readonly<Record<
 }
 
 /** Reads JSON from the hub; a refusal throws. */
-export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const r = await hubFetch(url, { headers: { accept: 'application/json' }, ...(signal ? { signal } : {}) });
+export async function get<T>(url: string, signal?: AbortSignal, extra: Readonly<Record<string, string>> = {}): Promise<T> {
+  const r = await hubFetch(url, { headers: { accept: 'application/json', ...extra }, ...(signal ? { signal } : {}) });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
   if (!r.ok) throw refusal(r.status, j);
   return j;
@@ -124,7 +129,8 @@ export async function getText(url: string, signal?: AbortSignal): Promise<string
  * the app cannot draw, or a page another release of the hub answered in a shape this app's code does not know.
  */
 export type Fetched =
-  | { readonly kind: 'page'; readonly href: string; readonly model: PageModel }
+  /** `seen` is where in the feed the page was read, and `card` where the Inbox's open card was, when it was read apart. */
+  | { readonly kind: 'page'; readonly href: string; readonly model: PageModel; readonly seen?: number; readonly card?: number }
   | { readonly kind: 'error'; readonly href: string; readonly status: number; readonly message?: string }
   | { readonly kind: 'elsewhere'; readonly href: string }
   | { readonly kind: 'release'; readonly href: string };
@@ -136,7 +142,8 @@ export async function fetchPage(href: string, signal?: AbortSignal): Promise<Fet
   const settled = at.origin === location.origin ? `${at.pathname}${at.search}` : at.href;
   if (r.ok && r.headers.get(PAGE_HEADER) === '1') {
     const model = (await r.json()) as PageModel;
-    return knowsPage(r.headers.get(RELEASE_HEADER), model) ? { kind: 'page', href: settled, model } : { kind: 'release', href: settled };
+    const seen = seenIn(r.headers);
+    return knowsPage(r.headers.get(RELEASE_HEADER), model) ? { kind: 'page', href: settled, model, ...(seen !== undefined ? { seen } : {}) } : { kind: 'release', href: settled };
   }
   if (r.ok || at.origin !== location.origin) return { kind: 'elsewhere', href: settled };
   const body = (await r.json().catch(() => ({}))) as { error?: string; details?: { exists?: boolean } };

@@ -1609,7 +1609,13 @@ export interface IndexTarget {
   proposed for a move's needs, each with one line of why, the item it may
   repeat, and what it could not tell; it changes nothing and stands until
   the item moves), the card fills its inputs with them and says who
-  proposed them, so one press sends them (VANR-391). A row lands in
+  proposed them, so one press sends them (VANR-391). Suggestions on
+  requests that share one need may name one set (VAN-3155): the need and
+  the one piece of work they become. The Inbox folds a set of two or more
+  into one card, with each request and its pick; the owner may change a
+  pick or take a request out, and one press files or links the work once
+  and sends each pick through the gate as its own move. A refused pick
+  stays on the card with why, and the rest go (VANW-1280). A row lands in
   Approve only when its move is an approval the reader may make.
   Triage is an agent's job, installed per space (VAN-3134). A kind that
   marks its triage moves `job: triage`, as the request does, shows them
@@ -4429,8 +4435,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
-  OR, and parentheses over the fields the mapping maps, a filter over other
-  projects keeping this project's part); a
+  OR, and parentheses over the fields the mapping maps, a filter over several
+  projects showing the items of each one a mirror here holds, and what it leaves
+  out said on the board itself); a
   board of only one person's items that folds like another brings nothing. Each
   of the project's versions is a milestone in the mirror's space (VAN-3175 point
   1), with its name, dates, description, and archived state, shipped only when
@@ -4446,6 +4453,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   here, and a dashboard whose owner is gone, are named in what did not come
   across; a dashboard a person keeps private cannot be read, and the report
   says so.
+  About once a day a run reads what the team uses in the tracker, and the hub
+  keeps a move report of it (VAN-3175 points 6 to 8): each workflow, field,
+  board, version, filter, sprint, dashboard, automation, add-on, request type,
+  queue, target, and approval with one answer and what Vantage does in its
+  place, the people the hub cannot name with the open items they hold, and what
+  the sign-in could not read with the reach that opens it. One number, the things
+  that come across whole of the things in use, heads the mirror's space and the
+  space it sits under.
   What does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
@@ -5018,6 +5033,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
+- **Who asked.** An item someone other than the reader filed names its
+  asker in its header, before the owner (VAN-5039 point 2): name and
+  face, standing in the space, when they filed it, and how it came in.
+  The `created` event keeps the way in as `came` (the app, an agent and
+  its tool, mail, a module app, a script, an import, or another hub); an
+  item filed before that reads it from the event's actor. The body is
+  headed as the asker's words, and says so when someone else changed it.
+  The owner of a request or of an item in the inbox state reads as routed
+  to them to decide, then as routed to them; work the team filed keeps
+  its owner (VAN-3214), and a tracker's kinds their Assignee and Reporter
+  (VAN-3154). Inbox rows and board cards say who an item is from, and
+  name the hub only for what the hub filed.
 - **Lanes.** A space's owner or an org admin names its groups of askers
   in `settings.lanes`, highest first (VAN-3155 points 1 to 3): each a
   name, its holders (people, teams, the space's writers, its owner's
@@ -6481,7 +6508,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nothing, so it waits to be started. Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
-  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). A scope states its committed `hours` a week at `steering`, and a roadmap says what each such owner holds in now against them, from the measured time of its items' sizes, with unsized and unmeasured items counted apart (VAN-3050, `steering/capacity.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
   an item with open parts never next, and an item held, blocked, or
   asked skipped with why; for a program, the next
@@ -6872,7 +6899,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   agent alone, and the agent sets its type, priority, scope, owner, and size, finds
   duplicates, asks the asker, fits it to the roadmap, or hands it back
   with what it needs. A person sees only the decision, as one card with
-  the agent's pick and analysis (VANR-391). Turning the install off or
+  the agent's pick and analysis (VANR-391). It reads every request that
+  waits on it, and the same askers' other open ones, before it works
+  one. Requests that share a need become one set on one card (VAN-3155),
+  and asks for what the hub already does another way raise one insight on
+  the space, naming the help page to write. Turning the install off or
   removing it brings its requests back to new. Turning it on, or setting
   it to triage by itself, sends it the requests already in new by the
   same rule, except one it handed back itself.
@@ -7188,7 +7219,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it files into, or nothing is filed (Orchard decision 1008, point 4).
   `vantage.request.filed` files a request for the asker it names, a
   person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
-  (VAN-3029). `vantage.tracker.changed` has each live mirror of the
+  (VAN-3029). Its data says `by: mail` for one that came as mail. `vantage.tracker.changed` has each live mirror of the
   tickets it names read them again from the tracker (VAN-3076).
 - **A person's own work** (`@me`), drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it supersedes; a review, a question for the
@@ -7922,6 +7953,20 @@ same anchors the page draws).
   the app draws a newer release's answer when that shape is the one it was
   built for. Where a release changed the shape, the page keeps what it
   shows, says it stopped updating, and shuts an answer already sent.
+- A press on a page that is behind never acts on something its reader did
+  not see. Each page the app reads says where in the item feed it was read
+  (`x-vantage-seen`), a page that stopped updating keeps the place it was
+  read at, and every write the app sends says that place back. The hub
+  checks it in the write's own transaction against what others did to the
+  thing since. A move, an approval, or a start is refused when the item
+  took another step or its text was rewritten; an edit is refused when
+  someone else wrote the same field; a ruling is refused when its record
+  changed. A note, a claim, or a person's own change stops nothing. The
+  refusal is a 409 whose details hold the words to show and `moved: true`.
+  No button is shut for being on an old page: the refusal is one line at
+  the card's foot, with a Reload where the page stopped updating, and a
+  note being typed is kept in the browser across that reload. A call that
+  names no place, such as an agent's or a script's, is taken as before.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 

@@ -6,6 +6,7 @@ import { findItem } from './access.ts';
 import { kindNamed } from './kinds.ts';
 import { changes, find, get } from './read.ts';
 import { rebuild } from './store.ts';
+import { PAGE_HEADER, SEEN_HEADER } from '../web/app-paths.ts';
 import { hold, link, move, note, put } from './write.ts';
 
 const REQUESTS = `title: Requests
@@ -96,6 +97,45 @@ describe('tracked items', () => {
     expect(needsNote.message).toContain('needs a note');
     expect(needsNote.message).toContain('approve → approved');
     expect((await move(t.ctx, boss, 'AUTH-1', { to: 'approved' }, 'm4')).line).toBe('AUTH-1 moved asked → approved (approve)');
+  });
+
+  test('a press on a page that is behind is refused only when what it rests on changed, in the words its page shows', async () => {
+    const { t, me, ws, headers } = await seeded();
+    const send = (as: Record<string, string>, seen: number | undefined, method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...as, ...(seen === undefined ? {} : { [SEEN_HEADER]: String(seen) }) }, body: JSON.stringify(body) });
+    const page = async (key: string): Promise<number> => {
+      const r = await t.app.request(`/w/${ws.slug}/work/${key}`, { headers: { ...headers, [PAGE_HEADER]: '1' } });
+      return Number(r.headers.get(SEEN_HEADER));
+    };
+    const { headers: bossHeaders, principal: boss } = await t.bearer('boss');
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $2, 'author' from workspaces where slug = $1", [ws.slug, boss.userId]);
+    for (const [i, title] of ['More disk', 'More memory', 'More cores'].entries()) await put(t.ctx, me, { kind: 'REQ', title, body: 'Two of them.' }, `k${i}`);
+    const seen = await page('AUTH-1');
+    expect(seen).toBeGreaterThan(0);
+
+    // The plan was rewritten: the approval is not sent, by its own button or in a batch. A note stops nothing.
+    await put(t.ctx, me, { item: 'AUTH-1', body: 'Two hundred of them.' }, 'e1');
+    const say = 'The plan changed since you opened this page, so your approval was not sent.';
+    const yes = await send(bossHeaders, seen, 'POST', '/items/AUTH-1/move', { to: 'approved' });
+    expect([yes.status, yes.body['details']]).toEqual([409, { say, moved: true }]);
+    const batch = await send(bossHeaders, seen, 'POST', '/items/batch', { actions: [{ verb: 'move', item: 'AUTH-1', to: 'approved', key: 'b1' }] });
+    expect((batch.body['results'] as unknown[])[0]).toMatchObject({ status: 'refused', moved: say });
+    expect((await findItem(t.ctx, me, 'AUTH-1')).item.state).toBe('asked');
+    await note(t.ctx, me, 'AUTH-2', 'Soon, please.', 'n1');
+    expect((await send(bossHeaders, seen, 'POST', '/items/AUTH-2/move', { to: 'approved' })).status).toBe(200);
+    // Read again, or told by a caller with no page, the same press goes through.
+    expect((await send(bossHeaders, undefined, 'POST', '/items/AUTH-1/move', { to: 'approved' })).status).toBe(200);
+    const moved = await send(headers, seen, 'POST', '/items/AUTH-1/move', { to: 'declined', note: 'No.' });
+    expect((moved.body['details'] as { say: string }).say).toBe('This item moved to Approved since you opened this page, so it was not moved.');
+
+    // An edit is refused for the field someone else wrote, and saved for any other; a person's own edits stop nothing.
+    await put(t.ctx, me, { item: 'AUTH-3', title: 'Many more cores', labels: { points: 3 } }, 'e2');
+    const title = await send(bossHeaders, seen, 'PUT', '/items', { item: 'AUTH-3', title: 'Fewer cores' });
+    expect([title.status, (title.body['details'] as { say?: string } | undefined)?.say]).toEqual([409, 'The title changed since you opened this page, so yours was not saved.']);
+    const points = await send(bossHeaders, seen, 'PUT', '/items', { item: 'AUTH-3', labels: { points: 1 } });
+    expect((points.body['details'] as { say?: string } | undefined)?.say).toBe('The points changed since you opened this page, so yours was not saved.');
+    expect((await send(bossHeaders, seen, 'PUT', '/items', { item: 'AUTH-3', labels: { area: 'api' } })).status).toBe(201);
+    expect((await send(headers, seen, 'PUT', '/items', { item: 'AUTH-3', title: 'A few more cores' })).status).toBe(201);
+    expect((await findItem(t.ctx, me, 'AUTH-3')).item).toMatchObject({ title: 'A few more cores', labels: { points: 3, area: 'api' } });
   });
 
   test('the person who asked approves their own request when a role names them, unless the space turns self approval off (VAN-2031)', async () => {

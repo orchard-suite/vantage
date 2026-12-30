@@ -87,6 +87,8 @@ export function filterRead(f: SetupFilter, at: TilePlace): FilterRead {
   if (!at.assignee && /\bassignee\b/i.test(f.jql)) return { problem: 'its filter names the assignee, whom the mapping does not make the owner' };
   const q = jqlQuery(f.jql, at.jql);
   if ('problem' in q) return { problem: `its filter does not come across, as ${q.problem}` };
+  // A count that leaves some of its people out is a wrong number, so the tile is named, never drawn.
+  if (q.partly?.length) return { problem: `its filter comes across only in part: it also shows ${q.partly.join('; ')}` };
   // A filter that names no project shows every project the reader opens.
   return { query: q.query, ...sortOf(f.jql), partial: q.others.length > 0 || !/\bproject\b/i.test(f.jql) };
 }

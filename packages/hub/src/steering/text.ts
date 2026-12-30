@@ -1,6 +1,6 @@
 /**
  * Steering as text at `steering` (VAN-3086): each scope that steers, by
- * id, with its caps, floors, shares, quiet days, and lineup. Read and
+ * id, with its caps, floors, shares, quiet days, hours, and lineup. Read and
  * changed with the five verbs like every other thing (VAN-5002); the REST
  * route and a drag on a lineup roadmap call the same `changeSteering`.
  *
@@ -22,7 +22,7 @@ import { lineage } from '../scopes/repo.ts';
 import { delegated } from '../decisions/policy-text.ts';
 import { whoOf } from '../decisions/write.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
-import { LINEUP_MAX, limitsOf, programsOf, RulesSchema, steeringOf, treeOf, type Rules, type Steering } from './rules.ts';
+import { entriesOf, LINEUP_MAX, limitsOf, programsOf, RulesSchema, treeOf, type Rules, type Steering } from './rules.ts';
 import { overrides } from '../roles.ts';
 import { checkUntils } from './lift.ts';
 import { queueGoPass } from '../tracking/go-queue.ts';
@@ -65,7 +65,7 @@ async function seen(ctx: AppContext, p: Principal, ids: readonly string[]): Prom
 
 /** Every scope's steering, its lineup as the caller may see it. */
 export async function steeringDoc(ctx: AppContext, p: Principal, stored?: ReadonlyMap<string, Steering>): Promise<SteeringDoc> {
-  const all = stored ?? (await steeringOf(ctx.db, p.orgId));
+  const all = stored ?? (await entriesOf(ctx.db, p.orgId));
   const keys = await seen(ctx, p, [...all.values()].flatMap((s) => s.lineup));
   const scopes: Record<string, ScopeDoc> = {};
   for (const s of all.values()) {
@@ -151,7 +151,7 @@ export interface SteeringChange {
 
 /** Saves what a document states for each scope whose steering it changes. */
 export async function changeSteering(ctx: AppContext, p: Principal, given: SteeringDoc, surface: Surface): Promise<SteeringChange> {
-  const stored = await steeringOf(ctx.db, p.orgId);
+  const stored = await entriesOf(ctx.db, p.orgId);
   const now = await steeringDoc(ctx, p, stored);
   const next: Record<string, ScopeDoc> = Object.fromEntries(Object.entries(given.scopes ?? {}).flatMap(([id, x]) => (tidy(x) ? [[id, tidy(x)!] as const] : [])));
   const same = (a: ScopeDoc | undefined, b: ScopeDoc | undefined): boolean => JSON.stringify(sorted(a ?? null)) === JSON.stringify(sorted(b ?? null));
@@ -195,7 +195,7 @@ export async function changeSteering(ctx: AppContext, p: Principal, given: Steer
 /** The outline of `steering`: one line per scope that steers. */
 export function steeringOutline(doc: SteeringDoc): string[] {
   const out = Object.entries(doc.scopes ?? {}).map(([id, x]) => {
-    const said = [x.builders !== undefined ? `${x.builders} builder${x.builders === 1 ? '' : 's'} at once` : '', x.cap !== undefined ? `cap ${x.cap}` : '', x.floor !== undefined ? `floor ${x.floor}` : '', x.quiet_days !== undefined ? `quiet after ${x.quiet_days} days` : '', x.programs ? `${Object.keys(x.programs).length} program${Object.keys(x.programs).length === 1 ? '' : 's'} with their own limits` : '', `lineup ${x.lineup?.length ?? 0} item${x.lineup?.length === 1 ? '' : 's'}`].filter(Boolean);
+    const said = [x.hours !== undefined ? `${x.hours} hours a week` : '', x.builders !== undefined ? `${x.builders} builder${x.builders === 1 ? '' : 's'} at once` : '', x.cap !== undefined ? `cap ${x.cap}` : '', x.floor !== undefined ? `floor ${x.floor}` : '', x.quiet_days !== undefined ? `quiet after ${x.quiet_days} days` : '', x.programs ? `${Object.keys(x.programs).length} program${Object.keys(x.programs).length === 1 ? '' : 's'} with their own limits` : '', `lineup ${x.lineup?.length ?? 0} item${x.lineup?.length === 1 ? '' : 's'}`].filter(Boolean);
     return `scopes.${id}  ${said.join('; ')}`;
   });
   return out.length ? out : ['no scope steers: the queue offers delegated work in its owners\' order: a running plan\'s first, then a draft plan\'s, then priority, then place (guide#agents-on-items)'];

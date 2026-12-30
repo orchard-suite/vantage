@@ -56,6 +56,7 @@ import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { startOf } from './start-asks.ts';
 import { headOf } from './question-shape.ts';
+import { refuseStart } from './seen.ts';
 import { startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -338,6 +339,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
     return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: ${said.join('; ')}`, key: f.item.key };
   }
   const s = f.item;
+  await refuseStart(ctx.db, p, actorOf(p), s);
   if (!(await startReach(ctx.db, p.userId, [s.id])).size) throw forbidden(noStart(s.key, (await whoStarts(ctx.db, [s.workspaceId])).get(s.workspaceId)));
   await requireFree(ctx.db, p, s);
   const a = await startAnswer(ctx, p, f);
@@ -403,6 +405,8 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
     return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${mine.length} open ${mine.length === 1 ? 'part' : 'parts'} ${now}${held}${stuck}${others}`, key: s.key };
   }
   const go = await itemTransaction(ctx.db, async (tx) => {
+    // Read again with the item held, so nothing lands between the check and the start.
+    if (p.seen !== undefined) await refuseStart(tx, p, actor, (await stateById(tx, s.id, true)) ?? s);
     await answerRetry(tx, p.orgId, s.id, actor);
     return (await giveGo(tx, p.orgId, s.id, given(plan?.id, past), actor))?.go;
   });

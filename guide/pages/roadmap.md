@@ -148,6 +148,20 @@ Scroll the timeline to the left. Finished work is behind the line for today, in 
 
 On a page that shows **Epics**, press an epic to open its lists. **Shipped** starts with the newest ten. Press **Show** at its foot to bring in the earlier ones.
 
+## See if an owner has too much work {#hours}
+
+A team or a program can say how many hours of work it can do in a week. The roadmap then adds up the work that owner has in **Now** and shows both numbers under the group.
+
+![The Now group, with the owner's hours under it](pictures/road-hours.webp)
+
+If the line is red, the owner has more work than hours. Move some work to a later plan, or give it to someone else.
+
+- The hours come from the size of each item, and how long work of that size took before.
+- An item with no size is counted apart, as **not sized**. Give it a size so that it counts.
+- The total includes the owner's work in other spaces that you can open.
+
+To set the hours, ask Sprout: "This program has 40 hours a week." Only its steward, a steward above them, or an admin can change them.
+
 ## Put a roadmap on a page
 
 You can show a roadmap to people who do not open the space every day. Ask Sprout: "Make a page with this program's roadmap." It draws the epics as bars on a calendar, with the milestones. The picture follows the work, so nobody has to redraw it.

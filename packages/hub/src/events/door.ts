@@ -60,6 +60,8 @@ const RequestData = z
     scope: z.string().min(1).max(200),
     /** The person who asks, by their email in the hub. */
     asker: z.email(),
+    /** How they asked, when it was not in the app that sends this: by mail. The item's page says it (VAN-5039). */
+    by: z.literal('mail').optional(),
     /** The request kind to file into, by prefix; needed only when the app works more than one. */
     kind: z.string().min(1).max(12).optional(),
     /** Labels the request kind declares, checked as a put checks them. */
@@ -148,7 +150,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   }
   if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, ${FORGE_EVENT}, ${THINGS_EVENT}, or ${ENTITIES_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
-  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, by, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
   const kinds = [];
   const works = await appKindIds(ctx.db, app);
@@ -163,7 +165,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   const asker = await personByAddress(ctx.db, p.orgId, d.asker);
   if (!asker) throw new HttpError(422, `no person ${d.asker} in this organization; the asker is a person of the hub`);
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
-  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
+  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker, ...(d.by === 'mail' ? { mailed: true } : {}) }, `event:${event.source}:${event.id}`.slice(0, 200));
   ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
   return { event: 'filed', answer };
 }

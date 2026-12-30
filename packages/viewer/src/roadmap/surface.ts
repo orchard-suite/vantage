@@ -34,7 +34,7 @@ import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 import { SC_CSS } from './schedule-styles.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
-import { renderFlight, renderPulse } from './flight.ts';
+import { renderCapacity, renderFlight, renderPulse } from './flight.ts';
 import { renderPath } from './path.ts';
 import { keepFocus } from './focus.ts';
 import { seg } from './seg.ts';
@@ -334,7 +334,7 @@ export class RoadmapSurface {
     // An opened place keeps its way back to every place above its initiatives.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     // What is in flight comes first, in every look (VAN-3164).
-    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
+    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.capacity ? [renderCapacity(data.capacity)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
     const now = this.placed as Placed | undefined;
     if (keep) Object.assign(this.body, { scrollLeft: first !== undefined && now ? Math.max(0, Math.round((first - now.start) * now.day)) : keep.left, scrollTop: keep.top });
     focus?.();

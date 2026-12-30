@@ -50,6 +50,9 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
 - A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
+- The top of the space says how much of what the team uses in Jira comes across, such as **27% comes across**. Click it to open the move report.
+- Each Jira board becomes a view of the space's board. Open the board and press **View** to pick it. It shows the same cards, in the same columns. If the board shows several Jira projects, you see the cards of each project that has a copy here, as long as you may open that copy.
+- A Jira board may show something Vantage does not have, such as a project with no copy here. Then the board says so in one line above its columns, and gives the reason.
 - Each Jira dashboard your team shares becomes a [dashboard](view:dashboards) of the space. A list stays a list, and a chart stays a chart. While the copy follows Jira, change the dashboard there.
 - A few Jira tiles have no match here. The space's settings name each one, and why. Nobody can read a dashboard that a person keeps private in Jira, so ask that person to share it first.
 - The space's settings list tickets that could not be placed, and why.
@@ -58,9 +61,32 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - The settings also list each Jira rule that did not come across, such as a form that opens on a move.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
 
+## See what comes across before you switch
+
+The **Move report** is in the settings of the mirrored space. Vantage reads what the team uses in Jira about once a day and writes it for you.
+
+Click a part, such as **Fields** or **Automations**, to see every thing in it. Each one has an answer:
+
+| It says | It means |
+|---|---|
+| **Comes across** | It works here already. |
+| **Comes across in part** | Some of it works here. The line under it says what is missing. |
+| **No answer yet** | Nothing here does this job yet. Plan for it before you switch. |
+| **The estate rebuilds it** | An add-on ties Jira to another system. Your own admins build that link again. |
+| **Vantage takes it on** | An add-on does a job inside Jira. Vantage does that job itself. |
+| **Dropped** or **Not used** | Nobody seems to use it, or your team left it out. It does not count. |
+
+Under a workflow, you see who makes each move here, and each Jira rule that does not come across.
+
+The report also lists people who have no account here and how much open work they hold. Ask them to sign in before you switch.
+
+**What could not be read** names what Jira would not show, and what an admin can do to open it.
+
+If the answer for an add-on is wrong, ask your agent to change it: "In the SHOP mirror, drop the Stamper add-on."
+
 ## Stop using Jira later
 
-When the team is ready, open the settings of the mirrored space and end the mirror. The space becomes an ordinary one, and you can change everything in it. This cannot be taken back, so tell the team first.
+When the team is ready, read the move report, then open the settings of the mirrored space and end the mirror. The space becomes an ordinary one, and you can change everything in it. This cannot be taken back, so tell the team first.
 
 The cards stay where your people put them, also when their code ships. To let code move them, [choose it for the kind](view:kinds).
 

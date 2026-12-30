@@ -17,6 +17,7 @@ import './app.css';
 interface Boot {
   readonly page: PageModel;
   readonly frame: FrameModel;
+  readonly seen?: number;
 }
 
 const boot = JSON.parse(document.getElementById('vt-boot')?.textContent ?? 'null') as Boot | null;
@@ -25,7 +26,7 @@ if (!boot) throw new Error('the hub sent no first page');
 const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 client.setQueryData(FRAME_KEY, adopt(boot.frame));
 const first = pageOf(here());
-client.setQueryData(pageKey(first), { kind: 'page', href: first, model: boot.page });
+client.setQueryData(pageKey(first), { kind: 'page', href: first, model: boot.page, ...(boot.seen !== undefined ? { seen: boot.seen } : {}) });
 takeLinks();
 hearMissingCode();
 

@@ -43,6 +43,7 @@ import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
+import { refuseRewritten } from './seen.ts';
 import { markClash, proposeRevision } from './revision.ts';
 import { tellSeams } from '../conflicts/seams.ts';
 import { checkReversal, refuseAmends } from './reversal.ts';
@@ -386,6 +387,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const held = ruling ? await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`) : [];
   let closed: number[] = [];
   await ctx.db.transaction(async (tx) => {
+    if (opts.ruled) await refuseRewritten(tx, p, row);
     await updateDecisionRow(tx, row.id, fields, !!v.minor);
     if (links) await setLinks(tx, p.orgId, row.id, links);
     // A promotion or a revision waits only while the record stands accepted (VAN-3073, VAN-3087).

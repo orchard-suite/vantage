@@ -7,7 +7,7 @@
  */
 import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../authz.ts';
 import { personalArea, spaceArea } from '../areas/area.ts';
-import type { MirrorView } from '../workspace-mirror.ts';
+import type { Carried, MirrorView } from '../workspace-mirror.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { levelOf, whoSees } from '../scopes/level.ts';
 import { fieldTitle } from '../scopes/profile.ts';
@@ -50,11 +50,11 @@ export interface SpaceHead {
   /** Why the space takes no change: a tracker's copy, or a read-only switch. */
   readonly lock?: { readonly kind: 'mirror'; readonly tracker: string; readonly project: string; readonly sister?: SpaceLink } | { readonly kind: 'read-only' };
   /** What it copies from a tracker. */
-  readonly mirror?: { readonly tracker: string; readonly project: string; readonly live: boolean };
+  readonly mirror?: { readonly tracker: string; readonly project: string; readonly live: boolean; readonly carried?: Carried };
   /** The native space a copy sits under. */
   readonly under?: SpaceLink;
   /** The copies that sit under it. */
-  readonly copies: readonly (SpaceLink & { readonly from?: { readonly tracker: string; readonly project: string; readonly live: boolean } })[];
+  readonly copies: readonly (SpaceLink & { readonly from?: { readonly tracker: string; readonly project: string; readonly live: boolean; readonly carried?: Carried } })[];
   readonly scopes: readonly ScopeCard[];
   /** The space its restricted area belongs to (VAN-2025): its crumbs start there. */
   readonly home?: SpaceLink;
@@ -105,9 +105,9 @@ export function spaceHead(o: { readonly ws: AccessibleWorkspace; readonly userId
     ...(where ? { where } : {}),
     pills: spacePills(ws),
     ...(lock === 'mirror' && v.mirror ? { lock: { kind: 'mirror' as const, tracker: trackerName(v.mirror.tracker), project: v.mirror.project, ...(v.sister ? { sister: v.sister } : {}) } } : lock ? { lock: { kind: 'read-only' as const } } : {}),
-    ...(v.mirror ? { mirror: { tracker: trackerName(v.mirror.tracker), project: v.mirror.project, live: v.mirror.live } } : {}),
+    ...(v.mirror ? { mirror: { tracker: trackerName(v.mirror.tracker), project: v.mirror.project, live: v.mirror.live, ...(v.mirror.carried ? { carried: v.mirror.carried } : {}) } } : {}),
     ...(v.sister ? { under: v.sister } : {}),
-    copies: v.mirrors.map((x) => ({ slug: x.slug, name: x.name, ...(x.tracker && x.project ? { from: { tracker: trackerName(x.tracker), project: x.project, live: x.live } } : {}) })),
+    copies: v.mirrors.map((x) => ({ slug: x.slug, name: x.name, ...(x.tracker && x.project ? { from: { tracker: trackerName(x.tracker), project: x.project, live: x.live, ...(x.carried ? { carried: x.carried } : {}) } } : {}) })),
     scopes: [...(o.scope ? [scopeCard(o.scope, 'owner', name)] : []), ...(o.program ? [scopeCard(o.program, 'program', name)] : [])],
     ...(home ? { home: { slug: home.slug, name: spaceName(home, o.userId) } } : {}),
   };

@@ -5,7 +5,8 @@
  * it, a filter for each lane, each row with its acts and, for a question,
  * its form opened under the row. The lead is snoozed from its first line, so
  * the menu is in reach however long its card is (VAN-3141). Every ask opens
- * in the Inbox, which holds all of them.
+ * in the Inbox, which holds all of them; requests that share one need are
+ * one ask here, opened on their one card.
  */
 import { useState } from 'react';
 import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
@@ -26,8 +27,16 @@ import { Head } from './frame.tsx';
 
 const LANES: readonly AskLane[] = ['approve', 'answer', 'decide', 'do'];
 
+/** What an ask opens, says, and counts: the row's own, or the card of the requests that share its need. */
+const faceOf = (a: TodayAsk): { readonly open: string; readonly title: string } => (a.set ? { open: deskHref('needs', a.set.id), title: a.set.need } : { open: deskHref('needs', a.row.id), title: a.row.title });
+
 /** An act Today can press in place: one that needs no words, no values, and nothing only the item's page gives. */
 const inPlace = (a: Act): boolean => !a.needsNote && !a.ticks && !a.needs?.inputs.length && !a.needs?.elsewhere.length;
+
+/** The item an ask is about, or how many requests share its need. */
+function Keys({ a }: { readonly a: TodayAsk }) {
+  return a.set ? <span>{a.set.keys.length} requests, one need</span> : <KeyChip k={a.row.key} {...(a.row.keyHref ? { href: a.row.keyHref } : {})} />;
+}
 
 /** An ask's acts that need nothing, pressed in place, and Open. */
 function Acts({ a, open, gone, quiet, answer }: { readonly a: TodayAsk; readonly open: string; readonly gone: Gone; readonly quiet?: boolean; readonly answer?: { readonly on: boolean; readonly flip: () => void } }) {
@@ -83,7 +92,7 @@ function Acts({ a, open, gone, quiet, answer }: { readonly a: TodayAsk; readonly
 function Next({ a, total, gone }: { readonly a: TodayAsk; readonly total: number; readonly gone: Gone }) {
   const { refresh, say } = useActs();
   const r = a.row;
-  const open = deskHref('needs', r.id);
+  const { open, title } = faceOf(a);
   const question = a.stage?.form === 'question' ? a.stage : undefined;
   return (
     <article className={`ak-next dl-${laneOf(a.row)}`} data-row={r.id}>
@@ -92,13 +101,13 @@ function Next({ a, total, gone }: { readonly a: TodayAsk; readonly total: number
         <b>{LANE_WORD[laneOf(a.row)]}</b>
         <span>{total > 1 ? `Next of ${total}` : 'The one ask'}</span>
         <WhyTokens w={r.weight} />
-        {a.snooze ? <SnoozeMenu items={[r.key]} choices={a.snooze} onDone={(until) => say(`${r.key}: ${snoozedUntil(until)}`)} /> : null}
+        {a.snooze ? <SnoozeMenu items={a.set?.keys ?? [r.key]} choices={a.snooze} onDone={(until) => say(`${a.set ? `${a.set.keys.length} requests` : r.key}: ${snoozedUntil(until)}`)} /> : null}
       </div>
       <h3 className="ak-t">
-        <a href={open}>{r.title}</a>
+        <a href={open}>{title}</a>
       </h3>
       <p className="ak-m">
-        <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
+        <Keys a={a} />
         <span>{detailOf(r)}</span>
         {r.started ? <span>{r.started}</span> : null}
         <span>
@@ -133,17 +142,17 @@ function Row({ a, gone }: { readonly a: TodayAsk; readonly gone: Gone }) {
   const { refresh, say } = useActs();
   const [answering, setAnswering] = useState(false);
   const r = a.row;
-  const open = deskHref('needs', r.id);
+  const { open, title } = faceOf(a);
   const question = a.stage?.form === 'question' ? a.stage : undefined;
   return (
     <li className={`ak-row dl-${laneOf(a.row)}`} data-row={r.id}>
       <i className="ak-dia" title={LANE_WORD[laneOf(a.row)]} />
       <div className="ak-rb">
         <a className="ak-rt" href={open}>
-          {r.title}
+          {title}
         </a>
         <span className="ak-rm">
-          <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
+          <Keys a={a} />
           {detailOf(r)}
           {r.started ? ` · ${r.started}` : ''}
           <span className="ak-ago">

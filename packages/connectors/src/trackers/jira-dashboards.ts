@@ -60,11 +60,14 @@ export function tileShows(config: Readonly<Record<string, unknown>>): { readonly
   return project ? { project } : {};
 }
 
-/** Whether a filter names the project, by its key, id, or name, as a value of its own. */
-export function namesProject(jql: string, project: { readonly key: string; readonly id: string; readonly name: string }): boolean {
-  if (!/\bproject\b/i.test(jql)) return false;
-  const words = [...jql.matchAll(/"([^"]*)"|'([^']*)'|([^\s(),=!"']+)/g)].map((m) => (m[1] ?? m[2] ?? m[3]!).toLowerCase());
-  return [project.key, project.id, project.name].some((n) => words.includes(n.toLowerCase()));
+/** Whether a filter names the project, by its key, its id, or its name. */
+export function namesProject(jql: string, p: { readonly key: string; readonly id: string; readonly name: string }): boolean {
+  const mine = new Set([p.id, p.key, p.name].map((x) => x.toLowerCase()));
+  for (const m of jql.matchAll(/\bproject\s*(?:=|\bin\b)\s*(\([^)]*\)|"[^"]*"|'[^']*'|[^\s()]+)/gi)) {
+    const said = m[1]!.replace(/^\(|\)$/g, '').match(/"[^"]*"|'[^']*'|[^,]+/g) ?? [];
+    if (said.some((v) => mine.has(v.trim().replace(/^["']|["']$/g, '').toLowerCase()))) return true;
+  }
+  return false;
 }
 
 async function tileOf(r: Read, dashboard: string, g: JiraGadget): Promise<SetupTile> {

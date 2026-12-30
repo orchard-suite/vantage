@@ -7,6 +7,7 @@
 import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPage, pageKey } from '../lib/api.ts';
+import { SeenContext, useShown } from '../lib/seen.ts';
 import { Icon } from '../kit/icon.tsx';
 import type { View, ViewOf } from '../../../hub/src/web/views.ts';
 
@@ -46,15 +47,19 @@ function withoutSteps(v: ViewOf<'record'>): ViewOf<'record'> {
 
 function PeekBody({ href }: { readonly href: string }) {
   const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), staleTime: 30_000, retry: false });
-  if (q.isPending) return <p className="none-here">Opening it.</p>;
   const f = q.data;
+  const seen = f?.kind === 'page' ? f.seen : undefined;
+  useShown(seen);
+  if (q.isPending) return <p className="none-here">Opening it.</p>;
   if (f?.kind !== 'page') return <p className="none-here">This did not load. Open it on its own page.</p>;
   // A page's own place in its list (J and K) belongs to its page; beside the queue, J and K move the queue.
   const v = f.model.view;
   const view: View = v.kind === 'record' ? withoutSteps(v) : v;
   return (
     <Suspense fallback={<p className="none-here">Opening it.</p>}>
-      <PageView view={view} />
+      <SeenContext value={seen}>
+        <PageView view={view} />
+      </SeenContext>
     </Suspense>
   );
 }

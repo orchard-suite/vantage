@@ -13,8 +13,8 @@ import { useActs } from './acts.tsx';
 import { get, pageKey, type Fetched } from './api.ts';
 import { here } from './router.ts';
 
-/** What starting an item now would do, and each start under way on it; nothing for work no builder takes. */
-export const readStart = async (key: string): Promise<StartAnswer | undefined> => (await get<{ start?: StartAnswer }>(`/api/v1/items/${encodeURIComponent(key)}/moves`)).start;
+/** What starting an item now would do, and each start under way on it; nothing for work no builder takes. Refused, when `seen` says where its page was read, once what the start rests on changed since. */
+export const readStart = async (key: string, seen?: Readonly<Record<string, string>>): Promise<StartAnswer | undefined> => (await get<{ start?: StartAnswer }>(`/api/v1/items/${encodeURIComponent(key)}/moves`, undefined, seen)).start;
 
 type Starts = Readonly<Record<string, Starting>>;
 

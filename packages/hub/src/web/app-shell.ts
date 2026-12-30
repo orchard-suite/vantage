@@ -65,6 +65,8 @@ export function appBuild(entryName: string = ENTRY): Built {
 /** What the shell carries for the app to draw its first page from. */
 export interface Boot {
   readonly page: unknown;
+  /** The place in the feed the page was read at, which its writes say back (SEEN_HEADER). */
+  readonly seen?: number;
   readonly frame: unknown;
 }
 

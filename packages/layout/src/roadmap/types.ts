@@ -136,6 +136,8 @@ export interface RoadmapData {
   readonly pulse?: RoadmapPulse & { readonly words: string };
   /** How far back the finished work here reaches (VAN-3051); absent when all of it is here. */
   readonly past?: RoadmapPast;
+  /** Each owner with stated hours that holds work in its now, the furthest over first (VAN-3050). */
+  readonly capacity?: readonly OwnerHours[];
 }
 
 /** Where the finished work an answer carries stops (VAN-3051): every item finished after `from` is here, and `next` reads the page before it. */
@@ -164,6 +166,23 @@ export interface RoadmapLevels {
   readonly into: readonly LevelItem[];
   /** A list was cut: there are more items than it names. */
   readonly more?: true;
+}
+
+/** An owner, a team or a program, and the hours of work it holds in now against the hours a week it stated (VAN-3050). */
+export interface OwnerHours {
+  readonly scope: string;
+  readonly name: string;
+  /** The hours a week it stated. */
+  readonly hours: number;
+  /** The hours its open now work takes, by the measured time of each item's size. */
+  readonly need: number;
+  /** How many hours past its stated ones it holds; 0 when it fits. */
+  readonly over: number;
+  /** Its now items with no size, and with a size not measured yet: they add no hours. */
+  readonly unsized: number;
+  readonly unmeasured: number;
+  /** All of it in the hub's own words. */
+  readonly words: string;
 }
 
 /** How fast a roadmap fills and empties (VAN-3186): items filed in each of the last four weeks, oldest first, and how long the items closed lately lived. */
