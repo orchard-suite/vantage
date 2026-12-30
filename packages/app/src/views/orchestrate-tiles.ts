@@ -34,8 +34,8 @@ export interface Tile {
   readonly href?: string;
   /** What waits behind it, under its small line. */
   readonly behind?: string;
-  /** Start here names it in its own place (orchestrate-start.tsx). */
-  readonly first?: boolean;
+  /** Start here names it in its own place (orchestrate-start.tsx): filled where State has no color for it, else an edge round the color it has. */
+  readonly first?: 'full' | 'edge';
 }
 export interface Box {
   readonly x: number;
@@ -57,7 +57,7 @@ export const daysSince = (day: string | undefined, today: string): number | unde
 /** How a tile stands on what the reader colors by, and the words for it: an epic's, a place's loose work, or one item's own. */
 function face(lens: Lens, sum: WorkSum, n: Names, p: OrchestratePage, today: string, of: { readonly epic?: string; readonly item?: WorkRow }): { readonly tone: Tone; readonly says: string } {
   const e = of.epic === undefined ? undefined : p.work?.epics.find((x) => x.key === of.epic);
-  if (lens === 'state') return { tone: sum.building ? 'build' : sum.rest ? 'rest' : 'none', says: sum.building && !of.item ? `${sum.building} building` : '' };
+  if (lens === 'state') return { tone: sum.building ? 'build' : sum.rest ? 'rest' : 'none', says: of.item ? '' : sum.building ? `${sum.building} building` : sum.rest ? `${sum.rest} stopped` : '' };
   if (lens === 'sitting') {
     // An epic sits since work in it last shipped; an item, since it last changed.
     const days = of.item ? daysSince(of.item.moved, today) : e?.age;
@@ -73,6 +73,43 @@ function face(lens: Lens, sum: WorkSum, n: Names, p: OrchestratePage, today: str
   const all = plans.reduce((t, k) => t + sum.plans[k]!, 0) === sum.open;
   const late = by !== undefined && by < today;
   return { tone: !plans.length ? 'none' : late ? 'bad' : all ? 'calm' : 'watch', says: !plans.length ? 'in no plan' : by ? `${all ? '' : 'some '}by ${dayText(by, today)}` : all ? 'in a plan' : 'some in a plan' };
+}
+
+/** The mark and the words of an epic Start here names: one that somebody started is picked up again. */
+const START = 'Start here';
+const AGAIN = 'Pick up again';
+const starts = (lens: Lens, tone: Tone): string => (lens === 'state' && tone === 'rest' ? AGAIN : START);
+const marked = (first: boolean, lens: Lens, tone: Tone, sub: string): Pick<Tile, 'sub' | 'first'> => (first ? { sub: `${starts(lens, tone)}: ${sub}`, first: lens === 'state' && tone === 'none' ? 'full' : 'edge' } : { sub });
+
+/** What each color says, in the order the map's key lists them: of an epic, and of one item where its words differ. */
+const SAYS: Readonly<Record<Lens, readonly (readonly [Tone, string, item?: string])[]>> = {
+  state: [['none', 'Not started'], ['build', 'Being built'], ['rest', 'Stopped']],
+  sitting: [['calm', 'Under 3 days'], ['watch', '3 to 14 days'], ['bad', 'Over 14 days'], ['none', 'None shipped yet', 'No date']],
+  blocked: [['calm', 'None waits', 'Free'], ['watch', 'Some waits'], ['bad', 'A third or more', 'Waits']],
+  friction: [['calm', '0 or 1 snag'], ['watch', '2 to 4 snags'], ['bad', '5 or more']],
+  done: [['calm', 'All in a plan', 'In a plan'], ['watch', 'Some in a plan'], ['bad', 'Late'], ['none', 'In no plan']],
+};
+
+/** One line of the map's key: a color as a tile wears it, and what it says. */
+export interface KeyLine {
+  readonly tone: Tone;
+  readonly first?: Tile['first'];
+  readonly says: string;
+}
+
+/** The key to the colors the map shows now, and no others. */
+export function keyOf(lens: Lens, tiles: readonly Tile[]): readonly KeyLine[] {
+  const plain = SAYS[lens].flatMap(([tone, epic, item]): KeyLine[] => {
+    const t = tiles.find((x) => x.tone === tone && x.first !== 'full');
+    return t ? [{ tone, says: t.item ? (item ?? epic) : epic }] : [];
+  });
+  const named = tiles.filter((t) => t.first);
+  const mark = (says: string): readonly KeyLine[] => {
+    const of = named.filter((t) => starts(lens, t.tone) === says);
+    const t = of.find((x) => x.first === 'full') ?? of[0];
+    return t ? [{ tone: lens === 'state' ? t.tone : 'calm', first: t.first, says }] : [];
+  };
+  return [...plain, ...mark(START), ...mark(AGAIN)];
 }
 
 /** The map's work by epic and place: counted from the rows, or as the page counted it where it holds only the first of them. */
@@ -113,7 +150,7 @@ export function programsOf(p: OrchestratePage, v: InView, n: Names, W: number, H
     const named = new Set(namedStarts(p, b.id).map((e) => e.epic));
     const tiles = [...b.epics].map(([k, h]): Tile => {
       const f = face(p.lens, h.sum, n, p, today, k ? { epic: k } : {});
-      return { key: k || looseId(b.id), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane: b.id, value: h.sum.open, tone: f.tone, sub: `${h.sum.open} open${f.says ? `, ${f.says}` : ''}`, ...(k ? { href: home.get(k)!.href } : {}), ...behindIt(order.get(k)), ...(named.has(k) ? { first: true } : {}) };
+      return { key: k || looseId(b.id), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane: b.id, value: h.sum.open, tone: f.tone, ...marked(named.has(k), p.lens, f.tone, `${h.sum.open} open${f.says ? `, ${f.says}` : ''}`), ...(k ? { href: home.get(k)!.href } : {}), ...behindIt(order.get(k)) };
     });
     return { id: b.id, name: n.lane.get(b.id) ?? b.id, open: b.open, box, tiles: laid(tiles, inner) };
   });
@@ -151,7 +188,7 @@ export function bandsIn(p: OrchestratePage, v: InView, n: Names, lane: string, W
     const first = named.has(k);
     const more = p.lens !== 'state' || f.says ? f.says : first || !at ? '' : at.free ? `${at.free} free now` : at.behind ? `${at.behind} behind it` : at.step === 1 && at.left ? 'none free yet' : '';
     const back = p.lens !== 'state' || f.says || first ? behindIt(at) : {};
-    return { key: k || looseId(lane), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane, value: h.sum.open, tone: f.tone, sub: [count(h.sum.open, 'part'), more].filter(Boolean).join(', '), ...(k ? { href: home.get(k)!.href } : {}), ...back, ...(first ? { first: true } : {}) };
+    return { key: k || looseId(lane), title: k ? n.epic.get(k)! : 'In no epic', ...h, lane, value: h.sum.open, tone: f.tone, ...marked(first, p.lens, f.tone, [count(h.sum.open, 'part'), more].filter(Boolean).join(', ')), ...(k ? { href: home.get(k)!.href } : {}), ...back };
   };
   const bands = bandsOf(epicsIn(p, lane).filter((e) => held.has(e.epic))).map((b) => ({
     ...b,
