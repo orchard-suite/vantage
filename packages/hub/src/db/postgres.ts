@@ -139,6 +139,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
     transaction: async (fn) => {
       // A transaction whose connection died before its commit went out was rolled back by the
       // server, so it runs again whole; one that died during its commit may have landed and does not.
+      let stale = 0;
       for (let attempt = 1; ; attempt++) {
         let committing = false;
         try {
@@ -161,6 +162,12 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
           told(state.told);
           return out as Awaited<ReturnType<typeof fn>>;
         } catch (err) {
+          // The driver has dropped the statement a release made stale, so the next run is past it, at once.
+          if (sql === root && !committing && outdated(err) && stale++ < STALE) {
+            log.info('db.stale', { transaction: true, statements: stale });
+            attempt--;
+            continue;
+          }
           if (sql !== root || committing || attempt >= RETRIES || !(neverSent(err) || dropped(err))) throw err;
           log.warn('db.retry', { attempt, transaction: true, code: (err as { code?: string }).code ?? null, error: (err as Error).message });
           await pause(attempt);
@@ -223,6 +230,8 @@ async function sendAfter(sql: Conn, notices: Notices, log: Logger): Promise<void
 }
 
 const RETRIES = 5;
+/** The most statements of one transaction that may be found stale: each is found by a run of its own. */
+const STALE = 50;
 const READ = /^\s*select\b(?![\s\S]*\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b)/i;
 
 function pause(attempt: number): Promise<void> {
@@ -234,6 +243,14 @@ export function neverSent(err: unknown): boolean {
   const { code } = err as { code?: string };
   return code === 'CONNECT_TIMEOUT' || code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === '57P03';
 }
+
+/**
+ * A release changed what a prepared statement answers, such as a column more
+ * of a `select *`, while this process ran on. Outside a transaction the
+ * driver prepares it again and sends it; inside one the server has already
+ * undone the transaction, so it is run again whole.
+ */
+const outdated = (err: unknown): boolean => (err as { routine?: string }).routine === 'RevalidateCachedQuery';
 
 function safeHost(url: string): string {
   try {
