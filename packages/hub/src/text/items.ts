@@ -13,6 +13,7 @@ import { stepsOf, stepsText } from '../forecast/steps.ts';
 import { checkedBy as stepsLine, levelOf, stepsIn } from '../tracking/steps.ts';
 import { gatesLine } from '../tracking/gates.ts';
 import { showsProof } from '../tracking/proof-shows.ts';
+import { setsWords } from '../tracking/move-form.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
 import { footingDiffs } from '../tracking/footing-diff.ts';
@@ -63,6 +64,7 @@ import { spaceTags } from '../tracking/tags.ts';
 import { inFlightLines } from '../tracking/streams.ts';
 import { nextLines, programNext } from '../tracking/next.ts';
 import { restOf } from '../tracking/worked.ts';
+import { capacityOf } from '../steering/capacity.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -261,12 +263,12 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     // A part lists its items; the kind's moves, labels, and tools are on the kind's own read.
     ...(part === undefined
       ? [
-        `moves: ${def.moves.filter((m) => !m.free).map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}${def.free ? `${def.moves.some((m) => !m.free) ? '; ' : ''}any other state to any other, by anyone who writes the space, with no note (free, VAN-3154)` : ''}`,
+        `moves: ${def.moves.filter((m) => !m.free).map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}${m.form?.length ? ` asks ${m.form.join(', ')}` : ''}${setsWords(m) ? ` (${setsWords(m)})` : ''}`).join('; ')}${def.free ? `${def.moves.some((m) => !m.free) ? '; ' : ''}any other state to any other, by anyone who writes the space, with no note (free, VAN-3154)` : ''}`,
         // Who checks is said only where a move is the check (VAN-3152); a kind with none moves by its own rules.
         ...(def.moves.some((m) => m.step === 'check') ? [stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))] : []),
         ...(gatesLine(def) ? [gatesLine(def)] : []),
         ...(showsProof(def) ? ["proof: shows; a commit, a release, or a deployment is linked and shown beside its item and moves none of them, so whoever does the work moves it (VAN-3170)"] : []),
-        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
+        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''}${l.required ? '; every new item needs it' : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
         ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request); someone who only files here sets the type and the labels it asks:', ...def.types.map(typeLine)] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
         ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
@@ -296,6 +298,8 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     const pulse = await pulseOf(ctx.dbRead, p.orgId, [kind.id]);
     if (pulse) lines.push(`filed and closed: ${pulseWords(pulse)}`);
   }
+  // What each owner holds in now against the hours it stated (VAN-3050).
+  if ((part === undefined || part === 'now') && hasHorizon(def)) lines.push(...(await capacityOf(ctx, p, { kinds: [kind.id] })).map((o) => `hours in now: ${o.name} (${o.scope}) ${o.words}`));
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
   if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);

@@ -15,6 +15,8 @@ import type { RunRecord } from '../tracking/state.ts';
 import type { Position, RulingSuggestion } from '../decisions/types.ts';
 import type { ConflictView } from '../web/conflict-page.ts';
 import { findItem, type Found } from '../tracking/access.ts';
+import { askedFor } from '../tracking/came-in.ts';
+import type { AskedFor } from '../tracking/came-words.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { plainText } from '../decisions/lead.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
@@ -113,6 +115,8 @@ export interface ItemFacts {
   readonly done: readonly Criterion[];
   /** The newest agent run that acted on it: its steps, time, and spend. */
   readonly history: RunHistory | null;
+  /** Who asked for it, when the reader did not file it (VAN-5039). */
+  readonly asked?: AskedFor;
 }
 
 export type Stage = BareStage & {
@@ -153,8 +157,9 @@ async function teamName(ctx: AppContext, p: Principal, id: string): Promise<stri
 async function factsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemFacts> {
   const s = f.item;
   const ids = [...(s.owner?.kind === 'user' ? [s.owner.id] : []), ...s.holders];
-  const named = await people(ctx, ids);
+  const [named, asked] = await Promise.all([people(ctx, ids), askedFor(ctx, f)]);
   return {
+    ...(asked ? { asked } : {}),
     key: s.key,
     title: s.title,
     state: stateOf(f.kind.definition, s.state)?.text ?? s.state,

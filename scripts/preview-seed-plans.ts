@@ -61,6 +61,8 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, one builds, one waits on an answer, one waits on work outside it, and two wait in line behind it (VAN-3211).
   const scope = (await t.ctx.db.query<{ scope: string | null }>('select scope from workspaces where slug = $1', [space]))[0]?.scope;
   if (scope) await t.ctx.db.query(`insert into steering (org_id, scope, rules, lineup) values ($1, $2, '{"builders": 4}', '{}') on conflict (org_id, scope) do update set rules = excluded.rules`, [DEFAULT_ORG, scope]);
+  // Its program stated its hours a week, and its sprint holds more.
+  await t.ctx.db.query(`insert into steering (org_id, scope, rules, lineup) select $1, program, '{"hours": 8}', '{}' from workspaces where slug = $2 and program is not null on conflict (org_id, scope) do update set rules = steering.rules || excluded.rules`, [DEFAULT_ORG, space]);
   const standard = await work('A standard is built from the accepted records that bind', 'story', 'M', sam.email);
   const reader = await work('A reader sees what waits on them the moment they sign in', 'story', 'L');
   const queue = await work('The first queue read', 'story', 'S');

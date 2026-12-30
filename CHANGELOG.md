@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.120.1](https://github.com/orchard-suite/vantage/compare/v11.120.0...v11.120.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** zoom a slide by pinch, not turn it ([e1221ed](https://github.com/orchard-suite/vantage/commit/e1221ed81537faa42db3e9d575eed363befa1873))
+
+## [11.120.0](https://github.com/orchard-suite/vantage/compare/v11.119.0...v11.120.0) (2026-12-30)
+
+### Features
+
+* **vantage:** let a move ask for and set fields ([b069a56](https://github.com/orchard-suite/vantage/commit/b069a566a26c0d5d992b406a3dcca49aad79b775))
+* **vantage:** carry a tracker's asks and sets ([a8aba9d](https://github.com/orchard-suite/vantage/commit/a8aba9dcc3b5892163dac54fabcfb5d80e7e7e21))
+* **vantage:** keep a form's fields in order ([2c26353](https://github.com/orchard-suite/vantage/commit/2c263530cbb86fba6e3f73ae0b8f1bb6c633bb4b))
+* **vantage:** let moves ask for and set fields ([6a7cfa5](https://github.com/orchard-suite/vantage/commit/6a7cfa56aa4452b8a78c5ccee3e800b5b163d3aa))
+
+## [11.119.0](https://github.com/orchard-suite/vantage/compare/v11.118.0...v11.119.0) (2026-12-30)
+
+### Features
+
+* **vantage:** name each kind of masked secret ([64f52ca](https://github.com/orchard-suite/vantage/commit/64f52ca8691d770effa2af516850944f90e5ffb6))
+* **vantage:** read words in a picture or a PDF ([fa8b364](https://github.com/orchard-suite/vantage/commit/fa8b3648d3ea077b2065451dba35f64716cfc8c8))
+* **vantage:** sweep app feedback for secrets ([ae5ee4f](https://github.com/orchard-suite/vantage/commit/ae5ee4fdb77d846a661ea1871662318d459f7b90))
+
+## [11.118.0](https://github.com/orchard-suite/vantage/compare/v11.117.0...v11.118.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read what a team uses in jira ([fd5c5d2](https://github.com/orchard-suite/vantage/commit/fd5c5d2ec7587ede63d97d293dd7523fe9e6b4a8))
+* **vantage:** report what comes across from jira ([37d7976](https://github.com/orchard-suite/vantage/commit/37d7976980c7710260ceb063d9d5f25cdd3cb26f))
+
+## [11.117.0](https://github.com/orchard-suite/vantage/compare/v11.116.0...v11.117.0) (2026-12-30)
+
+### Features
+
+* **vantage:** name who asked on a request ([f0443f4](https://github.com/orchard-suite/vantage/commit/f0443f4343a6b2814423c7d0e0b9d58852c683f5))
+
+## [11.116.0](https://github.com/orchard-suite/vantage/compare/v11.115.0...v11.116.0) (2026-12-30)
+
+### Features
+
+* **vantage:** weigh now against an owner's hours ([e5b27b5](https://github.com/orchard-suite/vantage/commit/e5b27b5f8868823e75d367f517f78919d68099c1))
+
 ## [11.115.0](https://github.com/orchard-suite/vantage/compare/v11.114.0...v11.115.0) (2026-12-30)
 
 ### Features

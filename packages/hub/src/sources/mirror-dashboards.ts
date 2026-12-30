@@ -27,13 +27,26 @@ const PANELS_MAX = 40;
 /** Said on every mirror whose tracker's dashboards were read: no sign-in finds a private one. */
 export const PRIVATE_LINE = "dashboards: one its owner keeps private is in no list Jira gives, an admin's sign-in included; ask its owner to share it, and the next day's read brings it";
 
+/** What one dashboard came to: whether every tile came across just as it was, and a line for each thing that did not. */
+export interface DashboardOutcome {
+  readonly name: string;
+  readonly answer: 'comes across' | 'comes across in part' | 'no answer yet';
+  readonly lines: readonly string[];
+}
+
+/** What the tracker's dashboards came to, and each filter behind a tile that is a saved query here, by its id: what it leaves out, if anything. */
+export interface DashboardsOutcome {
+  readonly dashboards: readonly DashboardOutcome[];
+  readonly saved: ReadonlyMap<string, string | undefined>;
+}
+
 /** Each filter as a query, by its id, and the slug of the saved query it is kept as. */
 type Queries = ReadonlyMap<string, { readonly filter: SetupFilter; readonly read: FilterRead; readonly saved: string | undefined }>;
 
 /** One dashboard's text, and a line for each thing about it that did not come across. */
-function drawn(d: SetupDashboard, queries: Queries, at: TilePlace): { readonly text: DashboardText | undefined; readonly lines: string[] } {
-  const lines: string[] = [];
-  const say = (what: string): number => lines.push(`dashboard ${d.name}: ${what}`);
+function drawn(d: SetupDashboard, queries: Queries, at: TilePlace): { readonly text: DashboardText | undefined; readonly lines: string[]; readonly outcome: DashboardOutcome } {
+  const said: string[] = [];
+  const say = (what: string): number => said.push(what);
   if (d.ownerGone) say('its owner has left Jira, so nobody there keeps it; name who keeps it here');
   const widgets: DashboardWidget[] = [];
   const partial: string[] = [];
@@ -57,8 +70,11 @@ function drawn(d: SetupDashboard, queries: Queries, at: TilePlace): { readonly t
   }
   if (partial.length) say(`${partial.join(', ')} showed other projects too, and ${partial.length === 1 ? 'shows' : 'show'} ${at.jql.project}'s part here`);
   if (over) say(`${over} more tiles than a dashboard holds did not come across`);
+  const notes = [...said];
   if (!widgets.length) say('none of its tiles come across, so it makes no dashboard');
-  return { text: widgets.length ? { name: d.name.slice(0, 120), widgets } : undefined, lines };
+  // An owner who left takes nothing off the dashboard itself.
+  const whole = said.length === (d.ownerGone ? 1 : 0);
+  return { text: widgets.length ? { name: d.name.slice(0, 120), widgets } : undefined, lines: said.map((l) => `dashboard ${d.name}: ${l}`), outcome: { name: d.name, answer: !widgets.length ? 'no answer yet' : whole ? 'comes across' : 'comes across in part', lines: notes } };
 }
 
 /** Who a saved query the mirror makes belongs to: who started the mirror, else the space's owner. */
@@ -75,8 +91,10 @@ interface Held {
 }
 
 /** Makes the space's dashboards match the tracker's shared ones; answers what did not come across. */
-export async function mirrorDashboards(ctx: AppContext, m: MirrorRow, space: string, given: SetupDashboards, at: TilePlace): Promise<{ readonly made: number; readonly changed: number; readonly lines: readonly string[] }> {
+export async function mirrorDashboards(ctx: AppContext, m: MirrorRow, space: string, given: SetupDashboards, at: TilePlace): Promise<{ readonly made: number; readonly changed: number; readonly lines: readonly string[] } & DashboardsOutcome> {
   const lines: string[] = [];
+  const dashboards: DashboardOutcome[] = [];
+  const savedAs = new Map<string, string | undefined>();
   let made = 0;
   let changed = 0;
   await ctx.db.transaction(async (tx) => {
@@ -91,6 +109,7 @@ export async function mirrorDashboards(ctx: AppContext, m: MirrorRow, space: str
         saved = keeper && (await keepMirrored(tx, { orgId: m.org_id, workspaceId: m.workspace_id, origin: `${FILTER}${filter.id}`, slug: `${space.slice(0, 15)}-${slugOf(filter.name)}`, name: filter.name.trim() || filter.id, text, owner: keeper }));
         if (read.order) lines.push(`filter ${filter.name}: orders by ${read.order}, which the hub does not; its lists read newest change first`);
       }
+      if (saved && !('problem' in read)) savedAs.set(filter.id, read.partial ? `it shows ${at.jql.project}'s part alone` : read.order ? `it orders by ${read.order} in the tracker, and by newest change here` : undefined);
       queries.set(filter.id, { filter, read, saved });
     }
     const held = new Map((await tx.query<Held>('select id, origin, slug, name, widgets from dashboards where workspace_id = $1 and starts_with(origin, $2)', [m.workspace_id, DASHBOARD])).map((h) => [h.origin, h]));
@@ -98,6 +117,7 @@ export async function mirrorDashboards(ctx: AppContext, m: MirrorRow, space: str
     for (const d of given.list.slice(0, SETUP_DASHBOARDS_MAX)) {
       const r = drawn(d, queries, at);
       lines.push(...r.lines);
+      dashboards.push(r.outcome);
       if (!r.text) continue;
       const origin = `${DASHBOARD}${d.id}`;
       kept.add(origin);
@@ -124,5 +144,5 @@ export async function mirrorDashboards(ctx: AppContext, m: MirrorRow, space: str
   lines.push(PRIVATE_LINE);
   if (given.unread) lines.push(`dashboards: ${given.unread}`);
   ctx.log.info('mirror.dashboards.kept', { workspaceId: m.workspace_id, read: given.list.length, made, changed, lines: lines.length, ...(given.unread ? { unread: given.unread } : {}) });
-  return { made, changed, lines };
+  return { made, changed, lines, dashboards, saved: savedAs };
 }

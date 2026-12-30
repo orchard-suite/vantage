@@ -144,6 +144,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   hub_intake: none('elsewhere'),
   mirror_heard: part('mirror'),
   workspace_mirror_links: part('mirror'),
+  workspace_mirror_reports: part('mirror'),
   workspace_mirror_pages: part('mirror'),
   agent_acts: part('run'),
   run_reads: part('run'),

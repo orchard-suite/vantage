@@ -134,6 +134,25 @@ export interface RoadmapData {
   readonly next?: readonly NextStream[];
   /** How fast it fills and empties, in the hub's own words (VAN-3186). */
   readonly pulse?: RoadmapPulse & { readonly words: string };
+  /** Each owner with stated hours that holds work in its now, the furthest over first (VAN-3050). */
+  readonly capacity?: readonly OwnerHours[];
+}
+
+/** An owner, a team or a program, and the hours of work it holds in now against the hours a week it stated (VAN-3050). */
+export interface OwnerHours {
+  readonly scope: string;
+  readonly name: string;
+  /** The hours a week it stated. */
+  readonly hours: number;
+  /** The hours its open now work takes, by the measured time of each item's size. */
+  readonly need: number;
+  /** How many hours past its stated ones it holds; 0 when it fits. */
+  readonly over: number;
+  /** Its now items with no size, and with a size not measured yet: they add no hours. */
+  readonly unsized: number;
+  readonly unmeasured: number;
+  /** All of it in the hub's own words. */
+  readonly words: string;
 }
 
 /** How fast a roadmap fills and empties (VAN-3186): items filed in each of the last four weeks, oldest first, and how long the items closed lately lived. */

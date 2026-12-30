@@ -109,6 +109,8 @@ export const DASHBOARD_CSS = `
 .wg-miss{display:flex;align-items:flex-start;gap:8px;margin:8px 0 0;font-size:var(--fs-s);line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .wg-miss>svg{flex:none;margin-top:2px;color:var(--warn-ink)}
 .pin-dlg{width:min(420px,calc(100vw - 32px));padding:0;border:0;background:none}
+.mv-dlg{width:min(480px,calc(100vw - 32px))}
+.mv-what{margin:0;font-size:var(--fs-s);color:var(--ink2);overflow-wrap:anywhere}
 .pin-dlg::backdrop{background:var(--scrim)}
 .pin-sheet{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:var(--r-xl);background:var(--raise);box-shadow:var(--shadow3)}
 .pin-sheet>header{display:flex;align-items:center;justify-content:space-between;gap:8px}

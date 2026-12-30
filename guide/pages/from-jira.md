@@ -47,6 +47,8 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Linked issues | [Links](view:items#link-it-to-other-things): **Blocked by**, **Duplicates**, and **Relates to**. |
 | Sub-task | A line of **Done when**, or an item under the item when it needs its own owner. |
 | Resolution | The last stage says it: shipped, or not done, with a reason. |
+| A field a new ticket must have | A field a [new item](view:kinds#ask-for-fields-on-a-move) must have. |
+| Transition screen | The [form of a move](view:kinds#ask-for-fields-on-a-move). It opens when you drop the card. |
 | Watchers | Press the three dots on the item, then **Watch**. |
 
 ## Words Jira does not have

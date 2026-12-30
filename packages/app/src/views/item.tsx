@@ -16,7 +16,8 @@ import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { Icon } from '../kit/icon.tsx';
 import { useFileViewer } from '../kit/file-viewer.tsx';
-import { KeyChip, PersonName } from '../kit/marks.tsx';
+import { KeyChip, PersonFace, PersonName } from '../kit/marks.tsx';
+import { standsText } from '../../../hub/src/tracking/came-words.ts';
 import { whoName } from '../lib/people.ts';
 import { ItemTitle, useTitle } from './item-title.tsx';
 import { ItemCard } from './item-card.tsx';
@@ -37,20 +38,41 @@ import { NoBody } from './item-write-body.tsx';
 import { CameFrom } from '../frame/comments/came-from.tsx';
 import { Rail } from './item-rail.tsx';
 
-/** Under its title: its key, its work type, who filed it and when, how its type flows, and where it sits in the plan. */
+/** What its owner has to do with an item someone else asked for: it was sent to them to decide (VAN-5039). */
+function Routed({ m }: { readonly m: ItemModel }) {
+  if (m.filing?.routed !== 'to-decide' || m.filing.mine) return null;
+  if (!m.owner) return <>Routed to nobody yet</>;
+  return (
+    <>
+      Routed to <PersonName who={m.owner}>{m.me && toWho(m.owner) === m.me ? 'you' : undefined}</PersonName> to decide
+    </>
+  );
+}
+
+/** Under its title: its key, its work type, who filed it, when, and how, how they stand in the space, whose it is to decide, how its type flows, and where it sits in the plan. */
 function sub(m: ItemModel) {
   return [
     <KeyChip key="k" k={m.key} {...(m.href ? { href: m.href } : {})} />,
     m.kind,
-    <span key="by">
+    <span key="by" className="oi-from">
       {m.asker ? (
         <>
-          Filed by <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
+          {m.filing && !m.filing.mine ? <PersonFace who={toWho(m.asker)} size="sm" /> : null}
+          <span>
+            Filed by <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
+            {m.filing?.how ? `, ${m.filing.how}` : ''}
+          </span>
         </>
       ) : (
         `Filed ${m.filed}`
       )}
     </span>,
+    m.filing?.stands && !m.filing.mine && !m.source ? standsText(m.filing.stands, m.lane) : null,
+    m.filing?.routed === 'to-decide' && !m.filing.mine ? (
+      <span key="r">
+        <Routed m={m} />
+      </span>
+    ) : null,
     m.flow ? (
       <a key="f" href={m.flow.href}>
         {m.flow.text}
@@ -74,6 +96,13 @@ function sub(m: ItemModel) {
   ];
 }
 
+/** Whose words the body holds, over them, when someone other than the reader wrote it: their "I" is never read as the reader's own (VAN-5039). */
+function Whose({ m }: { readonly m: ItemModel }) {
+  if (!m.asker || !m.filing?.words) return null;
+  const who = <PersonName who={m.asker} />;
+  return m.filing.words === 'theirs' ? <h2 className="oi-whose">In the words of {who}</h2> : <h2 className="oi-whose">Filed by {who}, and changed by someone else since</h2>;
+}
+
 /** What the work is: its first words, large, and the rest of them under. */
 function Lead({ m }: { readonly m: ItemModel }) {
   const b = m.body;
@@ -83,10 +112,11 @@ function Lead({ m }: { readonly m: ItemModel }) {
     return (
       <section className="oi-lead" aria-label={m.proposal ? 'Why this came up' : 'The work'}>
         {m.proposal ? <h2>Why this came up</h2> : null}
+        <Whose m={m} />
         <div className="rec-body" dangerouslySetInnerHTML={{ __html: b.lead.html }} />
       </section>
     );
-  return null;
+  return b.sections.length ? <Whose m={m} /> : null;
 }
 
 /** A section's place on the page, for a link to it. */
@@ -135,7 +165,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
             {m.goal ? <GoalSection g={m.goal} /> : null}
             <Parts m={m} />
             {epic && (work?.lead || holds.length) ? (
-              <EpicAbout lead={work?.lead?.html} holds={holds}>
+              <EpicAbout lead={work?.lead?.html} whose={<Whose m={m} />} holds={holds}>
                 {written}
                 <DoneWhen m={m} />
               </EpicAbout>

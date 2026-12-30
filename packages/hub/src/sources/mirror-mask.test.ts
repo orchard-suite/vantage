@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { MASK, maskTickets } from '@vantage/connectors';
 import { checkPush } from '../render/push-task.ts';
+import { MASK_RULES } from './mirror-mask.ts';
 import { SHA, seeded, ticket } from './mirror-kit.ts';
 
 // A made-up value in a token's shape; never a live credential.
@@ -38,7 +39,7 @@ describe('a mirror masks secrets and says when an attachment did not arrive (VAN
     expect(flagged).toEqual([{ key: 'SHOP-1', count: 5 }]);
     const row = (await s.t.ctx.db.query<{ title: string }>("select title from items where key = 'SHOP-1'"))[0]!;
     expect(row.title).toBe(`Rotate ${MASK}`);
-    expect((await s.t.ctx.db.query<{ masked_rules: number }>('select masked_rules from workspace_mirrors'))[0]!.masked_rules).toBe(1);
+    expect((await s.t.ctx.db.query<{ masked_rules: number }>('select masked_rules from workspace_mirrors'))[0]!.masked_rules).toBe(MASK_RULES);
   });
 
   test("an attachment not yet carried is named in the item's body until it arrives", async () => {

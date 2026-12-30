@@ -16,6 +16,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
 import { BuildersSec, LimitReached } from './space-builders.tsx';
+import { MoveReportSec } from './move-report.tsx';
 import { LanesSec } from './space-lanes.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
@@ -473,6 +474,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.journal ? <JournalSec slug={m.slug} j={m.journal} /> : null}
       {m.authority ? <AuthoritySec a={m.authority} /> : null}
       {m.access ? <AccessSec a={m.access} /> : null}
+      {m.move ? <MoveReportSec m={m.move} /> : null}
       <ActivitySec list={m.activity} />
     </>
   );

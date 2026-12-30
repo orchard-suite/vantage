@@ -40,7 +40,7 @@ import { askedFor, requestStage } from './request-status.ts';
 import { sitedOf, type Sited } from '../catalog/features.ts';
 import { isWork } from './proof-close.ts';
 import { STAGE_WORDS } from './work-behind.ts';
-import { askerStanding, type AskerStanding } from '../filers.ts';
+import { filingOf } from './came-in.ts'; import type { Filing } from './came-words.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { moneyOf, type MoneyView } from '../money/outcome.ts';
 import { isInsight } from '../insights/insight.ts';
@@ -68,6 +68,7 @@ import { codeAt, namesProof, type CodeAt } from './proof-reach.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { keptOut } from './masked.ts';
 
 export interface Card {
   readonly key: string;
@@ -81,8 +82,8 @@ export interface Card {
   readonly asker: string | null;
   /** On the base for people's work, its owner is its assignee and its asker its reporter, in those words on every surface (VAN-3154). */
   readonly trackerWords?: true;
-  /** For a request: how its asker stands in its space now, a member, a filer, or neither (VAN-2027). */
-  readonly askerStands?: AskerStanding;
+  /** For a request, or an item someone other than the reader filed: how it came in, and how its asker stands in its space now (VAN-5039). */
+  readonly filing?: Filing;
   /** The lane of its space's askers a request is in, worked out now, and the one work took from the request it came from (VAN-3155). */
   readonly lane?: string;
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
@@ -110,8 +111,8 @@ export interface Card {
   readonly revision: string | null;
   readonly parent: string | null;
   readonly counts: { readonly notes: number; readonly files: number; readonly links: number; readonly events: number };
-  /** How many values shaped like a secret the hub masked in what its source brought in (VANW-909): the item is flagged until they are rotated at the source. */
-  readonly masked?: number;
+  /** How many values shaped like a secret the hub masked in it (VANW-909), and in `secrets`, what it kept out and what to do about it. */
+  readonly masked?: number; readonly secrets?: string;
   /** The moves open to this caller now, each as `label → state (needs …)`. */
   readonly moves: readonly string[];
   /** The item's version: the position of its last event. */
@@ -215,7 +216,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, askerStands, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
     people(ctx, item.watchers),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -232,7 +233,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     requestStage(ctx, p, def, item),
     isWork(def) ? askedFor(ctx, p, item) : [],
     sitedOf(ctx, p, item.labels),
-    isRequest(def) && item.askerId ? askerStanding(ctx.db, item.workspaceId, item.askerId) : undefined,
+    filingOf(ctx, f),
     isRequest(def) || item.links.some((l) => l.rel === 'came-from') ? laneName(ctx.db, item.id) : undefined,
     parentId ? linkText(ctx, 'part-of', parentId) : null,
     (isWorked(def) || namesProof(def, item)) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
@@ -245,12 +246,12 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     moneyOf(ctx, p, item, def),
   ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
-  const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
-  const [mover, milestone, goal, proposal] = await Promise.all([
+  const [mover, milestone, goal, proposal, out] = await Promise.all([
     turn ? moverLine(ctx, turn.mover) : undefined,
     isMilestone(def) ? rollupOf(ctx.db, item, forecast.range) : undefined,
     isGoal(def) ? goalOf(ctx, p, item) : undefined,
     isProposal(def) ? bodyOf(ctx, item).then((body) => proposalView(ctx, p, item, body)) : undefined,
+    source || isRequest(def) ? keptOut(ctx.db, item.id) : undefined,
   ]);
   return {
     key: item.key,
@@ -267,7 +268,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     filed: dayOf(item.createdAt),
     asker,
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
-    ...(askerStands ? { askerStands } : {}),
+    ...(filing ? { filing } : {}),
     ...(lane ? { lane } : {}),
     owner,
     scope,
@@ -283,7 +284,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     revision: item.revision,
     parent,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
-    ...(masked ? { masked } : {}),
+    ...(out ?? {}),
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,

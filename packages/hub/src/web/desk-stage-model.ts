@@ -7,6 +7,7 @@
  * and what proves it. Prose a person wrote comes as `Prose`, rendered and
  * escaped by the hub. Pure, so the page in the browser reads it.
  */
+import type { AskedFor } from '../tracking/came-words.ts';
 import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import type { FixAlso, FixCard, FixPart } from './conflict-fix.ts';
@@ -55,6 +56,8 @@ export interface ItemView {
   readonly excerpt: string;
   readonly done: readonly LineView[];
   readonly history: HistoryView | null;
+  /** Who asked for it, when the reader did not file it (VAN-5039). */
+  readonly asked?: AskedFor;
 }
 
 /** A record's whole case on its card (VANW-1179): its sections as prose, what it rests on, and the notes left on it. */
@@ -220,7 +223,7 @@ export type NeedValues = Readonly<Record<string, string>>;
 export function missingOf(a: Act, vals: NeedValues): { readonly inputs: readonly string[]; readonly elsewhere: readonly string[] } {
   const n = a.needs;
   if (!n) return { inputs: [], elsewhere: [] };
-  return { inputs: n.inputs.filter((i) => !vals[i.need]?.trim()).map((i) => i.title), elsewhere: n.elsewhere.map((e) => e.words) };
+  return { inputs: n.inputs.filter((i) => !i.optional && !vals[i.need]?.trim()).map((i) => i.title), elsewhere: n.elsewhere.map((e) => e.words) };
 }
 
 /** Whether an act waits on what only the item's page gives: it is never a button then. */
@@ -266,15 +269,19 @@ export function workToFile(a: Act, title: string, vals: NeedValues, key: string)
  */
 export function needsBatch(a: Act, item: string, note: string, vals: NeedValues, key: string): { readonly actions: readonly Record<string, unknown>[] } {
   const inputs = a.needs?.inputs ?? [];
-  const labels: Record<string, string> = {};
+  // An item's own fields go with the move, which saves them and moves in one act; its Done when is an edit of its text.
+  const labels: Record<string, string | null> = {};
+  const fields: Record<string, unknown> = {};
   const put: Record<string, unknown> = {};
   const links: Record<string, unknown>[] = [];
   for (const i of inputs) {
     const v = vals[i.need]?.trim();
-    if (!v) continue;
-    if (i.kind === 'label') labels[i.name] = v;
-    else if (i.kind === 'owner') put['owner'] = v;
-    else if (i.kind === 'scope') put['scope'] = v;
+    if (v === i.value) continue;
+    // A field its form shows, emptied by hand, is cleared; one never filled is left as it is.
+    if (!v && !(i.optional && i.value !== undefined && vals[i.need] !== undefined)) continue;
+    if (i.kind === 'label') labels[i.name] = v || null;
+    else if (i.kind === 'owner' || i.kind === 'scope') fields[i.kind] = v || null;
+    else if (!v) continue;
     else if (i.kind === 'criteria') {
       const body = criteriaIn(v).reduce(withCriterion, i.base);
       // The whole body it joins is the edit's anchor, so a body changed since the card was read is refused, never overwritten.
@@ -287,12 +294,11 @@ export function needsBatch(a: Act, item: string, note: string, vals: NeedValues,
     }
     else links.push({ verb: 'link', key: `${key}:link:${i.rel}`, item, rel: i.rel, target: v });
   }
-  const set = Object.keys(labels).length ? { ...put, labels } : put;
   return {
     actions: [
-      ...(Object.keys(set).length ? [{ verb: 'put', key: `${key}:put`, item, ...set }] : []),
+      ...(Object.keys(put).length ? [{ verb: 'put', key: `${key}:put`, item, ...put }] : []),
       ...links,
-      { verb: 'move', key: `${key}:move`, item, ...actBody(a, note, [], 0) },
+      { verb: 'move', key: `${key}:move`, item, ...actBody(a, note, [], 0), ...fields, ...(Object.keys(labels).length ? { labels } : {}) },
     ],
   };
 }

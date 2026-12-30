@@ -242,7 +242,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
   const grant = scope.vouched ? null : await mayUndo(ctx, p, run);
   const own = await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData; at: Date }>(
     `select e.position, e.item_id, i.key, e.data, e.at from ${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
-      where ($3::text is null or e.item_id = $3) and ($4::text is null or e.type = $4) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
+      where ($3::text is null or e.item_id = $3) and ($4::text is null or e.type = $4 or ($4 = 'moved' and e.data ? 'onMove')) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
     [p.orgId, run, scope.item ?? null, scope.only ?? null],
   );
   // The hub's moves in the same write as one of the run's changes: an event's time is its transaction's. The two are compared in the database, whose times are finer than a Date's.
@@ -250,13 +250,14 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
   const hub = ticks.length
     ? await ctx.db.query<Row>(
         `select e.position, e.item_id, i.key, e.data, e.at from item_events e join items i on i.id = e.item_id
-          where e.item_id = any($1::text[]) and exists (select 1 from item_events t where t.position = any($2::bigint[]) and t.item_id = e.item_id and t.at = e.at) and e.actor_kind = 'system' and e.type = 'moved' and not exists (select 1 from undone_events u where u.event_id = e.id)`,
+          where e.item_id = any($1::text[]) and exists (select 1 from item_events t where t.position = any($2::bigint[]) and t.item_id = e.item_id and t.at = e.at) and e.actor_kind = 'system' and (e.type = 'moved' or e.data ? 'onMove') and not exists (select 1 from undone_events u where u.event_id = e.id)`,
         [[...new Set(ticks.map((r) => r.item_id))], ticks.map((r) => r.position)],
       )
     : [];
   const planned = new Set([...own, ...hub].map((r) => Number(r.position)));
-  const folded = foldHub(hub);
-  const also = new Map(folded.map((r) => [Number(r.position), r.also]));
+  // What the hub's moves set goes back beside them, each a change of its own.
+  const folded = [...foldHub(hub.filter((r) => r.data.type === 'moved')), ...hub.filter((r) => r.data.type !== 'moved')];
+  const also = new Map(folded.map((r) => [Number(r.position), 'also' in r ? (r.also as number[]) : []]));
   const rows = [...own, ...folded].sort((a, b) => Number(b.position) - Number(a.position));
   const more = Math.max(0, own.length - UNDO_MAX);
   const items = new Map<string, Item>();
@@ -350,7 +351,7 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
   const positions = chosen.flatMap((c) => [c.position, ...(c.also ?? [])]);
   const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and position = any($2::bigint[])', [p.orgId, positions]);
   const idAt = new Map(ids.map((r) => [Number(r.position), r.id]));
-  const answer = await commit({ ctx, p, key }, undefined, async (tx) => {
+  const answer = await commit({ ctx, p, key, takesBack: true }, undefined, async (tx) => {
     const events: Pending[] = chosen.flatMap((c) => [...(c.through ? [c.through] : []), c.reverse!].map((data) => ({ id: byKey.get(c.key)!.found.item.id, data })));
     for (const k of new Set(chosen.map((c) => c.key))) {
       const n = chosen.filter((c) => c.key === k).length;

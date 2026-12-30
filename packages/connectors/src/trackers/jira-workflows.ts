@@ -1,7 +1,8 @@
 /**
  * Reads the workflows a Jira project's issue types follow (VAN-3175): each
  * transition, the statuses it leaves and enters, who Jira lets make it, and
- * every other rule on it in a few words. A transition's who is a list of
+ * every other rule on it in a few words, with what it asks for or sets where
+ * a move of the hub's could (`jira-asks.ts`). A transition's who is a list of
  * lists: a person must be one of every list. A rule that joins who with
  * something else by "any of" is read as who alone, which is never wider than
  * Jira. People named by account are counted, never named. Jira answers
@@ -10,13 +11,8 @@
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import type { JiraSource } from './jira.ts';
-import type { ExtraFields } from './jira-fields.ts';
-import { SETUP_RULES_MAX, SETUP_TRANSITIONS_MAX, SETUP_WORKFLOWS_MAX, type SetupRule, type SetupTransition, type SetupWho, type SetupWorkflow } from './setup.ts';
-
-interface JiraRule {
-  readonly ruleKey?: string;
-  readonly parameters?: Readonly<Record<string, string>>;
-}
+import { doesOf, listed, readScreens, type FieldFacts, type JiraRule } from './jira-asks.ts';
+import { SETUP_RULES_MAX, SETUP_TRANSITIONS_MAX, SETUP_WORKFLOWS_MAX, type SetupField, type SetupRule, type SetupTransition, type SetupWho, type SetupWorkflow } from './setup.ts';
 
 interface JiraConditions {
   readonly operation?: 'ANY' | 'ALL';
@@ -60,11 +56,13 @@ export interface ReadWorkflows {
   readonly unread?: string;
 }
 
-/** The names of what a rule points to by id. */
+/** What a rule points to by id: roles, groups, fields, and forms with the fields each shows. */
 interface Names {
   readonly roles: ReadonlyMap<string, string>;
   readonly groups: ReadonlyMap<string, string>;
   readonly fields: ReadonlyMap<string, string>;
+  readonly facts: FieldFacts;
+  readonly screens: ReadonlyMap<string, SetupField[] | string>;
 }
 
 /** The most lists of who one transition carries, and the most people in one. */
@@ -103,15 +101,16 @@ const FIELD_KEYS = ['fieldId', 'field', 'fieldKey', 'sourceFieldKey', 'targetFie
 /** A set of ids, for telling two apart. */
 const marks = (all: readonly string[]): string => [...new Set(all)].sort().join();
 
-const listed = (v: string | undefined): string[] => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-
 const cut = (s: string, max: number): string => (s.length > max ? `${s.slice(0, max - 3)}...` : s);
 
 function ruleOf(part: SetupRule['part'], r: JiraRule, names: Names): SetupRule {
   const key = r.ruleKey ?? 'unknown';
   const fields = [...new Set(FIELD_KEYS.flatMap((k) => listed(r.parameters?.[k])))].map((id) => names.fields.get(id) ?? id);
   const says = RULE_WORDS[key] ?? `runs a rule of an app or of Jira (${key})`;
-  return { part, key: cut(key, 300), says: cut(`${says}${fields.length ? `: ${fields.join(', ')}` : ''}`, 500) };
+  const does = doesOf(r, names.facts, names.screens);
+  const screen = part === 'screen' ? names.screens.get(r.parameters?.['screenId'] ?? '') : undefined;
+  const unread = typeof screen === 'string' ? `, whose fields could not be read: ${screen}` : '';
+  return { part, key: cut(key, 300), says: cut(`${says}${fields.length ? `: ${fields.join(', ')}` : ''}${unread}`, 500), ...(does ? { does } : {}) };
 }
 
 /** Who one rule lets through, as lists each of which must hold one, and what of the rule is not about who; undefined when it is not about who. */
@@ -161,21 +160,25 @@ function conditionsOf(c: JiraConditions | null | undefined, names: Names): { who
   return { who: c.operation === 'ANY' ? anyOf(lists) : lists.flat(), rules: parts.flatMap((p) => p.rules) };
 }
 
+/** Everything on a transition that is not about who makes it: its checks, what it does, what starts it, and its form. */
+function rulesOf(t: JiraTransition, conditions: readonly SetupRule[], names: Names): SetupRule[] {
+  return [
+    ...conditions,
+    ...(t.validators ?? []).filter((r) => r.ruleKey).flatMap((r) => whoOf(r, names)?.rules ?? [ruleOf('validator', r, names)]),
+    ...(t.actions ?? []).filter((r) => r.ruleKey && !HOUSEKEEPING.has(r.ruleKey)).map((r) => ruleOf('action', r, names)),
+    ...(t.triggers ?? []).filter((r) => r.ruleKey).map((r) => ruleOf('trigger', r, names)),
+    ...(t.transitionScreen?.ruleKey ? [ruleOf('screen', t.transitionScreen, names)] : []),
+  ].slice(0, SETUP_RULES_MAX);
+}
+
 function transitionOf(t: JiraTransition, idOf: (reference: string) => string, names: Names): SetupTransition | undefined {
   // The first move makes the ticket, and one that names no status stays where it is.
   if (t.type === 'INITIAL' || !t.toStatusReference) return undefined;
   const from = [...new Set((t.links ?? []).flatMap((l) => (l.fromStatusReference ? [idOf(l.fromStatusReference)] : [])))];
   if (t.type !== 'GLOBAL' && !from.length) return undefined;
   const c = conditionsOf(t.conditions, names);
-  const checks = (t.validators ?? []).filter((r) => r.ruleKey).map((r) => whoOf(r, names) ?? { who: [], rules: [ruleOf('validator', r, names)] });
-  const who = [...c.who, ...checks.flatMap((x) => x.who)].slice(0, WHO_LISTS_MAX);
-  const rules = [
-    ...c.rules,
-    ...checks.flatMap((x) => x.rules),
-    ...(t.actions ?? []).filter((r) => r.ruleKey && !HOUSEKEEPING.has(r.ruleKey)).map((r) => ruleOf('action', r, names)),
-    ...(t.triggers ?? []).filter((r) => r.ruleKey).map((r) => ruleOf('trigger', r, names)),
-    ...(t.transitionScreen?.ruleKey ? [ruleOf('screen', t.transitionScreen, names)] : []),
-  ].slice(0, SETUP_RULES_MAX);
+  const who = [...c.who, ...(t.validators ?? []).flatMap((r) => whoOf(r, names)?.who ?? [])].slice(0, WHO_LISTS_MAX);
+  const rules = rulesOf(t, c.rules, names);
   return { id: String(t.id), name: cut(t.name, 300), to: idOf(t.toStatusReference), ...(t.type === 'GLOBAL' ? {} : { from }), ...(who.length ? { who } : {}), ...(rules.length ? { rules } : {}) };
 }
 
@@ -185,15 +188,15 @@ function rulesIn(w: JiraWorkflow): JiraRule[] {
   return (w.transitions ?? []).flatMap((t) => [...of(t.conditions), ...(t.validators ?? []), ...(t.actions ?? [])]);
 }
 
-const refusal = (err: unknown): string => (err instanceof HttpError ? `Jira answered ${err.status}` : cut((err as Error).message, 200));
+export const refusal = (err: unknown): string => (err instanceof HttpError ? `Jira answered ${err.status}` : cut((err as Error).message, 200));
 
 /** Reads the names of the roles, groups, and fields the workflows' rules point to; one Jira will not name keeps its id. */
-async function namesFor(ctx: ConnectorContext<JiraSource>, base: string, h: Record<string, string>, project: string, workflows: readonly JiraWorkflow[], extra: ExtraFields | undefined): Promise<Names> {
+async function namesFor(ctx: ConnectorContext<JiraSource>, base: string, h: Record<string, string>, project: string, workflows: readonly JiraWorkflow[], facts: FieldFacts): Promise<Names> {
   const rules = workflows.flatMap(rulesIn);
   const ids = (keys: readonly string[]): string[] => [...new Set(rules.flatMap((r) => keys.flatMap((k) => listed(r.parameters?.[k]))))];
   const roles = new Map<string, string>();
   const groups = new Map<string, string>();
-  const fields = new Map((extra?.read ?? []).map((f) => [f.id, f.name]));
+  const fields = facts.names;
   const quiet = async (what: string, read: () => Promise<void>): Promise<void> => {
     try {
       await read();
@@ -203,6 +206,7 @@ async function namesFor(ctx: ConnectorContext<JiraSource>, base: string, h: Reco
     }
   };
   const expected = [400, 401, 403, 404];
+  const screens = await readScreens({ ctx, base, h, project }, workflows.flatMap((w) => (w.transitions ?? []).flatMap((t) => listed(t.transitionScreen?.parameters?.['screenId']))), facts, refusal);
   if (ids(['roleIds']).length) {
     await quiet('roles', async () => {
       const all = await fetchJson<Record<string, string>>(ctx, `${base}/rest/api/3/project/${project}/role`, { headers: h, expected });
@@ -225,11 +229,11 @@ async function namesFor(ctx: ConnectorContext<JiraSource>, base: string, h: Reco
       for (const f of page.values ?? []) fields.set(f.id, f.name);
     });
   }
-  return { roles, groups, fields };
+  return { roles, groups, fields, facts, screens };
 }
 
 /** The workflows the project's issue types follow, or why they were not read. */
-export async function readJiraWorkflows(ctx: ConnectorContext<JiraSource>, base: string, h: Record<string, string>, types: readonly IssueType[], extra?: ExtraFields): Promise<ReadWorkflows> {
+export async function readJiraWorkflows(ctx: ConnectorContext<JiraSource>, base: string, h: Record<string, string>, types: readonly IssueType[], facts: FieldFacts): Promise<ReadWorkflows> {
   const project = encodeURIComponent(ctx.config.project);
   const expected = [400, 401, 403, 404];
   const ids = new Map<string, string>();
@@ -258,8 +262,12 @@ export async function readJiraWorkflows(ctx: ConnectorContext<JiraSource>, base:
   }
   if (!follow.size) return { unread: 'Jira named no workflow this account may see' };
   const found = [...follow.values()].slice(0, SETUP_WORKFLOWS_MAX);
-  const names = await namesFor(ctx, base, h, project, found.map((x) => x.w), extra);
+  const names = await namesFor(ctx, base, h, project, found.map((x) => x.w), facts);
   const idOf = (reference: string): string => ids.get(reference) ?? reference;
-  const workflows = found.map(({ w, types: of }): SetupWorkflow => ({ name: cut(w.name, 300), types: of, transitions: (w.transitions ?? []).flatMap((t) => transitionOf(t, idOf, names) ?? []).slice(0, SETUP_TRANSITIONS_MAX) }));
+  const workflows = found.map(({ w, types: of }): SetupWorkflow => {
+    const all = w.transitions ?? [];
+    const creates = all.filter((t) => t.type === 'INITIAL').flatMap((t) => rulesOf(t, conditionsOf(t.conditions, names).rules, names));
+    return { name: cut(w.name, 300), types: of, transitions: all.flatMap((t) => transitionOf(t, idOf, names) ?? []).slice(0, SETUP_TRANSITIONS_MAX), ...(creates.length ? { creates: creates.slice(0, SETUP_RULES_MAX) } : {}) };
+  });
   return { workflows, ...(missed.length ? { unread: cut(`Jira named no workflow this account may see for ${missed.join(', ')}`, 500) } : {}) };
 }
