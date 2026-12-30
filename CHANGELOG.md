@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.87.4](https://github.com/orchard-suite/vantage/compare/v11.87.3...v11.87.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep a chat's emoji off its name ([51c5916](https://github.com/orchard-suite/vantage/commit/51c591643bd880cd58fb045acf4dcee8cc367973))
+
 ## [11.87.3](https://github.com/orchard-suite/vantage/compare/v11.87.2...v11.87.3) (2026-12-30)
 
 ### Bug Fixes
