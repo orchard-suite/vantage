@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.87.2](https://github.com/orchard-suite/vantage/compare/v11.87.1...v11.87.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** read a person's office from the catalog ([e3c70ab](https://github.com/orchard-suite/vantage/commit/e3c70ab9562cf3f95fd5a0f8fd1ff76c4d3b5238))
+
 ## [11.87.1](https://github.com/orchard-suite/vantage/compare/v11.87.0...v11.87.1) (2026-12-30)
 
 ### Bug Fixes
