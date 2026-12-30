@@ -13279,11 +13279,24 @@ to that link.
   its columns folding states as Jira folds them, with each column's limit;
   a state no column holds sits in a last column, `Not on the board`. Its
   filter is the view's query when it translates: the project, `assignee`
-  (`currentUser()` is `owner: me`), `status`, `statusCategory`, and
-  `resolution`, and each field the mapping fills as a label (a client
+  (`currentUser()` is `owner: me`, and several people are an `or`; one
+  with no email here is known by their account,
+  `owner: tracker:<site host>/<account id>`), `parent` and `Epic Link`
+  (the item the ticket became, in any space that mirrors the site),
+  `status`, `statusCategory`, and `resolution`, and each field the mapping fills as a label (a client
   program, a project number), each value as the mapping maps it, joined
   by AND and OR with parentheses, as Jira reads them. A filter over
-  other projects keeps this project's part and names the rest. A board whose filter is only one person's
+  several projects shows the items of each one a mirror here holds: the
+  view keeps them as its `span`, each kind with its own query and the
+  states it puts in each column, read by that mirror's own mapping. A
+  card dropped on a column takes its own kind's state there, and a reader
+  sees only the items they may. What a board leaves out is said on the
+  board itself, in one line above its columns (the view's `note`): a
+  project no space mirrors, one whose workflow its mirror has not read
+  yet, a person the mapping leaves out, or a filter that does not
+  translate, whose view shows every item. The next run after the cause is
+  gone takes the line away. A board whose filter holds none of a type's
+  items makes no view of it. A board whose filter is only one person's
   items brings nothing when another board folds the same way, since Mine
   shows each person their own; when every such board folds the same way,
   one view named `<PROJECT> board` stands for them. The mirror's views are
