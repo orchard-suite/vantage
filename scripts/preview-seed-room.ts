@@ -92,7 +92,7 @@ export async function seedRoom(t: TestApp, at: { readonly ada: string; readonly 
       DEFAULT_ORG,
       room(
         [node('pool-a'), node('pool-b')],
-        [box('b1', 'pool-a', ids.ada, true, 47 + on, 2.1, 0.9), box('b2', 'pool-a', ids.one, false, 26 + on, 0.4, 0.05), box('b3', 'pool-a', ids.two, false, 8 + on, 0.3, 0.04), box('b4', 'pool-a', ids.three, false, 14 + on, 0.5, 0.08), warm('w1', 'pool-a', false), box('b5', 'pool-b', ids.sam, true, 72 + on, 3.2, 0.7), warm('w2', 'pool-b', true)],
+        [box('b1', 'pool-a', ids.ada, true, 47 + on, 2.1, 0.9), box('b2', 'pool-a', ids.one, false, 26 + on, 0.4, 0.05), box('b3', 'pool-a', ids.two, false, 8 + on, 0.3, 0.04), box('b4', 'pool-a', ids.three, false, 14 + on, 0.5, 0.08), warm('w1', 'pool-a', false), box('b5', 'pool-b', ids.sam, true, 72 + on, 3.2, 2.1), warm('w2', 'pool-b', true)],
         chat,
         { scale: { min: 1, max: 3, target: 2, state: 'steady' } },
       ),

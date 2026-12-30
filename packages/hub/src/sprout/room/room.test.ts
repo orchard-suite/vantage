@@ -8,6 +8,7 @@ import { SHARED_HOST } from '../hosts.ts';
 import { fits, freeOn, leaner, nextNode } from './fit.ts';
 import { GB } from './keep.ts';
 import { until } from '../testing.ts';
+import { rack } from '../../web/sprout-console/room-racks.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
 afterEach(async () => {
@@ -59,6 +60,24 @@ test("only the shared host's own line tells of the room, and the page names who 
   expect(text).toContain(name);
   expect(text).toContain('Sprout chat');
   expect(text).not.toContain('surprise party');
+});
+
+test('a box that uses more CPU than it keeps shows the rest as borrowed, on an empty node and beside a neighbor that keeps it all', () => {
+  const drawn = (boxes: readonly RoomBox[]) => {
+    const r = room(boxes);
+    return rack({ room: r, owners: new Map(), shapes: () => new Set(['builder']), names: new Map() }, r.nodes[0]!);
+  };
+  const busy = box('a', 'n1', BUILDER, { usedCpu: 2.1, usedMemory: GB });
+  const alone = drawn([busy]);
+  expect(alone.bricks[1]).toMatchObject({ cores: '2.1 used', coresSmall: '1.5 kept', lent: { label: '+0.6' } });
+  // What is borrowed is still free to keep.
+  expect(alone.free).toMatchObject({ cpu: '1.5 free', cpuSmall: '0.6 lent' });
+  const beside = drawn([busy, box('w', 'n1', BUILDER, { kind: 'spare' })]);
+  expect(beside.bricks[1]!.lent).toEqual(alone.bricks[1]!.lent!);
+  // The last box on a full node has no space above it, so its own words say it.
+  const last = drawn([box('0', 'n1', BUILDER, { since: '2020-01-01T00:00:00Z' }), busy]).bricks[2]!;
+  expect(last.coresSmall).toBe('0.6 over');
+  expect(last.lent?.at[1] ?? 100).toBeLessThanOrEqual(100);
 });
 
 test('nodes the host may not read are said to be not told, never no nodes, no warm box, or a person who waits', async () => {
