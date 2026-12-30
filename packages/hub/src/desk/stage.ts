@@ -43,7 +43,7 @@ import { workspaceSlug } from '../text/links.ts';
 import { batchOf, type Asker, type DeskRow } from './queue.ts';
 import { batchWaitingOn, type BatchRow } from '../decisions/batch.ts';
 import { runHistory, type RunHistory } from './history.ts';
-import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
+import { gateActs, gateId, isRelease, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
 import { groundOf } from '../tracking/ground.ts';
 import { newestEvent } from '../tracking/newest-event.ts';
@@ -475,7 +475,7 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
     case 'gate': {
       const gate = (await waitingGates(ctx, p)).find((g) => gateId(g) === row.id);
       if (!gate) throw new Error(`${row.id} no longer waits`);
-      return { form: 'gate', row, gate, acts: [{ label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: gateApi(gate, 'approve'), body: {}, primary: true, result: 'it starts running' }, { label: 'Stop it', key: 'd', icon: 'close', method: 'POST', api: gateApi(gate, 'stop'), body: {}, result: 'it stays off' }] };
+      return { form: 'gate', row, gate, acts: gateActs(gate) };
     }
     case 'mention': {
       const mention = mentions.find((x) => `mention:${x.commentId}` === row.id);
@@ -543,7 +543,7 @@ export function askOf(s: BareStage): string {
     case 'approval':
       return 'Approve it?';
     case 'gate':
-      return 'Let it run?';
+      return isRelease(s.gate) ? 'Approve the new version?' : 'Let it run?';
     case 'review':
       return s.row.title;
     case 'mention':

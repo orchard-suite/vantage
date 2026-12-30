@@ -172,6 +172,7 @@ function fakeFacts(): HubFacts {
     jobs: { installs: 0, failed: 0 },
     notices: 0,
     sprout: [],
+    releases: [],
     registries: 0,
     unpriced: 0,
     governance: { findings: [], waiting: [] } as unknown as HubFacts['governance'],

@@ -36,6 +36,7 @@ The card shows what is removed in red and what is added in green. **The record**
 | A change to a space's plan of work | The person who looks after that space |
 | A [decision](view:decisions) | The people who may [rule on it](view:ruling) |
 | Something in another system | The people that system names |
+| A new version of an agent or a tool, or a new connector | Every admin of the hub |
 
 ## What an agent may do
 

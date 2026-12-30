@@ -26,7 +26,7 @@ The menu on the left has every admin page, and it stays there on each of them. O
 - **Watch Sprout** and **Set up Sprout** hold Sprout's pages.
 - **Run the hub** and **Set up the hub** hold Vantage's own.
 
-A yellow number says how many things wait on that page, such as proposals that need a yes.
+A yellow number says how many things wait on that page, such as a new version of an agent that needs your yes. Point at the number to read what waits. Each approval is in your [Inbox](view:inbox) too.
 
 Some pages have tabs at the top, such as **Personas** beside **Voice and rules**. On a phone, the menu is one list at the top of the page.
 
