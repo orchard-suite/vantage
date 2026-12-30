@@ -4858,7 +4858,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   into the gates its level asks for, in one place, so the gate, the
   moves an item offers, its next turn, and every notice read one move.
   The space's owner or an org admin sets the levels in the workspace's
-  `settings.steps`; a kind may set `steps` too, and the stricter holds.
+  `settings.steps`; a kind may set `steps` too, and so may the lane the
+  work's asker is in, and the strictest holds.
   At proof the hub makes the check move, with a note, once every line is
   ticked, every commit that names the item landed, and its pipeline is
   green (a release carries it, or a pipeline passed verify for it or for
@@ -4980,8 +4981,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   class, a gate, or a proof move, or draws a move around a gate. A move
   out of a kind's inbox (a first state that leads on to another not
   started) short of starting the work is the triage act. Only a request
-  from outside the team waits in an inbox (VAN-3214): work a member of
-  the space files starts where the inbox's one plain move on leads, its
+  the team did not file waits in an inbox (VAN-3214): work someone who
+  writes the space files starts where the inbox's one plain move on leads, its
   `created` event names the inbox it never waited in, and nobody is
   asked "Should we do this?" about it. A kind in use
   moves onto any lifecycle in one save with `kind.restate`, a map from
@@ -5009,6 +5010,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
+- **Lanes.** A space's owner or an org admin names its groups of askers
+  in `settings.lanes`, highest first (VAN-3155 points 1 to 3): each a
+  name, its holders (people, teams, the space's writers, its owner's
+  managers up the org tree, its filers, or the organization), and its
+  gate (whether a change is weighed on arrival, and the least its plan
+  and its check take). A space that names none has three: its team, its
+  owner's managers, and everyone else, who alone are weighed; a person
+  who only reads the space is among them. An asker is in the first lane
+  that holds them, else the last. One rule in SQL works the lane out
+  each time it is read, for the gate, a card, a list, and the answer a
+  product gets (`GET /workspaces/<slug>/lanes?person=`), and nothing
+  keeps it on an item. Work that came from a request is in that
+  request's lane, and the lane's levels are laid with the kind's and the
+  space's, the strictest holding. Who may file and who may accept are
+  not a lane's to say.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
@@ -6849,12 +6865,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   there. It changes nothing on the item and stands until the item's
   title or body changes. The gate adds the need `aligned` to every move
   that accepts an ask (a request into a done state, an item out of
-  triage) or approves a design, in any kind: an ask from outside the team
-  of its space (its asker is no member, read now, or it came from an
-  item whose asker is none) passes only with an alignment that fits,
-  inside work passes with none, and an alignment against holds the move
-  for anyone (VAN-3148). The hub sends each new request asked from
-  outside to the space's triage agent, even where a person presses
+  triage) or approves a design, in any kind: an ask whose lane is weighed
+  (its asker's, read now, or that of the asker of an item it came from)
+  passes only with an alignment that fits,
+  other work passes with none, and an alignment against holds the move
+  for anyone (VAN-3148). The hub sends each new request whose
+  lane is weighed to the space's triage agent, even where a person presses
   Triage for the rest. The triage agent declines a request alone only
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may

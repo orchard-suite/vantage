@@ -6,6 +6,7 @@
  * where nothing of the hub's is imported: composing them never meets an
  * import loop half loaded.
  */
+import { DEFAULT_LANES } from '@vantage/model';
 import { CLOSED_TICKET_FACT, DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT } from '@vantage/connectors';
 
 /**
@@ -101,17 +102,48 @@ export const HELD = `(select distinct g.item_id, w.target from ${WAITING_GROUND}
  */
 export const WAIT_LINKS = `(select item_id, rel, target from item_links where rel = 'waits-on' union all select item_id, 'held', target from ${HELD} h)`;
 
-/** SQL for whether a person (`user`) is on a space's team (`ws`): its owner, or under a grant on it of their own, of a team of theirs, or of the whole organization. */
-export const memberSql = (ws: string, user: string): string =>
-  `(exists (select 1 from workspaces mw where mw.id = ${ws} and mw.owner_user_id = ${user}) or exists (select 1 from grants mg join workspaces mw on mw.id = mg.workspace_id where mg.workspace_id = ${ws}
-    and ((mg.subject_kind = 'org' and mg.subject_id = mw.org_id) or (mg.subject_kind = 'user' and mg.subject_id = ${user}) or (mg.subject_kind = 'team' and mg.subject_id in (select tm.team_id from team_members tm where tm.user_id = ${user})))))`;
+/** SQL for whether a person (`user`) writes the space aliased `lw`: its owner, or an author under a grant of their own, of a team of theirs, or of the whole organization. */
+const writesSql = (user: string): string =>
+  `(lw.owner_user_id = ${user} or exists (select 1 from grants mg where mg.workspace_id = lw.id and mg.role = 'author' and ${subjectSql('mg', user)}))`;
+
+/** SQL for whether a person (`user`) writes a space (`ws`). */
+export const writerSql = (ws: string, user: string): string => `exists (select 1 from workspaces lw where lw.id = ${ws} and ${writesSql(user)})`;
+
+/** SQL for whether a row of grants or filers (aliased `a`) on the space aliased `lw` names a person: them, a team of theirs, or the organization. */
+const subjectSql = (a: string, user: string): string =>
+  `((${a}.subject_kind = 'org' and ${a}.subject_id = lw.org_id) or (${a}.subject_kind = 'user' and ${a}.subject_id = ${user}) or (${a}.subject_kind = 'team' and ${a}.subject_id in (select tm.team_id from team_members tm where tm.user_id = ${user})))`;
+
+/** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. The walk up the managers keeps each once, so a loop in the org tree ends it. */
+const holdsSql = (user: string): string =>
+  `case h.who when 'org' then true when 'writers' then ${writesSql(user)}
+    when 'filers' then exists (select 1 from filers mf where mf.workspace_id = lw.id and ${subjectSql('mf', user)})
+    when 'managers' then ${user} in (with recursive up (id) as (select pm.manager_id from person_managers pm where pm.org_id = lw.org_id and pm.user_id = lw.owner_user_id union select pm.manager_id from up join person_managers pm on pm.org_id = lw.org_id and pm.user_id = up.id) select up.id from up)
+    else h.who = 'user:' || ${user} or (h.who like 'team:%' and exists (select 1 from team_members tm where tm.team_id = substr(h.who, 6) and tm.user_id = ${user})) end`;
 
 /**
- * SQL for an item (aliased `i`) asked from outside its team (VAN-3214): its asker is no member of its space, or it
- * came from an item whose asker is no member of that item's. Read now, so a person who joins the team stops being outside it.
+ * SQL for the lane a person (`user`) enters in a space (`ws`), as its JSON (VAN-3155 points 1 and 2): the first of
+ * the space's lanes that holds them, else its last. The one rule for a lane: a card, the gate, a list, and the answer
+ * a product gets all read it, now, and nothing keeps it.
  */
-export const ASKED_OUTSIDE = `((i.asker_id is not null and not ${memberSql('i.workspace_id', 'i.asker_id')})
-  or exists (select 1 from item_links cf join items src on src.id = cf.target where cf.item_id = i.id and cf.rel = 'came-from' and src.asker_id is not null and not ${memberSql('src.workspace_id', 'src.asker_id')}))`;
+export const laneSql = (ws: string, user: string): string =>
+  `(select coalesce((select l.lane from jsonb_array_elements(ls.lanes) with ordinality l(lane, n) where exists (select 1 from jsonb_array_elements_text(l.lane -> 'holders') h(who) where ${holdsSql(user)}) order by l.n limit 1), ls.lanes -> -1)
+    from workspaces lw cross join lateral (select coalesce(lw.settings -> 'lanes', '${JSON.stringify(DEFAULT_LANES)}'::jsonb) as lanes) ls where lw.id = ${ws})`;
+
+/** The tables a lane is read from, so a request that writes one reads the lane again. */
+export const LANE_READS = ['workspaces', 'grants', 'filers', 'team_members', 'person_managers'] as const;
+
+/** SQL for whether a change this person sends into this space is weighed before anyone accepts it: their lane's gate. */
+const weighsSql = (ws: string, user: string): string => `coalesce((${laneSql(ws, user)} -> 'gate' ->> 'weigh')::boolean, false)`;
+
+/**
+ * SQL for an item (aliased `i`) that is weighed on arrival (VAN-3214, VAN-3155): its asker's lane says so, or it came
+ * from an item whose asker's lane does. Read now, so a person who joins the team stops being outside it.
+ */
+export const ASKED_OUTSIDE = `((i.asker_id is not null and ${weighsSql('i.workspace_id', 'i.asker_id')})
+  or exists (select 1 from item_links cf join items src on src.id = cf.target where cf.item_id = i.id and cf.rel = 'came-from' and src.asker_id is not null and ${weighsSql('src.workspace_id', 'src.asker_id')}))`;
+
+/** SQL for an item (aliased `i`) someone other than its space's writers asked for: their request is answered, never taken on by its filing. */
+export const ASKED_BY_READER = `(i.asker_id is not null and not ${writerSql('i.workspace_id', 'i.asker_id')})`;
 
 /** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
 export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;

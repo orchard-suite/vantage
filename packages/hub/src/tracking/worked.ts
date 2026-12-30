@@ -43,7 +43,8 @@ import { unmergedIn } from './unmerged.ts';
 import { partsLines } from './parts-lines.ts';
 import { ticketLines } from './ticket-lines.ts';
 import { checkMoveFrom, notGreen, proofPass } from './proof-check.ts';
-import { levelOf, stepsIn } from './steps.ts';
+import { levelOf } from './steps.ts';
+import { stepsOf } from './lanes.ts';
 import type { StepLevel } from '@vantage/model';
 import type { CheckResult, EvidenceContext, SwitchState } from './evidence.ts';
 import { stepCheckName } from './question-shape.ts';
@@ -313,7 +314,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     const version = tracked && isVersionRef(s.ref);
     const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
-    const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';
+    const check = def.free ? levelOf('check', def.steps, await stepsOf(tx, s)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;

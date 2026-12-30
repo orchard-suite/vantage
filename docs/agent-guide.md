@@ -4883,8 +4883,8 @@ views:
   to another state not started. A move out of it, short of starting the
   work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
   states sit last.
-- Only a request from outside the team waits in an inbox (VAN-3214).
-  Work a member of the space files, or their agent in their own
+- Only a request the team did not file waits in an inbox (VAN-3214).
+  Work someone who writes the space files, or their agent in their own
   conversation, is taken on by its filing: it starts where the inbox's
   one plain move on leads (`shaping` on the agentic base, `ready` on
   the hybrid one), the answer says `taken on by its filing`, and nobody
@@ -4901,7 +4901,7 @@ on:
 
 | State | Class | Who moves it on |
 |---|---|---|
-| `triage` | not started | only a request from outside the team waits here (VAN-3214); the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`), after it is aligned |
+| `triage` | not started | only a request the team did not file waits here (VAN-3214); the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`), after it is aligned where its lane is weighed (guide#lanes) |
 | `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, no open unknown it waits on, and no line against it |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
@@ -5091,7 +5091,7 @@ narrow who makes a move, add moves and states, and declare named checks
 
 | State | Class | Who moves it |
 |---|---|---|
-| `triage` | not started | only a request from outside the team waits here (VAN-3214); its owner, a person, accepts, declines, or marks a duplicate |
+| `triage` | not started | only a request the team did not file waits here (VAN-3214); its owner, a person, accepts, declines, or marks a duplicate |
 | `ready` | not started | accepted; a person or an agent starts it |
 | `building` | in progress | its holder builds it; proof moves it back to `ready` when nobody holds it |
 | `review` | in progress | the check step: proof, a second agent, or a person passes it to `shipping` or sends it back |
@@ -5134,6 +5134,8 @@ the least friction to the most (VAN-3134, VAN-3135):
   and no setting reaches it. The space's outline and the type's outline
   name each such gate, and saving a type that draws one in a space that
   checks by proof answers a warning naming the move (VAN-3152).
+- The lane the work's asker is in may ask for more too (guide#lanes).
+  The strictest of the space, the type, and the lane holds.
 - At the check, an item with no Done when passes on the word of
   whoever asked for the check, graded attested.
 - An item that waits on a person's gate names them as its next turn,
@@ -5166,6 +5168,55 @@ the least friction to the most (VAN-3134, VAN-3135):
   that waited at the check: one whose every line was ticked passed on its
   proof, and one with a line short of evidence went back to `building`
   with a note naming those lines.
+
+#### Lanes
+
+A lane is one group of the people who ask a space for work (VAN-3155).
+The space's owner names its lanes in order, highest first, each with who
+holds it and its gate. An asker is in exactly one: the first lane that
+names them, else the last. A space that names none has three:
+
+| Lane | Who is in it | Its gate |
+|---|---|---|
+| `Team` | the owner and everyone who writes the space | not weighed |
+| `Managers` | the owner's managers, all the way up who reports to whom | not weighed |
+| `Outside` | everyone else, also a person who only reads the space | weighed |
+
+- A gate has three parts. `weigh`: whether a change is aligned before
+  anyone accepts it (guide#alignment). `plan` and `check`: the least
+  work that came from the lane takes for its design and its check, by
+  the levels of guide#who-does-each-step. The strictest of the lane, the
+  space, and the type holds, so a lane never lowers one.
+- A holder is a person's email, `team:<slug>`, or a word: `writers`,
+  `managers`, `filers`, or `org`. A sign-in group is a team. The last
+  lane may name nobody, since it takes everyone the others leave.
+- Only the space's owner or a Platform admin sets them, whole, on its
+  settings page under Who asks or with `PATCH /api/v1/workspaces/<slug>`:
+
+```json
+{"settings": {"lanes": [
+  {"name": "Team", "holders": ["writers"], "gate": {"weigh": false}},
+  {"name": "Managers", "holders": ["managers", "team:finance"], "gate": {"weigh": false, "check": "person"}},
+  {"name": "Everyone else", "holders": [], "gate": {"weigh": true}}
+]}}
+```
+
+  `"lanes": null` goes back to the three above. The space's outline
+  prints its lanes in one line.
+- The lane is worked out each time it is read, and never kept on an
+  item: a person who joins the team is in the team's lane at once, for
+  what they asked before too. A request's card says it, `lane: Managers`.
+- Work that links `came-from` a request is in that request's lane, so
+  its gate holds the work as well. Any other item is in its own asker's.
+- A lane says nothing of who may file, which the space's members and
+  filers say, or of who may accept, which the lifecycle says. A
+  manager's request is accepted, declined with a reason, or resolved as
+  already done, like any other.
+- A product that files for people asks the hub which lane a person
+  would enter: `GET /api/v1/workspaces/<slug>/lanes?person=<email>`
+  answers `{person, lane, gate}`, to a module's app for its own space
+  and each space a type of its lives in, and to a person who reads the
+  space. Without `person` it lists the lanes.
 
 #### Pictures as proof
 
@@ -5859,7 +5910,7 @@ them makes alternatives, and parentheses group them:
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, `none`, or `asked` (a person asked for one) (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, `waiting` (an open question on it, VAN-3137), or `unclear` (a newcomer could not read its title and no rewrite passed the title judge, VAN-0023; a person retitles it); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
-| `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or started and in line), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
+| `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or started and in line), `incoming` (a request the team did not file, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -9369,10 +9420,12 @@ kind: { name: Payments risks, base: risk }
   it is theirs to change but the moves its lifecycle gives them.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
-  taken away after they filed). A member's request may go straight to
-  work. One from anyone else is aligned first (VAN-3148,
-  guide#alignment): the hub refuses to accept it until an alignment
-  that fits stands on it. A question or a problem report (its `type`
+  taken away after they filed). That says who may file. What a request
+  waits for is its lane's word, `lane: Managers` (guide#lanes): one from
+  a lane that is weighed is aligned first (VAN-3148, guide#alignment),
+  so the hub refuses to accept it until an alignment that fits stands
+  on it. By default only the lane `Outside` is weighed, and a person who
+  only reads the space is in it. A question or a problem report (its `type`
   label) asks for no change, so it needs no alignment. Its lifecycle:
   `new`, `triaging` (with the triage agent), `triaged`, `accepted`
   (under way), `resolved`, `declined`, `duplicate`, and `withdrawn`.
@@ -9410,12 +9463,12 @@ kind: { name: Payments risks, base: risk }
   there. A person sets the request's owner, scope, and `size` as on any
   item, and accepts it (a note is optional), declines it (note), marks it a duplicate
   (`link:duplicates`), or asks the asker, straight from `new`. A
-  request from outside the team is aligned first, by the person's own
+  request whose lane is weighed is aligned first, by the person's own
   agent or with Align it with Sprout on its page.
 - Where a triage agent is installed (VAN-3134, guide#the-triage-job), a
   request goes to it: by itself when the install says so, or with one
-  press of Triage, which needs nothing from the person; one asked from
-  outside the team goes to it by itself either way. In `triaging`
+  press of Triage, which needs nothing from the person; one whose
+  lane is weighed goes to it by itself either way. In `triaging`
   only the agent moves it: to `triaged` (owner, scope, and size set), to
   `duplicate`, to `declined` when it quotes the line the request goes
   against (VAN-3149), or back to `new` with what it tried and what it
@@ -10629,14 +10682,15 @@ Sprout all follow it.
 
 **When the hub asks for one** (VAN-3148):
 
-- An ask from outside the team of its space waits for one. Outside
-  means its asker is no member of the space, read now, or it links
-  `came-from` an item whose asker is none of that item's space. Until
+- An ask whose lane is weighed waits for one (guide#lanes). By default
+  that is the lane `Outside`: everyone but the people who write the
+  space and its owner's managers. Work that links `came-from` an item
+  whose asker is in such a lane waits too. Both are read now. Until
   an alignment that says `fits` stands on it, the hub refuses the move
   that accepts it (a request into `accepted`, an item out of `triage`)
   and the move that approves its design. The refusal says `Align it
   first`.
-- Work asked from inside the team is weighed only when it is hard. The
+- Work from a lane that is not weighed is weighed only when it is hard. The
   hub does not ask. Weigh it in Shaping when its fix trips one of the
   four wires below.
 - An alignment that says `against` holds those two moves for anyone,
@@ -10652,7 +10706,7 @@ program's lines: its spine (`vantage_read <space>/spine`), the records
 that govern what it touches (`vantage_find` in the program's registry),
 the standard for its scope, and its roadmap. Answer six things:
 
-1. **Who asked,** and how they stand: `asker stands:` on the card.
+1. **Who asked,** and the group they are in: `lane:` on the card.
 2. **Is what it claims true?** Check each claim it rests on against the
    code, the records, or the data. Say which you checked.
 3. **What is the problem under the ask?** A request often names a fix.

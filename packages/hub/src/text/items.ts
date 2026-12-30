@@ -311,7 +311,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
   const frontier = c.related.partsTotal > 0 || f.item.links.some((l) => l.rel === 'waits-on');
   return [
     `${c.key}: ${c.title}  version ${c.version}  ${c.kind} ${c.kindName}`,
-    `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
+    `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}${c.lane ? ` (lane: ${c.lane})` : ''}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
     ...(c.delegated ? [`delegated ${c.delegated}`] : []),
     ...(c.claim ? [`working now: ${c.claim}`] : []),
     ...(c.talking ? [`in a conversation now: ${talkingText(c.talking, c.stateText)}`] : []),

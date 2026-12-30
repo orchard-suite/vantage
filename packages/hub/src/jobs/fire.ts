@@ -243,7 +243,7 @@ async function sendWaiting(ctx: AppContext, i: Install): Promise<Fired> {
   return { install: i.id, person: null, skipped: `sent it ${sent} waiting; it looks once the space is quiet` };
 }
 
-/** Whether an item's asker stands outside the team of its space, read now. */
+/** Whether an item's asker is in a lane its space weighs (VAN-3155), read now. */
 async function fromOutside(db: Db, itemId: string): Promise<boolean> {
   const item = await stateById(db, itemId);
   return !!item && (await weighedOf(db, item)).outside;

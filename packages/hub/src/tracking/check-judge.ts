@@ -16,7 +16,8 @@ import { itemTransaction, lockItems } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { classOf, type KindRow } from './kinds.ts';
 import { checkMoveFrom } from './proof-check.ts';
-import { levelOf, stepsIn } from './steps.ts';
+import { levelOf } from './steps.ts';
+import { stepsFor } from './lanes.ts';
 import { append, HUB, stateById } from './store.ts';
 import { rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
@@ -47,8 +48,8 @@ async function waiting(db: Db): Promise<{ id: string; orgId: string; kind: KindR
   for (const k of kinds) {
     const states = [...new Set(k.definition.moves.filter((m) => m.step === 'check').map((m) => m.from))];
     const rows = await db.query<{ id: string; workspace_id: string }>("select id, workspace_id from items where kind_id = $1 and state = any($2::text[])", [k.id, states]);
-    const levels = await stepsIn(db, rows.map((r) => r.workspace_id));
-    for (const r of rows) if (levelOf('check', k.definition.steps, levels.get(r.workspace_id)) === 'proof') out.push({ id: r.id, orgId: k.org_id, kind: k });
+    const levels = await stepsFor(db, rows.map((r) => ({ id: r.id, workspaceId: r.workspace_id })));
+    for (const r of rows) if (levelOf('check', k.definition.steps, levels.get(r.id)) === 'proof') out.push({ id: r.id, orgId: k.org_id, kind: k });
   }
   return out;
 }
