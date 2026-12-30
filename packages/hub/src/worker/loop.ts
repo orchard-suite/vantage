@@ -56,6 +56,7 @@ import { runGenerate } from '../revise/generate.ts';
 import { createScheduler, queueCensus } from './schedule.ts';
 import { randomId } from '../crypto.ts';
 import { readGatewaySpend } from '../money/gateway-spend.ts';
+import { readMoves } from '../toolshed/moves.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
 import { duePass, lastDuePass } from '../tracking/notify-items.ts';
@@ -227,6 +228,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // The version the runtime runs of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'gateway-read') return readGatewaySpend(ctx, job.org_id);
+    if (job.kind === 'tool-moves') return readMoves(ctx, job.org_id);
     // An agent that signed in with no name takes its template's.
     if (job.kind === 'agent-names') return nameAgents(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);

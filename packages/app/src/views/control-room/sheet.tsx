@@ -52,8 +52,8 @@ function Big({ of }: { readonly of: readonly (readonly [string | number, string]
 const both = (list: readonly string[]): string => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
 /** Whether a tool can be given to, or taken from, one person or a whole team here. */
-const forPerson = (m: PaneModel, t: PaneTool): boolean => m.gives && t.to === 'anyone';
-const forTeam = (m: PaneModel, t: PaneTool, team: PaneTeam): boolean => m.gives && team.id !== NO_TEAM && (t.to === 'anyone' || (t.to === 'group' && !!team.group));
+const forPerson = (m: PaneModel, t: PaneTool): boolean => m.gives && !!t.gives;
+const forTeam = (m: PaneModel, t: PaneTool, team: PaneTeam): boolean => forPerson(m, t) && team.id !== NO_TEAM;
 
 function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson; readonly sheet: Sheet | undefined }) {
   const team = nameOf(m, 'team', p.team);

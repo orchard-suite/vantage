@@ -8,7 +8,7 @@
 import type { Db } from '../db/db.ts';
 import { dayOf, instantOf, wallOf } from '../day.ts';
 import { areaRowsSeen, unseenBy } from '../audit.ts';
-import { MACHINE_ACTS } from './change-words.ts';
+import { DIRECTORY, DIRECTORY_ACTS, MACHINE_ACTS } from './change-words.ts';
 import type { ChangesFilter, Undo } from './changes-shape.ts';
 
 /** An act by a person, as the audit keeps it, with names for its ids. */
@@ -63,7 +63,7 @@ interface Row {
 }
 
 /** A machine's act: a worker or the hub's own, or a run it does whoever it names. */
-export const MACHINE = `(a.surface in ('worker', 'system') or a.what = any('{${MACHINE_ACTS.join(',')}}'::text[]))`;
+export const MACHINE = `((a.surface in ('worker', 'system') and a.what <> all('{${DIRECTORY_ACTS.join(',')}}'::text[])) or a.what = any('{${MACHINE_ACTS.join(',')}}'::text[]))`;
 
 /** The first instant of a YYYY-MM-DD in the estate's zone, and of the day after; undefined when it names no day. */
 export function dayBounds(day: string): { readonly since: Date; readonly until: Date } | undefined {
@@ -111,11 +111,11 @@ export async function peopleActs(db: Db, orgId: string, ask: ChangesAsk): Promis
       const whom = typeof r.details.userId === 'string' ? names.user.get(r.details.userId) : undefined;
       return {
         ...(whom ? { whom } : {}),
-        ...(isToolAct(r.what) ? { things: listed(strings(r.details.names)) } : {}),
+        ...(r.what.startsWith('tool.') ? { things: listed(strings(r.details.names)) } : {}),
         id: r.id,
         at: new Date(r.at),
         what: r.what,
-        who: names.user.get(by) ?? by,
+        who: by === DIRECTORY ? 'The directory' : (names.user.get(by) ?? by),
         ...(via ? { via } : {}),
         ...(target ? { target } : {}),
         ...(undos.has(r.id) ? { undo: undos.get(r.id)! } : {}),
