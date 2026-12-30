@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.6](https://github.com/orchard-suite/vantage/compare/v11.84.5...v11.84.6) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** name whom warm boxes are for once ([e0b3f89](https://github.com/orchard-suite/vantage/commit/e0b3f897234a040e2f988ad0d6b2caf385be296a))
+
 ## [11.84.5](https://github.com/orchard-suite/vantage/compare/v11.84.4...v11.84.5) (2026-12-30)
 
 ### Bug Fixes
