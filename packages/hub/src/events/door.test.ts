@@ -54,6 +54,10 @@ describe('the event door', () => {
     const labelled = await send(forms, event({ id: 'evt-2' }, { labels: { offering: 'refunds', way: 'ask_us' } }));
     expect(labelled.status).toBe(201);
     expect((await findItem(t.ctx, admin.principal, labelled.body['key'] as string)).item.labels).toMatchObject({ offering: 'refunds', way: 'ask_us' });
+    // One that names its type is held to what the type asks.
+    const typed = await send(forms, event({ id: 'evt-4' }, { labels: { type: 'question', offering: 'refunds' } }));
+    expect(typed.status).toBe(400);
+    expect(typed.body['error']).toContain('type question asks no labels');
     const stray = await send(forms, event({ id: 'evt-3' }, { labels: { colour: 'red' } }));
     expect(stray.status).toBe(400);
     expect(stray.body['error']).toContain('has no label colour');

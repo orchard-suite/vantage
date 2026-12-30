@@ -9,13 +9,15 @@
  * people for goes with the moves and the kind's labels (`mirror-asks.ts`).
  * The mapping
  * maps each status to its own state, and each board is a shared view of
- * the kind's board (`mirror-boards.ts`). A mapping that changes owes a full
+ * the kind's board (`mirror-boards.ts`). Each version is a milestone
+ * (`mirror-versions.ts`), and each shared dashboard a dashboard of the space
+ * (`mirror-dashboards.ts`). A mapping that changes owes a full
  * read, so every item takes its exact status on the next run; the tickets
  * of this run are written by the new mapping already. What did not come
  * across is kept on the mirror (`setup`), for its Settings and its answer.
  * A setup that changes nothing writes nothing.
  */
-import type { TrackerSetup } from '@vantage/connectors';
+import type { SetupDashboards, TrackerSetup } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
@@ -27,6 +29,8 @@ import { inKindTerms } from '../tracking/import-kinds.ts';
 import { newNeeds, NO_ASKS, type KeptAsks } from './mirror-asks.ts';
 import { placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
+import { mirrorDashboards } from './mirror-dashboards.ts';
+import { tilePlace, type Placed } from './mirror-place.ts';
 import { mirrorVersions } from './mirror-versions.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, holdsWorkflow, kindStatuses, remapped, typeIsOf, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
@@ -94,7 +98,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   if (!home || !setup.statuses.length) return undefined;
   const p = writerOf(source, m);
   const { mapping, written } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), home.address.split('/')[0]);
-  // A board's filter also names the fields every mirror carries.
+  // A board's filter, and a dashboard's, also names the fields every mirror carries.
   const carried = withStandardLabels(mapping, m.standard);
   const lines: string[] = [];
   const teams = await spaceTeams(ctx.db, m.org_id, m.workspace_id);
@@ -114,7 +118,8 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
       return false;
     }
   };
-  for (const kind of await placedKinds(ctx, m.workspace_id, home, mapping)) {
+  const placed = await placedKinds(ctx, m.workspace_id, home, mapping);
+  for (const kind of placed) {
     const statuses = kindStatuses(setup, mapping, kind, home);
     if (!statuses.length) continue;
     const raw = workflowOf(setup, statuses, kind, mapping);
@@ -171,21 +176,23 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   // A new mapping owes a full read, and starts the list of what it could not place again.
   if (text !== undefined) await ctx.db.query("update workspace_mirrors set mapping = $2, read_all = true, unmapped = '{}'::jsonb where workspace_id = $1", [m.workspace_id, text]);
   let views = 0;
+  const labels = labelFields(carried, setup);
   const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
   for (const { kind, w } of flows.values()) {
     if (!ws) break;
     const place = placeOf(ws.slug, kind.address);
     const before = boardViewsAt(settings, place);
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
-    const categories = new Map<string, string[]>();
+    const categories = new Map<string, string[]>([['not-started', []], ['in-progress', []], ['done', []]]);
     for (const s of setup.statuses) if (w.stateOf.has(s.id)) categories.set(s.class, [...(categories.get(s.class) ?? []), w.stateOf.get(s.id)!]);
-    const made = boardViews(setup, kind, w, { project: m.project, states, categories, people: mapping.people, labels: labelFields(carried, setup) }, by, dayOf(), before);
+    const made = boardViews(setup, kind, w, { project: m.project, states, categories, people: mapping.people, labels }, by, dayOf(), before);
     lines.push(...made.lines);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);
     if (JSON.stringify(next) !== JSON.stringify(before)) await keepBoardViews(ctx.db, m.workspace_id, place, next);
   }
   const known = await keepVersions(ctx, p, m, setup, lines);
+  if (setup.dashboards && ws) await keepDashboards(ctx, m, ws.slug, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }, lines);
   await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}) } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
   return { drawn, remapped: text !== undefined, views, lines };
@@ -205,6 +212,16 @@ async function keepVersions(ctx: AppContext, p: Principal, m: MirrorRow, setup: 
   if (!setup.versions.list.length) return before || !setup.versions.unread;
   if (!before) await ctx.db.query('update workspace_mirrors set read_all = true where workspace_id = $1', [m.workspace_id]);
   return true;
+}
+
+/** Draws the setup's dashboards in the space, adding what did not come across to the setup's lines. */
+async function keepDashboards(ctx: AppContext, m: MirrorRow, space: string, setup: TrackerSetup, dashboards: SetupDashboards, placed: Placed, lines: string[]): Promise<void> {
+  try {
+    lines.push(...(await mirrorDashboards(ctx, m, space, dashboards, tilePlace(m.project, setup, dashboards, placed))).lines);
+  } catch (err) {
+    lines.push(`dashboards: not written: ${(err as Error).message}`);
+    ctx.log.warn('mirror.dashboards.failed', { workspaceId: m.workspace_id, error: (err as Error).message });
+  }
 }
 
 /**

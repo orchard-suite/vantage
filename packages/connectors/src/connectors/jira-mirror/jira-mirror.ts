@@ -38,6 +38,7 @@ import { mediaType } from '../../media-type.ts';
 import { FIELDS_MAX, jiraExtraFields, jiraReader, JiraSourceSchema, readJiraFields, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
 import type { ExtraFields } from '../../trackers/jira-fields.ts';
 import type { FilledTicket, Ticket } from '../../trackers/ticket.ts';
+import { holdDashboards } from '../../trackers/jira-dashboards.ts';
 import { readJiraSetup } from '../../trackers/jira-setup.ts';
 import type { TrackerSetup } from '../../trackers/setup.ts';
 
@@ -133,6 +134,7 @@ async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch
   // The mark stays as the last net left it, so the next net reads every change since.
   const mark = ctx.kept?.get(SINCE);
   if (mark !== undefined) ctx.kept?.set(SINCE, mark);
+  holdDashboards(ctx);
   ctx.log.info('jira mirror read named', { project: ctx.config.project, named: ctx.config.keys?.length ?? 0, tickets: tickets.length, gone: named.gone.length });
   const filled = await fillRead(ctx, extra, false);
   return { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(filled ? { filled } : {}), ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
@@ -200,8 +202,9 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
     const warned: string[] = [];
-    const setup = await readJiraSetup(ctx, extra).catch((err: unknown): TrackerSetup | undefined => {
+    const setup = await readJiraSetup(ctx, extra, ctx.config.readAll).catch((err: unknown): TrackerSetup | undefined => {
       if (ctx.signal.aborted) throw err;
+      holdDashboards(ctx);
       ctx.log.warn('jira mirror setup not read', { error: (err as Error).message });
       warned.push(`the project's statuses and boards were not read: ${(err as Error).message}`.slice(0, 400));
       return undefined;

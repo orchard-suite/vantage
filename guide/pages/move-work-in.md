@@ -50,6 +50,8 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
 - A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
+- Each Jira dashboard your team shares becomes a [dashboard](view:dashboards) of the space. A list stays a list, and a chart stays a chart. While the copy follows Jira, change the dashboard there.
+- A few Jira tiles have no match here. The space's settings name each one, and why. Nobody can read a dashboard that a person keeps private in Jira, so ask that person to share it first.
 - The space's settings list tickets that could not be placed, and why.
 - The kind takes the moves Jira allows. If Jira does not let work go from **To Do** to **Done**, neither does Vantage once you leave Jira.
 - Each move says who may make it: any member, the space's leads, a team, the person on the item, or only a rule. If a Jira role such as **QA leads** has no team here, the space's leads get its moves. Make a team with the same name, give it the space, and the next read hands the moves to that team.

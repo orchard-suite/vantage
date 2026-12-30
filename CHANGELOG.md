@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.111.0](https://github.com/orchard-suite/vantage/compare/v11.110.0...v11.111.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read a jira site's dashboards ([370d87f](https://github.com/orchard-suite/vantage/commit/370d87fe640254fae4ba6e7aaabaf3770cd6a586))
+* **vantage:** draw a jira team's dashboards ([79af636](https://github.com/orchard-suite/vantage/commit/79af6360f3cb52a2823a9f3f86cee83cbe06db51))
+* **vantage:** say which jira fields hold several ([b58ec30](https://github.com/orchard-suite/vantage/commit/b58ec3043ab7fa5e088f8fda7e42b435b34dcb7b))
+
+## [11.110.0](https://github.com/orchard-suite/vantage/compare/v11.109.1...v11.110.0) (2026-12-30)
+
+### Features
+
+* **vantage:** list the types of request on a kind ([c84fe96](https://github.com/orchard-suite/vantage/commit/c84fe96a45f74d3eef4fa2ee48ffe444a7b0ace0))
+* **vantage:** show request types and ask their fields ([a73e823](https://github.com/orchard-suite/vantage/commit/a73e82328c818608d0ef791a1d47cdf751f4f954))
+* **vantage:** give each request type its form and owner ([c7b55fc](https://github.com/orchard-suite/vantage/commit/c7b55fc70cd88842d83f69e034c30d5264990e96))
+
 ## [11.109.1](https://github.com/orchard-suite/vantage/compare/v11.109.0...v11.109.1) (2026-12-30)
 
 ### Bug Fixes
