@@ -200,5 +200,6 @@ export const NO_BADGE: Readonly<Record<string, string>> = {
   health: 'Duty work. A badge would pay for trouble.',
   audit: 'A page to look at.',
   'sign-in': 'Everyone does it.',
+  rules: 'Runs by itself. The hub does the act, so nobody earns it.',
   filing: 'A rule a space sets. The agent keeps it, so nobody earns it.',
 };
