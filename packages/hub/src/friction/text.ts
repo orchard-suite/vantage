@@ -2,7 +2,7 @@
  * A person's friction score as text (VAN-3196): `friction` answers the
  * numbers first, then a section for each measure by day
  * (`friction#cards`, `friction#questions`, `friction#steps`,
- * `friction#filed`, `friction#finders`, `friction#runs`,
+ * `friction#filed`, `friction#changes`, `friction#finders`, `friction#runs`,
  * `friction#releases`, `friction#points`). A person reads their own score (VAN-3088). A
  * reader of the Friction room gets the hub's score under it, as
  * `friction#hub`, which the caller hands in as text.
@@ -41,7 +41,8 @@ export function frictionText(s: Score, f: Finders | null): string {
     `- Questions in chat per 100 messages you typed: ${rate(h.chatRate)}${h.chatRate === null ? ' (no turn has said how many it asked)' : ` (${h.told} messages said)`}.`,
     `- Questions agents asked on items per 100 messages you typed: ${rate(h.itemRate)} (${h.itemAsked} questions, ${h.typed} messages).`,
     `- Steps asked of you: ${h.steps}.`,
-    `- Items filed today: ${h.filedToday}; this week ${h.filed}, ${share(h.sameDay, h.filed)} closed the day they were filed.`,
+    `- Items filed today: ${h.filedToday}; this week ${h.filed}, ${share(h.sameDay, h.filed)} closed the day they were filed. Neither is better or worse.`,
+    `- Changes your agents made that name an item or a feature: ${share(h.changes.named, h.changes.made)} of ${h.changes.made}.`,
     `- Runs: ${h.runs.finished} finished, ${h.runs.stopped} stopped, ${h.runs.sentBack} sent back, ${h.runs.restarted} restarted.`,
   );
   if (s.turned.length) {
@@ -76,6 +77,8 @@ export function frictionText(s: Score, f: Finders | null): string {
   if (seen.size) L.push('', `Seen done with nobody's word, by what saw it: ${by(0, STEP_SIGHTS)}. By what woke the look: ${by(1, STEP_WOKE)}.`);
   L.push('', '## Filed', '', '| Day | Filed | Closed the same day | Share |', '|---|---|---|---|');
   for (const d of s.days) if (d.filed) L.push(`| ${d.day} | ${d.filed} | ${d.sameDay} | ${share(d.sameDay, d.filed)} |`);
+  L.push('', '## Changes', '', '| Day | Made | Named an item or a feature | Share |', '|---|---|---|---|');
+  for (const d of s.days) if (d.changes.made) L.push(`| ${d.day} | ${d.changes.made} | ${d.changes.named} | ${share(d.changes.named, d.changes.made)} |`);
   L.push('', '## Finders', '');
   if (!f) L.push('Not counted: the hub could not read the finders.');
   else if (!f.length) L.push('None.');
@@ -104,7 +107,7 @@ export async function frictionOutline(ctx: AppContext, p: Principal, hub = false
   return [
     `${FRICTION_ADDRESS}  your friction score, the last ${s.days.length} days: ${h.cards ? `${h.cards.real} cards truly need you, ${h.cards.gate} wait for your own move, ${h.cards.upkeep} not yours to do` : 'no cards counted today'}; vantage_read ${FRICTION_ADDRESS}#<section>`,
     ...(s.turned.length ? [`${FRICTION_ADDRESS}#turned-the-wrong-way  ${s.turned.length}`] : []),
-    ...['cards', 'questions', 'steps', 'filed', 'finders', 'runs', 'releases', 'points'].map((x) => `${FRICTION_ADDRESS}#${x}`),
+    ...['cards', 'questions', 'steps', 'filed', 'changes', 'finders', 'runs', 'releases', 'points'].map((x) => `${FRICTION_ADDRESS}#${x}`),
     `${FRICTION_ADDRESS}/points  every friction point; ${FRICTION_ADDRESS}/points/<slug> reads one, and a write there adds one`,
     ...(hub ? [`${FRICTION_ADDRESS}#hub  the whole hub's score, what to tune first, and what the hub did by itself`] : []),
   ];

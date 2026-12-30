@@ -151,7 +151,7 @@ async function checkCounted(ctx: AppContext, p: Principal, c: Counted): Promise<
     await requireWorkspace(ctx.db, p, c.space, 'viewer');
     if (!(await readNow(ctx.db, p.orgId, c)).length) throw badRequest(`${c.reads} in ${c.space} reads no number now; name a number a connector there has read, as catalog:svc-orders#open_incidents`);
   }
-  if (c.from === 'score' && 'measure' in c && !measures().includes(c.measure)) throw badRequest(`the score keeps no measure ${c.measure}; it keeps ${measures().join(', ')}, or count from one of its ten numbers with metric: ${Object.keys(METRICS).join(', ')}`);
+  if (c.from === 'score' && 'measure' in c && !measures().includes(c.measure)) throw badRequest(`the score keeps no measure ${c.measure}; it keeps ${measures().join(', ')}, or count from one of its own numbers with metric: ${Object.keys(METRICS).join(', ')}`);
 }
 
 /** The last day a watched number is watched: the one named, else WATCH_DAYS from today, or for good on `never`. A point of any other count is kept for good. */

@@ -3,7 +3,7 @@
  * its own in the score. A point says what it costs a person, how it is
  * counted, which way is better, its target, its number on the day it was
  * named, the record or item that named it, and the item that fixes it.
- * The ten numbers the score began with are points in the same list, and
+ * The numbers the score began with are points in the same list, and
  * so is every point an agent adds: one list (VAN-0029). A point is
  * counted one of three ways: from a number the score already keeps, from
  * item history, which the worker counts by day, or by the hub's own
@@ -22,7 +22,7 @@ export type LoadNumber = (typeof LOAD_NUMBERS)[number];
 
 /** How a point is counted. */
 export type Counted =
-  /** From a number the score keeps: one of its ten, or a measure it keeps by day, one part of it or all. */
+  /** From a number the score keeps: one it shows, or a measure it keeps by day, one part of it or all. */
   | { readonly from: 'score'; readonly metric: Metric }
   | { readonly from: 'score'; readonly measure: string; readonly part?: string | undefined; /** The measure it is a share of. */ readonly of?: string | undefined }
   /** From item history: the events of one type whose data holds each field named, asked of the person (`to`) or made by them (`by`). */
@@ -73,7 +73,7 @@ export interface Point {
 const POINT = MEASURE.point;
 const POINT_OF = MEASURE.pointOf;
 
-/** The day the score's ten numbers were named. */
+/** The day the score's own numbers were named. */
 const SCORE_NAMED = '2026-12-16';
 
 const kebab = (m: string): string => m.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -89,7 +89,7 @@ export const BUILTIN: readonly Omit<Point, 'builtin' | 'until'>[] = [
     costs: METRICS[m].words,
     counted: { from: 'score' as const, metric: m },
     better: METRICS[m].better,
-    // The one of the ten whose target someone chose: cards that are not the person's to do (VAN-3205).
+    // The one of these whose target someone chose: cards that are not the person's to do (VAN-3205).
     target: m === 'upkeep' ? 0 : null,
     namedBy: 'VAN-3196',
     fixedBy: null,
