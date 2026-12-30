@@ -16,13 +16,6 @@ import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
-import { evidenceText, pictureSrc, type TickEvidence } from '../tracking/criteria.ts';
-
-/** A tick's picture, to draw beside its line. */
-const pictureOf = (key: string, e: TickEvidence): { picture?: { src: string; name: string } } => {
-  const src = pictureSrc(key, e);
-  return src && 'name' in e ? { picture: { src, name: e.name } } : {};
-};
 import { calendarDay, dayOf, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import type { Look } from '../tracking/look.ts';
@@ -34,6 +27,7 @@ import { waitWords } from '../floor/words.ts';
 import { runResult, type ShownRound } from './run-result.ts';
 import type { DelegationBox, RunsPanel } from './item-runs-data.ts';
 import type { Prose } from './desk-stage-model.ts';
+import { lineProse, lineView, type LineView } from './criteria-view.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import { forWhom, named } from './marks.ts';
 import { nameOf } from './people.ts';
@@ -214,7 +208,7 @@ export interface ItemModel {
   /** For an open item: the snooze choices of its workspace, and when it comes back if the reader snoozed it (VAN-3141). */
   readonly snooze?: { readonly choices: readonly string[]; readonly until?: string; readonly auto?: boolean; readonly follows?: string };
   /** Its Done when lines not yet met, and a move to done with no note, for the reader's move. */
-  readonly move: { readonly open: readonly string[]; readonly done?: string };
+  readonly move: { readonly open: readonly Prose[]; readonly done?: string };
   readonly agents?: { readonly runs: RunsShown; readonly floor?: FloorRun };
   readonly reader: string;
   readonly me?: string;
@@ -227,7 +221,7 @@ export interface ItemModel {
   readonly proposal?: ProposalModel;
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | WorkBody;
   readonly goal?: GoalModel;
-  readonly criteria?: { readonly words: string; /** A builder takes its kind: a line is met by a commit first, any other item's by a note. */ readonly code?: true; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
+  readonly criteria?: { readonly words: string; /** A builder takes its kind: a line is met by a commit first, any other item's by a note. */ readonly code?: true; readonly rows: readonly LineView[] };
   readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly look: Look; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Shape this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
@@ -514,7 +508,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     held: m.held,
     watching: m.watching,
     ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed?.until ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}), ...(m.snoozed?.follows ? { follows: `${m.snoozed.follows.key} ${m.snoozed.follows.title}` } : {}) } }),
-    move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
+    move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => lineProse(x.md ?? x.text, m.keys)), ...(m.doneTo ? { done: m.doneTo } : {}) },
     ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
@@ -529,7 +523,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
       : c.hasBody ? { body: workBody(c.key, m.body, m.keys) } : {}),
     ...(goal ? { goal } : {}),
-    ...(c.criteria?.length ? { criteria: { ...(m.code ? { code: true as const } : {}), words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
+    ...(c.criteria?.length ? { criteria: { ...(m.code ? { code: true as const } : {}), words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => lineView(c.key, x, m.keys)) } } : {}),
     ...(partsTotal || partsHidden || sealed.length || add
       ? {
           parts: {

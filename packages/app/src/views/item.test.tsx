@@ -90,7 +90,7 @@ describe('an item', () => {
 describe("an item's sections", () => {
   test('a writer ticks a criterion with its evidence, or opens a met one again', async () => {
     const sent = wire();
-    const { container } = drawWith(item({ criteria: { words: '1 of 2 met', rows: [{ n: 1, text: 'It warms.', met: 'commit abc1234, 2026-12-01' }, { n: 2, text: 'It expires.' }] } }));
+    const { container } = drawWith(item({ criteria: { words: '1 of 2 met', rows: [{ n: 1, text: 'It warms.', line: { html: 'It warms.' }, met: { html: 'commit abc1234, 2026-12-01' } }, { n: 2, text: 'It expires.', line: { html: 'It expires.' } }] } }));
     fireEvent.click([...container.querySelectorAll('#done-when button')].find((b) => b.textContent === 'Open again')!);
     await settle();
     expect(sent[0]).toMatchObject({ url: `${api}/ticks`, body: { criterion: 1, open: true } });

@@ -1,7 +1,41 @@
 /**
- * An item's criteria (VAN-0007): how many of its Done when are met, as a
- * heading says it, and the styles of the list the app draws.
+ * An item's criteria (VAN-0007): each line of its Done when as a page
+ * draws it, and the styles of the list. A line and its evidence are one
+ * line of Markdown each, so a link in either is a link on every page that
+ * lists them.
  */
+import type { KeyLinks } from '@vantage/model';
+import { renderLine } from '@vantage/render';
+import { plainText } from '../decisions/lead.ts';
+import { dayOf } from '../day.ts';
+import { evidenceText, pictureSrc, type Criterion } from '../tracking/criteria.ts';
+import type { Prose } from './desk-stage-model.ts';
+
+/** A line of a Done when as a page draws it. */
+export interface LineView {
+  readonly n: number;
+  /** Its words alone, for a place that draws no links, such as a menu. */
+  readonly text: string;
+  readonly line: Prose;
+  /** What met it, and the day; absent while it is open. */
+  readonly met?: Prose;
+  readonly picture?: { readonly src: string; readonly name: string };
+}
+
+/** One line of Markdown as a page draws it; a key links where `links` names it. */
+export const lineProse = (markdown: string, links: KeyLinks = new Map()): Prose => ({ html: renderLine(markdown, links) });
+
+/** A criterion as a page draws it. */
+export function lineView(key: string, c: Criterion, links?: KeyLinks): LineView {
+  const e = c.tick?.evidence;
+  return {
+    n: c.n,
+    text: plainText(c.text),
+    line: lineProse(c.md ?? c.text, links),
+    ...(c.tick && e ? { met: lineProse(`${evidenceText(e)}, ${dayOf(c.tick.at)}`, links) } : {}),
+    ...(e && 'picture' in e ? { picture: { src: pictureSrc(key, e)!, name: e.name } } : {}),
+  };
+}
 
 export const CRITERIA_CSS = `
 .crit-list{list-style:none;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}

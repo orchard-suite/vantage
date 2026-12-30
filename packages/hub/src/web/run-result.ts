@@ -7,6 +7,7 @@
 import type { KeyLinks } from '@vantage/model';
 import type { Round } from '../tracking/item-runs.ts';
 import type { Prose } from './desk-stage-model.ts';
+import { lineProse } from './criteria-view.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import { escapeHtml } from './html.ts';
 import { fileLink } from '../tracking/file-preview.ts';
@@ -17,7 +18,7 @@ export type ShownRound = Round & { readonly result: RunResult | null };
 /** What an ended round brought. */
 export interface RunResult {
   readonly summary?: Prose;
-  readonly lines: readonly { readonly text: string; readonly proofs: readonly Prose[] }[];
+  readonly lines: readonly { readonly line: Prose; readonly proofs: readonly Prose[] }[];
   /** The files it made that no line cites, other than its summary page. */
   readonly files: readonly { readonly name: string; readonly href: string }[];
   /** Its summary page, when it made one. */
@@ -48,7 +49,7 @@ export function runResult(r: Round, files: readonly ItemFile[], keys: KeyLinks, 
     }
     return { html: keyedHtml(p, keys) };
   };
-  const lines = (e.evidence ?? []).map((x) => ({ text: x.line, proofs: x.proof.map(proof) }));
+  const lines = (e.evidence ?? []).map((x) => ({ line: lineProse(x.line, keys), proofs: x.proof.map(proof) }));
   const made = (e.files ?? []).filter((id) => id !== e.report && !cited.has(id));
   const report = e.report ? held.get(e.report) : undefined;
   return {

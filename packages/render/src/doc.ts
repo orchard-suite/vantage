@@ -414,10 +414,20 @@ let shared: MarkdownIt | undefined;
  */
 export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks): DocPage {
   shared ??= build();
-  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], away };
+  const env = envOf(viewId, files, away, links);
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
   return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, prompts: env.prompts, sections: sectionsOf(tokens), away: env.awayRefs };
+}
+
+/** One line of Markdown as HTML with no block around it: its links, keys, bold, and code are drawn, and a mark that would open a block stays words. */
+export function renderLine(markdown: string, links?: KeyLinks): string {
+  shared ??= build();
+  return shared.renderInline(markdown, envOf('', undefined, undefined, links));
+}
+
+function envOf(viewId: string, files: DocFiles | undefined, away: DocAway | undefined, links: KeyLinks | undefined): Env {
+  return { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], prompts: [], draw: files, taken: new Set(), awayRefs: [], away };
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
