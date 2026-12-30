@@ -108,7 +108,26 @@ function badOnes(rows: readonly Bad[]): Bad[][] {
   });
 }
 
-/** Opens a problem for each way an app fails too much, and adds to an open one what now fails that way too. Runs after answers with failed calls are counted. */
+/** When a problem's run of bad days began, with the app's version then and the one it worked with before; never before the last one like it closed. */
+async function beginning(db: Db, orgId: string, it: Pick<Problem, 'app' | 'kind' | 'acts'>, now: Date): Promise<Pick<Problem, 'version' | 'before'> & { readonly at: Date } | undefined> {
+  const { app, kind, acts } = it;
+  const closed = (await db.query<{ at: Date | null }>("select max(closed_at) as at from sprout_problems where org_id = $1 and app = $2 and kind = $3 and state = 'closed'", [orgId, app, kind]))[0]?.at;
+  const back = new Date(Math.max(now.getTime() - 60 * DAY_MS, closed ? new Date(closed).getTime() : 0));
+  const began = runBegan(await actDays(db, orgId, it, dayOf(back)));
+  if (!began) return undefined;
+  const fails = await db.query<{ at: Date; version: number | null }>('select at, version from sprout_tool_fails where org_id = $1 and app = $2 and kind = $3 and act = any($4::text[]) and at >= ($5::date - 1) and at > $6 order by at', [orgId, app, kind, acts, began, back]);
+  const start = fails.find((f) => dayOf(new Date(f.at)) >= began);
+  if (!start) return undefined;
+  const at = new Date(start.at);
+  const versions = await db.query<{ version: number; at: Date }>('select version, at from tool_switch_events where org_id = $1 and template = $2 and is_on order by position desc limit 20', [orgId, app]);
+  // Only a version turned on just before it began is one that may have caused it.
+  const turned = versions.find((v) => v.version === start.version);
+  const near = turned && at.getTime() - new Date(turned.at).getTime() < 3 * DAY_MS && new Date(turned.at) <= at;
+  const before = near ? (versions.find((v) => new Date(v.at) < new Date(turned.at) && v.version !== start.version)?.version ?? null) : null;
+  return { at, version: start.version, before };
+}
+
+/** Opens a problem for each way an app fails too much, and adds to an open one what now fails that way too, dated from the first of it: an older fail may be read after a newer one. Runs after answers with failed calls are counted. */
 export async function noteProblems(ctx: Pick<AppContext, 'db' | 'log'>, orgId: string, now = new Date()): Promise<void> {
   const week = new Date(now.getTime() - 7 * DAY_MS);
   const rows = await ctx.db.query<Bad>(
@@ -130,21 +149,15 @@ export async function noteProblems(ctx: Pick<AppContext, 'db' | 'log'>, orgId: s
       const more = acts.filter((a) => !is.acts.includes(a));
       // Whoever is on it took on what failed then, so one that grew waits on an admin again.
       if (more.length) await ctx.db.query("update sprout_problems set acts = acts || $3::text[], state = 'open' where org_id = $1 and id = $2 and state <> 'closed'", [orgId, is.id, more]);
+      const start = await beginning(ctx.db, orgId, { app, kind, acts: [...is.acts, ...more] }, now);
+      if (start && start.at < is.beganAt) await ctx.db.query("update sprout_problems set began_at = $3, version = $4, before = $5 where org_id = $1 and id = $2 and state <> 'closed'", [orgId, is.id, start.at, start.version, start.before]);
       continue;
     }
     const last = new Date(Math.max(...bad.map((b) => +new Date(b.last))));
-    const began = runBegan(await actDays(ctx.db, orgId, { app, kind, acts }, dayOf(new Date(now.getTime() - 60 * DAY_MS)))) ?? dayOf(last);
-    const versions = await ctx.db.query<{ version: number; at: Date }>('select version, at from tool_switch_events where org_id = $1 and template = $2 and is_on order by position desc limit 20', [orgId, app]);
-    const first = await ctx.db.query<{ at: Date; version: number | null }>('select at, version from sprout_tool_fails where org_id = $1 and app = $2 and kind = $3 and act = any($4::text[]) and at >= ($5::date - 1) order by at', [orgId, app, kind, acts, began]);
-    const start = first.find((f) => dayOf(new Date(f.at)) >= began) ?? first.at(-1);
-    const version = start?.version ?? null;
-    // Only a version turned on just before it began is one that may have caused it.
-    const turned = versions.find((v) => v.version === version);
-    const near = turned && start && new Date(start.at).getTime() - new Date(turned.at).getTime() < 3 * DAY_MS && new Date(turned.at) <= new Date(start.at);
-    const before = near ? (versions.find((v) => new Date(v.at) < new Date(turned.at) && v.version !== version)?.version ?? null) : null;
+    const start = await beginning(ctx.db, orgId, { app, kind, acts }, now);
     await ctx.db.query(
       `insert into sprout_problems (id, org_id, app, kind, acts, version, before, began_at, last_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict do nothing`,
-      [`prb_${randomId()}`, orgId, app, kind, acts, version, before, start?.at ?? last, last],
+      [`prb_${randomId()}`, orgId, app, kind, acts, start?.version ?? null, start?.before ?? null, start?.at ?? last, last],
     );
     ctx.log.info('sprout.problem.opened', { orgId, app, kind, acts: acts.length });
   }

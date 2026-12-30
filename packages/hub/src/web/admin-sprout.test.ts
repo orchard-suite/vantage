@@ -97,6 +97,13 @@ describe("Sprout's admin page", () => {
     const home = JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view);
     expect(home.match(/1 time in 2/g)).toHaveLength(1);
     expect(home).toContain('Only background jobs hit it this week, 18 times.');
+    // Fails read later may be older: the problem is dated from the first of them, back to when one like it last closed.
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+    await t.ctx.db.query("insert into sprout_problems (id, org_id, app, kind, acts, state, began_at, last_at, closed_at) values ('shut', $1, 'vantage', 'refused', '{vantage_read}', 'closed', $2, $2, $3)", [owner.orgId, ago(6), ago(4)]);
+    await recordTurn(t.ctx.db, { ...turn, did: { acts: { 'vantage/vantage_read': { calls: 2, errors: 2 } }, fails: [5, 3].map((d) => ({ ...fail('vantage_read'), at: ago(d) })), parts: {}, again: false } });
+    await foldTurns(t.ctx);
+    const began = (await t.ctx.db.query<{ at: Date }>("select began_at as at from sprout_problems where state <> 'closed'"))[0]!.at;
+    expect(Math.round((Date.now() - new Date(began).getTime()) / 86_400_000)).toBe(3);
     // A second way it fails adds a problem, and still no second line for the app.
     await recordTurn(t.ctx.db, { ...turn, did: { acts: { 'vantage/vantage_find': { calls: 9, errors: 9 } }, fails: Array.from({ length: 9 }, () => ({ ...fail('vantage_find'), kind: 'down' as const })), parts: {}, again: false } });
     await foldTurns(t.ctx);
