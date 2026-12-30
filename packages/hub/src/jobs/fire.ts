@@ -12,7 +12,7 @@
  * past its install's budget, or the organization's cap, holds back and
  * keeps why. What a fire sends is its own outbox (runner.ts).
  */
-import { itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
+import { afterHeld, itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
 import { isShipped, kindById, kindIds, type KindDef } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -117,7 +117,7 @@ async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown
   if (rows.length) await wakeWorkers(db);
 }
 
-/** Has a space job look again now for the work that waits on it: its last run was stopped with some of it undone. */
+/** Has a space job look again now for the work that waits on it: its last run ended or was stopped with some of it undone. */
 export const recheckInstall = (db: Db, orgId: string, install: string): Promise<void> => queueCheck(db, orgId, { install, person: null, items: true }, `job-check:${install}:workspace:items`, new Date(), 'kept');
 
 /** A journal day saved by a person: each personal job on for them that starts on their journal checks once the day is quiet. */
@@ -408,7 +408,10 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   if (i.trigger.on === 'triage') {
     const waiting = await itemsWithJob(ctx.db, i.workspaceId, 'triage');
     if (!waiting.length) return { install: id, person, skipped: 'nothing in its space waits on it' };
-    return fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key, keys: waiting.map((w) => w.key) });
+    const fired = await fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key, keys: waiting.map((w) => w.key) });
+    // A held fire is never sent later, so what waited on it goes to people.
+    if (fired.held) await afterHeld(ctx.db, orgId, i.workspaceId, 'triage', fired.held);
+    return fired;
   }
   // The guide job is due while its space's guide owes a page no run was handed (VAN-5098).
   if (i.template === GUIDE_JOB) {
