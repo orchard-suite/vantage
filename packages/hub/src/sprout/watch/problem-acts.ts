@@ -27,7 +27,7 @@ async function openOne(ctx: AppContext, p: Principal, id: string): Promise<Probl
   return it;
 }
 
-const told = (ctx: AppContext, p: Principal, what: string, it: Problem, details: Record<string, unknown> = {}): Promise<void> => audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what, surface: p.surface, target: `sprout/${it.app}`, details: { problem: it.id, act: it.act, ...details } });
+const told = (ctx: AppContext, p: Principal, what: string, it: Problem, details: Record<string, unknown> = {}): Promise<void> => audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what, surface: p.surface, target: `sprout/${it.app}`, details: { problem: it.id, kind: it.kind, acts: it.acts, ...details } });
 
 /** The version a problem began with, as everyone was given it, while the one before it is kept to go back to. */
 export async function givenWith(db: Db, orgId: string, it: Pick<Problem, 'app' | 'version' | 'before'>): Promise<Trial | undefined> {
@@ -78,12 +78,13 @@ export async function doorsFor(db: Db, p: Principal, app: string): Promise<Door[
 export async function sendToOwner(ctx: AppContext, p: Principal, id: string, o: { readonly kind: string; readonly title: string; readonly says: string; readonly link: string }): Promise<string> {
   const it = await openOne(ctx, p, id);
   if (!(await doorsFor(ctx.db, p, it.app)).some((d) => d.kind === o.kind)) throw notFound('that list of requests');
-  const week = await actDays(ctx.db, p.orgId, it.app, it.act, dayOf(new Date(Date.now() - 6 * 86_400_000)));
-  const codes = await ctx.db.query<{ code: string | null; n: number }>('select code, count(*)::int as n from sprout_tool_fails where org_id = $1 and app = $2 and act = $3 and at >= $4 group by code order by count(*) desc limit 4', [p.orgId, it.app, it.act, it.beganAt]);
+  const week = await actDays(ctx.db, p.orgId, it, dayOf(new Date(Date.now() - 6 * 86_400_000)));
+  const codes = await ctx.db.query<{ code: string | null; n: number }>('select code, count(*)::int as n from sprout_tool_fails where org_id = $1 and app = $2 and kind = $3 and act = any($4::text[]) and at >= $5 group by code order by count(*) desc limit 4', [p.orgId, it.app, it.kind, it.acts, it.beganAt]);
   const [calls, fails] = [week.reduce((n, d) => n + d.calls, 0), week.reduce((n, d) => n + d.fails, 0)];
   const body = [
     o.says,
     `In the last 7 days ${fails} of ${calls} calls failed. It began ${dayOf(it.beganAt)}${it.version ? `, on version ${it.version}` : ''}.`,
+    ...(it.acts.length > 1 ? [`What fails:\n${it.acts.map((a) => `- ${a}`).join('\n')}`] : []),
     ...(codes.length ? [`What came back:\n${codes.map((c) => `- ${c.code || 'no answer'}: ${c.n}`).join('\n')}`] : []),
     `The numbers, day by day: [Failures](${o.link})`,
   ].join('\n\n');

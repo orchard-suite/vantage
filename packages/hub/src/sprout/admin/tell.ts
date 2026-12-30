@@ -15,6 +15,7 @@ import { pickModel } from '../model-pick.ts';
 import { hasSprout } from '../rollout.ts';
 import { placeOfPerson } from '../start.ts';
 import { append } from '../store.ts';
+import type { Problem } from '../watch/problems.ts';
 
 export interface AdminNote {
   readonly text: string;
@@ -53,9 +54,9 @@ export async function tellEach(ctx: AppContext, orgId: string, people: readonly 
   return reached;
 }
 
-/** Everyone an act failed for since a problem of theirs began. */
-export const hitBy = async (db: Db, orgId: string, p: { readonly app: string; readonly act: string; readonly beganAt: Date }): Promise<string[]> =>
-  (await db.query<{ id: string }>('select distinct f.user_id as id from sprout_tool_fails f join users u on u.id = f.user_id and u.disabled_at is null where f.org_id = $1 and f.app = $2 and f.act = $3 and f.at >= $4', [orgId, p.app, p.act, p.beganAt])).map((r) => r.id);
+/** Everyone a problem failed for in their own chats since it began; a background job's calls are nobody's to hear of. */
+export const hitBy = async (db: Db, orgId: string, p: Pick<Problem, 'app' | 'kind' | 'acts' | 'beganAt'>): Promise<string[]> =>
+  (await db.query<{ id: string }>('select distinct f.user_id as id from sprout_tool_fails f join users u on u.id = f.user_id and u.disabled_at is null where f.org_id = $1 and f.app = $2 and f.kind = $3 and f.act = any($4::text[]) and not f.job and f.at >= $5', [orgId, p.app, p.kind, p.acts, p.beganAt])).map((r) => r.id);
 
 const HUB_LINK = 'Open Vantage';
 

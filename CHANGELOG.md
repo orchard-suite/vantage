@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.10](https://github.com/orchard-suite/vantage/compare/v11.80.9...v11.80.10) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** read a record kept with no Design ([aa1d1fe](https://github.com/orchard-suite/vantage/commit/aa1d1fe15ad34d92e3abc761d6dd52e0a8523e17))
+* **vantage:** make one problem of one cause ([b7efc00](https://github.com/orchard-suite/vantage/commit/b7efc0021785f2f91659b1898433789140a94709))
+
+## [11.80.9](https://github.com/orchard-suite/vantage/compare/v11.80.8...v11.80.9) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let two releases move released ([51aae2a](https://github.com/orchard-suite/vantage/commit/51aae2a5c31a8c9739684c6d9935db75df4ca503))
+* **vantage:** show a link to your words plainly ([46ab6b2](https://github.com/orchard-suite/vantage/commit/46ab6b29f2264876799757a075dfa8374281fd99))
+
+## [11.80.8](https://github.com/orchard-suite/vantage/compare/v11.80.7...v11.80.8) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** find a chat by name in the guide ([b1b87d7](https://github.com/orchard-suite/vantage/commit/b1b87d772b22b7e6aaac857c285cbae9b52762dd))
+
 ## [11.80.7](https://github.com/orchard-suite/vantage/compare/v11.80.6...v11.80.7) (2026-12-30)
 
 ### Bug Fixes
