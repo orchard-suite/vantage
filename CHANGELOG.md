@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.83.1](https://github.com/orchard-suite/vantage/compare/v11.83.0...v11.83.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** open a sign-in as a link in the chat ([0159383](https://github.com/orchard-suite/vantage/commit/0159383613181427ace351f540ac2f585e4143b0))
+
 ## [11.83.0](https://github.com/orchard-suite/vantage/compare/v11.82.1...v11.83.0) (2026-12-30)
 
 ### Features
