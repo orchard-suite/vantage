@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.118.0](https://github.com/orchard-suite/vantage/compare/v11.117.0...v11.118.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read what a team uses in jira ([fd5c5d2](https://github.com/orchard-suite/vantage/commit/fd5c5d2ec7587ede63d97d293dd7523fe9e6b4a8))
+* **vantage:** report what comes across from jira ([37d7976](https://github.com/orchard-suite/vantage/commit/37d7976980c7710260ceb063d9d5f25cdd3cb26f))
+
 ## [11.117.0](https://github.com/orchard-suite/vantage/compare/v11.116.0...v11.117.0) (2026-12-30)
 
 ### Features
