@@ -174,6 +174,9 @@ export const DOCUMENTS_PART = /^documents(?::(\d{1,6}))?$/;
 /** A workspace's unused setup (VAN-3179 point 8), over 90 days or the days it names. */
 export const UNUSED_PART = /^unused(?::(\d{1,4}))?$/;
 
+/** The rules a workspace's kinds hold (VAN-3176), with how each stands. */
+export const RULES_PART = /^rules$/;
+
 /** A workspace's map (VAN-3126): Mine or Ours, or Everything, and a lane to open. */
 export const MAP_PART = /^(?:orchestrate|map)(?::(mine|ours|everything))?(?::(.+))?$/;
 
@@ -296,7 +299,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part)) throw badRequest(`a space has four parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its Orchestrate (${workspace}#orchestrate or ${workspace}#orchestrate:everything, guide#orchestrate), its documents from the nth (${workspace}#documents:61), and its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part) && !RULES_PART.test(part)) throw badRequest(`a space has five parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its Orchestrate (${workspace}#orchestrate or ${workspace}#orchestrate:everything, guide#orchestrate), its documents from the nth (${workspace}#documents:61), its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup), and the rules its kinds hold (${workspace}#rules, guide#rules); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);

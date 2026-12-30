@@ -18,7 +18,7 @@ import { stopsIn } from './worked.ts';
 
 /** The hold or claim a move from `s` into `to` makes for its mover; none when it takes nothing. */
 export async function takeOn(tx: Db, p: Principal, def: KindDef, s: ItemState, to: string): Promise<EventData[]> {
-  if ((s.class !== 'not-started' && s.class !== 'done') || !stopsIn(def, to) || p.module) return [];
+  if ((s.class !== 'not-started' && s.class !== 'done') || !stopsIn(def, to) || p.module || p.rule) return [];
   if (!p.agent) return s.holders.includes(p.userId) ? [] : [{ type: 'held', userId: p.userId }];
   if (s.claim && (claimedBy(s.claim, p) || (await claimHolds(tx, p.orgId, s.claim)))) return [];
   return [{ type: 'claimed', userId: p.userId, until: new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString(), agentId: p.agent.id, run: runOf(p) }];

@@ -13,6 +13,7 @@
 | Filter | [Saved view](view:lists) | You can put it on a dashboard or inside a page. |
 | Dashboard | [Dashboard](view:dashboards) | A copy that follows Jira brings the shared ones along. |
 | JQL | [Query](view:lists) | The words are close to plain English: `owner: @me state: open`. |
+| Automation rule | [Rule](view:kinds#let-a-rule-do-the-next-step) | It works inside Vantage. It sends no email and calls no other system. |
 | Confluence page | [Page](view:pages) | It is in the same space as the work, and each can link to the other. |
 
 ## Three habits that change

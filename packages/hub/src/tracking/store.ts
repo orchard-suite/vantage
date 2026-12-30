@@ -8,6 +8,7 @@
  */
 import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
+import { queueRules } from './rules.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import { queueGoPass } from './go-queue.ts';
 import { queueRunNotice } from './run-notice-queue.ts';
@@ -176,6 +177,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named, kind?.address ?? ''));
   // A routine that starts on item events reads it once this transaction commits (VAN-3054).
   await queueRoutines(tx, input.orgId);
+  // A rule of the item's kind reads it once this transaction commits (VAN-3176).
+  await queueRules(tx, input.orgId, after.kindId);
   // An install that starts on item events reads it once this transaction commits (ORC-0062).
   await queueJobPass(tx, input.orgId);
   // Work with a go the event touches is carried once this transaction commits (VAN-3211, VAN-5041).

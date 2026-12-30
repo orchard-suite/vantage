@@ -65,7 +65,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (fill) requireFill(f, s, gate.move, fill);
     if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);
     const given = fillEvents(s, fill);
-    const sets = setEvents(filled(s, fill), gate.move, p.module || p.mirror ? null : p.userId).what;
+    const sets = setEvents(filled(s, fill), gate.move, p.module || p.mirror || p.rule ? null : p.userId).what;
     const wrote = `${given.what.length ? `; saved ${given.what.join(', ')}` : ''}${sets.length ? `; the move set ${sets.join(', ')}` : ''}`;
     const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';

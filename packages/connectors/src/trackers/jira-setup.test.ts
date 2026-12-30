@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { fixtureFetch, fixtureContext } from '../testing.ts';
 import { JiraSourceSchema } from './jira.ts';
+import { cronOf } from './jira-cron.ts';
 import { readJiraSetup } from './jira-setup.ts';
 import { TrackerSetupSchema } from './setup.ts';
 
@@ -91,6 +92,53 @@ describe('jira setup reader (VAN-3052)', () => {
     const setup = await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }));
     expect(setup.versions).toEqual({ list: [], unread: 'they could not be read: Jira answered 403' });
     expect([setup.statuses.length, setup.boards.length]).toEqual([7, 4]);
+  });
+
+  test("reads each rule that is on and reaches the project, its ids by name, and never what a step sends outside; a rule list this account may not read says who may", async () => {
+    const aris = (...p: string[]) => p.map((x) => `ari:cloud:jira:cloud-1:project/${x}`);
+    const api = '/gateway/api/automation/public/jira/cloud-1/rest/v1/rule/';
+    const rules = [
+      { match: '/_edge/tenant_info', json: { cloudId: 'cloud-1' } },
+      { match: /\/project\/BCN$/, json: { id: '10000' } },
+      { match: /rest\/api\/3\/priority$/, json: [{ id: '1', name: 'Highest' }, { id: '2', name: 'High' }] },
+      { match: /issueLinkType$/, json: { issueLinkTypes: [{ id: '10003', name: 'Relates', outward: 'relates to', inward: 'relates to' }] } },
+      { match: /customFieldOption\/20001$/, json: { value: 'Beacon Retail' } },
+      { match: `${api}summary?limit=100`, json: { data: [{ uuid: 'r-close', name: 'Close', state: 'ENABLED', ruleScopeARIs: aris('10000') }, { uuid: 'r-off', name: 'Off', state: 'DISABLED', ruleScopeARIs: aris('10000') }, { uuid: 'r-other', name: 'Other', state: 'ENABLED', ruleScopeARIs: aris('10001') }], links: { self: null, prev: null, next: '?cursor=two&limit=100' } } },
+      { match: `${api}summary?cursor=two`, json: { data: [{ uuid: 'r-triage', name: 'Triage', state: 'ENABLED', ruleScopeARIs: ['ari:cloud:jira::site/cloud-1'] }], links: { self: null, prev: null, next: null } } },
+      { match: `${api}r-close?redactSensitiveFields=true`, file: 'jira-rule-close.json' },
+      { match: `${api}r-triage?redactSensitiveFields=true`, file: 'jira-rule-triage.json' },
+    ];
+    const read = async (extra: Parameters<typeof fixtureFetch>[1]) => TrackerSetupSchema.parse(await readJiraSetup(fixtureContext(config, fixtureFetch(dir, [...extra, ...setupRoutes()]).fetch, { 'https://vault.example.com/secrets/jira': 't' }))).automations!;
+    const got = await read(rules);
+    expect(got).toEqual({
+      off: 1,
+      list: [
+        { id: 'r-close', name: 'Close the epic when its stories are done', when: { on: 'moved', to: ['Done'] }, steps: [{ each: 'parent', then: [{ ask: { parts: 'statusCategory = Done' }, then: [{ move: 'Done' }] }] }] },
+        {
+          id: 'r-triage',
+          name: 'Sort new work',
+          alone: true,
+          when: { on: 'created' },
+          steps: [
+            { ask: { jql: '("Priority" in ("Highest", "High")) AND ("customfield_10050" = "Beacon Retail")' }, then: [{ give: { id: 'acct-ada' } }, { tell: { who: [{ id: 'acct-ada' }], say: '{{issue.key}} is urgent\n\nLook at {{issue.summary}} now.' } }], else: [{ note: 'Thanks, {{issue.reporter.displayName}}.' }] },
+            { outside: 'sends a web request' },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(got)).not.toContain('not-a-real-secret');
+    const refused = await read([rules[0]!, rules[1]!, { match: `${api}summary`, json: {}, status: 403 }]);
+    expect(refused.list).toEqual([]);
+    expect(refused.unread).toContain('only a Jira administrator reads them');
+  });
+
+  test('a time Jira keeps as Quartz, a rate, or an RRULE is the same time in five cron fields, and one they cannot say is said', () => {
+    const at = (s: object) => cronOf(s as Record<string, unknown>);
+    expect(at({ method: 'CRON', cronExpression: '0 30 9 ? * MON-FRI' })).toEqual({ cron: '30 9 * * 1-5' });
+    expect(at({ method: 'CRON', cronExpression: '0 0/15 8 1 JAN 2,6 *' })).toEqual({ cron: '0/15 8 1 1 1,5' });
+    expect(at({ method: 'FIXED', cronExpression: '', rate: 4, rateInterval: 3600 })).toEqual({ cron: '0 */4 * * *' });
+    expect(at({ method: 'BASIC', rRule: 'DTSTART:20260105T073000Z\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE' })).toEqual({ cron: '30 7 * * 1,3' });
+    for (const s of [{ method: 'CRON', cronExpression: '0 0 9 L * ?' }, { method: 'CRON', cronExpression: '0 0 9 ? * 2#1' }, { method: 'FIXED', rate: 5, rateInterval: 86400 }, { rRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO' }]) expect(at(s)).toHaveProperty('none');
   });
 
   test("reads each workflow's moves with who Jira lets make them and its other rules, names nobody, and says why when Jira refuses (VAN-3175)", async () => {

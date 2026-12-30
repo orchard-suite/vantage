@@ -113,7 +113,7 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
     states.flatMap((b): LifecycleMove[] => {
       const p = pairs.get(`${a.id}>${b.id}`);
       if (!p) return [];
-      const who = p.who.has('author') ? ['author'] : p.who.size > 1 ? [...p.who].filter((r) => r !== 'rule') : [...p.who];
+      const who = p.who.has('author') ? ['author'] : [...p.who];
       // A way only a rule takes says nothing of what a person's way asks.
       const ways = p.ways.some((w) => !w.byRule) ? p.ways.filter((w) => !w.byRule) : p.ways;
       const { asks, less } = joined(ways.map((w) => w.asks));
