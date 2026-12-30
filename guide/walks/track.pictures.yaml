@@ -50,6 +50,11 @@ pictures:
     of: css .nw
     pad: 12
     steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Something is wrong")'}]
+  - name: item-file
+    at: /w/payments/work/PAY-51#files
+    of: 'css [role=dialog]'
+    box: ['button "Copy"']
+    steps: [{press: 'link "new-store.md"'}, {see: 'button "Copy"', within: 20}]
   # Proof
   - name: proof-list
     at: /w/payments/work/PAY-100

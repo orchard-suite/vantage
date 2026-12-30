@@ -3,7 +3,8 @@
  * calls it late, so no key before it moves): one item written as the guide
  * says to write one, with two of its lines met and an agent on it, and
  * three asks from outside that wait in the space's request queue, the
- * first of them weighed, a style, and a story to talk over.
+ * first of them weighed, a style, and a story to talk over. A finished item
+ * carries a note and a script, to open and copy.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -23,6 +24,12 @@ const ASKS: readonly (readonly [title: string, body: string])[] = [
   ['I need two labels for a large parcel', 'A sofa goes out in two boxes. Today I print one label and copy it by hand. I would like to say how many boxes there are.'],
   ['The label printer in store four stops at noon', 'It prints all morning, and then it needs a restart after lunch.'],
   ['Can a driver see the gate code?', 'Our customers type it in the notes, and the driver never sees them.'],
+];
+
+/** What a finished item carries: a note and a script. */
+const FILES: readonly (readonly [name: string, type: string, text: string])[] = [
+  ['new-store.md', 'text/markdown', '# Add a store to the price list\n\n1. Open the price list, and press **Add a store**.\n2. Run `load-prices.sh` with the number of the store.\n3. Print one tag, and check its price.\n\n| Store | Prices load at |\n|---|---|\n| 12 | 5:00 AM |\n| 14 | 5:15 AM |\n'],
+  ['load-prices.sh', 'text/x-shellscript', '#!/bin/sh\n# Loads the price list into one store.\nset -eu\nstore="$1"\nprices export --store "$store" > prices.csv\nprices load --store "$store" prices.csv\necho "Store $store has its prices."\n'],
 ];
 
 /** The look of a shop's decks: a published style, with its colors, its frame, and its parts. */
@@ -90,6 +97,11 @@ export async function seedPictures(t: TestApp, call: Call, people: { readonly ad
     verdict: 'fits',
     brief: '**Who asked:** a clerk who packs large parcels. **Is it true:** yes. An order holds one label, whatever its size. **Who else has it:** two other stores copy labels by hand. **The problem under it:** the shop does not know how many boxes an order has. **On the roadmap:** nothing plans it yet.',
   });
+  const [store] = await t.ctx.db.query<{ key: string }>("select key from items where org_id = $1 and title = 'One price list for every store'", [DEFAULT_ORG]);
+  for (const [name, type, body] of FILES) {
+    const r = await t.app.request(`/api/v1/items/${store!.key}/files?${new URLSearchParams({ name })}`, { method: 'POST', headers: { ...ada.headers, 'content-type': type, 'idempotency-key': crypto.randomUUID() }, body });
+    if (r.status >= 300) throw new Error(`${name} did not attach: ${r.status} ${await r.text()}`);
+  }
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop style', yaml: STYLE });
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Follow a label', yaml: TOUR });
 }
