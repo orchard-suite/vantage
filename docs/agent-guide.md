@@ -3061,7 +3061,7 @@ It sits at a `width` of the twelve columns (`1/4`, `1/3`, `1/2`, `2/3`,
 `3/4`, `full`; `1/2` when it names none) in place of a size. A `section`
 is a heading across the page, with a `title` and a `subtitle`; the
 widgets after it, to the next section, sit under it, and a reader folds
-it away. Any widget takes `title` and `subtitle` in place of its kind's
+it away. A dashboard holds up to 40 widgets beside its sections. Any widget takes `title` and `subtitle` in place of its kind's
 name. A dashboard may set the `range` its panels read over (`24h`, `7d`,
 `30d`, `90d`, `1y`) and up to six `vars`, each a choice at the top of
 the page of the resources of one blueprint. A panel may name its own

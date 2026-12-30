@@ -13,7 +13,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { stringify } from 'yaml';
-import { checkWidget, FiltersSchema, filtersOf, MOST_WIDGETS, widgetOfText, widgetText, WidgetInSchema } from '../dashboards/model.ts';
+import { checkWidget, FiltersSchema, filtersOf, widgetOfText, widgetText, WidgetInSchema, WidgetsInSchema } from '../dashboards/model.ts';
 import { DEFAULT_RANGE, RANGES } from '../dashboards/range.ts';
 import { dashboardsIn } from '../dashboards/repo.ts';
 import { ownWorkspace } from '../dashboards/tabs.ts';
@@ -58,14 +58,14 @@ export function dashboardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   reg.add({ method: 'post', path: '/dashboards', summary: "Make a dashboard, in the caller's own space as a tab beside Today, or in a space they own as a tab on its page that every member gets beside Today; its slug comes from its name", tag: 'dashboards', auth: 'user', body: { name: 'Launch', workspace: 'optional: a space the caller owns', widgets: 'optional: [{ kind, size, ref, title, subtitle, width, source, view }]', range: 'optional: 24h, 7d, 30d, 90d, or 1y', vars: 'optional: [{ id, title, blueprint }]' }, responses: { '200': '{ status, message, workspace, slug, href, version }', '403': 'a space the caller does not own' } });
   app.post('/dashboards', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ name: Name, workspace: z.string().optional(), widgets: z.array(WidgetBody).max(MOST_WIDGETS).optional() }).merge(FiltersSchema).strict());
+    const input = await body(c, z.object({ name: Name, workspace: z.string().optional(), widgets: WidgetsInSchema.optional() }).merge(FiltersSchema).strict());
     return c.json(await newDashboard(ctx, p, { name: input.name, ...filtersOf(input), widgets: widgets(input.widgets ?? []) }, input.workspace));
   });
 
   reg.add({ method: 'put', path: '/dashboards/{workspace}/{slug}', summary: 'Save a dashboard whole: its name, its range and its choices, and its widgets in order, each with its size and what it points at, or the width, source, and view of a panel. Only its space\'s owner; a version that is not the one saved now is refused', tag: 'dashboards', auth: 'user', body: { name: 'Launch', widgets: '[{ kind, size, ref, title, subtitle, width, source, view }]', range: 'optional', vars: 'optional', version: 'the version read' }, responses: { '200': '{ status, message, version }', '403': "not the space's owner", '409': 'it changed since that version' } });
   app.put('/dashboards/:ws/:slug', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ name: Name, widgets: z.array(WidgetBody).max(MOST_WIDGETS), version: z.string() }).merge(FiltersSchema).strict());
+    const input = await body(c, z.object({ name: Name, widgets: WidgetsInSchema, version: z.string() }).merge(FiltersSchema).strict());
     return c.json(await saveDashboard(ctx, p, c.req.param('ws'), c.req.param('slug'), { name: input.name, ...filtersOf(input), widgets: widgets(input.widgets) }, input.version));
   });
 

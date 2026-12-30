@@ -22,6 +22,10 @@ describe('a dashboard as text', () => {
     expect(() => checkWidget({ kind: 'goals', ref: 'x' })).toThrow(/takes no ref/);
     expect(() => parseDashboardText('widgets: []\n')).toThrow(/name/);
     expect(() => parseDashboardText('name: [')).toThrow(/YAML/);
+    // Headings read nothing, so a full dashboard may still have them.
+    const full = (reads: number): string => `name: Full\nwidgets:\n${'  - { kind: section, title: Part }\n'.repeat(8)}${'  - { kind: asks }\n'.repeat(reads)}`;
+    expect(parseDashboardText(full(40)).widgets).toHaveLength(48);
+    expect(() => parseDashboardText(full(41))).toThrow(/at most 40 widgets beside its section headings/);
   });
 
   test('a slug from a name, and the same widget by kind and what it points at', () => {
