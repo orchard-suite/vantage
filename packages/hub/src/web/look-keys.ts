@@ -24,6 +24,7 @@ export const KEYS_CSS = `
 .ky-faults{margin:0;padding:10px 14px 10px 30px;border-radius:var(--r-m);background:var(--bad-bg);color:var(--bad-ink);font-size:var(--fs-s)}
 @container main (max-width:1060px){
   .ky-token,.ky-secret{grid-template-columns:minmax(0,1fr) auto}
+  .ky-token>.btn{grid-column:2;grid-row:1}
   .ky-token .ky-facts,.ky-token .ky-seen,.ky-token .ky-end,.ky-secret .ky-facts{grid-column:1 / -1}
 }
 `;
