@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.88.0](https://github.com/orchard-suite/vantage/compare/v11.87.5...v11.88.0) (2026-12-30)
+
+### Features
+
+* **vantage:** run a started epic as a plan ([98c4fed](https://github.com/orchard-suite/vantage/commit/98c4fed55f8311a17e202ee5e5b8767cae2d2597))
+
 ## [11.87.5](https://github.com/orchard-suite/vantage/compare/v11.87.4...v11.87.5) (2026-12-30)
 
 ### Bug Fixes
