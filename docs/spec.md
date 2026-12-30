@@ -5823,7 +5823,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   moved it commits, from a write, a commit, a connector run, a drift
   report, or the nightly review alike. None goes to the person who made the event, whether
   they made it or an agent made it for them, unless that agent asks them
-  to act: a move that waits on them, or a question (VAN-6003). A watch is an event like a hold: `watched` and
+  to act: a move that waits on them, or a question (VAN-6003), or ends the
+  work they started. Whoever pressed Start hears once that it ended, done
+  or parked (`ended`, ORC-0069 point 9), in place of the news that it
+  shipped; a session that walked in tells no one. What a run asks, or
+  holds for its person's Send, inside its own conversation is a `question`
+  to that person, and so is a question the hub asks on an item by itself;
+  each is queued by the write that made it (`run-notice`) and dropped when
+  it was answered first. A notice of a question links to its card
+  (`#ask-<id>`), and carries the question in full for Dispatch to draw
+  (`notify/ask.ts`), with a button for each choice where one press answers
+  it: at most five choices, one pick, no values, and no secret. A button
+  makes the card's own call as the person who presses it, so the hub keeps
+  one answer. While a person has the item's page, its panel, or its run's
+  conversation in front of them, no notice of its run is made for them:
+  the app says so every 30 seconds while the page shows and holds the
+  keyboard, and once when they look away (`POST /api/me/on-page`,
+  `item_viewers`). A watch is an event like a hold: `watched` and
   `unwatched`, through hold and release. Due soon and overdue are found
   by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time
   zone, from the day it last ran, and on any change to `due`; a run that
@@ -5836,7 +5852,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   publication and a request to read a bundle they steward. Every other
   kind starts in the inbox: a move that waits on them, a question, a
   mention, overdue work, being given an item, a delegation, an answer, due
-  soon, a lapsed run, an insight, a move by proof, a status update, a
+  soon, a lapsed run, the end of work they started, an insight, a move by proof, a status update, a
   review, and an act refused under a standing delegation; a run's refusals under one delegation are told once, since the
   agent is told to propose and the proposal is what waits. Drift starts
   off: a reader who turns it on hears it alone, only when a document's

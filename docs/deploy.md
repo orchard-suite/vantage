@@ -279,7 +279,7 @@ settings and overrides any of `replicas`, `concurrency`, `resources`, and
 worker:
   lanes:
     - name: people
-      kinds: [render, overlay, review, revise, generate, ingest, mirror-once, publication-run, due-notices, bundle-notices, space-lists, job-check, job-grant, exception-end]
+      kinds: [render, overlay, review, revise, generate, ingest, mirror-once, publication-run, due-notices, bundle-notices, space-lists, job-check, job-grant, exception-end, run-notice]
       scaling: { mode: keda, min: 2, max: 6, waitSeconds: 5 }
     - name: bulk
       kinds: [redraw, release-redraw, gc, purge, drop-files, load-census, insights, routines, job-pass, job-stale, job-rules]
@@ -683,6 +683,25 @@ Each notification is one event, `POST <DISPATCH_URL>/v1/events`:
 | `vantage.review` | The scheduled review changed documents | info | The workspace's `to` |
 | `vantage.publication_failed` | A publication run failed | warning | The workspace's `to` |
 | `vantage.mention` | A comment mentioned a person | info | That person's email alone |
+| `vantage.item.question` | An item, or the run of one, asks a person something | info | That person's email alone |
+| `vantage.item.waiting` | An item waits on a person's move | info | That person's email alone |
+| `vantage.item.ended` | Work a person started is done or parked | info | That person's email alone |
+
+Every other kind of item notice is a `vantage.item.<kind>` event of the
+same shape. A question's event also holds a `brief`, the question and its
+choices in full, and, where one press can answer it, `actions`: a button
+for each choice.
+
+To let a person answer in Teams, Dispatch's bot must call this hub as
+them. Register the client the bot's OAuth connection signs in with as a
+module (`POST /api/v1/apps`, above; it needs no kinds): a token through
+any other client is an agent's, and an agent may not answer for its
+person. Then add `<producer>=<PUBLIC_URL>` to Dispatch's `BOT_ACTS_FOR`,
+where `<producer>` is the name of this hub's token there, and give the
+Azure Bot an OAuth connection of the same name for the hub's
+`access_as_user` scope. Without it the notice still arrives, and its link
+opens the question's card. A Dispatch before 2.10.1 cannot take an
+answer.
 
 The event's `key` is the notification's id, its link opens Vantage, and
 every event carries the label `workspace` (the workspace's slug). A Dispatch
@@ -709,12 +728,13 @@ Each person picks a channel per kind under "What you hear" on the
 Notifications settings (`PUT /me/notifications`): email, the inbox alone, or off
 (VAN-6003). Email starts only for what an admin must handle (VAN-6007):
 a failed publication and a request to read a bundle they steward. The
-rest starts in the inbox, the moves and questions that wait on them
-among it, since the Desk shows those; a refused act is news too: the agent
+rest starts in the inbox, the moves and questions that wait on them and
+the end of work they started among it, since the Desk shows those; a refused act is news too: the agent
 is told to propose, and its proposal is what waits. A run's refusals under
 one delegation are told once. Drift starts off; it is
 sent only when the disagreements change, never again for the same ones.
-No setting on the hub or the workspace changes a person's channels.
+A person who has the item or its run in front of them gets no notice of
+it. No setting on the hub or the workspace changes a person's channels.
 
 Dispatch's answer, or its refusal, is stored on the notification
 (`GET /api/v1/workspaces/<ws>/notifications`), so a refused event (a group

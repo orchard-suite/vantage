@@ -1481,13 +1481,14 @@ features:
   surfaces:
     api:
     - GET /api/me/events
+    - POST /api/me/on-page
     - GET /api/v1/admin/notices
     - PUT /api/v1/admin/notices
     - GET /api/v1/me/notifications
     - PUT /api/v1/me/notifications
     - GET /api/v1/workspaces/:workspace/notifications
     pages: [/settings/notifications]
-    jobs: [due-notices]
+    jobs: [due-notices, run-notice]
 - id: tokens
   title: Tokens and the API
   domain: account
