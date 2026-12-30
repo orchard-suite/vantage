@@ -31,6 +31,17 @@ A good first request names the reader: "Explain our release process in five slid
 
 Sprout changes those parts and leaves the rest alone.
 
+### Comment on the whole slide
+
+Use this to drop a slide, redo it, or ask for another one like it.
+
+1. Press **Comment** under the slide.
+2. Press the **Whole slide** tab at its top left, or any empty spot on the slide.
+
+   ![A comment on the whole slide](pictures/deck-comment-whole.webp)
+
+3. Say what you want, such as "one more like this, for refunds", and press **Comment**.
+
 ## Present it
 
 Press the triangle at the top right, or the **P** key. The slide fills the screen.
@@ -58,7 +69,7 @@ To add notes, ask Sprout: "Write notes for each slide, for a ten minute talk."
 | Arrow keys, Page Up, Page Down | The slide before, or the next one |
 | Home and End | The first slide, or the last |
 | **P** | Starts and stops the full screen |
-| **C** | Comments on a part of the slide |
+| **C** | Comments on a part of the slide. Press it again for the whole slide |
 | **?** | Lists every key |
 
 ## Give someone the deck as a file

@@ -37,7 +37,7 @@ export const useLit = (): Lit | null => useSyncExternalStore(subscribe, lit.get,
 export const sentKey = (batch: string, n: number): string => `${batch}:${n}`;
 
 /** Where on its page a comment's part is: a deck opens at the slide, a diagram at the view. */
-export const partHref = (page: string, a: PartAnchor): string => (a.kind === 'slide' ? `${page}#${a.view}/${a.slide + 1}` : a.kind === 'box' || a.kind === 'line' ? `${page}#${a.view}` : page);
+export const partHref = (page: string, a: PartAnchor): string => (a.kind === 'slide' ? `${page}#${a.view}/${a.id ?? a.slide + 1}` : a.kind === 'box' || a.kind === 'line' ? `${page}#${a.view}` : page);
 
 /** Goes to a comment's part and lights it; pressed again while it is lit, it is lit no more. */
 export function goTo(key: string, page: string, a: PartAnchor): void {

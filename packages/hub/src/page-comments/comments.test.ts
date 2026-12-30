@@ -12,7 +12,7 @@ import { findItem } from '../tracking/access.ts';
 import { beat } from '../tracking/liveness.ts';
 import { listsFor } from '../tracking/projects.ts';
 import { move } from '../tracking/write.ts';
-import { batchTally, COMMENTS_API, commentsIn, type CommentLayer, type PageComment } from './contract.ts';
+import { batchTally, COMMENTS_API, commentsIn, slideNow, type CommentLayer, type PageComment } from './contract.ts';
 import { batchOf, saveDraft, sealBatch, sentOn } from './store.ts';
 import { batchMessage, commentsThing, writeComments } from './text.ts';
 import { answerOffer, withWork } from './work.ts';
@@ -79,6 +79,8 @@ describe('comments on a page', () => {
     const pic = await h.picture(ADA);
     await h.call(ADA, `${COMMENTS_API}/c_one_00001`, 'PUT', { page: PAGE, title: 'Orders API', address: 'shop/orders-api', anchor: passage('ships in a day'), body: 'It ships in two.', pictures: [pic] });
     await h.call(ADA, `${COMMENTS_API}/c_two_00001`, 'PUT', { page: PAGE, title: 'Orders API', address: 'shop/orders-api', anchor: { kind: 'box', view: 'context', ids: ['orders-db'], names: ['Orders DB'] }, body: 'This is Postgres now.', pictures: [] });
+    const slide = { kind: 'slide', view: 'tour', slide: 2, id: 'refunds', beside: { before: 'prices' }, title: 'Refunds', whole: true, region: { x: 0, y: 0, w: 1, h: 1 }, words: '' };
+    expect((await h.call(ADA, `${COMMENTS_API}/c_three_001`, 'PUT', { page: PAGE, title: 'Orders API', address: 'shop/orders-api', anchor: slide, body: 'Get rid of this.', pictures: [] })).status).toBe(200);
     const c = (await h.call(ADA, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
     const sent = await h.call(ADA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'comments', page: PAGE, note: 'Both from the last review.' });
     expect(sent.status).toBe(202);
@@ -90,10 +92,11 @@ describe('comments on a page', () => {
     expect(q.text).toContain('Both from the last review.');
     expect(q.text).toContain('1. [Sprout quote](sprout-quote://page/');
     expect(q.text).toContain('2. In view `context`, box `orders-db` (Orders DB)');
+    expect(q.text).toContain('3. In deck view `tour`, slide 3 ("Refunds"), id `refunds`, the whole slide of `shop/orders-api`:');
     expect(q.text).toContain(`comments/${sent.body['batch']}`);
     const layer = (await h.call(ADA, `${COMMENTS_API}?page=${encodeURIComponent(PAGE)}`)).body as unknown as CommentLayer;
     expect(layer.drafts).toEqual([]);
-    expect(layer.sent[0]!.comments.map((x) => [x.n, x.result])).toEqual([[1, 'open'], [2, 'open']]);
+    expect(layer.sent[0]!.comments.map((x) => [x.n, x.result])).toEqual([[1, 'open'], [2, 'open'], [3, 'open']]);
     // A sent comment is no longer a draft to change, and a second send finds nothing.
     expect((await h.call(ADA, `${COMMENTS_API}/c_one_00001`, 'PUT', { page: PAGE, title: 'x', anchor: passage('ships'), body: 'again', pictures: [] })).status).toBe(409);
     expect((await h.call(ADA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'comments', page: PAGE })).status).toBe(409);
@@ -115,6 +118,18 @@ describe('comments on a page', () => {
     const layer = (await h.call(ADA, `${COMMENTS_API}?page=${encodeURIComponent(PAGE)}`)).body as unknown as CommentLayer;
     expect(layer.sent[0]!.comments[0]).toMatchObject({ result: 'changed', answer: 'Now says two days.' } satisfies Partial<PageComment & { result: string; answer: string }>);
   });
+});
+
+test('a comment stays on its own slide when others are taken out, added, or renamed, and on none once its slide is gone', () => {
+  const c = { slide: 2, id: 'c', beside: { before: 'b', after: 'd' } };
+  expect(slideNow(c, ['b', 'c', 'd'])).toBe(1);
+  expect(slideNow(c, ['a', 'x', 'b', 'c', 'd'])).toBe(3);
+  expect(slideNow(c, ['a', 'b', 'renamed', 'd'])).toBe(2);
+  expect(slideNow(c, ['a', 'x', 'renamed', 'd'])).toBe(2);
+  expect(slideNow(c, ['a', 'b', 'd'])).toBeUndefined();
+  expect(slideNow({ slide: 0, id: 'a', beside: { after: 'b' } }, ['b', 'c'])).toBeUndefined();
+  expect(slideNow({ slide: 2, id: 'c', beside: { before: 'b' } }, ['a', 'b'])).toBeUndefined();
+  expect(slideNow({ slide: 1 }, ['a', 'b'])).toBe(1);
 });
 
 /** A person whose builders open on their laptop, and two comments they sent: an order and a question. */
