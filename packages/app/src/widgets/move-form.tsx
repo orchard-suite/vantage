@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { ActNeeds } from '../../../hub/src/desk/needs.ts';
 import type { Act, NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
 import { get, send } from '../lib/api.ts';
+import { useSeen } from '../lib/seen.ts';
 import { sendNeeds } from '../lib/needs-send.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -34,6 +35,7 @@ const urlOf = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}
 function MoveForm({ open }: { readonly open: Open }) {
   const { act, item } = open;
   const n = act.needs!;
+  const seen = useSeen();
   const at = useRef<HTMLDialogElement>(null);
   const [vals, setVals] = useState<NeedValues>(() => suggestedValues([act]));
   const [note, setNote] = useState(() => suggestedNote([act]));
@@ -48,7 +50,7 @@ function MoveForm({ open }: { readonly open: Open }) {
     if (!can || busy) return;
     setBusy(true);
     setError(null);
-    sendNeeds(act, item, note.trim(), vals, crypto.randomUUID())
+    sendNeeds(act, item, note.trim(), vals, crypto.randomUUID(), seen)
       .then(() => open.done(true))
       .catch((err: Error) => {
         setError(err.message);

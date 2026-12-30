@@ -23,7 +23,7 @@ import { lockedItemText } from './mirrored.ts';
 import { kindNamed, rootOf, type KindRow } from './kinds.ts';
 import { filedByTeam, startOf } from './took-on.ts';
 import { dayNames } from '../journal/goal-notes.ts';
-import { membersOf, namedBy, passes } from './gate.ts';
+import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
@@ -35,7 +35,7 @@ import { planned } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
-import { checkLabels, goalLabels, needsLabels, withRequired } from './labels.ts';
+import { checkLabels, goalLabels, mergeLabels, needsLabels, withRequired } from './labels.ts';
 import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -59,12 +59,11 @@ import { keepTitles } from '../writing/title.ts';
 import { provable } from '../writing/prove-judge.ts';
 import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
-import type { MoveInput } from './move-shape.ts';
-import { filled } from './move-fields.ts';
 import type { LifecycleMove } from '@vantage/model';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
+import { refuseOverSeen } from './seen.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -155,6 +154,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
     const out = await act(tx, before);
     await fence(tx, c.p, before, out.events);
+    // A press on a page that is behind is refused when what it rests on changed since that page was read.
+    await refuseOverSeen(tx, c.p, actorOf(c.p), before, out.events);
     await refuseLockedWork(tx, c.p, before, out.events);
     // Any call the claiming run makes on its item renews the claim in its row once half of it has run, so no model spends a turn on a heartbeat (VAN-3121).
     if (before?.claim && claimedBy(before.claim, c.p)) await beatClaims(tx, { orgId: c.p.orgId, userId: c.p.userId, run: runOf(c.p), minutes: CLAIM_MINUTES, item: before.id, within: CLAIM_MINUTES / 2 });
@@ -409,16 +410,6 @@ export async function against(tx: Db, ids: readonly string[]): Promise<EventData
   const items: Record<string, number> = {};
   for (const id of ids) items[id] = (await stateById(tx, id))?.position ?? 0;
   return { type: 'against', items };
-}
-
-/** Labels as they stand once a change lands: a null takes one away. */
-function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Readonly<Record<string, LabelValue | null>>): Record<string, LabelValue> {
-  const out: Record<string, LabelValue> = { ...before };
-  for (const [k, v] of Object.entries(change)) {
-    if (v === null) delete out[k];
-    else out[k] = v;
-  }
-  return out;
 }
 
 /** The events a placement makes: a rank for each unranked item shown before it, then the item's own. */

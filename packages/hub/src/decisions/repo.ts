@@ -9,6 +9,7 @@ import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { qualifiedRef } from '@vantage/model';
 import { resolveRecord } from '../identity/records.ts';
+import { openWrite } from '../tracking/feed.ts';
 import type { Alternative, Category, DecisionStatus, DecisionStub, Inherit, Position, Retire } from './types.ts';
 import type { RecordAsk } from './ask.ts';
 
@@ -354,6 +355,8 @@ export async function stampAcceptance(db: Db, decisionId: string, by: { readonly
 }
 
 export async function addRevision(db: Db, r: { orgId: string; decisionId: string; snapshot: unknown; message: string; authorUserId: string | null; surface: string; agent: string | null; conversation?: string | undefined }): Promise<void> {
+  // It takes a place in the feed, so a page read before it is known to be (seen.ts).
+  await openWrite(db);
   // The substance the record has now, after the write this revision keeps (VAN-3111).
   await db.query('insert into decision_revisions (id, org_id, decision_id, snapshot, message, author_user_id, surface, agent, conversation_id, substance) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, (select substance from decisions where id = $3))', [
     randomId(),

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.113.1](https://github.com/orchard-suite/vantage/compare/v11.113.0...v11.113.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep people's sizes under changed steps ([76818bd](https://github.com/orchard-suite/vantage/commit/76818bd933bc448f6717e20a98a8fa1ed2be303d))
+
+## [11.113.0](https://github.com/orchard-suite/vantage/compare/v11.112.0...v11.113.0) (2026-12-30)
+
+### Features
+
+* **vantage:** check a press against its page ([81ff283](https://github.com/orchard-suite/vantage/commit/81ff2838d9e2c844fe52fd5045c3564e46081b89))
+
 ## [11.112.0](https://github.com/orchard-suite/vantage/compare/v11.111.0...v11.112.0) (2026-12-30)
 
 ### Features

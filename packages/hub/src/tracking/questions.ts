@@ -488,7 +488,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   const done = await withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
-    if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
+    if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`, { say: 'This was answered or taken back already, so your answer was not sent.', moved: true });
     // The yes a start waits on is only for whoever may start builders in the space (VAN-2045), and starts each item it covers with the answer.
     const gate = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : undefined;
     if (!gate && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);

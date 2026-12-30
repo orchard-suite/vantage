@@ -5,7 +5,7 @@ import { world } from '../testing.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 import { sizeWeight } from '../forecast/flow.ts';
-import { kindOf } from './kinds.ts';
+import { kindOf, roleWords } from './kinds.ts';
 import { rebandSizes } from './relabel.ts';
 import { bandOf, middleOf, sizeValue, SIZES } from './size-scale.ts';
 import { findItem } from './access.ts';
@@ -39,6 +39,10 @@ describe('the scale of agent time', () => {
     expect(sizeOf(kind('  prefix: RD\n  name: Roadmap\n  base: roadmap-item\n'))?.choices).toEqual([...SIZES]);
     expect(sizeOf(kind('  prefix: PW\n  name: People work\n  base: people-work\n'))?.choices).toEqual(['small', 'medium', 'large']);
     expect(sizeOf(kind('  prefix: RQ\n  name: Requests\n  base: request\n'))?.choices).toEqual(['small', 'medium', 'large']);
+    // So does a kind two steps from it, whatever steps the kind between changes.
+    const between = kind('  name: Shop work\n  base: people-work\n  changes: { states: [{ id: review, text: Peer review }] }\n');
+    const till = kindOf(parseDocumentText('title: Till work\nkind: { name: Till work, base: comet/shop-work }\n').document!, between)!;
+    expect([sizeOf(till)?.choices, roleWords(till).owner]).toEqual([['small', 'medium', 'large'], 'Assignee']);
   });
 
   test('the forecast weighs a size on the scale by the middle of its band', () => {

@@ -6,17 +6,20 @@
  * answer and decides nothing. A form an act needs (a note, what to change,
  * words for the agent) opens inside the card, one at a time.
  */
-import { use, useState, type FormEvent, type ReactNode } from 'react';
+import { use, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
 import type { TrackStep } from '../../../hub/src/web/item-track.ts';
 import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { send } from '../lib/api.ts';
+import { hasDraft, useDraft } from '../lib/draft.ts';
 import { useOnPage } from '../lib/on-page.ts';
 import { useActs } from '../lib/acts.tsx';
+import { useStopped } from '../lib/release.ts';
+import { isMovedOn, MovedFoot, useSeen } from '../lib/seen.ts';
 import { useWrite } from '../lib/write.ts';
-import { WriteError } from '../kit/controls.tsx';
+import { KeptNote, MovedLine, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { SproutStart } from '../frame/sprout-start.tsx';
@@ -70,12 +73,13 @@ export interface Starts {
  * reader's own place, which opens beside the page already at work.
  */
 function useItemStart(m: ItemModel): Starts & { readonly error: string | null; readonly ask: ReactNode } {
+  const seen = useSeen();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const on = (pick?: StartPick): void => {
     setBusy(true);
     setError(null);
-    send<{ conversation: ConversationSummary }>('POST', `${m.api}/start`, pick ? { host: pick.host, ...(pick.template ? { template: pick.template } : {}) } : {})
+    send<{ conversation: ConversationSummary }>('POST', `${m.api}/start`, pick ? { host: pick.host, ...(pick.template ? { template: pick.template } : {}) } : {}, seen)
       .then((r) => dock.open(r.conversation.id))
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -157,26 +161,34 @@ function Way({ rows }: { readonly rows: readonly CardRow[] }) {
   );
 }
 
-/** A move that asks for a note: its form, in the card. */
+/** Where a move's note is kept while its form is open. */
+const noteAt = (api: string, to: string): string => `move:${api}:${to}`;
+
+/** A move that asks for a note: its form, in the card. What was typed is kept until it is sent or let go. */
 function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: MoveModel; readonly label: string; readonly close: () => void }) {
   const w = useWrite();
+  const [note, setNote] = useDraft(noteAt(api, o.to));
+  const shut = (): void => {
+    setNote('');
+    close();
+  };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    const note = String(new FormData(e.currentTarget).get('note') ?? '');
-    void w.run('POST', `${api}/move`, { to: o.to, ...(note ? { note } : {}) }).then((ok) => ok && close());
+    void w.run('POST', `${api}/move`, { to: o.to, ...(note ? { note } : {}) }).then((ok) => ok && shut());
   };
   return (
     <form className="work-move it-note" onSubmit={submit}>
       <label className="sr-only" htmlFor={`mv-${o.to}`}>
         Why: {label.toLowerCase()}
       </label>
-      <input className="field" id={`mv-${o.to}`} name="note" maxLength={4000} placeholder={`Why: ${label.toLowerCase()}`} required={o.note === 'required'} autoFocus />
+      <input className="field" id={`mv-${o.to}`} name="note" maxLength={4000} placeholder={`Why: ${label.toLowerCase()}`} required={o.note === 'required'} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
       <button className={o.way === 'on' ? 'btn sm primary' : 'btn sm'} disabled={w.busy}>
         {label}, with this note
       </button>
-      <button type="button" className="btn sm ghost" onClick={close}>
+      <button type="button" className="btn sm ghost" onClick={shut}>
         Cancel
       </button>
+      <KeptNote error={w.error} text={note} />
       <WriteError text={w.error} />
     </form>
   );
@@ -190,11 +202,24 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const { refresh } = useActs();
   const ask = useMoveForm();
   const watch = use(WatchCtx);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  // A note left in this tab by a reload is open again.
+  const [panel, setPanel] = useState<Panel | null>(() => {
+    const left = m.state.moves.find((o) => o.note !== 'none' && hasDraft(noteAt(m.api, o.to)));
+    return left ? { kind: 'note', to: left.to } : null;
+  });
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const starts = useItemStart(m);
+  // A press refused because the item moved on is one line at the card's foot, whichever control sent it. On a page that no longer updates it takes the bar's place: nothing there is sure to stand until it is read again.
+  const stopped = useStopped();
+  const [below, setBelow] = useState<string | null>(null);
+  const pressed = w.busy || starts.busy;
+  useEffect(() => {
+    if (pressed) setBelow(null);
+  }, [pressed]);
+  const own = w.error ?? starts.error;
+  const moved = isMovedOn(own) ? own : below;
   // An agent of the hub's works on it: its acts wait until that ends (item-lock.tsx).
   const held = !!m.locked;
   // Its conversation asked, was answered, and has not heard: the press on Continue sends the answer.
@@ -318,7 +343,8 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const epic = m.split?.epic && m.split.open ? m.split : undefined;
   const say2 = inChat && c.live ? c.live.inChat : c.say2;
   const card = (
-    <section className={`nw${bare ? ' bare' : ''}${epic ? ' epic' : ''}`} data-at={c.at} aria-label="Where it stands">
+    <MovedFoot value={setBelow}>
+    <section className={`nw${bare ? ' bare' : ''}${epic ? ' epic' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
       <div className="nw-in">
         <div className="nw-top">
           <span className={`nw-pill ${c.pill.look}`}>
@@ -382,8 +408,13 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         {panel?.kind === 'feedback' ? <FeedbackForm itemKey={m.key} onClose={close} /> : null}
         {starts.ask}
         {ask.form}
-        <WriteError text={w.error ?? starts.error} />
+        {moved === own ? null : <WriteError text={own} />}
       </div>
+      {moved ? (
+        <div className="nw-moved">
+          <MovedLine text={moved} />
+        </div>
+      ) : null}
       <div className={bare ? 'nw-acts bare' : 'nw-acts'}>
         {slotted ? <span className="nw-slot" ref={setSlot} /> : null}
         {bar}
@@ -399,6 +430,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
       </div>
       {c.last ? <EpicLast rows={c.last} /> : null}
     </section>
+    </MovedFoot>
   );
   return m.epic ? <div className="ep-stack">{card}</div> : card;
 }

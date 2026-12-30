@@ -14,7 +14,7 @@
  * Enter opens the full page; none of them fires while the reader types.
  */
 import { AskChief } from '../frame/ask-chief.tsx';
-import { WriteError } from '../kit/controls.tsx';
+import { KeptNote, WriteError } from '../kit/controls.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { typing } from '../lib/keys.ts';
@@ -27,7 +27,11 @@ import { actBody, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, type 
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import type { Line } from '../../../hub/src/desk/stack.ts';
+import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
+import { useDraft } from '../lib/draft.ts';
+import { useStopped } from '../lib/release.ts';
+import { isMovedOn, useSeen } from '../lib/seen.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
@@ -121,13 +125,19 @@ function Verdicts({ s, on, all, busy, picked, choose }: { readonly s: StageView;
 function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly at: number; readonly of: number; readonly snooze?: readonly string[] | undefined; readonly onDone: (said: Said) => void }) {
   const r = s.row;
   const [err, setErr] = useState<string | null>(null);
+  const seen = useSeen();
+  const { refresh } = useActs();
+  // Its press was refused because the item moved on, on a page that no longer updates: nothing here is sure to stand until it is read again.
+  const behind = useStopped() && isMovedOn(err);
   const [busy, setBusy] = useState(false);
   const all = tickable(s);
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(all));
   const keys = useRef(new Map<Act, string>());
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [vals, setVals] = useState<NeedValues>(() => suggestedValues(s.acts));
-  const [noted, setNoted] = useState(() => suggestedNote(s.acts).trim() !== '');
+  // What the reader typed is kept in this tab until it is sent.
+  const [typed, keep] = useDraft(`card:${r.key}`);
+  const [noted, setNoted] = useState(() => (typed || suggestedNote(s.acts)).trim() !== '');
   // The verdict whose form is open, a note the reader asked for, and the side-by-side of a repeat.
   const [picked, setPicked] = useState<Act | null>(null);
   const [noting, setNoting] = useState(false);
@@ -151,17 +161,19 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     setErr(null);
     // An act whose move takes values sends them and the move as one request; a refusal the card could not know shows its reason.
     const sent = a.needs?.inputs.length
-      ? sendNeeds(a, r, words, vals, key).then(() => ({}))
-      : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
+      ? sendNeeds(a, r, words, vals, key, seen).then(() => ({}))
+      : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key, ...seen });
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {
         if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
+        keep('');
         onDone(said(a.outcome ? `${a.label}: ${a.outcome.after}` : `${a.label}: done.`, a));
       })
       .catch((e: Error) => {
         keys.current.delete(a);
         setBusy(false);
         setErr(e.message);
+        if (isMovedOn(e.message)) void refresh().catch(() => undefined);
       });
   };
   // A verdict that needs words or values opens its form; one that needs nothing goes now.
@@ -176,6 +188,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   chooseRef.current = choose;
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
+      if (behind) return;
       if (e.key === 'Escape' && picked) return setPicked(null);
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
       const a = s.acts.find((x) => x.key === e.key);
@@ -195,12 +208,12 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [s, busy, on, picked, box, r.href]);
+  }, [s, busy, on, picked, box, r.href, behind]);
 
   const lead = leadOf(s);
   const showNote = Boolean(box) && (noting || Boolean(picked?.note) || noted);
   return (
-    <article className="stage" aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
+    <article className={behind ? 'stage behind' : 'stage'} aria-label={`${LANE_WORD[r.lane]}: ${r.title}`}>
       <header className="sg-head">
         <span className={`sg-tag t-${look.tone}`}>
           <DeskGlyph g={look.glyph} tone={look.tone} size={13} />
@@ -250,7 +263,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           {showNote && box ? (
             <label className="sg-note">
               <span className="sg-nl">{picked?.noteAsk ? picked.noteAsk.label : picked?.needsNote ? 'Why? (needed)' : box.label}</span>
-              <textarea ref={noteRef} className="field" rows={picked?.noteAsk ? 1 : 3} maxLength={4000} placeholder={picked?.noteAsk ? picked.noteAsk.placeholder : picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={suggestedNote(s.acts)} onInput={(e) => setNoted(e.currentTarget.value.trim() !== '')} autoFocus={Boolean(picked)} />
+              <textarea ref={noteRef} className="field" rows={picked?.noteAsk ? 1 : 3} maxLength={4000} placeholder={picked?.noteAsk ? picked.noteAsk.placeholder : picked?.needsNote ? 'Say why' : box.placeholder} defaultValue={typed || suggestedNote(s.acts)} onInput={(e) => (keep(e.currentTarget.value), setNoted(e.currentTarget.value.trim() !== ''))} autoFocus={Boolean(picked)} />
             </label>
           ) : null}
           {picked ? (
@@ -270,6 +283,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </div>
         </>
       )}
+      <KeptNote error={err} text={typed} />
       <WriteError text={err ?? null} />
       <div className="sg-foot">
         {box && !showNote ? (

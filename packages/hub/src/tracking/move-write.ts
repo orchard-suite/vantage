@@ -29,8 +29,9 @@ import { blockIn, isProposal } from './proposal.ts';
 import { isProofClose } from './proof-close.ts';
 import { bodyOf } from './read.ts';
 import { NOTE_MAX, type EventData } from './state.ts';
+import { refuseMovedOn } from './seen.ts';
 import { takeOn } from './take-on.ts';
-import { commit, repeat, type WriteAnswer } from './write.ts';
+import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 
 /** Moves an item to another state through the gate. A refusal names the moves open instead. */
 export async function move(ctx: AppContext, p: Principal, ref: string, input: MoveInput, key: string | undefined): Promise<WriteAnswer> {
@@ -56,6 +57,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
+    await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}${fill ? '; the values sent with the move were not saved, so put them on the item' : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground, filled: filled(s, fill) });
