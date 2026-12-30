@@ -5,15 +5,18 @@
  * base: the statuses the base has no place for, and the base's states the
  * workflow leaves out. A class the mapping chose stands. The nearest base
  * is the work base (VAN-3154 point 1) that keeps the most statuses as its
- * own; a binding base never fits, since a tracker's transitions are not
- * read and so cannot keep its gates. A workflow that is the base as it
+ * own; a binding base never fits, since a tracker's moves do not keep its
+ * gates. A workflow that is the base as it
  * stands draws no lifecycle of its own.
  */
 import { createHash } from 'node:crypto';
-import type { BaseKind, LifecycleState } from '@vantage/model';
+import type { BaseKind, LifecycleMove, LifecycleState } from '@vantage/model';
 import { kindDiff, type KindDiff } from '../setup/kind-diff.ts';
 import { shippedDef, type KindDef } from '../tracking/kinds.ts';
-import { stateIdOf, type Workflow } from './mirror-workflow.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
+import { stateIdOf } from './mirror-ids.ts';
+import { moveMarks } from './mirror-moves.ts';
+import type { Workflow } from './mirror-workflow.ts';
 
 /** The shipped bases a team's work lands on, nearest first when two fit as well. */
 export const WORK_BASES: readonly BaseKind[] = ['people-work', 'agentic-work'];
@@ -25,16 +28,18 @@ const said = (name: string): string => stateIdOf(name).replace(/-/g, '').replace
 export interface Landing {
   readonly base: BaseKind;
   readonly states: readonly LifecycleState[];
+  /** The workflow's moves between those states; absent where every move is open to any member. */
+  readonly moves?: readonly LifecycleMove[] | undefined;
   /** Each state of the workflow, by the id it had, to the id it takes on the base. */
   readonly idOf: ReadonlyMap<string, string>;
   readonly matched: number;
   readonly diff: KindDiff;
 }
 
-/** Whether the workflow on its base differs from it in no state, name, or class. */
+/** Whether the workflow on its base differs from it in no state, name, class, or move. */
 export function isBase(l: Landing): boolean {
   const def = shippedDef(l.base);
-  return !l.diff.added.length && !l.diff.renamed.length && !l.diff.left.length && l.states.every((s) => def.states.find((b) => b.id === s.id)?.class === s.class);
+  return !l.moves && !l.diff.added.length && !l.diff.renamed.length && !l.diff.left.length && l.states.every((s) => def.states.find((b) => b.id === s.id)?.class === s.class);
 }
 
 /** The workflow laid on one base; `chose` names the statuses whose class the mapping chose, by the workflow's state id. */
@@ -57,8 +62,9 @@ function landOn(base: BaseKind, def: KindDef, w: Workflow, chose: ReadonlySet<st
       states.push(s);
     }
   }
-  // The kind draws every move free, for anyone who writes the space, so it narrows none of the base's.
-  return { base, states, idOf, matched, diff: kindDiff(def, { ...def, states }) };
+  const moves = w.moves?.map((m) => ({ ...m, from: idOf.get(m.from) ?? m.from, to: idOf.get(m.to) ?? m.to }));
+  // A kind that draws every move free narrows none of the base's.
+  return { base, states, moves, idOf, matched, diff: kindDiff(def, { states, moves: moves ?? drawnMoves(def), labels: def.labels }) };
 }
 
 /**
@@ -80,20 +86,23 @@ export function nearestBase(w: Workflow, chose: ReadonlySet<string>): Landing {
 /**
  * The workflow with its states as they land on the base, and the mapping's
  * ids moved with them. `had` is the lifecycle the kind drew itself before:
- * what an owner added to one of its states (a limit, a page) stays.
+ * what an owner added to one of its states (a limit, a page) or its moves (an
+ * approval, a need) stays.
  */
-export function onBase(w: Workflow, l: Landing, had?: readonly LifecycleState[]): Workflow {
+export function onBase(w: Workflow, l: Landing, had?: Pick<KindDef, 'states' | 'moves' | 'drawn'>): Workflow {
   const to = (id: string): string => l.idOf.get(id) ?? id;
-  const kept = new Map((had ?? []).map((s) => [s.id, s]));
+  const kept = new Map((had?.states ?? []).map((s) => [s.id, s]));
   const states = l.states.map((s) => ({ ...(kept.get(s.id) ?? {}), ...s }));
   const stateOf = new Map([...w.stateOf].map(([status, id]) => [status, to(id)]));
   const mapped = Object.fromEntries(Object.entries(w.mapped).map(([name, id]) => [name, id === null ? null : to(id)]));
-  return { states, stateOf, mapped, chosen: new Set([...w.chosen].map(to)) };
+  const drawn = new Map((had ? drawnMoves(had) : []).filter((m) => !m.free).map((m) => [`${m.from}>${m.to}`, m]));
+  const moves = l.moves?.map((m) => ({ ...(drawn.get(`${m.from}>${m.to}`) ?? {}), ...m }));
+  return { states, stateOf, mapped, chosen: new Set([...w.chosen].map(to)), ...(moves ? { moves, roles: w.roles ?? {} } : {}) };
 }
 
-/** What a workflow is, for telling two projects' apart: its base and its states, each by id, name, and class. */
-export function flowSignature(base: string, states: readonly Pick<LifecycleState, 'id' | 'text' | 'class'>[]): string {
-  return JSON.stringify([base, states.map((s) => [s.id, s.text, s.class])]);
+/** What a workflow is, for telling two projects' apart: its base, its states, each by id, name, and class, and its moves where not every one is open to any member. */
+export function flowSignature(base: string, states: readonly Pick<LifecycleState, 'id' | 'text' | 'class'>[], moves?: readonly LifecycleMove[]): string {
+  return JSON.stringify([base, states.map((s) => [s.id, s.text, s.class]), ...(moves ? [moveMarks(moves)] : [])]);
 }
 
 /** The slug of the kind that holds a workflow several projects share: the same workflow always names the same kind. */

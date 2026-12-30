@@ -4739,8 +4739,9 @@ views:
   leads into a full state, and says how many wait for that.
 - `who` names `author` (anyone who writes the space, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
-  item), `job` (the agent of a job installed in the item's space; a
-  person never holds it), or a role the type declares. It also names who
+  item), `lead` (a lead of the item's space, VAN-3179), `job` (the agent
+  of a job installed in the item's space; a person never holds it), `rule`
+  (a rule alone: no person or agent makes the move), or a role the type declares. It also names who
   among them makes it (VAN-3063): `people` (a person, never an agent
   acting for one), `agents` (an agent acting for someone in the role,
   never the person by hand), `proof` (the hub, on evidence), or a mix.
@@ -13077,8 +13078,8 @@ to that link.
   place is listed on the space's Settings and in the run's warnings,
   and stays listed until the mapping changes; the mirror's own answer
   (`GET /api/v1/workspaces/<slug>/mirror`) gives the mapping and the list.
-- **Workflow and boards.** Every run also reads the project's statuses
-  and boards (VAN-3052, VAN-3101). Each Jira status is one state of the
+- **Workflow and boards.** Every run also reads the project's statuses,
+  the moves its workflows allow, and its boards (VAN-3052, VAN-3101). Each Jira status is one state of the
   type, named as Jira names it, in the order Jira's boards show them, then
   the rest by category. A state keeps the class the mapping already gave
   its status (Canceled mapped to `dropped` stays parked); a new one takes
@@ -13089,8 +13090,7 @@ to that link.
   state, with the base's id, name, and class (Jira's To Do is `todo`,
   Canceled is parked), unless the mapping chose its class; the rest keep
   their own. The type names the base and draws the states as its own
-  lifecycle, `tracker-workflow`, free, since Jira's transitions are not
-  read; one that is the base as it stands draws none and follows it. So
+  lifecycle, `tracker-workflow`; one that is the base as it stands draws none and follows it. So
   the type reads as its difference from the base: what it adds and what
   it leaves out. A workflow several projects share becomes one base: the
   run that first finds a second project with the same workflow makes a
@@ -13116,12 +13116,32 @@ to that link.
   its connector's and follow Jira on every run; a view a person saves
   stays. What does not come across (a filter that does not translate or
   could not be read, NOT, `~`, a field the mapping does not keep, other
-  projects, a personal board, the transitions) is listed under
+  projects, a personal board, a rule on a move) is listed under
   Settings and in the mirror's answer, as `setup.notCarried`, with a
   line for each type's workflow: the base it landed on, what fits it
   poorly, and the shared base it builds on (`workflow of shop-jira/shop:
   lands on people-work; what fits it poorly: adds QA; leaves out In
   review`).
+- **Moves and who makes them.** The type draws only the moves Jira's
+  workflow allows (VAN-3175). A transition from any status is a move from
+  each of the others; two between the same two statuses are one move, for
+  whoever either lets through; types on several workflows in one type here
+  take the moves of each. Each move's `who` is one of the hub's own few
+  roles, the nearest to what Jira says: `author` (any member, and where
+  Jira names nobody), `lead`, `team-<slug>` (a role the mirror declares for
+  the team of the same name, when that team opens the space), `owner` for
+  the assignee or a person field, `asker` for the reporter, and `rule` for a
+  move Jira hides from everyone. People named by account, and a role or a
+  group with no team of its name here, go to `lead`, never to everyone;
+  make or grant the team, and the next run gives the move to it. Where Jira
+  asks for several at once, the narrowest stands. Jira's permission sets
+  are not carried. `setup.notCarried` lists each who with the role it
+  became, and each condition, check, action, trigger, and form no move
+  carries, by workflow and move. Reading workflows takes Administer Jira
+  on the connector's account (Administer projects for a workflow of the
+  project's own); without it the setup says why, and the type keeps the
+  moves of the last read, or stays free when there was none. A workflow
+  that lets any member go anywhere is a free lifecycle.
 - **Versions.** Every run also reads the project's versions, and each is a
   milestone in the mirror's space (VAN-3175), an item of the type the
   mirror makes there, `<space>/versions`. Its title is the version's name,

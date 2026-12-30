@@ -6,7 +6,7 @@ import { kindNamed } from '../tracking/kinds.ts';
 import { parseMapping } from '../tracking/import-map.ts';
 import { f, MAPPING, seeded, SHOP, ticket } from './mirror-kit.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
-import { applyTrackerSetup, MOVES_LINE } from './mirror-setup.ts';
+import { applyTrackerSetup, movesUnread } from './mirror-setup.ts';
 import { WORKFLOW_VIEW } from './mirror-workflow.ts';
 import { sourceById } from './repo.ts';
 
@@ -21,6 +21,21 @@ const SETUP: TrackerSetup = {
     { id: '2', name: "Ada's SHOP board", type: 'kanban', columns: MAIN, filter: 'project = SHOP AND assignee = currentUser() ORDER BY Rank ASC' },
     { id: '3', name: "Bob's SHOP board", type: 'kanban', columns: MAIN, unread: 'its filter could not be read: Jira answered 403' },
     { id: '4', name: 'Client view', type: 'kanban', columns: [col('Open', ['10', '11']), col('Working', ['3', '12', '13']), col('Done', ['14'])], filter: 'project = SHOP AND labels = client' },
+  ],
+};
+
+/** One workflow for every ticket: Backlog to To Do to In Progress to QA, back from QA, to Done from QA by the QA leads, to Done by a rule, and canceled from anywhere by those who run the project. */
+const FLOW: NonNullable<TrackerSetup['workflows']>[number] = {
+  name: 'SHOP delivery',
+  types: ['Task'],
+  transitions: [
+    { id: '11', name: 'Plan', from: ['10'], to: '11' },
+    { id: '21', name: 'Start', from: ['11'], to: '3', who: [[{ is: 'assignee', name: 'the assignee' }]] },
+    { id: '31', name: 'Ready for QA', from: ['3'], to: '12', rules: [{ part: 'validator', key: 'system:validate-field-value', says: 'checks a field: Due date' }] },
+    { id: '32', name: 'Send back', from: ['12'], to: '3', who: [[{ is: 'role', id: '9', name: 'Members' }]] },
+    { id: '41', name: 'Pass', from: ['12'], to: '14', who: [[{ is: 'role', id: '10', name: 'QA leads' }], [{ is: 'permission', name: 'CLOSE_ISSUES' }]], rules: [{ part: 'condition', key: 'system:separation-of-duties', says: 'keeps off whoever made an earlier move' }] },
+    { id: '51', name: 'Shipped by the build', from: ['3'], to: '14', who: [[{ is: 'rule', name: 'hidden from everyone' }]] },
+    { id: '61', name: 'Cancel', to: '15', who: [[{ is: 'role', id: '11', name: 'Administrators' }, { is: 'reporter', name: 'the reporter' }]] },
   ],
 };
 
@@ -83,7 +98,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     ]);
     const answer = await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { headers: m.ada.headers });
     expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toEqual([
-      MOVES_LINE,
+      movesUnread('shop-jira/shop', 'its connector did not say them', false),
       'workflow of shop-jira/shop: lands on people-work; what fits it poorly: adds QA, Waiting for Client; leaves out In review',
       "board Ada's SHOP board: shows one person's items, which Mine shows on every view",
       "board Bob's SHOP board: its filter could not be read: Jira answered 403; its view shows every item",
@@ -185,5 +200,74 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const programs = { ...SETUP.boards[0]!, name: 'Programs', filter: 'project = SHOP AND ("Client Program" = Internal OR cf[10050] = "Beacon Retail")' };
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [programs], fields: [{ id: 'customfield_10050', name: 'Client Program' }] });
     expect((await m.views())[0]!.query).toBe('(label: program=Internal or label: "program=Beacon Retail")');
+  });
+
+  test("a kind mirrored before takes the workflow's moves on its next run, each for the nearest role, and says each who and each rule it does not carry (VAN-3175)", async () => {
+    const m = await mirrored();
+    const def = async () => (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.definition;
+    const drawn = async () => (await def()).moves.map((x) => `${x.from} > ${x.to}: ${x.label} [${x.who!.join(', ')}]`);
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    expect((await def()).free).toBe(true);
+    const read = { ...SETUP, workflows: [FLOW] };
+    // No team that opens the space is named as the tracker's role, so its leads hold the move, never everyone.
+    expect((await applyTrackerSetup(m.t.ctx, m.source, read))?.drawn).toEqual(['shop-jira/shop']);
+    expect((await def()).free).toBeUndefined();
+    expect(await drawn()).toContain('qa > done: Pass [lead]');
+    const team = String((await m.t.json('/api/v1/admin/teams', { method: 'POST', headers: (await m.t.bearer('ada', { admin: true })).headers, body: JSON.stringify({ name: 'QA leads' }) })).body['id']);
+    // A team that does not open the space stays off its moves: naming it would let it read the items.
+    expect((await applyTrackerSetup(m.t.ctx, m.source, read))?.drawn).toEqual([]);
+    await m.t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g-qa', $1, $2, 'team', $3, 'author')", [m.source.org_id, m.workspaceId, team]);
+    const r = await applyTrackerSetup(m.t.ctx, m.source, read);
+    expect(await drawn()).toEqual([
+      'backlog > todo: Plan [author]',
+      'backlog > canceled: Cancel [lead, asker]',
+      'todo > in-progress: Start [owner]',
+      'todo > canceled: Cancel [lead, asker]',
+      'in-progress > qa: Ready for QA [author]',
+      'in-progress > done: Shipped by the build [rule]',
+      'in-progress > canceled: Cancel [lead, asker]',
+      'qa > in-progress: Send back [author]',
+      'qa > done: Pass [team-qa-leads]',
+      'qa > canceled: Cancel [lead, asker]',
+      'waiting-for-client > canceled: Cancel [lead, asker]',
+      'done > canceled: Cancel [lead, asker]',
+    ]);
+    expect((await def()).roles['team-qa-leads']).toEqual(['team:qa-leads']);
+    expect(r?.lines.filter((l) => l.startsWith('workflow SHOP delivery'))).toEqual([
+      "workflow SHOP delivery, move Start: the tracker lets the assignee; here it is the item's owner",
+      'workflow SHOP delivery, move Send back: the tracker lets the role Members; here it is any member',
+      'workflow SHOP delivery, move Pass: the tracker lets the role QA leads, and also the permission CLOSE_ISSUES; here it is the team qa-leads (the tracker asks for all of these at once, and a move here takes one, so the narrowest stands)',
+      'workflow SHOP delivery, move Shipped by the build: the tracker lets nobody, as it is hidden from everyone; here it is a rule alone',
+      "workflow SHOP delivery, move Cancel: the tracker lets the role Administrators or the reporter; here it is the space's leads or whoever filed the item",
+      'workflow SHOP delivery, move Ready for QA: a check that does not come across: checks a field: Due date',
+      'workflow SHOP delivery, move Pass: a condition that does not come across: keeps off whoever made an earlier move',
+    ]);
+    expect(await m.states()).toEqual({ 'SHOP-1': 'todo', 'SHOP-2': 'in-progress', 'SHOP-3': 'done' });
+    // The same moves in another order change nothing; a run that cannot read them keeps them, and says why.
+    expect((await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, workflows: [{ ...FLOW, transitions: [...FLOW.transitions].reverse() }] }))?.drawn).toEqual([]);
+    const before = await drawn();
+    const refused = await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, workflows_unread: 'Jira answered 403' });
+    expect(refused?.drawn).toEqual([]);
+    expect(refused?.lines[0]).toBe(movesUnread('shop-jira/shop', 'Jira answered 403', true));
+    expect(await drawn()).toEqual(before);
+    // A workflow that lets any member go anywhere is a free one, and the roles the mirror wrote go with its moves.
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, workflows: [{ ...FLOW, transitions: SETUP.statuses.map((s) => ({ id: s.id, name: s.name, to: s.id })) }] });
+    expect([(await def()).free, (await def()).roles['team-qa-leads']]).toEqual([true, undefined]);
+  });
+
+  test('once the team cuts over, the gate holds a mirrored move to its lead, its owner, or a rule (VAN-3175)', async () => {
+    const m = await mirrored();
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, workflows: [FLOW] });
+    await m.t.ctx.db.query('delete from workspace_mirrors where workspace_id = $1', [m.workspaceId]);
+    await m.t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g-bob', $1, $2, 'user', $3, 'author')", [m.source.org_id, m.workspaceId, m.bob.principal.userId]);
+    const move = async (who: { headers: Record<string, string> }, key: string, to: string) => m.t.json(`/api/v1/items/${key}/move`, { method: 'POST', headers: { ...who.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to }) });
+    const no = async (who: { headers: Record<string, string> }, key: string, to: string) => JSON.stringify((await move(who, key, to)).body);
+    expect(await no(m.ada, 'SHOP-2', 'done')).toContain('is for a rule alone');
+    expect(await no(m.ada, 'SHOP-2', 'todo')).toContain('draws no move from in-progress to todo');
+    expect(await no(m.bob, 'SHOP-2', 'canceled')).toContain('is for lead or asker');
+    // Bob is no lead until ada, who owns the space, names him one.
+    expect((await m.t.ctx.db.query("insert into space_leads (org_id, workspace_id, user_id, named_by) values ($1, $2, $3, 'ada') returning user_id", [m.source.org_id, m.workspaceId, m.bob.principal.userId])).length).toBe(1);
+    expect((await move(m.bob, 'SHOP-2', 'canceled')).status).toBe(200);
+    expect((await move(m.ada, 'SHOP-3', 'canceled')).status).toBe(200);
   });
 });

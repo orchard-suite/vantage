@@ -1,0 +1,125 @@
+/**
+ * The moves a tracker's workflow allows, as the moves of the mirror kind's
+ * lifecycle (VAN-3052, VAN-3175). A transition is a move between the states
+ * of the statuses it leaves and enters; one that leaves any status is a move
+ * from each of its workflow's other states. Two ways between the same two
+ * states are one move, for whoever either lets through. A kind whose ticket
+ * types follow several workflows takes the moves of each. Where every move
+ * is open to any member the lifecycle is free, as a base's is. Every who the
+ * tracker names, and every rule a move does not carry, is a line the
+ * mirror's setup says.
+ */
+import type { SetupRule, SetupTransition, SetupWorkflow, TrackerSetup } from '@vantage/connectors';
+import type { LifecycleMove, LifecycleState } from '@vantage/model';
+import type { KindDef } from '../tracking/kinds.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
+import { hubWho, mappedWho, teamOfRole, trackerWho, type SpaceTeam } from './mirror-who.ts';
+
+export type KindRoles = Readonly<Record<string, readonly string[]>>;
+
+/** A kind's moves as its tracker has them: the moves drawn and the roles they name, or neither where every move is open to any member. */
+export interface ReadMoves {
+  readonly moves?: readonly LifecycleMove[];
+  readonly roles?: KindRoles;
+  readonly lines: readonly string[];
+  /** Why the tracker's moves are not known; then nothing is drawn from them. */
+  readonly unread?: string;
+}
+
+/** The label a move takes when only the hub has a word for it. */
+const PLAIN = 'move';
+
+const PART_WORDS: Readonly<Record<SetupRule['part'], string>> = { condition: 'a condition', validator: 'a check', action: 'an action', trigger: 'a trigger', screen: 'a form' };
+
+/** The names once each, the first few and how many more. */
+function namesOf(names: readonly string[], most = 8): string {
+  const all = [...new Set(names)];
+  return all.length > most ? `${all.slice(0, most).join(', ')}, and ${all.length - most} more` : all.join(', ');
+}
+
+/** One line for each who a workflow names and each rule it holds that no move carries, with the moves it is on. */
+function linesOf(w: SetupWorkflow, drawn: readonly SetupTransition[], teams: readonly SpaceTeam[]): string[] {
+  const who = new Map<string, string[]>();
+  const rules = new Map<string, string[]>();
+  const add = (to: Map<string, string[]>, key: string, move: string): void => void to.set(key, [...(to.get(key) ?? []), move]);
+  for (const t of drawn) {
+    if (t.who?.length) {
+      const m = mappedWho(t.who, teams);
+      add(who, `the tracker lets ${trackerWho(t.who)}; here it is ${hubWho(m)}${m.notes.length ? ` (${m.notes.join('; ')})` : ''}`, t.name);
+    }
+    for (const r of t.rules ?? []) add(rules, `${PART_WORDS[r.part]} that does not come across: ${r.says}`, t.name);
+  }
+  const line = (on: Map<string, string[]>): string[] => [...on].map(([says, moves]) => `workflow ${w.name}, ${new Set(moves).size === 1 ? 'move' : 'moves'} ${namesOf(moves)}: ${says}`);
+  return [...line(who), ...line(rules)];
+}
+
+/** The ticket types of a kind's tickets that the statuses name. */
+const typesOf = (setup: TrackerSetup, isOf: (type: string) => boolean): string[] => [...new Set(setup.statuses.flatMap((s) => s.types))].filter(isOf);
+
+/**
+ * The moves the tracker allows between the states of a kind's workflow.
+ * `isOf` says whether a ticket type's tickets are of this kind.
+ */
+export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, states: readonly LifecycleState[], stateOf: ReadonlyMap<string, string>, teams: readonly SpaceTeam[]): ReadMoves {
+  const types = typesOf(setup, isOf);
+  const flows = (setup.workflows ?? []).filter((w) => w.types.some((t) => types.includes(t)));
+  const missed = types.filter((t) => !flows.some((w) => w.types.includes(t)));
+  if (!flows.length || missed.length) return { lines: [], unread: `${setup.workflows_unread ?? 'its connector did not say them'}${flows.length ? ` (${missed.join(', ')})` : ''}` };
+  const pairs = new Map<string, { labels: string[]; who: Set<string> }>();
+  const roles: Record<string, readonly string[]> = {};
+  const lines: string[] = [];
+  for (const w of flows) {
+    const inFlow = setup.statuses.filter((s) => s.types.some((t) => w.types.includes(t))).map((s) => s.id);
+    const drawn: SetupTransition[] = [];
+    for (const t of w.transitions) {
+      const to = stateOf.get(t.to);
+      const from = [...new Set((t.from ?? inFlow).flatMap((id) => stateOf.get(id) ?? []))].filter((id) => id !== to);
+      if (!to || !from.length) continue;
+      drawn.push(t);
+      const m = mappedWho(t.who, teams);
+      for (const f of from) {
+        const key = `${f}>${to}`;
+        const had = pairs.get(key) ?? { labels: [], who: new Set<string>() };
+        if (!had.labels.includes(t.name)) had.labels.push(t.name);
+        for (const r of m.who) had.who.add(r);
+        pairs.set(key, had);
+      }
+      Object.assign(roles, m.roles);
+    }
+    lines.push(...linesOf(w, drawn, teams));
+  }
+  if (flows.length > 1) lines.push(`${flows.map((w) => `${w.types.join(', ')} follow ${w.name}`).join('; ')}: one kind holds them, so it draws the moves of each`);
+  const moves = states.flatMap((a) =>
+    states.flatMap((b): LifecycleMove[] => {
+      const p = pairs.get(`${a.id}>${b.id}`);
+      if (!p) return [];
+      const who = p.who.has('author') ? ['author'] : p.who.size > 1 ? [...p.who].filter((r) => r !== 'rule') : [...p.who];
+      return [{ from: a.id, to: b.id, label: p.labels.join(' or ').slice(0, 200), who }];
+    }),
+  );
+  const open = moves.length === states.length * (states.length - 1) && moves.every((m) => m.who?.[0] === 'author');
+  if (open) return { lines };
+  const named = new Set(moves.flatMap((m) => m.who ?? []));
+  return { moves, roles: Object.fromEntries(Object.entries(roles).filter(([r]) => named.has(r))), lines };
+}
+
+/**
+ * The moves a kind drew from its tracker on an earlier run, for a run that
+ * could not read them, over the states it draws now; undefined while it has
+ * none. A state new since then is joined to every other, so no item is stuck
+ * in it.
+ */
+export function keptMoves(def: Pick<KindDef, 'free' | 'states' | 'moves' | 'drawn' | 'roles'>, drawsWorkflow: boolean, states: readonly LifecycleState[]): Pick<ReadMoves, 'moves' | 'roles'> | undefined {
+  if (!drawsWorkflow || def.free) return undefined;
+  const now = new Set(states.map((s) => s.id));
+  const had = new Set(def.states.map((s) => s.id));
+  const kept = drawnMoves(def).filter((m) => now.has(m.from) && now.has(m.to));
+  const joined = states.flatMap((a) => states.filter((b) => a.id !== b.id && !(had.has(a.id) && had.has(b.id))).map((b): LifecycleMove => ({ from: a.id, to: b.id, label: PLAIN, who: ['author'] })));
+  return { moves: [...kept, ...joined], roles: mirrorRoles(def.roles) };
+}
+
+/** The roles of a kind a mirror wrote for its moves. */
+export const mirrorRoles = (roles: KindRoles): KindRoles => Object.fromEntries(Object.entries(roles).filter(([role, who]) => teamOfRole(role, who) !== undefined));
+
+/** What two lifecycles' moves are compared by: where each goes, its label, and who makes it, whatever order they are drawn in. */
+export const moveMarks = (moves: readonly LifecycleMove[]): string[] => moves.map((m) => JSON.stringify([m.from, m.to, m.label ?? '', [...(m.who ?? ['author'])].sort()])).sort();

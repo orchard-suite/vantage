@@ -389,8 +389,8 @@ export const STATE_CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as
 export type StateClass = (typeof STATE_CLASSES)[number];
 
 /** Who a move may name without the kind declaring it: `owner` is the person or team that answers for the item; `proof` is the hub, moving an item when its proof says so. */
-/** `job` is the agent of a job installed in the item's space; a person never holds it (VAN-3134). */
-export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof', 'job'];
+/** `job` is the agent of a job installed in the item's space; a person never holds it (VAN-3134). `lead` is a lead of the item's space; `rule` is a rule of the kind alone, so nobody holds it (VAN-3175). */
+export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof', 'job', 'lead', 'rule'];
 
 /**
  * Who makes a move, beside the roles that narrow it (VAN-3063): `people`,
@@ -426,7 +426,7 @@ export const LifecycleMoveSchema = z
     from: z.string(),
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
-    who: z.array(z.string()).optional().describe('Who may make it (VAN-3063): people, agents, or both (neither named is both); proof (the hub, when the item\'s proof says so); and the roles that narrow who among them: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), job (the agent of a job installed in the item\'s space), or a role the kind names. Default author. who: [owner, people] is the owner alone, never their agent; who: [agents] is any agent acting for a writer of the space, never a person; who: [proof, people] lets proof move it and a person attest it'),
+    who: z.array(z.string()).optional().describe('Who may make it (VAN-3063): people, agents, or both (neither named is both); proof (the hub, when the item\'s proof says so); and the roles that narrow who among them: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), lead (a lead of the item\'s space, VAN-3179), job (the agent of a job installed in the item\'s space), rule (a rule alone: no person or agent makes it), or a role the kind names. Default author. who: [owner, people] is the owner alone, never their agent; who: [agents] is any agent acting for a writer of the space, never a person; who: [proof, people] lets proof move it and a person attest it'),
     needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, ticked, answered, aligned, cited, work, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every line of it ticked with its evidence or marked (person) (ticked, VAN-3135), every unknown it waits on answered or dropped (answered), an alignment that stands and fits, or an asker inside the team of its space (aligned, VAN-3148; the hub asks it of every ask accepted and every plan approved), an alignment against a quoted line (cited, VAN-3149), the work a request became, filed from it or named as its proof (work, VAN-3155), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
     approval: z.boolean().optional().describe('An approval (VAN-2031): never made by a job or a background run; a person makes it on their own submission and their agents\', and an agent in their session for them, unless self_approve is false or the workspace turns self approval off'),
     self_approve: z.boolean().optional().describe('On an approval or an independent review: false keeps a person from approving or reviewing their own work here; unset, they may (VAN-2031)'),

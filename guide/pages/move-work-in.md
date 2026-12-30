@@ -47,6 +47,9 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - The space's settings list tickets that could not be placed, and why.
+- The kind takes the moves Jira allows. If Jira does not let work go from **To Do** to **Done**, neither does Vantage once you leave Jira.
+- Each move says who may make it: any member, the space's leads, a team, the person on the item, or only a rule. If a Jira role such as **QA leads** has no team here, the space's leads get its moves. Make a team with the same name, give it the space, and the next read hands the moves to that team.
+- The settings also list each Jira rule that did not come across, such as a form that opens on a move.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
 
 ## Stop using Jira later
