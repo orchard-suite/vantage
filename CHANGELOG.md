@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.3](https://github.com/orchard-suite/vantage/compare/v11.84.2...v11.84.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** age a clash from when it was filed ([c41b110](https://github.com/orchard-suite/vantage/commit/c41b110b3fc984a7de1066690b3845b28f573839))
+
 ## [11.84.2](https://github.com/orchard-suite/vantage/compare/v11.84.1...v11.84.2) (2026-12-30)
 
 ### Bug Fixes
