@@ -7,7 +7,9 @@ of triage shows (guide#risks-and-requests). Its trigger is
 `{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
 new request; without, a person presses Triage on one, and the hub still
 sends it each new request asked from outside the space's team, to be
-aligned before anyone accepts it (VAN-3148). Either way the
+aligned before anyone accepts it (VAN-3148). Turned on, it is sent the
+requests already in `new` by the same rule, except one it handed back
+itself. Either way the
 request moves to `triaging`, waits on the agent and on no person, and
 fires the job 5 minutes later. It acts as its template's own agent, in its install's space alone.
 
@@ -136,7 +138,8 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
 - **One card per request.** Suggest one decision, never several; a newer
   suggestion replaces the last.
 - **When the install is turned off or removed,** every request still
-  with it goes back to `new`, with a note that says so.
+  with it goes back to `new`, with a note that says so. Turned on again,
+  those requests come back to it.
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
 the run has:
