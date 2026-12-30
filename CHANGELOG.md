@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.5](https://github.com/orchard-suite/vantage/compare/v11.80.4...v11.80.5) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** move finished marks off the slide ([dd052fd](https://github.com/orchard-suite/vantage/commit/dd052fd0e203f365a880d796a1495a87bee67541))
+
 ## [11.80.4](https://github.com/orchard-suite/vantage/compare/v11.80.3...v11.80.4) (2026-12-30)
 
 ### Bug Fixes
