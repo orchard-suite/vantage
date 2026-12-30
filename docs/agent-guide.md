@@ -4706,7 +4706,8 @@ views:
   state where work its owner set aside waits, the shelf: it keeps its
   progress, and no roadmap finding asks anything of it. A person's move
   off the shelf goes only back to the state the item left, so it skips
-  no gate; the shipped work types, roadmap items, and plans each have
+  no gate, or ends the work where the type draws that move (a roadmap
+  item is reported done or dropped from the shelf); the shipped work types, roadmap items, and plans each have
   one, as `aside`, with a `set aside` move (a note) and a `bring back`
   move. The `shelf` label says what brings it back: `owner` (only its
   owner), a day (`2027-01-15`), or an item's key, whose end brings it
@@ -9815,8 +9816,8 @@ today, and say so. When the person tells you what to change, read what
 they named again and revise the same proposal. The hub never applies a
 refresh by itself, whatever its owner lets it accept alone. While it
 waits for them the plan is not locked, so Apply leaves out a change whose
-item started, closed, or was written again since you read it, and says
-which. Applying it, or leaving the plan as it is, marks the plan checked
+item started, closed, or was written again since you read it, or whose
+move its person may not make, and says which. The rest land. Applying it, or leaving the plan as it is, marks the plan checked
 that day.
 
 ### Locked work {#locked-work}

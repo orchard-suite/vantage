@@ -250,7 +250,8 @@ describe('a plan', () => {
     const ctx = w.t.ctx;
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
     const five = (await put(ctx, w.p, { kind: 'BW', title: 'Weigh the goods', owner: 'me', labels: { type: 'story' } }, 'n0')).key;
-    const held = [w.one, w.two, w.three, five];
+    const six = (await put(ctx, w.p, { kind: 'BW', title: 'Print the prices', owner: 'me', labels: { type: 'story' } }, 'n00')).key;
+    const held = [w.one, w.two, w.three, five, six];
     for (const k of held) await put(ctx, w.p, { item: k, plan: w.plan }, `n-${k}`);
     const answer = (n: string, causes: string, changes: string) =>
       put(ctx, alone, { kind: `${w.own.slug}/proposals`, title: 'Read the prices plan again', body: `Read it.\n\n\`\`\`proposal\nreason: One cause is missing.\nrefresh: { plan: ${w.plan}, read: [${held.join(', ')}], causes: [${causes}] }\nchanges:\n${changes}\n\`\`\`\n` }, n);
@@ -259,6 +260,7 @@ describe('a plan', () => {
   - { id: l2, do: link, item: ${w.two}, rel: waits-on, target: root }
   - { id: cut, do: split, item: ${five}, into: [{ title: Weigh the fruit }, { title: Weigh the tins }] }
   - { id: l3, do: link, item: ${w.three}, rel: waits-on, target: cut.2 }
+  - { id: end, do: drop, item: ${six}, note: Nobody prints them. }
   - { id: o, do: arrange, plan: ${w.plan}, items: [root, cut.2, ${w.three}, ${w.one}, ${w.two}] }`;
     const causes = `{ cause: Prices are counted twice, behind: [${w.one}, ${w.two}], fix: root }, { cause: Tins weigh wrong, behind: [${five}, ${w.three}], fix: cut.2 }, { cause: The cache is slow, behind: [${w.two}], fix: ${w.four} }`;
     expect(await w.refusal(answer('n1', `{ cause: Prices are counted twice, behind: [${w.four}], fix: root }`, changes))).toContain(`is behind ${w.four}`);
@@ -273,13 +275,16 @@ describe('a plan', () => {
       ['Outside this plan', `Behind ${w.two}.`],
     ]);
     // One tick files the cause and sets every wait on it.
-    expect(seen.rows.map((r) => [r.verb, r.ids])).toEqual([['New', ['root', 'l1', 'l2']], ['Split', ['cut', 'l3']], ['Order', ['o']]]);
+    expect(seen.rows.map((r) => [r.verb, r.ids])).toEqual([['New', ['root', 'l1', 'l2']], ['Drop', ['end']], ['Split', ['cut', 'l3']], ['Order', ['o']]]);
     await move(ctx, w.p, w.two, { to: 'doing' }, 'n4');
-    const done = await move(ctx, w.p, filed.key, { to: 'accepted', accept: true }, 'n5');
-    expect(done.left).toEqual([`${w.two} started since the check`]);
+    await move(ctx, w.p, six, { to: 'declined', note: 'Nobody prints them.' }, 'n6');
+    // Rows ticked by name, with one that closed since: the rest land, and the answer names both left out.
+    const done = await move(ctx, w.p, filed.key, { to: 'accepted', accept: ['root', 'l1', 'l2', 'cut', 'l3', 'end', 'o'] }, 'n5');
+    expect(done.left!.length).toBe(2);
+    expect(done.left!.join('; ')).toMatch(new RegExp(`${w.two} started since the check; .*${six}`));
     const made = async (title: string): Promise<string> => (await ctx.db.query<{ key: string }>('select key from items where title = $1', [title]))[0]!.key;
     const [root, tins, fruit] = [await made('Keep one count of the prices'), await made('Weigh the tins'), await made('Weigh the fruit')];
-    expect((await w.inPlan(w.plan)).filter((k) => k !== five && k !== fruit)).toEqual([root, tins, w.three, w.one, w.two]);
+    expect((await w.inPlan(w.plan)).filter((k) => ![five, fruit, six].includes(k))).toEqual([root, tins, w.three, w.one, w.two]);
     const waits = await ctx.db.query<{ line: string }>("select i.key || ' on ' || t.key as line from item_links l join items i on i.id = l.item_id join items t on t.id = l.target where l.rel = 'waits-on' order by i.key");
     expect(waits.map((r) => r.line)).toEqual([`${w.one} on ${root}`, `${w.three} on ${tins}`]);
   });

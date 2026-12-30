@@ -106,7 +106,7 @@ It may suggest:
 | Take an item out | It is real, but it is not for this plan |
 | Put one before another | The second one uses what the first one makes |
 
-If a suggestion is wrong, tell the agent why in the box under the list. It reads that part again. Nothing changes until you press **Apply**.
+If a suggestion is wrong, tell the agent why in the box under the list. It reads that part again. Nothing changes until you press **Apply**. If one change can no longer be made, the rest still go in, and a note at the foot of the page says what was left out.
 
 A plan more than a week old usually has one or two things to change. Refresh it again before you start it.
 

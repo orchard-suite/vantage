@@ -354,13 +354,17 @@ const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly
 };
 
 /**
- * Work set aside goes back only to the state it left (VAN-3180): a person's
+ * Work set aside comes back only to the state it left (VAN-3180): a person's
  * move off the shelf skips no gate, so ready work set aside from triage
- * never comes back ready. Proof's own moves, and a shelf with no way back
- * to where the item was, keep every way out.
+ * never comes back ready. A move that ends the work (reported done, dropped)
+ * brings nothing back, so it stays open as the kind draws it. Proof's own
+ * moves, and a shelf with no way back to where the item was, keep every way
+ * out.
  */
 function offShelf(def: KindDef, move: LifecycleMove, item: ItemState): boolean {
   if (!stateOf(def, move.from)?.aside || (move.who ?? []).includes('proof')) return true;
+  const into = classOf(def, move.to);
+  if (into === 'done' || into === 'parked') return true;
   const back = item.enteredFrom;
   return !back || back === move.to || !def.moves.some((m) => m.from === move.from && m.to === back);
 }
