@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.104.0](https://github.com/orchard-suite/vantage/compare/v11.103.1...v11.104.0) (2026-12-30)
+
+### Features
+
+* **vantage:** show a builder at work in its chat ([a744401](https://github.com/orchard-suite/vantage/commit/a74440197a3343d1155d5905424e679986e00e6c))
+
+### Bug Fixes
+
+* **vantage:** stop a builder's chat with its run ([22c7ceb](https://github.com/orchard-suite/vantage/commit/22c7ceb82edaaa6aac80c4b6fdb81921c2903734))
+
 ## [11.103.1](https://github.com/orchard-suite/vantage/compare/v11.103.0...v11.103.1) (2026-12-30)
 
 ### Bug Fixes
