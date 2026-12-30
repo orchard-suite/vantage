@@ -5,6 +5,7 @@
  * thin line while its session was open, a bar for each item it held, in
  * its state's color, a mark for each other act it made on an item, and the
  * acts at the end of its bar: Steer, Stop, and Open while it holds an item,
+ * Answer or Reply at now while it waits on the reader,
  * Resume once a person stopped it, Restart and its notes once it stopped
  * before it finished. The lanes are one list, or grouped under their
  * programs. The runs no person started, the jobs, are a group of their own
@@ -85,13 +86,22 @@ function LaneActs({ r, steering, onSteer }: { readonly r: DayRow; readonly steer
       <span className="dy-al">{r.state === 'stopped' ? 'Notes' : 'Open'}</span>
     </a>
   );
+  // It waits on the reader: its panel opens with the question, or with a box for what it does next.
+  const act = r.act ? (
+    <a className="btn sm primary" href={r.href} title={r.act === 'answer' ? `Answer ${r.key ?? r.title}` : `Write to the agent on ${r.key ?? r.title}`}>
+      {r.act === 'answer' ? 'Answer' : 'Reply'}
+    </a>
+  ) : null;
   // A steer is heard on an item the run claims, so it is offered while the run holds one.
   const acts = r.claimed ? (
     <>
-      <button type="button" className="btn sm" aria-expanded={steering} title={`Steer ${r.key ?? r.title}`} onClick={onSteer}>
-        <Icon name="steer" size={12} />
-        <span className="dy-al">Steer</span>
-      </button>
+      {act}
+      {r.act === 'reply' ? null : (
+        <button type="button" className="btn sm" aria-expanded={steering} title={`Steer ${r.key ?? r.title}`} onClick={onSteer}>
+          <Icon name="steer" size={12} />
+          <span className="dy-al">Steer</span>
+        </button>
+      )}
       <button type="button" className="btn sm stop" disabled={busy} title={`Stop ${r.key ?? r.title}`} onClick={() => run('stop')}>
         <Icon name="stop" size={12} />
         <span className="dy-al">Stop</span>
@@ -112,7 +122,10 @@ function LaneActs({ r, steering, onSteer }: { readonly r: DayRow; readonly steer
       {open}
     </>
   ) : r.state === 'finished' ? null : (
-    open
+    <>
+      {act}
+      {open}
+    </>
   );
   if (!acts && !said) return null;
   return (
@@ -165,12 +178,13 @@ function SteerRow({ r, onDone }: { readonly r: DayRow; readonly onDone: () => vo
 /** A bar's color: an item it holds now is in the lane's state; one it let go of is done, save the last of a run that stopped. */
 const spanTone = (r: DayRow, open: boolean, last: boolean): LaneState => (open ? r.state : r.state === 'stopped' && last ? 'stopped' : 'finished');
 
-function Lane({ r, lit, steering, onSteer }: { readonly r: DayRow; readonly lit: ReadonlySet<string> | undefined; readonly steering: boolean; readonly onSteer: () => void }) {
+function Lane({ r, now, lit, steering, onSteer }: { readonly r: DayRow; /** Now, as a share of the day; none on a day that is over. */ readonly now: number | null; readonly lit: ReadonlySet<string> | undefined; readonly steering: boolean; readonly onSteer: () => void }) {
   const end = Math.max(r.life.to, ...r.spans.map((s) => s.to));
   const holds = r.spans.flatMap((s) => (s.open ? [s.key] : []));
-  // Acts sit after the bar; near the end of the day they sit before it.
-  const late = end > LATE;
-  const at: CSSProperties = late ? { right: `calc(${pct(1 - end)} + ${r.state === 'stopped' ? 30 : 8}px)` } : { left: `calc(${pct(end)} + ${r.state === 'stopped' ? 30 : 8}px)` };
+  // Acts sit after the bar, and at now on a lane that waits on the reader, so they show however long ago its bar ended; near the end of the day they sit before it.
+  const from = r.act && now !== null ? now : end;
+  const late = from > LATE;
+  const at: CSSProperties = late ? { right: `calc(${pct(1 - from)} + ${r.state === 'stopped' ? 30 : 8}px)` } : { left: `calc(${pct(from)} + ${r.state === 'stopped' ? 30 : 8}px)` };
   return (
     <div className={`dy-row ${r.state}${holds.some((k) => lit?.has(k)) ? ' on' : ''}`} data-run={r.id} data-items={holds.join(' ') || undefined} title={r.words}>
       <a className="dy-name" href={r.href}>
@@ -361,7 +375,7 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
   }, [home]);
   const lane = (r: DayRow) => (
     <Fragment key={r.id}>
-      <Lane r={r} lit={lit} steering={steer === r.id} onSteer={() => setSteer(steer === r.id ? null : r.id)} />
+      <Lane r={r} now={d.now} lit={lit} steering={steer === r.id} onSteer={() => setSteer(steer === r.id ? null : r.id)} />
       {steer === r.id && r.claimed ? <SteerRow r={r} onDone={() => setSteer(null)} /> : null}
     </Fragment>
   );

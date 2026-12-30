@@ -35,6 +35,7 @@ pictures:
   - {name: now-page, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 560}}
   - {name: start-epic, at: /w/ember/work/EMB-4, crop: {height: 600}, box: ['css main button:has-text("Start all")'], steps: [{press: 'css main button:has-text("Start") >> nth=0'}]}
   - {name: now-needs, at: '/orchestrate?tab=plans&at=now', size: {width: 1300, height: 2300}, of: css .oz-work, crop: {y: 1080, height: 700}}
+  - {name: now-reply, at: '/orchestrate?tab=plans&at=now', of: css .ib-peek, crop: {height: 460}, steps: [{press: 'css .dy-row.waits .dy-acts a:has-text("Reply")'}]}
   - {name: now-limit, at: '/orchestrate?tab=plans&at=now', crop: {x: 220, height: 460}, steps: [{press: 'button "Change the limit"'}]}
   - {name: now-steer, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")'], steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}
   # Forecasts

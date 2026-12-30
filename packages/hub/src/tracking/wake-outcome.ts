@@ -46,6 +46,8 @@ export interface Wake {
   readonly until: string;
   /** The words the session hears, for news of work it started (VAN-5041 point 14): no item holds them, so the wake does. */
   readonly message?: string;
+  /** What a person wrote to the session, as they wrote it, when the wake carries it. */
+  readonly said?: string;
 }
 
 /**
@@ -68,13 +70,14 @@ export async function folds(db: Db, w: Pick<Wake, 'orgId' | 'itemId' | 'run'>): 
 /**
  * News for a session that started work folds into its last wake that
  * still holds with no turn run since: one not picked up yet takes the new
- * words, and one that landed has its turn read the hub. Answers whether it
- * folded.
+ * words, and one that landed has its turn read the hub. A wake that carries
+ * what a person wrote takes no news: their words go as they are. Answers
+ * whether it folded.
  */
 export async function foldNews(db: Db, w: Pick<Wake, 'orgId' | 'run'> & { readonly message: string }): Promise<boolean> {
   const row = await maybe<{ id: string; until: Date; picked: boolean }>(
     db,
-    `select id, until, picked_at is not null as picked from wake_outcomes where org_id = $1 and run = $2 and message is not null and turn_at is null and (outcome is null or outcome = 'landed')
+    `select id, until, picked_at is not null as picked from wake_outcomes where org_id = $1 and run = $2 and message is not null and said is null and turn_at is null and (outcome is null or outcome = 'landed')
       order by woke_at desc limit 1`,
     [w.orgId, w.run],
   );
@@ -87,10 +90,15 @@ export async function foldNews(db: Db, w: Pick<Wake, 'orgId' | 'run'> & { readon
 export async function noteWake(db: Db, w: Wake): Promise<void> {
   const why = await unwakeable(db, w.orgId, w.userId, w.seat);
   await db.query(
-    `insert into wake_outcomes (org_id, id, item_id, item_key, run, user_id, machine, app, target, until, outcome, reason, outcome_at, message)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $11::text is null then null else now() end, $13) on conflict do nothing`,
-    [w.orgId, wakeId({ item: w.key, run: w.run, until: w.until }), w.itemId, w.key, w.run, w.userId, w.seat?.machine ?? null, w.seat?.app ?? null, targetOf(w.seat) ?? null, w.until, why ? 'no-listener' : null, why ?? null, w.message ?? null],
+    `insert into wake_outcomes (org_id, id, item_id, item_key, run, user_id, machine, app, target, until, outcome, reason, outcome_at, message, said)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $11::text is null then null else now() end, $13, $14) on conflict do nothing`,
+    [w.orgId, wakeId({ item: w.key, run: w.run, until: w.until }), w.itemId, w.key, w.run, w.userId, w.seat?.machine ?? null, w.seat?.app ?? null, targetOf(w.seat) ?? null, w.until, why ? 'no-listener' : null, why ?? null, w.message ?? null, w.said ?? null],
   );
+}
+
+/** What a person wrote to a session that no listener picked up yet is taken back: they stopped it. */
+export async function dropSaid(db: Db, orgId: string, run: string): Promise<void> {
+  await db.query("update wake_outcomes set outcome = 'missed', reason = 'its person stopped it first', outcome_at = now(), picked_at = now() where org_id = $1 and run = $2 and said is not null and picked_at is null", [orgId, run]);
 }
 
 /** A listener's beat handed these wakes on: each is picked, even one counted missed or unwakeable before. */

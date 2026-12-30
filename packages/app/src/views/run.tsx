@@ -10,6 +10,8 @@ import type { RunKey } from '../../../hub/src/web/run-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
+import { ItemQuestion } from './item-question.tsx';
+import { ReplyBox } from './run-reply.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
 import { useWrite } from '../lib/write.ts';
@@ -133,8 +135,9 @@ function EndedBox({ e }: { readonly e: NonNullable<ViewOf<'run'>['ended']> }) {
 }
 
 export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
+  // One run of text, so it wraps as a sentence does.
   const sub = (
-    <>
+    <span>
       {m.sub}
       {m.on.length ? (
         <>
@@ -144,7 +147,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
         </>
       ) : null}
       {`, started ${m.started}.`}
-    </>
+    </span>
   );
   const h = m.handout;
   return (
@@ -159,6 +162,10 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
       <div className="ag-cols">
         <div className="ag-main">
           {m.loose ? <p className="fl-note">The hub gathers here every call this agent made without naming its session. It is not one conversation, so its steps can span days and many jobs.</p> : null}
+          {m.asks.map((a) => (
+            <ItemQuestion key={a.id ?? 'question'} card={a} />
+          ))}
+          {m.reply ? <ReplyBox run={m.run} r={m.reply} /> : null}
           {m.ended ? <EndedBox e={m.ended} /> : null}
           {m.job ? <JobBox j={m.job} /> : null}
           {h ? (
@@ -292,7 +299,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
         <aside className="ag-side">
           {m.floor ? (
             <section aria-label="Now">
-              <FloorCard r={m.floor} reader={m.reader} own />
+              <FloorCard r={m.floor} reader={m.reader} own steers={!m.reply} />
             </section>
           ) : null}
           <section aria-labelledby="rn-run">

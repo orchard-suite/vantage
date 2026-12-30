@@ -58,3 +58,9 @@ export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: num
 
 /** Where the day's runs live: At work now, on Orchestrate's Plans, a person's own or a space's (VAN-5059 point 4). */
 export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?tab=plans&at=now`;
+
+/** Whether a run stopped on this reader with work still in its hands and nothing asked, so they write to it. */
+export const repliesTo = (r: Pick<FloorRun, 'state' | 'waits' | 'asks' | 'person'>, reader: string): boolean => r.state === 'working' && !!r.waits && !r.asks && r.person.id === reader;
+
+/** The longest message a person sends an agent: one line or two. */
+export const STEER_MAX = 1_000;

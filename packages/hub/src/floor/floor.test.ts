@@ -12,6 +12,11 @@ import { ask } from '../tracking/questions.ts';
 import { setTurn } from '../tracking/rest.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
 import { resumeRun, steerRun, stopRun } from './control.ts';
+import { replyOf, replyRun } from './reply.ts';
+import { listenerBeat } from '../tracking/wake.ts';
+import { createConversation } from '../sprout/store.ts';
+import { wakeId } from '../tracking/listener.ts';
+import { foldNews } from '../tracking/wake-outcome.ts';
 import { floorCounts, floorGroups, floorRuns, liveOn, spendOf } from './read.ts';
 import { laneState, restartOf } from '../web/floor-day.ts';
 import { runStatus } from './words.ts';
@@ -250,5 +255,88 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     const after = await scratchContext({ db: t.ctx.db });
     expect(await heard(a, after)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-1', by: 'author', text: 'Ship the read path first.' }] });
     expect(await heard(a, after)).toEqual({ back: [], taken: [] });
+  });
+});
+
+describe('a person writes to their agent that stopped with work in its hands', () => {
+  const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
+  async function stopped() {
+    const w = await seeded();
+    const a = w.run('run-a');
+    await beat(w.t.ctx, a, undefined, SEAT);
+    await claim(w.t.ctx, a, 'AUTH-1', undefined, 'c1');
+    await setTurn(w.t.ctx, a, 'run-a', 'person');
+    const me = w.me.principal;
+    const card = async () => (await floorRuns(w.t.ctx, me, { runs: ['run-a'] }))[0]!;
+    const listens = () => listenerBeat(w.t.ctx.db, { orgId: me.orgId, userId: me.userId, machine: 'laptop-1', apps: ['t3'] });
+    return { ...w, a, me, card, listens, offer: async () => replyOf(w.t.ctx.db, me, await card()) };
+  }
+
+  test('their words reach its own conversation once and whole, news of other work never takes their place, and it keeps its claim', async () => {
+    const w = await stopped();
+    await w.listens();
+    expect(await w.offer()).toMatchObject({ holds: 'AUTH-1' });
+    await replyRun(w.t.ctx, w.me, await w.card(), ' Use the small cache.\nThen run the tests. ');
+    expect(await w.offer()).toMatchObject({ sent: 'Use the small cache.\nThen run the tests.' });
+    expect(await foldNews(w.t.ctx.db, { orgId: w.me.orgId, run: 'run-a', message: 'Other work shipped.' })).toBe(false);
+    const heard = await w.listens();
+    expect(heard).toMatchObject([{ item: 'AUTH-1', run: 'run-a', seat: { thread: 'thread-1' } }]);
+    expect(heard[0]!.message).toContain('Use the small cache.\nThen run the tests.');
+    expect(await w.listens()).toEqual([]);
+    expect(await w.card()).toMatchObject({ claimed: true });
+    // Its next turn starts, so there is nothing to write to; once that turn ends, the box is empty again.
+    await setTurn(w.t.ctx, w.a, 'run-a', 'agent');
+    expect(await w.offer()).toBeNull();
+    await setTurn(w.t.ctx, w.a, 'run-a', 'person');
+    expect((await w.offer())!.sent).toBeUndefined();
+  });
+
+  test('words wait for a machine that sleeps past the hold, are tried again when its app failed, say so when no turn came, and are taken back when their person stops the run', async () => {
+    const w = await stopped();
+    await w.listens();
+    const asleep = async () => {
+      await w.t.ctx.db.query("update listeners set seen_at = now() - interval '3 hours', awake_since = now() - interval '9 hours'");
+      const until = new Date(Date.now() - 2 * 3_600_000).toISOString();
+      await w.t.ctx.db.query("update wake_outcomes set woke_at = now() - interval '3 hours', until = $1, id = $2", [until, wakeId({ item: 'AUTH-1', run: 'run-a', until })]);
+    };
+    await replyRun(w.t.ctx, w.me, await w.card(), 'Go on.');
+    await asleep();
+    expect(await w.offer()).toMatchObject({ sent: 'Go on.' });
+    expect(await w.listens()).toHaveLength(1);
+    // Picked up, and no turn came of it: the box is back, and says so.
+    expect((await w.offer())!.sent).toBeUndefined();
+    expect((await w.offer())!.missed).toBeDefined();
+    // Its app failed to open it: the next beat tries again.
+    await replyRun(w.t.ctx, w.me, await w.card(), 'Try this.');
+    expect(await w.listens()).toHaveLength(1);
+    await w.t.ctx.db.query("update wake_outcomes set outcome = 'failed' where said = 'Try this.'");
+    expect(await w.listens()).toHaveLength(1);
+    await w.t.ctx.db.query("update wake_outcomes set outcome = 'landed' where said = 'Try this.'");
+    await replyRun(w.t.ctx, w.me, await w.card(), 'Go on again.');
+    await stopRun(w.t.ctx, w.me, 'run-a');
+    expect(await w.listens()).toEqual([]);
+  });
+
+  test('a conversation the hub opened takes their words as its next message, in their name', async () => {
+    const w = await seeded();
+    const { id } = await createConversation(w.t.ctx.db, w.me.principal, 'sonnet', 'sandbox');
+    const a = w.run(`conversation:${id}`);
+    await beat(w.t.ctx, a, undefined);
+    await claim(w.t.ctx, a, 'AUTH-1', undefined, 'c1');
+    await setTurn(w.t.ctx, a, `conversation:${id}`, 'person');
+    const card = async () => (await floorRuns(w.t.ctx, w.me.principal, { runs: [`conversation:${id}`] }))[0]!;
+    expect(await replyOf(w.t.ctx.db, w.me.principal, await card())).toEqual({ holds: 'AUTH-1', last: expect.anything() });
+    await replyRun(w.t.ctx, w.me.principal, await card(), 'Go on.');
+    expect(await w.t.ctx.db.query('select text, scheduled from sprout_queue where conversation_id = $1', [id])).toEqual([{ text: 'Go on.', scheduled: false }]);
+  });
+
+  test('only its own person writes to it, never an agent, and a machine that does not listen says so and takes no words', async () => {
+    const w = await stopped();
+    const send = async (p: Principal) => refusal(replyRun(w.t.ctx, p, await w.card(), 'Go on.'));
+    expect((await send(w.other.principal)).status).toBe(403);
+    expect((await send(w.a)).status).toBe(403);
+    expect(await w.offer()).toMatchObject({ why: 'nothing on laptop-1 is listening for the hub' });
+    expect((await send(w.me)).message).toContain('nothing on laptop-1 is listening');
+    expect(await w.t.ctx.db.query('select 1 from wake_outcomes')).toEqual([]);
   });
 });

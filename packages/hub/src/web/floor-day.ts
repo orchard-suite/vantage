@@ -16,7 +16,7 @@ import { userWho, type Who } from '../auth/address.ts';
 import { instantOf, wallOf } from '../day.ts';
 import { endOf, type FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
-import { agentName, runHref, runStatus, shortWhen } from '../floor/words.ts';
+import { agentName, repliesTo, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { tookText } from '../tracking/took.ts';
 import type { NextRead } from '../floor/next.ts';
 import { dayNext, type DayNext } from './floor-next.ts';
@@ -78,6 +78,8 @@ export interface DayRow {
   readonly claimed: boolean;
   readonly resume: boolean;
   readonly restart: Restart | null;
+  /** What the reader does for it when it waits on them: answer its question, or write to it when it stopped with work in its hands and asked nothing. */
+  readonly act?: 'answer' | 'reply';
   /** The lane in words, for its title and a reader that cannot see it. */
   readonly words: string;
 }
@@ -192,6 +194,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
       const title = r.job ? r.name : (r.item?.title ?? r.name);
       const status = statusOf(r, state, reader, now);
       const started = Date.parse(r.started);
+      const act = r.asks ? (r.asks.owner === reader ? 'answer' : undefined) : repliesTo(r, reader) ? 'reply' : undefined;
       return {
         id: r.id,
         href: runHref(r.id),
@@ -212,6 +215,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
         claimed: r.claimed,
         resume: !!r.stop?.resumable,
         restart: state === 'stopped' ? restartOf(r) : null,
+        ...(act ? { act } : {}),
         words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(endOf(r))}, ${status}`,
       };
     });

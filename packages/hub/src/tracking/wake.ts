@@ -27,7 +27,7 @@ import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
 import { LOST_SECONDS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
-import { WAKE_HELD } from './wake-hold.ts';
+import { WAKE_HELD, wakeHoldSql } from './wake-hold.ts';
 import { missWakes, noteWake, pickWakes } from './wake-outcome.ts';
 import { wakeHosted, type MadeWake } from './wake-hosted.ts';
 
@@ -114,7 +114,9 @@ export interface ListenerWake {
  * awake, and when it beats after a silence, since when; answers the wakes
  * that hold an item for a session this person started on this machine
  * and that no session has claimed since, and the news of work a session
- * on this machine started (VAN-5041 point 14), which holds no item.
+ * on this machine started (VAN-5041 point 14), which holds no item. What
+ * a person wrote to a session waits for its machine while that sleeps, and
+ * is tried again when it failed.
  */
 export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly userId: string; readonly machine: string; readonly apps: readonly string[] }): Promise<ListenerWake[]> {
   await db.query(
@@ -133,7 +135,7 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
        union all
        select w.item_key, coalesce(i.title, w.item_key), w.run, r.seat, w.until, w.message, null
          from wake_outcomes w join runs r on r.org_id = w.org_id and r.id = w.run left join item_rows i on i.id = w.item_id
-        where w.org_id = $1 and w.user_id = $2 and w.message is not null and w.picked_at is null and w.until > now() and r.seat ->> 'machine' = $3) x
+        where w.org_id = $1 and w.user_id = $2 and w.message is not null and ((w.picked_at is null and w.until > now()) or (w.said is not null and ((w.outcome is null and w.picked_at is null and ${wakeHoldSql('w.org_id', 'w.run', 'w.until')}) or (w.outcome = 'failed' and w.until > now())))) and r.seat ->> 'machine' = $3) x
       order by until limit 50`,
     [c.orgId, c.userId, c.machine],
   );

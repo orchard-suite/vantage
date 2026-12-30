@@ -57,7 +57,22 @@ Further down is **Needs you**. These have stopped, and no agent is on them.
 
 ![Work that has stopped until you answer](pictures/now-needs.webp)
 
-Press **Answer** on each one. This is the part of the page to look at every day.
+Press **Answer** on each one. The question opens in a panel beside the page, and you send your answer there. This is the part of the page to look at every day.
+
+## Write to an agent that waits on you {#agent-waits}
+
+**Today's runs**, at the foot of the same page, has one line for each agent. A line that says **waits on you** has a blue button where the line for now is.
+
+| The button | What it means | What to do |
+|---|---|---|
+| **Answer** | It asked you something | Press it, and answer the question in the panel |
+| **Reply** | It stopped before it finished, and asked nothing | Press it, say what to do next, and press **Send** |
+
+![The panel for writing to an agent that stopped](pictures/now-reply.webp)
+
+It goes on in the same conversation, with everything it knew. If its computer is asleep, your message waits until it wakes.
+
+Sometimes nothing can reach the agent, for example when its computer does not listen for Vantage. Then the panel says why. Press **Stop**, then press **Start** on the item to give the work to a new agent.
 
 ## Change what an agent is doing
 

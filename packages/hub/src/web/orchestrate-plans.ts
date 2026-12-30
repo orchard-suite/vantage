@@ -29,6 +29,7 @@ import { isAsk } from '../desk/words.ts';
 import { timeSetting } from '../time/settings.ts';
 import { dayOf, dayText, minuteText, nearDay } from '../day.ts';
 import { YOUR_TURN } from './go-words.ts';
+import { runHref } from '../floor/words.ts';
 import { itemUrl } from './work-views.ts';
 import { readingsOf } from '../sprout/plan-refresh.ts';
 import { checkedSoFar, locksOf, type Lock } from '../tracking/lock.ts';
@@ -242,13 +243,16 @@ export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly At
     .map((r) => ({ r, q: r.questions.filter((q) => asks(q, who)).sort((a, b) => a.at.localeCompare(b.at))[0] }))
     .sort((a, b) => Number(!a.q) - Number(!b.q) || (a.q?.at ?? '').localeCompare(b.q?.at ?? ''));
   const mine = new Set(you.map((x) => x.r.key));
+  // A question of a run the hub keeps opens in that agent's panel.
+  const asking = you.flatMap(({ q }) => (q?.run ? [q.run] : []));
+  const kept = new Set((asking.length ? await ctx.dbRead.query<{ id: string }>('select id from runs where org_id = $1 and agent_id is not null and id = any($2::text[])', [p.orgId, asking]) : []).map((r) => r.id));
   const rest = still.filter((r) => !mine.has(r.key));
   const loose = rest.filter((r) => !r.runs).sort((a, b) => Number(started.get(a.key)!.tone !== 'warn' || !!a.after?.length) - Number(started.get(b.key)!.tone !== 'warn' || !!b.after?.length));
   const plans = new Map<string, { key: string; title: string; n: number }>();
   for (const r of rest) if (r.runs) plans.set(r.plan!, { key: r.plan!, title: r.plan_title!, n: (plans.get(r.plan!)?.n ?? 0) + 1 });
   return {
     at: [...groups.values()].sort((a, b) => Number(!a.plan) - Number(!b.plan) || b.rows.length - a.rows.length),
-    you: shown(you.map(({ r, q }) => ({ ...row(r, q ? `since ${sinceText(q.at)}` : r.runs ? YOUR_TURN : started.get(r.key)!.turn), ...(q ? { asks: q.header ?? headOf(q.text) } : {}), ...(r.runs ? { plan: r.plan_title! } : {}) }))),
+    you: shown(you.map(({ r, q }) => ({ ...row(r, q ? `since ${sinceText(q.at)}` : r.runs ? YOUR_TURN : started.get(r.key)!.turn), ...(q ? { asks: q.header ?? headOf(q.text) } : {}), ...(q?.run && kept.has(q.run) ? { run: runHref(q.run) } : {}), ...(r.runs ? { plan: r.plan_title! } : {}) }))),
     waiting: { ...shown(loose.map((r) => row(r, r.after?.length ? startsAfter(r.after) : started.get(r.key)!.turn))), plans: [...plans.values()] },
   };
 }

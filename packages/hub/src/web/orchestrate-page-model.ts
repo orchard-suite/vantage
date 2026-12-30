@@ -114,8 +114,10 @@ export interface AtWorkRow {
   readonly says: string;
   /** It starts by itself once other work ends. */
   readonly next?: true;
-  /** The question that stops it, in its own few words: the reader answers it on the item's page. */
+  /** The question that stops it, in its own few words. */
   readonly asks?: string;
+  /** The agent's run that asked it, whose panel holds the question; without one the item's own page does. */
+  readonly run?: string;
   /** The running plan it is in. */
   readonly plan?: string;
   readonly type?: string;

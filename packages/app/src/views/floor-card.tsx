@@ -90,7 +90,7 @@ function NowLine({ r, href }: { readonly r: FloorRun; readonly href: string | un
   );
 }
 
-export function FloorCard({ r, reader, bare = false, own = false }: { readonly r: FloorRun; readonly reader: string; readonly bare?: boolean; /** It sits on the run's own page, so it links to no run. */ readonly own?: boolean }) {
+export function FloorCard({ r, reader, bare = false, own = false, steers = true }: { readonly r: FloorRun; readonly reader: string; readonly bare?: boolean; /** It sits on the run's own page, so it links to no run. */ readonly own?: boolean; /** Off where the page has a box that writes to it. */ readonly steers?: boolean }) {
   const { refresh } = useActs();
   const [steering, setSteering] = useState(false);
   const [text, setText] = useState('');
@@ -136,10 +136,12 @@ export function FloorCard({ r, reader, bare = false, own = false }: { readonly r
   // A steer is heard on an item the run claims, so it is offered while the run works one.
   const acts = r.claimed ? (
     <>
-      <button className="btn" type="button" aria-expanded={steering} onClick={() => setSteering(!steering)}>
-        <Icon name="steer" size={14} />
-        Steer
-      </button>
+      {steers ? (
+        <button className="btn" type="button" aria-expanded={steering} onClick={() => setSteering(!steering)}>
+          <Icon name="steer" size={14} />
+          Steer
+        </button>
+      ) : null}
       <button className="btn stop" type="button" disabled={busy} onClick={() => run('stop')}>
         <Icon name="stop" size={14} />
         Stop
@@ -216,7 +218,7 @@ export function FloorCard({ r, reader, bare = false, own = false }: { readonly r
         </div>
       ) : null}
       {acts ? <div className="fact">{acts}</div> : null}
-      {r.claimed && steering ? (
+      {r.claimed && steers && steering ? (
         <form className="steer" onSubmit={steer}>
           <label className="sr-only" htmlFor={`steer-${r.id}`}>
             Steer {label}
