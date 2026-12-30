@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.2](https://github.com/orchard-suite/vantage/compare/v11.84.1...v11.84.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** show sources in chats on own machines ([0db72b0](https://github.com/orchard-suite/vantage/commit/0db72b0da25afc84baf2af10d39258986f916744))
+
 ## [11.84.1](https://github.com/orchard-suite/vantage/compare/v11.84.0...v11.84.1) (2026-12-30)
 
 ### Bug Fixes
