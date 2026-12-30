@@ -45,6 +45,7 @@ pictures:
   # The roadmap
   - {name: road-open, at: /w/beacon, of: css .spaces, crop: {y: 300, height: 340}, box: ["css nav a:has-text('Overview')"]}
   - {name: road-panel, at: /w/beacon, size: {width: 1300, height: 1500}, of: 'css :has(> .sd-hz)', pad: 14, marks: [{after: css .sd-hz >> nth=0}, {after: css .sd-hz >> nth=1}, {after: css .sd-hz >> nth=2}]}
+  - {name: road-hours, at: /w/beacon, size: {width: 1300, height: 1500}, of: css .sd-hz >> nth=0, pad: 14, box: ['css .sd-hz .sd-foot']}
   - {name: road-pick, at: '/orchestrate?tab=work', crop: {x: 204, y: 400}, box: ["css .wl-r:has-text('BCN-106') .wl-box button", "css .wl-tray button:has-text('Add to a plan')"], steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}]}
   - {name: road-add, at: '/orchestrate?tab=work', crop: {x: 204, y: 440}, box: ["css .wl-pop button:has-text('Ready to start, 5 items')"], steps: [{press: "css .wl-r:has-text('BCN-106') .wl-box button"}, {press: "css .wl-tray button:has-text('Add to a plan')"}]}
   - {name: road-drag, at: '/w/beacon?tab=work&sort=lineup', crop: {height: 460}, steps: [{drag: css .wl-r >> nth=3, to: css .wl-r >> nth=1, drop: false}]}
@@ -82,4 +83,5 @@ pictures:
   # Requests
   - {name: request-form, at: /request/beacon, crop: {height: 760}, steps: [{press: 'css input[value="label"]'}, {type: I need two labels for a large parcel, into: 'css #rq-title'}, {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body'}]}
   - {name: request-list, at: '/w/beacon?tab=work&view=requests', crop: {height: 560}}
-  - {name: request-page, at: /w/beacon/work/BCN-107, of: css .oi-main, pad: 14}
+  - {name: request-page, at: '/w/beacon?tab=work&view=requests', of: css .item-case, pad: 14, crop: {height: 640}, steps: [{press: 'link "I need two labels for a large parcel"'}]}
+  - {name: request-set, at: /inbox, size: {width: 1300, height: 1200}, of: 'css #desk-stage', pad: 14, steps: [{press: 'css .dq-row:has-text("order is packed")'}]}

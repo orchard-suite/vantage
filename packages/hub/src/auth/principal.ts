@@ -143,6 +143,12 @@ export function isAgent(p: Pick<Principal, 'agent' | 'surface'>): boolean {
   return !!p.agent || p.surface === 'mcp';
 }
 
+/** An app signed in as itself: no person, and no role in any space. */
+export function appPrincipal(orgId: string, clientId: string): Principal {
+  const id = `module-client:${clientId}`;
+  return { userId: id, orgId, subject: id, teamIds: [], surface: 'api', via: 'connector', module: { clientId } };
+}
+
 /** The person really calling: the admin while they view as someone (VAN-2019), else the principal's own user. */
 export function realUserId(p: Pick<Principal, 'userId' | 'viewAs'>): string {
   return p.viewAs?.by ?? p.userId;

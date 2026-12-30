@@ -137,7 +137,7 @@ export const ROOM_CSS = `
 .sd-s{font-size:11.5px;color:var(--faint);white-space:nowrap}
 .sd-hn{margin:8px 0 2px;font-size:var(--fs-xs);letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
 .sd-hz:first-of-type .sd-hn{margin-top:4px}
-.sd-foot{margin:4px 0 0;font-size:var(--fs-s);color:var(--faint)}
+.sd-foot{margin:4px 0 0;font-size:var(--fs-s);color:var(--faint)}.sd-foot[data-over]{color:var(--bad-ink)}
 .sd-lib{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .sd-lib a{color:var(--ink);text-decoration:none}
 .sd-lib a:hover{text-decoration:underline;text-underline-offset:3px}

@@ -34,8 +34,9 @@ async function seeded() {
   const { ada, bob, cy, ws, wsId } = t.made;
   const members = (list: { who: string; role: string }[]) => t.json(`/api/v1/workspaces/${ws.slug}/members`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: list }) });
   const door = async () => (await t.ctx.db.query<{ id: string }>("select id from filers where workspace_id = $1 and subject_kind = 'org'", [wsId]))[0]?.id;
-  const stands = async (key: string) => (await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, key))).askerStands;
-  return { t, ada, bob, cy, slug: ws.slug, wsId, members, door, stands };
+  const filing = async (key: string, who = ada) => (await cardOf(t.ctx, who.principal, await findItem(t.ctx, who.principal, key))).filing;
+  const stands = async (key: string) => (await filing(key))?.stands;
+  return { t, ada, bob, cy, slug: ws.slug, wsId, members, door, stands, filing };
 }
 
 describe('filers', () => {
@@ -117,12 +118,23 @@ describe('filers', () => {
     const eve = await t.bearer('eve');
     expect(await roles(eve.principal.userId)).toEqual(['filer']);
   });
-  test("a filer's agent files a request and its type through vantage_write, and setting what triage sets is refused", async () => {
-    const { t, bob, stands } = await seeded();
+  test("a filer's agent files a request and its type through vantage_write, its page says so to whoever decides it, and setting what triage sets is refused", async () => {
+    const { t, ada, bob, stands, filing } = await seeded();
     const hub = await agent(t, bob.headers);
     const filed = await hub.call('vantage_write', { writes: [{ address: 'ASK', text: '---\ntitle: A refund page\nlabels:\n  type: change\n---\n\nCustomers ask for one.\n' }] });
     expect(filed).toContain('ASK-1');
     expect(await stands('ASK-1')).toBe('filer');
+    // Its header names the way in, whose words it holds, and that it waits to be decided (VAN-5039); its filer reads it as their own.
+    const said = await filing('ASK-1');
+    expect(said).toMatchObject({ words: 'theirs', routed: 'to-decide' });
+    expect(said?.how).toMatch(/^through their agent .+, with vantage_write$/);
+    expect(await filing('ASK-1', bob)).toMatchObject({ mine: true, how: expect.stringMatching(/^through your agent /) });
+    // A request filed before the way was kept reads it from its filing event's actor.
+    await t.ctx.db.query("update item_events set data = data - 'came' where type = 'created'");
+    expect((await filing('ASK-1'))?.how).toMatch(/^through their agent /);
+    // Words someone else changed are no longer said to be the asker's.
+    await put(t.ctx, ada.principal, { item: 'ASK-1', body: 'Shoppers ask for one each week.' }, 'reworded');
+    expect((await filing('ASK-1'))?.words).toBe('changed');
     for (const [field, head] of [['label size', 'labels:\n  type: change\n  size: small'], ['owner', 'owner: bob@example.com'], ['scope', 'scope: program:shop']] as const) {
       const refused = (await hub.attempt('vantage_write', { writes: [{ address: 'ASK', text: `---\ntitle: Set ${field}\n${head}\n---\n\nA body.\n` }] })).text;
       expect(refused).toContain(`its ${field} is set in triage`);

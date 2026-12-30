@@ -14,9 +14,7 @@ import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
 import { endedWords } from './waited-words.ts';
-
-/** What a `masked` event says (VANW-909): the item is flagged until the values are rotated where they came from. */
-export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a value' : `${count} values`} shaped like a secret that its source brought in; rotate ${count === 1 ? 'it' : 'them'} where ${count === 1 ? 'it' : 'they'} came from`;
+import { maskedWords, withheldWords } from './masked.ts';
 
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
@@ -28,9 +26,10 @@ export function alignedText(d: Pick<Aligned, 'verdict' | 'brief' | 'line'>): str
 }
 
 /** A suggestion in one line: each value, then the repeat, then what it could not tell (VANR-391). */
-export function suggestionText(d: { readonly values: Readonly<Record<string, string | number>>; readonly duplicate?: string | undefined; readonly unsure?: string | undefined }): string {
-  const parts = Object.entries(d.values).filter(([need]) => need !== 'note').map(([need, v]) => `${need.replace(/^(label|link):/, '')} ${v}`);
-  return [parts.join(', '), d.duplicate ? `looks like a repeat of ${d.duplicate}` : '', d.unsure ? `unsure: ${d.unsure}` : ''].filter(Boolean).join('; ');
+export function suggestionText(d: { readonly values: Readonly<Record<string, string | number>>; readonly duplicate?: string | undefined; readonly unsure?: string | undefined; readonly set?: { readonly need: string; readonly title?: string | undefined } | undefined }): string {
+  const said = (v: string | number): string | number => (typeof v === 'string' && v.startsWith('new:') ? `${d.set?.title ? `"${d.set.title}", ` : ''}new in ${v.slice(4)}` : v);
+  const parts = Object.entries(d.values).filter(([need]) => need !== 'note').map(([need, v]) => `${need.replace(/^(label|link):/, '')} ${said(v)}`);
+  return [parts.join(', '), d.duplicate ? `looks like a repeat of ${d.duplicate}` : '', d.unsure ? `unsure: ${d.unsure}` : '', d.set ? `shares one need: ${d.set.need}` : ''].filter(Boolean).join('; ');
 }
 
 /** A state as a person reads it: its id with spaces for dashes. */
@@ -219,7 +218,9 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'erased':
       return `erased part of its history: ${line(d.reason)}`;
     case 'masked':
-      return maskedWords(d.count);
+      return maskedWords(d);
+    case 'withheld':
+      return withheldWords(d);
     case 'discarded':
       return `discarded it: ${line(d.note)}`;
     case 'restored':

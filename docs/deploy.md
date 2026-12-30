@@ -62,7 +62,7 @@ malformed value stops the process with the variable named.
 | `DB_POOL` | Default 10 database connections for a command that runs once (`migrate`, `restore`, `index-reconcile`) |
 | `DRAIN_SECONDS` | Default 5; a stopping web pod answers 503 on `/readyz` this long before it closes |
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
-| `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame |
+| `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame, and a picture or a PDF an app sends with a request is deleted, since nothing can read it for secrets |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `TALLY_URL`, `TALLY_TOKEN` | Tally's API base and a token for its gateway reader; together the Money room reads what the AI gateway counted for each key and what each person's machines sent Tally, beside what agent runs reported, and shows the gaps. A run that finishes takes its agent time from Tally, counted from when its work on the item began, and its cost when it sent none (VAN-3124); Tally lets the token do that when its `RUN_TOKENS` holds the token's SHA-256. With no `TALLY_URL` it shows only what runs reported; with the URL and no token the hub starts, and the room says the gateway could not be read |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
@@ -638,12 +638,15 @@ A deck's slide may be HTML its author wrote, shown exactly as written
 draws. A reader's browser shows that page live, in a locked frame, the
 moment the deck is saved. The slide renderer draws the same page to a
 picture in the background, for an agent's look at a slide and for every
-export: headless Chromium in a pod of its own, from the same image
+export. It also reads the words in a picture or a PDF an app sent with a
+request, so the hub can sweep them for secrets: one file at a time, below
+every draw, by poppler and tesseract. It is headless Chromium in a pod of its own, from the same image
 package as the hub (`ghcr.io/orchard-suite/vantage:renderer-v<version>`),
 signed the same way. Turn it on with `renderer.enabled: true`; the chart
 then points the hub at it (`SLIDE_RENDERER_URL`).
 
-It runs apart from the hub because it draws HTML an agent wrote. It mounts
+It runs apart from the hub because it draws HTML an agent wrote and opens
+files a person sent. It mounts
 no secret and no service account token, runs as a non-root user on a
 read-only root with a memory-backed scratch folder, and its own network
 policy, made whether or not `networkPolicy.enabled` is set, lets it take
@@ -652,7 +655,7 @@ lets it read only its own files and run no script.
 
 | Value | Default | What it does |
 |---|---|---|
-| `renderer.enabled` | `false` | Off, an HTML slide shows live in the viewer, and as an empty frame in exports |
+| `renderer.enabled` | `false` | Off, an HTML slide shows live in the viewer, and as an empty frame in exports, and a picture or a PDF sent with a request is deleted unread |
 | `renderer.browsers` | `4` | Browsers one pod keeps open, each drawing one slide at a time; draws in the background leave one free for a caller who waits, and each takes about half a gigabyte while it draws |
 | `renderer.resources` | 768 MiB request; 8 CPU and 3 GiB limit | |
 
@@ -793,7 +796,9 @@ it to a Teams channel as it is.
 
 The other way in: `POST /api/v1/events` takes one CloudEvent of type
 `vantage.request.filed` from a module app an admin registered for a
-request kind, and files the request, with its type and the labels that type asks.
+request kind, and files the request, with its type, the labels that type asks, and its files, each swept for secrets first (a picture or a PDF needs the slide renderer, or it is deleted). An event may be 34 MB, so let the front door pass one that large.
+A forwarder that carries mail sets `by: mail` in its data, so the
+request says it came by mail.
 Its `source` must be `app:<client id>` of the app that signs the request; the forwarder that carries
 events from the broker to the hub is such an app, registered like any
 module. Route `/api/v1/events` around the front door with the rest of

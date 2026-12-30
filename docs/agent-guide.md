@@ -9425,6 +9425,16 @@ kind: { name: Payments risks, base: risk }
 - An asker adds a note, and attaches a file, to their own request, even
   when they cannot write its space (VAN-3155 point 12). Nothing else on
   it is theirs to change but the moves its lifecycle gives them.
+- A request, and any item someone other than the reader filed, names who
+  asked before its owner (VAN-5039): on its page their name, their face,
+  how they stand in the space, when they filed it, and how it came in.
+  The filing event keeps the way in, so nobody sends it: the app, an
+  agent and the tool it called, mail, another app, or a script. Its text
+  says the same: `came in: through their agent <name>, with
+  vantage_write, on <day>; the body is the asker's own words`. Read "I"
+  in that body as the asker, never as the person you act for. A request
+  nobody has decided reads as routed to its owner to decide. An Inbox
+  row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). That says who may file. What a request
@@ -10933,6 +10943,13 @@ The triage job works each request sent to the space: duplicates, a question for 
   itself, it is sent the requests already in `new`, and again those the
   hub gave back when it was turned off. One it handed back itself stays
   with people.
+- **Requests that share a need are read together.** Before it works one,
+  the agent reads every request that waits on it and the same askers'
+  other open requests. Where several come from one need, they are a set
+  (guide#requests-that-share-a-need).
+- **A habit is an insight.** Where people ask again and again for what
+  the hub already does another way, the agent raises one insight on the
+  space that names the requests and the help page to write.
 - **A refused write is fixed and sent again.** When the hub refuses one
   of the agent's writes, the agent reads why, fixes it, and sends it
   again in the same run.
@@ -10943,6 +10960,38 @@ The triage job works each request sent to the space: duplicates, a question for 
   it and neither sorted it, it goes back to `new` with a note. When a
   run is held back, as at the job's budget, what waits goes back to
   `new` at once, with why.
+
+### Requests that share a need
+
+Several people often ask for different fixes to one need. A set says the
+need once, and the owner answers every request in it with one press. A
+set is a fact on the suggestions, never an item: each request keeps its
+own page, its own pick, and its own answer.
+
+```json
+{"actions": [
+  {"item": "REQ-6", "suggest": {"move": "accept", "values": {"note": "Yes. You will see it on the order. REQ-7 needs the same."}, "set": {"need": "Nobody outside the packing room can see when an order is packed.", "new": {"title": "Tell everyone when an order is packed", "kind": "shop/shop-work"}}}},
+  {"item": "REQ-7", "suggest": {"move": "accept", "values": {"note": "Yes. The desk will see it on the order. REQ-6 needs the same."}, "set": {"with": "REQ-6"}}}
+]}
+```
+
+- The first suggestion says the `need` and one piece of work: `item`, the
+  open item the set widens, or `new`, the title and type of an item to
+  file. Each other one says `with`, the key of a request in the set, and
+  takes the need and the work from it.
+- Each `note` is that asker's own answer. It says the need, and it names
+  the other requests.
+- The requests are of one space. Any mix of picks works: accept one,
+  decline another.
+- The owner's Inbox shows one card: the need, the work, and each request
+  with its pick. They may change a pick or take a request out before they
+  press. The press files the new item once, links each accepted request
+  to the work, and moves each request by the gate, as itself. A pick the
+  hub refuses stays on the card with why, and the rest go.
+- A new suggestion with no `set` takes a request out of its set. A set of
+  one is a plain card.
+- Make a set only where one piece of work meets the need of every
+  request in it. A shared word, screen, or asker is not a shared need.
 
 ### The program job
 
@@ -11109,7 +11158,8 @@ document.
   `later`, worked out from plans, never written (guide#plans).
   `promised` is a date, set only for a real promise. `start` and `end` are
   the plan: when the work starts and ends, set from a person or from
-  capacity the estate's rules state, never invented. An end before its
+  the hours an owner states at `steering` (guide#steering-a-department),
+  never invented. An end before its
   start is refused. Who owes it holds it.
 - A parent with parts has a span worked out from them, the earliest
   start to the latest end of every item under it. Its card and outline
@@ -12840,6 +12890,7 @@ scopes:
     builders: 4        # optional: at most 4 builders at work at once under the scope, across all its programs
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
+    hours: 120         # optional: its committed hours a week, which a roadmap holds its work in now against
     programs:          # a program under it, at any depth, by its scope id, over the defaults
       billing: { cap: 3, share: 30, why: two builders on the ledger move }   # share: its target, in percent of this month's claims
       ledger: { share: 10 }
@@ -12889,6 +12940,22 @@ scopes:
   `held`, its line names the items at work, and it starts by itself when
   one finishes. A walk-in counts, and is never held by it; `walkins`
   bounds walk-ins.
+- `hours` states what a scope can carry: its committed hours a week, to
+  the half hour, on its own entry, whether it is a department, a team, or
+  a program (VAN-3050). An entry that holds only `hours` steers nothing,
+  so the queue's order and its limits stay as they were. A roadmap then
+  says how each such owner stands in its now: the type's outline and its
+  `#now` part (`hours in now: Checkout (checkout) 52 of 40 hours a week,
+  over by 12 h`), the roadmap page, and the Lineup panel of a space's
+  Overview. An owner is named where it holds work of that roadmap's now,
+  and its total is all the now work it holds in every space you may read:
+  the work in its scope and every scope under it, and for a team, the
+  work the team owns elsewhere. An item with parts adds nothing, since
+  its parts do, and work that waits only on proof or an approval is
+  finished. Hours come from the measured agent time of each item's size
+  (`<type>#sizes`); an item with no size, or a size with too few timed
+  runs, adds no hours and is counted apart (`3 not sized, 2 not measured
+  yet`), so read such a total as the least it can be.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,
@@ -12947,14 +13014,44 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
-  person of the hub by email, `kind` is needed only when the app works more
-  than one request list, and `labels` hold the request's `type` and the
+  `data` is `{ title, body, scope, asker, by, kind, labels, files }`: the
+  asker is the person signed in to the app, by the email its server knows,
+  never one a browser sent. An email the hub has not met files for a
+  pending person, who finds the request when they first sign in. `by` is
+  `mail` when they sent it as mail and is left out otherwise, so the page
+  says how it came in. `kind` is needed only when the app works more than
+  one request list, and `labels` hold the request's `type` and the
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
+- **Feedback typed in an app carries its page and version as labels.** Give
+  the space's request list a type that asks for them, and the app sends
+  `"labels": {"type": "feedback", "page": "https://shop.example.com/refunds",
+  "version": "4.2.0"}`:
+
+  ```yaml
+  labels:
+    - { name: page, type: text, title: Page }
+    - { name: version, type: text, title: Version }
+  types:
+    - { name: feedback, title: Feedback, nature: problem, hint: Something to say about a page., asks: [page, version] }
+  ```
+
+  `files` is at most 5 of `{ name, data }`, `data` the bytes in base64, 10
+  MB each and 25 MB together.
+- **What the door files is swept for secrets before anything reads it.** A
+  value shaped like a secret in the title, the body, a text label, or a
+  file's name is stored as `[masked secret]`, and the answer names each kind
+  it cut (`"secrets": ["a GitHub token"]`), so the app can tell the person to
+  change it. A file waits apart, on no item, until a job has read it: a
+  text file loses only the value, a picture or a PDF that shows a secret is
+  deleted, and so is a file nothing can read (any other type, text over 2
+  MB, a moving picture, a PDF that is locked, holds files, or is over 20
+  pages, or any picture or PDF on a hub with no renderer). The card's
+  `secrets` line and the item's history say which kind and which file, never
+  the value: have that secret changed, and never ask for it again.
 - **A tracker's change reaches a mirror the same way.** An event of type
   `vantage.tracker.changed` with `data` `{ site, keys }` (the tracker's
   address and the tickets that changed) has each live mirror of their
@@ -13375,6 +13472,28 @@ to that link.
   owner has left Jira. A dashboard its owner keeps private is in no list
   Jira gives, an admin's sign-in included, and the report says that too:
   its owner shares it, and the next day's read brings it.
+- **Move report.** About once a day a run also reads what the team uses in
+  Jira (VAN-3175): its workflows, custom fields, filters, sprints,
+  automations, and add-ons, and a service project's request types, queues,
+  targets, and approvals. With the boards, versions, and dashboards of the
+  setup, each thing has one answer: `comes across`, `comes across in
+  part`, `no answer yet`, `the estate rebuilds it`, `Vantage takes it on`,
+  `dropped`, or `not used`, and a line that says what Vantage does in its
+  place. The report is in the mirror's answer as `uses`, with the people
+  who have no account here, the open items they hold, `notes` on a
+  workflow (each who and rule on its moves, and what became of it) and on a
+  dashboard (each tile that did not come), and each part the
+  sign-in could not read (`unread`) with the reach that opens it. Its
+  number, `carried`, counts the things that come across whole of the things
+  in use; what is dropped or not used is not counted. The space's page and
+  the page of the space it sits under show it, and Settings holds the
+  report. An add-on's answer comes from its signs of use in the project: a
+  field of its own that tickets hold, a dashboard tile, a workflow move, a
+  ticket its account changed, or a ticket of the last year that names it.
+  With none it is dropped; with signs only inside Jira, Vantage takes it
+  on; else the estate rebuilds it as a listener on the hub's changes. To
+  answer one yourself, name it by its key in the mapping: `addons:
+  { com.example.stamper: estate }`, or `vantage`, or `dropped`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.118.0](https://github.com/orchard-suite/vantage/compare/v11.117.0...v11.118.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read what a team uses in jira ([fd5c5d2](https://github.com/orchard-suite/vantage/commit/fd5c5d2ec7587ede63d97d293dd7523fe9e6b4a8))
+* **vantage:** report what comes across from jira ([37d7976](https://github.com/orchard-suite/vantage/commit/37d7976980c7710260ceb063d9d5f25cdd3cb26f))
+
+## [11.117.0](https://github.com/orchard-suite/vantage/compare/v11.116.0...v11.117.0) (2026-12-30)
+
+### Features
+
+* **vantage:** name who asked on a request ([f0443f4](https://github.com/orchard-suite/vantage/commit/f0443f4343a6b2814423c7d0e0b9d58852c683f5))
+
+## [11.116.0](https://github.com/orchard-suite/vantage/compare/v11.115.0...v11.116.0) (2026-12-30)
+
+### Features
+
+* **vantage:** weigh now against an owner's hours ([e5b27b5](https://github.com/orchard-suite/vantage/commit/e5b27b5f8868823e75d367f517f78919d68099c1))
+
+## [11.115.0](https://github.com/orchard-suite/vantage/compare/v11.114.0...v11.115.0) (2026-12-30)
+
+### Features
+
+* **vantage:** suggest a set of requests at once ([c734383](https://github.com/orchard-suite/vantage/commit/c73438382198e6900f6662a435fe7147cdc0ffeb))
+* **vantage:** requests that share a need go as one ([ebb4c95](https://github.com/orchard-suite/vantage/commit/ebb4c9582607ebc1d5f403fd711d2a24a1016a19))
+* **vantage:** show one card for a set of requests ([8c1de98](https://github.com/orchard-suite/vantage/commit/8c1de9809ff3624e4ee48203eae42ad2741a74a6))
+* **vantage:** judge how triage reads a set ([abbae33](https://github.com/orchard-suite/vantage/commit/abbae334df5767c107de8db3c5d910f9e03ad12c))
+
 ## [11.114.0](https://github.com/orchard-suite/vantage/compare/v11.113.1...v11.114.0) (2026-12-30)
 
 ### Features

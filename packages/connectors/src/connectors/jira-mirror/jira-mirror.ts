@@ -29,7 +29,10 @@
  * over (`fill`): each run, a net or not, reads those fields alone, by key, for at most
  * `FILL_MOST` tickets past where the last run stopped, and says it is
  * `done` once it reaches the last ticket. A run that reads every ticket
- * carries them already and says so. The connector reports no entities.
+ * carries them already and says so. About once a day the setup also carries
+ * what the team uses in Jira, for the move report; a run that reads every
+ * ticket leaves that to the next, so a long first copy never waits on it.
+ * The connector reports no entities.
  */
 import { z } from 'zod';
 import { batchWarnings, type Batch } from '../../batch.ts';
@@ -40,6 +43,7 @@ import type { ExtraFields } from '../../trackers/jira-fields.ts';
 import type { FilledTicket, Ticket } from '../../trackers/ticket.ts';
 import { holdDashboards } from '../../trackers/jira-dashboards.ts';
 import { readJiraSetup } from '../../trackers/jira-setup.ts';
+import { readJiraUses } from '../../trackers/jira-uses.ts';
 import type { TrackerSetup } from '../../trackers/setup.ts';
 
 export const JiraMirrorConfigSchema = JiraSourceSchema.extend({
@@ -57,6 +61,10 @@ const SINCE = 'jira-mirror:since';
 const FILES = 'jira-mirror:files';
 const OWED = 'jira-mirror:owed';
 const FILL = 'jira-mirror:fill';
+const USES = 'jira-mirror:uses';
+
+/** The hours between two reads of what the team uses in Jira. */
+export const USES_HOURS = 23;
 
 /** The most tickets one run's fill reads: one push's worth, a few dozen cheap searches. */
 export const FILL_MOST = 5_000;
@@ -134,6 +142,8 @@ async function namedRead(ctx: ConnectorContext<JiraMirrorConfig>): Promise<Batch
   // The mark stays as the last net left it, so the next net reads every change since.
   const mark = ctx.kept?.get(SINCE);
   if (mark !== undefined) ctx.kept?.set(SINCE, mark);
+  // Reading a mark keeps it for the next net.
+  ctx.kept?.get(USES);
   holdDashboards(ctx);
   ctx.log.info('jira mirror read named', { project: ctx.config.project, named: ctx.config.keys?.length ?? 0, tickets: tickets.length, gone: named.gone.length });
   const filled = await fillRead(ctx, extra, false);
@@ -171,6 +181,26 @@ async function fillRead(ctx: ConnectorContext<JiraMirrorConfig>, extra: ExtraFie
   return { fields, tickets, ...(done ? { done: true } : {}) };
 }
 
+/**
+ * The setup with what the team uses in Jira, when that is due. A read that
+ * failed is a warning, and the next run tries again.
+ */
+async function withUses(ctx: ConnectorContext<JiraMirrorConfig>, setup: TrackerSetup | undefined, full: boolean, warned: string[]): Promise<TrackerSetup | undefined> {
+  const kept = ctx.kept?.get(USES);
+  const last = typeof kept === 'string' ? Date.parse(kept) : NaN;
+  if (!setup || full || ctx.now().getTime() - last < USES_HOURS * 3_600_000) return setup;
+  try {
+    const uses = await readJiraUses(ctx, setup);
+    ctx.kept?.set(USES, uses.read);
+    return { ...setup, uses };
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+    ctx.log.warn('jira mirror uses not read', { error: (err as Error).message });
+    warned.push(`what the team uses in Jira was not read: ${(err as Error).message}`.slice(0, 400));
+    return setup;
+  }
+}
+
 export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
   id: 'jira-mirror',
   configSchema: JiraMirrorConfigSchema,
@@ -202,13 +232,14 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
     const warned: string[] = [];
-    const setup = await readJiraSetup(ctx, extra, ctx.config.readAll).catch((err: unknown): TrackerSetup | undefined => {
+    const bare = await readJiraSetup(ctx, extra, ctx.config.readAll).catch((err: unknown): TrackerSetup | undefined => {
       if (ctx.signal.aborted) throw err;
       holdDashboards(ctx);
       ctx.log.warn('jira mirror setup not read', { error: (err as Error).message });
       warned.push(`the project's statuses and boards were not read: ${(err as Error).message}`.slice(0, 400));
       return undefined;
     });
+    const setup = await withUses(ctx, bare, since === undefined, warned);
     const filled = await fillRead(ctx, extra, since === undefined);
     // Every ticket is read by now, in this run or the ones before; once no file is owed and no field is still filling either, a copy finishes when the hub has written them all (VAN-3078).
     const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(filled ? { filled } : {}), ...(owes === 0 && (!filled || filled.done) ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(setup ? { setup } : {}), ...(extra.missing.length || warned.length ? { warnings: batchWarnings([...extra.missing.map((m) => `the mapping names Jira field ${m}`), ...warned]) } : {}) };

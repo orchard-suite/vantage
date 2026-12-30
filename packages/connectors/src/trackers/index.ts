@@ -9,6 +9,7 @@ export * from './github.ts';
 export * from './jira.ts';
 export * from './jira-setup.ts';
 export * from './setup.ts';
+export * from './uses.ts';
 export * from './dashboards.ts';
 export * from './jira-dashboards.ts';
 

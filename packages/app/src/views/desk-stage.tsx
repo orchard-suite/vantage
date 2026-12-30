@@ -26,7 +26,7 @@ import type { Act, Ends, StageAt, StageView } from '../../../hub/src/web/desk-st
 import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
-import type { Line } from '../../../hub/src/desk/stack.ts';
+import { stackCount, type Line } from '../../../hub/src/desk/stack.ts';
 import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
 import { useDraft } from '../lib/draft.ts';
@@ -37,6 +37,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph, WhereChip } from './desk-marks.tsx';
 import { StackCard } from './desk-stack.tsx';
+import { SetCard } from './desk-set.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
@@ -345,6 +346,8 @@ export interface Said {
   /** The one item it was about; none when it answered for several. */
   readonly key?: string;
   readonly keyHref?: string;
+  /** Rows of the card the act left alone, which stay in the list. */
+  readonly kept?: readonly string[];
 }
 
 /** The line that says what the last act did, with the run or the Floor to open when one started. */
@@ -376,7 +379,10 @@ const EMPTY_ASK = 'Nothing waits on me. What should I work on next?';
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
 export function DeskStage({ at, unread, onDone, onEach, onOpen }: { readonly at: StageAt; /** Why approvals from other systems are not in the list, when they are not. */ readonly unread?: string | undefined; readonly onDone: (said: Said) => void; /** One item of a stack was answered: its row leaves, and the card stays. */ readonly onEach: (row: string) => void; /** One item of a stack opens on a card of its own. */ readonly onOpen: (row: string) => void }) {
   if ('empty' in at) return <Clear gone={at.gone === true} unread={unread} />;
-  if ('stack' in at) return <StackCard key={at.stack.id} s={at.stack} at={at.at} to={at.to} of={at.of} snooze={at.snooze} onDone={onDone} onEach={onEach} onOpen={onOpen} />;
+  if ('stack' in at) {
+    const { stack: s, ...place } = at;
+    return 'need' in s ? <SetCard key={s.id} s={s} {...place} onDone={onDone} onEach={onEach} onOpen={onOpen} /> : <StackCard key={s.id} s={s} {...place} onDone={onDone} onEach={onEach} onOpen={onOpen} />;
+  }
   return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
 }
 
@@ -389,7 +395,7 @@ export function ComingCard({ line, at, to, of }: { readonly line: Line; readonly
       <header className="sg-head">
         <span className={`sg-tag t-${look.tone}`}>
           <DeskGlyph g={look.glyph} tone={look.tone} size={13} />
-          <span>{line.stack ? `One question, ${line.stack.rows.length} items` : look.word}</span>
+          <span>{line.stack ? `${line.stack.set ? 'One need' : 'One question'}, ${stackCount(line.stack)}` : look.word}</span>
         </span>
         {line.stack || r.form === 'approval' ? null : <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />}
         <span className="sg-of">{to > at ? `${at} to ${to} of ${of}` : `${at} of ${of}`}</span>

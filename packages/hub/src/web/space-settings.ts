@@ -17,7 +17,8 @@ import type { MirrorView } from '../workspace-mirror.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
 import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { teamVoiceHref, type SettingsSection } from './settings-model.ts';
-import { accessModel, lockModel, type AccessModel, type LockModel } from './mirror-view.ts';
+import { accessModel, lockModel, trackerName, type AccessModel, type LockModel } from './mirror-view.ts';
+import type { MoveReport } from '../sources/move-report.ts';
 import { authorityModel, type AuthorityModel } from './authority.ts';
 import { spaceName } from './library.ts';
 import { activityLines, connectorCards, journalModel, membersModel, publicationLines, type ActivityLine, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
@@ -60,6 +61,15 @@ export interface SpaceSproutModel {
   readonly by?: string;
 }
 
+/** The move report as the page draws it. */
+export interface MoveModel {
+  readonly tracker: string;
+  readonly project: string;
+  /** When the team's use was read. */
+  readonly when: string;
+  readonly report: MoveReport;
+}
+
 export interface SpaceSettingsModel {
   readonly slug: string;
   readonly name: string;
@@ -85,6 +95,8 @@ export interface SpaceSettingsModel {
   readonly voice?: string;
   readonly authority?: AuthorityModel;
   readonly access?: AccessModel;
+  /** What its team uses in the tracker it copies, and what Vantage does in each thing's place. */
+  readonly move?: MoveModel;
   readonly activity: readonly ActivityLine[];
 }
 
@@ -107,6 +119,8 @@ export interface SpaceSettingsData {
   readonly code?: { readonly code: string; readonly fixed?: string };
   readonly authority?: AuthorityView;
   readonly source: MirrorView;
+  /** Its move report, when it copies a tracker and one was kept. */
+  readonly move?: MoveReport;
   readonly scope?: WorkspaceScope;
   readonly program?: WorkspaceScope;
   readonly ownerPerson?: { readonly name: string; readonly email: string | null };
@@ -139,6 +153,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Journal', id: 'sp-journal' },
   { label: 'Authority', id: 'sp-authority' },
   { label: 'Source and access', id: 'sp-access' },
+  { label: 'Move report', id: 'sp-move' },
   { label: 'Activity', id: 'sp-activity' },
 ];
 
@@ -159,6 +174,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-journal': m.journal !== undefined,
     'sp-authority': m.authority !== undefined,
     'sp-access': m.access !== undefined,
+    'sp-move': m.move !== undefined,
     'sp-activity': true,
   };
   return SECTIONS.filter((s) => has[s.id]);
@@ -194,6 +210,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
           notify: spaceNotifyModel(ws),
           ...(d.authority ? { authority: authorityModel(d.authority) } : {}),
           access: accessModel(ws, d.source, d.user, sisters),
+          ...(d.move && d.source.mirror ? { move: { tracker: trackerName(d.source.mirror.tracker), project: d.source.mirror.project, when: when(new Date(d.move.read), now), report: d.move } } : {}),
         }),
     ...(ws.kind === 'team' || owner ? { journal: journalModel(ws, owner) } : {}),
     activity: activityLines(d.activity, now),

@@ -35,6 +35,7 @@ import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
 import { reviewLine, type ReviewCard } from '../review/contract.ts';
 import { startedText, YOUR_TURN, type Started } from '../web/go-words.ts';
+import type { RequestSet } from '../tracking/request-set-shape.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
@@ -60,6 +61,8 @@ export interface DeskRow {
   /** What kind of ask, in two or three words. */
   readonly what: string;
   readonly who: Asker;
+  /** For an item someone other than the reader filed: who did, by their address (VAN-5039). */
+  readonly from?: string;
   /** A line under the asker: where it sits, or what it waits on. */
   readonly where: string;
   /** The space it sits in, by name, when it sits in one. */
@@ -97,6 +100,8 @@ export interface DeskRow {
   readonly closes?: true;
   /** What stays stuck until the reader acts, in one line; a row that says so leads its lane. */
   readonly holdsUp?: string;
+  /** For a request an agent read with others that share its need: the set they are in, which one card decides (stack.ts). */
+  readonly set?: RequestSet;
 }
 
 /** How much a row asks: one press (an approval), a pick between choices, or thought (a ruling). */
@@ -137,6 +142,8 @@ export interface PlanFacts {
 
 export interface DeskInput {
   readonly mine: Mine;
+  /** The reader as an item names who filed it, so what they filed never reads as from someone. Undefined for a fold nobody reads. */
+  readonly me: string | undefined;
   /** Keys among the items that wait on the reader whose kind is a proposal (VAN-3028). */
   readonly proposals: ReadonlySet<string>;
   /** What each proposal asks of its approver, by key, for those whose block parses. */
@@ -171,6 +178,8 @@ export interface DeskInput {
   readonly gates?: readonly Gate[];
   /** The work each ruling of the reader's holds, by key (VAN-0025), keyed by a record's citation or `conflict:<n>`. */
   readonly holds?: ReadonlyMap<string, readonly string[]>;
+  /** The set each waiting request was suggested in, by its key (VAN-3155). */
+  readonly sets?: ReadonlyMap<string, RequestSet>;
 }
 
 export interface Desk {
@@ -186,11 +195,20 @@ export interface Desk {
 
 const itemHref = (r: Pick<Row, 'workspace' | 'key'>): string => `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`;
 
-/** Who works or holds an item: its agent, else its first holder, else the hub. */
+/** Who works or holds an item: its agent, else its first holder, else the hub; an item nobody is on is from who filed it (fromOf). */
 function itemAsker(r: Row): Asker {
   if (r.agent) return { kind: 'agent', name: r.agent, live: !!r.beats };
   const h = r.holders[0];
   return h ? { kind: 'person', name: h } : { kind: 'hub' };
+}
+
+/** Rows whose line says who wants the reader's act, so an item nobody is on names who filed it there. */
+const ASKING: ReadonlySet<RowForm> = new Set(['move', 'task', 'question', 'proposal']);
+
+/** Who filed a row's item, when that is a person other than the reader (VAN-5039): the hub never stands in for them. */
+function fromOf(r: Bare, askers: ReadonlyMap<string, string>): Partial<Pick<DeskRow, 'from' | 'who'>> {
+  const from = ITEM_FORMS.has(r.form) && r.form !== 'review' ? askers.get(r.key) : undefined;
+  return from ? { from, ...(r.who.kind === 'hub' && ASKING.has(r.form) ? { who: { kind: 'person', name: from } } : {}) } : {};
 }
 
 /** A mention asks the reader something when its words ask a question. */
@@ -285,7 +303,7 @@ export function firstWords(text: string, max = 90): string {
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
 }
 
-function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts): Bare {
+function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts, set?: RequestSet): Bare {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace), class: r.class };
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
@@ -297,7 +315,7 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
   if (plan?.review) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'review', title: `Review ${r.title}`, what: 'sprint review', who: { kind: 'hub' }, asks: reviewLine(plan.review), where: names(r.workspace), at: plan.review.finished, plan };
   if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK` };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
-  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}) };
+  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}), ...(set ? { set } : {}) };
 }
 
 /** A task of the reader's own: what it frees is its weight's, and Done is its one act. */
@@ -332,7 +350,9 @@ export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'ta
 export function deskQueue(i: DeskInput): Desk {
   const w = i.mine.waiting;
   const seen = new Set<string>();
-  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...askOf(r, i), ...goOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
+  const items = [...w.rows, ...i.orphan, ...i.freed, ...i.mine.stopped.rows, ...i.mine.due.rows, ...(i.mine.start?.rows ?? [])];
+  const askers = new Map(items.flatMap((r) => (r.asker && r.asker !== i.me ? [[r.key, r.asker] as const] : [])));
+  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...fromOf(r, askers), ...askOf(r, i), ...goOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
   const once = (bare: readonly Bare[]): DeskRow[] =>
     bare.map((r) => weigh(r)).filter((r) => {
       const k = r.form === 'record' || r.form === 'batch' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;
@@ -351,7 +371,7 @@ export function deskQueue(i: DeskInput): Desk {
   // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
   const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))).map(came);
   const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => came(taskRow(r, i.names)))]);
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key), i.sets?.get(r.key))).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = [...once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]), ...moves.filter((r) => r.lane === 'answer')];
   // One row per workspace and detector, so a detector's first run never buries the rest.

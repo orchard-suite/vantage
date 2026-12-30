@@ -653,6 +653,7 @@ features:
     - GET /api/v1/apps
     - POST /api/v1/apps
     - POST /api/v1/events
+    jobs: [file-sweep]
 # Plans and builders
 - id: builders
   title: Builders at work

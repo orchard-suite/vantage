@@ -138,6 +138,9 @@ export interface HeldMirror {
   readonly site: string;
   readonly project: string;
   readonly live: boolean;
+  /** Of the things its team uses in the tracker, how many come across, and how many there are; null until the move report is kept. */
+  readonly uses_across: number | null;
+  readonly uses_total: number | null;
 }
 
 /** Every space of the organization, and which a tracker mirrors now. */
@@ -145,14 +148,14 @@ export function spaces(db: Db, orgId: string): Promise<Spaces> {
   return shared(db, orgId, ['spaces'], 'spaces', async () => {
     const [rows, mirrors] = await Promise.all([
       db.query<WorkspaceRow>('select * from workspaces where org_id = $1 order by kind desc, name', [orgId]),
-      db.query<HeldMirror & { workspace_id: string }>('select workspace_id, tracker, site, project, live from workspace_mirrors where org_id = $1', [orgId]),
+      db.query<HeldMirror & { workspace_id: string }>('select workspace_id, tracker, site, project, live, uses_across, uses_total from workspace_mirrors where org_id = $1', [orgId]),
     ]);
     return {
       rows,
       byId: new Map(rows.map((w) => [w.id, w])),
       bySlug: new Map(rows.map((w) => [w.slug, w])),
       mirrored: new Set(mirrors.filter((m) => m.live).map((m) => m.workspace_id)),
-      mirrors: new Map(mirrors.map((m) => [m.workspace_id, { tracker: m.tracker, site: m.site, project: m.project, live: m.live }])),
+      mirrors: new Map(mirrors.map((m) => [m.workspace_id, { tracker: m.tracker, site: m.site, project: m.project, live: m.live, uses_across: m.uses_across, uses_total: m.uses_total }])),
     };
   });
 }

@@ -171,6 +171,14 @@ export async function pendingTrackerPerson(tx: Db, orgId: string, who: { readonl
   return id;
 }
 
+/** The person an address names, for a system that vouches for it: one the hub has not met becomes a pending person, as a tracker's people do. An address that does not read names nobody. */
+export async function personVouched(db: Db, orgId: string, raw: string | null | undefined): Promise<{ readonly userId: string; readonly disabled: boolean } | undefined> {
+  const email = normalAddress(raw);
+  if (!email) return undefined;
+  const held = (await holdersOf(db, orgId, [email])).get(email);
+  return held ?? { userId: await db.transaction((tx) => pendingTrackerPerson(tx, orgId, { address: email, email })), disabled: false };
+}
+
 /** Each person by id as a page names them: their address, else their name, else their sign-in subject; one of another organization is read with the request's other asks (VAN-3123). */
 export async function personLabels(db: Db, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
   const want = ids.filter((x): x is string => !!x);
