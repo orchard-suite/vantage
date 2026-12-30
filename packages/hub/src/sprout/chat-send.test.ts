@@ -16,6 +16,7 @@ import { takeMade } from './made.ts';
 import { hubSession } from '../auth/principal.ts';
 import { SPROUT_AGENT } from './agent.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
+import { linkedChats } from './chat-text.ts';
 
 async function shop() {
   const s = await seeded();
@@ -146,6 +147,24 @@ describe('a message from one chat to another', () => {
 });
 
 describe("a person's chats as text", () => {
+  test("a link to a chat reaches the agent as an address it can read only when the chat is its person's own, and an address it writes reaches the person as the chat's title", async () => {
+    const { ctx, chat, send, me } = await shop();
+    const [prices, stock, theirs] = [await chat('Prices', true), await chat('Stock counts', true), await chat('Trip', false)];
+    await ctx.db.query("insert into users (id, org_id, subject, email, display_name) values ('u_bo', $1, 'bo@example.com', 'bo@example.com', 'Bo')", [me.orgId]);
+    await ctx.db.query("update sprout_conversation_rows set user_id = 'u_bo' where id = $1", [theirs.id]);
+    const link = (c: ConversationRow): string => `${ctx.config.PUBLIC_URL}/sprout/${c.id}`;
+    const own = await linkedChats(ctx.db, prices, `Read [Old name](${link(stock)}) and ${link(prices)}.`);
+    expect(own.text).toBe(`Read [Stock counts](chats/${stock.id}) and this chat.`);
+    expect(own.note).not.toContain('you cannot read');
+    const other = await linkedChats(ctx.db, prices, `Read ${link(theirs)}.`);
+    expect(other.text).toBe(`Read ${link(theirs)}.`);
+    expect(other.note).toContain('you cannot read');
+    expect(JSON.stringify(other)).not.toContain('Trip');
+
+    expect(await send(prices, stock.id, `See \`chats/${prices.id}\` and chats/${theirs.id}.`)).toBe('sent');
+    expect((await waiting(ctx, stock))[0]!.news[0]!.says).toBe(`See [Prices](${link(prices)}) and chats/${theirs.id}.`);
+  });
+
   test('a chat reads with each part under who said it, and no words in it can pass for a part of their own', async () => {
     const { ctx, chat, as } = await shop();
     const c = await chat('Prices', true, [

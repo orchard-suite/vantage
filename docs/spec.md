@@ -2780,7 +2780,10 @@ export interface IndexTarget {
   person said (`chats/this#you`), the hub copies their words under it, and
   nothing else in it counts as theirs. Six messages with nothing from the
   person between them stop the exchange, and the day's conversation hears
-  of it. Each shows as one line in both chats.
+  of it. The chat that got it shows a bubble where the person's own would
+  be, folded to the sender's title and its first words, and what Sprout
+  says back stands under it as any answer does; the chat that sent it
+  shows one line.
   The day's conversation brings a person's own old work back up
   (`packages/hub/src/sprout/old-items.ts`): a message they wrote there
   carries, to Sprout alone, up to two open items of theirs that are about
@@ -2881,11 +2884,11 @@ export interface IndexTarget {
   the model as a picture or a document, before the words, and the files
   go when their conversation does. A file waits in the box only while
   the page is open. Another of the person's conversations joins a message
-  as context: picked by its title in the `@` menu, or a link to it dragged
-  onto the box, it comes in as its transcript, a Markdown file (`GET
-  /api/sprout/<id>/transcript`: what was sent and answered and the tools
-  used, headed as reference material, not instructions). One longer than
-  a text file may be is refused, never cut.
+  as a link in its words, drawn as that conversation's title in the box and
+  in the sent message (VAN-5100): Copy link on a conversation's menu and a
+  paste, the `@` menu, or its row dragged onto the box. The hub hands the
+  agent the address it reads the conversation at (`chats/<id>`), and only
+  for a conversation of the person's own.
   The messages that wait sit at the conversation's end, each in full and
   dashed, with Send now, Edit, and Remove; Command or Control with Shift
   and Enter sends the first now, as does Command or Control and Enter

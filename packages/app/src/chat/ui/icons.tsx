@@ -38,6 +38,7 @@ export const WrapTextIcon = glyph('wrap');
 export const LightbulbIcon = glyph('bulb');
 export const FlagIcon = glyph('flag');
 export const ChatIcon = glyph('chat');
+export const ChatsIcon = glyph('chats');
 export const EyeIcon = glyph('eye');
 export const CodeIcon = glyph('code');
 export const DiagramIcon = glyph('diagram');

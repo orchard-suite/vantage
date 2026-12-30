@@ -876,7 +876,6 @@ features:
     - POST /api/sprout/conversations/:id/rows/save
     - POST /api/sprout/conversations/:id/secret
     - POST /api/sprout/conversations/:id/send
-    - GET /api/sprout/conversations/:id/transcript
     - GET /api/sprout/events
     - GET /api/sprout/models
     - GET /api/sprout/personas

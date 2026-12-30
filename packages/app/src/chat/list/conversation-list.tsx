@@ -15,6 +15,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { SPROUT_PAGE, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { searchConversations } from '../state/api.ts';
 import { Button } from '../ui/button.tsx';
+import { COMPOSER_MENTION_DRAG_TYPE } from '../composer/mention-drag.ts';
+import { chatSource } from '../lib/chat-link.ts';
 import { cn } from '../ui/cn.ts';
 import { PinIcon, SearchIcon, SquarePenIcon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
@@ -187,8 +189,11 @@ export function ConversationList({ openId, onOpen, onNew, onToday, atToday = fal
   const onDragStart = useCallback((id: string, e: DragEvent) => {
     dragged.current = id;
     e.dataTransfer.setData(DRAG_TYPE, id);
-    e.dataTransfer.effectAllowed = 'move';
-  }, []);
+    // Moved in the list, or dropped on a message box, where it is linked.
+    const conversation = byId.get(id);
+    if (conversation) e.dataTransfer.setData(COMPOSER_MENTION_DRAG_TYPE, chatSource(conversation));
+    e.dataTransfer.effectAllowed = 'copyMove';
+  }, [byId]);
 
   const drop = (to: DropSection) => (e: DragEvent) => {
     setDropAt(null);

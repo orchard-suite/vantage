@@ -44,7 +44,6 @@ import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
 import { keepingLine, recordsSettings } from './records.ts';
 import { today } from './day.ts';
-import { conversationTranscript } from './transcript.ts';
 import type { SproutChats } from './chats.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
 import { markedSummaries, markedSummary } from './marks.ts';
@@ -318,14 +317,6 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const events = await eventsAfter(ctx.db, row.id, after, PAGE);
     const last = events.at(-1)?.seq ?? after;
     return c.json({ events, ...(last < Number(row.seq) ? { more: `${SPROUT_API}/${row.id}/history?after=${last}` } : {}) });
-  });
-
-  // The whole conversation as Markdown, for another conversation to take in as a text file.
-  app.get(`${SPROUT_API}/:id/transcript`, async (c) => {
-    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
-    const text = await conversationTranscript(ctx.db, summaryOf(row), ATTACHMENT_MAX_BYTES.text, await calledIn(ctx, row));
-    if (text === undefined) throw new HttpError(413, `this conversation is longer than a text file may be (${ATTACHMENT_MAX_BYTES.text / 1024 / 1024} MB)`);
-    return c.body(text, 200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store' });
   });
 
   // A secret Sprout asked for, typed into its private card: it goes to the sealed store under the name Sprout gave, and Sprout hears only that it was saved.

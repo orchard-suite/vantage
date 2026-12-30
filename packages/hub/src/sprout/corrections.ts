@@ -24,7 +24,7 @@ import { writingModel, type JsonAsk } from '../writing/title-judge.ts';
 import type { Rating } from './contract.ts';
 import { answerParts } from './journal-turn.ts';
 import { SPROUT_AGENT } from './principal.ts';
-import { quotesToPlainText } from './quotes.ts';
+import { plainWords } from './chat-links.ts';
 import { append } from './store.ts';
 
 /** How often a pass looks for messages to read. */
@@ -172,7 +172,7 @@ export async function readCorrections(ctx: AppContext, ask: JsonAsk): Promise<nu
     const closed = new Map<string, boolean>();
     for (const f of await unread(db, orgId)) {
       if (!closed.has(f.conversation_id)) closed.set(f.conversation_id, (await marked(db, orgId, hubSession(SPROUT_AGENT.id, f.conversation_id))).length > 0);
-      const text = quotesToPlainText(f.text).trim();
+      const text = plainWords(f.text).trim();
       const answer = closed.get(f.conversation_id) ? '' : (await answerParts(ctx, f.conversation_id, f.turn)).join('\n\n');
       if (text && answer) readable.push({ ...f, text, answer });
       else await keep(f, { corrects: false });

@@ -9,7 +9,7 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { receiveTurn } from '../journal/turns.ts';
 import { turnsSaved } from '../jobs/fire.ts';
-import { quotesToPlainText } from './quotes.ts';
+import { plainWords } from './chat-links.ts';
 import { hubSession } from '../auth/principal.ts';
 import { SPROUT_AGENT } from './principal.ts';
 
@@ -36,7 +36,7 @@ async function asked(ctx: AppContext, t: SproutTurn): Promise<{ prompt: string; 
     [t.message, t.turn],
   );
   if (!row) return undefined;
-  return { prompt: quotesToPlainText(row.text), byHub: row.scheduled, startedAt: row.started ?? new Date(), endedAt: row.ended ?? new Date() };
+  return { prompt: plainWords(row.text), byHub: row.scheduled, startedAt: row.started ?? new Date(), endedAt: row.ended ?? new Date() };
 }
 
 /** The answer's text the turn wrote, one string per part, in order. */

@@ -8,8 +8,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
-import { useConversationContext } from '../composer/conversation-context.ts';
 import { composerDrafts } from '../composer/draft-store.ts';
+import { chatSource } from '../lib/chat-link.ts';
 import { useConversationList, LIST_KEY } from '../list/use-list.ts';
 import { deleteConversation } from '../state/api.ts';
 import { conversations, useConversation } from '../state/store.ts';
@@ -40,12 +40,17 @@ export function SideThreadPane({ parentId, surface, configured, onClose, onFork 
   const held = useConversation(threadId, summary);
   const missing = held?.stream === 'closed';
   const title = summary?.title || held?.conversation.title || 'Side chat';
-  const context = useConversationContext({ draftKey: parentId, disabled: false });
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const askedFrom = useRef<HTMLButtonElement>(null);
   // Closing an unused side chat deletes it, which would leave the link unreadable.
   const canAddToChat = !missing && summary?.sentAt !== undefined;
+
+  /** Links the side chat at the end of the main conversation's next message. */
+  const addToChat = (): void => {
+    const draft = composerDrafts.read(parentId).prompt;
+    composerDrafts.setPrompt(parentId, `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}${chatSource({ id: threadId, title })} `);
+  };
 
   const remove = async (): Promise<void> => {
     setAsking(false);
@@ -69,11 +74,11 @@ export function SideThreadPane({ parentId, surface, configured, onClose, onFork 
         <h2 className="m-0 min-w-0 flex-1 truncate font-medium text-xs">{title}</h2>
         <SharedTooltipTrigger
           render={
-            <Button variant="ghost" size="xs" aria-disabled={!canAddToChat || undefined} onClick={() => (canAddToChat ? void context.add({ id: threadId, title }) : undefined)}>
+            <Button variant="ghost" size="xs" aria-disabled={!canAddToChat || undefined} onClick={() => (canAddToChat ? addToChat() : undefined)}>
               Add to chat
             </Button>
           }
-          label={canAddToChat ? "Adds this side chat to the main conversation's next message." : 'Available after the first message.'}
+          label={canAddToChat ? "Links this side chat in the main conversation's next message." : 'Available after the first message.'}
           side="bottom"
         />
         <Button ref={askedFrom} variant="ghost" size="icon-xs" aria-label="Delete side chat" disabled={missing || deleting} onClick={() => setAsking(true)}>

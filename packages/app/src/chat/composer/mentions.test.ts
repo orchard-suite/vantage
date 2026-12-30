@@ -1,7 +1,10 @@
 // upstream: t3code apps/web/src/composer-editor-mentions.test.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { serializeQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { selectionTouchesMentionBoundary, splitPromptIntoComposerSegments, restoreTrailingTokenSpace } from './mentions.ts';
+
+withDom();
 
 const quote: Quote = { version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'Ship it on Friday', start: 0, end: 17, prefix: '', suffix: '.' };
 
@@ -41,6 +44,20 @@ describe('splitPromptIntoComposerSegments', () => {
       { type: 'text', text: '\nWhy ' },
       { type: 'citation', quote, source },
     ]);
+  });
+
+  test("draws a link to a chat of this hub as the chat, and leaves one on another hub, or to a part of a chat, as a link", () => {
+    const id = 'cnv_0123456789abcdefghijkl';
+    const url = `${location.origin}/sprout/${id}`;
+    const titled = `[Prices \\[winter\\]](${url})`;
+    expect(splitPromptIntoComposerSegments(`See ${titled} and ${url}.`)).toEqual([
+      { type: 'text', text: 'See ' },
+      { type: 'chat', id, title: 'Prices [winter]', source: titled },
+      { type: 'text', text: ' and ' },
+      { type: 'chat', id, title: '', source: url },
+      { type: 'text', text: '.' },
+    ]);
+    for (const other of [`https://shop.example.com/sprout/${id}`, `${url}/notes`]) expect(splitPromptIntoComposerSegments(other)).toEqual([{ type: 'text', text: other }]);
   });
 
   test('never reads an address inside a word, as in an email', () => {

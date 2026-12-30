@@ -59,7 +59,6 @@ import { stashShortcutLabel, useComposerStash } from './use-stash.ts';
 import { draftFiles, shownDraftFiles, useDraftFiles, type AttachmentStore } from './attachment-store.ts';
 import { AttachmentTiles } from './attachment-strip.tsx';
 import { useComposerAttachmentIntake } from './use-attachment-intake.ts';
-import { useConversationContext } from './conversation-context.ts';
 import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
 import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { SIDE_CHAT_REASONS } from '../panel/side-chat.ts';
@@ -209,7 +208,6 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
     onModel: () => setPickerOpen(true),
     onFreshSession: () => onFreshSession?.(),
     conversationId: conversation ? draftKey : null,
-    onConversation: (picked) => void context.add(picked),
   });
   // Files join a message, never an answer to a question or a queued message open for editing.
   // A folded box has no editor; open it before the mention lands.
@@ -221,7 +219,6 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
   // Files go only to a place that named it takes them.
   const noFiles = answering || editingQueued || !canHere(runsOn).includes('files');
   const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: noFiles, store: fileStore, mention: mentionAtEnd });
-  const context = useConversationContext({ draftKey, disabled: noFiles, store: fileStore });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
   const stash = useComposerStash({
     prompt,
@@ -435,11 +432,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
           ref={surface}
           onPasteCapture={intake.onPasteCapture}
           onDragEnterCapture={(event) => (intake.dropProps.onDragEnterCapture(event), mentionDrop.props.onDragEnterCapture(event))}
-          onDragOverCapture={(event) => (context.dropProps.onDragOverCapture(event), intake.dropProps.onDragOverCapture(event), mentionDrop.props.onDragOverCapture(event))}
-          onDragLeaveCapture={(event) => (context.dropProps.onDragLeaveCapture(event), intake.dropProps.onDragLeaveCapture(event), mentionDrop.props.onDragLeaveCapture(event))}
-          onDropCapture={(event) => (context.dropProps.onDropCapture(event), intake.dropProps.onDropCapture(event), mentionDrop.props.onDropCapture(event))}
+          onDragOverCapture={(event) => (intake.dropProps.onDragOverCapture(event), mentionDrop.props.onDragOverCapture(event))}
+          onDragLeaveCapture={(event) => (intake.dropProps.onDragLeaveCapture(event), mentionDrop.props.onDragLeaveCapture(event))}
+          onDropCapture={(event) => (intake.dropProps.onDropCapture(event), mentionDrop.props.onDropCapture(event))}
           data-mention-drop={mentionDrop.active || undefined}
-          data-file-drop={intake.dragging || context.over || undefined}
+          data-file-drop={intake.dragging || undefined}
           data-chat-composer-surface="true" data-chat-composer-mobile-collapsed={collapse.collapsed ? 'true' : 'false'}>
           {collapse.collapsed ? (
             <CollapsedComposerRow prompt={prompt} placeholder={placeholder} files={answering ? [] : shownFiles} onExpand={collapse.expand}>

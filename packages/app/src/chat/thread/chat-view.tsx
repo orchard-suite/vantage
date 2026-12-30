@@ -463,6 +463,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const details = useThreadDetails({ shown, conversation, off: embedded || closed, onOpen });
   useThreadCommands({
     ...shortcutState,
+    title,
     enabled: !closed,
     ...(embedded ? { embedded: true, composerElement } : {}),
     box,

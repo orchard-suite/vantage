@@ -11,8 +11,6 @@ export const pagePath = (conversationId: string, call: string): string => `${SPR
 
 /** Where a conversation is forked after one of its turns: a POST makes the copy, or a side chat beside it. */
 export const forkPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/fork`;
-/** Where a conversation is read whole as Markdown, for another conversation to take in. */
-export const transcriptPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/transcript`;
 
 /** Where the questions a conversation put before its person are read, as they stand now (asked.ts). */
 export const questionsPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/questions`;
