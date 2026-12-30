@@ -19,9 +19,8 @@ export const PROFILE_CSS = `
 .pf-who,.pf-ties{position:relative}
 .pf-who{display:flex;gap:28px;align-items:center}
 .pf-who>div{min-width:0}
-.pf-cover .avatar.face{--f:var(--bd-start);display:grid;place-items:center;flex:none;width:var(--s);height:var(--s);margin:0;background:radial-gradient(circle at 34% 26%,color-mix(in srgb,var(--f) 55%,var(--bd-shine)),var(--f));color:var(--bd-ivory);font:600 max(12px,calc(var(--s)*.34))/1 var(--font);box-shadow:none}
+.pf-cover .avatar.face{display:grid;place-items:center;flex:none;width:var(--s);height:var(--s);margin:0;background:radial-gradient(circle at 34% 26%,color-mix(in srgb,var(--f) 55%,var(--bd-shine)),var(--f));color:var(--bd-ivory);font:600 max(12px,calc(var(--s)*.34))/1 var(--font);box-shadow:none}
 .pf-cover .avatar.face span{color:inherit;font-size:inherit}
-.pf-cover .avatar.fam-amber{--f:var(--bd-day)}.pf-cover .avatar.fam-violet{--f:var(--bd-plan)}.pf-cover .avatar.fam-emerald{--f:var(--bd-work)}.pf-cover .avatar.fam-teal{--f:var(--bd-write)}.pf-cover .avatar.fam-pink{--f:var(--bd-agents)}.pf-cover .avatar.fam-slate{--f:var(--bd-decide)}
 .pf-who>.avatar.face{--s:116px;box-shadow:0 0 0 4px color-mix(in srgb,var(--bd-ivory) 16%,transparent);cursor:default}
 .pf-cover h1{margin:0;font:400 50px/1 var(--display);letter-spacing:0;color:inherit;text-wrap:balance;overflow-wrap:anywhere}
 .prof .pf-left{display:inline-block;margin-top:10px;padding:3px 10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--bd-ivory) 92%,transparent);color:var(--bd-field);font-weight:var(--w-strong);font-size:var(--fs-m)}

@@ -5,14 +5,16 @@
  * that stands first is from.
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { userWho } from '../../../hub/src/auth/address.ts';
+import { userWho, type Who } from '../../../hub/src/auth/address.ts';
 import { clockIn, timeZone } from '../../../hub/src/day.ts';
 import type { Colleague } from '../../../hub/src/people/profile.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { familyFor } from '../../../render/src/kit.ts';
 import { PART_KEY } from '../kit/badge-shapes.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { PageTitle, PersonFace } from '../kit/marks.tsx';
 import { useFrame } from '../lib/frame.ts';
+import { whoName } from '../lib/people.ts';
 
 type PersonPage = ViewOf<'person'>;
 
@@ -52,9 +54,13 @@ function useClockThere(zone: string | undefined): string | undefined {
 }
 
 const pageOf = (x: Colleague): string => `/people/${encodeURIComponent(x.id)}`;
+/** A person's own color family, as the badge color that shows on the dark cover. */
+const FACE_TONE: Readonly<Record<string, string>> = { amber: 'day', violet: 'plan', emerald: 'work', teal: 'write', pink: 'agents', slate: 'decide' };
+const faceTone = (who: Who): CSSProperties => ({ '--f': `var(--bd-${FACE_TONE[familyFor(whoName(who))] ?? 'start'})` }) as CSSProperties;
+
 /** A face beside a name that says whose it is, so it is read once. */
 const FaceOf = ({ x }: { readonly x: Colleague }) => (
-  <span aria-hidden="true">
+  <span aria-hidden="true" style={faceTone(userWho(x.id, x.name))}>
     <PersonFace who={userWho(x.id, x.name)} size="lg" />
   </span>
 );
@@ -109,7 +115,7 @@ export function Cover({ view: m, editing, edit }: { readonly view: PersonPage; r
       <svg className="pf-map" viewBox="0 0 1200 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
         <path d={CONTOURS} />
       </svg>
-      <div className="pf-who">
+      <div className="pf-who" style={faceTone(m.who)}>
         <PersonFace who={m.who} size="lg" />
         <div>
           <PageTitle>{p.name}</PageTitle>
