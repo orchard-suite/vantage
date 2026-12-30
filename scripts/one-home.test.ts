@@ -43,7 +43,7 @@ const NOT_SIZES = new Map([
   ['packages/layout/src/roadmap/run-lane.ts:MINUTE', 'milliseconds in a minute'],
   ['packages/layout/src/roadmap/schedule.ts:STUCK_QUIET', 'minutes a builder is quiet before it looks stuck'],
   ['packages/layout/src/roadmap/schedule.ts:QUIET_SHOWN', 'minutes a builder is quiet before a card says so'],
-  ['packages/layout/src/roadmap/schedule.ts:HOUR', 'minutes in an hour'],
+  ['packages/layout/src/roadmap/run-lane.ts:HOUR', 'minutes in an hour'],
   ['packages/layout/src/roadmap/schedule.ts:SCHEDULE_HOURS', 'the least hours a schedule shows'],
   ['packages/layout/src/roadmap/schedule.ts:SPAN_ROOM', 'minutes a schedule runs past its latest end'],
   ['packages/layout/src/roadmap/timeline.ts:WEEKLY_MAX_DAYS', 'a span in days'],

@@ -6,15 +6,13 @@
  * that waits on the reader. The hub fills it; the looks only place it.
  * Times are minutes of agent time from the size forecasts (VAN-3058).
  */
-import { minutesText, type LaneRun } from './run-lane.ts';
+import { HOUR, minutesText, type LaneRun } from './run-lane.ts';
 import type { StateClass } from '@vantage/model';
 
 /** A builder looks stuck when it has been quiet this many minutes and is past its size (VAN-3166). */
 export const STUCK_QUIET = 30;
 /** A card says how long its builder was quiet only past this many minutes. */
 export const QUIET_SHOWN = 10;
-/** Minutes in an hour. */
-export const HOUR = 60;
 /** The least hours a schedule's scale shows. */
 export const SCHEDULE_HOURS = 3;
 /** The minutes a scale runs past the latest late end, so its band never meets the edge. */

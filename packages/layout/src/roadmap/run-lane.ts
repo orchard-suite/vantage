@@ -12,6 +12,9 @@
  */
 import { RULES } from '../style.ts';
 
+/** Minutes in an hour. */
+export const HOUR = 60;
+
 /** How a run stands: at work, waiting on its person, stopped before it finished, or done. */
 export type LaneRunState = 'working' | 'waiting' | 'stopped' | 'finished';
 
@@ -199,8 +202,8 @@ export function laneScale(from: string, to: string, width: number): (at: string)
 /** Minutes as a person reads them: 45 m, 2 h 05 m. */
 export function minutesText(m: number): string {
   const n = Math.max(0, Math.round(m));
-  if (n < 60) return `${n} m`;
-  const h = Math.floor(n / 60);
-  const r = n % 60;
+  if (n < HOUR) return `${n} m`;
+  const h = Math.floor(n / HOUR);
+  const r = n % HOUR;
   return r ? `${h} h ${String(r).padStart(2, '0')} m` : `${h} h`;
 }
