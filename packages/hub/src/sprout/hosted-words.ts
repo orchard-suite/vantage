@@ -23,7 +23,7 @@ import { withPoints, type GoPoints } from '../go/acts.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { aboutText, openedFrom, untoldAbout } from './about.ts';
+import { aboutText, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
 import { untoldOffers } from './offer-told.ts';
 import { oldItemsTold } from './old-items.ts';
@@ -32,9 +32,8 @@ import { runRoom } from './run-budget.ts';
 import { untoldSpace } from './space.ts';
 import { cannotAt } from './hosts.ts';
 import type { PageRef, SproutAttachment } from './contract.ts';
-import { titleFrom, withPlace, zoneOf } from './instructions.ts';
+import { withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
-import { plainWords } from './chat-links.ts';
 import { linkedChats } from './chat-text.ts';
 import { purseOf } from './purse.ts';
 import { askOf } from './resume.ts';
@@ -59,18 +58,6 @@ export const HANDED = 'q.id, q.text, q.points, q.page, q.zone, q.attachments, q.
 
 /** Where a file of a conversation on the shared host is, under the hub's API, as its host fetches it. */
 export const sharedFilePath = (conversationId: string, file: string): string => `/sprout/shared/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(file)}`;
-
-/**
- * What the conversation is called on its host, among the ones its person
- * started there themself (ORC-0077 point 5): one sent from a thing carries
- * that thing's name, as an item's key and title, and any other says it
- * came from Vantage.
- */
-export async function hostName(db: Db, at: { readonly id: string; readonly title: string }, text: string): Promise<string> {
-  const from = await openedFrom(db, at.id);
-  if (from) return from.title.slice(0, 200);
-  return `Vantage: ${at.title || titleFrom(plainWords(text)) || 'a conversation'}`.slice(0, 200);
-}
 
 /** The conversation a message is handed in. */
 export interface HandedIn {

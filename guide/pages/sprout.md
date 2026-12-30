@@ -308,7 +308,7 @@ The full page has a list of your conversations on the left.
 
 ![The list of conversations](pictures/sprout-list.webp)
 
-Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, or 🤖 one that builds an item.
+Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, 🤖 one that builds an item, or 💼 the one that runs your day.
 
 In each space, what needs you is at the top. The word at the end of the line says why.
 
@@ -363,6 +363,8 @@ A day later it is no longer in the list. What you decided is on the item. The ac
 Press the name of the conversation at the top.
 
 ![The menu under a conversation's name](pictures/sprout-menu.webp)
+
+A conversation that runs on your own computer has the same name and picture in the T3 Code app there. Give it a new name in either place, and the other one follows.
 
 Only you can read your conversations, unless your organization keeps them as records. Then each conversation tells you so. A deleted conversation cannot be brought back.
 

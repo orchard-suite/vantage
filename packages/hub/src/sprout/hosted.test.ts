@@ -57,8 +57,8 @@ describe('a conversation on a machine of its person', () => {
     // The hub keeps where it runs and the agent it runs in, with its words and its person.
     expect(kept).toMatchObject({ host: MACHINE, template: 'scripted', state: 'done' });
     expect(kept.title).not.toBe('');
-    // On the machine it is named for what it is, beside the ones its person started there.
-    expect(line.down[0]).toMatchObject({ name: `Vantage: ${kept.title}` });
+    // On the machine it has the same title.
+    expect(line.down[0]).toMatchObject({ name: kept.title });
     // Nothing is left on its way to the machine: each command went when the host answered it.
     expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
   });
