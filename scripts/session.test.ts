@@ -312,13 +312,16 @@ describe("a session's hooks", () => {
     expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/commits')).toEqual([]);
     const call = shell('toolu_2', `W=${repo}; cd "$W"; git add -A && git commit -q -m "feat: board"`, scratch);
     await m.hook('turn', call);
+    // The repository's pointer names this hub: the commit says whose work it is.
+    git('remote', 'add', 'origin', 'https://git.example.com/shop/storefront.git');
+    writeFileSync(join(repo, 'vantage.yaml'), `hub: ${HUB}\nworkspace: storefront\n`);
     writeFileSync(join(repo, 'Board "é".tsx'), 'x');
     git('add', '-A');
     git('commit', '-q', '-m', 'feat(shop): show a "cached" price\n\nPath C:\\shop\tso.\n\nFixes SW-12');
     await m.hook('heard', call);
     const sha = git('rev-parse', 'HEAD');
     const [made] = await called('commits', 1, from);
-    expect(made!.body).toEqual({ shas: [sha], made: [{ sha, message: 'feat(shop): show a "cached" price\n\nPath C:\\shop so.\n\nFixes SW-12\n', files: ['Board "é".tsx'] }] });
+    expect(made!.body).toEqual({ shas: [sha], made: [{ sha, message: 'feat(shop): show a "cached" price\n\nPath C:\\shop so.\n\nFixes SW-12\n', files: ['Board "é".tsx', 'vantage.yaml'], repository: 'git.example.com/shop/storefront', workspace: 'storefront' }] });
     expect(made!.headers).toMatchObject({ 'x-vantage-run': 'session-1' });
     // A call that failed after it committed has no second hook: the end of the turn reports it.
     const failed = shell('toolu_3', `cd ${repo} && git commit -qm fix && false`, scratch);
