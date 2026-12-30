@@ -209,7 +209,7 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
     ...held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) })),
     ...(ti >= 0 ? [targetLine(f.columns[ti]!.title, stops, targets)] : []),
   ];
-  const series: ChartSeries[] = painted([...kept.map((n, k) => ({ name: n, ...(own ? { paint: own[k]!.paint } : {}), values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v);
+  const series: ChartSeries[] = painted([...kept.map((n, k) => ({ name: n, ...(own ? { paint: own[k]!.paint, ...(own[k]!.hatch ? { hatch: true } : {}) } : {}), values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v);
   if (round && rest.length) {
     series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
     stops.push('Other');
@@ -221,7 +221,7 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
   if (money) {
     const { scale, symbol } = moneyOf(money);
     const scaled = (s: ChartSeries): ChartSeries => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) });
-    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(money.whole ? { exact: true } : {}), ...(f.said ? { tips: stops.map((x) => f.said![x] ?? x) } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(money.whole ? { exact: true } : {}), ...(f.totals ? { totals: true } : {}), ...(f.said ? { tips: stops.map((x) => f.said![x] ?? x) } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
   }
   return { chart: { labels, series, ...(limits.length ? { limits } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
 }

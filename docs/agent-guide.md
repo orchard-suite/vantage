@@ -3122,8 +3122,14 @@ A `source` names exactly one of:
   names no `view` draws each the way it reads best; only `weeks` follows
   the range. Building counts for the scope whose space pays for it, and a
   program's for the scope above it; chats, planning, and building in no
-  team's space count for the scope whose identity groups name the person,
-  or, where none does, the highest scope that person is the steward of.
+  team's space count for the scope the catalog puts the person in
+  (`people.team` in `scopes#catalog`), else the one whose identity groups
+  name them, else the highest scope that person is the steward of.
+  Beside an AI gateway the total is what the gateway counted for the
+  scope's people: work on a subscription is left out, and what no agent
+  reported is a part of its own, `Not reported`, striped where it is
+  drawn. Where the gateway cannot be read, `month` keeps the last count
+  and says how old it is.
   It answers totals only, never a person (VAN-3094), so every reader of
   the dashboard sees the same numbers.
 - `note`: Markdown.
@@ -7398,8 +7404,10 @@ same rows, so a chart and an insight never disagree.
   the week before, each day, each person, and what was built in each
   space. It is a number about people, so it counts only the spaces where
   you may read everyone's (below); talking shows at `estate` to those who
-  read the whole estate, and in your own numbers (`#mine`). Dollars are
-  the ones the limits count.
+  read the whole estate, and in your own numbers (`#mine`). Beside an AI
+  gateway, `unreported` is what it counted for a person and no agent
+  reported, and work on a subscription is left out. Dollars are the ones
+  the limits count.
 - Counts cover only spaces you may open, at every zoom. A program
   whose spaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -7463,16 +7471,19 @@ same rows, so a chart and an insight never disagree.
   - `vantage_waits_weekly`: a row a week and scope: `asks`, `approvals`,
     `median_hours`, `waited_hours`;
   - `vantage_spend_weekly`: a row a week, kind, space, and person: `kind`
-    is `building` or `talking`, with `usd`, `usd_by_token` (what was paid
+    is `building`, `talking`, or `unreported` (what an AI gateway counted
+    and no agent reported), with `usd`, `usd_by_token` (what was paid
     by the token, and not by a subscription), and `runs`. `building` and
     `talking` hold the same `usd` in its own column, to stack one on the
     other. `space` says `In no space` for building no space pays for, and
     `Talking` for talking. `person` is the person's address and `name`
     their name; where the numbers are not shared by person, `person` is
     empty and `name` says so;
-  - `vantage_spend_totals`: a row a week: `building`, `talking`, `usd`, and
-    `talking_part`, the percent of it that was talking;
-  - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`.
+  - `vantage_spend_totals`: a row a week: `building`, `talking`, `usd`,
+    `talking_part`, the percent of it that was talking, and `unreported`;
+  - `vantage_spend_daily`: a row a day: `building`, `talking`, `usd`, and
+    `unreported`. In all three `usd` holds `unreported` too, and beside a
+    gateway work on a subscription is left out.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
@@ -8070,7 +8081,7 @@ from the time system is the plan the timesheet shows beside it.
   charged; where several agree, the one naming the most keys wins. Hours
   on a line no program names count only at `estate`.
 - **People match through the catalog,** by the time system id its people
-  carry (`people: { timeId: netsuite_id }` in the catalog setting, under
+  carry (`people: { timeId: payroll_id }` in the catalog setting, under
   Scopes), or else by their work email.
 - **Capacity** is each working day's hours from the person's calendar,
   less the days it names off; a person with none keeps the organization's
@@ -8636,7 +8647,8 @@ A space's line caps what builders spend there, a day and a month, and
 `every space` is what a space with no line of its own gets. An admin sets
 them; the space's owner reads them. A run counts on the space of the item
 it works. A person's talk with Sprout counts on the person instead, on
-any machine.
+any machine. Beside an AI gateway, work on a subscription uses up no
+space's limit.
 
 At a budget, your person's limit, the space's, or the house's cap, the queue gives you
 nothing and says which you reached, a claim of a new item is refused, and a delegation job holds back. Note
@@ -13610,9 +13622,11 @@ team's own scope (VAN-3075).
   names, so the spaces those groups open show for them in view as. Their
   first sign-in's groups take over, and a fill never changes a person who
   signed in. The connector must read the people too.
-- `people: { kind: person, manager: manager, timeId: netsuite_id }`
+- `people: { kind: person, manager: manager, team: department, timeId: payroll_id }`
   names the catalog's type for people, the relation to each one's
-  manager, and the field that holds their id in the time system. Each fill matches
+  manager, the relation to their team (where it points at a scope, what
+  they spend on AI counts there), and the field that holds their id in
+  the time system. Each fill matches
   both ends to people by the fields `addresses` names, and a manager then
   reads their report's numbers in analytics (VAN-3094). The connector must
   read the people too.

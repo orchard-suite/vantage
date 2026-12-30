@@ -23,6 +23,8 @@ import { MarkdownDetails } from './details.tsx';
 import { extractCodeBlock, extractFenceLanguage, extractFenceTitle, extractPreCodeMeta } from './code-block.logic.ts';
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from './code-block.tsx';
 import { COMMENT_LINK } from '../../../../hub/src/page-comments/contract.ts';
+import { SourceNumber } from '../timeline/source-number.tsx';
+import { CITE_LINK } from '../timeline/sources.ts';
 import { CommentCite } from '../../frame/comments/sent-message.tsx';
 import { MarkdownConversationLink } from './conversation-link.tsx';
 import { markdownLinkTarget } from './external-link.logic.ts';
@@ -114,6 +116,8 @@ function carryMention(event: DragEvent<HTMLAnchorElement>, href: string): void {
 function MarkdownAnchor({ node, href, children, title: _title, ...props }: Props<'a'>) {
   const cited = COMMENT_LINK.exec(href ?? '');
   if (cited) return <CommentCite batch={cited[1]!} n={Number(cited[2])} />;
+  const rests = CITE_LINK.exec(href ?? '');
+  if (rests) return <SourceNumber mark={Number(rests[1])}>{children}</SourceNumber>;
   const origin = hubOrigin();
   const target = markdownLinkTarget(href, origin);
   switch (target.kind) {

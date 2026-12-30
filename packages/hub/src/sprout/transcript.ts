@@ -11,6 +11,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { SPROUT_NAME, type Answer, type Ask, type ConversationEvent, type ConversationSummary, type Source } from './contract.ts';
+import { sourcesIn } from './turn-things-shape.ts';
 import { renderQuotesAsText } from './quotes.ts';
 import { eventsAfter } from './store.ts';
 import { withPoints } from '../go/acts.ts';
@@ -64,8 +65,20 @@ export function answeredWords(ask: Ask | undefined, answer: Answer): string | un
 
 /** One thing a turn read, as a transcript names it: its key and title, linked to its page where the hub gave one. */
 function sourceName(s: Source): string {
-  const name = s.title && s.address && !s.title.includes(s.address) ? `${s.address} ${s.title}` : (s.title ?? s.address ?? '');
-  return s.link && name ? `[${name}](${s.link})` : name || (s.link ?? '');
+  const name = s.app === 'vantage' && s.address && !s.title.includes(s.address) ? `${s.address} ${s.title}` : s.title;
+  return s.link ? `[${name}](${s.link})` : `${name} in ${s.name}`;
+}
+
+/** What an answer rests on, in one line: what it read, where it searched and opened nothing, and what did not answer. */
+function sourcesSaid(kept: readonly Source[]): string | undefined {
+  const all = sourcesIn({ sources: kept }).filter((s) => s !== undefined);
+  const of = (how: Source['how']): Source[] => all.filter((s) => s.how === how);
+  const said = [
+    ...(of('read').length ? [`Read: ${of('read').map(sourceName).join('; ')}`] : []),
+    ...(of('search').length ? [`Searched: ${of('search').map((s) => `"${s.title}" in ${s.name} (${s.count ?? 0} ${s.count === 1 ? 'match' : 'matches'})`).join('; ')}`] : []),
+    ...(of('missed').length ? [`Not reached: ${of('missed').map((s) => s.title).join('; ')}`] : []),
+  ];
+  return said.length ? `${said.join('. ')}.` : undefined;
 }
 
 /** Builds a transcript one event at a time, so a long conversation never sits whole in memory as events. */
@@ -123,12 +136,11 @@ export class Transcript {
       return;
     }
     if (e.kind === 'turn.things') {
-      const read = e.sources.filter((s) => s.how === 'read').map(sourceName).filter((name) => name !== '');
-      const found = e.sources.length - e.sources.filter((s) => s.how === 'read').length;
-      if (!read.length && !found) return;
+      const said = sourcesSaid(e.sources);
+      if (!said) return;
       // Kept once the turn ended, so it closes that turn's answer wherever the conversation has gone since.
       const part = this.parts.findLast((p) => p.who === 'sprout' && p.turn === e.turn);
-      if (part) this.grow(part, `\n\n_${[...(read.length ? [`Read: ${read.join('; ')}`] : []), ...(found ? [`${read.length ? 'found' : 'Found'} ${found} more in searches`] : [])].join(', ')}._`);
+      if (part) this.grow(part, `\n\n_${said}_`);
     }
   }
 

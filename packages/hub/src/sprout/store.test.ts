@@ -21,6 +21,7 @@ import {
   type Owner,
 } from './store.ts';
 import { placesAsked } from './asked.ts';
+import type { EventBody } from './contract.ts';
 import { backfillTurnThings, keepTurnThings } from './turn-things.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
@@ -170,6 +171,28 @@ describe('the things of a turn from before the hub kept them', () => {
     // The organization is done: a second run reads nothing and keeps nothing.
     expect(await backfillTurnThings(ctx)).toBe(0);
     expect(Number((await ownConversation(ctx.db, ana, c.id)).seq)).toBe(5);
+    await ctx.db.close();
+  });
+
+  test('one kept before a source named its app is read again from its calls, and a mark holds only where a tool answered its words', async () => {
+    const { ctx } = await bare();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, 'claude-test', SHARED_HOST);
+    const turn = (t: string): EventBody[] => [
+      { kind: 'turn.started', turn: t, model: 'claude-test' },
+      { kind: 'tool.started', turn: t, call: `${t}-k`, name: 'mcp__orrery__get_entity', input: { id: 'service:cart' } },
+      { kind: 'tool.ended', call: `${t}-k`, output: '{"id":"service:cart","title":"Cart","fields":{"owner":"Storefront"}}', error: false },
+      { kind: 'text', turn: t, block: 1, delta: 'Storefront owns it, on Mars.', marks: [{ at: 18, says: '"owner":"Storefront"' }, { at: 27, says: 'planet: Mars' }] },
+      { kind: 'turn.ended', turn: t, outcome: 'done', model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 },
+    ];
+    await append(ctx.db, c.id, [...turn('t1'), ...turn('t2')]);
+    await ctx.db.query(`insert into sprout_events (conversation_id, seq, body) values ($1, 11, $2::jsonb)`, [c.id, JSON.stringify({ kind: 'turn.things', turn: 't1', sources: [{ tool: 'get_entity', how: 'found', address: 'service:cart' }], links: {}, asks: [] })]);
+    await ctx.db.query('update sprout_conversation_rows set seq = 11 where id = $1', [c.id]);
+    expect(await backfillTurnThings(ctx)).toBe(2);
+    const things = (await eventsAfter(ctx.db, c.id, 10, 10)).flatMap((e) => (e.kind === 'turn.things' ? [e] : []));
+    const cart = expect.objectContaining({ how: 'read', app: 'orrery', name: 'Orrery', title: 'Cart', address: 'service:cart' });
+    expect(things.map((e) => [e.turn, e.sources])).toEqual([['t1', [cart]], ['t2', [cart]]]);
+    expect(things[1]!.marks).toEqual([{ says: '"owner":"Storefront"', source: 0 }]);
     await ctx.db.close();
   });
 

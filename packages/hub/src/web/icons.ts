@@ -80,6 +80,8 @@ export const PATHS = {
   board: 'M2.5 3h3v10h-3ZM6.5 3h3v6.5h-3ZM10.5 3h3v8h-3Z',
   standard: 'M4 2.5h8v11l-4-2.5-4 2.5Z',
   shield: 'M8 2 13 4v4c0 3-2 5-5 6-3-1-5-3-5-6V4ZM6 8l1.5 1.5L10.5 6.5',
+  /** A plain shield, for an app that guards and whose own logo may not be shown. */
+  guard: 'M8 2 13 4v4c0 3-2 5-5 6-3-1-5-3-5-6V4Z',
   deck: 'M2.5 3.5h11V11h-11ZM8 11v3M5.5 14h5',
   page: 'M4.5 2h5l3 3v8.5a.5.5 0 0 1-.5.5H4.5a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5ZM6.5 8H10M6.5 10.5H10',
   panel: 'M2.5 3h11v10h-11ZM6 3v10',

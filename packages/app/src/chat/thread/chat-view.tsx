@@ -11,6 +11,7 @@
  * its keys answer only inside its pane.
  */
 import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
+import { SourcesProvider } from '../timeline/sources-provider.tsx';
 import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -521,6 +522,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           <ThreadFindBar {...find.bar} />
           {details.card}
           <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
+          <SourcesProvider conversationId={shown} conversation={conversation} embedded={embedded === true} onSay={(words) => void send(words, false)}>
             <MessagesTimeline
               ref={timeline}
               conversationId={shown}
@@ -548,6 +550,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                 </>
               }
             />
+          </SourcesProvider>
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={aloud} conversation={aloud === 'status' ? undefined : conversation} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? heroOf(offer) : DOCKED}>

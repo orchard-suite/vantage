@@ -2057,8 +2057,9 @@ export interface IndexTarget {
     an agent's own budget stops it: the queue gives no work, a claim is
     refused, and a routine holds back. `spaces` in the same call sets a
     space's day and month, and `*` sets every space's. All are fuses on
-    every builder (VAN-3200): read live from each run's own spend reports, they hold
-    every start once tripped, tell each builder at work once, and
+    every builder (VAN-3200): read live from each run's own spend reports
+    (beside an AI gateway a space's counts none of what ran on a
+    subscription), they hold every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
     Money's Jobs tab (`/admin/money?tab=jobs`) reads the same job runs
@@ -2889,6 +2890,16 @@ export interface IndexTarget {
   What an office chat needs that T3 Code never had (sources on an answer,
   the Send card, the file card, and the rest) is listed as Sprout's own,
   each with the record that decided it, and reported beside the rest.
+  Under an answer one closed line says what it rests on (VANW-7618): the
+  apps read, each with its icon and name, the searches made, and what was
+  not reached; it opens to Read, Searched, and Not reached. A fact the
+  agent marked `[^exact words]` carries a small number. The hub takes the
+  mark out of the words, and keeps the number only where a tool's answer
+  in that turn holds those words. The number shows them, and opens the
+  source beside the chat at that spot, as Sprout saw it. A web page's icon
+  is fetched once by the hub, only for a site the conversation read, over
+  https, from public addresses alone, and kept; a browser never asks the
+  site.
   The message box: a draft is kept for each
   conversation in the browser, across tabs and a reload; Enter sends,
   and while Sprout answers it queues, with Command or Control and Enter

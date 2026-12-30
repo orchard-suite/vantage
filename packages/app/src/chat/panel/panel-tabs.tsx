@@ -10,7 +10,7 @@ import { useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 're
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
-import { ChatIcon, CloseIcon, PlusIcon } from '../ui/icons.tsx';
+import { ChatIcon, CloseIcon, PlusIcon, QuoteIcon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from '../ui/menu.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import type { SurfaceAction } from './panel-launcher.tsx';
@@ -44,7 +44,7 @@ function preventMiddleButtonDefault(event: ReactMouseEvent) {
 export function PanelTabs(props: PanelTabsProps) {
   const [menu, setMenu] = useState<{ readonly surface: RightPanelSurface; readonly x: number; readonly y: number } | null>(null);
   const [adding, setAdding] = useState(false);
-  const titleOf = (surface: RightPanelSurface): string => props.summaries.get(surface.threadId)?.title || 'Side chat';
+  const titleOf = (surface: RightPanelSurface): string => (surface.kind === 'source' ? 'Source' : props.summaries.get(surface.threadId)?.title || 'Side chat');
   const index = menu ? props.surfaces.findIndex((s) => s.id === menu.surface.id) : -1;
   const closeFromMenu = (surfaces: readonly RightPanelSurface[]) => {
     setMenu(null);
@@ -56,7 +56,7 @@ export function PanelTabs(props: PanelTabsProps) {
       <div role="tablist" aria-label="Panel tabs" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" data-right-panel-tab-list>
         {props.surfaces.map((surface) => {
           const active = surface.id === props.activeSurfaceId;
-          const state = sideChatTabState(props.summaries.get(surface.threadId));
+          const state = surface.kind === 'source' ? null : sideChatTabState(props.summaries.get(surface.threadId));
           const title = titleOf(surface);
           return (
             <div
@@ -75,7 +75,7 @@ export function PanelTabs(props: PanelTabsProps) {
             >
               <button type="button" role="tab" aria-selected={active} title={title} className="flex min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit" onClick={() => props.onActivate(surface)}>
                 <span className="relative inline-flex shrink-0">
-                  <ChatIcon className="size-3" />
+                  {surface.kind === 'source' ? <QuoteIcon className="size-3" /> : <ChatIcon className="size-3" />}
                   {state === null ? null : <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-1.5 rounded-pill', state === 'running' ? 'bg-muted' : 'bg-accent')} />}
                 </span>
                 <span className="min-w-0 truncate">{title}</span>

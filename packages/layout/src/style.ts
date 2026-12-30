@@ -475,5 +475,5 @@ export const RULES = {
   /** Side of a story badge's hit square: 24 screen pixels at the viewer's readable opening zoom of one half. */
   badgeHit: 48,
   /** A dashboard panel's chart (VAN-5072): its labels' size, the narrowest room for its numbers down the left, its padding, the room each label along the bottom takes, and a heat map's row. */
-  panelChart: { font: 10.5, leftMin: 28, pad: { top: 8, right: 8, bottom: 20 }, labelEach: 72, heatRow: 20 },
+  panelChart: { font: 10.5, leftMin: 28, pad: { top: 8, right: 8, bottom: 20 }, labelEach: 72, heatRow: 20, hatch: 6 },
 } as const;

@@ -34,6 +34,7 @@ export const ShrinkIcon = glyph('shrink');
 export const BackgroundIcon = glyph('layers');
 export const BellIcon = glyph('bell');
 export const GlobeIcon = glyph('globe');
+export const ShieldIcon = glyph('guard');
 export const WrapTextIcon = glyph('wrap');
 export const LightbulbIcon = glyph('bulb');
 export const FlagIcon = glyph('flag');

@@ -27,7 +27,7 @@ import { mirrorFields } from '../sources/mirror.ts';
 import { owedFillOf } from '../sources/mirror-fill.ts';
 import { addressesIn } from '../auth/people.ts';
 import { learnGitIdentities } from './git-identities.ts';
-import { managersInModel, replaceManagers, replaceRoles, replaceTimeIds, rolesInModel, timeIdsInModel } from '../people/managers.ts';
+import { managersInModel, placesInModel, replaceManagers, replacePlaces, replaceRoles, replaceTimeIds, rolesInModel, timeIdsInModel } from '../people/managers.ts';
 import { groupPeopleInModel, replacePendingTeams } from '../people/group-members.ts';
 
 /**
@@ -197,7 +197,7 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   const scopes = scopesFromCatalog(model, setting.catalog, setting.profile);
   // Each person's manager and time system id, read beside the tree (VAN-3094, VAN-3097).
   const people = setting.catalog.people;
-  if (people) ctx.log.info('people.catalog.filled', { orgId, managers: await replaceManagers(ctx.db, orgId, managersInModel(model, people, setting.catalog.addresses)), timeIds: await replaceTimeIds(ctx.db, orgId, timeIdsInModel(model, people, setting.catalog.addresses)), roles: await replaceRoles(ctx.db, orgId, rolesInModel(model, people, setting.catalog.addresses)) });
+  if (people) ctx.log.info('people.catalog.filled', { orgId, managers: await replaceManagers(ctx.db, orgId, managersInModel(model, people, setting.catalog.addresses)), timeIds: await replaceTimeIds(ctx.db, orgId, timeIdsInModel(model, people, setting.catalog.addresses)), roles: await replaceRoles(ctx.db, orgId, rolesInModel(model, people, setting.catalog.addresses)), places: await replacePlaces(ctx.db, orgId, placesInModel(model, people, setting.catalog.addresses, new Set(scopes.map((s) => s.id)))) });
   const counts = await replaceScopes(ctx.db, orgId, 'catalog', scopes, ctx.log);
   // A git identity a person's entry lists is an address of theirs, so their commits count for them (VAN-3098).
   const gits = await learnGitIdentities(ctx.db, orgId, model, setting.catalog);

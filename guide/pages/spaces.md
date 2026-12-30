@@ -98,7 +98,7 @@ Anyone else who can edit the space can suggest a change to these. It then waits 
 
 At a limit, no new agent starts. The work goes on by itself when the limit starts again. If it cannot wait, ask an admin to raise it. An admin does that here, or for [every space at once](view:sprout-admin#space-limits).
 
-Chats with Sprout do not count here. They count for the person who chats.
+Chats with Sprout do not count here. They count for the person who chats. Where your organization has an AI gateway, work on a subscription does not count either.
 
 ```quiz
 - ask: 'You change a space''s key code from BCN to SEA. What happens to a link with BCN-10?'

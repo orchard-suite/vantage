@@ -42,7 +42,8 @@ import { ThreadNow } from './status-line.tsx';
 import { readTimelinePosition } from './timeline-scroll-anchoring.ts';
 import { AttemptFoldRow, TurnFoldRow } from './turn-fold-row.tsx';
 import { HtmlRenderTimelineRow, SentMessageTimelineRow } from './shown-rows.tsx';
-import { MadeRow, ReadRow } from './made-row.tsx';
+import { MadeRow } from './made-row.tsx';
+import { SourcesLine } from './sources-line.tsx';
 import { ChatMessageRow } from './chat-message-row.tsx';
 import { CheckedInRow, UpdateFootRow, UpdateRow } from './update-rows.tsx';
 import { updateFold, type Asked } from './news-rows.ts';
@@ -164,7 +165,7 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
     case 'made':
       return <MadeRow row={row} />;
     case 'read':
-      return <ReadRow row={row} />;
+      return <SourcesLine sources={row.sources} />;
     case 'update':
       return <UpdateRow row={row} onToggle={(fold) => onToggleFold(fold, row.id)} />;
     case 'chat-message':

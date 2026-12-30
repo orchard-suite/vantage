@@ -17,6 +17,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { counted } from '../money/ai-spend.ts';
 import { shared } from '../shared/held.ts';
 import { dayStart, instantOf, monthStart, wallOf } from '../day.ts';
 import { notifyPerson } from '../notify/notify.ts';
@@ -119,7 +120,7 @@ function runsOf(s: Subject): string {
   if ('agent' in s) return 'r.agent_id = $2';
   if ('routine' in s) return 'r.id in (select f.run from routine_fires f where f.routine_id = $2 and f.held is null)';
   if ('person' in s) return 'r.agent_id is not null and r.user_id = $2';
-  if ('space' in s) return "x.workspace_id = $2 and x.kind = 'building'";
+  if ('space' in s) return `x.workspace_id = $2 and x.kind = 'building' and ${counted('x')}`;
   return 'r.agent_id is not null and r.org_id = $2';
 }
 

@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.83.1](https://github.com/orchard-suite/vantage/compare/v11.83.0...v11.83.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** open a sign-in as a link in the chat ([0159383](https://github.com/orchard-suite/vantage/commit/0159383613181427ace351f540ac2f585e4143b0))
+
+## [11.83.0](https://github.com/orchard-suite/vantage/compare/v11.82.1...v11.83.0) (2026-12-30)
+
+### Features
+
+* **vantage:** show what each sprout answer rests on ([d197e05](https://github.com/orchard-suite/vantage/commit/d197e05aa3ac14a0511ea493b4df4fb9d7e7c3f5))
+
+### Bug Fixes
+
+* **vantage:** say what holds the kept site icons ([1e31fcd](https://github.com/orchard-suite/vantage/commit/1e31fcd24db8a433597fd421778c9319a77dd524))
+
+## [11.82.1](https://github.com/orchard-suite/vantage/compare/v11.82.0...v11.82.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count ai spend from the gateway ([2a0640f](https://github.com/orchard-suite/vantage/commit/2a0640f2a059938c38e40925e717f2bd3778939f))
+
 ## [11.82.0](https://github.com/orchard-suite/vantage/compare/v11.81.4...v11.82.0) (2026-12-30)
 
 ### Features

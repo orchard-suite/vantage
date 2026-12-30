@@ -81,9 +81,13 @@ A dashboard can show what AI cost a department this month. It adds up every prog
 | Each week, by part | One column a week |
 | Building or talking, this month | What agents spent building, beside what people spent in chats |
 
+Where your organization sends its AI through a gateway, the total is what the gateway counted. A striped **Not reported** part is money the gateway saw and no agent explained. Someone who uses AI outside Vantage shows up there. Work on a subscription costs nothing more, so it is left out.
+
 ![A team's dashboard, with what each program spent beside its limit](pictures/dash-spend.webp)
 
-Building counts for the department whose space pays for it. Chats count for the department of the person who had them. Someone who leads a department counts for the one they lead, unless they sign in as part of another. The panels show totals and never a person's name. An admin sets [each limit](view:spaces#builder-limits).
+Building counts for the department whose space pays for it. Chats count for the department of the person who had them. A person's department is the one your organization's catalog gives them. Where it gives none, someone who leads a department counts for the one they lead. The panels show totals and never a person's name. An admin sets [each limit](view:spaces#builder-limits).
+
+The numbers follow the gateway by about an hour. If it cannot be read, the panel keeps the last good number and says how old it is.
 
 ## Look at another span of time
 

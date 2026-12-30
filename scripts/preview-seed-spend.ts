@@ -5,6 +5,7 @@
  * and one of the Technology space for the department above it.
  */
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { readGatewaySpend } from '../packages/hub/src/money/gateway-spend.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 
 type Headers = Record<string, string>;
@@ -25,6 +26,8 @@ export async function seedSpend(t: TestApp, call: Call, ada: { readonly headers:
       await db.query("insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events) select org_id, $1, $3, agent_id, now() - $2 * interval '1 day', now() - $2 * interval '1 day', 0 from runs where agent_id is not null order by id limit 1", [id, back, people[back % people.length]!.id]);
       await db.query("insert into run_spend (org_id, run, at, usage, tokens, usd, spent, kind, workspace_id) select r.org_id, r.id, r.started_at, '[]'::jsonb, 1100, $2, $2, 'building', (select w.id from workspaces w where w.org_id = r.org_id and w.slug = $3) from runs r where r.id = $1", [id, usd, slug]);
     }
+  // What the gateway counted beside what they reported, as the worker reads it.
+  await readGatewaySpend(t.ctx, DEFAULT_ORG);
   await call(ada.headers, 'POST', '/dashboards', {
     name: 'Platform spend',
     workspace: spaces.platform,
