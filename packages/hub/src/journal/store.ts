@@ -20,6 +20,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { clockOf } from '../day.ts';
 import { journalWriter, type JournalHome } from './writers.ts';
 import { fireOf } from '../jobs/fire.ts';
+import { closeNight } from '../jobs/nights.ts';
 import { noteGoals } from './goal-notes.ts';
 import { journalSaved } from '../jobs/fire.ts';
 import { recordAct } from '../desk/acts.ts';
@@ -198,7 +199,10 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
   if (expected === undefined) throw badRequest(`the journal day ${day} has a page at revision ${now.revision}; a write names the revision it read: read it first and write from that text`);
   if (expected !== now.revision) return { status: 'moved', state: now };
   const revision = journalRevision(text);
-  if (now.head ? text === now.text : revision === EMPTY_REVISION) return { status: 'unchanged', state: now };
+  if (now.head ? text === now.text : revision === EMPTY_REVISION) {
+    if (!w.partOf) await closeNight(ctx.db, p, day);
+    return { status: 'unchanged', state: now };
+  }
   const data = new TextEncoder().encode(text);
   const hash = await sha256Bytes(data);
   await ctx.blob.put(assetKey(ws.org_id, hash), data, 'text/markdown');
@@ -218,6 +222,7 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
   });
   if (moved) return { status: 'moved', state: await dayText(ctx, ws, day) };
   // A day a job's run writes shows on its person's Desk (VAN-5022).
+  if (!w.partOf) await closeNight(ctx.db, p, day);
   if (!w.partOf) await recordAct(ctx, ctx.db, p, { kind: 'made', title: `Journal, ${day}`, thing: `journal:${ws.id}/${day}`, workspaceId: ws.id });
   ctx.log.info('journal.write', { workspaceId: ws.id, day, version: id, bytes: data.byteLength, surface: w.surface, agent: agent ?? undefined, rollbackOf: w.rollbackOf });
   // The goals the day names hear of it, with a link back (VAN-3085); a goal that refuses never fails the day.

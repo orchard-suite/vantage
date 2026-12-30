@@ -3,7 +3,11 @@ import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
 import { changeInstall, installJob, switchInstall } from './install-write.ts';
 import { dueInstalls, scheduleDue } from './fire.ts';
-import { writeDay } from '../journal/store.ts';
+import { composed } from '../journal/contract.ts';
+import { dayText, writeDay } from '../journal/store.ts';
+import { createConversation } from '../sprout/store.ts';
+import { SHARED_HOST } from '../sprout/hosts.ts';
+import { nightsOwed } from './nights.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 
@@ -61,6 +65,37 @@ describe('a nightly job', () => {
     expect((await days()).sort()).toEqual(['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-07', '2026-12-08']);
     // A new clock time keeps it running every night.
     expect((await changeInstall(t.ctx, ada.principal, coach.id, { trigger: { on: 'nightly', at: '22:00' } })).trigger).toEqual({ on: 'nightly', at: '22:00', each: true });
+  });
+
+  test('goes back for a night whose run ended without saving the day', async () => {
+    const { t, ada, bob, coach, home, fires, org } = await night();
+    await t.ctx.db.query("update job_installs set people = jsonb_set(people, '{0,at}', '\"2026-12-07T08:00:00Z\"') where id = $1", [coach.id]);
+    await changeInstall(t.ctx, ada.principal, coach.id, { trigger: { on: 'nightly', at: '21:00', each: true } });
+    const on = { ...coach, people: coach.people.map((x) => ({ ...x, at: '2026-12-07T08:00:00Z' })) };
+    const owed = () => nightsOwed(t.ctx.db, on, bob.principal.userId, '2026-12-09', 'Europe/Berlin');
+    const nights = async () => (await fires()).map((f) => f.event.data.trigger['day']);
+    const ends = async (run: string) => {
+      const row = await createConversation(t.ctx.db, { orgId: org, userId: bob.principal.userId }, '', SHARED_HOST, 'goal-coach', run);
+      await t.ctx.db.query("update sprout_conversation_rows set state = 'done' where id = $1", [row.id]);
+    };
+    const save = async (run: string, day: string, edits: { old: string; new: string }[]) => {
+      const as = { ...bob.principal, run };
+      const now = await dayText(t.ctx, home, day);
+      return (await writeDay(t.ctx, as, home, day, `${composed(now.text.trim(), undefined, edits)}\n`, { revision: now.revision, surface: 'mcp' })).status;
+    };
+    const first = (await scheduleDue(t.ctx, org, coach.id, '2026-12-07T20:00'))[0]!.run!;
+    await ends(first);
+    // The run ended well and saved nothing: the next night brings the day again.
+    const second = await scheduleDue(t.ctx, org, coach.id, '2026-12-08T20:00');
+    expect((await nights()).sort()).toEqual(['2026-12-07', '2026-12-07', '2026-12-08']);
+    for (const f of second) await ends(f.run!);
+    // One day is written, and the other is read and needs nothing; a save of another day closes neither.
+    const [tonight, back] = [second[0]!.run!, second[1]!.run!];
+    expect(await save(tonight, '2026-12-08', [{ old: '', new: '## Away\n\nAway.' }])).toBe('saved');
+    expect(await save(tonight, '2026-12-07', [{ old: '', new: '## Late\n\nA line.' }])).toBe('saved');
+    expect(await owed()).toEqual(['2026-12-07']);
+    expect(await save(back, '2026-12-07', [{ old: 'A line.', new: 'A line.' }])).toBe('unchanged');
+    expect(await owed()).toEqual([]);
   });
 
   test("a run by hand carries its person's day today; a night starts only a personal job", async () => {
