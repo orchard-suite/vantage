@@ -239,7 +239,7 @@ export type EventKind = EventBody['kind'];
 export * from './tool-card-contract.ts';
 export * from './place-contract.ts';
 export * from './persona-contract.ts';
-export type { ChatMark, ChatStand } from './mark-shape.ts';
+export type { ChatMark, ChatStand, ChatWork } from './mark-shape.ts';
 
 /** Why a message waits to be let in (`queue.waiting`). */ export type QueueWait = Extract<EventBody, { kind: 'queue.waiting' }>['why'];
 

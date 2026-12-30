@@ -18,6 +18,7 @@ import { channelName, maybe } from '../db/db.ts';
 import { byId } from '../load/loader.ts';
 import type { ConversationState } from './contract.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
+import { SPROUT_PERSON_PREFIX } from './store.ts';
 import { HOSTED_RUN } from '../auth/principal.ts';
 import { RUN_GONE_SQL } from '../tracking/wake-shape.ts';
 import { CLAIMS, inHand, STEP_OPEN } from './chat-step.ts';
@@ -173,4 +174,11 @@ export async function tellItemPeople(db: Db, conversationIds: readonly string[])
     [conversationIds, CLAIMS],
   );
   for (const r of rows) await db.notify(channelName(PERSON_CHANNEL_PREFIX, r.user_id), '{"items":true}');
+}
+
+/** Tells the list of each person whose chat started one of these items that it moved: the chat's line says how its work stands (started-work.ts). */
+export async function tellStarters(db: Db, itemIds: readonly string[]): Promise<void> {
+  if (!itemIds.length) return;
+  const rows = await db.query<{ user_id: string; chats: string }>("select user_id, string_agg(distinct conversation_id, ',') as chats from sprout_offers where item_id = any($1::text[]) group by user_id", [itemIds]);
+  for (const r of rows) await db.notify(channelName(SPROUT_PERSON_PREFIX, r.user_id), r.chats);
 }

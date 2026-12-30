@@ -3052,7 +3052,17 @@ export interface IndexTarget {
   where Sprout is their chief of staff, is settled once that day ends where
   they are, unless its turn is at work or waits on them; any other
   conversation untouched for three days is settled, and a new message or
-  bringing it back by hand keeps it. A conversation opened on an item
+  bringing it back by hand keeps it. One whose person started work from it
+  stays while that work is open, and its three days count from when the
+  work ended. There is one list, a person's chats, and none of agents' work
+  (ORC-0069 point 8): the line of a chat that started work says when that
+  work needs the person, runs, or is done
+  (`packages/hub/src/sprout/started-work.ts`). It is worked out with the
+  list from the fold the Inbox reads and kept nowhere, so an answer in
+  either place clears both at once. The more pressing of the chat's own
+  turn and its work is the word on the line, the hover card names each
+  piece of work, and opening the chat goes to the card of the work its
+  line spoke of. A conversation opened on an item
   shows its kind as an emoji on its row (a builder, a shaping chat, or a
   Sprout chat) and whose move it is as a sign and a word. Its job, which
   is the step's own name or Building, the item's key, what a paused step

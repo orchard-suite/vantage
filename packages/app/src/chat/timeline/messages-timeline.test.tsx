@@ -1,7 +1,9 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render } from '@testing-library/react';
 import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
+import { LIST_KEY } from '../list/use-list.ts';
 import { page, settle } from '../testing/page.ts';
 import { conversationOf } from '../testing/stream.ts';
 import { ToastProvider } from '../ui/toast.tsx';
@@ -61,10 +63,14 @@ describe('the conversation as rows', () => {
   test('a conversation opens with what the reader had opened when they left it', async () => {
     const shop = conversationOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Looking around first.'), ...tool('t1', 'c1'), text('t1', 1, 'Here it is.'), ...ended('t1', 22_000)]);
     const other = conversationOf([...sent('m1', 'Count the till'), text('t1', 0, 'Counting.'), ...tool('t1', 'c1'), text('t1', 1, 'Forty.'), ...ended('t1', 9_000)]);
+    const client = new QueryClient();
+    client.setQueryData(LIST_KEY, { configured: true, conversations: [] });
     const draw = (id: string) => (
-      <ToastProvider>
-        <MessagesTimeline conversationId={id} conversation={id === 'c1' ? shop : other} pending={[]} loading={false} endInset={0} hideEmpty={false} onShowScrollToEndChange={() => undefined} />
-      </ToastProvider>
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MessagesTimeline conversationId={id} conversation={id === 'c1' ? shop : other} pending={[]} loading={false} endInset={0} hideEmpty={false} onShowScrollToEndChange={() => undefined} />
+        </ToastProvider>
+      </QueryClientProvider>
     );
     const view = render(draw('c1'));
     fireEvent.click(page().getByRole('button', { name: 'Worked for 22s' }));

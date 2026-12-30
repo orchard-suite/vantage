@@ -86,6 +86,7 @@ export function applyChange<T extends ConversationSummary>(c: T, change: Convers
     drop('settledWhy');
     // Put away, its row no longer says what it waits for.
     if (c.mark?.stand) next['mark'] = without(c.mark, 'stand');
+    drop('work');
   }
   if (change.settled === false && c.settledAt !== undefined) {
     drop('settledAt', 'settledWhy');

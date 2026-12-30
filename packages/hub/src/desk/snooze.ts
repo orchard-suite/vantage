@@ -25,6 +25,7 @@ import { clockOf, dayOf, dayStartOf, instantOf } from '../day.ts';
 import type { ItemNoticeKind } from '../tracking/notice-kinds.ts';
 import { horizonRule } from '../tracking/horizon.ts';
 import { goesHolding } from '../tracking/go.ts';
+import { tellStarters } from '../sprout/on-item.ts';
 
 /** One choice a person snoozes with: some hours from now, the start of a day some days on, or the start of the next weekday (1 Monday to 7 Sunday). */
 export const SnoozeChoiceSchema = z.union([
@@ -110,8 +111,11 @@ export interface SnoozeAnswer {
   readonly line: string;
 }
 
-/** Tells the person's other open pages that what waits on them changed, so a snooze shows the same on each. */
-const tellPages = (ctx: AppContext, p: Principal): Promise<unknown> => ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, p.userId!), '{"items":true}');
+/** Tells the person's other open pages that what waits on them changed, so a snooze shows the same on each, and on the line of the chat that started the work. */
+async function tellPages(ctx: AppContext, p: Principal, itemId: string): Promise<void> {
+  await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, p.userId!), '{"items":true}');
+  await tellStarters(ctx.db, [itemId]);
+}
 
 /** Takes the item off the caller's Desk and lists until `when`: a choice of its workspace's, a day, or a minute. */
 export async function snooze(ctx: AppContext, p: Principal, ref: string, when: string): Promise<SnoozeAnswer> {
@@ -125,7 +129,7 @@ export async function snooze(ctx: AppContext, p: Principal, ref: string, when: s
      on conflict (user_id, item_id) do update set until = excluded.until, awake = false, at = now()`,
     [p.userId, f.item.id, p.orgId, until],
   );
-  await tellPages(ctx, p);
+  await tellPages(ctx, p, f.item.id);
   ctx.log.info('item.snoozed', { item: f.item.key, until: until.toISOString() });
   return { status: 'done', key: f.item.key, line: `${f.item.key} is snoozed until ${clockOf(until)}; a question, a task, a mention, a stopped run, or going overdue brings it back sooner` };
 }
@@ -140,7 +144,7 @@ export async function unsnooze(ctx: AppContext, p: Principal, ref: string): Prom
   const auto = self?.until ?? (self?.follows ? new Date(Date.now() + KEPT_DAYS * 86_400_000).toISOString() : undefined);
   if (auto) await ctx.db.query(`insert into item_snoozes (user_id, item_id, org_id, until, awake) values ($1, $2, $3, $4, true) on conflict (user_id, item_id) do update set until = excluded.until, awake = true, at = now()`, [p.userId, f.item.id, p.orgId, auto]);
   if (!gone.length && !auto) return { status: 'unchanged', key: f.item.key, line: `unchanged: ${f.item.key} is not snoozed` };
-  await tellPages(ctx, p);
+  await tellPages(ctx, p, f.item.id);
   ctx.log.info('item.unsnoozed', { item: f.item.key, auto: !!auto });
   return { status: 'done', key: f.item.key, line: `${f.item.key} is back in your Inbox` };
 }

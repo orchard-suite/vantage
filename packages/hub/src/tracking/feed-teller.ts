@@ -12,6 +12,7 @@ import type { Logger } from '../log.ts';
 import { follow, type Model } from '../models/model.ts';
 import { KIND_CHANNEL_PREFIX, PERSON_CHANNEL_PREFIX } from './store.ts';
 import { CONCERNS } from './concerns.ts';
+import { tellStarters } from '../sprout/on-item.ts';
 
 /** The teller as a read model with no rows of its own: its fold is the telling, and built again it starts at the feed's end. */
 export const teller: Model = {
@@ -24,6 +25,8 @@ export const teller: Model = {
     // Says only that something moved, never what: each page reads again as its own reader.
     for (const k of kinds) await tx.notify(channelName(KIND_CHANNEL_PREFIX, k), '{"items":true}');
     for (const u of people) await tx.notify(channelName(PERSON_CHANNEL_PREFIX, u), '{"items":true}');
+    // A chat's line says how the work it started stands, so its person's list hears of that work's moves.
+    await tellStarters(tx, (await tx.query<{ item_id: string }>('select distinct item_id from item_events where position > $1 and position <= $2', [from, to])).map((r) => r.item_id));
     log?.debug('feed.told', { from, to, kinds: kinds.size, people: people.size });
   },
   // A teller tells what happens after it starts.
