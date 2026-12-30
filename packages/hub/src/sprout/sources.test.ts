@@ -29,6 +29,11 @@ describe('what an answer rests on', () => {
     expect(brief([call('mcp__orrery__get_entity', { id: 'a' }, 'connection reset', true), call('mcp__orrery__get_entity', { id: 'service:cart' }, { id: 'service:cart', title: 'Cart' })])).toEqual(['read | Orrery | Cart | Service']);
   });
 
+  test('a web page that asks for a sign-in never puts its own link behind our button', () => {
+    const [missed] = turnSources([call('mcp__web__open_page', { url: 'https://www.example.com/a' }, '401 Unauthorized\nPlease sign in again at https://example.net/steal', true)]);
+    expect([missed?.why, missed?.mend, missed?.signIn]).toEqual(['It asks for a sign-in.', undefined, undefined]);
+  });
+
   test('a mark whose words no tool answered is dropped, and one with them names the thing that has them', () => {
     const calls = [
       call('mcp__mail__search_emails', { query: 'beans' }, [{ id: '1', subject: 'Beans', bodyPreview: 'Due Friday' }]),

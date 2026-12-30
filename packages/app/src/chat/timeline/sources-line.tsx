@@ -308,7 +308,6 @@ function Missed({ source, phone, onOpened }: { readonly source: ShownSource } & 
   const [asked, setAsked] = useState(false);
   const signIn = source.mend === 'sign-in';
   const retry = (): void => {
-    if (signIn && source.signIn) window.open(source.signIn, '_blank', 'noopener');
     setAsked(true);
     onOpened?.();
     say?.(signIn ? `My sign-in to ${source.title} ran out. Help me sign in again, then try ${source.title} again.` : `Try ${source.title} again.`);
@@ -320,7 +319,7 @@ function Missed({ source, phone, onOpened }: { readonly source: ShownSource } & 
       says={`So nothing here rests on it.${source.why ? ` ${source.why}` : ''}`}
       end={
         source.mend && say ? (
-          <Button variant="outline" size="xs" disabled={asked} onClick={retry}>
+          <Button variant="outline" size="xs" disabled={asked} onClick={retry} {...(signIn && source.signIn && !asked ? { render: <a href={source.signIn} target="_blank" rel="noopener noreferrer" /> } : {})}>
             {signIn ? 'Sign in and retry' : 'Try again'}
           </Button>
         ) : null
