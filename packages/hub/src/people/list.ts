@@ -78,7 +78,7 @@ const isHere = (x: HeldPerson, places: ReadonlyMap<string, Place>): boolean => !
 
 /** How many people the organization's list holds. */
 export async function everyoneCount(db: Db, orgId: string): Promise<number> {
-  const all = [...(await people(db, orgId)).byId.values()].filter((x) => !x.disabled);
+  const all = (await people(db, orgId)).everyone.filter((x) => !x.disabled);
   const places = all.some((x) => x.pending) ? await placesOf(db, orgId) : new Map<string, Place>();
   return all.filter((x) => isHere(x, places)).length;
 }
@@ -101,7 +101,7 @@ export async function peopleList(ctx: AppContext, p: Principal, space?: Space): 
   const [all, opened, runs, builds, places] = await Promise.all([people(ctx.db, p.orgId), ownWorkspaces(ctx.db, p), runners(ctx.db, p.orgId), builders(ctx.db, p.orgId), placesOf(ctx.db, p.orgId)]);
   const open: readonly Space[] = space && !opened.some((w) => w.id === space.id) ? [space, ...opened] : opened;
   const [runsOf, buildsOf] = [spacesOf(runs), spacesOf(builds)];
-  const here = [...all.byId.values()].filter((x) => (space ? !x.disabled && (runsOf.get(x.id)?.has(space.id) || buildsOf.get(x.id)?.has(space.id)) : isHere(x, places)));
+  const here = all.everyone.filter((x) => (space ? !x.disabled && (runsOf.get(x.id)?.has(space.id) || buildsOf.get(x.id)?.has(space.id)) : isHere(x, places)));
   const ids = here.map((x) => x.id);
   const [about, badges, scopes, stewards] = await Promise.all([
     personalPrefs(ctx.db, ids, 'profile.about'),

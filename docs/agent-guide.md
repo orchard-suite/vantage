@@ -2504,7 +2504,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
 | `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
-| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person by team: what they hold, open, and cost), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together (guide#who-has-what) |
+| `hub` | the Control room for every system role (guide#system-roles), as sections: `hub#who-has-what` (each tool, how many hold it, use it, and miss it), `hub#people` (each person once, under their department: their teams, what they hold, open, and cost), `hub#money`, `hub#use`, `hub#what-fails`, `hub#what-runs`, `hub#needs-an-admin` (worst first), and `hub#changed-by-people` with the call that undoes one. For a reader who may not see numbers about a person, the counts are the hub's together (guide#who-has-what) |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
@@ -13372,8 +13372,8 @@ admin to take it, from the person's page.
 ### Who has what {#who-has-what}
 
 `hub` answers it for the whole organization (VAN-5048): each tool with how
-many hold it, use it, and miss what most of their team has, and each person
-with the tools they hold, the spaces they open, what they cost, and when
+many hold it, use it, and miss what most of their department has, and each
+person under their department, with their teams, the tools they hold, the spaces they open, what they cost, and when
 they last used AI. Read a section, never the whole: `hub#who-has-what` for
 the tools, `hub#people` for one name.
 

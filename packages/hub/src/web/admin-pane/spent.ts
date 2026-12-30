@@ -17,6 +17,7 @@ import { gatewayRead, type GatewayRead } from '../../money/gateway.ts';
 import { machinesRead } from '../../money/machines.ts';
 import { pricesOf } from '../../revise/prices.ts';
 import { appName, linesOf, machOf, monthDays, repOf } from '../money-days.ts';
+import { membersOf } from '../money-data.ts';
 import { appTitles, modelWord } from '../sprout-console/facts.ts';
 import type { Apart, Cut, CutId } from './shape.ts';
 
@@ -133,8 +134,9 @@ async function count(ctx: AppContext, orgId: string, month: Date, now: Date): Pr
   const { shown } = monthDays(key, dayOf(now));
   const span = [orgId, `${key}-01`, shown.at(-1)!] as const;
   const zone = timeZone();
-  const [folk, places, title, gateway, machines, days, kept, counts, helpers, runs, jobs] = await Promise.all([
+  const [folk, members, places, title, gateway, machines, days, kept, counts, helpers, runs, jobs] = await Promise.all([
     people(db, orgId),
+    membersOf(db, orgId),
     spaces(db, orgId),
     appTitles(db, orgId),
     gatewayRead(ctx, key, now.getTime()),
@@ -156,7 +158,6 @@ async function count(ctx: AppContext, orgId: string, month: Date, now: Date): Pr
     ),
     jobRuns(ctx, orgId, now),
   ]);
-  const members = [...folk.byId.values()].map((u) => ({ id: u.id, name: u.displayName ?? u.email ?? u.subject, ...(u.email ? { email: u.email.toLowerCase() } : {}) }));
   const placeOf = (id: string | null | undefined): string => {
     const w = id ? places.byId.get(id) : undefined;
     return !w ? NO_SPACE : w.kind === 'area' ? AREA : w.name;

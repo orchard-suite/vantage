@@ -11,8 +11,9 @@ import type { AppContext } from '../context.ts';
 import { sha256 } from '../crypto.ts';
 import { forbidden } from '../http.ts';
 import { opensHub } from '../roles.ts';
-import { asks, byTeam, cutOf, failing, lastWords, lately, markOf, money, ordered, pct, pl, sentence, shownOf, told, untold, used, type Mark, type Shown } from './admin-pane/facts.ts';
+import { asks, cutOf, deptPath, failing, kin, lastWords, lately, markOf, money, nameOf, pct, pl, sentence, shownOf, told, untold, used, type Mark, type Shown } from './admin-pane/facts.ts';
 import { paneModel } from './admin-pane/model.ts';
+import { headings, ordered } from './admin-pane/rows.ts';
 import type { CutId, PaneModel, PanePerson, PaneTool } from './admin-pane/shape.ts';
 import { ADMIN_MENU } from './settings-model.ts';
 
@@ -33,7 +34,7 @@ function toolLine({ m, people }: Shown, t: PaneTool): string {
   const n = (x: Mark): number => people.filter((p) => markOf(p, t.id) === x).length;
   const holders = people.filter((p) => p.hold[t.id]);
   const use = m.everybody ? '' : `, ${n('use') + n('fail')} used it in 30 days${n('fail') ? `, it fails for ${n('fail')}` : ''}${n('held') ? `, nothing counts it for ${n('held')}` : ''}`;
-  return `- ${t.name} (${t.id}, ${RUNS_IN[t.on]}): ${pl(holders.length, 'person holds', 'people hold')} it${use}${n('gap') ? `, ${n('gap')} miss what most of their team has` : ''}.`;
+  return `- ${t.name} (${t.id}, ${RUNS_IN[t.on]}): ${pl(holders.length, 'person holds', 'people hold')} it${use}${n('gap') ? `, ${n('gap')} miss what most of their ${kin(m)} has` : ''}.`;
 }
 
 /** One tool of one person: its uses in 30 days and how many failed. */
@@ -46,8 +47,10 @@ function personLine(m: PaneModel, p: PanePerson): string {
   const held = m.tools.flatMap((t) => (p.hold[t.id] ? [holdText(t, p.hold[t.id]!)] : []));
   const lacks = m.tools.flatMap((t) => (p.gaps.includes(t.id) ? [t.name] : []));
   const open = m.spaces.flatMap((w) => (p.spaces[w.id] ? [`${w.slug} ${p.spaces[w.id]}`] : []));
+  const teams = p.teams.flatMap((t) => nameOf(m, 'team', t) ?? []);
   const facts = [
     p.left ? 'left' : p.invited ? 'never signed in' : '',
+    teams.length ? `in ${teams.join(', ')}` : '',
     `holds ${held.length ? held.join(', ') : 'no tool'}`,
     lacks.length ? `misses ${lacks.join(', ')}` : '',
     `opens ${open.length ? open.join(', ') : 'no team space'}`,
@@ -71,11 +74,11 @@ const sections: readonly (readonly [string, (x: Shown) => readonly string[], (x:
   [
     'People',
     (x) => [
-      ...byTeam(x).flatMap(({ team, people }) => ['', `### ${team.name}`, '', ...ordered(people, true).map((p) => personLine(x.m, p))]),
+      ...(x.m.departments.length ? headings(x, 'department').flatMap(({ name, own }) => (own.length ? ['', `### ${deptPath(x.m, own[0]!) || name}`, '', ...ordered(x.m, own).map((p) => personLine(x.m, p))] : [])) : ordered(x.m, x.people).map((p) => personLine(x.m, p))),
       '',
       `One person whole, with their agents, computers, and keys: GET ${API}/pane/person/<id>.`,
     ],
-    (x) => `${pl(x.people.length, 'person', 'people')} in ${pl(byTeam(x).length, 'team')}: what each holds, opens, and costs`,
+    (x) => `${pl(x.people.length, 'person', 'people')}${x.m.departments.length ? ` in ${pl(headings(x, 'department').filter((h) => h.own.length && h.own[0]!.depts.length).length, 'department')}` : ''}: what each holds, opens, and costs`,
   ],
   [
     'Money',

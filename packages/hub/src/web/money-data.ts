@@ -11,6 +11,8 @@ import type { Principal } from '../auth/principal.ts';
 import { budgetsOn, liveSpent, type Budget } from '../tracking/budget.ts';
 import { addMonths, dayOf, monthKey, timeZone } from '../day.ts';
 import { orgLimits, personLimits, type OrgLimits, type PersonLimits } from '../revise/limits.ts';
+import type { Db } from '../db/db.ts';
+import { mailOf, people } from '../shared/facts.ts';
 import { RulesSchema } from '../steering/rules.ts';
 import { gatewayRead, type GatewayRead } from '../money/gateway.ts';
 import { machinesRead, type MachinesRead } from '../money/machines.ts';
@@ -20,8 +22,15 @@ import { personDays, type PersonDay } from '../money/days.ts';
 export interface Member {
   readonly id: string;
   readonly name: string;
-  /** Lowercased; absent when the sign-in gave none. */
-  readonly email?: string;
+  /** Every mail address they are known by, lowercased: a gateway or a machine may know them by any (VAN-3024). */
+  readonly addresses: readonly string[];
+}
+
+/** Everybody the hub knows, by name, with every address money is counted under. */
+export async function membersOf(db: Db, orgId: string): Promise<readonly (Member & { readonly left: boolean })[]> {
+  const folk = await people(db, orgId);
+  const mail = mailOf(folk);
+  return folk.everyone.map((u) => ({ id: u.id, name: u.displayName ?? u.email ?? u.subject, addresses: mail.get(u.id) ?? [], left: u.disabled })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export interface MoneyFacts {
@@ -57,7 +66,7 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
     gatewayRead(ctx, key, now.getTime()),
     machinesRead(ctx, key, now.getTime()),
     personDays(db, p.orgId, month, end, timeZone()),
-    db.query<{ id: string; name: string; email: string | null }>('select id, coalesce(display_name, email, subject) as name, lower(email) as email from users where org_id = $1 and disabled_at is null order by 2', [p.orgId]),
+    membersOf(db, p.orgId),
     liveSpent(db, p.orgId, { house: true }, month, end),
     budgetsOn(db, p.orgId, [{ house: true }]),
     db.query<{ id: string; amount: string; currency: string | null }>("select substr(subject, 8) as id, amount::text, currency from budgets where org_id = $1 and subject like 'person:%' and measure = 'money'", [p.orgId]),
@@ -77,7 +86,7 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
     gateway,
     machines,
     days,
-    members: members.map((m) => ({ id: m.id, name: m.name, ...(m.email ? { email: m.email } : {}) })),
+    members: members.filter((m) => !m.left),
     reported: reported.usd,
     ...(cap ? { house: cap } : {}),
     personCaps: caps.map((c) => ({ id: c.id, amount: Number(c.amount), currency: c.currency ?? 'USD' })),

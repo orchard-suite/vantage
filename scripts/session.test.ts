@@ -328,9 +328,9 @@ describe("a session's hooks", () => {
     await m.hook('turn', failed);
     git('commit', '-q', '--allow-empty', '-m', 'fix');
     await m.hook('stop', { stop_hook_active: false });
-    const later = calls.slice(from).filter((c) => c.path === '/api/v1/session/commits');
-    expect(later).toHaveLength(2);
-    expect((later[1]!.body as { shas: string[] }).shas).toContain(git('rev-parse', 'HEAD'));
+    // A hub slow to answer is told again, so what counts is which commits it was told of, never how many times.
+    const told = calls.slice(from).filter((c) => c.path === '/api/v1/session/commits').flatMap((c) => (c.body as { shas: string[] }).shas);
+    expect(new Set(told)).toEqual(new Set([sha, git('rev-parse', 'HEAD')]));
   });
 
   test('a session resumed in a new process says when it opened, from the first line of its transcript that is its own, once', async () => {

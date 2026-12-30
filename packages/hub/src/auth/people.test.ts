@@ -5,6 +5,7 @@ import { DEFAULT_ORG } from './authenticate.ts';
 import { ensureUser, learnAddresses } from './identity.ts';
 import { addressesOf, personByAddress } from './people.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { mailOf, people } from '../shared/facts.ts';
 import { membersOf } from '../tracking/gate.ts';
 import { get } from '../tracking/read.ts';
 import { put } from '../tracking/write.ts';
@@ -101,6 +102,9 @@ describe('a person by any of their addresses', () => {
     const last = (await t.ctx.db.query<{ type: string; actor_kind: string }>("select e.type, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' order by e.position desc limit 1"))[0];
     expect(last).toEqual({ type: 'assigned', actor_kind: 'system' });
     expect((await t.ctx.db.query<{ disabled: boolean }>('select disabled_at is not null as disabled from users where id = $1', [pending]))[0]!.disabled).toBe(true);
+    // The closed row is Grace under another id, never a second person who left with an address of hers.
+    const folk = await people(t.ctx.db, DEFAULT_ORG);
+    expect([folk.byId.get(pending)?.id, folk.everyone.filter((u) => u.disabled || u.id === pending), mailOf(folk).get(grace.user.id)]).toEqual([grace.user.id, [], ['grace@example.com', 'grace@corp.example.com']]);
   });
 
   test("a steward the catalog names by its own key resolves through the addresses the steward's catalog entry lists", async () => {
