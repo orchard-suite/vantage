@@ -136,7 +136,7 @@ export interface BundleView extends BundlePicture {
   /** A page another document holds, in a copy of the document whose picture it walks: the slug its prose names that document's boxes with. */
   readonly asDocument?: string;
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
-  readonly roadmap?: { readonly of: string; readonly look: RoadmapLook; readonly toward?: string; readonly query?: string };
+  readonly roadmap?: { readonly of: string; readonly look: RoadmapLook; readonly toward?: string; readonly query?: string; /** The field its lanes are read by (VAN-3050). */ readonly lanes?: string };
   /** Goal trees: the cut and the year it draws, each the Goals place's own choice when absent; the goals come from the hub (VAN-5054). */
   readonly goals?: { readonly cut?: string; readonly year?: number };
 }

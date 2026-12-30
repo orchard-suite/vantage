@@ -67,6 +67,7 @@ export interface ItemRow {
   readonly plan_rank: string | null;
   readonly tags: string[] | null;
   readonly open: boolean;
+  readonly shares: Record<string, number> | null;
   readonly go: Go | null;
   readonly review: Review | null;
   readonly position: string | number;
@@ -172,6 +173,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     plan: row.plan_id ? { id: row.plan_id, rank: row.plan_rank ?? '' } : null,
     tags: row.tags ?? [],
     open: row.open,
+    shares: row.shares ?? {},
     go: row.go ?? null,
     review: row.review ?? null,
     links,

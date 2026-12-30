@@ -87,6 +87,7 @@ pictures:
     crop: {y: 340, height: 160}
     steps: [{press: 'button "+ Add a question that blocks it"'}]
   # Epics
+  - {name: epic-teams, at: /w/technology/work/TGL-19, size: {width: 1300, height: 1900}, of: 'css #teams', pad: 14}
   - name: epic-page
     at: /w/payments/work/PAY-55
     of: css .oi-main

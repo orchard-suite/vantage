@@ -21,8 +21,24 @@ export function undatedOf(data: RoadmapData): RoadmapItem[] {
 export interface WaitLine {
   readonly from: OutcomeBar;
   readonly to: OutcomeBar;
-  /** The first's forecast passes the second's planned start. */
+  /** The first's forecast passes the day the second needs it by. */
   readonly late: boolean;
+  /** That day, when the second has one. */
+  readonly by?: number;
+}
+
+/**
+ * The day work needs what it waits on by, as a day number: its planned
+ * start, else the latest it can start and still make its planned end, its
+ * promise, or its due day, by the days its forecast works it. None for
+ * work that names no day.
+ */
+export function neededBy(i: RoadmapItem): number | undefined {
+  if (i.planned?.start) return dayNumber(i.planned.start);
+  const end = i.planned?.end ?? i.promised ?? i.due?.date;
+  if (!end) return undefined;
+  const takes = i.forecast?.start ? Math.max(1, dayNumber(i.forecast.p50) - dayNumber(i.forecast.start) + 1) : 1;
+  return dayNumber(end) + 1 - takes;
 }
 
 /** Each wait between two bars on the timeline; a wait on work not drawn stays the bar's red dot alone. */
@@ -31,12 +47,12 @@ export function waitLines(lanes: readonly OutcomeLane[]): WaitLine[] {
   for (const l of lanes) for (const b of l.bars) bars.set(b.item.key, b);
   const out: WaitLine[] = [];
   for (const to of bars.values()) {
-    for (const key of to.item.waitsOn) {
+    for (const key of to.waits) {
       const from = bars.get(key);
       if (!from) continue;
       const done = from.item.forecast ? dayNumber(from.item.forecast.p85) + 1 : from.span.end;
-      const begins = to.item.planned?.start;
-      out.push({ from, to, late: begins !== undefined && done > dayNumber(begins) });
+      const by = neededBy(to.item);
+      out.push({ from, to, late: by !== undefined && done > by, ...(by !== undefined ? { by } : {}) });
     }
   }
   return out;

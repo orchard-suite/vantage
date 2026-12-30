@@ -57,6 +57,7 @@ pictures:
   - {name: road-risk, at: /w/beacon, size: {width: 1300, height: 1500}, crop: {x: 12, y: 105, width: 600, height: 300}, box: ['link "See the path"']}
   - {name: road-levels, at: /w/payments/work/PAY-55/parts, crop: {height: 460}, box: ['css .rm-levels']}
   - {name: road-past, at: /w/payments/work/PAY-55/parts, crop: {y: 224, height: 280}}
+  - {name: road-teams, at: '/w/technology/work/TGL-19/parts?roadmap=timeline&lanes=scope', crop: {y: 224, height: 620}, steps: [{press: 'css .rm button:text-is("Month")'}]}
   # The map
   - {name: map-page, at: '/orchestrate?tab=map'}
   - {name: map-tile, at: '/orchestrate?tab=map', crop: {x: 110, y: 100, width: 706, height: 560}, steps: [{press: "css .otl:has-text('A clerk changes a price')"}]}

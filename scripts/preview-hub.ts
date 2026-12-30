@@ -39,6 +39,7 @@ import { SPROUT_ENV, startSprout } from './preview-seed-summary.ts';
 import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
 import { seedPictures } from './preview-seed-pictures.ts';
+import { DEPARTMENT_TEAMS, seedDepartment } from './preview-seed-department.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedStepChats } from './preview-seed-chats.ts';
@@ -161,6 +162,7 @@ async function seed(t: TestApp): Promise<Stage> {
       { id: 'technology', name: 'Technology', kind: 'department', parent: 'acme' },
       { id: 'platform', name: 'Platform', kind: 'team', parent: 'technology', steward: ada.email },
       { id: 'payments', name: 'Payments', kind: 'team', parent: 'technology', steward: sam.email },
+      ...DEPARTMENT_TEAMS.map((x) => ({ ...x, steward: ada.email })),
       { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform', steward: ada.email },
       { id: 'comet', name: 'Comet', kind: 'program', parent: 'platform', steward: ada.email },
       { id: 'ember', name: 'Ember', kind: 'program', parent: 'platform', steward: ada.email },
@@ -427,6 +429,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
   await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
+  await seedDepartment(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-teams'), technology.slug);
   await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedReturns((h, m, path, b) => call(t, h, m, path, b), ada, sam);
   beats.push(...EPIC_RUNS.map((r) => vantage(r)));

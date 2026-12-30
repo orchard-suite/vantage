@@ -16,7 +16,7 @@ import { flowDays, flowLogs, forecastOf } from './plan.ts';
 import { NOT_WORK } from './not-work.ts';
 import { holdOf, holdText, type Hold } from './holds.ts';
 import type { Forecast, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
-import { basisSentence, flowText, itemForecastPart, itemForecastText, milestoneForecastPart, milestoneForecastText, ownerNames } from './text.ts';
+import { basisSentence, flowText, itemForecastPart, itemForecastText, milestoneForecastPart, milestoneForecastText, basisNames, teamPace } from './text.ts';
 
 const HIDDEN = 'an item you may not see';
 
@@ -53,6 +53,13 @@ export interface Waited {
   readonly class?: ItemState['class'];
 }
 
+/** One team that works on a parent: how many open parts it has, and what its pace rests on. */
+export interface TeamOutlook {
+  readonly scope: string;
+  readonly parts: number;
+  readonly pace: string;
+}
+
 /** An open item's forecast as its page says it: the two dates, where they come from, and what it waits on. */
 export interface Outlook {
   readonly p50: string;
@@ -62,6 +69,8 @@ export interface Outlook {
   readonly holds?: string;
   /** Whether it finishes with its last open part, rather than from measured flow. */
   readonly fromParts: boolean;
+  /** Finishing with its parts: each team that works on them, and what its pace rests on (VAN-3050). */
+  readonly teams?: readonly TeamOutlook[];
   /** Its line in the lineup runs nothing yet, so the range counts from an order today (VAN-3182). */
   readonly notHandedOut?: true;
   readonly waits: readonly Waited[];
@@ -71,7 +80,7 @@ async function outlookOf(ctx: AppContext, p: Principal, f: ItemForecast, names: 
   const keys = f.waits.filter((k) => k !== HIDDEN);
   const rows = keys.length ? await ctx.dbRead.query<{ key: string; title: string; class: ItemState['class'] }>('select key, title, class from items where org_id = $1 and key = any($2::text[])', [p.orgId, keys]) : [];
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), holds: holdText(hold), fromParts: f.basis.group === 'parts', ...(f.line && !f.line.running ? { notHandedOut: true as const } : {}), waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
+  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), holds: holdText(hold), fromParts: f.basis.group === 'parts', ...(f.teams ? { teams: f.teams.map((t) => ({ scope: t.scope, parts: t.parts, pace: teamPace(t) })) } : {}), ...(f.line && !f.line.running ? { notHandedOut: true as const } : {}), waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
 }
 
 /** What an item's card says of its forecast: a line for open work and for an open milestone, the range a milestone's rollup weighs, and an open item's outlook. */
@@ -86,7 +95,7 @@ export async function cardForecast(ctx: AppContext, p: Principal, item: ItemStat
   const f = fc.items[item.id];
   if (!f || !forecastsWork(def)) return {};
   const seen = await seenItem(ctx, p, f);
-  const names = await ownerNames(ctx.db, [f.basis.name]);
+  const names = await basisNames(ctx.db, item.orgId, f);
   const hold = holdOf(fc, f);
   return { line: itemForecastText(seen, names, hold), outlook: await outlookOf(ctx, p, seen, names, hold) };
 }
@@ -109,7 +118,7 @@ export async function forecastPart(ctx: AppContext, p: Principal, f: Found): Pro
     return milestoneForecastPart(f.item.key, m ? await seenMilestone(ctx, p, m) : undefined, holdOf(fc, m));
   }
   const x = fc.items[f.item.id];
-  return itemForecastPart(f.item.key, x ? await seenItem(ctx, p, x) : undefined, await ownerNames(ctx.db, x ? [x.basis.name] : []), whyNone(fc, f.item, def), holdOf(fc, x));
+  return itemForecastPart(f.item.key, x ? await seenItem(ctx, p, x) : undefined, await basisNames(ctx.db, f.item.orgId, x), whyNone(fc, f.item, def), holdOf(fc, x));
 }
 
 /** A kind's flow, measured on its items alone, by owner and agent. */

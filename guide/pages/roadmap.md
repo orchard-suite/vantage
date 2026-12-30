@@ -148,6 +148,25 @@ Scroll the timeline to the left. Finished work is behind the line for today, in 
 
 On a page that shows **Epics**, press an epic to open its lists. **Shipped** starts with the newest ten. Press **Show** at its foot to bring in the earlier ones.
 
+## See several teams on one timeline {#teams}
+
+When more than one team works on an epic, you can give each team its own lane.
+
+1. Open the epic and press **Open in plan**, under its title.
+2. Press **Lanes** at the bottom, then **Team**.
+
+![A timeline with a lane for each team, and each team's hours under its work](pictures/road-teams.webp)
+
+- **The bars at the bottom of a lane** are the hours of work that team has in each week.
+- **The line across them** is the hours a week the team says it can do. The part of a bar above the line is red: the team has more work than hours that week.
+- **A line between two lanes** joins work to what it waits for. It is red when the first piece is likely to be done after the second one should start.
+
+If a team says **states no hours a week**, [set its hours](view:roadmap#hours) to see the line.
+
+The **Lanes** menu can also use the owner, the state, the size, and other labels. **Epic** brings the usual lanes back.
+
+To plan how much of an epic each team takes, [split it between teams](view:epics#teams).
+
 ## See if an owner has too much work {#hours}
 
 A team or a program can say how many hours of work it can do in a week. The roadmap then adds up the work that owner has in **Now** and shows both numbers under the group.

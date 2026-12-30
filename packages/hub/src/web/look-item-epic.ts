@@ -84,4 +84,21 @@ export const ITEM_EPIC_CSS = `
 .ep-chip{margin-left:0}
 .item-case .ep-rows .btn,.item-case .ep-last .btn{min-height:44px;min-width:44px}
 }
+/* The teams on its parts: each a bar filled to its spend, with a mark at its share. */
+.tm-rows{list-style:none;display:grid;grid-template-columns:minmax(90px,max-content) 1fr max-content;margin:0;padding:0}
+.tm-rows>li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:3px 14px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.tm-rows b{font-weight:600;overflow-wrap:anywhere}
+.tm-bar{position:relative;height:9px;border-radius:var(--r-2xs);background:var(--line)}
+.tm-bar>i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--accent)}
+.tm-bar>i.over{background:var(--bad-ink)}
+.tm-bar>s{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink)}
+.tm-n{display:flex;justify-content:flex-end;gap:10px;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.tm-n .over,.tm-sum.over{color:var(--bad-ink);font-weight:600}
+.tm-pace{grid-column:2/-1;color:var(--muted);font-size:12.5px}
+.tm-form{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:4px 0 14px}
+.tm-form>label{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.tm-form input{width:76px}
+.tm-sum{flex:1 0 100%;margin:0;color:var(--muted);font-size:12.5px}
+.tm-acts{display:flex;gap:8px}
+@media(max-width:640px){.tm-rows{display:block}.tm-rows>li{grid-template-columns:1fr auto}.tm-bar{grid-column:1/-1;grid-row:2}.tm-pace{grid-column:1/-1}}
 `;

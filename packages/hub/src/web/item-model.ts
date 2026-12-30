@@ -50,6 +50,7 @@ import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
+import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
 import { sideOf } from './item-side.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
@@ -247,6 +248,7 @@ export interface ItemModel {
   readonly findProof?: string;
   /** Whether a person asked for a showcase of it, and whether the reader may. */
   readonly showcaseAsk?: NonNullable<ItemPageModel['showcaseAsk']>;
+  /** The teams that work on its parts, each with its share, its spend, and its pace (VAN-3050). */ readonly teams?: ItemTeams;
   /** An epic: work made of smaller parts, with no item above it. Its page says so by its title and its card. */
   readonly epic?: true;
   /** Its run sheet, when it has open parts (VAN-3181). */
@@ -447,7 +449,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const ask = myStep(m)?.ask;
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
-  const forecast = forecastOf(c, m.keys, approves);
+  const forecast = forecastOf(c, m.keys, approves), teams = itemTeams(c, m.sharers);
   const heroed = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me, !!m.findsProof);
   // The move that brought it to the state it stands in: who made it, and the note it carried.
   const came = [...m.timeline].reverse().find((e) => e.changes.some((x) => x.field === 'State' && x.to === c.state));
@@ -544,7 +546,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
           },
         }
       : {}),
-    ...(m.charting ? { charting: true as const } : {}),
+    ...(teams ? { teams } : {}), ...(m.charting ? { charting: true as const } : {}),
     ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),

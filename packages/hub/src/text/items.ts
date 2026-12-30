@@ -444,7 +444,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindToFile(ctx, p, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}; ${await listsHere(ctx, p, target.prefix)}`);
-    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.private !== undefined ? { private: next.private } : {}), ...(next.tags.length ? { tags: next.tags } : {}), ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
+    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.private !== undefined ? { private: next.private } : {}), ...(next.tags.length ? { tags: next.tags } : {}), ...(Object.keys(next.shares ?? {}).length ? { shares: next.shares } : {}), ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();
     const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;
@@ -476,6 +476,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
       ...(next.title !== undefined && next.title !== before.title ? { title: next.title } : {}),
       labels,
       ...(next.tags.join() !== before.tags.join() ? { tags: next.tags } : {}),
+      ...(JSON.stringify(next.shares) !== JSON.stringify(before.shares) ? { shares: next.shares } : {}),
       ...(next.parent !== undefined && next.parent !== before.parent ? { parent: next.parent } : {}),
       ...(next.plan !== before.plan ? { plan: next.plan === undefined || next.plan === 'none' ? null : next.plan } : {}),
       ...(next.owner !== before.owner ? { owner: next.owner === undefined || next.owner === 'none' ? null : next.owner } : {}),
