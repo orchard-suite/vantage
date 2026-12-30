@@ -22,7 +22,8 @@ import { isShipped, kindById, kindNamed, shippedDef, type KindRow } from '../tra
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
 import { placedKinds } from './mirror-kind.ts';
-import { liveMirrorBySource, writerOf } from './mirror.ts';
+import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
+import { mirrorVersions } from './mirror-versions.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, kindStatuses, remapped, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
 import { isBase, nearestBase, onBase } from './mirror-base.ts';
@@ -37,6 +38,8 @@ import { workspaceById } from '../workspace-by-id.ts';
 export interface MirrorSetup {
   readonly read?: string;
   readonly lines?: readonly string[];
+  /** Whether it has read the tracker's versions once: a mirror whose tickets were read before it did reads them all again, for the versions each names. */
+  readonly versions?: boolean;
 }
 
 /** Each field the mapping fills as a label, by its name in lower case as a board's filter names it: as the mapping names it, and a custom field by its id also by its name on the site. */
@@ -128,9 +131,26 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const next = mergedViews(before, by, made.views);
     if (JSON.stringify(next) !== JSON.stringify(before)) await keepBoardViews(ctx.db, m.workspace_id, place, next);
   }
-  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines } satisfies MirrorSetup)]);
+  const known = await keepVersions(ctx, p, m, setup, lines);
+  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, ...(known ? { versions: true } : {}) } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
   return { drawn, remapped: text !== undefined, views, lines };
+}
+
+/** Writes the setup's versions as milestones, adding what did not come across to the setup's lines; answers whether the mirror knows its versions now. */
+async function keepVersions(ctx: AppContext, p: Principal, m: MirrorRow, setup: TrackerSetup, lines: string[]): Promise<boolean> {
+  const before = m.setup?.versions === true;
+  if (!setup.versions) return before;
+  try {
+    lines.push(...(await mirrorVersions(ctx, p, m, setup.versions)).lines);
+  } catch (err) {
+    lines.push(`versions: not written: ${(err as Error).message}`);
+    ctx.log.warn('mirror.versions.failed', { workspaceId: m.workspace_id, error: (err as Error).message });
+    return before;
+  }
+  if (!setup.versions.list.length) return before || !setup.versions.unread;
+  if (!before) await ctx.db.query('update workspace_mirrors set read_all = true where workspace_id = $1', [m.workspace_id]);
+  return true;
 }
 
 /**

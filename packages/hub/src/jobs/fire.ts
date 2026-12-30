@@ -13,7 +13,7 @@
  * keeps why. What a fire sends is its own outbox (runner.ts).
  */
 import { natureOf } from '../tracking/request-types.ts';
-import { itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
+import { afterHeld, itemsBeforeJob, itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
 import { isShipped, kindById, kindIds, type KindDef } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -118,8 +118,14 @@ async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown
   if (rows.length) await wakeWorkers(db);
 }
 
-/** Has a space job look again now for the work that waits on it: its last run was stopped with some of it undone. */
+/** Queues an install's check on the items that changed, once the space has been quiet; one already queued stays. */
+const queueItemsCheck = (db: Db, orgId: string, install: string, person: string | null, now: Date): Promise<void> => queueCheck(db, orgId, { install, person, items: true }, `job-check:${install}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), 'kept');
+
+/** Has a space job look again now for the work that waits on it: its last run ended or was stopped with some of it undone. */
 export const recheckInstall = (db: Db, orgId: string, install: string): Promise<void> => queueCheck(db, orgId, { install, person: null, items: true }, `job-check:${install}:workspace:items`, new Date(), 'kept');
+
+/** Has a space's triage agent take up the requests that were waiting before it could: it was turned on, began to triage by itself, or its space's jobs run again. */
+export const takeWaiting = (db: Db, orgId: string, install: string): Promise<void> => queueCheck(db, orgId, { install, person: null, waiting: true }, `job-check:${install}:workspace:waiting`, new Date(), 'kept');
 
 /** A journal day saved by a person: each personal job on for them that starts on their journal checks once the day is quiet. */
 export async function journalSaved(ctx: AppContext, orgId: string, userId: string, day: string, now = new Date()): Promise<number> {
@@ -193,7 +199,7 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
       const hits = i.trigger.on === 'triage' ? await triageHits(ctx, orgId, i, mine, defOf) : mine.filter((e) => matchesItem(i.trigger, e.type, e.kind_id, wanted));
       const people = i.mode === 'workspace' ? (hits.length && isOn(i) ? [null] : []) : [...new Set(hits.map((e) => e.actor_id).filter((u): u is string => !!u && isOn(i, u)))];
       for (const person of people) {
-        await queueCheck(ctx.db, orgId, { install: i.id, person, items: true }, `job-check:${i.id}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), 'kept');
+        await queueItemsCheck(ctx.db, orgId, i.id, person, now);
         checks++;
       }
     }
@@ -225,6 +231,17 @@ async function triageHits<E extends { item_id: string; kind_id: string; type: st
     else if (i.trigger.on === 'triage' && isOn(i) && ((i.trigger.itself && (e.type === 'created' || e.type === 'answered')) || ((e.type === 'created' || (e.type === 'changed' && !!e.typed && natureOf(def, e.typed) === 'change')) && (await fromOutside(ctx.db, e.item_id)))) && (await sendToJob(ctx.db, orgId, e.item_id, 'triage'))) hits.push(e);
   }
   return hits;
+}
+
+/** Sends the triage agent what waited before it could take it, by the rule a pass sends a new request by, then has it look once the space is quiet. */
+async function sendWaiting(ctx: AppContext, i: Install): Promise<Fired> {
+  if (i.trigger.on !== 'triage' || !jobRunner(ctx.config)) return { install: i.id, person: null, skipped: 'it takes up no waiting requests' };
+  let sent = 0;
+  for (const id of await itemsBeforeJob(ctx.db, i.workspaceId, 'triage')) if ((i.trigger.itself || (await fromOutside(ctx.db, id))) && (await sendToJob(ctx.db, i.orgId, id, 'triage'))) sent++;
+  // Its own look, on the key a pass uses: an organization's first pass reads no history, so it would miss these.
+  if ((await itemsWithJob(ctx.db, i.workspaceId, 'triage')).length) await queueItemsCheck(ctx.db, i.orgId, i.id, null, new Date());
+  ctx.log.info('jobs.triage.waiting', { install: i.id, sent });
+  return { install: i.id, person: null, skipped: `sent it ${sent} waiting; it looks once the space is quiet` };
 }
 
 /** Whether an item's asker stands outside the team of its space, read now. */
@@ -384,6 +401,7 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   // An install that may not fire now counts no work.
   const why = await notEligible(ctx, i, person);
   if (why) return { install: id, person, skipped: why };
+  if (payload['waiting'] === true) return sendWaiting(ctx, i);
   // Finished turns fire once for each burst: when the newest waiting turn came names the fire, so a check that finds the same turns again is that fire.
   if (payload['turns'] === true && person) {
     const w = await maybe<{ n: number; newest: string | null }>(ctx.db, "select count(*)::int as n, to_char(max(received_at) at time zone 'UTC', 'YYYYMMDD\"T\"HH24MISS.US') as newest from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting' and not again", [orgId, person]);
@@ -409,7 +427,10 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   if (i.trigger.on === 'triage') {
     const waiting = await itemsWithJob(ctx.db, i.workspaceId, 'triage');
     if (!waiting.length) return { install: id, person, skipped: 'nothing in its space waits on it' };
-    return fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key, keys: waiting.map((w) => w.key) });
+    const fired = await fireInstall(ctx, i, person, { items: waiting.length, first: waiting[0]!.key, keys: waiting.map((w) => w.key) });
+    // A held fire is never sent later, so what waited on it goes to people.
+    if (fired.held) await afterHeld(ctx.db, orgId, i.workspaceId, 'triage', fired.held);
+    return fired;
   }
   // The guide job is due while its space's guide owes a page no run was handed (VAN-5098).
   if (i.template === GUIDE_JOB) {

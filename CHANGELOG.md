@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.105.1](https://github.com/orchard-suite/vantage/compare/v11.105.0...v11.105.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** triage takes what already waits ([10ec88a](https://github.com/orchard-suite/vantage/commit/10ec88a6809f20f5fe63ac3dc2627af9fa8f1809))
+
+## [11.105.0](https://github.com/orchard-suite/vantage/compare/v11.104.2...v11.105.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read a jira project's versions ([244a464](https://github.com/orchard-suite/vantage/commit/244a4642218284b6f1987c00cd124d549b58275c))
+* **vantage:** mirror tracker versions as milestones ([1bd1b24](https://github.com/orchard-suite/vantage/commit/1bd1b2454a3d5170193138929c544eb6a5168e12))
+
+### Bug Fixes
+
+* **vantage:** show triage how to ask ([d16a93b](https://github.com/orchard-suite/vantage/commit/d16a93bcd4e919194a69e7191fc3413d656f515e))
+
+## [11.104.2](https://github.com/orchard-suite/vantage/compare/v11.104.1...v11.104.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** never leave a request with triage ([faf28f7](https://github.com/orchard-suite/vantage/commit/faf28f73bdcacb29419bc1994e3e5bdde5b45665))
+
+## [11.104.1](https://github.com/orchard-suite/vantage/compare/v11.104.0...v11.104.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** show cpu a box borrows past its floor ([d64a051](https://github.com/orchard-suite/vantage/commit/d64a051cb4dbe0b2accffb0ba06c6ee0bcff3ca0))
+
 ## [11.104.0](https://github.com/orchard-suite/vantage/compare/v11.103.1...v11.104.0) (2026-12-30)
 
 ### Features

@@ -54,6 +54,12 @@ function BrickShape({ b }: { readonly b: Brick }) {
   );
 }
 
+/** What a box borrows, over whatever stands there: it is drawn after every box. */
+function LentShape({ b, at: [from, to] }: { readonly b: Brick; readonly at: Stretch }) {
+  const { set } = use(Hot);
+  return <rect className={`lent ${b.fill}`} data-tip={b.tip} x={RIGHT} y={100 - to} width={100 - RIGHT} height={to - from} {...(b.id ? { onPointerEnter: () => set(b.id!), onPointerLeave: () => set(null) } : {})} />;
+}
+
 const BrickWords = ({ b }: { readonly b: Brick }) => (
   <>
     {b.label ? (
@@ -66,6 +72,12 @@ const BrickWords = ({ b }: { readonly b: Brick }) => (
       <span className={`rn-lb cpu${b.coresSmall ? ' tall' : ''}`} style={stands(b.cpu)}>
         <b>{b.cores}</b>
         {b.coresSmall ? <em>{b.coresSmall}</em> : null}
+      </span>
+    ) : null}
+    {b.lent ? (
+      <span className={`rn-lb cpu tall lent ${b.fill}`} style={stands(b.lent.at)}>
+        {b.lent.label ? <b>{b.lent.label}</b> : null}
+        {b.lent.small ? <em>{b.lent.small}</em> : null}
       </span>
     ) : null}
   </>
@@ -93,6 +105,7 @@ const RackView = ({ r }: { readonly r: Rack }) => (
         {r.bricks.map((b, i) => (
           <BrickShape key={b.id ?? `${b.fill}:${i}`} b={b} />
         ))}
+        {r.bricks.map((b, i) => (b.lent ? <LentShape key={b.id ?? `${b.fill}:${i}`} b={b} at={b.lent.at} /> : null))}
       </svg>
       {r.bricks.map((b, i) => (
         <BrickWords key={b.id ?? `${b.fill}:${i}`} b={b} />
@@ -103,8 +116,9 @@ const RackView = ({ r }: { readonly r: Rack }) => (
         </span>
       ) : null}
       {r.free?.cpu ? (
-        <span className="rn-lb cpu free" style={stands([r.free.at[1], 100])}>
+        <span className="rn-lb cpu tall free" style={stands([r.free.at[1], 100])}>
           <b>{r.free.cpu}</b>
+          {r.free.cpuSmall ? <em>{r.free.cpuSmall}</em> : null}
         </span>
       ) : null}
       {r.ghost && !r.bricks.length ? <span className="rn-none">Not there yet</span> : null}
@@ -144,6 +158,10 @@ export const Racks = ({ p }: { readonly p: P<'racks'> }) => (
       <span>
         <i className="pale" />
         Kept for it
+      </span>
+      <span>
+        <i className="lent" />
+        Borrowed, over what it keeps
       </span>
       <span>
         <i className="dash" />
@@ -207,7 +225,10 @@ export function Boxes({ p }: { readonly p: P<'boxes'> }) {
                 ) : null}
               </td>
               <td className="n">{r.top}</td>
-              <td className="n">{r.cpu}</td>
+              <td className="n">
+                {r.cpu}
+                {r.cpuSays ? <small>{r.cpuSays}</small> : null}
+              </td>
             </tr>
           ))}
         </tbody>
