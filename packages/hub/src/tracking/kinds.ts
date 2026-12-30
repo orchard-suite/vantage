@@ -10,13 +10,16 @@ import { byId, once } from '../load/loader.ts';
 import { kinds, requestOrg, spaces } from '../shared/facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, MOVE_ACTORS, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
+import { applyChanges, withFree } from './kind-changes.ts';
+import { wholeOf } from './kind-whole.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { laySteps, type SomeLevels } from './steps.ts';
+import { checkTypes, layTypes, typeLabel, type RequestType } from './request-types.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
@@ -36,8 +39,8 @@ export interface KindDef {
   readonly parts: readonly string[];
   /** Those kinds by id, as far as the hub has them: what every rule about parts reads. Registration fills it. */
   readonly partIds: readonly string[];
-  /** Where the lifecycle is drawn: a view in the kind's document, a shipped kind's, or the document of the kind it builds on. */
-  readonly drawnIn: { readonly view: string; readonly shipped?: BaseKind; readonly kind?: string };
+  /** Where the lifecycle is drawn: a view in the kind's document, a shipped kind's, or the document of the kind it builds on. `changed` is a kind that lays changes of its own over what its base draws there (VAN-3179). */
+  readonly drawnIn: { readonly view: string; readonly shipped?: BaseKind; readonly kind?: string; readonly changed?: true };
   readonly states: readonly LifecycleState[];
   readonly moves: readonly LifecycleMove[];
   /** Its lifecycle binds the kinds built on it (VAN-3071): they keep its states, classes, gates, and proof moves. */
@@ -50,6 +53,8 @@ export interface KindDef {
   readonly restate?: Readonly<Record<string, string>>;
   /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
   readonly relabel?: Readonly<Record<string, string>>;
+  /** The types of request it takes, on a kind built on request (VAN-3155): its own list, or its base's. */
+  readonly types?: readonly RequestType[];
   /** A goal kind's own settings (VAN-3108), laid over its base's; the hub's defaults fill what neither names. */
   readonly goals?: GoalKindSettings;
   /** Who does each step of its work (VAN-3135), at the stricter of its own and its base's levels; the space's setting lays over it the same way. */
@@ -110,39 +115,6 @@ export function shippedKindText(base: BaseKind): string {
   return readFileSync(join(SHIPPED_DIR, `${base}.vantage.yaml`), 'utf8');
 }
 
-function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[]; moves: LifecycleMove[]; binding: boolean; free: boolean } | undefined {
-  const v = doc.views.find((x) => x.id === viewId);
-  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves.filter((m) => !m.free).map(layActors), binding: !!v.binding, free: !!v.free } : undefined;
-}
-
-const isActor = (w: string): boolean => (MOVE_ACTORS as readonly string[]).includes(w);
-
-/**
- * A move with the people and agents its who names laid into the marks the
- * gate reads (VAN-3063): people alone is `people: true`, agents alone is
- * `agents: true`, and who keeps only proof and the roles that narrow it,
- * author when it names none.
- */
-export function layActors(m: LifecycleMove): LifecycleMove {
-  const who = m.who ?? [];
-  if (!who.some(isActor)) return m;
-  const people = who.includes('people');
-  const agents = who.includes('agents');
-  const kept = who.filter((w) => !isActor(w));
-  const roles = kept.some((w) => w !== 'proof') ? kept : [...kept, 'author'];
-  return { ...m, who: roles, ...(people && !agents ? { people: true } : {}), ...(agents && !people ? { agents: true as const } : {}) };
-}
-
-/**
- * A free lifecycle's moves (VAN-3154): the ones it draws, then a free move
- * for every pair of states it draws none for, by anyone who writes the
- * space, with no note. A move drawn by name keeps its own rule.
- */
-function withFree(states: readonly LifecycleState[], drawn: readonly LifecycleMove[]): LifecycleMove[] {
-  const free = states.flatMap((a) => states.filter((b) => b.id !== a.id && !drawn.some((m) => m.from === a.id && m.to === b.id)).map((b): LifecycleMove => ({ from: a.id, to: b.id, label: 'move', who: ['author'], free: true })));
-  return [...drawn, ...free];
-}
-
 /** Whether a base names a kind the hub ships, not another kind. */
 export function isShipped(base: string): base is BaseKind {
   return (BASE_KINDS as readonly string[]).includes(base);
@@ -195,26 +167,26 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   if (!k) return undefined;
   const base = k.base === undefined ? undefined : isShipped(k.base) ? shippedDef(k.base) : built;
   if (k.base !== undefined && !base) throw badRequest(`kind ${k.name} builds on ${k.base}, which is neither a shipped kind (${BASE_KINDS.join(', ')}) nor a kind the hub has`);
-  const own = k.lifecycle ? lifecycleOf(doc, k.lifecycle) : undefined;
-  if (k.lifecycle && !own) throw badRequest(`kind ${k.name} follows ${k.lifecycle}, which is not a lifecycle view in its file`);
+  if (k.changes && !k.base) throw badRequest(`kind ${k.name} changes a base's lifecycle and names no base; name one, or draw its own lifecycle view and name it with lifecycle: <view id>`);
+  if (k.changes && k.lifecycle) throw badRequest(`kind ${k.name} names both a lifecycle and changes; a kind with a base names only what it changes, so take lifecycle out`);
+  const whole = wholeOf(doc);
+  // A kind's changes lay over its base as the base is now, so a fix to the base reaches the steps it left alone (VAN-3179 point 3).
+  const own = k.changes ? applyChanges(k.name, k.changes, base!) : whole;
+  if (k.lifecycle && !whole) throw badRequest(`kind ${k.name} follows ${k.lifecycle}, which is not a lifecycle view in its file`);
   if (!own && !base) throw badRequest(`kind ${k.name} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
   // The horizon is worked out from plans and is never a label (VAN-3211): a kind that still names one drops it.
   const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
-  const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
-  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
-  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
+  const merged = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
   // A shipped kind may itself build on another, as the delivery paths build on roadmap-item: the root is where the chain ends.
   const root = k.base === undefined ? undefined : isShipped(k.base) ? (base?.root ?? k.base) : base?.root;
-  const drawnIn: KindDef['drawnIn'] = own
-    ? { view: k.lifecycle! }
-    : isShipped(k.base!)
-      ? { view: base!.drawnIn.view, shipped: k.base }
-      : base!.drawnIn.shipped || base!.drawnIn.kind
-        ? base!.drawnIn
-        : { view: base!.drawnIn.view, kind: k.base! };
+  const types = layTypes(k, root ?? shipped, base?.types);
+  const laid = k.types ? typeLabel(merged, types!) : merged;
+  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
+  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
+  const drawnIn: KindDef['drawnIn'] = whole ? { view: k.lifecycle! } : { ...followed(k.base!, base!), ...(k.changes ? { changed: true as const } : {}) };
   // Agent work sizes on one scale of agent time, whatever sizes the kind names (VAN-3174); people work keeps its own.
   const sized = scaledRoot(root, shipped === 'people-work' || k.base === 'people-work' || drawnIn.shipped === 'people-work') ? withScale(labels) : labels;
   const staleDays = k.stale_days ?? base?.staleDays;
@@ -241,12 +213,13 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     partIds: base?.partIds ?? [],
     drawnIn,
     states,
-    moves: own ? (own.free ? withFree(own.states, own.moves) : own.moves) : base!.moves,
+    moves: [...(own ? (whole?.free ? withFree(whole.states, whole.moves) : own.moves) : base!.moves)],
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...((own ? own.free : base?.free) ? { free: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
+    ...(types ? { types } : {}),
     ...(goals ? { goals } : {}),
     ...(steps ? { steps } : {}),
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
@@ -255,12 +228,23 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(Object.keys(checks).length ? { checks } : {}),
   };
   checkKind(def);
+  if (k.types) checkTypes(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
   if (own && base?.binding) checkBinding(def, base);
   checkRestate(def);
   checkRelabel(def);
   return def;
 }
+
+/** Where a kind that draws no lifecycle of its own finds its base's: the shipped kind's, the kind its base follows, or its base, when that draws or changes one. */
+function followed(name: string, base: KindDef): KindDef['drawnIn'] {
+  if (isShipped(name)) return { view: base.drawnIn.view, shipped: name };
+  const { changed, ...at } = base.drawnIn;
+  return !changed && (at.shipped || at.kind) ? at : { view: at.view, kind: name };
+}
+
+/** Whether a kind's steps are its own: a lifecycle it draws whole, or changes it makes to its base's. */
+export const drawsSteps = (def: Pick<KindDef, 'drawnIn'>): boolean => !!def.drawnIn.changed || (!def.drawnIn.shipped && !def.drawnIn.kind);
 
 /** A kind's goals block laid over its base's: each setting it names takes the base's place. */
 function layGoals(base: GoalKindSettings | undefined, own: NonNullable<Document['kind']>['goals']): GoalKindSettings | undefined {

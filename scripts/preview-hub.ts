@@ -12,6 +12,8 @@
  * Everything is seeded through the hub's own API, so every write lands in
  * the event log as a person's or an agent's would.
  */
+import { asChanges } from '../packages/hub/src/tracking/kind-whole.ts';
+import { shippedDef } from '../packages/hub/src/tracking/kinds.ts';
 import { testApp, SAMPLE_YAML, type TestApp } from '../packages/hub/src/testing.ts';
 import { createWorker } from '../packages/hub/src/worker/loop.ts';
 import { createAgent } from '../packages/hub/src/auth/agents.ts';
@@ -170,7 +172,7 @@ async function seed(t: TestApp): Promise<Stage> {
   const shippedWork = await Bun.file(new URL('../packages/hub/kinds/work-item.vantage.yaml', import.meta.url)).text();
   const workStates = shippedWork.slice(shippedWork.indexOf('views:'));
   const kindYaml = `title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: roadmap-item, lifecycle: lifecycle, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }], parts: [BCD] }\n${workStates}`;
-  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: kindYaml });
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: asChanges(kindYaml, shippedDef('roadmap-item')) });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/documents`, { name: 'Payments work kind', yaml: 'title: Payments work\nkind: { prefix: PAY, name: Payments work, base: work-item }\nviews: []\n' });
   const owners = [ada, sam, bob, cy, ada, dee];
   const keys: string[] = [];

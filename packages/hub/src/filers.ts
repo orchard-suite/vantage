@@ -8,6 +8,7 @@
  * takes away their filer row. The organization's row is the open door,
  * which a space gets with its first request kind.
  */
+import type { Lane } from '@vantage/model';
 import type { Principal } from './auth/principal.ts';
 import { memberTeams } from './auth/identity.ts';
 import { scopeReaches } from './auth/principal.ts';
@@ -15,6 +16,7 @@ import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
 import { forbidden } from './http.ts';
 import { once } from './load/loader.ts';
+import { LANE_READS, laneSql, writerSql } from './tracking/sql-rules.ts';
 
 export type SubjectKind = 'user' | 'team' | 'org';
 
@@ -65,6 +67,17 @@ export async function askerStanding(db: Db, workspaceId: string, userId: string)
     const space = await maybe<Space>(db, 'select id, org_id, owner_user_id from workspaces where id = $1', [workspaceId]);
     return space ? standingIn(db, space, userId) : 'neither';
   });
+}
+
+/** The lane a person enters in a space (VAN-3155 point 1): the first of its lanes that holds them, else its last, read now. The card, the gate, and the answer a product gets all read this one rule. */
+export async function laneOf(db: Db, workspaceId: string, userId: string): Promise<Lane | undefined> {
+  return once(`lane\n${workspaceId}\n${userId}`, LANE_READS, async () => (await maybe<{ lane: Lane | null }>(db, `select ${laneSql('$1::text', '$2::text')} as lane`, [workspaceId, userId]))?.lane ?? undefined);
+}
+
+/** Whether a person's own filing takes work on in a space (VAN-3214): they write the space, and their lane is not weighed first. */
+export async function takesOn(db: Db, workspaceId: string, userId: string): Promise<boolean> {
+  if ((await laneOf(db, workspaceId, userId))?.gate.weigh !== false) return false;
+  return (await maybe(db, `select 1 as x where ${writerSql('$1::text', '$2::text')}`, [workspaceId, userId])) !== undefined;
 }
 
 /** Where to ask for a way in: the space's owner, or its authors when it has none. */

@@ -13,7 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { requireWorkspace, requireWorkspaceById } from '../authz.ts';
-import { kindNamed, kindOf, type KindRow } from '../tracking/kinds.ts';
+import { kindNamed, kindOf, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { kindImpact, type KindImpact } from '../setup/impact.ts';
 import { baseOf } from '../setup/kind-diff.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
@@ -73,34 +73,36 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const { kind, ws } = await kindOf(c);
     const input = await body(c, PreviewBody);
     const workspaceSelf = selfOf(ws.settings);
+    const base = await baseOf(ctx.db, kind.definition);
     if ('lifecycle' in input) {
       const e: LifecycleEdit = input.lifecycle;
       const w = lifecycleFrom(e, kind.definition);
       const problems = editProblems(e);
-      const read = problems.length ? undefined : await flowImpact(ctx, kind, (yaml) => withLifecycle(yaml, e, kind.definition));
+      const read = problems.length ? undefined : await flowImpact(ctx, kind, base, (yaml) => withLifecycle(yaml, e, base));
       if (read?.refused) problems.push(read.refused);
       return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: kind.definition.roles, workspaceSelf }), problems, ...(read?.impact ? { impact: read.impact } : {}) });
     }
     const spec: FlowSpec = input;
     const w = lifecycleOf(spec, kind.definition.states);
     const problems = specProblems(spec);
-    const impact = problems.length ? undefined : (await flowImpact(ctx, kind, (yaml) => withFlow(yaml, spec, kind.definition.states)))?.impact;
+    const impact = problems.length ? undefined : (await flowImpact(ctx, kind, base, (yaml) => withFlow(yaml, spec, base)))?.impact;
     return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf }), problems, ...(impact ? { impact } : {}) });
   });
 
-  reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', lifecycle: 'in place of stages, any lifecycle: { states, moves }, as preview takes it', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
+  reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: what its steps change from its base (or its lifecycle view, for a kind on none) and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', lifecycle: 'in place of stages, any lifecycle: { states, moves }, as preview takes it', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
   app.post('/kinds/:kind/flow', async (c) => {
     const { p, kind, ws } = await kindOf(c);
     const input = await body(c, SaveBody);
     const problems = 'lifecycle' in input ? editProblems(input.lifecycle) : specProblems(input);
     if (problems.length) throw new HttpError(422, problems.join(' '));
-    if (!kind.document_id) throw new HttpError(422, `${kind.name} ships with the hub, and its flow is the hub's; a kind of your own, built on it, draws its own`);
+    if (!kind.document_id) throw new HttpError(422, `${kind.name} ships with the hub, and its flow is the hub's; a kind of your own, built on it, changes them`);
     const doc = await documentById(ctx.db, kind.document_id);
     const head = doc ? await headVersion(ctx.db, doc) : undefined;
     if (!doc || !head) throw notFound('document');
+    const base = await baseOf(ctx.db, kind.definition);
     let yaml: string;
     try {
-      yaml = 'lifecycle' in input ? withLifecycle(head.yaml, input.lifecycle, kind.definition) : withFlow(head.yaml, input, kind.definition.states);
+      yaml = 'lifecycle' in input ? withLifecycle(head.yaml, input.lifecycle, base) : withFlow(head.yaml, input, base);
     } catch (err) {
       throw badRequest(err instanceof Error ? err.message : String(err));
     }
@@ -151,13 +153,13 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 }
 
 /** What saving this change would touch, read as the save reads it: the kind's document with the change laid in, over its base; or why the kind cannot take it, in the save's own words. Undefined for a kind the hub ships, which no save changes. */
-async function flowImpact(ctx: AppContext, kind: KindRow, lay: (yaml: string) => string): Promise<{ readonly impact?: KindImpact; readonly refused?: string } | undefined> {
+async function flowImpact(ctx: AppContext, kind: KindRow, base: KindDef | undefined, lay: (yaml: string) => string): Promise<{ readonly impact?: KindImpact; readonly refused?: string } | undefined> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!head) return undefined;
   try {
     const parsed = parseDocumentText(lay(head.yaml), 'kind.vantage.yaml').document;
-    const def = parsed ? kindOf(parsed, await baseOf(ctx.db, kind.definition)) : undefined;
+    const def = parsed ? kindOf(parsed, base) : undefined;
     return def ? { impact: await kindImpact(ctx.db, kind, def) } : undefined;
   } catch (err) {
     ctx.log.debug('flow.impact.unread', { prefix: kind.address, error: err as Error });

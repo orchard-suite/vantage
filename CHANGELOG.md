@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.109.1](https://github.com/orchard-suite/vantage/compare/v11.109.0...v11.109.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep one label from covering another ([297504e](https://github.com/orchard-suite/vantage/commit/297504ece1ae29828aa5d0ac7dddbcc08da6b155))
+
+## [11.109.0](https://github.com/orchard-suite/vantage/compare/v11.108.0...v11.109.0) (2026-12-30)
+
+### Features
+
+* **vantage:** let a space group the people who ask ([73d2cf4](https://github.com/orchard-suite/vantage/commit/73d2cf407c1fb3380918b2cf7e4509d4574ed67c))
+* **vantage:** show each asker group in settings ([4ff1b61](https://github.com/orchard-suite/vantage/commit/4ff1b6186644dc0b7e36dd32e5c638a18a444c2f))
+
+## [11.108.0](https://github.com/orchard-suite/vantage/compare/v11.107.0...v11.108.0) (2026-12-30)
+
+### Features
+
+* **vantage:** name only a kind's changed steps ([41b2f79](https://github.com/orchard-suite/vantage/commit/41b2f7987e5c625d61c9bee29a13113fcb0893ae))
+
+## [11.107.0](https://github.com/orchard-suite/vantage/compare/v11.106.0...v11.107.0) (2026-12-30)
+
+### Features
+
+* **vantage:** keep a mirrored item's type and parent ([ebafac5](https://github.com/orchard-suite/vantage/commit/ebafac5bfc007dd47251df9ead26c5fd425effad))
+
 ## [11.106.0](https://github.com/orchard-suite/vantage/compare/v11.105.2...v11.106.0) (2026-12-30)
 
 ### Features

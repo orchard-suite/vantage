@@ -20,6 +20,7 @@ export interface LabelOptions {
   readonly maxWidth: number;
 }
 
+const COVERED = RULES.labelCovered;
 const NEAR = RULES.labelNear;
 const HEAD = RULES.labelHead;
 
@@ -69,7 +70,7 @@ export function placeLabel(text: string, points: readonly Point[], obstacles: re
         // Covering a box's words or icon is worse than any detour a label can take.
         for (const o of obstacles) if (rectsOverlap(rect, o)) score += 700;
         for (const o of soft) if (rectsOverlap(rect, o)) score += 120;
-        for (const o of placed) if (rectsOverlap(rect, o, 2)) score += 60;
+        for (const o of placed) if (rectsOverlap(rect, o, 2)) score += COVERED;
         for (const seg of otherEdges) {
           // Only segments whose box comes within NEAR of the label can touch or crowd it.
           if (Math.max(seg.a.x, seg.b.x) < rect.x - NEAR || Math.min(seg.a.x, seg.b.x) > rect.x + rect.w + NEAR || Math.max(seg.a.y, seg.b.y) < rect.y - NEAR || Math.min(seg.a.y, seg.b.y) > rect.y + rect.h + NEAR) continue;
@@ -98,7 +99,7 @@ export function placeLabel(text: string, points: readonly Point[], obstacles: re
       for (const rect of tries) {
         let score = 200 + d;
         for (const o of obstacles) if (rectsOverlap(rect, o)) score += 700;
-        for (const o of placed) if (rectsOverlap(rect, o, 2)) score += 60;
+        for (const o of placed) if (rectsOverlap(rect, o, 2)) score += COVERED;
         for (const seg of otherEdges) if (segmentCrossesRect(seg.a, seg.b, rect)) score += 400;
         if (score < bestScore) {
           bestScore = score;

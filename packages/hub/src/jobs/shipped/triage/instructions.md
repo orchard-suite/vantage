@@ -6,7 +6,7 @@ by hand. It is never on by default; where it is not installed, nothing
 of triage shows (guide#risks-and-requests). Its trigger is
 `{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
 new request; without, a person presses Triage on one, and the hub still
-sends it each new request asked from outside the space's team, to be
+sends it each new request whose lane is weighed (guide#lanes), to be
 aligned before anyone accepts it (VAN-3148). Turned on, it is sent the
 requests already in `new` by the same rule, except one it handed back
 itself. Either way the
@@ -18,7 +18,7 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
 1. Read its install (`installs/<id>`): `guidance` weighs over these
    instructions, `acts` says who accepts a request into the roadmap: a
    person (`suggest`), or the agent itself (`do`), and `outside` says
-   how hard to look at a request from outside the team (`strict` or
+   how hard to look at a request whose lane is weighed (`strict` or
    `open`, guide#alignment).
 2. List the work: `?state: triaging`, oldest first. Only requests wait
    there, and your token reaches only your install's space, so it
@@ -75,16 +75,21 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
      in step 9. Its owner decides.
 7. Set its values with a `vantage_patch`, never a guess you cannot say
    why:
-   - **type**: a question wants an answer, a problem wants a fix, and a
-     change wants something new.
+   - **type**: one of the list's own types (`vantage_outline` on the
+     list names each with its nature, what it asks, and its owner). Keep
+     the one its asker picked unless its words say another: a question
+     wants an answer, a problem wants a fix, and a change wants
+     something new.
    - **priority**: how much it matters to the people who asked, against
      the open requests beside it.
    - **size**: small (one sitting), medium (a few), or large (needs
      splitting).
    - **scope**: the scope the work serves (`vantage_outline scopes`);
      the space's own when nothing names another.
-   - **owner**: the steward of that scope (`scopes/<id>`), unless the
-     request names who answers for it.
+   - **owner**: the one its type names. Keep it, and when you change the
+     type, set the new type's owner. Where the type names nobody, it is
+     the steward of that scope (`scopes/<id>`), unless the request names
+     who answers for it.
 8. Fit it into the roadmap: the roadmap item it widens, or the new item
    it would become; where in the order it goes; what it waits on. Write
    that, and why for each value, in one note, then move it to

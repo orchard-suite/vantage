@@ -4420,8 +4420,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   also carries the project's setup, its statuses and boards (VAN-3052): each
   status is one state of the kind's lifecycle, with the class the mapping
   gave it or Jira's category, on the nearest shipped base (VAN-3179 point 4):
-  a status the base names takes its state, the kind names the base and draws
-  a free lifecycle only where it differs, and a workflow several projects
+  a status the base names takes its state, the kind names the base and only
+  what its workflow changes from it, every move free, and a workflow several projects
   share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
   setup names each workflow's base and what fits it poorly; the mirror's own
   board views give way to a new workflow, and a person's view that names a
@@ -4737,7 +4737,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   still names it. A base is a shipped kind or another kind's
   address in any workspace the writer can read; a chain of bases ends at a
   shipped kind, and a loop is refused. A kind takes its base's labels,
-  roles, parts, and lifecycle, unless it draws its own lifecycle. A change
+  roles, parts, and lifecycle. One that does some steps differently names
+  only the difference, under `kind.changes` (VAN-3179 point 3): the states
+  and moves it changes, adds, or leaves out, laid over the base as the
+  base is now. A whole lifecycle over a base is refused, and the worker, as
+  it starts, writes one an older release kept as its changes. A change
   to a base reaches every kind built on it in the same save, and is
   refused, naming the kinds and items, when it would drop a state one of
   their items is in or a label one of them needs (VAN-3025). A lifecycle is a
@@ -4852,7 +4856,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   into the gates its level asks for, in one place, so the gate, the
   moves an item offers, its next turn, and every notice read one move.
   The space's owner or an org admin sets the levels in the workspace's
-  `settings.steps`; a kind may set `steps` too, and the stricter holds.
+  `settings.steps`; a kind may set `steps` too, and so may the lane the
+  work's asker is in, and the strictest holds.
   At proof the hub makes the check move, with a note, once every line is
   ticked, every commit that names the item landed, and its pipeline is
   green (a release carries it, or a pipeline passed verify for it or for
@@ -4969,13 +4974,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   shipped definition, and then judges each item that waits at a check
   proof makes: fully ticked ones pass on their proof, and the rest go
   back to building with a note naming the lines that lack evidence. Its lifecycle is binding:
-  a kind built on it that draws its own may leave out an optional state
+  a kind built on it that changes its steps may leave out an optional state
   and rename a state, and the save is refused when it drops a state, a
   class, a gate, or a proof move, or draws a move around a gate. A move
   out of a kind's inbox (a first state that leads on to another not
   started) short of starting the work is the triage act. Only a request
-  from outside the team waits in an inbox (VAN-3214): work a member of
-  the space files starts where the inbox's one plain move on leads, its
+  the team did not file waits in an inbox (VAN-3214): work someone who
+  writes the space files starts where the inbox's one plain move on leads, its
   `created` event names the inbox it never waited in, and nobody is
   asked "Should we do this?" about it. A kind in use
   moves onto any lifecycle in one save with `kind.restate`, a map from
@@ -4990,8 +4995,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   flow page previews the items a save moves or strands and the setup it
   breaks, and lists the kind's saved versions, any of which a person
   puts back through the same checks. A kind is built on a base, never
-  copied (VAN-3179 point 3): its flow page shows it as its difference
-  from that base, and a new kind starts from a template or on any kind
+  copied (VAN-3179 point 3): its file holds, and its flow page shows, its
+  difference from that base, and a new kind starts from a template or on any kind
   its maker can read. A space's unused setup (stages no
   item entered, board views and shared dashboards nobody opened, shared
   saved queries nobody ran, over a window of 90 days or one it reads) is
@@ -5003,6 +5008,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
+- **Lanes.** A space's owner or an org admin names its groups of askers
+  in `settings.lanes`, highest first (VAN-3155 points 1 to 3): each a
+  name, its holders (people, teams, the space's writers, its owner's
+  managers up the org tree, its filers, or the organization), and its
+  gate (whether a change is weighed on arrival, and the least its plan
+  and its check take). A space that names none has three: its team, its
+  owner's managers, and everyone else, who alone are weighed; a person
+  who only reads the space is among them. An asker is in the first lane
+  that holds them, else the last. One rule in SQL works the lane out
+  each time it is read, for the gate, a card, a list, and the answer a
+  product gets (`GET /workspaces/<slug>/lanes?person=`), and nothing
+  keeps it on an item. Work that came from a request is in that
+  request's lane, and the lane's levels are laid with the kind's and the
+  space's, the strictest holding. Who may file and who may accept are
+  not a lane's to say.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
@@ -6788,8 +6808,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   open, mitigating, accepted, closed, realized. A request is filed by
   the space's members and the filers it names (VAN-2027: a filer
   files and opens nothing else; the organization's filer row, which a
-  space gets with its first request kind, is the open door), with its title and body, from
-  `/request/<space>`, the verbs, or a module; triage names its scope,
+  space gets with its first request kind, is the open door), with its title, its body, its type, and the labels that type asks, from
+  `/request/<space>`, the verbs, or a module. The types are a list in
+  the kind block (`types`: a name, a nature, the labels its form asks,
+  an owner, and whether its requests are open); the shipped kind lists a
+  question, a problem, and a change, a kind with its own list takes
+  that one in its place, and a new request takes its type's owner. Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
@@ -6843,12 +6867,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   there. It changes nothing on the item and stands until the item's
   title or body changes. The gate adds the need `aligned` to every move
   that accepts an ask (a request into a done state, an item out of
-  triage) or approves a design, in any kind: an ask from outside the team
-  of its space (its asker is no member, read now, or it came from an
-  item whose asker is none) passes only with an alignment that fits,
-  inside work passes with none, and an alignment against holds the move
-  for anyone (VAN-3148). The hub sends each new request asked from
-  outside to the space's triage agent, even where a person presses
+  triage) or approves a design, in any kind: an ask whose lane is weighed
+  (its asker's, read now, or that of the asker of an item it came from)
+  passes only with an alignment that fits,
+  other work passes with none, and an alignment against holds the move
+  for anyone (VAN-3148). The hub sends each new request whose
+  lane is weighed to the space's triage agent, even where a person presses
   Triage for the rest. The triage agent declines a request alone only
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may

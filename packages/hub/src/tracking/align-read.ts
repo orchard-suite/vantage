@@ -1,37 +1,38 @@
 /**
  * What the gate reads of an item's alignment (VAN-3148, VAN-3151): the
  * newest one written on it, while the item still reads as it did when it
- * was weighed, and whether its asker is outside its space's team. It reads
- * events and rosters alone, so the ground a move stands on can carry it.
+ * was weighed, and whether its asker's lane is weighed. It reads
+ * events, rosters, and the space's lanes alone, so the ground a move stands on can carry it.
  */
 import type { Db } from '../db/db.ts';
 import { newestEvent } from './newest-event.ts';
-import { ASKED_OUTSIDE } from './sql-rules.ts';
+import { ASKED_OUTSIDE, LANE_READS } from './sql-rules.ts';
 import type { Aligned, CitedLine, Verdict } from './align-shape.ts';
 import type { ItemState } from './state.ts';
 import { byId } from '../load/loader.ts';
+import { kindById } from './kinds.ts';
+import { natureOf } from './request-types.ts';
 
 export interface Weighed {
   /** The alignment that stands: its verdict, and whether one against quotes its line. */
   readonly alignment?: { readonly verdict: Verdict; readonly cited: boolean };
-  /** It was asked from outside: its asker is no member of its space, or it came from an item whose asker is none of that item's, read now. */
+  /** It is weighed on arrival: its asker's lane says so, or it came from an item whose asker's lane does (VAN-3155), read now. */
   readonly outside: boolean;
 }
 
-/** Whether an item was asked from outside its team: by its own asker, or by the asker of an item it links came-from. The one rule a list reads too. */
+/** Whether an item is weighed on arrival, by the lane of its own asker or of the asker of an item it links came-from. The one rule a list reads too. */
 export async function askedOutside(db: Db, itemId: string): Promise<boolean> {
-  const outside = await byId('asked-outside', itemId, ['item_rows', 'item_links', 'workspaces', 'grants', 'team_members'], async (ids) =>
+  const outside = await byId('asked-outside', itemId, ['item_rows', 'item_links', ...LANE_READS], async (ids) =>
     new Map((await db.query<{ id: string; outside: boolean }>(`select i.id, ${ASKED_OUTSIDE} as outside from item_rows i where i.id = any($1::text[])`, [[...ids]])).map((r) => [r.id, r.outside])),
   );
   return outside === true;
 }
 
-/** The types of ask that are never weighed (VAN-3155): a question wants an answer and a problem a fix, so only a change is held to the program's lines. */
-const UNWEIGHED: ReadonlySet<string> = new Set(['question', 'problem']);
-
-/** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work, a question, and a problem read as inside and unweighed. */
-export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'class' | 'labels'>): Promise<Weighed> {
-  if (item.class !== 'not-started' || UNWEIGHED.has(String(item.labels['type'] ?? ''))) return { outside: false };
+/** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work reads as inside and unweighed, and so do a question and a problem, by the nature its kind gives its type (VAN-3155). */
+export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'kindId' | 'class' | 'labels'>): Promise<Weighed> {
+  if (item.class !== 'not-started') return { outside: false };
+  const type = item.labels['type'];
+  if (type && natureOf((await kindById(db, item.kindId))?.definition, type) !== 'change') return { outside: false };
   const [row, outside] = await Promise.all([newestEvent<{ data: Aligned; current: boolean }>(db, 'aligned', item.id), askedOutside(db, item.id)]);
   return { ...(row?.current ? { alignment: { verdict: row.data.verdict, cited: !!row.data.line } } : {}), outside };
 }

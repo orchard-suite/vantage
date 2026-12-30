@@ -74,6 +74,7 @@ import { continueHeld, reconcileIndex } from '../indexing/reconcile.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { rekeySpace } from '../tracking/rekey.ts';
 import { relayShipped } from '../tracking/register.ts';
+import { convertWhole } from '../tracking/kind-convert.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
 import { reworkKind, reworkUnheld } from '../tracking/rework-passes.ts';
 import { settleInFlight } from '../tracking/in-flight.ts';
@@ -472,6 +473,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
       void named('release pass', async () => {
         // What is in flight takes this release's rule first, so the kinds it empties relay nothing (VAN-3201).
         await settleInFlight(ctx);
+        // A kind an older release let draw its whole lifecycle names only what it changes, so the bases below reach it (VAN-3179 point 3).
+        log.info('worker.kind-changes', { written: await convertWhole(ctx) });
         log.info('worker.shipped-kinds', { changed: await relayShipped(ctx.db, log) });
         log.info('worker.space-lists', { made: await backfillLists(ctx) });
         await judgeChecks(ctx);

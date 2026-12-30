@@ -10,6 +10,7 @@ import { attach, note, put } from './tracking/write.ts';
 import { findItem } from './tracking/access.ts';
 import { cardOf } from './tracking/read.ts';
 import { agent } from './mcp/testing.ts';
+import { weighedOf } from './tracking/align-read.ts';
 
 const ASKS = `title: Shop requests
 kind: { prefix: ASK, name: Shop requests, base: request }
@@ -75,8 +76,8 @@ describe('filers', () => {
     expect((await t.app.request(`/request/${slug}`, { headers: cy.headers })).status).toBe(200);
     const dan = await t.bearer('dan');
     expect((await t.app.request(`/request/${slug}`, { headers: dan.headers })).status).toBe(403);
-    // A filer files with a title and a body only; triage sets the rest.
-    expect((await refusal(put(t.ctx, bob.principal, { kind: 'ASK', title: 'Sized', labels: { size: 'small' } }, 'p3'))).message).toContain('its labels are set in triage');
+    // A filer files with a title, a body, a type, and what the type asks; triage sets the rest.
+    expect((await refusal(put(t.ctx, bob.principal, { kind: 'ASK', title: 'Sized', labels: { size: 'small' } }, 'p3'))).message).toContain('its label size is set in triage. labels.type names one of question, problem, change');
     // No list, readers list, or index opens the space to a filer; they see their own request as its asker.
     expect((await accessibleWorkspaces(t.ctx.db, bob.principal)).some((w) => w.id === wsId)).toBe(false);
     expect((await memberWorkspaces(t.ctx.db, bob.principal)).some((w) => w.id === wsId)).toBe(false);
@@ -116,15 +117,49 @@ describe('filers', () => {
     const eve = await t.bearer('eve');
     expect(await roles(eve.principal.userId)).toEqual(['filer']);
   });
-  test("a filer's agent files a title-and-body request through vantage_write, and setting what triage sets is refused", async () => {
+  test("a filer's agent files a request and its type through vantage_write, and setting what triage sets is refused", async () => {
     const { t, bob, stands } = await seeded();
     const hub = await agent(t, bob.headers);
-    const filed = await hub.call('vantage_write', { writes: [{ address: 'ASK', text: '---\ntitle: A refund page\n---\n\nCustomers ask for one.\n' }] });
+    const filed = await hub.call('vantage_write', { writes: [{ address: 'ASK', text: '---\ntitle: A refund page\nlabels:\n  type: change\n---\n\nCustomers ask for one.\n' }] });
     expect(filed).toContain('ASK-1');
     expect(await stands('ASK-1')).toBe('filer');
-    for (const [field, head] of [['labels', 'labels:\n  size: small'], ['owner', 'owner: bob@example.com'], ['scope', 'scope: program:shop']] as const) {
+    for (const [field, head] of [['label size', 'labels:\n  type: change\n  size: small'], ['owner', 'owner: bob@example.com'], ['scope', 'scope: program:shop']] as const) {
       const refused = (await hub.attempt('vantage_write', { writes: [{ address: 'ASK', text: `---\ntitle: Set ${field}\n${head}\n---\n\nA body.\n` }] })).text;
-      expect(refused).toContain(`its ${field} are set in triage`);
+      expect(refused).toContain(`its ${field} is set in triage`);
     }
+  });
+  test('a space lists its own types: a filer sets what the type asks and nothing else, and the request goes to the type\'s owner', async () => {
+    const { t, ada, bob, cy, slug } = await seeded();
+    const doc = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.name = 'Shop requests'"))[0]!.slug;
+    const save = async (types: string) => {
+      const yaml = `title: Shop requests
+kind:
+  prefix: ASK
+  name: Shop requests
+  base: request
+  labels: [{ name: store, type: choice, choices: [north, south] }, { name: cost, type: number }]
+  types: [${types}]
+views: []
+`;
+      const r = await t.json(`/api/v1/workspaces/${slug}/documents/${doc}`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, slug, doc) }) });
+      return { status: r.status, said: JSON.stringify(r.body) };
+    };
+    // A list that would leave a request with no form or nobody to answer it is refused as it is saved.
+    expect((await save('{ name: access, nature: change, asks: [colour] }')).said).toContain('type access asks colour, which kind Shop requests does not have');
+    expect((await save('{ name: access, nature: change, owner: gone@example.com }')).said).toContain('no such person');
+    expect((await save('{ name: access, nature: change, asks: [store], owner: cy@example.com, open: true }, { name: broken-till, nature: problem }')).status).toBe(200);
+
+    const filed = await put(t.ctx, bob.principal, { kind: 'ASK', title: 'A key to the north store', labels: { type: 'access', store: 'north' } }, 't1');
+    const item = (await findItem(t.ctx, ada.principal, filed.key!)).item;
+    expect(item).toMatchObject({ labels: { type: 'access', store: 'north' }, owner: { kind: 'user', id: cy.principal.userId } });
+    // The one that asks for a change is weighed whatever it is called, and the one that is a problem is not.
+    expect((await weighedOf(t.ctx.db, item)).outside).toBe(true);
+    const till = await put(t.ctx, bob.principal, { kind: 'ASK', title: 'The till will not open', labels: { type: 'broken-till' } }, 't2');
+    const broken = (await findItem(t.ctx, ada.principal, till.key!)).item;
+    expect(broken.owner).not.toMatchObject({ id: cy.principal.userId });
+    expect((await weighedOf(t.ctx.db, broken)).outside).toBe(false);
+
+    expect((await refusal(put(t.ctx, bob.principal, { kind: 'ASK', title: 'More', labels: { type: 'access', cost: 5 }, scope: 'program:shop' }, 't3'))).message).toContain('its scope, label cost are set in triage. type access asks store');
+    expect((await refusal(put(t.ctx, bob.principal, { kind: 'ASK', title: 'Old', labels: { type: 'question' } }, 't4'))).message).toContain('type is one of access, broken-till');
   });
 });

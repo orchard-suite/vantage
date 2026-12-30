@@ -1,0 +1,56 @@
+/**
+ * What a request may be filed with (VAN-3155). Someone who asks sets its
+ * title, its body, its type, and the labels that type asks; the rest is
+ * set in triage. An app that names a type for the person it files for is
+ * held to that type's labels too. A new request takes its type's owner.
+ */
+import type { Db } from '../db/db.ts';
+import { badRequest, forbidden } from '../http.ts';
+import type { KindDef, KindRow } from './kinds.ts';
+import { namedOwner } from './owner.ts';
+import type { PutInput } from './write.ts';
+import type { LabelValue, Owner } from './state.ts';
+import { typeNamed, type RequestType } from './request-types.ts';
+
+/** What triage sets, and an asker never does. */
+const TRIAGED = ['tags', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const satisfies readonly (keyof PutInput)[];
+
+const listed = (names: readonly string[]): string => names.join(', ');
+
+/** What one type of request asks, for a refusal: its labels, or none. */
+const asksOf = (t: RequestType): string => (t.asks.length ? `type ${t.name} asks ${listed(t.asks)}` : `type ${t.name} asks no labels`);
+
+/** The labels sent that the type named does not ask, and what may be sent instead. */
+function beyond(def: KindDef, labels: NonNullable<PutInput['labels']>): { readonly stray: string[]; readonly takes: string } {
+  const type = typeNamed(def, labels['type']);
+  const stray = Object.keys(labels).filter((n) => n !== 'type' && !type?.asks.includes(n));
+  const types = def.types ?? [];
+  return { stray, takes: type ? asksOf(type) : types.length ? `labels.type names one of ${listed(types.map((t) => t.name))}, and ${types.map(asksOf).join('; ')}` : 'this kind has no types' };
+}
+
+/** Refuses anything a filer sends past the title, the body, the type, and what the type asks, and says what the type asks. */
+export function holdFiler(kind: KindRow, input: PutInput): void {
+  const { stray, takes } = beyond(kind.definition, input.labels ?? {});
+  const set = [...TRIAGED.filter((k) => input[k] !== undefined), ...stray.map((n) => `label ${n}`)];
+  if (set.length) throw forbidden(`a ${kind.address} request is filed with its title, its body, its type, and what that type asks; its ${listed(set)} ${set.length === 1 ? 'is' : 'are'} set in triage. ${takes}`);
+}
+
+/** Holds an app that names a type to the labels the type asks. One that names none files as it did before a request had types. */
+export function holdApp(kind: KindRow, labels: PutInput['labels']): void {
+  if (!typeNamed(kind.definition, labels?.['type'])) return;
+  const { stray, takes } = beyond(kind.definition, labels!);
+  if (stray.length) throw badRequest(`a ${kind.address} request of a type is filed with the labels that type asks, not ${listed(stray)}; ${takes}`);
+}
+
+/** Who owns a new request by its type; undefined where the type names nobody, or somebody who has left. */
+export async function typeOwner(db: Db, orgId: string, def: KindDef, labels: Readonly<Record<string, LabelValue | null>>): Promise<Owner | undefined> {
+  const named = typeNamed(def, labels['type'])?.owner;
+  return named ? namedOwner(db, orgId, named) : undefined;
+}
+
+/** Refuses a kind one of whose types names an owner the organization does not have, as its file is saved. */
+export async function checkTypeOwners(db: Db, orgId: string, def: KindDef): Promise<void> {
+  for (const t of def.types ?? []) {
+    if (t.owner && !(await namedOwner(db, orgId, t.owner))) throw badRequest(`type ${t.name} of kind ${def.name} names ${t.owner} as its owner, and this organization has no such ${t.owner.startsWith('team:') ? 'team' : 'person'}`);
+  }
+}

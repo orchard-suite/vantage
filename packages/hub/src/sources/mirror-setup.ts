@@ -30,7 +30,7 @@ import { mirrorDashboards } from './mirror-dashboards.ts';
 import { tilePlace, type Placed } from './mirror-place.ts';
 import { mirrorVersions } from './mirror-versions.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
-import { drawsOwn, drawsWorkflow, drawWorkflow, kindStatuses, remapped, typeIsOf, WORKFLOW_VIEW, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
+import { drawsOwn, drawsWorkflow, drawWorkflow, holdsWorkflow, kindStatuses, remapped, typeIsOf, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
 import { isBase, nearestBase, onBase } from './mirror-base.ts';
 import { keptMoves, movesOf } from './mirror-moves.ts';
 import { spaceTeams } from './mirror-who.ts';
@@ -104,7 +104,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const had = drawsOwn(kind) ? kind.definition : undefined;
     const laid = onBase({ ...raw, moves: read.moves, roles: read.roles }, landing, had);
     // A run that could not read the moves keeps the ones an earlier run did.
-    const kept = read.unread ? keptMoves(kind.definition, kind.definition.drawnIn.view === WORKFLOW_VIEW && !kind.definition.drawnIn.shipped, laid.states) : undefined;
+    const kept = read.unread ? keptMoves(kind.definition, m.setup?.read !== undefined && holdsWorkflow(kind), laid.states) : undefined;
     const w: Workflow = kept ? { ...laid, ...kept } : laid;
     lines.push(...(read.unread ? [movesUnread(kind.address, read.unread, !!kept)] : read.lines.filter((l) => !lines.includes(l))));
     const own: FlowTarget = { base: landing.base, own: true };

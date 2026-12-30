@@ -174,6 +174,8 @@ export const RULES = {
   labelNear: 16,
   /** Room a label keeps clear around the arrowhead. */
   labelHead: 16,
+  /** What a label pays to cover another label: more than to sit near another line, so neither one's words are hidden. */
+  labelCovered: 300,
   /** Widest a page may be and still read on a laptop screen; wider, it drops a column. */
   pageMaxWidth: 2400,
   /** Sequence views: rows, lifeline heads, fragments, notes, activations, and the text on messages. */

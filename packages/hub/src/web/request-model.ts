@@ -1,10 +1,37 @@
 /**
  * A space's front door at /request/<space>, or /request/<PREFIX> (VAN-3029,
  * VAN-3103): the space's members and the filers it names (VAN-2027) file
- * a request with a title and what they need. It is a put of the kind,
- * through the same verb every door calls; triage sets its scope, owner,
- * and size.
+ * a request: which of the space's types it is, a title, what they need, and
+ * the labels that type asks (VAN-3155). It is a put of the kind, through
+ * the same verb every door calls; triage sets the rest.
  */
+import type { KindLabel } from '@vantage/model';
+import type { KindDef } from '../tracking/kinds.ts';
+import { typeTitle } from '../tracking/request-types.ts';
+import { LABEL_TEXT_MAX } from '../tracking/state.ts';
+
+/** One label a type asks, as a field. */
+export interface AskedField {
+  readonly name: string;
+  readonly title: string;
+  readonly type: KindLabel['type'];
+  readonly hint?: string;
+  readonly choices?: readonly { readonly value: string; readonly hint?: string }[];
+  readonly min?: number;
+  readonly max?: number;
+  /** The most characters a text takes. */
+  readonly length?: number;
+  readonly required?: true;
+}
+
+/** One type in the space's catalog. */
+export interface AskedType {
+  readonly name: string;
+  readonly title: string;
+  readonly hint?: string;
+  readonly asks: readonly AskedField[];
+}
+
 export interface RequestModel {
   /** The kind a request is filed as. */
   readonly asks: { readonly address: string; readonly name: string };
@@ -12,4 +39,26 @@ export interface RequestModel {
   readonly workspace: string;
   /** The scope that picks it up, by name, when the space serves one. */
   readonly scope: string | null;
+  /** The types of request the space takes, in its kind's order; none when its kind has no list. */
+  readonly types: readonly AskedType[];
 }
+
+/** A kind's label as a field someone who asks fills in. */
+function fieldOf(l: KindLabel): AskedField {
+  const words = l.name.replace(/_/g, ' ');
+  return {
+    name: l.name,
+    title: l.title ?? words.charAt(0).toUpperCase() + words.slice(1),
+    type: l.type,
+    ...(l.hint ? { hint: l.hint } : {}),
+    ...(l.choices ? { choices: l.choices.map((value) => ({ value, ...(l.hints?.[value] ? { hint: l.hints[value] } : {}) })) } : {}),
+    ...(l.min !== undefined ? { min: l.min } : {}),
+    ...(l.max !== undefined ? { max: l.max } : {}),
+    ...(l.type === 'text' ? { length: LABEL_TEXT_MAX } : {}),
+    ...(l.required ? { required: true as const } : {}),
+  };
+}
+
+/** The catalog a request kind's page shows: each type, and the fields it asks. */
+export const askedTypes = (def: Pick<KindDef, 'types' | 'labels'>): AskedType[] =>
+  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map(fieldOf)) }));
