@@ -2,6 +2,7 @@
 import { Fragment } from 'react';
 import type { Cell, Part, Roster, Section } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import { Pill, useOpening } from './acts.tsx';
+import { Boxes, Computers, Racks, RoomDay } from './room.tsx';
 import { Bar, Days, Meter, Stack, Strip, StripLegend } from './charts.tsx';
 
 type P<K extends Part['kind']> = Extract<Part, { kind: K }>;
@@ -111,6 +112,10 @@ function PartView({ p, roster }: { readonly p: Part; readonly roster: Roster }) 
     case 'strip-legend': return <StripLegend />;
     case 'meter': return <Meter p={p} />;
     case 'words': return <p className={`scn-words${p.quiet ? ' scn-quiet' : ''}`}>{p.text}</p>;
+    case 'racks': return <Racks p={p} />;
+    case 'boxes': return <Boxes p={p} />;
+    case 'room-day': return <RoomDay p={p} />;
+    case 'computers': return <Computers p={p} />;
   }
 }
 

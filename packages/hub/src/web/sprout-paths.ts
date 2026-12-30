@@ -43,7 +43,7 @@ export const SPROUT_UNDER = {
 export type SproutUnder = keyof typeof SPROUT_UNDER;
 
 /** A page of the section, one under it, or its first page with none named. */
-export const sproutHref = (page?: SproutPage | SproutUnder | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
+export const sproutHref = (page?: SproutPage | SproutUnder | 'service/running' | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {
   const query = Object.entries(q).flatMap(([k, v]) => (v ? [`${k}=${encodeURIComponent(v)}`] : [])).join('&');
   return `${SPROUT_ROOM}${page ? `/${page}` : ''}${query ? `?${query}` : ''}`;
 };

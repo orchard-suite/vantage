@@ -175,7 +175,7 @@ describe("the hub's side of the host contract", () => {
     for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) mixed.push(k === 0 ? frame(i, 1, { kind: 'turn.started', turn: turns[i], message: '', model: 'scripted' }) : frame(i, k + 1, { kind: 'text', turn: turns[i], block: 0, delta: String(k) }));
     const answered = await b.up(...mixed);
     db.transaction = transaction;
-    expect(answered.body).toEqual({ ok: true, takes: ['merged'] });
+    expect(answered.body).toEqual({ ok: true, takes: ['merged', 'room'] });
     expect(writes.n).toBe(3);
     for (const c of chats) expect(b.h.said(await b.h.events(c.id))).toEqual(['123']);
 

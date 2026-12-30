@@ -12,6 +12,8 @@ import { Leaf } from '../your-sprout.tsx';
 import { Pill, useOpening } from './acts.tsx';
 import { OrgCardView } from './org-card.tsx';
 import { SectionView } from './parts.tsx';
+import { HotBoxes } from './room.tsx';
+import { useAgain } from './again.ts';
 
 /** Finds a person by name and opens their page. */
 function Find({ b }: { readonly b: Extract<Block, { kind: 'find' }> }) {
@@ -130,13 +132,16 @@ export function SproutConsoleView({ view: m }: { readonly view: ViewOf<'sprout-c
   const roster = m.roster ?? {};
   const head = useOpening(m.acts, roster, true);
   const { at, tip, move, leave } = useTip();
+  useAgain(m.again);
   return (
     <div className="scn" ref={at} onPointerMove={move} onPointerLeave={leave}>
-      <PageHeader title={m.title} sub={[m.says]} {...(m.leaf ? { lead: <Leaf size={38} /> } : {})} {...(head.acts ? { actions: head.acts } : {})} />
+      <PageHeader title={m.title} sub={[m.says]} {...(m.above ? { above: <a href={m.above.href}>{m.above.label}</a> } : {})} {...(m.leaf ? { lead: <Leaf size={38} /> } : {})} {...(head.acts ? { actions: head.acts } : {})} />
       {head.under ? <div className="scn-sec">{head.under}</div> : null}
-      {m.blocks.map((b, i) => (
-        <BlockView key={b.kind === 'section' ? b.id : `${b.kind}:${i}`} b={b} roster={roster} />
-      ))}
+      <HotBoxes>
+        {m.blocks.map((b, i) => (
+          <BlockView key={b.kind === 'section' ? b.id : `${b.kind}:${i}`} b={b} roster={roster} />
+        ))}
+      </HotBoxes>
       {tip ? (
         <div className="scn-tip" role="presentation" style={{ left: tip.x, top: tip.y }}>
           {tip.text}

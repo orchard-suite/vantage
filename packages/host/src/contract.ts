@@ -8,8 +8,10 @@
  * A frame is one JSON object on one line. The hub sends commands. A host
  * answers each with a reply, and sends what its conversations do as
  * numbered events. The hub and a host both import this file, so it imports
- * nothing and checks its own shapes.
+ * only the shapes beside it (room.ts) and checks its own.
  */
+import { roomOf, type RoomFrame } from './room.ts';
+export * from './room.ts';
 
 /**
  * The contract's number, which a host says in its hello. It moves only on a
@@ -282,9 +284,10 @@ export interface EventFrame {
  * batch a host sends (ORC-0077, "How the contract grows"). `merged`: one
  * frame may carry the pieces of one answer's text that follow each other,
  * numbered from `from` to `n`. A host merges nothing for a hub that does
- * not name it.
+ * not name it. `room`: the shared host may tell what it runs and where
+ * (room.ts).
  */
-export const HUB_TAKES: readonly string[] = ['merged'];
+export const HUB_TAKES: readonly string[] = ['merged', 'room'];
 
 /** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, to put a question to its person, or to send events again. Every host does the other four. A host that cannot answer never asks. */
 export type Optional = 'interrupt' | 'steer' | 'answer' | 'stream';
@@ -310,7 +313,7 @@ export interface Hello {
   readonly holds?: readonly string[];
 }
 
-export type FromHost = Hello | Reply | EventFrame;
+export type FromHost = Hello | Reply | EventFrame | RoomFrame;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -456,6 +459,10 @@ export function parseFromHost(line: string): FromHost | undefined {
   if (!o) return undefined;
   if ('hello' in o) return helloOf(o);
   if ('re' in o) return replyFits(o) ? (o as unknown as Reply) : undefined;
+  if ('room' in o) {
+    const room = roomOf(o['room']);
+    return room && { room };
+  }
   if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event'])) return undefined;
   if (o['from'] !== undefined && !(count(o, 'from') && (o['from'] as number) >= 1 && (o['from'] as number) <= (o['n'] as number))) return undefined;
   const e = o['event'];
@@ -484,6 +491,7 @@ export function frameFromHost(line: string): FromHost | undefined {
 export const isHello = (f: FromHost): f is Hello => 'hello' in f;
 export const isReply = (f: FromHost): f is Reply => 're' in f;
 export const isEvent = (f: FromHost): f is EventFrame => 'n' in f;
+export const isRoom = (f: FromHost): f is RoomFrame => 'room' in f;
 
 /** A frame as its line on the wire. */
 export const encode = (f: Command | FromHost): string => JSON.stringify(f);
