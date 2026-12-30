@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.74.1](https://github.com/orchard-suite/vantage/compare/v11.74.0...v11.74.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** save an agent's write and say what is owed ([040ba45](https://github.com/orchard-suite/vantage/commit/040ba453a7dd55cf6f6e11d014c1367c72641db0))
+
 ## [11.74.0](https://github.com/orchard-suite/vantage/compare/v11.73.4...v11.74.0) (2026-12-30)
 
 ### Features
