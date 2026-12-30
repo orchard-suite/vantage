@@ -172,6 +172,8 @@ export async function cutMirror(ctx: AppContext, p: Principal, slug: string): Pr
   if (!m.live) return { mirror: m, items: await itemCount(ctx, ws.id) };
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspace_mirrors set live = false, cut_by = $2, cut_at = now() where workspace_id = $1', [ws.id, p.userId.startsWith('connector:') ? null : p.userId]);
+    // Its rules ran in the tracker until now: the hub's own count of them starts here.
+    await tx.query('update kind_rules set made_at = now(), changed_at = now() where kind_id in (select id from item_kinds where workspace_id = $1)', [ws.id]);
     if (m.source_id) await tx.query('update sources set enabled = false, updated_at = now() where id = $1', [m.source_id]);
   });
   const items = await itemCount(ctx, ws.id);

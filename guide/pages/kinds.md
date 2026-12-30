@@ -55,6 +55,30 @@ You cannot remove a stage that still has work in it. Move the work first.
 
 A move can also ask for something first, such as a note, a size, or a **Done when** list.
 
+## Let a rule do the next step
+
+A rule is a small step Vantage does by itself. It uses no AI. For example: when the last part is done, close the item above it.
+
+Open **How it flows** and scroll to **Rules**.
+
+![The rules of a kind of work, with how often each one ran](pictures/kinds-rules.webp)
+
+Each rule says what starts it, what it does, and when it last ran. Three things can start one:
+
+| What starts it | Example |
+|---|---|
+| Something happens to an item | It is made, it moves, a field changes, or someone writes a note |
+| A time | Every Monday at 9 |
+| A person | Someone presses a button in the item's menu, under the three dots |
+
+A rule can move an item, change its fields or its owner, write a note, make a new item, or tell people in Vantage. It cannot send an email or call another system.
+
+To add or change one, ask your agent: "When every part of an item is done, close it." A lead of the space says yes.
+
+- What a rule did is in the item's activity, under the rule's name.
+- A rule that fails five times in a row stops, and the leads are told why. Fix the cause, then press **Turn on again** beside the rule.
+- You cannot remove a stage or a field that a rule uses. Change the rule first.
+
 ## Choose what code does to a card {#when-code-lands}
 
 A team that codes names its cards in its commits. Vantage always links the code to the card. You choose what else happens, for each kind.

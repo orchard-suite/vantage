@@ -85,8 +85,8 @@ export function mappedWho(lists: readonly (readonly SetupWho[])[] | undefined, t
   const read = lists.map((list) => {
     const each = list.map((h) => oneOf(h, teams));
     const names = [...new Set(each.map((x) => x.role))];
-    // Any one of them is enough: anyone takes in everybody, and a rule alone adds nobody to the others.
-    const who = names.includes('author') ? ['author'] : names.length > 1 ? names.filter((r) => r !== 'rule') : names;
+    // Any one of them is enough: anyone takes in everybody, a rule too.
+    const who = names.includes('author') ? ['author'] : names;
     return { who, each, width: Math.max(...who.map(widthOf)) };
   });
   const kept = read.reduce((a, b) => (b.width < a.width ? b : a));
@@ -113,7 +113,7 @@ const HOLDER_WORDS: Readonly<Record<SetupWho['is'], (name: string) => string>> =
 /** Who the tracker lets make a move, in its own words. */
 export const trackerWho = (lists: readonly (readonly SetupWho[])[]): string => lists.map((l) => l.map((h) => HOLDER_WORDS[h.is](h.name)).join(' or ')).join(', and also ');
 
-const ROLE_WORDS: Readonly<Record<string, string>> = { author: 'any member', lead: "the space's leads", owner: "the item's owner", asker: 'whoever filed the item', rule: 'a rule alone' };
+const ROLE_WORDS: Readonly<Record<string, string>> = { author: 'any member', lead: "the space's leads", owner: "the item's owner", asker: 'whoever filed the item', rule: 'a rule' };
 
 /** Who a move is for here, in words. */
-export const hubWho = (m: MappedWho): string => m.who.map((r) => ROLE_WORDS[r] ?? `the team ${m.roles[r]?.[0]?.slice('team:'.length) ?? r}`).join(' or ');
+export const hubWho = (m: MappedWho): string => m.who.join() === 'rule' ? 'a rule alone' : m.who.map((r) => ROLE_WORDS[r] ?? `the team ${m.roles[r]?.[0]?.slice('team:'.length) ?? r}`).join(' or ');

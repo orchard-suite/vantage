@@ -3,7 +3,8 @@ import type { SetupReader } from './readers.ts';
 import { boardViewsReader } from './board-views.ts';
 import { dashboardsReader } from './dashboards.ts';
 import { listDefaultsReader } from './list-defaults.ts';
+import { rulesReader } from './rules.ts';
 import { savedQueriesReader } from './saved-queries.ts';
 import { stagesReader } from './stages.ts';
 
-export const SETUP_READERS: readonly SetupReader[] = [stagesReader, boardViewsReader, listDefaultsReader, savedQueriesReader, dashboardsReader];
+export const SETUP_READERS: readonly SetupReader[] = [stagesReader, rulesReader, boardViewsReader, listDefaultsReader, savedQueriesReader, dashboardsReader];

@@ -24,6 +24,8 @@ import { restsOnEvents } from '../sources/mirror-heard.ts';
 import { dayOf } from '../day.ts';
 import { waitingOutboxes } from '../events/outbox.ts';
 import { dueRoutines } from '../tracking/routine-fire.ts';
+import { dueRules, pruneRuns, ruleOrgs } from '../tracking/rule-pass.ts';
+import { rulesKey } from '../tracking/rules.ts';
 import { dueInstalls } from '../jobs/fire.ts';
 import { waitingFires } from '../jobs/runner.ts';
 import { endsOrgs } from '../jobs/ends.ts';
@@ -135,6 +137,10 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
   for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
+  // A kind's rule on a time runs once in its minute (VAN-3176); the net reads any item events a pass missed.
+  for (const r of await dueRules(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'rules', payload: { kind: r.kind, rule: r.rule, minute }, scheduleKey: `rule:${r.kind}:${r.rule}:${minute}` });
+  if (cronMatches(NET_CRON, at)) for (const orgId of await ruleOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'rules', payload: {}, dedupeKey: rulesKey(orgId) });
+  if (cronMatches(WHOLE_CRON, at)) await pruneRuns(ctx.db);
   // An install on a schedule checks once in its minute, and fires only when something changed since its last run (ORC-4007); the net every few minutes sends any fire whose delivery is gone.
   for (const i of await dueInstalls(ctx.db, at)) await enqueue(ctx.db, { orgId: i.orgId, kind: 'job-check', payload: { install: i.id, schedule: minute }, scheduleKey: `job:${i.id}:${minute}` });
   if (cronMatches(CENSUS_CRON, at)) await queueCensus(ctx, `day:${dayOf(at)}`);
