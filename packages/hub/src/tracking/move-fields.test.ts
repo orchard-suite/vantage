@@ -4,6 +4,7 @@ import { parseDocumentText } from '@vantage/model';
 import { world } from '../testing.ts';
 import { applyChanges, changesFrom, lifecycleKey } from './kind-changes.ts';
 import { kindOf, shippedDef } from './kinds.ts';
+import { asDrawn } from './proof-shows.ts';
 import { put } from './write.ts';
 
 const refusal = (p: Promise<unknown>): Promise<string> => p.then(() => 'taken', (e: Error) => e.message);
@@ -87,8 +88,8 @@ describe('a move asks for and sets the fields its kind names', () => {
 
   test('what a move asks for and sets survives a kind being written as its changes from a base', () => {
     const base = shippedDef('people-work');
-    const def = kindOf(parseDocumentText(RETURNS()).document!, base)!;
-    const bare = { ...def, moves: def.moves.map(({ form: _f, set: _s, owner: _o, ...m }) => m) };
+    const def = asDrawn(kindOf(parseDocumentText(RETURNS()).document!, base)!);
+    const bare = { ...def, drawn: undefined, moves: def.moves.map(({ form: _f, set: _s, owner: _o, ...m }) => m) };
     for (const [from, to] of [[bare, def], [def, bare]] as const) expect(lifecycleKey(applyChanges('Returns', changesFrom(from, to)!, from))).toBe(lifecycleKey(to));
     expect(lifecycleKey(bare)).not.toBe(lifecycleKey(def));
   });

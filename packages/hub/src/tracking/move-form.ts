@@ -21,11 +21,12 @@ export function asked(move: Pick<LifecycleMove, 'form'>, needs: readonly string[
 /** Whether a move asks for more than a note: a field its form shows, or a need the item may lack. */
 export const asksFields = (o: { readonly form?: readonly string[]; readonly needs: readonly string[] }): boolean => (o.form ?? []).some((f) => f !== 'note') || o.needs.some((n) => !n.split('|').includes('note'));
 
-/** What a move sets, as a line says it: `sets severity to high, clears blocked, owner is its asker`. */
+/** What a move sets, as a line says it: `sets severity to high, clears blocked and gives it to whoever asked for it`. */
 export function setsWords(m: Pick<LifecycleMove, 'set' | 'owner'>): string {
   const labels = Object.entries(m.set ?? {}).map(([k, v]) => (v === null ? `clears ${k}` : `sets ${k} to ${v}`));
   const owner = m.owner === undefined ? [] : [m.owner === 'none' ? 'takes its owner off' : `gives it to ${m.owner === 'asker' ? 'whoever asked for it' : 'whoever makes the move'}`];
-  return [...labels, ...owner].join(', ');
+  const all = [...labels, ...owner];
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all.join('');
 }
 
 const at = (m: LifecycleMove): string => `the move from ${m.from} to ${m.to}`;

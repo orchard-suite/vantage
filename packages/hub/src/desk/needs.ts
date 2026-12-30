@@ -211,11 +211,13 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
     const i = named.findIndex((x) => n.split('|').includes(x));
     return i < 0 ? named.length : i;
   };
+  // A label every new item names is never cleared, so a form that shows its value keeps one there.
+  const kept = (n: string): boolean => def.labels.some((l) => l.required && n === `label:${l.name}` && f.item.labels[l.name] !== undefined);
   const all = [...unmet, ...shown.filter((x) => x !== 'note')].sort((a, b) => at(a) - at(b));
   for (const n of all) {
     const need = unmet.includes(n);
     const got = await inputOf(ctx, f, n);
-    const i = typeof got === 'object' && 'kind' in got ? { ...(await withHeld(ctx, f, got)), ...(need || must.includes(n) ? {} : { optional: true as const }) } : got;
+    const i = typeof got === 'object' && 'kind' in got ? { ...(await withHeld(ctx, f, got)), ...(need || must.includes(n) || kept(n) ? {} : { optional: true as const }) } : got;
     const v = mine && typeof i === 'object' ? mine.values[i.need] : undefined;
     if (i === 'note') note = true;
     else if (!('kind' in i)) elsewhere.push(i);
