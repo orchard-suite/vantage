@@ -12,7 +12,7 @@ import type { AdminAsk } from '../desk/admin-asks.ts';
 import type { FloorRun } from '../floor/read.ts';
 import { isAsk, type Lane } from '../desk/words.ts';
 import { calendarDay } from '../day.ts';
-import type { StageAt } from './desk-stage-model.ts';
+import type { Prose, StageAt } from './desk-stage-model.ts';
 import { runStand, STAND_WORD } from '../jobs/run-state.ts';
 
 /** The Inbox's tabs (VAN-5044 point 2): the reader's move, upkeep, news, what is snoozed, and an admin's own (VAN-5048 point 5). */
@@ -191,7 +191,7 @@ export interface ShippedView {
   readonly space: { readonly slug: string; readonly name: string };
   readonly pictures: readonly { readonly name: string; readonly src: string }[];
   /** Each line of its Done when with what proved it, null while open. */
-  readonly lines: readonly { readonly n: number; readonly text: string; readonly evidence: string | null; readonly picture?: { readonly name: string; readonly src: string } }[];
+  readonly lines: readonly { readonly n: number; readonly line: Prose; readonly evidence: Prose | null; readonly picture?: { readonly name: string; readonly src: string } }[];
   readonly live: string | null;
 }
 

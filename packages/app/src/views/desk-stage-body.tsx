@@ -10,7 +10,7 @@ import { LeftOut } from './item-proposal.tsx';
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
-import { evidenceText, pictureSrc, type Criterion } from '../../../hub/src/tracking/criteria.ts';
+import type { LineView } from '../../../hub/src/web/criteria-view.ts';
 import { useFileViewer } from '../kit/file-viewer.tsx';
 import { CritPicture, picturesOf } from './crit-picture.tsx';
 import { dayOf } from '../../../hub/src/day.ts';
@@ -64,14 +64,14 @@ export function ItemCard({ i }: { readonly i: ItemView }) {
   );
 }
 
-const metWords = (list: readonly Criterion[]): string => {
-  const n = list.filter((c) => c.tick).length;
+const metWords = (list: readonly LineView[]): string => {
+  const n = list.filter((c) => c.met).length;
   return n === list.length ? `all ${n} met` : `${n} of ${list.length} met`;
 };
 
 /** A check's item: its key and state, then what done means, or its first lines when it does not say. */
 function CheckCard({ i }: { readonly i: ItemView }) {
-  const { onClick, viewer } = useFileViewer(picturesOf(i.done.flatMap((c) => (c.tick && 'picture' in c.tick.evidence ? [{ src: pictureSrc(i.key, c.tick.evidence)!, name: c.tick.evidence.name }] : []))));
+  const { onClick, viewer } = useFileViewer(picturesOf(i.done.flatMap((c) => (c.picture ? [c.picture] : []))));
   return (
     <>
       <section className="sg-card" onClick={onClick}>
@@ -83,13 +83,13 @@ function CheckCard({ i }: { readonly i: ItemView }) {
             </h3>
             <ol className="crit-list">
               {i.done.map((c) => (
-                <li key={c.n} className={`crit${c.tick ? ' met' : ''}`}>
+                <li key={c.n} className={`crit${c.met ? ' met' : ''}`}>
                   <span className="crit-mark" aria-hidden="true">
-                    {c.tick ? <Icon name="check" size={14} /> : null}
+                    {c.met ? <Icon name="check" size={14} /> : null}
                   </span>
-                  <span className="crit-t">{c.text}</span>
-                  <span className="crit-ev">{c.tick ? `${evidenceText(c.tick.evidence)}, ${dayOf(c.tick.at)}` : 'open'}</span>
-                  {c.tick && 'picture' in c.tick.evidence ? <CritPicture src={pictureSrc(i.key, c.tick.evidence)} name={c.tick.evidence.name} /> : null}
+                  <span className="crit-t" dangerouslySetInnerHTML={{ __html: c.line.html }} />
+                  {c.met ? <span className="crit-ev" dangerouslySetInnerHTML={{ __html: c.met.html }} /> : <span className="crit-ev">open</span>}
+                  {c.picture ? <CritPicture src={c.picture.src} name={c.picture.name} /> : null}
                 </li>
               ))}
             </ol>

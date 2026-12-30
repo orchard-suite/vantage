@@ -17,6 +17,7 @@ import { personOf } from '../standards/steward.ts';
 import { get } from '../tracking/read.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
+import { lineProse } from '../web/criteria-view.ts';
 import type { PinnedItem, TodayProgram, Unread } from '../web/today-model.ts';
 import type { WidgetSize } from './kinds.ts';
 import { programRow } from './read.ts';
@@ -39,7 +40,7 @@ export async function pinnedItem(ctx: AppContext, p: Principal, key: string, siz
     cls: c.class,
     ...(c.turn && c.class !== 'done' && c.class !== 'parked' ? { turn: c.turn } : {}),
     ...(g ? { goal: { progress: g.progress ?? 0, ...(g.pace !== undefined ? { pace: g.pace } : {}), behind: g.behind === true } } : {}),
-    ...(size === 'm' && c.criteria?.length ? { criteria: c.criteria.map((x) => ({ text: x.text, met: x.tick !== null })) } : {}),
+    ...(size === 'm' && c.criteria?.length ? { criteria: c.criteria.map((x) => ({ line: lineProse(x.md ?? x.text), met: x.tick !== null })) } : {}),
   };
 }
 

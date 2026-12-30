@@ -11,7 +11,8 @@ import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import type { FixAlso, FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
-import { withCriterion, type Criterion } from '../tracking/criteria.ts';
+import { withCriterion } from '../tracking/criteria.ts';
+import type { LineView } from './criteria-view.ts';
 import type { Lane } from '../desk/words.ts';
 import type { StackWords } from '../desk/stack.ts';
 import type { PageNeed } from '../desk/needs.ts';
@@ -50,7 +51,7 @@ export interface ItemView {
   readonly owner: string | null;
   readonly holders: readonly string[];
   readonly excerpt: string;
-  readonly done: readonly Criterion[];
+  readonly done: readonly LineView[];
   readonly history: HistoryView | null;
 }
 

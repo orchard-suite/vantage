@@ -16,6 +16,7 @@ import type { Position, RulingSuggestion } from '../decisions/types.ts';
 import type { ConflictView } from '../web/conflict-page.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
+import { plainText } from '../decisions/lead.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { cardFactsOf, waysOf } from './card-facts.ts';
@@ -139,7 +140,7 @@ const EXCERPT = 200;
 /** The first paragraph of a body, above its first section, as plain words cut to the excerpt's length. */
 export function excerptOf(body: string): string {
   const top = body.split(/^## /m)[0] ?? '';
-  const para = top.replace(/```[\s\S]*?```/g, '').split(/\n\s*\n/).map((x) => x.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()).find((x) => x) ?? '';
+  const para = top.replace(/```[\s\S]*?```/g, '').split(/\n\s*\n/).map((x) => plainText(x).replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()).find((x) => x) ?? '';
   return para.length > EXCERPT ? `${para.slice(0, EXCERPT - 3).trimEnd()}...` : para;
 }
 

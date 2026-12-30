@@ -30,11 +30,16 @@ export interface Criterion {
   /** Its place in the list, from 1. */
   readonly n: number;
   readonly text: string;
+  /** The line as its writer wrote it, when its words left Markdown marks out: what a page draws. */
+  readonly md?: string;
   readonly tick: Tick | null;
 }
 
 /** A criterion as a tick names it: its words, with no Markdown marks and one space between words. */
-export const criterionText = (line: string): string => line.replace(/^\[[ xX]\]\s*/, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+export const criterionText = (line: string): string => writtenLine(line).replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+
+/** A criterion with its Markdown kept, without its checkbox: an address keeps every character it has. */
+const writtenLine = (line: string): string => line.replace(/^\[[ xX]\]\s*/, '').replace(/\s+/g, ' ').trim();
 
 /**
  * How a line is met (VAN-3128): a line with no mark by a commit; one marked
@@ -69,8 +74,11 @@ export const proves = (text: string, tick: Tick): boolean => lineHow(text).how !
 /** Whether every line of a Done when is met: a list with at least one line, each ticked. */
 export const allMet = (list: readonly Criterion[]): boolean => list.length > 0 && list.every((c) => c.tick);
 
-/** The bullets under a body's Done when heading, in order: a wrapped line joins the bullet above it, and a nested bullet is a detail of it. */
-export function criteriaLines(body: string): string[] {
+/** The words of each bullet under a body's Done when heading, in order. */
+export const criteriaLines = (body: string): string[] => writtenLines(body).map(criterionText);
+
+/** The bullets under a body's Done when heading, as written: a wrapped line joins the bullet above it, and a nested bullet is a detail of it. */
+function writtenLines(body: string): string[] {
   const part = body.split(/^#{1,2} /m).find((x) => /^done when\b/i.test(x));
   if (!part) return [];
   const out: string[] = [];
@@ -82,7 +90,7 @@ export function criteriaLines(body: string): string[] {
     } else if (open && /^\s+\S/.test(l) && !/^\s+([-*]|\d+\.) /.test(l)) out[out.length - 1] += ` ${l.trim()}`;
     else if (!/^\s+([-*]|\d+\.) /.test(l)) open = false;
   }
-  return out.map(criterionText).filter((x) => x).slice(0, CRITERIA_MAX);
+  return out.filter((x) => criterionText(x)).map(writtenLine).slice(0, CRITERIA_MAX);
 }
 
 /** Where each bullet of a body's Done when list sits, as line ranges, read the way `criteriaLines` reads them. */
@@ -144,9 +152,10 @@ export function withCriterion(body: string, text: string): string {
 /** Each criterion of a body, with the tick that met it when one did; a tick that does not prove its line (a picture line with no picture) leaves it open. */
 export function criteriaOf(body: string, ticks: readonly Tick[]): Criterion[] {
   const met = new Map(ticks.map((t) => [t.text, t]));
-  return criteriaLines(body).map((text, i) => {
+  return writtenLines(body).map((md, i) => {
+    const text = criterionText(md);
     const t = met.get(text);
-    return { n: i + 1, text, tick: t && proves(text, t) ? t : null };
+    return { n: i + 1, text, ...(md === text ? {} : { md }), tick: t && proves(text, t) ? t : null };
   });
 }
 
