@@ -1,24 +1,64 @@
 /**
- * A space's front door (VAN-3029, VAN-3103): a request with a title and what
- * the asker needs, filed as a put of the kind through the same verb every
- * door calls, then opened.
+ * A space's front door (VAN-3029, VAN-3103): the space's types of request
+ * as a catalog, then a title, what the asker needs, and the labels the type
+ * they picked asks, and only those (VAN-3155). It is filed as a put of the
+ * kind through the same verb every door calls, then opened.
  */
 import { PageHeader } from '../kit/marks.tsx';
 import { WriteError } from '../kit/controls.tsx';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import type { AskedField } from '../../../hub/src/web/request-model.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Icon } from '../kit/icon.tsx';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 
+/** One label the type asks: the control its values take, and what it is for. */
+function Asked({ field: f }: { readonly field: AskedField }) {
+  const [value, setValue] = useState('');
+  const id = `rq-${f.name}`;
+  const hint = f.choices?.find((c) => c.value === value)?.hint ?? f.hint;
+  const same = { id, name: id, className: 'field', required: !!f.required, ...(hint ? { 'aria-describedby': `${id}-hint` } : {}) };
+  return (
+    <>
+      <label htmlFor={id}>{f.required ? f.title : `${f.title} (if you know)`}</label>
+      {f.choices ? (
+        <select {...same} value={value} onChange={(e) => setValue(e.target.value)}>
+          <option value="">Pick one</option>
+          {f.choices.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.value}
+            </option>
+          ))}
+        </select>
+      ) : f.type === 'number' || f.type === 'money' ? (
+        <input {...same} type="number" step="any" min={f.min} max={f.max} />
+      ) : (
+        <input {...same} type={f.type === 'date' ? 'date' : 'text'} maxLength={f.length} />
+      )}
+      {hint ? (
+        <span className="f-hint" id={`${id}-hint`}>
+          {hint}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const w = useWrite();
+  // One type is no choice; among more, the asker picks and nothing is picked for them.
+  const [picked, setPicked] = useState(m.types.length === 1 ? m.types[0]!.name : '');
+  const type = m.types.find((t) => t.name === picked);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const title = String(f.get('title') ?? '');
-    const body = String(f.get('body') ?? '');
-    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title, body }, (a) => {
+    const text = (name: string): string => String(f.get(name) ?? '').trim();
+    const asked = (type?.asks ?? []).flatMap((a): [string, string | number][] => {
+      const v = text(`rq-${a.name}`);
+      return v ? [[a.name, a.type === 'number' || a.type === 'money' ? Number(v) : v]] : [];
+    });
+    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}) }, (a) => {
       if (a.key) navigate(`/w/${encodeURIComponent(m.workspace)}/work/${encodeURIComponent(a.key)}`);
       else w.fail('Could not send. Try again.');
     });
@@ -31,10 +71,27 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
         sub={m.scope ? [`It goes to ${m.scope}.`] : []}
       />
       <form className="work-note" onSubmit={submit}>
+        {m.types.length > 1 ? (
+          <fieldset className="rq-types">
+            <legend>What are you asking for?</legend>
+            <div className="fl-picks">
+              {m.types.map((t) => (
+                <label key={t.name} className="fl-pick">
+                  <input type="radio" className="radio" name="type" value={t.name} required checked={picked === t.name} onChange={() => setPicked(t.name)} />
+                  <span>
+                    <b>{t.title}</b>
+                    {t.hint ? <span>{t.hint}</span> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <label htmlFor="rq-title">What you need</label>
         <input className="field" id="rq-title" name="title" maxLength={200} required placeholder="A short sentence" />
         <label htmlFor="rq-body">Why, and anything else they should know</label>
         <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} />
+        {type?.asks.map((a) => <Asked key={a.name} field={a} />)}
         <button className="btn primary sm" disabled={w.busy}>
           <Icon name="plus" size={15} />
           File the request

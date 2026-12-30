@@ -19,6 +19,7 @@ import { wholeOf } from './kind-whole.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { laySteps, type SomeLevels } from './steps.ts';
+import { checkTypes, layTypes, typeLabel, type RequestType } from './request-types.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
@@ -52,6 +53,8 @@ export interface KindDef {
   readonly restate?: Readonly<Record<string, string>>;
   /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
   readonly relabel?: Readonly<Record<string, string>>;
+  /** The types of request it takes, on a kind built on request (VAN-3155): its own list, or its base's. */
+  readonly types?: readonly RequestType[];
   /** A goal kind's own settings (VAN-3108), laid over its base's; the hub's defaults fill what neither names. */
   readonly goals?: GoalKindSettings;
   /** Who does each step of its work (VAN-3135), at the stricter of its own and its base's levels; the space's setting lays over it the same way. */
@@ -174,13 +177,15 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
   // The horizon is worked out from plans and is never a label (VAN-3211): a kind that still names one drops it.
   const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
-  const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
-  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
-  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
+  const merged = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
   // A shipped kind may itself build on another, as the delivery paths build on roadmap-item: the root is where the chain ends.
   const root = k.base === undefined ? undefined : isShipped(k.base) ? (base?.root ?? k.base) : base?.root;
+  const types = layTypes(k, root ?? shipped, base?.types);
+  const laid = k.types ? typeLabel(merged, types!) : merged;
+  // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
+  const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
   const drawnIn: KindDef['drawnIn'] = whole ? { view: k.lifecycle! } : { ...followed(k.base!, base!), ...(k.changes ? { changed: true as const } : {}) };
   // Agent work sizes on one scale of agent time, whatever sizes the kind names (VAN-3174); people work keeps its own.
   const sized = scaledRoot(root, shipped === 'people-work' || k.base === 'people-work' || drawnIn.shipped === 'people-work') ? withScale(labels) : labels;
@@ -214,6 +219,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(staleDays !== undefined ? { staleDays } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
+    ...(types ? { types } : {}),
     ...(goals ? { goals } : {}),
     ...(steps ? { steps } : {}),
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
@@ -222,6 +228,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(Object.keys(checks).length ? { checks } : {}),
   };
   checkKind(def);
+  if (k.types) checkTypes(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
   if (own && base?.binding) checkBinding(def, base);
   checkRestate(def);

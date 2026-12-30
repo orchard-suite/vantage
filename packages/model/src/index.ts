@@ -3,6 +3,7 @@ export * from './schema-steps.ts';
 export * from './schema-lifecycle.ts';
 export * from './schema-evidence.ts';
 export * from './schema-labels.ts';
+export * from './schema-requests.ts';
 export * from './schema-goals.ts';
 export * from './types.ts';
 export * from './model.ts';

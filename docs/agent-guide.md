@@ -9383,10 +9383,12 @@ kind: { name: Payments risks, base: risk }
   `realized`, which needs a `became` link to the item or
   `incident:<id>` it turned into.
 - A request is a program's front door. The space's members and the
-  filers it names file one, with a title and a body: at `/request/<space>` on the hub (the
-  Work tab links it), with a `vantage_write` to the type's list, or a module's
-  put. Only someone who writes the space sets its labels, owner, or
-  scope when filing.
+  filers it names file one, with a title, a body, and which type of
+  request it is: at `/request/<space>` on the hub (the
+  Work tab links it), with a `vantage_write` to the request list, or a module's
+  put. Someone who only files sets the `type` label and the labels that
+  type asks (guide#types-of-request); only someone who writes the space
+  sets its other labels, its owner, or its scope when filing.
 - A filer (VAN-2027) is a role a space gives like any member's, with
   `vantage_workspaces {"action": "members", "slug": "shop", "members":
   [{"who": "lead@example.com", "role": "filer"}]}`: a person, a
@@ -9407,8 +9409,9 @@ kind: { name: Payments risks, base: risk }
   a lane that is weighed is aligned first (VAN-3148, guide#alignment),
   so the hub refuses to accept it until an alignment that fits stands
   on it. By default only the lane `Outside` is weighed, and a person who
-  only reads the space is in it. A question or a problem report (its `type`
-  label) asks for no change, so it needs no alignment. Its lifecycle:
+  only reads the space is in it. A request whose type is a question or a
+  problem by nature (guide#types-of-request) asks for no change, so it
+  needs no alignment. Its lifecycle:
   `new`, `triaging` (with the triage agent), `triaged`, `accepted`
   (under way), `resolved`, `declined`, `duplicate`, and `withdrawn`.
 - A request stays open until its asker has what they asked for
@@ -9459,8 +9462,8 @@ kind: { name: Payments risks, base: risk }
   again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links
   `came-from` it, and then the request may be `accepted`. An outside
-  asker who changes a request's type to a change sends it to triage
-  again.
+  asker who changes a request's type to one that asks for a change
+  sends it to triage again.
 - Under a standing delegation every change to a request is the `triage`
   act and accepting one is `file`; every change to a risk is the `risk`
   act. Either type may be a base for an estate's own.
@@ -9469,6 +9472,60 @@ kind: { name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, with or without a question to the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### Types of request
+
+A space keeps one request list, and its kind block says which types of
+request it takes (VAN-3155). Never make a list for each. The shipped
+`request` takes three: `question`, `problem`, and `change`. A space with
+other asks lists its own:
+
+```yaml
+title: Shop requests
+kind:
+  name: Shop requests
+  base: request
+  labels:
+    - { name: store, type: choice, title: Store, choices: [north, south] }
+    - { name: needed, type: date, title: Needed by, hint: The day you need it. }
+  types:
+    - { name: question, nature: question, hint: You want an answer. }
+    - { name: broken-till, title: A broken till, nature: problem, asks: [store] }
+    - name: access
+      title: A key to a store
+      hint: You start in a store, or you change stores.
+      nature: change
+      asks: [store, needed]
+      owner: team:store-ops
+      open: true
+views: []
+```
+
+- `name` is what the `type` label holds. `title` is how people read it,
+  and `hint` (up to 120 characters) tells an asker when to pick it.
+- `nature` is `question`, `problem`, or `change`: an answer, a fix, or
+  something new. Only a change is weighed (guide#alignment), whatever
+  its type is called.
+- `asks` names the labels its form asks, in order. Each is a label the
+  kind has, and what the label takes is set on the label. A choice with
+  `required: true` is one every type asks.
+- `owner` is who owns a new request of the type: a person by email, or
+  `team:<slug>`. An owner named in the write wins. With neither, the
+  scope's steward owns it, as any item. A name nobody here has is
+  refused as the file is saved.
+- `open: true` marks its requests as open for others to see. A type that
+  does not say is private. Nothing shows a request to more people yet:
+  the kind only keeps the answer.
+- The list takes the place of the base's whole list, so name each type
+  the space takes. Leave the `type` label out: its values are the types'
+  names. A type taken away while requests hold it needs its requests
+  given another type first.
+- The request page shows the types as a catalog and asks the picked
+  type's labels, and only those.
+- An agent files the same way, and reads the types in the list's outline:
+  `labels: { type: access, store: north }`. Sent by someone who only
+  files, any other field is refused, and the refusal names what the type
+  asks. A request with no type is filed, and weighed as a change is.
 
 ### Unknowns
 
@@ -12853,8 +12910,10 @@ program's agent on the event that needs it, not on a clock.
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
   `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
   person of the hub by email, `kind` is needed only when the app works more
-  than one request type, and `labels` are any of the labels the type
-  declares, checked as a put checks them. The request is filed by the app,
+  than one request list, and `labels` hold the request's `type` and the
+  labels that type asks (guide#types-of-request). A label the type does
+  not ask is refused. An app that names no type may send any label the
+  list has, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
 - **A tracker's change reaches a mirror the same way.** An event of type

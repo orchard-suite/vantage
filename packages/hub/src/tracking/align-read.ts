@@ -10,6 +10,8 @@ import { ASKED_OUTSIDE, LANE_READS } from './sql-rules.ts';
 import type { Aligned, CitedLine, Verdict } from './align-shape.ts';
 import type { ItemState } from './state.ts';
 import { byId } from '../load/loader.ts';
+import { kindById } from './kinds.ts';
+import { natureOf } from './request-types.ts';
 
 export interface Weighed {
   /** The alignment that stands: its verdict, and whether one against quotes its line. */
@@ -26,12 +28,11 @@ export async function askedOutside(db: Db, itemId: string): Promise<boolean> {
   return outside === true;
 }
 
-/** The types of ask that are never weighed (VAN-3155): a question wants an answer and a problem a fix, so only a change is held to the program's lines. */
-const UNWEIGHED: ReadonlySet<string> = new Set(['question', 'problem']);
-
-/** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work, a question, and a problem read as inside and unweighed. */
-export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'class' | 'labels'>): Promise<Weighed> {
-  if (item.class !== 'not-started' || UNWEIGHED.has(String(item.labels['type'] ?? ''))) return { outside: false };
+/** How an item not yet started weighs: only an ask to accept and a plan to approve are weighed, so started work reads as inside and unweighed, and so do a question and a problem, by the nature its kind gives its type (VAN-3155). */
+export async function weighedOf(db: Db, item: Pick<ItemState, 'id' | 'kindId' | 'class' | 'labels'>): Promise<Weighed> {
+  if (item.class !== 'not-started') return { outside: false };
+  const type = item.labels['type'];
+  if (type && natureOf((await kindById(db, item.kindId))?.definition, type) !== 'change') return { outside: false };
   const [row, outside] = await Promise.all([newestEvent<{ data: Aligned; current: boolean }>(db, 'aligned', item.id), askedOutside(db, item.id)]);
   return { ...(row?.current ? { alignment: { verdict: row.data.verdict, cited: !!row.data.line } } : {}), outside };
 }

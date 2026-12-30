@@ -11,6 +11,7 @@ import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { GuideSchema } from './schema-guide.ts';
 import { z } from 'zod';
 import { KindLabelSchema } from './schema-labels.ts';
+import { RequestTypesSchema } from './schema-requests.ts';
 import { GoalsSchema } from './schema-goals.ts';
 import { StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
 import { KindChangesSchema, LifecycleMoveSchema, LifecycleStateSchema } from './schema-lifecycle.ts';
@@ -424,6 +425,7 @@ export const KindSchema = z
       .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; people-work, the tracker's workflow for work people do by hand; hybrid-work, for work agents and people share, each move naming who makes it; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle; what it does differently in the lifecycle goes in changes"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
+    types: RequestTypesSchema.optional().describe('For a kind built on request (VAN-3155): the types of request its space takes, each with a nature, the labels its form asks, and who owns it. The whole list takes the place of the base\'s, and the type label takes its values from it'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),
     parts: z.array(z.string()).optional().describe('The kinds whose items may be parts of one of these, each by its address, space/kind'),
     lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow. Only for a kind with no base: a kind with one names what it changes, in changes'),
