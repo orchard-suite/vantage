@@ -70,6 +70,7 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .ag-face{position:relative;width:20px;height:20px;border-radius:var(--r-s);display:inline-grid;place-items:center;flex:none;background:var(--f-fill,var(--hover));color:var(--f-text,var(--muted));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent);font:600 11px/1 var(--mono);letter-spacing:-.04em}
 .ag-face.sm{width:16px;height:16px;border-radius:var(--r-xs)}
 .ag-face.lg{width:28px;height:28px;border-radius:var(--r-m)}
+.ag-face.mark{background:none;box-shadow:none;border-radius:0}.ag-face.mark img{display:block;width:100%;height:100%}
 .ag-face.live::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:var(--r-pill);background:var(--path-emerald);box-shadow:0 0 0 2px var(--panel)}
 .sysface{width:20px;height:20px;border-radius:var(--r-s);display:inline-grid;place-items:center;flex:none;font:600 11px/1 var(--mono);letter-spacing:-.04em;color:var(--ink2);border:1.5px solid var(--faint);background:transparent}
 .sysface.sm{width:18px;height:18px;border-radius:var(--r-xs)}

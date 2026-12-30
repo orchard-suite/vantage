@@ -138,7 +138,7 @@ export type Block =
   | { readonly kind: 'orgcard'; readonly card: OrgCard; readonly answers: Answers; readonly version: number; /** There is a pilot to try it on first. */ readonly pilot: boolean; readonly url: string; readonly back: string }
   /** The way back to the page this one came from, at its foot. */
   | { readonly kind: 'back'; readonly label: string; readonly href: string }
-  | { readonly kind: 'note'; readonly text: string; readonly tone?: 'warn' | 'bad' };
+  | { readonly kind: 'note'; readonly text: string; readonly tone?: 'warn' | 'bad'; /** The agent the note is about, whose mark it wears. */ readonly by?: string };
 
 export interface ConsolePage {
   readonly title: string;
