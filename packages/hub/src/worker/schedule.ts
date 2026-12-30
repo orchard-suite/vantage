@@ -38,6 +38,7 @@ import { stepNet } from '../tracking/step-wake.ts';
 import { goOrgs } from '../tracking/go-check.ts';
 import { askWholePush } from '../catalog/push.ts';
 import { gatewayOrgs } from '../money/gateway-spend.ts';
+import { moveOrgs } from '../toolshed/moves.ts';
 import { HOMES, noProving, provingHomes } from '../proving/org.ts';
 
 /** How often the net under the broker's outbox runs. */
@@ -117,6 +118,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
   // What the AI gateway counted that no agent reported, kept beside what they did (VAN-3081).
   if (cronMatches(NET_CRON, at)) for (const orgId of await gatewayOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'gateway-read', payload: {}, dedupeKey: `gateway-read:${orgId}` });
+  // Whose tools moved with a change of team in the directory (VAN-5048).
+  if (cronMatches(NET_CRON, at)) for (const orgId of await moveOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'tool-moves', payload: {}, dedupeKey: `tool-moves:${orgId}` });
   // An agent that signed in with no name takes its template's, once the runtime or the catalog says whose identity it is.
   if (cronMatches(NET_CRON, at)) for (const orgId of await unnamedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'agent-names', payload: {}, dedupeKey: `agent-names:${orgId}` });
   // A typed secret whose time has ended is taken away within the minute (VAN-2044).

@@ -9,6 +9,7 @@ import type { Need } from '../hub-parts-shape.ts';
 import { rankOf } from '../hub-parts.ts';
 import { plural } from '../library.ts';
 import type { Problem } from '../../sprout/watch/problems.ts';
+import { nameOf, type Waiting } from '../../toolshed/holdings.ts';
 import type { Held } from './held.ts';
 import { partAct, partOf } from './parts.ts';
 import type { PaneNeed, PanePerson } from './shape.ts';
@@ -45,6 +46,10 @@ export interface NeedsAsk {
   readonly gives: boolean;
   /** Who asks for a higher limit now. */
   readonly asks: readonly { readonly id: string; readonly person: string }[];
+  /** What each tool is called. */
+  readonly title: (tool: string) => string;
+  /** Whom a change is for, by the address or the group it names. */
+  readonly whom: (c: Waiting['changes'][number]) => string;
   /** People who left and whose personal space waits for a Platform admin. */
   readonly stranded: ReadonlySet<string>;
   /** What is left of Sprout's setup. */
@@ -65,6 +70,12 @@ export function needsOf(o: NeedsAsk): PaneNeed[] {
   for (const a of o.asks) {
     const p = o.people.find((x) => x.id === a.person);
     if (p) out.push({ id: `ask:${a.id}`, tone: 'warn', title: `${p.name} asks for a higher limit`, detail: p.limit === null ? '' : `$${Math.round(p.counted)} counts against their $${p.limit} this month.`, ...about(p), act: open(p, 'Answer') });
+  }
+  for (const w of o.held.shed.state === 'read' ? o.held.shed.holds.waiting : []) {
+    const [tools, whom] = [[...new Set(w.changes.map((c) => nameOf(c.tool ?? c.shelf ?? '')))], [...new Set(w.changes.map(o.whom))]];
+    const p = whom.length === 1 ? o.people.find((x) => x.name === whom[0]) : undefined;
+    const things = tools.length > 2 ? plural(tools.length, 'tool') : tools.map(o.title).join(' and ');
+    out.push({ id: `tools:${w.id}`, tone: 'warn', title: `${things} for ${whom.length > 1 ? plural(whom.length, 'person', 'people') : (whom[0] ?? 'somebody')} ${tools.length === 1 ? 'waits' : 'wait'} for a second yes`, detail: (w.reasons ?? []).join(' '), gated: true, ...(p ? about(p) : {}), ...(tools.length === 1 ? { tool: tools[0]! } : {}), ...(w.url ? { act: { label: 'Decide', href: w.url } } : {}) });
   }
   const g = o.spent.gateway;
   if (g.state === 'failed') out.push({ id: 'gateway', tone: 'bad', title: 'The AI gateway was not read', detail: `What people used is not known. ${g.error}` });

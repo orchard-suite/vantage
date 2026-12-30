@@ -43,6 +43,9 @@ const VERBS: Readonly<Record<string, string>> = {
   'scopes.write': 'changed the tree of areas',
   'tool.give': 'gave something to',
   'tool.take': 'took something back from',
+  'tool.ask': 'asked for a second yes to give something to',
+  'tool.gain': 'gave something to',
+  'tool.lose': 'took something back from',
   'secret.put': 'set a secret',
   'secret.delete': 'removed a secret',
   'token.create': 'made a token',
@@ -150,6 +153,7 @@ const KINDS: Readonly<Record<string, string>> = {
   comment: 'Comments',
   folder: 'Folders',
   guest_link: 'Guest links',
+  tool: 'Tools',
   reorganize: 'Reorganizations',
   ai: 'Model limits',
   auth: 'Sign in',
@@ -160,6 +164,11 @@ export const kindOf = (what: string): string => what.split('.')[0]!;
 
 /** How a kind reads in the filter. */
 export const kindWord = (kind: string): string => KINDS[kind] ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1).replace(/_/g, ' ')}`;
+
+/** Whose act a move is: somebody changed teams in the estate's directory, and their tools moved with them. */
+export const DIRECTORY = 'directory';
+/** The acts of the directory, a person's doing there though a worker writes them down. */
+export const DIRECTORY_ACTS = ['tool.gain', 'tool.lose'] as const;
 
 /** Acts a machine does on its own, whoever it is named for. */
 export const MACHINE_ACTS = ['source.run', 'publication.run', 'retention.run', 'insights.run'] as const;

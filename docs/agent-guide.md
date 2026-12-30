@@ -13384,10 +13384,11 @@ the tools, `hub#people` for one name.
   tool or takes it back: `POST /api/v1/admin/tools` with `{"who":
   ["user:<id>", "team:<slug>"], "give": ["mail"]}`, or `"take"` with tool
   ids or `"all"`. A team the sign-in directory keeps is given it as that
-  group, so whoever joins it later has it too. A program on a computer comes
-  with a pack, so only such a team can be given one. The person has it from
-  their next conversation, and `POST /api/v1/admin/tools/undo/<change>` puts
-  one act back.
+  group, so whoever joins it later has it too. The person has it from their
+  next conversation, and `POST /api/v1/admin/tools/undo/<change>` puts one
+  act back. The answer's `message` says what holds now, what waits for a
+  second yes (`hub#needs-an-admin` lists it with the link to decide it), and
+  what a computer does not follow by itself yet. A take never waits.
 - What each person used, cost, and failed at is shown only to a reader who
   may see numbers about a person (guide#analytics). Anyone else gets the
   hub's counts together, and `hub` says so.

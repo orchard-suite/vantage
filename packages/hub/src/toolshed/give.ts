@@ -3,8 +3,9 @@
  * estate's Toolshed (VAN-5048, ORC-0080): Vantage keeps no list of its
  * own. A team the estate's directory keeps is given a tool as that group,
  * so whoever joins it later has the tool too; any other team is given it
- * person by person. Each change is one act of the admin's, which they can
- * undo from the Control room.
+ * person by person. The Toolshed judges each press: what an admin may do
+ * holds at once, one act of theirs which they can undo from the Control
+ * room, and the rest waits for a second yes.
  */
 import { audit } from '../audit.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -15,7 +16,7 @@ import { badRequest, conflict, notFound } from '../http.ts';
 import { requirePlatform } from '../roles.ts';
 import { labelOf, people, teams } from '../shared/facts.ts';
 import { appTitles } from '../web/sprout-console/facts.ts';
-import { changeTools, forAPerson, holdingsOf, type Asked, type Holdings, type ToolChange } from './holdings.ts';
+import { byItself, changeTools, holdingsOf, nameOf, type Holdings, type ToolChange } from './holdings.ts';
 
 /** The most changes one call of the Toolshed takes. */
 const MOST = 200;
@@ -32,7 +33,7 @@ export interface GiveAsk {
   /** `user:<id>`, `team:<slug or id>`, or a sign-in address. */
   readonly who: readonly string[];
   readonly give?: readonly string[];
-  /** `all` is everything they hold that a person can be given. */
+  /** `all` is everything they hold that is given by itself. */
   readonly take?: readonly string[] | 'all';
 }
 
@@ -57,43 +58,72 @@ async function subjects(ctx: AppContext, orgId: string, refs: readonly string[])
 function changesFor(h: Holdings, tool: string, name: string, give: boolean, s: Subject): readonly ToolChange[] {
   const t = h.tools.get(tool);
   if (!t) throw conflict(`${name} is not in the Toolshed. Sprout opens it, so hold it back there.`);
-  const parts = s.group ? t.parts : t.parts.filter(forAPerson);
+  const parts = t.parts.filter(byItself);
   const each = [...parts.map((p) => ({ tool: p })), ...(t.shelf ? [{ shelf: tool }] : [])];
-  if (!each.length) throw conflict(`${name} is a program, which comes with a pack. Give it to a team the directory keeps, or change its pack in the Toolshed.`);
+  if (!each.length) throw conflict(`${name} is installed with its whole pack, so it is not given or taken by itself.`);
   const whom = s.group ? [{ group: s.group, name: s.name }] : s.emails.map((person) => ({ person, name: person }));
   return whom.flatMap((w) => each.map((x): ToolChange => ({ ...w, ...x, give })));
 }
 
-const listed = (names: readonly string[]): string => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
+const listed = (names: readonly string[]): string => (names.length > 3 ? `${names.length} tools` : names.join(', ').replace(/, ([^,]*)$/, ' and $1'));
+
+/** One subject's tools given, taken, or left waiting for a second yes. */
+interface Act {
+  readonly s: Subject;
+  readonly what: 'tool.give' | 'tool.take' | 'tool.ask';
+  readonly tools: readonly string[];
+}
 
 export async function giveTools(ctx: AppContext, p: Principal, ask: GiveAsk): Promise<{ readonly message: string }> {
   requirePlatform(p);
   const [whom, folk, title] = await Promise.all([subjects(ctx, p.orgId, ask.who), people(ctx.db, p.orgId), appTitles(ctx.db, p.orgId)]);
-  const read = await holdingsOf(ctx, [...folk.byId.values()].flatMap((u) => (u.email ? [u.email] : [])));
+  const by = folk.byId.get(p.userId)?.email;
+  if (!by) throw conflict('You have no address here, and the Toolshed keeps who made each change by theirs.');
+  const read = await holdingsOf(ctx, p.orgId, [...folk.byId.values()].flatMap((u) => (u.email ? [u.email] : [])));
   if (read.state === 'off') throw conflict('This hub reads no Toolshed, so it cannot give or take a tool.');
   if (read.state === 'failed') throw conflict(`The Toolshed could not be read. ${read.error}`);
   const { holds } = read;
-  if (!holds.changes) throw conflict('The Toolshed has nowhere to write a change, so change it there.');
-  const asked: Asked[] = [];
-  const acts: { readonly s: Subject; readonly what: 'tool.give' | 'tool.take'; readonly tools: readonly string[] }[] = [];
+  const asked: Act[] = [];
+  const changes: ToolChange[] = [];
   for (const s of whom) {
     const theirs = s.emails.length === 1 ? holds.people.get(s.emails[0]!)?.tools : undefined;
-    const all = [...(theirs?.keys() ?? [])].filter((id) => theirs!.get(id)!.sprout && holds.tools.has(id));
+    const all = [...(theirs?.keys() ?? [])].filter((id) => holds.tools.get(id)?.shelf || holds.tools.get(id)?.parts.some(byItself));
     for (const [what, tools] of [['tool.give', ask.give ?? []], ['tool.take', ask.take === 'all' ? all : (ask.take ?? [])]] as const) {
       const ids = [...new Set(tools.map((t) => t.toLowerCase()))];
       if (!ids.length) continue;
-      for (const id of ids) asked.push({ tool: id, give: what === 'tool.give', people: s.emails, changes: changesFor(holds, id, title(id), what === 'tool.give', s) });
-      acts.push({ s, what, tools: ids });
+      for (const id of ids) changes.push(...changesFor(holds, id, title(id), what === 'tool.give', s));
+      asked.push({ s, what, tools: ids });
     }
   }
-  const n = asked.reduce((t, a) => t + a.changes.length, 0);
-  if (!n) throw badRequest(ask.take === 'all' ? 'They hold nothing the Toolshed can take back.' : 'Say which tools, and who they are for.');
-  if (n > MOST) throw conflict(`That is ${n} changes at once, and the Toolshed takes ${MOST}. Pick fewer people or tools.`);
-  const done = await changeTools(ctx, asked, 'Changed from the Control room of the Vantage hub');
-  for (const a of acts) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: a.what, surface: p.surface, target: a.s.target, details: { tools: a.tools, names: a.tools.map(title) } });
-  const kept = [...new Set(done.laptop.map((t) => title(t.slice(t.indexOf('/') + 1).toLowerCase())))];
-  const said = acts.map((a) => (a.what === 'tool.give' ? `${a.s.name} has ${listed(a.tools.map(title))} now.` : `${a.s.name} no longer has ${a.tools.length > 3 ? `${a.tools.length} tools` : listed(a.tools.map(title))}.`));
-  return { message: `${said.slice(0, 3).join(' ')}${said.length > 3 ? ` And ${said.length - 3} more.` : ''}${kept.length ? ` ${listed(kept)} ${kept.length === 1 ? 'stays' : 'stay'} on their computer until ${kept.length === 1 ? 'its pack goes' : 'their packs go'}.` : ''}` };
+  if (!changes.length) throw badRequest(ask.take === 'all' ? 'They hold nothing the Toolshed can take back.' : 'Say which tools, and who they are for.');
+  if (changes.length > MOST) throw conflict(`That is ${changes.length} changes at once, and the Toolshed takes ${MOST}. Pick fewer people or tools.`);
+  const done = await changeTools(ctx, p.orgId, { changes, people: whom.flatMap((s) => s.emails), by, why: 'Changed from the Control room of the Vantage hub' });
+  const waits = (s: Subject, id: string): boolean => !!done.asked?.changes.some((c) => nameOf(c.tool ?? c.shelf ?? '') === id && (s.group ? c.group === s.group : !!c.person && s.emails.includes(c.person.toLowerCase())));
+  const acts = asked.flatMap((a): Act[] => {
+    if (a.what === 'tool.take') return [a];
+    const held = a.tools.filter((t) => !waits(a.s, t));
+    const wait = a.tools.filter((t) => waits(a.s, t));
+    return [...(held.length ? [{ ...a, tools: held }] : []), ...(wait.length ? [{ ...a, what: 'tool.ask' as const, tools: wait }] : [])];
+  });
+  const refused = done.asked?.state === 'failed';
+  for (const a of acts) if (a.what === 'tool.ask' ? !refused : done.changed) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: a.what, surface: p.surface, target: a.s.target, details: { tools: a.tools, names: a.tools.map(title) } });
+  const said = acts.map((a) => {
+    const tools = listed(a.tools.map(title));
+    if (a.what === 'tool.give') return `${a.s.name} has ${tools} now.`;
+    if (a.what === 'tool.take') return `${a.s.name} no longer has ${tools}.`;
+    return refused ? `${a.s.name} was not given ${tools}: it needs a second yes, and nobody could be asked. ${done.asked?.note ?? ''}`.trim() : `${tools} for ${a.s.name} ${a.tools.length === 1 ? 'waits' : 'wait'} for a second yes.`;
+  });
+  return { message: [...said.slice(0, 3), ...(said.length > 3 ? [`And ${said.length - 3} more.`] : []), ...(refused ? [] : (done.asked?.reasons ?? [])), ...computers(done.laptop.map(nameOf), acts, title)].join(' ') };
+}
+
+/** What a computer that does not follow a change by itself yet still holds, or still lacks. */
+function computers(behind: readonly string[], acts: readonly Act[], title: (id: string) => string): string[] {
+  const of = (what: Act['what']): string[] => [...new Set(acts.filter((a) => a.what === what).flatMap((a) => a.tools).filter((t) => behind.includes(t)))].map(title);
+  const [given, taken] = [of('tool.give'), of('tool.take')];
+  return [
+    ...(given.length ? [`Their computer does not get ${given.length === 1 ? 'it' : 'them'} by itself yet, so ${listed(given)} ${given.length === 1 ? 'is' : 'are'} in Sprout alone.`] : []),
+    ...(taken.length ? [`${listed(taken)} ${taken.length === 1 ? 'stays' : 'stay'} on their computer, which does not follow a change by itself yet.`] : []),
+  ];
 }
 
 /** Puts back what one give or take changed. */
