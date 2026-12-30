@@ -246,9 +246,9 @@ views:
   - id: kinds
     kind: doc
     title: 'Kinds of work'
-    line: 'A kind decides which stages a piece of work goes through and what moves it on. This page explains how to read a kind, how to change one, and how to set rules for how items are written.'
+    line: 'A kind decides which stages a piece of work goes through and what moves it on. This page explains how to read a kind, how to change one, how a rule can do the next step, and how to set rules for how items are written.'
     file: pages/kinds.md
-    features: [kinds, writing-rules]
+    features: [kinds, writing-rules, rules]
     was: [writing-rules]
   - id: showcases
     kind: doc

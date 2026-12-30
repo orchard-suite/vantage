@@ -57,6 +57,8 @@ export interface Principal {
   readonly connector?: { readonly clientId: string; readonly pool?: true };
   /** A tracker mirror's connector writing its own workspace (VAN-3076): the one writer a live mirror takes. Never from a request; the ingest makes it. */
   readonly mirror?: { readonly sourceId: string; readonly workspaceId: string };
+  /** A rule of a kind making its acts (VAN-3176): it writes its own kind's space as an author, never approves, and never makes a move for people. Never from a request; the hub's rule runner makes it. */
+  readonly rule?: { readonly kindId: string; readonly workspaceId: string; readonly id: string; readonly run: string };
   /** A module's own app, working the kinds an admin registered for its client: no person, no workspace role, never a move a lifecycle gives a person. */
   readonly module?: { readonly clientId: string };
   /** For a person who signed in through another app's client (a module acting for them): that client, recorded on what they change. */
@@ -141,6 +143,12 @@ export const hostedConversation = (run: string | undefined): string | undefined 
 /** Whether an agent makes the call: its token names one, or it came through the agent door with a token an issuer signed. */
 export function isAgent(p: Pick<Principal, 'agent' | 'surface'>): boolean {
   return !!p.agent || p.surface === 'mcp';
+}
+
+/** An app signed in as itself: no person, and no role in any space. */
+export function appPrincipal(orgId: string, clientId: string): Principal {
+  const id = `module-client:${clientId}`;
+  return { userId: id, orgId, subject: id, teamIds: [], surface: 'api', via: 'connector', module: { clientId } };
 }
 
 /** The person really calling: the admin while they view as someone (VAN-2019), else the principal's own user. */

@@ -1,16 +1,20 @@
 /**
  * A tracker's setup as a mirror's connector reads it (VAN-3052): the
  * statuses its project's work moves through, the moves its workflows allow
- * and who may make each (VAN-3175), and the boards its people look at. The
+ * who may make each, and what each asks for and sets
+ * (VAN-3175), what a new ticket needs, and the boards its people look at. The
  * hub makes the statuses and moves the mirror kind's lifecycle and each
  * board a shared view of that kind's board (VAN-3101), and each version a
  * milestone (VAN-3071), and each shared dashboard a dashboard of the
  * mirror's space (`dashboards.ts`). With them come the custom fields the
  * mapping reads, by id and name, as boards' filters name them. It keeps
- * the tracker's own names; the hub decides what each becomes.
+ * the tracker's own names; the hub decides what each becomes. About once a
+ * day it also carries what the team uses in the tracker (`uses`), for the
+ * move report.
  */
 import { z } from 'zod';
 import { SetupDashboardsSchema } from './dashboards.ts';
+import { TrackerUsesSchema } from './uses.ts';
 
 /** The most statuses, boards, and columns of one board a setup carries. */
 export const SETUP_STATUSES_MAX = 300;
@@ -20,6 +24,8 @@ export const SETUP_FIELDS_MAX = 2000;
 export const SETUP_WORKFLOWS_MAX = 200;
 export const SETUP_TRANSITIONS_MAX = 1000;
 export const SETUP_RULES_MAX = 100;
+/** The most fields one rule, one form, or one ticket type asks for. */
+export const SETUP_ASKS_MAX = 200;
 export const SETUP_VERSIONS_MAX = 5000;
 /** The longest a version's description may be; a longer one is cut where it is read. */
 export const VERSION_DESCRIPTION_MAX = 20_000;
@@ -65,12 +71,26 @@ export const SetupWhoSchema = z
   })
   .strict();
 
+/** A field of the tracker, by its id and by the name a mapping may give it. */
+export const SetupFieldSchema = z.object({ id: z.string().min(1).max(200), name: z.string().min(1).max(300) }).strict();
+
+const asksFor = z.array(SetupFieldSchema).max(SETUP_ASKS_MAX);
+
+/** What a rule does with the ticket's own fields, for the hub to do the same (VAN-3175 point 5). */
+export const SetupDoesSchema = z.discriminatedUnion('is', [
+  z.object({ is: z.literal('needs'), fields: asksFor }).strict().describe('Refuses the move until each of these is filled'),
+  z.object({ is: z.literal('form'), fields: asksFor }).strict().describe('Shows these as the move is made'),
+  z.object({ is: z.literal('set'), field: SetupFieldSchema, value: z.string().min(1).max(2000).nullable().describe('An option by its name; null clears the field') }).strict(),
+  z.object({ is: z.literal('owner'), field: SetupFieldSchema, to: z.enum(['asker', 'actor', 'none']).describe('Whoever asked for the ticket, whoever makes the move, or nobody') }).strict(),
+]);
+
 /** A rule of a transition other than who may make it. */
 export const SetupRuleSchema = z
   .object({
     part: z.enum(['condition', 'validator', 'action', 'trigger', 'screen']).describe('Where the tracker keeps it: what must hold before the move shows, what is checked as it is made, what it does after, what makes it by itself, or the form it opens'),
     key: z.string().min(1).max(300).describe("The tracker's own key of the rule"),
     says: z.string().min(1).max(500).describe('The rule in a few words'),
+    does: SetupDoesSchema.optional().describe('What it asks for or sets, when a move of any tracker could; absent for every other rule'),
   })
   .strict();
 
@@ -90,6 +110,14 @@ export const SetupWorkflowSchema = z
     name: z.string().min(1).max(300),
     types: z.array(z.string().min(1).max(200)).min(1).max(200).describe('The ticket types that follow it'),
     transitions: z.array(SetupTransitionSchema).max(SETUP_TRANSITIONS_MAX),
+    creates: z.array(SetupRuleSchema).max(SETUP_RULES_MAX).optional().describe('The rules on the move that makes a ticket, other than who may make one'),
+  })
+  .strict();
+
+export const SetupCreateSchema = z
+  .object({
+    type: z.string().min(1).max(200).describe('The ticket type'),
+    needs: asksFor.describe('The fields a new ticket of it must fill, which the tracker does not fill itself'),
   })
   .strict();
 
@@ -107,17 +135,87 @@ export const SetupVersionSchema = z
   })
   .strict();
 
+/** The most automation rules a setup carries, and the most steps of one. */
+export const SETUP_AUTOMATIONS_MAX = 100;
+export const SETUP_STEPS_MAX = 100;
+
+const text = z.string().max(4000);
+const name = z.string().min(1).max(300);
+
+/** What starts a tracker's rule, by the names the tracker gives its things; `none` names a start the hub has no form for. */
+export const SetupStartSchema = z.union([
+  z.object({ on: z.enum(['created', 'noted']) }).strict(),
+  z.object({ on: z.literal('moved'), from: z.array(name).max(100).optional(), to: z.array(name).max(100).optional() }).strict(),
+  z.object({ on: z.literal('changed'), fields: z.array(name).max(100).optional() }).strict(),
+  z.object({ on: z.literal('linked'), links: z.array(name).max(100).optional() }).strict(),
+  z.object({ at: z.string().max(120).describe('Five cron fields'), find: text.optional() }).strict(),
+  z.object({ press: name }).strict(),
+  z.object({ none: name }).strict(),
+]);
+
+/** Whom a tracker's rule names: an account by its id, or the item's assignee, its reporter, or who set it off. */
+export const SetupPersonSchema = z.union([z.object({ id: z.string().min(1).max(200) }).strict(), z.enum(['assignee', 'reporter', 'actor', 'nobody'])]);
+
+/** A field and what a rule sets it to: a text that may hold the tracker's own smart values, or null to clear it. */
+const SetupSetSchema = z.object({ field: name, value: text.nullable() }).strict();
+
+/**
+ * One step of a tracker's rule. `outside` is one that reaches past the
+ * tracker, said in words: where it sends and what it carries never leave
+ * the tracker, since either may hold a secret. `none` is one the hub has
+ * no form for, in words too.
+ */
+export type SetupStep =
+  | { readonly ask: { readonly jql?: string | undefined; readonly parts?: string | undefined }; readonly then: SetupStep[]; readonly else?: SetupStep[] | undefined }
+  | { readonly each: 'item' | 'parent' | 'parts' | 'links'; readonly links?: string[] | undefined; readonly find?: string | undefined; readonly then: SetupStep[] }
+  | { readonly move: string }
+  | { readonly give: z.output<typeof SetupPersonSchema> }
+  | { readonly set: { readonly field: string; readonly value: string | null }[] }
+  | { readonly note: string }
+  | { readonly file: { readonly type?: string | undefined; readonly part?: true | undefined; readonly relates?: true | undefined; readonly give?: z.output<typeof SetupPersonSchema> | undefined; readonly set: { readonly field: string; readonly value: string | null }[] } }
+  | { readonly tell: { readonly who: z.output<typeof SetupPersonSchema>[]; readonly say: string } }
+  | { readonly outside: string }
+  | { readonly none: string };
+
+export const SetupStepSchema: z.ZodType<SetupStep> = z.lazy(() =>
+  z.union([
+    z.object({ ask: z.object({ jql: text.optional(), parts: text.optional() }).strict(), then: z.array(SetupStepSchema).max(SETUP_STEPS_MAX), else: z.array(SetupStepSchema).max(SETUP_STEPS_MAX).optional() }).strict(),
+    z.object({ each: z.enum(['item', 'parent', 'parts', 'links']), links: z.array(name).max(100).optional(), find: text.optional(), then: z.array(SetupStepSchema).max(SETUP_STEPS_MAX) }).strict(),
+    z.object({ move: name }).strict(),
+    z.object({ give: SetupPersonSchema }).strict(),
+    z.object({ set: z.array(SetupSetSchema).min(1).max(100) }).strict(),
+    z.object({ note: text }).strict(),
+    z.object({ file: z.object({ type: name.optional(), part: z.literal(true).optional(), relates: z.literal(true).optional(), give: SetupPersonSchema.optional(), set: z.array(SetupSetSchema).max(100) }).strict() }).strict(),
+    z.object({ tell: z.object({ who: z.array(SetupPersonSchema).min(1).max(100), say: text }).strict() }).strict(),
+    z.object({ outside: name }).strict(),
+    z.object({ none: name }).strict(),
+  ]),
+);
+
+export const SetupAutomationSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    name,
+    alone: z.literal(true).optional().describe('No other rule starts it'),
+    when: SetupStartSchema,
+    steps: z.array(SetupStepSchema).max(SETUP_STEPS_MAX),
+  })
+  .strict();
+
 export const TrackerSetupSchema = z
   .object({
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
     workflows: z.array(SetupWorkflowSchema).max(SETUP_WORKFLOWS_MAX).optional().describe('The moves each workflow of the project allows, and who may make each; absent when they were not read'),
     workflows_unread: z.string().min(1).max(500).optional().describe('Why the workflows, or those of some ticket types, were not read'),
+    creates: z.array(SetupCreateSchema).max(200).optional().describe('What each ticket type needs as a ticket is made; absent when it was not read'),
+    creates_unread: z.string().min(1).max(500).optional().describe('Why it was not read'),
     boards: z.array(SetupBoardSchema).max(SETUP_BOARDS_MAX),
     fields: z
       .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300), several: z.literal(true).optional().describe('One ticket holds several of its values') }).strict())
       .max(SETUP_FIELDS_MAX)
       .optional()
       .describe("The custom fields the mapping reads, each by its id and its name on the site, so a mapping that names a field by its id reads a filter that names it by its name"),
+    uses: TrackerUsesSchema.optional().describe('What the team uses in the tracker, on a run that read it (about once a day)'),
     versions: z
       .object({
         list: z.array(SetupVersionSchema).max(SETUP_VERSIONS_MAX),
@@ -126,6 +224,15 @@ export const TrackerSetupSchema = z
       .strict()
       .optional()
       .describe("The project's versions, each a milestone in the mirror's space"),
+    automations: z
+      .object({
+        list: z.array(SetupAutomationSchema).max(SETUP_AUTOMATIONS_MAX),
+        off: z.number().int().min(0).optional().describe('How many of its rules are off there, and so are not read'),
+        unread: z.string().max(500).optional().describe('What of them was not read, and why, when some or all were not'),
+      })
+      .strict()
+      .optional()
+      .describe("The rules the project's automation runs, each a rule of the mirror's kinds (VAN-3176)"),
     dashboards: SetupDashboardsSchema.optional().describe("The tracker's shared dashboards with a tile on the project, each a dashboard in the mirror's space"),
   })
   .strict();
@@ -133,8 +240,14 @@ export const TrackerSetupSchema = z
 export type SetupStatus = z.output<typeof SetupStatusSchema>;
 export type SetupWho = z.output<typeof SetupWhoSchema>;
 export type SetupRule = z.output<typeof SetupRuleSchema>;
+export type SetupField = z.output<typeof SetupFieldSchema>;
+export type SetupDoes = z.output<typeof SetupDoesSchema>;
+export type SetupCreate = z.output<typeof SetupCreateSchema>;
 export type SetupTransition = z.output<typeof SetupTransitionSchema>;
 export type SetupWorkflow = z.output<typeof SetupWorkflowSchema>;
 export type SetupBoard = z.output<typeof SetupBoardSchema>;
 export type SetupVersion = z.output<typeof SetupVersionSchema>;
+export type SetupStart = z.output<typeof SetupStartSchema>;
+export type SetupPerson = z.output<typeof SetupPersonSchema>;
+export type SetupAutomation = z.output<typeof SetupAutomationSchema>;
 export type TrackerSetup = z.output<typeof TrackerSetupSchema>;

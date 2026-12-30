@@ -4,11 +4,19 @@ import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { findItem } from '../tracking/access.ts';
 import { cardOf } from '../tracking/read.ts';
+import { createWorker } from '../worker/loop.ts';
 import { parseCloudEvent } from './envelope.ts';
 import { gitConnector, type Connector } from '@vantage/connectors';
 
 const ASKS = `title: Shop requests
-kind: { prefix: ASK, name: Shop requests, base: request, labels: [{ name: offering, type: text }, { name: way, type: choice, choices: [ask_us, talk_to_us] }] }
+kind:
+  prefix: ASK
+  name: Shop requests
+  base: request
+  labels: [{ name: offering, type: text }, { name: way, type: choice, choices: [ask_us, talk_to_us] }, { name: page, type: text }, { name: version, type: text }]
+  types:
+    - { name: question, nature: question, hint: You want an answer. }
+    - { name: feedback, title: Feedback, nature: problem, hint: Something to say about a page of the shop., asks: [page, version] }
 views: []
 `;
 const WORK = `title: Shop work
@@ -94,14 +102,109 @@ describe('the event door', () => {
     expect((await send(stranger, event({ source: 'app:stranger-client' }))).status).toBe(403);
     // A kind the app does not work.
     expect((await send(forms, event({ id: 'evt-2' }, { kind: 'SW' }))).status).toBe(403);
-    // An asker who is not a person of the hub, a scope that is not in the tree, or an event that is not CloudEvents 1.0.
-    expect((await send(forms, event({ id: 'e1' }, { asker: 'nobody@example.com' }))).status).toBe(422);
+    // An asker whose account is disabled, a scope that is not in the tree, or an event that is not CloudEvents 1.0.
+    await t.ctx.db.query("update users set disabled_at = now() where email = 'bob@example.com'");
+    expect((await send(forms, event({ id: 'e1' }))).status).toBe(422);
+    await t.ctx.db.query("update users set disabled_at = null where email = 'bob@example.com'");
     expect((await send(forms, event({ id: 'e2' }, { scope: 'nowhere' }))).status).toBe(400);
     const old = await send(forms, event({ id: 'e3', specversion: '0.3' }));
     expect(old.status).toBe(400);
     expect(old.body['error']).toContain('not a CloudEvents 1.0 event');
     expect((await send(forms, event({ id: 'e4', type: 'vantage.item.moved' }))).status).toBe(400);
     expect(await filed()).toBe(0);
+  });
+});
+
+/** The same space on a hub whose renderer reads each file as the words its test gives. */
+async function feedback(words: (type: string) => Response, env: Record<string, string> = { SLIDE_RENDERER_URL: 'http://renderer.test' }) {
+  const t = await formsApp({ env, fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url) !== 'http://renderer.test/read') throw new Error(`no ${String(url)} here`);
+    return words(new Headers(init?.headers).get('content-type')!);
+  }) as typeof fetch });
+  const admin = await t.bearer('admin', { admin: true });
+  const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
+  const send = (id: string, data: Record<string, unknown>) => t.json('/api/v1/events', { method: 'POST', headers: { ...forms, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify({ specversion: '1.0', id, source: 'app:forms-client', type: 'vantage.request.filed', data: { title: 'The refund button does nothing', scope: 'shop', asker: 'bob@example.com', labels: { type: 'feedback', page: 'https://shop.example.com/refunds', version: '4.2.0' }, ...data } }) });
+  const card = async (key: string) => (await t.json(`/api/v1/items/${key}`, { headers: admin.headers })).body['card'] as Record<string, unknown>;
+  /** Everything the hub holds about the request and its files, as one text: the rows, the jobs, and the stored bytes. */
+  const stored = async () => {
+    const rows = await Promise.all(['item_rows', 'item_events', 'item_bodies', 'item_files', 'item_event_keys', 'notifications', 'jobs', 'job_history'].map((table) => t.ctx.db.query(`select row_to_json(x)::text as row from ${table} x`)));
+    const blobs = await Promise.all((await t.ctx.blob.list('')).filter((k) => /^(held|items)\//.test(k)).map(async (k) => Buffer.from((await t.ctx.blob.get(k))!).toString('latin1')));
+    return JSON.stringify(rows) + blobs.join('\n');
+  };
+  const files = async () => t.ctx.db.query<{ name: string; content_type: string }>('select name, content_type from item_files order by name');
+  const held = () => t.ctx.blob.list('held/');
+  const run = () => createWorker(t.ctx).drain();
+  return { t, send, card, stored, files, held, run };
+}
+const b64 = (bytes: string | Uint8Array): string => Buffer.from(bytes as string).toString('base64');
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x44, 0x41, 0x54]);
+const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
+
+describe('feedback an app sends for the person signed in to it', () => {
+  test('is filed for a person the hub knows only by an address, with the page and version its type asks', async () => {
+    const { t, send, card } = await feedback(() => Response.json({ text: '' }));
+    const sent = await send('f1', { asker: 'Carol@example.com' });
+    expect(sent.status).toBe(201);
+    expect(await card(sent.body['key'] as string)).toMatchObject({ labels: { type: 'feedback', page: 'https://shop.example.com/refunds', version: '4.2.0' } });
+    // The same address asks again: one person, not two.
+    expect((await send('f2', { asker: 'carol@example.com' })).status).toBe(201);
+    const people = await t.ctx.db.query<{ id: string; pending: boolean }>("select id, pending_since is not null as pending from users where email = 'carol@example.com'");
+    expect(people).toEqual([{ id: people[0]!.id, pending: true }]);
+    expect(await t.ctx.db.query('select distinct asker_id from item_rows')).toEqual([{ asker_id: people[0]!.id }]);
+  });
+
+  test('no secret in its words or its files is ever stored, and the team is told the kind of each', async () => {
+    const { t, send, card, stored, files, held, run } = await feedback((type) => (type === 'image/png' ? Response.json({ text: `remote: ${TOKEN}` }) : Response.json({ text: 'Refunds, page 1' })));
+    const data = { title: 'My password: hunter22 is refused', body: `I ran it with ${TOKEN}.`, labels: { type: 'feedback', page: 'https://shop.example.com/reset?token=correcthorse', version: '4.2.0' }, files: [{ name: 'shot.png', data: b64(PNG) }, { name: 'log.txt', data: b64('start\nDB_PASSWORD=correcthorse\nend') }, { name: 'refund.pdf', data: b64('%PDF-1.7 a refund') }] };
+    const sent = await send('f1', data);
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ secrets: ['a password', 'a GitHub token', 'a token'], files: 3 });
+    const key = sent.body['key'] as string;
+    // Until its sweep, a file is on no item.
+    expect(await files()).toEqual([]);
+    expect(await held()).toHaveLength(3);
+    await run();
+    expect(await files()).toEqual([{ name: 'log.txt', content_type: 'text/plain' }, { name: 'refund.pdf', content_type: 'application/pdf' }]);
+    // Its asker sent them, so its asker reads them.
+    expect(await t.ctx.db.query("select distinct data ->> 'audience' as audience from item_events where type = 'attached'")).toEqual([{ audience: 'public' }]);
+    expect(await held()).toEqual([]);
+    const all = await stored();
+    expect(['hunter22', TOKEN, 'correcthorse'].filter((s) => all.includes(s))).toEqual([]);
+    expect(all).toContain('start\nDB_PASSWORD=[masked secret]\nend');
+    const secrets = (await card(key))['secrets'];
+    expect(secrets).toContain('cut a password, a GitHub token and a token out of the words sent');
+    expect(secrets).toContain('cut a password out of log.txt');
+    expect(secrets).toContain('deleted shot.png: it shows a GitHub token');
+    // The event sent again files, holds, and says nothing more.
+    const events = (await t.ctx.db.query('select 1 from item_events')).length;
+    expect((await send('f1', data)).status).toBe(200);
+    await run();
+    expect(await held()).toEqual([]);
+    expect((await t.ctx.db.query('select 1 from item_events')).length).toBe(events);
+  });
+
+  test('a file nothing could read for secrets is deleted, and the item says which and why', async () => {
+    const { t, send, card, files, held, run } = await feedback((type) => (type === 'application/pdf' ? Response.json({ error: 'it is locked' }, { status: 422 }) : new Response('down', { status: 503 })));
+    const gif = new Uint8Array([...Buffer.from('GIF89a'), 1, 0, 1, 0, 0, 0, 0, ...[1, 2].flatMap(() => [0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 1, 0, 0]), 0x3b]);
+    const sent = await send('f1', { files: [{ name: 'locked.pdf', data: b64('%PDF-1.7') }, { name: 'app.zip', data: b64(new Uint8Array([0x50, 0x4b, 3, 4, 0])) }, { name: 'clip.gif', data: b64(gif) }, { name: 'shot.png', data: b64(PNG) }] });
+    // A renderer that is down is tried again; the last try gives the file up.
+    for (let i = 0; i < 5; i++) {
+      await run();
+      await t.ctx.db.query("update jobs set run_at = now() where kind = 'file-sweep'");
+    }
+    expect(await files()).toEqual([]);
+    expect(await held()).toEqual([]);
+    const secrets = (await card(sent.body['key'] as string))['secrets'];
+    for (const said of ['deleted locked.pdf: it could not be read', 'deleted app.zip: only a picture', 'deleted clip.gif: a moving picture', 'deleted shot.png: it could not be read']) expect(secrets).toContain(said);
+  });
+
+  test('a request whose files are too many, too large, or not base64 files nothing', async () => {
+    const { t, send } = await feedback(() => Response.json({ text: '' }));
+    const file = { name: 'a.txt', data: b64('words') };
+    expect((await send('f1', { files: Array(6).fill(file) })).status).toBe(400);
+    expect((await send('f2', { files: [{ name: 'a.txt', data: 'not base64!' }] })).status).toBe(400);
+    expect((await send('f3', { files: [{ name: 'a.txt', data: b64(new Uint8Array(10 * 1024 ** 2 + 1)) }] })).status).toBe(400);
+    expect(await t.ctx.db.query('select 1 from item_rows')).toEqual([]);
   });
 });
 

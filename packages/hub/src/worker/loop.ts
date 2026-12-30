@@ -20,6 +20,7 @@ import { nameAgents } from '../catalog/agent-names.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
+import { rulePass, runScheduled } from '../tracking/rule-pass.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
 import { runNotice } from '../tracking/run-notices.ts';
 import { goNet, goPass, lookAgain, nudgeRanOut, startFailed } from '../tracking/go-check.ts';
@@ -89,6 +90,7 @@ import { seePages } from '../guide/seen.ts';
 import { shippedGuide } from '../guide/shipped.ts';
 import { HOMES, isProving } from '../proving/org.ts';
 import { sweepSpaces } from '../proving/open.ts';
+import { sweepFile } from '../events/file-sweep.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
 const MONTHS_EVERY_MS = 3_600_000;
@@ -232,6 +234,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'tool-moves') return readMoves(ctx, job.org_id);
     // An agent that signed in with no name takes its template's.
     if (job.kind === 'agent-names') return nameAgents(ctx, job.org_id).then(() => undefined);
+    // A file an app sent with a request, read for secrets before the item has it (VANW-1435).
+    if (job.kind === 'file-sweep') return sweepFile(ctx, job, jlog);
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
     // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');
@@ -240,6 +244,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'index-reconcile') return job.payload['held'] ? continueHeld(ctx, job.org_id, job.payload['held']) : reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');
     // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
+    // A kind's rules (VAN-3176): one on a time runs for its minute; any other pass reads the item events since the bookmark.
+    if (job.kind === 'rules') return typeof job.payload['rule'] === 'string' ? runScheduled(ctx, job.org_id, String(job.payload['kind']), job.payload['rule'], String(job.payload['minute'])) : rulePass(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
     // Started work (VAN-5041): a pass over the item events carries each group of started work they touch, one nudge of a quiet run ran out, one look at an item a run let go of, a start whose conversation failed, an item an answer starts, or the net that works out all started work.

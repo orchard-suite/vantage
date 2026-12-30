@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { fixtureFetch, fixtureContext } from '../testing.ts';
 import { JiraSourceSchema } from './jira.ts';
+import { cronOf } from './jira-cron.ts';
 import { readJiraSetup } from './jira-setup.ts';
 import { TrackerSetupSchema } from './setup.ts';
 
@@ -24,15 +25,26 @@ const DASHBOARD_ROUTES = [
   { match: /\/dashboard\/23\/gadget$/, json: { errorMessages: ['no'] }, status: 403 },
 ];
 
-/** Jira's setup routes; `refused` answers the project's statuses with that status, `workflows` its workflows, and `versions` its versions. */
-export function setupRoutes(o: { refused?: number; workflows?: number; versions?: number } = {}) {
+/** Jira's setup routes; `refused` answers the project's statuses with that status, `workflows` its workflows, `versions` its versions, and `asks` its forms and what a new ticket needs. */
+export function setupRoutes(o: { refused?: number; workflows?: number; versions?: number; asks?: number } = {}) {
   return [
     o.workflows ? { match: /\/api\/3\/workflows$/, json: { errorMessages: ['no'] }, status: o.workflows } : { match: /\/api\/3\/workflows$/, file: 'jira-workflows.json' },
     { match: /\/project\/BCN\/role$/, json: { 'QA leads': 'https://example.atlassian.net/rest/api/3/project/10000/role/10100' } },
     { match: /\/group\/bulk\?/, json: { values: [{ groupId: 'g-qa', name: 'qa-team' }] } },
+    ...(o.asks
+      ? [{ match: /\/(createmeta|screens)\//, json: { errorMessages: ['no'] }, status: o.asks }]
+      : [
+          { match: /\/issue\/createmeta\/BCN\/issuetypes\/1\?startAt=0/, json: { total: 3, fields: [{ fieldId: 'summary', name: 'Summary', required: true, hasDefaultValue: false }, { fieldId: 'priority', name: 'Priority', required: true, hasDefaultValue: true, allowedValues: [{ id: '2', name: 'High' }] }] } },
+          { match: /\/issue\/createmeta\/BCN\/issuetypes\/1\?startAt=2/, json: { total: 3, fields: [{ fieldId: 'duedate', name: 'Due date', required: true, hasDefaultValue: false }] } },
+          { match: /\/issue\/createmeta\/BCN\/issuetypes\/2\?/, json: { total: 1, fields: [{ fieldId: 'summary', name: 'Summary', required: true, hasDefaultValue: false }] } },
+          { match: /\/screens\/10\/tabs\?/, json: [{ id: 1, name: 'Main' }, { id: 2, name: 'More' }] },
+          { match: /\/screens\/10\/tabs\/1\/fields\?/, json: [{ id: 'customfield_10050', name: 'Client Program' }, { id: 'resolution', name: 'Resolution' }] },
+          { match: /\/screens\/10\/tabs\/2\/fields\?/, json: [{ id: 'assignee', name: 'Assignee' }] },
+        ]),
     { match: /\/field\/search\?/, json: { values: [] } },
     o.refused ? { match: /\/project\/BCN\/statuses$/, json: { errorMessages: ['no'] }, status: o.refused } : { match: /\/project\/BCN\/statuses$/, file: 'jira-project-statuses.json' },
     o.versions ? { match: /\/project\/BCN\/versions$/, json: { errorMessages: ['no'] }, status: o.versions } : { match: /\/project\/BCN\/versions$/, file: 'jira-project-versions.json' },
+    { match: /\/project\/BCN$/, json: { id: '10000', key: 'BCN', name: 'Beacon' } },
     { match: /\/agile\/1\.0\/board\?projectKeyOrId=BCN/, file: 'jira-boards.json' },
     ...[1, 2, 3, 4].map((id) => ({ match: new RegExp(`/agile/1\\.0/board/${id}/configuration$`), file: `jira-board-${id}-configuration.json` })),
     { match: /\/filter\/102$/, json: { errorMessages: ['The filter is private'] }, status: 403 },
@@ -82,8 +94,55 @@ describe('jira setup reader (VAN-3052)', () => {
     expect([setup.statuses.length, setup.boards.length]).toEqual([7, 4]);
   });
 
+  test("reads each rule that is on and reaches the project, its ids by name, and never what a step sends outside; a rule list this account may not read says who may", async () => {
+    const aris = (...p: string[]) => p.map((x) => `ari:cloud:jira:cloud-1:project/${x}`);
+    const api = '/gateway/api/automation/public/jira/cloud-1/rest/v1/rule/';
+    const rules = [
+      { match: '/_edge/tenant_info', json: { cloudId: 'cloud-1' } },
+      { match: /\/project\/BCN$/, json: { id: '10000' } },
+      { match: /rest\/api\/3\/priority$/, json: [{ id: '1', name: 'Highest' }, { id: '2', name: 'High' }] },
+      { match: /issueLinkType$/, json: { issueLinkTypes: [{ id: '10003', name: 'Relates', outward: 'relates to', inward: 'relates to' }] } },
+      { match: /customFieldOption\/20001$/, json: { value: 'Beacon Retail' } },
+      { match: `${api}summary?limit=100`, json: { data: [{ uuid: 'r-close', name: 'Close', state: 'ENABLED', ruleScopeARIs: aris('10000') }, { uuid: 'r-off', name: 'Off', state: 'DISABLED', ruleScopeARIs: aris('10000') }, { uuid: 'r-other', name: 'Other', state: 'ENABLED', ruleScopeARIs: aris('10001') }], links: { self: null, prev: null, next: '?cursor=two&limit=100' } } },
+      { match: `${api}summary?cursor=two`, json: { data: [{ uuid: 'r-triage', name: 'Triage', state: 'ENABLED', ruleScopeARIs: ['ari:cloud:jira::site/cloud-1'] }], links: { self: null, prev: null, next: null } } },
+      { match: `${api}r-close?redactSensitiveFields=true`, file: 'jira-rule-close.json' },
+      { match: `${api}r-triage?redactSensitiveFields=true`, file: 'jira-rule-triage.json' },
+    ];
+    const read = async (extra: Parameters<typeof fixtureFetch>[1]) => TrackerSetupSchema.parse(await readJiraSetup(fixtureContext(config, fixtureFetch(dir, [...extra, ...setupRoutes()]).fetch, { 'https://vault.example.com/secrets/jira': 't' }))).automations!;
+    const got = await read(rules);
+    expect(got).toEqual({
+      off: 1,
+      list: [
+        { id: 'r-close', name: 'Close the epic when its stories are done', when: { on: 'moved', to: ['Done'] }, steps: [{ each: 'parent', then: [{ ask: { parts: 'statusCategory = Done' }, then: [{ move: 'Done' }] }] }] },
+        {
+          id: 'r-triage',
+          name: 'Sort new work',
+          alone: true,
+          when: { on: 'created' },
+          steps: [
+            { ask: { jql: '("Priority" in ("Highest", "High")) AND ("customfield_10050" = "Beacon Retail")' }, then: [{ give: { id: 'acct-ada' } }, { tell: { who: [{ id: 'acct-ada' }], say: '{{issue.key}} is urgent\n\nLook at {{issue.summary}} now.' } }], else: [{ note: 'Thanks, {{issue.reporter.displayName}}.' }] },
+            { outside: 'sends a web request' },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(got)).not.toContain('not-a-real-secret');
+    const refused = await read([rules[0]!, rules[1]!, { match: `${api}summary`, json: {}, status: 403 }]);
+    expect(refused.list).toEqual([]);
+    expect(refused.unread).toContain('only a Jira administrator reads them');
+  });
+
+  test('a time Jira keeps as Quartz, a rate, or an RRULE is the same time in five cron fields, and one they cannot say is said', () => {
+    const at = (s: object) => cronOf(s as Record<string, unknown>);
+    expect(at({ method: 'CRON', cronExpression: '0 30 9 ? * MON-FRI' })).toEqual({ cron: '30 9 * * 1-5' });
+    expect(at({ method: 'CRON', cronExpression: '0 0/15 8 1 JAN 2,6 *' })).toEqual({ cron: '0/15 8 1 1 1,5' });
+    expect(at({ method: 'FIXED', cronExpression: '', rate: 4, rateInterval: 3600 })).toEqual({ cron: '0 */4 * * *' });
+    expect(at({ method: 'BASIC', rRule: 'DTSTART:20260105T073000Z\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE' })).toEqual({ cron: '30 7 * * 1,3' });
+    for (const s of [{ method: 'CRON', cronExpression: '0 0 9 L * ?' }, { method: 'CRON', cronExpression: '0 0 9 ? * 2#1' }, { method: 'FIXED', rate: 5, rateInterval: 86400 }, { rRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO' }]) expect(at(s)).toHaveProperty('none');
+  });
+
   test("reads each workflow's moves with who Jira lets make them and its other rules, names nobody, and says why when Jira refuses (VAN-3175)", async () => {
-    const read = async (o: { workflows?: number } = {}) => {
+    const read = async (o: { workflows?: number; asks?: number } = {}) => {
       const f = fixtureFetch(dir, setupRoutes(o));
       const extra = { read: [{ id: 'customfield_10050', name: 'Client Program', as: 'customfield_10050', type: 'option' }], missing: [] };
       return { f, setup: TrackerSetupSchema.parse(await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), extra)) };
@@ -106,10 +165,23 @@ describe('jira setup reader (VAN-3052)', () => {
     expect(JSON.stringify(setup)).not.toContain('acct-');
     // Either of a role and a group, and a permission besides.
     expect(moves[3]!.who).toEqual([[{ is: 'role', id: '10100', name: 'QA leads' }, { is: 'group', id: 'g-qa', name: 'qa-team' }], [{ is: 'permission', name: 'CLOSE_ISSUES' }]]);
-    expect(moves[3]!.rules!.map((r) => [r.part, r.says])).toEqual([['condition', 'keeps off whoever made an earlier move']]);
+    expect(moves[3]!.rules!.map((r) => [r.part, r.says])).toEqual([['condition', 'keeps off whoever made an earlier move'], ['action', 'copies one field to another: reporter, Assignee'], ['action', 'sets a field: Due Date'], ['action', 'sets a field: Labels'], ['action', 'sets a field: reporter']]);
     expect(moves[4]!.who).toEqual([[{ is: 'rule', name: 'hidden from everyone' }]]);
     // What Jira does after every move of its own accord is no rule of the team's.
-    expect(moves[2]!.rules!.map((r) => [r.part, r.says])).toEqual([['validator', 'checks a field: Client Program, duedate'], ['action', 'changes the assignee'], ['screen', 'opens a form']]);
+    expect(moves[2]!.rules!.map((r) => [r.part, r.says])).toEqual([['validator', 'checks a field: Client Program, Due Date'], ['action', 'changes the assignee'], ['screen', 'opens a form']]);
+    // What each asks for and sets, by the names a mapping knows; a list added to, a lead named, and a person's account are no move's to do.
+    const does = (i: number) => (moves[i]!.rules ?? []).map((r) => r.does);
+    const program = { id: 'customfield_10050', name: 'Client Program' };
+    const assignee = { id: 'assignee', name: 'Assignee' };
+    const due = { id: 'duedate', name: 'Due Date' };
+    expect(does(1)).toEqual([{ is: 'owner', field: assignee, to: 'actor' }, { is: 'set', field: { id: 'priority', name: 'Priority' }, value: 'High' }]);
+    expect(does(2)).toEqual([{ is: 'needs', fields: [program, due] }, undefined, { is: 'form', fields: [program, { id: 'resolution', name: 'Resolution' }, assignee] }]);
+    expect(does(3)).toEqual([undefined, { is: 'owner', field: assignee, to: 'asker' }, { is: 'set', field: due, value: null }, undefined, undefined]);
+    expect(setup.workflows![0]!.creates!.map((r) => r.does)).toEqual([{ is: 'needs', fields: [{ id: 'components', name: 'Components' }] }]);
+    // A field Jira fills itself is not one a new ticket needs.
+    expect(setup.creates!.map((c) => [c.type, c.needs.map((f) => f.name)])).toEqual([['Task', ['Summary', 'Due Date']], ['Bug', ['Summary']]]);
+    const shut = (await read({ asks: 403 })).setup;
+    expect([shut.creates, shut.creates_unread, shut.workflows![0]!.transitions[2]!.rules!.at(-1)]).toEqual([undefined, 'Jira answered 403', { part: 'screen', key: 'system:transition-screen', says: 'opens a form, whose fields could not be read: Jira answered 403' }]);
     const refused = (await read({ workflows: 403 })).setup;
     expect([refused.workflows, refused.workflows_unread, refused.statuses.length]).toEqual([undefined, 'Jira answered 403', 7]);
   });

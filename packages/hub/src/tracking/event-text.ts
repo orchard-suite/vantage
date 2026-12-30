@@ -14,9 +14,7 @@ import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
 import { endedWords } from './waited-words.ts';
-
-/** What a `masked` event says (VANW-909): the item is flagged until the values are rotated where they came from. */
-export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a value' : `${count} values`} shaped like a secret that its source brought in; rotate ${count === 1 ? 'it' : 'them'} where ${count === 1 ? 'it' : 'they'} came from`;
+import { maskedWords, withheldWords } from './masked.ts';
 
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
@@ -73,7 +71,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'created':
       return `created it, ${stateWords(d.state)}${d.tookOn ? ', taken on by its filing' : ''}`;
     case 'changed':
-      return `changed its ${[d.title !== undefined ? 'title' : '', d.labels ? Object.keys(d.labels).join(', ') : '', d.revision !== undefined ? `version to ${d.revision}` : '', d.bodyId ? 'description' : ''].filter(Boolean).join(', ')}`;
+      return `changed its ${[d.title !== undefined ? 'title' : '', d.labels ? Object.keys(d.labels).join(', ') : '', d.revision !== undefined ? `version to ${d.revision}` : '', d.bodyId ? 'description' : ''].filter(Boolean).join(', ')}${d.onMove ? ', as its move does' : ''}`;
     case 'moved': {
       const note = d.note ? `: ${line(d.note)}` : '';
       if (d.question) return `asked${note}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
@@ -227,13 +225,15 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'erased':
       return `erased part of its history: ${line(d.reason)}`;
     case 'masked':
-      return maskedWords(d.count);
+      return maskedWords(d);
+    case 'withheld':
+      return withheldWords(d);
     case 'discarded':
       return `discarded it: ${line(d.note)}`;
     case 'restored':
       return `restored it${d.note ? `: ${line(d.note)}` : ''}`;
     case 'assigned':
-      return d.owner ? 'gave it an owner' : 'left it with no owner';
+      return `${d.owner ? 'gave it an owner' : 'left it with no owner'}${d.onMove ? ', as its move does' : ''}`;
     case 'delegated':
       return d.to ? (d.to.agentId ? 'gave it to one agent' : d.to.userId ? 'gave it to their own agents' : "gave it to the owner's agents") : d.held ? 'held it back from the agents' : 'took it back from the agents';
     case 'scoped':

@@ -2543,8 +2543,9 @@ large space answers a part and names the call that checks on from
 where it stopped (`platform#documents:121`).
 
 A space with kinds also reads `<space>#unused`: its stages,
-board views, and shared saved queries nobody used in 90 days
-(guide#unused-setup).
+rules, board views, and shared saved queries nobody used in 90 days
+(guide#unused-setup); and `<space>#rules`: the rules its types run
+(guide#rules).
 
 Climb, and stop as soon as you can act:
 
@@ -4401,14 +4402,18 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- A choice marked `required: true` is one every new item names and
-  nobody clears (VAN-3211): a write that leaves it out is refused with
-  the values, and a proposal that makes an item is checked when it is
-  written. The shipped `work-item` and `roadmap-item` require `type`, so
+- A label marked `required: true` is one every new item names and
+  nobody clears (VAN-3211), whatever its type: a choice, a text, a
+  number, money, or a date (VAN-3175). A write that leaves it out is
+  refused with the label, and with the values of a choice; a proposal
+  that makes an item is checked when it is written, and the New item
+  dialog asks for each. The shipped `work-item` and `roadmap-item` require `type`, so
   every type built on them does, whatever values it lists. An import, a
   mirror, or a copy that brings none takes the last choice, a split's
   pieces and a promoted criterion take the type of the item they came
   from, and an item that becomes a type that requires one takes the last.
+  A label that is no choice has no last value, so there it stays unset
+  until someone sets it: the hub never makes a value up.
 - A label holds one value. A plain word an item carries, such as
   `performance`, is a tag its space keeps, never a label
   (guide#tags).
@@ -4539,7 +4544,8 @@ views: []
   or whose swimlanes, cards, or query name it; a list default that groups
   or lays lanes by it; a saved query that names the kind and it, or one
   shared in the kind's space that names it with no kind when no other
-  kind there keeps it. The refusal names each piece, with its link and
+  kind there keeps it; a rule of the kind, or of another there, that
+  names it (guide#rules). The refusal names each piece, with its link and
   why it breaks, and `details.breaks` lists them. Change the piece first,
   or keep what it names. A base's save is refused the same way for each
   kind built on it.
@@ -4586,11 +4592,88 @@ views: []
   still follows. Nothing copies a type's lifecycle into another; write
   `base:`.
 
+### Rules a type runs {#rules}
+
+A type may hold rules (VAN-3176): what starts one, what must hold, and
+the plain acts that follow. The hub runs a rule itself, with no model
+call and no agent. A rule is data in the type's file, so it is versioned,
+copied, and put back with it, and a change to one is a save of the type,
+which the space's leads make. Reach for a rule before a job: a step that
+needs no judgment is a rule, and one that needs reading or writing with
+sense is a job (guide#jobs).
+
+```yaml
+kind:
+  name: Shop work
+  base: people-work
+  rules:
+    - id: close-parent
+      name: Close the parent when every part is done
+      when: { on: moved, to: done }
+      do:
+        - { on: parent, parts: "state: done", move: done, note: "{key} was the last part." }
+    - id: chase-quiet
+      name: Chase work that went quiet
+      when: { at: "0 9 * * 1", find: "state: doing -updated: -14d" }
+      do:
+        - { tell: { who: owner, say: "{key} has not moved in two weeks" } }
+    - id: second-look
+      name: Ask for a second look
+      when: { press: Ask for a second look }
+      if: "state: doing"
+      do:
+        - { file: { title: "Look at {title}", link: relates } }
+        - { set: { check_by: "{today+3}" } }
+```
+
+- **What starts it (`when`).** One of: an item event (`on: created`,
+  `moved` with `from` and `to`, `changed` with `fields`, `noted`, or
+  `linked` with `rel`); a time (`at`, five cron fields in the estate's
+  time zone, with `find`, the query that names its items, at most 50 a
+  run); or a person's press (`press`, the words on the button, which
+  shows in the item's menu).
+- **What must hold.** `if` is a query (guide#queries) the item must
+  match, and `parts` one that every part of it must. An act takes both
+  too, for the item it lands on.
+- **What it does (`do`).** Up to 20 acts, in order. Each is one a person
+  could make by hand: `move` (with a `note`), `set` labels, `title`,
+  `tag`, `owner`, `note`, `link`, `file` a new item, or `tell` people of
+  this hub. `on` says where it lands: `item` (the default), `parent`,
+  `parts`, `siblings`, `waits` (what waits on it), `waited-on`, or
+  `relates`. Steps of its own go in `do`, with `else` for an item that
+  does not hold what the act asks, at most 4 deep.
+- **Texts** may hold `{title}`, `{key}`, `{state}`, `{url}`, `{owner}`,
+  `{asker}`, `{actor}`, `{parent}`, `{today}`, `{today+3}`, and any label
+  by its name.
+- **It passes the same gate as anyone.** Each act is an event on the
+  item's history, made as the rule. A rule never approves, never checks
+  work, never makes a move for people only, and never reports done what
+  proof must show. A move with `who: [rule]` is one only a rule makes. A
+  rule works in its type's own space alone.
+- **It stops by itself.** An act the hub refuses stops the rest of that
+  run. Rules start one another at most 5 deep; `alone: true` keeps a rule
+  from being started by another. After 5 failed runs in a row the hub
+  stops the rule and tells the space's leads why; one of them presses
+  Turn on again on the type's flow page (`POST
+  /api/v1/kinds/<space>:<type>/rules/<id>/start`). `off: true` keeps a
+  rule and never runs it.
+- **It never calls out.** No email, no web request, no chat post. Someone
+  in the hub is told with `tell`. Anything outside is a listener the
+  estate builds on the hub's events (guide#events-on-the-broker).
+- `vantage_read <space>#rules` lists a space's rules, each in one
+  sentence, with how often it ran, when it last did, and why it stopped.
+  The type's flow page shows the same under Rules. `POST
+  /api/v1/items/<key>/rule` with `{"rule": "<id>"}` presses one.
+- A save that takes away a state or a label a rule names is refused, and
+  names the rule. A rule that did not run in 90 days is unused setup.
+- A rule starts on what happens after it is saved, never on what came
+  before, and rests while its space is a live mirror or read only.
+
 ### Unused setup
 
 A space's setup is what its people built to see and move their work:
-its kinds' stages, its board views, its list defaults, the saved
-queries shared in it, and the dashboards it shares. A space shows the pieces nobody used over a
+its kinds' stages and rules, its board views, its list defaults, the
+saved queries shared in it, and the dashboards it shares. A space shows the pieces nobody used over a
 window, 90 days unless it asks for another (VAN-3179 point 8):
 
 - a stage no item entered in the window and none stands in now, on a
@@ -4598,7 +4681,8 @@ window, 90 days unless it asks for another (VAN-3179 point 8):
   a stage a binding base keeps are never offered;
 - a board view nobody opened in the window;
 - a saved query shared in the space that nobody ran in the window;
-- a dashboard the space shares that nobody opened in the window.
+- a dashboard the space shares that nobody opened in the window;
+- a rule of a kind that did not run in the window (guide#rules).
 
 `vantage_read <space>#unused` lists them, each with when it was last
 used and where it opens; `<space>#unused:<days>` reads another window,
@@ -4612,9 +4696,9 @@ linked `came-from` the insight, and leave the insight to end itself. Each piece 
 (guide#delegations-and-proposals): a board view is `{ do: board, space, board, view,
 remove: true }`; a shared saved query is `{ do: query, space, query,
 unshare: true }`; a shared dashboard is `{ do: dashboard, space,
-dashboard, remove: true }`; stages are one `kind` change, the kind's document
+dashboard, remove: true }`; stages and rules are one `kind` change, the kind's document
 without them, written on its version now. A lead accepts or declines
-each change. Never take a piece away yourself: a stage, a view, a
+each change. Never take a piece away yourself: a stage, a rule, a view, a
 query, or a dashboard a team keeps for a season is theirs to keep, and the leads say
 so by declining. Once every piece is used or gone, the hub ends the
 card.
@@ -4789,7 +4873,8 @@ views:
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), `lead` (a lead of the item's space, VAN-3179), `job` (the agent
   of a job installed in the item's space; a person never holds it), `rule`
-  (a rule alone: no person or agent makes the move), or a role the type declares. It also names who
+  (a rule of the type, guide#rules; named alone, no person or agent makes
+  the move), or a role the type declares. It also names who
   among them makes it (VAN-3063): `people` (a person, never an agent
   acting for one), `agents` (an agent acting for someone in the role,
   never the person by hand), `proof` (the hub, on evidence), or a mix.
@@ -4829,6 +4914,26 @@ views:
   guide#alignment); a lifecycle need not name it. Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
+  A value sent with the move counts: `{"item": "SW-12", "move": "done",
+  "note": "...", "labels": {"client": "Acme"}, "owner": "@me"}` fills
+  the fields and moves the item in one write, or does neither.
+- `form` is the fields the move asks a person for, in order: `note`,
+  `owner`, `scope`, or `label:<name>` (VAN-3175). The board opens them
+  as the card is dropped, and the item page as its button is pressed,
+  each with the value it holds now. One the move also `needs` must be
+  filled; the rest may be left. A move that needs a field its form leaves
+  out asks for it too. `GET /items/SW-12/moves?to=done` gives one move's
+  fields with their values.
+- `set` is the labels the move writes, by name, with `null` to clear
+  one, and `owner` is who answers for the item after it: `asker`
+  (whoever asked for it), `actor` (whoever makes the move), or `none`.
+  Both land with the move, whoever makes it, over a value sent with it.
+  A move the hub makes on proof has no actor, so `actor` keeps the
+  owner. A type's own read (`shop/work/bugs`) says what each move needs,
+  asks, and sets. A kind that sets a label it lacks, or a value the label does
+  not take, is refused when it is saved:
+  `{ from: doing, to: done, needs: [label:client], form: [label:client,
+  note], set: { blocked: null }, owner: asker }`.
 - `approval: true`: an approval (VAN-2031). A job's agent and a
   background run never make it. Anyone else in the move's role makes it,
   on their own submission and their agents' too, and an agent in a
@@ -4891,8 +4996,8 @@ views:
   is asked whether to do it. Never move it out of the inbox yourself:
   it was never there. A request type, and a board whose cards go
   anywhere, start in their first state as before.
-- Nothing runs because an item moved. A system that acts on a move reads
-  the change feed.
+- What runs because an item moved is a rule of its type (guide#rules),
+  or a system outside the hub that reads the change feed.
 
 #### The base for agentic work
 
@@ -12358,7 +12463,7 @@ views: []
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
-  - `unused-setup`: a space has stages, board views, shared saved
+  - `unused-setup`: a space has stages, rules, board views, shared saved
     queries, or shared dashboards nobody used in 90 days; its act is a clean-up proposal to
     the space's leads (guide#unused-setup). It ends on its own once
     each piece is used or gone.
@@ -13060,16 +13165,44 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, by, kind, labels }`: the asker is
-  a person of the hub by email, `by` is `mail` when they sent it as mail
-  and is left out otherwise, so the page says how it came in, `kind` is
-  needed only when the app works more than one request list, and `labels`
-  hold the request's `type` and the
+  `data` is `{ title, body, scope, asker, by, kind, labels, files }`: the
+  asker is the person signed in to the app, by the email its server knows,
+  never one a browser sent. An email the hub has not met files for a
+  pending person, who finds the request when they first sign in. `by` is
+  `mail` when they sent it as mail and is left out otherwise, so the page
+  says how it came in. `kind` is needed only when the app works more than
+  one request list, and `labels` hold the request's `type` and the
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
   for the asker, who must be a member or a filer of the space (VAN-2027);
   the same event sent twice files one.
+- **Feedback typed in an app carries its page and version as labels.** Give
+  the space's request list a type that asks for them, and the app sends
+  `"labels": {"type": "feedback", "page": "https://shop.example.com/refunds",
+  "version": "4.2.0"}`:
+
+  ```yaml
+  labels:
+    - { name: page, type: text, title: Page }
+    - { name: version, type: text, title: Version }
+  types:
+    - { name: feedback, title: Feedback, nature: problem, hint: Something to say about a page., asks: [page, version] }
+  ```
+
+  `files` is at most 5 of `{ name, data }`, `data` the bytes in base64, 10
+  MB each and 25 MB together.
+- **What the door files is swept for secrets before anything reads it.** A
+  value shaped like a secret in the title, the body, a text label, or a
+  file's name is stored as `[masked secret]`, and the answer names each kind
+  it cut (`"secrets": ["a GitHub token"]`), so the app can tell the person to
+  change it. A file waits apart, on no item, until a job has read it: a
+  text file loses only the value, a picture or a PDF that shows a secret is
+  deleted, and so is a file nothing can read (any other type, text over 2
+  MB, a moving picture, a PDF that is locked, holds files, or is over 20
+  pages, or any picture or PDF on a hub with no renderer). The card's
+  `secrets` line and the item's history say which kind and which file, never
+  the value: have that secret changed, and never ask for it again.
 - **A tracker's change reaches a mirror the same way.** An event of type
   `vantage.tracker.changed` with `data` `{ site, keys }` (the tracker's
   address and the tickets that changed) has each live mirror of their
@@ -13453,11 +13586,37 @@ to that link.
   asks for several at once, the narrowest stands. Jira's permission sets
   are not carried. `setup.notCarried` lists each who with the role it
   became, and each condition, check, action, trigger, and form no move
-  carries, by workflow and move. Reading workflows takes Administer Jira
+  carries, by workflow and move.
+  A move also takes what Jira asks and does on it (VAN-3175 point 5): a
+  field its check wants filled is a `needs`, a field on its screen is in
+  its `form`, a field its action sets or clears is a `set`, and an
+  assignee set to the reporter, to whoever moves it, or to nobody is its
+  `owner`. A field a new ticket must have is a `required` label of the
+  type; a ticket that comes without one stays as Jira has it. Only a
+  field the mapping places on a label, the owner, or the scope comes
+  across, so a field left out is listed with its name: map it, and the
+  next run carries it. A rule that names a person's account, copies
+  between tickets, or runs an app's own code is listed too. Where two
+  moves become one, it needs and sets only what both do, asks for what
+  either shows, and the rest is listed. What a space's lead adds to a
+  move or a label stays through every run; what the mirror put there goes
+  when Jira drops it. Reading screens takes Administer Jira, as workflows
+  do. Reading workflows takes Administer Jira
   on the connector's account (Administer projects for a workflow of the
   project's own); without it the setup says why, and the type keeps the
   moves of the last read, or stays free when there was none. A workflow
   that lets any member go anywhere is a free lifecycle.
+- **Automation rules.** Every run also reads the project's automation
+  rules that are on, and writes each as a rule of the mirror's type
+  (guide#rules), in its states, people, and labels. Jira keeps running
+  them while the mirror is live; the hub's rules start at the cutover.
+  Jira shows its rules to a Jira administrator alone, so the connector's
+  account must be one. A rule with a step that has no form here is not
+  written, and `setup.notCarried` names the step. A step that reaches
+  outside (a web request, a chat post, an email to someone not in the
+  hub) is named there too, for the estate to build as its own listener
+  (guide#events-on-the-broker); the rest of that rule is written. A rule
+  the team wrote here is never touched.
 - **Versions.** Every run also reads the project's versions, and each is a
   milestone in the mirror's space (VAN-3175), an item of the type the
   mirror makes there, `<space>/versions`. Its title is the version's name,
@@ -13490,6 +13649,29 @@ to that link.
   owner has left Jira. A dashboard its owner keeps private is in no list
   Jira gives, an admin's sign-in included, and the report says that too:
   its owner shares it, and the next day's read brings it.
+- **Move report.** About once a day a run also reads what the team uses in
+  Jira (VAN-3175): its workflows, custom fields, filters, sprints,
+  automations, and add-ons, and a service project's request types, queues,
+  targets, and approvals. With the boards, versions, and dashboards of the
+  setup, each thing has one answer: `comes across`, `comes across in
+  part`, `no answer yet`, `the estate rebuilds it`, `Vantage takes it on`,
+  `dropped`, or `not used`, and a line that says what Vantage does in its
+  place. The report is in the mirror's answer as `uses`, with the people
+  who have no account here, the open items they hold, `notes` on a
+  workflow (each who and rule on its moves, and what became of it), on an
+  automation (each step no rule here does), and on a
+  dashboard (each tile that did not come), and each part the
+  sign-in could not read (`unread`) with the reach that opens it. Its
+  number, `carried`, counts the things that come across whole of the things
+  in use; what is dropped or not used is not counted. The space's page and
+  the page of the space it sits under show it, and Settings holds the
+  report. An add-on's answer comes from its signs of use in the project: a
+  field of its own that tickets hold, a dashboard tile, a workflow move, a
+  ticket its account changed, or a ticket of the last year that names it.
+  With none it is dropped; with signs only inside Jira, Vantage takes it
+  on; else the estate rebuilds it as a listener on the hub's changes. To
+  answer one yourself, name it by its key in the mapping: `addons:
+  { com.example.stamper: estate }`, or `vantage`, or `dropped`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

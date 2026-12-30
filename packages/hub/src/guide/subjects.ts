@@ -19,7 +19,8 @@ import { agentTemplates, served, type AgentTemplate, type Facts } from '../templ
 import { usableTemplates } from '../templates/usable.ts';
 import { holding } from '../toolshed/packs.ts';
 import type { CoveredFeature } from './seen.ts';
-import { ASKED, listed, namesIn, touchOf, usesOf, versionOf, whenOf } from './subject-words.ts';
+import { listed } from './cron-words.ts';
+import { ASKED, namesIn, touchOf, usesOf, versionOf, whenOf } from './subject-words.ts';
 
 const SUBJECT = /^(agent|tool|persona|pack):\S+$/;
 /** Whether a page's feature is an agent, a tool, or a group of people, and no feature of a program. */

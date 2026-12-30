@@ -87,7 +87,7 @@ describe('the public view of a request', () => {
     const item = '/api/v1/items/ASK-1';
     expect(await read('page', `/w/${slug}/work/ASK-1`)).toBe(200);
     expect(await read('page model', `/w/${slug}/work/ASK-1`, { [PAGE_HEADER]: '1' })).toBe(200);
-    for (const [name, path] of [['item', ''], ['history', '/history'], ['notes', '/notes'], ['moves', '/moves']] as const) expect(await read(name, `${item}${path}`)).toBe(200);
+    for (const [name, path] of [['item', ''], ['history', '/history'], ['notes', '/notes'], ['moves', '/moves'], ['one move', '/moves?to=duplicate']] as const) expect(await read(name, `${item}${path}`)).toBe(200);
     expect(await read('list', '/api/v1/items?asker=me')).toBe(200);
     expect(await read('feed', '/api/v1/changes?after=0&limit=500')).toBe(200);
     expect(await read('its file', `${item}/files/${idOf('choices.txt')}`)).toBe(200);

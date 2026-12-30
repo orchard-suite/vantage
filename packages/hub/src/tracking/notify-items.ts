@@ -10,6 +10,7 @@
 import { jobActsFor } from '../jobs/triage.ts';
 import { stepsOf } from './lanes.ts';
 import { scopeNamed } from '../scopes/repo.ts';
+import { ruleLabels } from './rules.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -68,7 +69,7 @@ async function mentionedIn(db: Db, orgId: string, workspaceId: string, text: str
 /** "<agent> for <person>", or the person alone, as a notice names who acted. */
 async function actorLabel(db: Db, actor: Actor): Promise<string> {
   if (actor.kind === 'system') return 'The hub';
-  if (actor.kind === 'app' || !actor.userId) return 'An app';
+  if (actor.kind === 'app' || !actor.userId) return (actor.userId && (await ruleLabels(db, [actor.userId])).get(actor.userId)) || 'An app';
   const person = (await maybe<{ label: string }>(db, 'select coalesce(email, display_name, subject) as label from users where id = $1', [actor.userId]))?.label ?? 'Someone';
   const agent = actor.agentId ? (await agentLabels(db, [actor.agentId])).get(actor.agentId) : undefined;
   return agent ? `${agent} for ${person}` : person;

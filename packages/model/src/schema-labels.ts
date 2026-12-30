@@ -23,7 +23,6 @@ export const KindLabelSchema = z
     hints: z.record(z.string(), z.string().min(1).max(CHOICE_HINT_MAX)).optional().describe('For a choice: when each value applies, by the value'),
     min: z.number().optional().describe('For a number: the least it may be'),
     max: z.number().optional().describe('For a number: the most it may be'),
-    required: z.literal(true).optional().describe('For a choice: every new item names one, and nobody clears it. Work an import, a mirror, or a copy brings with none takes the last choice'),
+    required: z.literal(true).optional().describe('Every new item names one, and nobody clears it. Work an import or a copy brings, or the hub files, with none takes the last choice of a choice, and comes in without any other'),
   })
-  .strict()
-  .refine((l) => !l.required || l.type === 'choice', { message: 'only a choice may be required', path: ['required'] });
+  .strict();

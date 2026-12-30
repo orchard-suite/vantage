@@ -148,13 +148,23 @@ pictures:
     crop: {y: 370, height: 510}
   - name: kinds-edit
     at: /w/beacon/flow/beacon-roadmap-kind
-    size: {width: 1300, height: 2300}
-    crop: {y: 1310, height: 620}
+    size: {width: 1300, height: 2400}
+    of: 'css .fl-edit'
+    crop: {height: 620}
   - name: kinds-code
     at: /w/beacon/flow/beacon-roadmap-kind
     size: {width: 1300, height: 2300}
     of: 'css .fl-proof'
     pad: 12
+  - name: kinds-rules
+    at: /w/beacon/flow/beacon-roadmap-kind
+    size: {width: 1300, height: 2300}
+    of: 'css #rules'
+    pad: 12
+  - name: kinds-form
+    at: '/w/returns-desk?tab=work&view=board&query=kind:%20returns-desk/returns-kind&sort=rank'
+    crop: {height: 700}
+    steps: [{drag: 'text "The blue kettle came back with a cracked lid"', to: 'text "Nothing here."'}, {see: css .mv-dlg}]
   - name: kinds-list
     at: /settings/spaces/beacon
     size: {width: 1100, height: 2400}

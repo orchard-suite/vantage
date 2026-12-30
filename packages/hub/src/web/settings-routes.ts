@@ -24,6 +24,7 @@ import { kindSetup } from './work-routes.ts';
 import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { workspaceScope } from '../scopes/outline.ts';
+import { moveReportOf } from '../sources/move-report.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
@@ -114,7 +115,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders] = await Promise.all([
+    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer, builders, move] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
@@ -131,6 +132,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       jobActsIn(ctx.dbRead, [workspace.id]),
       layerVersions(ctx.dbRead, p.orgId, workspaceLayer(workspace.id), 5).then((rows) => rows.find((r) => r.state === 'live')),
       workspace.kind !== 'area' && (owner || can(p, 'money', 'read')) ? builderLimits(ctx, p, workspace) : Promise.resolve(undefined),
+      moveReportOf(ctx.dbRead, workspace.id),
     ]);
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
@@ -148,6 +150,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       activity,
       setup,
       source,
+      ...(move ? { move } : {}),
       scopes,
       guestLinks: ctx.config.GUEST_LINKS,
       triage: (jobs.get(workspace.id) ?? []).includes('triage'),

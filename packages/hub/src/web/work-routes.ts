@@ -75,6 +75,7 @@ import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
 import { commentShown } from '../page-comments/work.ts';
 import { itemAgents } from './item-runs-data.ts';
+import { pressRules } from '../tracking/rule-pass.ts';
 import { timelineOf } from './item-timeline.ts';
 import { READINGS_MAX, historyOf, isGoal, readingsOf } from '../tracking/goal.ts';
 import { sightOf } from '../tracking/goal-sight.ts';
@@ -355,6 +356,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       charting: charting || undefined,
       findsProof: isWorked(def) && owedBy(f.item) === p.userId && f.item.class !== 'parked' && f.item.grade !== 'proven' ? true : undefined,
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
+      presses: f.caller.role === 'author' && !f.locked ? await pressRules(ctx.dbRead, p.orgId, f.kind) : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       ...(plan ? { plan, run: runSheet(plan.schedule, f.item.key, card.holders[0]) } : {}),
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),

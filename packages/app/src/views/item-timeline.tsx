@@ -19,7 +19,7 @@ import { ReplyForm } from './item-reply.tsx';
 import { Time } from '../kit/time.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
-const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker' };
+const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker', rule: 'Rules' };
 
 const Keyed = ({ html, className }: { readonly html: string; readonly className?: string }) => <span {...(className ? { className } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -50,7 +50,7 @@ function Face({ r }: { readonly r: Extract<TlRow, { kind: 'one' }> }) {
     );
   return (
     <span className="tl-proof" aria-hidden="true">
-      <Icon name="check" size={12} />
+      <Icon name={r.by === 'rule' ? 'flow' : 'check'} size={12} />
     </span>
   );
 }
@@ -178,10 +178,10 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           <b>{r.by === 'person' ? <PersonName who={r.who}>{r.name}</PersonName> : r.name}</b>
           {r.forWhom ? (
             <span className="tl-for">
-              for <PersonName who={r.forWho ?? r.forWhom}>{r.forWhom}</PersonName>
+              {r.by === 'rule' ? 'pressed by' : 'for'} <PersonName who={r.forWho ?? r.forWhom}>{r.forWhom}</PersonName>
             </span>
           ) : null}
-          {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
+          {r.by === 'agent' || r.by === 'tracker' || r.by === 'rule' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
           {r.audience ? <span className={r.audience === 'public' ? 'tl-tag tl-by-proof' : 'tl-tag'}>{r.audience === 'public' ? 'Public' : 'Team'}</span> : null}
           {r.spent ? <span className="tl-spent">{r.spent}</span> : null}

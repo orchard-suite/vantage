@@ -15,6 +15,7 @@ import { kindDiff, type KindDiff } from '../setup/kind-diff.ts';
 import { shippedDef, type KindDef } from '../tracking/kinds.ts';
 import { drawnMoves } from '../tracking/proof-shows.ts';
 import { stateIdOf } from './mirror-ids.ts';
+import { laidOver, type Asks } from './mirror-asks.ts';
 import { moveMarks } from './mirror-moves.ts';
 import type { Workflow } from './mirror-workflow.ts';
 
@@ -87,17 +88,20 @@ export function nearestBase(w: Workflow, chose: ReadonlySet<string>): Landing {
  * The workflow with its states as they land on the base, and the mapping's
  * ids moved with them. `had` is the lifecycle the kind drew itself before:
  * what an owner added to one of its states (a limit, a page) or its moves (an
- * approval, a need) stays.
+ * approval, a need) stays. `wrote` is what the mirror itself put on those
+ * moves, by `from>to`, so a rule the tracker drops goes; the answer says
+ * what it puts there now.
  */
-export function onBase(w: Workflow, l: Landing, had?: Pick<KindDef, 'states' | 'moves' | 'drawn'>): Workflow {
+export function onBase(w: Workflow, l: Landing, had?: Pick<KindDef, 'states' | 'moves' | 'drawn'>, wrote: Readonly<Record<string, Asks>> = {}): Workflow & { readonly wrote: Readonly<Record<string, Asks>> } {
   const to = (id: string): string => l.idOf.get(id) ?? id;
   const kept = new Map((had?.states ?? []).map((s) => [s.id, s]));
   const states = l.states.map((s) => ({ ...(kept.get(s.id) ?? {}), ...s }));
   const stateOf = new Map([...w.stateOf].map(([status, id]) => [status, to(id)]));
   const mapped = Object.fromEntries(Object.entries(w.mapped).map(([name, id]) => [name, id === null ? null : to(id)]));
   const drawn = new Map((had ? drawnMoves(had) : []).filter((m) => !m.free).map((m) => [`${m.from}>${m.to}`, m]));
-  const moves = l.moves?.map((m) => ({ ...(drawn.get(`${m.from}>${m.to}`) ?? {}), ...m }));
-  return { states, stateOf, mapped, chosen: new Set([...w.chosen].map(to)), ...(moves ? { moves, roles: w.roles ?? {} } : {}) };
+  const laid = l.moves?.map((m) => laidOver(m, drawn.get(`${m.from}>${m.to}`), wrote[`${m.from}>${m.to}`]));
+  const mine = Object.fromEntries((laid ?? []).flatMap((x) => (Object.keys(x.wrote).length ? [[`${x.move.from}>${x.move.to}`, x.wrote]] : [])));
+  return { states, stateOf, mapped, chosen: new Set([...w.chosen].map(to)), ...(laid ? { moves: laid.map((x) => x.move), roles: w.roles ?? {} } : {}), wrote: mine };
 }
 
 /** What a workflow is, for telling two projects' apart: its base, its states, each by id, name, and class, and its moves where not every one is open to any member. */

@@ -297,7 +297,9 @@ Required additions:
   words to cut. A render draws one slide (`deck#slide`) or every slide on
   one sheet. The viewer shows a deck in its own slide view, never on the
   diagram canvas: one slide fitted whole, a strip of every slide beside it
-  (under it on a phone), its number, buttons, and a swipe to move, and
+  (under it on a phone), its number, buttons, and a swipe to move, two
+  fingers to zoom in on it (a zoomed slide moves under one finger and
+  never turns under a touch), and
   each slide's notes in the view card. The keys slide software uses turn
   the slides, in the slide view and while presenting: every arrow, Page
   Up and Page Down (what a presenter's clicker sends), Space, Home, and
@@ -4429,7 +4431,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a status the base names takes its state, the kind names the base and only
   what its workflow changes from it, every move free, and a workflow several projects
   share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
-  setup names each workflow's base and what fits it poorly; the mirror's own
+  setup names each workflow's base and what fits it poorly; each move takes
+  the fields the tracker needs and shows on it and the ones it sets, and the
+  kind requires the fields a new ticket needs, where the mapping places them,
+  with the rest listed by name (VAN-3175 point 5); the mirror's own
   board views give way to a new workflow, and a person's view that names a
   state it drops holds it back; the
   mapping maps each status to its own state with one full read owed, and each
@@ -4445,6 +4450,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ship in and `relates` to those it was found in, by the version's id; the
   milestones number in a series of their own until the cutover, so none takes a
   ticket's number; and a mirror that first learns of versions owes a full read.
+  The project's automation rules are rules of the mirror's kind (VAN-3176), run
+  by the hub from the cutover; one with a step that has no form here is not
+  written, and a step that reaches outside is named for the estate to build as
+  its own listener.
   Each dashboard shared with the connection that shows the project is a
   dashboard of the mirror's space (VAN-3175 point 7, VAN-5058 point 7): a tile
   that lists tickets is a panel over a saved query made from its Jira filter, a
@@ -4453,6 +4462,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   here, and a dashboard whose owner is gone, are named in what did not come
   across; a dashboard a person keeps private cannot be read, and the report
   says so.
+  About once a day a run reads what the team uses in the tracker, and the hub
+  keeps a move report of it (VAN-3175 points 6 to 8): each workflow, field,
+  board, version, filter, sprint, dashboard, automation, add-on, request type,
+  queue, target, and approval with one answer and what Vantage does in its
+  place, the people the hub cannot name with the open items they hold, and what
+  the sign-in could not read with the reach that opens it. One number, the things
+  that come across whole of the things in use, heads the mirror's space and the
+  space it sits under.
   What does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
@@ -4754,7 +4771,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   their items is in or a label one of them needs (VAN-3025). A lifecycle is a
   view of kind `lifecycle`: states in four classes (not started, in
   progress, done, parked), and moves that name who may make them and what
-  they need. One gate refuses every move the view does not draw. A parent
+  they need. A move also names the fields its form shows, the labels it
+  sets or clears, and whether it hands the item to its asker or its mover
+  (VAN-3175 point 5); values sent with a move count for what it needs, and
+  land with it in one write. One gate refuses every move the view does not draw. A parent
   state can be worked out from its parts. A state can have a page, and
   the view shows a live count per state. The hub ships work item,
   roadmap item, and milestone (VAN-3015).
@@ -4823,7 +4843,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and `estimate` beside the root's `type`, `size`, `priority`, `start`,
   and `due`. Type (story, bug, task) is on the work item itself, so
   every type of work carries it, and it is required: no new item is
-  made without one and nobody clears it (VAN-3211). It carries `feature` and
+  made without one and nobody clears it (VAN-3211). A kind may require any
+  label of a new item the same way, whatever the label's type. It carries `feature` and
   `domain` as well; the roadmap item carries all three as well: the catalog keys of the features it changes, or of a domain
   while no feature fits (VAN-3211, ORC-1030). The hub keeps no list of
   domains and features; each page that names one reads it live from the
@@ -5007,7 +5028,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
   event; a save that would leave items holding one is refused. A save
   that takes a stage or field away is refused while a board view, a
-  list default, or a saved query names it, and the refusal names each
+  list default, a saved query, or a rule names it, and the refusal names each
   (VAN-3179 point 6); each kind of setup is one reader in
   `packages/hub/src/setup/`, so a new kind of setup adds one file. The
   flow page previews the items a save moves or strands and the setup it
@@ -5016,7 +5037,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   copied (VAN-3179 point 3): its file holds, and its flow page shows, its
   difference from that base, and a new kind starts from a template or on any kind
   its maker can read. A space's unused setup (stages no
-  item entered, board views and shared dashboards nobody opened, shared
+  item entered, rules that never ran, board views and shared dashboards nobody opened, shared
   saved queries nobody ran, over a window of 90 days or one it reads) is
   read at `<space>#unused` and raises the `unused-setup` insight, whose
   act is a clean-up proposal to the space's leads, whose changes remove
@@ -5026,6 +5047,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
+- **Rules.** A kind holds rules (VAN-3176): what starts one (an item event, a
+  time, a person's press), what must hold (item queries), and its acts in
+  order. The hub runs them with no model call (`tracking/rule-pass.ts` finds
+  what starts one, `tracking/rule-run.ts` runs it). Each act is a verb a person
+  has, through the one gate, on the item's history as the rule; a rule never
+  approves, never checks, and never reaches outside the hub. A run is made once
+  for its cause, a chain stops 5 deep, and a rule that fails 5 times in a row
+  stops and tells the space's leads, who turn it on again. `<space>#rules` and
+  the kind's flow page show each with how often it ran.
 - **Who asked.** An item someone other than the reader filed names its
   asker in its header, before the owner (VAN-5039 point 2): name and
   face, standing in the space, when they filed it, and how it came in.
@@ -7221,9 +7251,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   module app an admin registered: its `source` must be `app:<client
   id>` of the app that signs it, and the app must work the request kind
   it files into, or nothing is filed (Orchard decision 1008, point 4).
-  `vantage.request.filed` files a request for the asker it names, a
-  person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
-  (VAN-3029). Its data says `by: mail` for one that came as mail. `vantage.tracker.changed` has each live mirror of the
+  `vantage.request.filed` files a request for the asker it names, who
+  files into the space (VAN-2027), in the scope it names; one source and id files once
+  (VAN-3029). Its data says `by: mail` for one that came as mail. An asker the hub has not met becomes a pending person. Its
+  words are swept for secrets before they are stored, and each file waits
+  under `held/` in the blob store until the `file-sweep` job has read it:
+  text in the hub, a picture or a PDF by the renderer's `/read`, which
+  holds no secret and reaches no network. A hit is masked in text and
+  deletes any other file, as does a file nothing could read; a `masked` or
+  `withheld` event says the kind and never the value (Orchard decision
+  1026). `packages/connectors/src/secret-mask.ts` is the one scanner. `vantage.tracker.changed` has each live mirror of the
   tickets it names read them again from the tracker (VAN-3076).
 - **A person's own work** (`@me`), drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it supersedes; a review, a question for the

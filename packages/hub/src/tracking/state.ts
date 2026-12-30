@@ -28,7 +28,7 @@ import type { InPlan } from './in-plan.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent, NoteFile } from './audience.ts';
-export type { Choice, QuestionShape };
+import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -174,7 +174,7 @@ export type EventData =
   | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
   | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
-  | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy }
+  | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy; /** The move the item just made set it (VAN-3175). */ readonly onMove?: true }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2031). */
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
@@ -208,8 +208,8 @@ export type EventData =
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
   | { readonly type: 'erased'; readonly reason: string }
-  /** Values shaped like a secret that a source brought in, masked where the item keeps them (VANW-909); the item is flagged so its owner has them rotated at the source. */
-  | { readonly type: 'masked'; readonly count: number }
+  /** What the hub kept out for looking like a secret (`masked.ts`): a value masked, or a file an app sent that it deleted. The item is flagged, so its people have the secret changed. */
+  | MaskedEvent | WithheldEvent
   // A discard and its undo (VAN-3109); `to` is the id of the item that replaced it.
   | { readonly type: 'discarded'; readonly by: string; readonly note: string; readonly to?: string }
   | { readonly type: 'restored'; readonly by: string; readonly note?: string }
@@ -278,9 +278,9 @@ export type EventData =
   | { readonly type: 'split'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[] }
   /** An item took another in (VAN-0007): the other, by id and key, the links it carried over, and how many notes. */
   | { readonly type: 'merged'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[]; readonly notes: number }
-  | { readonly type: 'assigned'; readonly owner: Owner | null }
+  | { readonly type: 'assigned'; readonly owner: Owner | null; readonly onMove?: true }
   /** `held` marks an owner holding it back from their agents (VAN-3129), not only taking a delegation back. */
-  | { readonly type: 'delegated'; readonly to: Delegation | null; readonly held?: true }
+  | { readonly type: 'delegated'; readonly to: Delegation | null; readonly held?: true; readonly onMove?: true }
   | { readonly type: 'scoped'; readonly scope: string | null }
   /** A person's hours on the item for one day (VAN-3095): the newest for a person and day counts, and 0 takes it back. `line` is the charge line they picked when more than one fits. */
   | { readonly type: 'timed'; readonly userId: string; readonly day: string; readonly hours: number; readonly note?: string; readonly line?: string }
@@ -570,7 +570,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'note-audience':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience':
       return s;
   }
 }
