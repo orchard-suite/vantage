@@ -1,7 +1,7 @@
 /** The flow editor edits who makes each move and which checks a stage reads (VAN-3063). */
 import { expect, test } from 'bun:test';
 import type { LifecycleMove, LifecycleState } from '@vantage/model';
-import { layActors } from '../tracking/kinds.ts';
+import { layActors } from '../tracking/kind-changes.ts';
 import { editOf, lifecycleFrom, ownersOf, ownersText } from './lifecycle-edit.ts';
 
 const states: LifecycleState[] = [

@@ -4420,8 +4420,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   also carries the project's setup, its statuses and boards (VAN-3052): each
   status is one state of the kind's lifecycle, with the class the mapping
   gave it or Jira's category, on the nearest shipped base (VAN-3179 point 4):
-  a status the base names takes its state, the kind names the base and draws
-  a free lifecycle only where it differs, and a workflow several projects
+  a status the base names takes its state, the kind names the base and only
+  what its workflow changes from it, every move free, and a workflow several projects
   share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
   setup names each workflow's base and what fits it poorly; the mirror's own
   board views give way to a new workflow, and a person's view that names a
@@ -4723,7 +4723,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   still names it. A base is a shipped kind or another kind's
   address in any workspace the writer can read; a chain of bases ends at a
   shipped kind, and a loop is refused. A kind takes its base's labels,
-  roles, parts, and lifecycle, unless it draws its own lifecycle. A change
+  roles, parts, and lifecycle. One that does some steps differently names
+  only the difference, under `kind.changes` (VAN-3179 point 3): the states
+  and moves it changes, adds, or leaves out, laid over the base as the
+  base is now. A whole lifecycle over a base is refused, and the worker, as
+  it starts, writes one an older release kept as its changes. A change
   to a base reaches every kind built on it in the same save, and is
   refused, naming the kinds and items, when it would drop a state one of
   their items is in or a label one of them needs (VAN-3025). A lifecycle is a
@@ -4955,7 +4959,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   shipped definition, and then judges each item that waits at a check
   proof makes: fully ticked ones pass on their proof, and the rest go
   back to building with a note naming the lines that lack evidence. Its lifecycle is binding:
-  a kind built on it that draws its own may leave out an optional state
+  a kind built on it that changes its steps may leave out an optional state
   and rename a state, and the save is refused when it drops a state, a
   class, a gate, or a proof move, or draws a move around a gate. A move
   out of a kind's inbox (a first state that leads on to another not
@@ -4976,8 +4980,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   flow page previews the items a save moves or strands and the setup it
   breaks, and lists the kind's saved versions, any of which a person
   puts back through the same checks. A kind is built on a base, never
-  copied (VAN-3179 point 3): its flow page shows it as its difference
-  from that base, and a new kind starts from a template or on any kind
+  copied (VAN-3179 point 3): its file holds, and its flow page shows, its
+  difference from that base, and a new kind starts from a template or on any kind
   its maker can read. A space's unused setup (stages no
   item entered, board views and shared dashboards nobody opened, shared
   saved queries nobody ran, over a window of 90 days or one it reads) is

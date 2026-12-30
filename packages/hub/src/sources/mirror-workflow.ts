@@ -9,11 +9,11 @@
  * (`mirror-base.ts`, VAN-3179 point 4), or on the kind that holds a
  * workflow several projects share. The tracker's transitions are not read,
  * so the lifecycle is free: every move between two states is drawn. The
- * kind names its base and draws only a lifecycle that differs from it, the
+ * kind names its base and only what its workflow changes from it, the
  * states it no longer draws restated to the nearest one, and the mapping
  * maps each status to its own state.
  */
-import { isMap, isSeq, parseDocument, type Document as YamlDocument } from 'yaml';
+import { isMap, isSeq, parseDocument } from 'yaml';
 import type { SetupStatus, TrackerSetup } from '@vantage/connectors';
 import type { KindLabel, LifecycleState } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -22,9 +22,11 @@ import { HttpError } from '../http.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { DAY_LABELS, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import type { Lifecycle } from '../tracking/kind-changes.ts';
+import { writeSteps } from '../tracking/kind-whole.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 
-/** The id of the lifecycle view a mirror draws in its kind's document. */
+/** The id of the lifecycle view a mirror drew in its kind's document before a kind named only what it changes (VAN-3179 point 3). */
 export const WORKFLOW_VIEW = 'tracker-workflow';
 
 /** A state id from a status's name: lower case words joined by dashes, starting with a letter. */
@@ -99,8 +101,8 @@ export function workflowOf(setup: TrackerSetup, statuses: readonly SetupStatus[]
   return { states, stateOf, mapped, chosen };
 }
 
-/** Whether the kind draws its lifecycle in its own document as the mirror's workflow. */
-export const drawsOwn = (kind: KindRow): boolean => kind.definition.drawnIn.view === WORKFLOW_VIEW && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind;
+/** Whether the kind's own file holds the mirror's workflow: as what it changes from its base, or as the view a mirror drew before. */
+export const drawsOwn = (kind: KindRow): boolean => !!kind.definition.drawnIn.changed || (kind.definition.drawnIn.view === WORKFLOW_VIEW && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind);
 
 /** Whether the kind already follows this workflow on this target. */
 export function drawsWorkflow(kind: KindRow, w: Workflow, target: FlowTarget): boolean {
@@ -129,42 +131,24 @@ function restateOf(kind: KindRow, w: Workflow, mapping: Mapping): Record<string,
   return out;
 }
 
-/** The lifecycle view, written into the document's views in place of the one the mirror drew before; none when the kind follows its base. */
-export function setView(text: YamlDocument, name: string, states: readonly LifecycleState[] | undefined): void {
-  if (!isSeq(text.get('views'))) text.set('views', text.createNode([]));
-  const seq = text.get('views');
-  if (!isSeq(seq)) throw new HttpError(409, `${name}'s document has no views list`);
-  const at = seq.items.findIndex((v) => isMap(v) && v.get('id') === WORKFLOW_VIEW);
-  if (!states) {
-    if (at >= 0) seq.items.splice(at, 1);
-    return;
-  }
-  // The tracker's transitions are not read, so any card goes anywhere (VAN-3154).
-  const view = { id: WORKFLOW_VIEW, kind: 'lifecycle', title: `How ${name} moves in its tracker`, question: 'Where does each ticket stand, as its tracker says?', direction: 'right', free: true, states, moves: [] };
-  const node = text.createNode(view);
-  const items: unknown = node.get('states');
-  if (isSeq(items)) for (const item of items.items) if (isMap(item)) item.flow = true;
-  if (at >= 0) seq.items[at] = node;
-  else seq.items.push(node);
-}
+/** A workflow as steps: the tracker's transitions are not read, so any card goes anywhere (VAN-3154). */
+export const stepsOfWorkflow = (w: Workflow): Lifecycle => ({ states: w.states, moves: [], free: true });
 
 /** The labels the kind has now that its new base lacks and its file does not name, which it keeps as its own. */
 function keptLabels(kind: KindRow, base: Pick<KindDef, 'labels'>, own: ReadonlySet<string>): KindLabel[] {
   return kind.definition.labels.filter((l) => !own.has(l.name) && !base.labels.some((b) => b.name === l.name) && !DAY_LABELS.some((d) => d.name === l.name));
 }
 
-/** Puts the kind on its target: names the base, draws the workflow as its own lifecycle where it differs, keeps its labels, and restates what it no longer draws. */
-export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow, w: Workflow, mapping: Mapping, target: FlowTarget, base: Pick<KindDef, 'labels'>): Promise<void> {
+/** Puts the kind on its target: names the base, names what the workflow changes from it, keeps its labels, and restates what it no longer draws. */
+export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow, w: Workflow, mapping: Mapping, target: FlowTarget, base: KindDef): Promise<void> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
   const text = parseDocument(head.yaml);
   const block = text.get('kind');
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
-  setView(text, kind.definition.name, target.own ? w.states : undefined);
   block.set('base', target.base);
-  if (target.own) block.set('lifecycle', WORKFLOW_VIEW);
-  else block.delete('lifecycle');
+  writeSteps(text, base, target.own ? stepsOfWorkflow(w) : base);
   const labels = block.get('labels');
   const own = new Set(isSeq(labels) ? labels.items.flatMap((l) => (isMap(l) ? [String(l.get('name'))] : [])) : []);
   const keep = keptLabels(kind, base, own);

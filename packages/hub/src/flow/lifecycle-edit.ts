@@ -118,13 +118,17 @@ export function lifecycleFrom(e: LifecycleEdit, before: { readonly states: reado
   });
   const moves = e.moves.map((m): LifecycleMove => {
     const label = m.label.trim();
-    const was = before.moves.find((x) => !x.free && x.from === m.from && x.to === m.to && (x.label ?? '') === label);
-    const { approval: _a, needs: oldNeeds, who: _w, people: oldPeople, agents: _g, ...rest } = was ?? ({ from: m.from, to: m.to } as LifecycleMove);
+    // The move it was, by its label, or, when only its label changed, as the one move between the two states.
+    const pair = before.moves.filter((x) => !x.free && x.from === m.from && x.to === m.to);
+    const alone = pair.length === 1 && e.moves.filter((x) => x.from === m.from && x.to === m.to).length === 1;
+    const unnamed = `${m.from} to ${m.to}`;
+    const was = pair.find((x) => (x.label ?? unnamed) === label) ?? (alone ? pair[0] : undefined);
+    const { approval: _a, label: oldLabel, needs: oldNeeds, who: _w, people: oldPeople, agents: _g, ...rest } = was ?? ({ from: m.from, to: m.to } as LifecycleMove);
     const needs = [...new Set([...(oldNeeds ?? []).filter((n) => n !== 'note'), ...(m.note ? ['note'] : [])])];
     // People or agents alone is written in who (VAN-3063); a move for people where a label says so keeps that.
     const who = [...m.who.filter((w) => w !== 'people' && w !== 'agents'), ...(m.by === 'both' ? [] : [m.by])];
     const label2 = typeof oldPeople === 'object' && m.by === 'both' ? { people: oldPeople } : {};
-    return { ...rest, from: m.from, to: m.to, ...(label ? { label } : {}), who, ...label2, ...(m.approval ? { approval: true } : {}), ...(needs.length ? { needs } : {}) };
+    return { ...rest, from: m.from, to: m.to, ...(label && !(label === unnamed && was && oldLabel === undefined) ? { label } : {}), who, ...label2, ...(m.approval ? { approval: true } : {}), ...(needs.length ? { needs } : {}) };
   });
   return { states, moves };
 }

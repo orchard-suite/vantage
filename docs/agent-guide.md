@@ -4436,10 +4436,12 @@ views: []
   is ticked and a release carries every commit that names the item.
   An estate keeps one type for many teams this way, and each team adds
   what it needs: `base: shop/shop-work` takes its labels, roles, parts, and
-  lifecycle, unless the file draws its own lifecycle. A chain of bases
+  lifecycle. Steps it does differently go under `changes`, never in a
+  lifecycle of its own (guide#change-a-bases-steps). A chain of bases
   ends at a shipped type; a loop, or a chain that ends at a type built on
   nothing, is refused.
-- A change to a base reaches every type built on it when it is saved. A
+- A change to a base reaches every type built on it when it is saved, one
+  that changes some of its steps too. A
   change that drops a state an item of one of those types is in, or a
   label one of their moves needs, is refused, naming the types and the
   items it would strand. A base keeps its type block while a type builds
@@ -4500,7 +4502,8 @@ views: []
   question parked in a state goes back to the state it was asked in,
   when the lifecycle still draws it (else to the mapped one), with its
   question open there (VAN-3137). A type that
-  follows its base's lifecycle moves with its base's map. Leave the map
+  follows its base's lifecycle, whole or with changes, moves with its
+  base's map, and its own map lays over it. Leave the map
   in the file; it is the record of what moved.
 - A save that changes a type's moves works its open items out again
   under the moves it draws now, once the save commits: a type that
@@ -4563,8 +4566,10 @@ views: []
   type page offers every type in a space you open, and `POST
   /api/v1/workspaces/<space>/kinds` takes `{"name", "base":
   "<space>/<kind>"}` in place of a template. The new type follows its
-  base, so a fix to the base reaches it, until a lead saves a path of its
-  own. Nothing copies a type's lifecycle into another; write `base:`.
+  base, so a fix to the base reaches it. When a lead changes its steps on
+  the flow page, the save writes only what they changed, and the rest
+  still follows. Nothing copies a type's lifecycle into another; write
+  `base:`.
 
 ### Unused setup
 
@@ -4574,7 +4579,7 @@ queries shared in it, and the dashboards it shares. A space shows the pieces nob
 window, 90 days unless it asks for another (VAN-3179 point 8):
 
 - a stage no item entered in the window and none stands in now, on a
-  kind older than the window that draws its own flow. A parked stage and
+  kind older than the window that draws or changes its own steps. A parked stage and
   a stage a binding base keeps are never offered;
 - a board view nobody opened in the window;
 - a saved query shared in the space that nobody ran in the window;
@@ -4673,10 +4678,53 @@ says it.
   names each. Move an item this way when it sits with the wrong team;
   never file it again and drop the old one.
 
+### Change a base's steps {#change-a-bases-steps}
+
+A type with a base never draws its steps whole. Its file names only what
+it does differently, under `kind.changes`, and the hub lays that over the
+base each time either is saved (VAN-3179 point 3). A state the base
+renames, a state it adds, and a move it adds or fixes all reach the type,
+whatever else it changed.
+
+```yaml
+kind:
+  name: Checkout work
+  base: shop/shop-work
+  changes:
+    states:
+      - { id: review, text: Peer review }                             # the base's state: only its name changes
+      - { id: qa, text: In QA, class: in-progress, after: review }    # a state of its own
+    moves:
+      - { from: review, to: done, who: [owner] }                      # the base's move: only who makes it changes
+      - { from: review, to: qa, label: send to QA }                   # a move of its own
+      - { from: qa, to: done, label: passed, who: [author] }
+    leave_out:
+      states: [aside]                                                 # its moves go with it
+      moves: [{ from: open, to: done }]
+```
+
+- A state with an id the base draws changes only the values it names. Any
+  other id is a state of its own, and needs `text` and `class`. `after` or
+  `before` names the state it stands beside; a new one with neither comes
+  last. The first state is where a new item starts.
+- A move is named by `from` and `to`. One the base draws changes only the
+  values it names; `who` is named whole. Any other is a move of its own.
+- `null` takes a value of the base's off: `{ id: review, limit: null }`.
+- `leave_out` names the states and moves it does not draw. Where the base
+  draws two moves between the same two states, leave the pair out and draw
+  each of yours whole.
+- `free` and `binding` go here too, only where they differ from the base.
+- A change to a base is refused, naming the type, when a type on it
+  changes a state the base takes away. A state the type left out goes
+  with no word.
+- A save of a file that names a base and draws a whole lifecycle is
+  refused, and the answer holds the `changes` to write in its place.
+
 ### Lifecycle: how a type of item moves {#lifecycle-how-a-kind-of-item-moves}
 
 A lifecycle is a view of type `lifecycle` in the type's file, named by
-`kind.lifecycle`. States are boxes and moves are arrows. The hub refuses
+`kind.lifecycle`. Only a type with no base draws one; a type with a base
+names what it changes (guide#change-a-bases-steps). States are boxes and moves are arrows. The hub refuses
 every move the picture does not draw, so the picture of the process is
 the process.
 
@@ -4800,7 +4848,7 @@ views:
 - Two moves never join the same two states; a move is named by where it
   goes.
 - `binding: true` on a lifecycle binds the types built on it. One that
-  draws its own lifecycle may leave out a state marked `optional: true`,
+  changes its steps may leave out a state marked `optional: true`,
   rename a state's text, narrow `who`, and add states and moves. It keeps
   every other state with its class, every move of the base with its
   `approval`, `people`, `independent`, `proof`, and `step`, and every move into a
@@ -4964,8 +5012,8 @@ its proof:
   Sprout button is the way in.
 
 A type that ships on its deploy and has no rollout leaves out `releasing`
-by drawing its own lifecycle with a proof move from `shipping` to
-`done`. No lifecycle draws a state that waits for a person: a question
+under `changes` and draws a proof move from `shipping` to `done`
+(guide#change-a-bases-steps). No lifecycle draws a state that waits for a person: a question
 is a fact on the item, asked in any state (guide#agents-on-items).
 
 A space gets a list on this base, a type named Agentic work at
@@ -13041,11 +13089,11 @@ to that link.
   workflow cannot. A status whose name is a state of the base takes that
   state, with the base's id, name, and class (Jira's To Do is `todo`,
   Canceled is parked), unless the mapping chose its class; the rest keep
-  their own. The type names the base and draws the states as its own
-  lifecycle, `tracker-workflow`, free, since Jira's transitions are not
-  read; one that is the base as it stands draws none and follows it. So
-  the type reads as its difference from the base: what it adds and what
-  it leaves out. A workflow several projects share becomes one base: the
+  their own. The type names the base and, under `changes`, only what the
+  workflow does differently: the states it adds and leaves out. Any card
+  goes anywhere, since Jira's transitions are not read, so it leaves out
+  the base's own moves too. A workflow that is the base as it stands
+  changes nothing and follows it. A workflow several projects share becomes one base: the
   run that first finds a second project with the same workflow makes a
   type for it, `<space>/tracker-flow-<id>`, and each project's type
   builds on it from its own run, so a change to it reaches them all. A

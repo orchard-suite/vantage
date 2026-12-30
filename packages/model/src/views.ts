@@ -3,7 +3,8 @@
  * concrete relation list; sequence, flow, and walkthrough views have their
  * node references checked.
  */
-import { OWN_KIND, type Document, type FlowStep, type LifecycleView, type RelationView, type SequenceStep, type StateClass } from './schema.ts';
+import { OWN_KIND, type Document, type FlowStep, type LifecycleView, type RelationView, type SequenceStep } from './schema.ts';
+import type { StateClass } from './schema-lifecycle.ts';
 import type { ModelNode, ModelRelation, ResolvedPath, ResolvedView, ResolvedRelationView } from './model.ts';
 import type { DiagnosticBag } from './diagnostics.ts';
 import { expandRelation, type RefResolver } from './resolve.ts';

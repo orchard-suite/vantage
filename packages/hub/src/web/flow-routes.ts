@@ -15,7 +15,7 @@ import { HttpError, unauthorized } from '../http.ts';
 import { spaceName, when } from './library.ts';
 import { listVersions } from '../documents/repo.ts';
 import { userLabels } from '../mentions.ts';
-import { isShipped, kindNamed, kindsIn, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { drawsSteps, isShipped, kindNamed, kindsIn, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { diffLines, kindDiff, stageNames } from '../setup/kind-diff.ts';
 import { find } from '../tracking/read.ts';
 import { specOf } from '../flow/shape.ts';
@@ -44,7 +44,7 @@ async function flowBase(ctx: AppContext, def: KindDef, readable: readonly Access
   if (!base) return undefined;
   const at = row ? readable.find((w) => w.id === row.workspace_id) : undefined;
   const name = row ? `${row.name}${at ? ` in ${at.name}` : ''}` : `the built-in ${def.base.replace(/^delivery-/, '').replace(/-/g, ' ')} steps`;
-  const own = !def.drawnIn.shipped && !def.drawnIn.kind;
+  const own = drawsSteps(def);
   const lines = diffLines(kindDiff(base, def), stageNames(def, base)).map((l) => `${l[0]!.toUpperCase()}${l.slice(1)}.`);
   return { name, ...(row && at ? { href: flowHref(at.slug, row.address) } : {}), own, lines };
 }
