@@ -28,14 +28,16 @@ export interface Shared {
 /** The kinds of the organization that draw this workflow, or build on the kind that holds it, other than this one. */
 async function onFlow(ctx: AppContext, kind: KindRow, signature: string, held: KindRow | undefined): Promise<string[]> {
   const rows = await ctx.db.query<KindRow>("select k.* from item_kinds k join documents d on d.id = k.document_id where k.org_id = $1 and k.id <> $2 and (k.definition ->> 'baseId' = $3 or k.definition -> 'drawnIn' ->> 'changed' = 'true' or k.definition -> 'drawnIn' ->> 'view' = $4) order by k.address", [kind.org_id, kind.id, held?.id ?? '', WORKFLOW_VIEW]);
-  return rows.filter((k) => k.id !== held?.id && ((held && k.definition.baseId === held.id) || (drawsOwn(k) && k.definition.moves.every((m) => m.free) && flowSignature(k.definition.base ?? '', k.definition.states) === signature))).map((k) => k.address);
+  // A free kind that draws a move by name holds a rule of its owner's, which no shared workflow has.
+  const same = (d: KindRow['definition']): boolean => (!d.free || d.moves.every((m) => m.free)) && flowSignature(d.base ?? '', d.states, d.free ? undefined : d.moves) === signature;
+  return rows.filter((k) => k.id !== held?.id && ((held && k.definition.baseId === held.id) || (drawsOwn(k) && same(k.definition)))).map((k) => k.address);
 }
 
 /** The kind's YAML: the shared workflow on its shipped base. */
 function sharedText(w: Workflow, landing: Landing, name: string): string {
   const text = parseDocument(`title: ${JSON.stringify(name)}\n`);
   text.set('description', `The workflow several tracker projects share (VAN-3179). Each project's kind builds on it, so a change here reaches every one of them.`);
-  text.set('kind', text.createNode({ name, base: landing.base }));
+  text.set('kind', text.createNode({ name, base: landing.base, ...(Object.keys(w.roles ?? {}).length ? { roles: w.roles } : {}) }));
   writeSteps(text, shippedDef(landing.base), stepsOfWorkflow(w));
   return text.toString();
 }
@@ -46,7 +48,7 @@ function sharedText(w: Workflow, landing: Landing, name: string): string {
  * kind draws the same workflow. Undefined while no other project has it.
  */
 export async function sharedFlow(ctx: AppContext, p: Principal, kind: KindRow, w: Workflow, landing: Landing): Promise<Shared | undefined> {
-  const signature = flowSignature(landing.base, w.states);
+  const signature = flowSignature(landing.base, w.states, w.moves);
   const slug = sharedSlug(signature);
   const held = await maybe<KindRow>(ctx.db, "select k.* from item_kinds k join documents d on d.id = k.document_id where k.org_id = $1 and k.address like '%/' || $2 order by k.address limit 1", [kind.org_id, slug]);
   const others = await onFlow(ctx, kind, signature, held);

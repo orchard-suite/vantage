@@ -65,7 +65,7 @@ import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
-import { goLeadOf } from './item-go.ts';
+import { draftPlanOf, goLeadOf } from './item-go.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { itemLock } from './item-lock.ts';
 import { goSteps, parentTurn } from './item-parent.ts';
@@ -348,6 +348,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       ...(plan ? { plan, run: runSheet(plan.schedule, f.item.key, card.holders[0]) } : {}),
       go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
+      draftPlan: f.item.class === 'not-started' ? await draftPlanOf(ctx, p, f) : undefined,
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       fenced: f.caller.fenced ? { approves: !!card.plan?.ready && openMoves(f.kind.definition, f.item, { ...f.caller, fenced: undefined }, members).some((o) => o.to === card.plan?.to) } : undefined,
       stops: await stopsFor(ctx, p, f),

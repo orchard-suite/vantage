@@ -178,6 +178,14 @@ function linksOf(f: JiraIssue['fields']): TicketLink[] {
   return out;
 }
 
+/** The versions the issue names, by id: the ones it is to ship in and the ones it was found in. */
+function versionIdsOf(f: JiraIssue['fields']): Pick<Ticket, 'versions'> {
+  const ids = (v: unknown): string[] => (Array.isArray(v) ? v.flatMap((x: { id?: unknown } | null) => (x && (typeof x.id === 'string' || typeof x.id === 'number') ? [String(x.id)] : [])) : []);
+  const fixes = ids(f['fixVersions']);
+  const affects = ids(f['versions']);
+  return fixes.length || affects.length ? { versions: { ...(fixes.length ? { fixes } : {}), ...(affects.length ? { affects } : {}) } } : {};
+}
+
 type Ctx = ConnectorContext<JiraSource>;
 
 async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<JiraComment[]> {
@@ -287,6 +295,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra
     ...(reporter ? { reporter } : {}),
     fields: fieldsOf(f, extra),
     links: linksOf(f),
+    ...versionIdsOf(f),
     comments: (await commentsOf(ctx, h, i)).map((c) => {
       const author = atlassianPerson(c.author);
       return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body) };

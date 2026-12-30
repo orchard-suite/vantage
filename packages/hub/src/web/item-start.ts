@@ -63,8 +63,8 @@ export interface StartView {
   /** The item stands at its own approval: its card asks for it, and its start waits for it. */
   readonly step?: true;
   readonly steps: readonly StartStep[];
-  /** The line to hand out last, when the hand-out is on another page. */
-  readonly handout?: { readonly html: string; readonly href?: string };
+  /** The item at the top of what it is part of: starting that starts this too, so until then nothing does but its own Start. */
+  readonly handout?: { readonly title: string; readonly href: string };
   /** The item's own line waits on its hand-out: the page's start act is the go. */
   readonly go: boolean;
   /** How long it takes once it moves, in agent time: "45 m to 1 h 30 m". */
@@ -135,11 +135,7 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
   };
 }
 
-/** A part starts by itself once the item above it is started. An item with none above it is started here, so it says nothing. */
-function handoutOf(top: NonNullable<PathLine['top']>): NonNullable<StartView['handout']> {
-  const href = itemUrl(top.workspace, top.key);
-  return { html: `It starts by itself once <a href="${escapeHtml(href)}">${escapeHtml(top.title)}</a> is started.`, href };
-}
+const handoutOf = (top: NonNullable<PathLine['top']>): NonNullable<StartView['handout']> => ({ title: top.title, href: itemUrl(top.workspace, top.key) });
 
 const YOURS = { yours: true as const };
 

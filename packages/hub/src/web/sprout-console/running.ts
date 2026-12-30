@@ -142,7 +142,9 @@ function boxRows(f: Facts, kept: KeptRoom, open: ReadonlySet<string>, now: numbe
         memory,
         ...(near ? { pill: { text: 'Near its limit', tone: 'warn' as const } } : {}),
         top: top ? gb(top) : 'Not told',
-        cpu: b.usedCpu === undefined ? 'Not told' : `${b.usedCpu < 0.05 ? 'Under 0.1' : one(b.usedCpu)}${b.cpuLimit ? ` of ${one(b.cpuLimit)}` : ''}`,
+        cpu: `${b.usedCpu === undefined ? '' : `${b.usedCpu < 0.05 ? 'Under 0.1' : one(b.usedCpu)} used, `}${cores(b.keepCpu)} kept`,
+        // The host tells the agent's own ceiling and the whole box's use, so the two are never set one against the other.
+        ...(b.cpuLimit ? { cpuSays: `Agent may use ${one(b.cpuLimit)}` } : {}),
       };
     });
 }

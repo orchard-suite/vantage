@@ -8,10 +8,13 @@
  * job (VAN-5040 point 8). A personal job's run also hands its summary to
  * its person's journal job (JNL-5003), and a run of a job Vantage ships
  * may be sampled for review (VAN-3216). What a run on shipped work left
- * open goes to a builder (hand-back.ts). A run never seen ended is let go
- * untold after a day.
+ * open goes to a builder (hand-back.ts), and a request a triage run left
+ * unsorted goes to a new run or back to people (triage.ts). A run never
+ * seen ended is let go untold after a day.
  */
 import { releaseWaiting } from './after.ts';
+import { recheckInstall } from './fire.ts';
+import { afterRuns } from './triage.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { notifyPerson } from '../notify/notify.ts';
@@ -49,9 +52,9 @@ interface OpenRun {
   readonly owner: string | null;
 }
 
-/** The organizations with a sent run not yet told: what the scheduler's net looks at. */
-export async function untoldOrgs(db: Db): Promise<string[]> {
-  return (await db.query<{ org_id: string }>('select distinct org_id from job_fires where sent_at is not null and told_at is null')).map((r) => r.org_id);
+/** The organizations with a sent run not yet told, or a triage agent on, whose requests are never left behind: what the scheduler's net looks at. */
+export async function endsOrgs(db: Db): Promise<string[]> {
+  return (await db.query<{ org_id: string }>("select org_id from job_fires where sent_at is not null and told_at is null union select org_id from job_installs where removed_at is null and on_by is not null and trigger ->> 'on' = 'triage'")).map((r) => r.org_id);
 }
 
 export interface Told {
@@ -60,8 +63,16 @@ export interface Told {
   readonly open: number;
 }
 
-/** Tells each of an organization's sent runs that ended, once, and lets go of those past a day. */
+/** One pass: tells of the runs that ended, then sees to what ended runs left with a triage agent. */
 export async function endsPass(ctx: AppContext, orgId: string, now = new Date()): Promise<Told> {
+  const told = await tellEnded(ctx, orgId, now);
+  const agents = await ctx.db.query<{ id: string; workspace_id: string }>("select distinct on (workspace_id) id, workspace_id from job_installs where org_id = $1 and removed_at is null and on_by is not null and trigger ->> 'on' = 'triage' order by workspace_id, id", [orgId]);
+  for (const a of agents) if (await afterRuns(ctx.db, orgId, a.workspace_id, 'triage')) await recheckInstall(ctx.db, orgId, a.id);
+  return told;
+}
+
+/** Tells each of an organization's sent runs that ended, once, and lets go of those past a day. */
+async function tellEnded(ctx: AppContext, orgId: string, now: Date): Promise<Told> {
   const log = ctx.log.child({ task: 'jobs.ends', orgId });
   const open = await ctx.db.query<OpenRun>(
     `select f.run, f.key, i.template, i.mode, i.trigger, i.fence, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner

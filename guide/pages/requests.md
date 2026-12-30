@@ -76,6 +76,14 @@ A request from someone outside the space has to be checked like this before you 
 
 A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
 
+When the agent is turned on, it also reads the requests that were already waiting. If it only reads a request when someone presses **Triage**, it takes just the waiting ones from people outside the space. A request the agent gave back stays with you.
+
+Sometimes the agent cannot sort a request. Then the request goes back to **Incoming**, with a note that says why, and a person answers it. This happens when:
+
+- The agent does not have what it needs. Its note says what is missing.
+- The agent tried twice and did not finish.
+- The job has spent its budget, or someone turned it off.
+
 ## What happens after you accept
 
 - The request takes its state from the work. While the work is being built, the request says **Building**.

@@ -74,10 +74,12 @@ export function rollupFrom(date: string | null, rows: readonly TowardRow[], wait
   return { date, status, counts, atRisk, ...(forecast ? { forecast } : {}) };
 }
 
-export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'>, forecast?: { readonly p50: string; readonly p85: string }): Promise<Rollup> {
+/** A milestone's rollup. One that is done itself, as a version its tracker released is, reads done and is never at risk, whatever is still open toward it; a caller that reads only open ones names no class. */
+export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'> & Partial<Pick<ItemState, 'class'>>, forecast?: { readonly p50: string; readonly p85: string }): Promise<Rollup> {
   const date = typeof m.labels['date'] === 'string' ? m.labels['date'] : null;
   const { rows, waits } = await towardRows(db, m.id);
-  return rollupFrom(date, rows, waits, forecast);
+  const r = rollupFrom(date, rows, waits, forecast);
+  return m.class === 'done' ? { ...r, status: 'done', atRisk: [] } : r;
 }
 
 /** A rollup in one line, for a card and an outline. */
@@ -85,7 +87,7 @@ export function rollupText(r: Rollup): string {
   const total = Object.values(r.counts).reduce((s, x) => s + x, 0);
   if (!total) return `${r.status}: nothing links toward it yet${r.date ? `; due ${r.date}` : '; it has no date'}`;
   const parts = ([['done', 'done'], ['in-progress', 'under way'], ['not-started', 'not started'], ['parked', 'dropped']] as const).flatMap(([c, w]) => (r.counts[c] ? [`${r.counts[c]} ${w}`] : []));
-  const risk = r.date === null ? '; it has no date, so nothing can be on track' : r.atRisk.length ? `; at risk: ${r.atRisk.slice(0, AT_RISK_MAX).map((x) => `${x.key} (${x.why})`).join(', ')}${r.atRisk.length > AT_RISK_MAX ? `, and ${r.atRisk.length - AT_RISK_MAX} more` : ''}` : '';
+  const risk = r.status === 'done' ? '' : r.date === null ? '; it has no date, so nothing can be on track' : r.atRisk.length ? `; at risk: ${r.atRisk.slice(0, AT_RISK_MAX).map((x) => `${x.key} (${x.why})`).join(', ')}${r.atRisk.length > AT_RISK_MAX ? `, and ${r.atRisk.length - AT_RISK_MAX} more` : ''}` : '';
   const f = r.forecast ? `; forecast 50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}${r.date && r.forecast.p85 > r.date ? `, which passes ${r.date}` : ''}` : '';
   return `${r.status}: ${total} item${total === 1 ? '' : 's'} toward it (${parts.join(', ')})${r.date ? `, due ${r.date}` : ''}${risk}${f}`;
 }
