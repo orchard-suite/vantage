@@ -68,6 +68,7 @@ import { codeAt, namesProof, type CodeAt } from './proof-reach.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { keptOut } from './masked.ts';
 
 export interface Card {
   readonly key: string;
@@ -110,8 +111,8 @@ export interface Card {
   readonly revision: string | null;
   readonly parent: string | null;
   readonly counts: { readonly notes: number; readonly files: number; readonly links: number; readonly events: number };
-  /** How many values shaped like a secret the hub masked in what its source brought in (VANW-909): the item is flagged until they are rotated at the source. */
-  readonly masked?: number;
+  /** How many values shaped like a secret the hub masked in it (VANW-909), and in `secrets`, what it kept out and what to do about it. */
+  readonly masked?: number; readonly secrets?: string;
   /** The moves open to this caller now, each as `label → state (needs …)`. */
   readonly moves: readonly string[];
   /** The item's version: the position of its last event. */
@@ -245,12 +246,12 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     moneyOf(ctx, p, item, def),
   ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
-  const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
-  const [mover, milestone, goal, proposal] = await Promise.all([
+  const [mover, milestone, goal, proposal, out] = await Promise.all([
     turn ? moverLine(ctx, turn.mover) : undefined,
     isMilestone(def) ? rollupOf(ctx.db, item, forecast.range) : undefined,
     isGoal(def) ? goalOf(ctx, p, item) : undefined,
     isProposal(def) ? bodyOf(ctx, item).then((body) => proposalView(ctx, p, item, body)) : undefined,
+    source || isRequest(def) ? keptOut(ctx.db, item.id) : undefined,
   ]);
   return {
     key: item.key,
@@ -283,7 +284,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     revision: item.revision,
     parent,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
-    ...(masked ? { masked } : {}),
+    ...(out ?? {}),
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,

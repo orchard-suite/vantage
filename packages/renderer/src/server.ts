@@ -10,10 +10,13 @@
  * the background slow it as little as they can. Callers that ask
  * for the same slide at once share one draw, and a draw whose callers all
  * left is never started, or is stopped. POST /print takes a page the same
- * way and answers it as a PDF.
+ * way and answers it as a PDF. POST /read takes a picture or a PDF a person
+ * sent and answers the words in it (VANW-1435), one file at a time and
+ * below every draw.
  */
 import { SlideBrowser } from './browser.ts';
 import { findChrome, type HtmlSlide } from './chrome.ts';
+import { reader, Unread } from './read.ts';
 
 /** How far below the kept browser the others run: as far as it goes, so the three of them together take about one part in twenty of the CPU a caller who waits needs. */
 const BACKGROUND_NICE = 19;
@@ -160,12 +163,27 @@ export function serve(opts: { port: number; chrome: string; browsers: number }):
       return browser.draw(slide, signal);
     }),
   );
+  const read = reader({ nice: BACKGROUND_NICE });
   return Bun.serve({
     port: opts.port,
     maxRequestBodySize: BODY_LIMIT,
-    async fetch(req) {
+    async fetch(req, server) {
       const url = new URL(req.url);
       if (url.pathname === '/healthz') return Response.json({ ok: true });
+      if (url.pathname === '/read' && req.method === 'POST') {
+        // A long PDF takes minutes, and the hub that waits says when it stops waiting.
+        server.timeout(req, 0);
+        const began = Date.now();
+        try {
+          const text = await read(new Uint8Array(await req.arrayBuffer()), req.headers.get('content-type') ?? '', req.signal);
+          say('info', 'file.read', { ms: Date.now() - began, letters: text.length });
+          return Response.json({ text });
+        } catch (e) {
+          const unread = e instanceof Unread;
+          say('warn', req.signal.aborted ? 'file.dropped' : 'file.failed', { ms: Date.now() - began, error: (e as Error).message });
+          return Response.json({ error: (e as Error).message }, { status: unread ? 422 : 500 });
+        }
+      }
       const print = url.pathname === '/print';
       if ((!print && url.pathname !== '/render') || req.method !== 'POST') return new Response('not found', { status: 404 });
       const body = await req.text();

@@ -19,7 +19,7 @@ import { tokenSignIn } from './tokens.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
-import { hostedConversation, hubNamed, type Principal, type SystemRole } from './principal.ts';
+import { appPrincipal, hostedConversation, hubNamed, type Principal, type SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
 import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentForClient, agentLabel, unnamed } from './agents.ts';
@@ -167,10 +167,7 @@ async function connectorBearer(log: Logger, connectors: ConnectorTokens, bearer:
     return {};
   }
   log.debug('auth.connector_token', { clientId: verified.clientId, pool: verified.pool });
-  if (verified.module && !verified.pool) {
-    const id = `module-client:${verified.clientId}`;
-    return { principal: { userId: id, orgId: DEFAULT_ORG, subject: id, teamIds: [], surface: 'api', via: 'connector', module: { clientId: verified.clientId } } };
-  }
+  if (verified.module && !verified.pool) return { principal: appPrincipal(DEFAULT_ORG, verified.clientId) };
   const id = `${verified.pool ? 'connector-pool' : 'connector-client'}:${verified.clientId}`;
   return { principal: { userId: id, orgId: DEFAULT_ORG, subject: id, teamIds: [], surface: 'api', via: 'connector', connector: { clientId: verified.clientId, ...(verified.pool ? { pool: true as const } : {}) } } };
 }
