@@ -20,7 +20,7 @@
  * rests, the card says Paused, and Resume is the same Start.
  */
 import { whenText } from '../day.ts';
-import { runHref } from '../floor/words.ts';
+import { runHref, waitWords } from '../floor/words.ts';
 import { sentenceOf } from '../tracking/card-box.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
@@ -187,6 +187,8 @@ interface Draft {
 
 /** The sentence of work that can start: what holds its start, or what is beside it, or that nothing is. */
 function readySays(a: StartAhead | undefined): string {
+  const landed = a?.warnings.find((w) => w.id === 'landed');
+  if (landed) return `${landed.head}. Is there more to build?`;
   if (a?.ask) return `Ready to start, with a yes from ${a.ask.who}.`;
   if (a?.queue) return `Ready to start when ${a.queue.limit === 'spend' ? 'spend allows' : 'a builder is free'}.`;
   const heads = [...new Set((a?.warnings ?? []).map((w) => w.head))];
@@ -243,6 +245,8 @@ export function oneCard(m: ItemFacts): OneCard {
   const mine = startRun(m);
   const rests = !!mine && mine.state !== 'working' && mine.state !== 'waiting';
   const talk = (tone: Tone): CardBtn | undefined => (m.sprout?.open && !(rests && floor) ? { kind: 'talk', id: m.sprout.open.id, label: WORDS.conversation, tone } : floor ? { kind: 'link', href: runHref(floor.id), label: WORDS.conversation, tone } : undefined);
+  // The agent on it stopped, and waits on a person: nothing says it is at work then (VAN-5085).
+  const halts = floor && !(mine && !rests) ? waitWords(floor, m.reader) : undefined;
   const stop: CardBtn | undefined = floor?.claimed ? { kind: 'stop', run: floor.id } : m.stops ? { kind: 'stop' } : undefined;
   const sprout = (tone: Tone, words?: string): CardBtn | undefined => (m.sprout ? { kind: 'sprout', label: words ?? (m.sprout.open ? 'Continue in Sprout' : m.sprout.button), tone } : undefined);
   // What is in its way, as rows, the root first. The first act that clears something leads, unless the card has a main button of its own.
@@ -282,7 +286,7 @@ export function oneCard(m: ItemFacts): OneCard {
       // One approval is the card: its question is the sentence, who asks is under it, and its choices are the card's buttons.
       const ask = sentenceOf(yes.text);
       const because = yes.choices.find((x) => x.pick)?.because;
-      return { at: 'approval', pill: ['Needs your approval', 'ask'], say: ask ?? yes.header, asked: { ask: !!ask, because: !!because, why: !because && !!yes.why }, say2: because ?? yes.why, embed: 'approvals', bar: retry, ends: byClass };
+      return { at: 'approval', pill: ['Needs your approval', 'ask'], say: ask ?? yes.header, asked: { ask: !!ask, because: !!because, why: !because && !!yes.why }, say2: [because ?? yes.why, halts ? `Its agent has stopped, and ${halts}.` : ''].filter(Boolean).join(' '), embed: 'approvals', bar: [...retry, halts ? talk('plain') : undefined], ends: byClass };
     }
     if (yes) return { at: 'approval', pill: ['Needs your approval', 'ask'], say: `It waits on ${num(more.length + 1).toLowerCase()} approvals of yours.`, embed: 'approvals', bar: retry, ends: 'none' };
     // 3. Its agent's try ended and needs a person.
@@ -324,6 +328,12 @@ export function oneCard(m: ItemFacts): OneCard {
     if (mine?.line) return { at: 'sprout-line', pill: ['In line', 'plain'], say: 'It waits for a free place.', say2: 'You have as many chats and runs open as you may. It goes on when one of them rests.', bar: [talk('plain')], ends: byClass };
     // 9b. A run works it now, or a part of it.
     const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
+    if (halts && floor && !part) {
+      const reads = floor.person.id === m.reader;
+      const by = `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}`;
+      const at = floor.waits ? `, since ${since(floor.waits)}` : '';
+      return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
+    }
     if (working || (part && !epic)) {
       const sproutOn = mine?.state === 'working' ? mine : undefined;
       const who = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : live && live.outcome === null ? (live.agent ?? live.runtime) : undefined;
@@ -444,12 +454,14 @@ export function oneCard(m: ItemFacts): OneCard {
     // 21. Nothing is in its way.
     if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', say2: `${cap(m.go!.by)} started it.${m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : ''}`, bar: [sprout('ghost')], ends: byClass };
     if (offers && m.cls === 'not-started' && !m.task) {
+      // Its work is in already, so a start is there and never pushed.
+      const landed = m.ahead?.warnings.some((w) => w.id === 'landed');
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
       const span = sb ? `About ${sb.span} of agent time.` : '';
       const carries = m.run ? (m.run.whole ? ` Start gives one builder its ${plural(m.run.next.length + m.run.more, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
       const queued = m.ahead?.queue ? `${m.ahead.queue.why} ` : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
-      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead), ...(sb?.handout ? { html2: sb.handout.html } : queued || says ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
+      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead), ...(sb?.handout ? { html2: sb.handout.html } : !landed && (queued || says) ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', landed ? 'plain' : 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }
     // 22. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };

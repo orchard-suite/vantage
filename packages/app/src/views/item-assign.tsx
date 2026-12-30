@@ -12,6 +12,7 @@ import { everyone } from '../lib/people.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { AgentFace, Nobody, PersonLine } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { waitWords } from '../../../hub/src/floor/words.ts';
 import { Fact } from './item-lead.tsx';
 
 /** An address field that offers the organization's people by name. */
@@ -81,14 +82,16 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
   // An epic's parts have a builder each: with several at work, their count says who is on it.
   const many = m.split?.epic && m.split.agents > 1 ? `${m.split.agents} agents` : undefined;
   const agent = many ?? (floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : part);
+  // One that stopped to wait on a person has no live mark, and says whom it waits for.
+  const halts = floor && !many ? waitWords(floor, m.reader) : undefined;
   const people = floor && floor.person.id === m.reader ? m.holders.filter((h) => h !== m.me) : m.holders;
   const who =
     agent || people.length ? (
       <>
         {agent ? (
           <span className="who-line">
-            <AgentFace label={agent} live size="sm" />
-            <span>{agent}</span>
+            <AgentFace label={agent} live={!halts} size="sm" />
+            <span>{halts ? `${agent}, ${halts}` : agent}</span>
           </span>
         ) : null}
         {people.map((h) => (

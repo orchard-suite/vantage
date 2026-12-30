@@ -39,6 +39,13 @@ export const ENDED_WORD: Readonly<Record<string, string>> = { working: 'Working'
 /** A run that holds work but waits on a person: its question, or its turn ended and its session sits at the prompt. */
 export const waitsOnPerson = (r: Pick<FloorRun, 'state' | 'asks' | 'waits'>): boolean => r.state === 'working' && !!(r.asks || r.waits);
 
+/** Whom a run waits on and since when, as a sentence goes on after its agent's name: "waits for you, since 2:32 PM CST". Nothing while it works. */
+export function waitWords(r: Pick<FloorRun, 'state' | 'asks' | 'waits' | 'person'>, reader: string | undefined): string | undefined {
+  if (!waitsOnPerson(r)) return undefined;
+  const who = r.asks ? (r.asks.owner === reader ? 'you' : 'an answer') : r.person.id === reader ? 'you' : r.person.name;
+  return `waits for ${who}${r.waits ? `, since ${whenText(r.waits).replace(/^today, /, '')}` : ''}`;
+}
+
 /** The address of a run's page. */
 export const runHref = (id: string): string => `/runs/${encodeURIComponent(id)}`;
 

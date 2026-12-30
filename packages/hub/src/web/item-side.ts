@@ -14,6 +14,7 @@ import { dayText, whenText } from '../day.ts';
 import { keyedHtml } from './decisions-page.ts';
 import { named } from './marks.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { waitWords } from '../floor/words.ts';
 import { AGENT_LABELS } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
 import { carriedText } from '../tracking/plans.ts';
@@ -28,6 +29,7 @@ const SITED = new Set(['feature', 'domain']);
 /** The side column's properties: who answers for it and works it, its plan, and where it comes from. */
 export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whence'> {
   const c = m.card;
+  const halts = m.agents?.floor ? waitWords(m.agents.floor, m.reader) : undefined;
   const row = (label: string, value: PropValue): Prop => ({ label, value });
   const people = (who: readonly string[]): PropValue => (who.length ? { kind: 'people', who } : { kind: 'nobody' });
   const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Working on it'] : []), ...(c.asker && c.asker === c.owner ? [c.trackerWords ? 'Reporter' : 'Asker'] : [])];
@@ -35,7 +37,7 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     row(c.trackerWords ? 'Assignee' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
     row('Working on it', people(c.holders)),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
-    ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
+    ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(halts ? `${c.working.by}, ${halts}` : c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
     ...(c.talking ?? []).map((t) => row('In Sprout', { kind: 'agent', who: 'Sprout', words: `${t.by === m.me ? 'You' : t.by}, ${t.works === 'step' ? 'on this step' : 'working it'}, since ${whenText(t.since)}` })),
     ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.

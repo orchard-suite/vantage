@@ -81,7 +81,7 @@ Other steps are behind the three dots at the right of the box.
 
 ![The facts at the side of an item](pictures/item-facts.webp)
 
-Press the name beside **Owner** to give the item to someone else. The owner is the person who answers for it. The one under **Working on it** may be another person, or an agent.
+Press the name beside **Owner** to give the item to someone else. The owner is the person who answers for it. The one under **Working on it** may be another person, or an agent. A green dot on an agent means it is at work now. An agent that stopped has no dot, and the words say whom it waits for and since when.
 
 **Done by** is worked out for you. You cannot type a date there. [Forecasts](view:forecasts) explains where it comes from.
 
@@ -120,11 +120,18 @@ Some steps ask why. A few words are enough. They are kept with the item.
 | Ready | Nothing is in its way |
 | Building | Someone, or an agent, is on it |
 | Needs your answer | It stopped on [a question for you](view:questions) |
+| Needs you | Its agent stopped and waits for you. Press **Open the conversation** and answer it there. |
 | Needs your step | You have to do something with your own hands |
 | Blocked | It waits for other work, a decision, or a day |
 | Stopped | It was started, and nothing can work on it. The box says why. |
 | Out of date | Something it was approved on has changed. Say if it still holds. |
 | Done | It is finished |
+
+## When the work is there before the yes
+
+Sometimes an agent builds a thing before anyone approves its design. The box then says how much has landed, and asks if the design is right now that it is built.
+
+Approve it if it is. The box does not push **Start** after that, because a second agent would build the same thing again. Check the lines under **Done when** instead. Press **Start** only if there is more to build.
 
 ## The sizes {#sizes}
 
