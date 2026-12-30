@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.98.0](https://github.com/orchard-suite/vantage/compare/v11.97.0...v11.98.0) (2026-12-30)
+
+### Features
+
+* **vantage:** take Sprout's tab out of Teams ([f34e247](https://github.com/orchard-suite/vantage/commit/f34e247876b66969d26b75fd37eb17af639f7ed4))
+
 ## [11.97.0](https://github.com/orchard-suite/vantage/compare/v11.96.1...v11.97.0) (2026-12-30)
 
 ### Features
