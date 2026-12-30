@@ -163,6 +163,8 @@ export interface DeskInput {
   readonly weights?: ReadonlyMap<string, Weight>;
   /** The newest question on each item that waits on the reader's answer, by its key. */
   readonly questions?: ReadonlyMap<string, Question>;
+  /** When each item that waits on the reader began to, by its key: when its open question was asked, else when it came to the state it waits in. */
+  readonly since?: ReadonlyMap<string, string>;
   /** The sprints among what waits on the reader, by key. */
   readonly plans?: ReadonlyMap<string, PlanFacts>;
   /** The connectors and publications that wait for the reader's approval as a Platform admin. */
@@ -343,10 +345,11 @@ export function deskQueue(i: DeskInput): Desk {
   const freed = new Set(i.freed.map((r) => r.key));
   const asked = (r: Row): boolean => (w.why[r.key] ?? []).includes('answer its question');
   const tasks = i.tasks ?? new Set<string>();
+  const came = (b: Bare): Bare => ({ ...b, at: (b.form === 'review' ? undefined : i.since?.get(b.key)) ?? b.at });
   // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
-  const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key)));
-  const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names))]);
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))).map(came);
+  const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => came(taskRow(r, i.names)))]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = [...once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]), ...moves.filter((r) => r.lane === 'answer')];
   // One row per workspace and detector, so a detector's first run never buries the rest.

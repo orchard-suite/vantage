@@ -11,10 +11,11 @@ import { Icon, type IconName } from '../kit/icon.tsx';
 import { MADE, madeCount, plural } from './day-bits.tsx';
 import { between, px, wide, type LaneIn } from './day-lane.ts';
 
-/** A mark's room with its icon alone, its count's, and what its icon and ends take beside its words. */
+/** A mark's room with its icon alone, and what its icon and ends take beside its words. */
 const ICON_W = 24;
-const COUNT_W = 24;
 const ENDS = 24;
+/** The room a mark's count takes, for as many digits as it has; none for one alone. */
+const countRoom = (n: number): number => (n > 1 ? wide(`×${n}`) : 0);
 /** The least room a mark's name is worth drawing in. */
 const NAME_W = 60;
 /** Two pages made this near each other share one mark, with how many. */
@@ -80,7 +81,7 @@ function marksOf(made: readonly Activity[], l: LaneIn): Mark[] {
     const a = pages.at(-1)!.at(-1)!;
     const many = pages.length > 1;
     const n = many ? pages.length : madeCount(pages[0]!);
-    const least = ICON_W + (n > 1 ? COUNT_W : 0);
+    const least = ICON_W + countRoom(n);
     const name = !many ? nameOf(a) : a.missed ? 'did not run' : a.due ? 'due' : a.made === 'showcase' ? 'showcases' : 'pages';
     return { pages, a, n, least, at: at(pages[0]!.at(-1)!), name, icon: iconOf(a), left: 0, w: least };
   });
@@ -104,7 +105,7 @@ export function madeLane({ made, l }: { readonly made: readonly Activity[]; read
   for (const p of [...marks].reverse()) {
     p.left = Math.max(0, Math.min(p.at, next - p.least));
     const room = next - p.left;
-    const full = ENDS + wide(p.name) - 8 + (p.n > 1 ? COUNT_W : 0);
+    const full = ENDS + wide(p.name) - 8 + countRoom(p.n);
     p.w = p.a.due || room < Math.min(full, NAME_W + p.least) ? p.least : Math.min(full, room);
     next = p.left - GAP;
   }

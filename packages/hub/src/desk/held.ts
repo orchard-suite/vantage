@@ -42,6 +42,8 @@ export interface HeldJson {
   readonly weights: readonly (readonly [string, Weight])[];
   readonly questions: readonly (readonly [string, Question])[];
   readonly gates: NonNullable<DeskParts['gates']>;
+  /** Absent in a row built before an ask said the moment it came. */
+  readonly since?: readonly (readonly [string, string])[];
   /** Absent in a row built before a waiting decision held work (VAN-0025). */
   readonly holds?: readonly (readonly [string, readonly string[]])[];
   /** Absent in a row built before a sprint said its days. */
@@ -64,6 +66,7 @@ export function heldJson(p: DeskParts): HeldJson {
     freed: p.freed,
     weights: [...(p.weights ?? new Map<string, Weight>())],
     questions: [...(p.questions ?? new Map<string, Question>())],
+    since: [...(p.since ?? new Map<string, string>())],
     gates: p.gates ?? [],
     plans: [...(p.plans ?? new Map<string, PlanFacts>())],
     holds: [...(p.holds ?? new Map<string, readonly string[]>())],
@@ -73,7 +76,7 @@ export function heldJson(p: DeskParts): HeldJson {
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, closes: new Set(j.closes ?? []), freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates, plans: new Map(j.plans ?? []), holds: new Map(j.holds ?? []), proposalAsks: new Map(j.proposalAsks ?? []), started: new Map(j.started ?? []) };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, closes: new Set(j.closes ?? []), freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), since: new Map(j.since ?? []), gates: j.gates, plans: new Map(j.plans ?? []), holds: new Map(j.holds ?? []), proposalAsks: new Map(j.proposalAsks ?? []), started: new Map(j.started ?? []) };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */

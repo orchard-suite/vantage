@@ -16,6 +16,11 @@ describe('a record lead', () => {
     expect(splitDecision('Pick by these:\n\n- one\n- two')).toEqual({ lead: '', rest: 'Pick by these:\n\n- one\n- two' });
   });
 
+  test('makes no lead of a sentence that only says where the record stands', () => {
+    expect(leadOf('Proposed; it binds nothing until it is accepted.\n\nThe shop picks Go.')).toBe('The shop picks Go.');
+    expect(leadOf('Proposed orders wait a day.')).toBe('Proposed orders wait a day.');
+  });
+
   test('after a line that only introduces a list, the next sentence that stands alone leads', () => {
     expect(splitDecision('### Criteria\n\nPick by these:\n\n- one\n\nThe shop picks Go. It is boring.')).toEqual({ lead: 'The shop picks Go.', rest: '### Criteria\n\nPick by these:\n\n- one\n\nIt is boring.' });
   });

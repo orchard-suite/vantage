@@ -25,14 +25,18 @@ export interface SplitDecision {
 /** A paragraph that is a list rather than prose. */
 const LIST = /^([-*+]|\d+[.)])\s/;
 
+/** A sentence that only says where the record stands, which its status says already. */
+const STANDING = /^(proposed|draft)\b\s*[;:,.]/i;
+
 /** How many prose paragraphs a lead is looked for in before the decision makes none. */
 const LOOK = 4;
 
 /**
  * The decision's first sentence that says something on its own, and the
  * decision without it. A sentence that ends in a colon only introduces
- * what follows, and one too long to quote is no lead; the next prose
- * paragraph is tried, up to a few. With none, the rest is the whole decision.
+ * what follows, one that only says where the record stands tells nothing
+ * of it, and one too long to quote is no lead; the next prose paragraph is
+ * tried, up to a few. With none, the rest is the whole decision.
  */
 export function splitDecision(decision: string): SplitDecision {
   const paras = decision.split(/\n\s*\n/);
@@ -44,7 +48,7 @@ export function splitDecision(decision: string): SplitDecision {
     const text = plainText(raw);
     const end = text.search(/[.!?:](\s|$)/);
     const first = end >= 0 ? text.slice(0, end + 1) : text;
-    if (first.endsWith(':') || first.length > LEAD_MAX) continue;
+    if (first.endsWith(':') || first.length > LEAD_MAX || STANDING.test(first)) continue;
     // Where the sentence ends in the paragraph's own Markdown, with any marks that close it.
     let cut = raw.length;
     for (let i = 1; i <= raw.length; i++) {

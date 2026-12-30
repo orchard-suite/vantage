@@ -54,10 +54,12 @@ export async function snoozeMine(ctx: AppContext, p: Principal, m: Mine, parts?:
   };
 }
 
-/** The Desk's other lists without what the reader snoozed. */
-export function snoozeParts<P extends Pick<DeskParts, 'freed' | 'orphan'>>(parts: P, m: Mine): P {
+/** The Desk's other lists without what the reader snoozed; an ask back from a snooze began to wait again when it came back. */
+export function snoozeParts<P extends Pick<DeskParts, 'freed' | 'orphan' | 'since'>>(parts: P, m: Mine): P {
   const hidden = new Set((m.snoozed ?? []).map((s) => s.key));
-  if (!hidden.size) return parts;
-  const keep = (rows: readonly Row[]): Row[] => rows.filter((r) => !hidden.has(r.key));
-  return { ...parts, freed: keep(parts.freed), orphan: keep(parts.orphan) };
+  // Only a row back from a snooze reads from an instant; any other reads from a day.
+  const back = m.waiting.rows.flatMap((r) => (r.updated.includes('T') ? [[r.key, r.updated] as const] : []));
+  const since = back.length && parts.since ? { since: new Map([...parts.since, ...back]) } : {};
+  const keep = (rows: readonly Row[]): readonly Row[] => (hidden.size ? rows.filter((r) => !hidden.has(r.key)) : rows);
+  return { ...parts, ...since, freed: keep(parts.freed), orphan: keep(parts.orphan) };
 }
