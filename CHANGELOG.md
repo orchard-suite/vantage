@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.92.1](https://github.com/orchard-suite/vantage/compare/v11.92.0...v11.92.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** end a browser with its own process ([584dcd0](https://github.com/orchard-suite/vantage/commit/584dcd0e2bcf2b3dda27e5c47a29868da689858e))
+
 ## [11.92.0](https://github.com/orchard-suite/vantage/compare/v11.91.0...v11.92.0) (2026-12-30)
 
 ### Features
