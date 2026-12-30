@@ -8,11 +8,13 @@
  */
 import { NO_ONE, readerNarrowing } from '../access/narrowing.ts';
 import { narrowFiles, narrowYaml } from '../access/narrow.ts';
-import type { Artifact, Producer, Stamp } from '@vantage/publish';
+import { CONTENT_TYPES, filenameFor, type Artifact, type Producer, type Stamp } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import type { DocumentRow, VersionRow } from '../documents/repo.ts';
 import { resourceInputs } from '../documents/assets.ts';
 import { bundleUrl, freshnessDays, observedForDocument } from '../worker/artifacts.ts';
+import { loadStored, type ImportMap } from '../documents/model.ts';
+import { NO_PRINTER, wordsFile } from './words.ts';
 import { storedArtifact } from '../documents/derived.ts';
 import { dayOf } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -98,6 +100,12 @@ export async function copyInputs(ctx: AppContext, input: Pick<ProducerInput, 'do
   return { yaml, imports: version.imports, observed: observed.model, resources: { ...resources, keys }, thresholdDays: await freshnessDays(ctx, document.workspace_id), narrowed: narrowing !== undefined };
 }
 
+/** The pages of words chosen, by their views, when nothing else is; none when a picture or a deck is among them. */
+function pagesAlone(d: { readonly yaml: string; readonly imports: ImportMap }, views: readonly string[] | undefined): readonly string[] {
+  const chosen = (loadStored(d.yaml, d.imports).model?.views ?? []).filter((v) => !views?.length || views.includes(v.id));
+  return chosen.every((v) => v.kind === 'doc') ? chosen.map((v) => v.id) : [];
+}
+
 export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
   return async ({ publication }) => {
     const { document, version, stamp } = input;
@@ -117,12 +125,22 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
         }
       }
     }
+    // Pages of words, when no picture is chosen beside them, are a PDF of their own.
+    const pages = publication.formats.includes('pdf') ? pagesAlone(drawn, publication.views) : [];
+    const words: Artifact[] = [];
+    if (pages.length && !ctx.config.SLIDE_RENDERER_URL) input.onWarning(`pdf skipped: ${NO_PRINTER}`);
+    else if (pages.length) {
+      const bytes = await wordsFile(ctx, { ...drawn, views: pages }, 'pdf');
+      if (bytes) words.push({ kind: 'pdf', filename: filenameFor(document.slug, undefined, 'pdf'), contentType: CONTENT_TYPES.pdf, bytes: new Uint8Array(bytes), stamp });
+    }
+    const formats = pages.length ? publication.formats.filter((f) => f !== 'pdf') : publication.formats;
+    if (!formats.length) return words;
     const live = await liveFor(ctx, drawn.yaml, input.reader, input.onWarning, document.id);
-    log.info('produce.start', { formats: publication.formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
+    log.info('produce.start', { formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
     const out = await ctx.render.run('produce', {
       ...drawn,
       slug: document.slug,
-      formats: publication.formats,
+      formats,
       views: publication.views,
       slide: input.slide,
       theme: publication.theme,
@@ -137,6 +155,6 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
     if (out.error) throw new Error(out.error);
     const artifacts: Artifact[] = out.files.map((f) => ({ kind: f.kind, ...(f.viewId !== undefined ? { viewId: f.viewId } : {}), filename: f.filename, contentType: f.contentType, bytes: new Uint8Array(f.bytes), stamp }));
     log.info('produce.end', { artifacts: artifacts.length, reused: out.reused, rendered: out.rendered, bytes: artifacts.reduce((a, x) => a + x.bytes.byteLength, 0) });
-    return artifacts;
+    return [...words, ...artifacts];
   };
 }

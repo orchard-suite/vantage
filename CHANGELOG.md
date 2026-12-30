@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.103.1](https://github.com/orchard-suite/vantage/compare/v11.103.0...v11.103.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep a late check from undoing a start ([df6bc90](https://github.com/orchard-suite/vantage/commit/df6bc900d6d6b90078562f7d17eb3167b553bc73))
+
+## [11.103.0](https://github.com/orchard-suite/vantage/compare/v11.102.1...v11.103.0) (2026-12-30)
+
+### Features
+
+* **vantage:** export a written page as a PDF ([c6a1638](https://github.com/orchard-suite/vantage/commit/c6a1638577de205604acb50a173395b957b5f2bf))
+
+### Bug Fixes
+
+* **vantage:** name each group of export files once ([67da531](https://github.com/orchard-suite/vantage/commit/67da531040f78edb06681d01aa1db1cdca84917b))
+
+## [11.102.1](https://github.com/orchard-suite/vantage/compare/v11.102.0...v11.102.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** never mark a person's own space restricted ([9f3f9a9](https://github.com/orchard-suite/vantage/commit/9f3f9a91995ca73a210e859479d146b1c27cb58f))
+
 ## [11.102.0](https://github.com/orchard-suite/vantage/compare/v11.101.1...v11.102.0) (2026-12-30)
 
 ### Features

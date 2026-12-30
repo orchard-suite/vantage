@@ -8,7 +8,7 @@
  * reads the same rows as text.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
-import { LEVEL_WHO, LEVELS, levelOf, type Level } from '../scopes/level.ts';
+import { levelOf, levelsFor, whoSees, type Level } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, NotificationSettingsSchema, type NotificationKind, type Target } from '../notify/notify.ts';
 import type { KindSetup } from './space-settings-parts.ts';
@@ -35,7 +35,7 @@ export type PlaceModel =
       readonly programId: string | null;
       readonly level: Level;
       readonly levelWho: string;
-      /** Every level, for the owner's picker. */
+      /** Every level the space may take, for the owner's picker. */
       readonly levels: readonly Level[];
       readonly workKind: string | null;
       /** The owner's pickers: every scope, and the kinds a work kind may be. */
@@ -105,8 +105,8 @@ export function generalModel(m: {
             scopeId: ws.scope,
             programId: ws.program,
             level,
-            levelWho: LEVEL_WHO[level],
-            levels: LEVELS,
+            levelWho: whoSees(ws, level),
+            levels: levelsFor(ws),
             workKind: ws.work_kind,
             scopes: m.owner ? m.scopes : [],
             kinds: m.owner ? m.setup.map((k) => ({ address: k.address, name: k.name })) : [],

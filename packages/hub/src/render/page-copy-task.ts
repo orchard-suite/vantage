@@ -18,6 +18,8 @@ export interface PageCopyTask {
   readonly thresholdDays: number;
   /** The page's file, when one page of several is named. */
   readonly page?: string;
+  /** The pages by their views, when some of several are chosen. */
+  readonly views?: readonly string[];
   readonly hub: string;
   readonly as: 'html' | 'word';
 }
@@ -51,9 +53,10 @@ export function copyPage(input: PageCopyTask): PageCopyOutput {
   const res = resourcesFrom(model, input.resources);
   const view = input.page === undefined ? undefined : model.views.find((v) => v.kind === 'doc' && v.file === input.page)?.id;
   if (input.page !== undefined && view === undefined) return { none: true };
+  const views = view !== undefined ? [view] : input.views;
   const body = pageCopy({
     model,
-    ...(view !== undefined ? { view } : {}),
+    ...(views ? { views } : {}),
     assets: res.assets,
     away: res.away,
     keys: res.keys,

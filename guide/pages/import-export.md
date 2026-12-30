@@ -17,6 +17,7 @@ Do it here first. Then do it in your own space.
 | A picture for a chat or a slide | PNG |
 | A picture that stays sharp when it is large | SVG |
 | Something to print | PDF |
+| A written page to send or attach | PDF |
 | Slides to change in PowerPoint | PowerPoint, on a deck |
 | A page that works with no network | Interactive page |
 | A drawing for another tool | draw.io or Visio, on a diagram |

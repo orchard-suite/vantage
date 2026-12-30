@@ -13688,7 +13688,10 @@ team's own scope (VAN-3075).
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,
-  contracts). A space that states none is `internal`. A thing goes
+  contracts). A space that states none is `internal`. A person's own
+  space is private by its kind, so it is never `restricted`, and what
+  it holds may be exported; what must not leave the hub goes in their
+  restricted area. A thing goes
   only into a space at its level or higher. Judge the level of what
   you write before you write it, and when it is above the space's,
   write it to a space at its level instead, or ask. A move to a
