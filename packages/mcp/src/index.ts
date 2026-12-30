@@ -24,4 +24,4 @@ export * from './import-answer.ts';
 export { leftReason, SHOW_HOW, type LeftAnswer } from './left.ts';
 export { APPS, machineName, seatOf, type App, type Seat } from './seat.ts';
 export { CHECK_IT_YOURSELF, CatalogThingSchema, GRANT_ACTS, NOT_A_STEP, PRESENCE_NEEDS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, asksToCheck, seenByHub, type GrantAct, type HeldStepNeeds, type StepCheck, type StepNeeds } from './steps.ts';
-export { FIELD_KINDS, FIELDS_MAX, FIELDS_SEND, FIELD_VALUE_MAX, QuestionFieldSchema, QuestionFieldsSchema, fieldValues, valuesLine, type FieldKind, type QuestionField } from './ask-fields.ts';
+export { CHOICE_LINE_MAX, FIELD_KINDS, FIELDS_MAX, FIELDS_SEND, FIELD_VALUE_MAX, QuestionFieldSchema, QuestionFieldsSchema, fieldValues, valuesLine, type FieldKind, type QuestionField } from './ask-fields.ts';

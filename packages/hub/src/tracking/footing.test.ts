@@ -50,7 +50,6 @@ describe('build order holds the start, never the approval (VAN-3204)', () => {
     expect((await s.item('AUTH-4')).footing!.items).toEqual([{ id: first.id, v: first.bodyId }]);
     expect(await s.stale()).toEqual([]);
     const body = '## Done when\n\n- A price shows in half a second.\n';
-    expect((await refusal(put(s.t.ctx, s.p, { item: 'AUTH-3', body }, 'r4'))).message).toContain('AUTH-4');
     await put(s.t.ctx, s.p, { item: 'AUTH-3', body, touches: { 'AUTH-4': 'reshape' } }, 'r5');
     expect((await s.item('AUTH-4')).state).toBe('shaping');
   });

@@ -230,9 +230,8 @@ a record each.
   rejected.
 - **Related**: records this one leans on, as `SHOP-2001`, or `ADR-2001` for
   one in the same registry. A record whose text says `unproven:` has a
-  Design nobody has run. Build on its Decision alone and say so in the
-  header, `builds: { SHOP-2001: decision }`; a record that needs its
-  Design stays `proposed` until work proves it.
+  Design nobody has run. Build on its Decision alone; a record that needs
+  its Design stays `proposed` until work proves it.
 - **Governs**: the boxes and views it decides about, one line each:
   `workspace/document box node-id`. Find ids in the document's outline.
   Every record that governs a system links to its boxes.
@@ -259,20 +258,18 @@ a record each.
 - **What it changes**: a record never amends another. A change to what
   another record says is a patch to that record (the hub refuses
   `amends:`); a 180 is a supersede; a record it only touches goes in
-  `related:`. Where the registry keeps a spine, the hub hands you
-  the accepted records on the record's seams that it does not name, and
-  refuses the write until you name those it changes. Read each one's
-  Decision. Name the ones it changes, and add `changes: none` to the
-  header to say it changes none of the rest. A clash you cannot settle
-  by naming goes to `conflicts` (step 6, below). A record that replaces a name
+  `related:`. Where the registry keeps a spine, the write's answer hands
+  you the accepted records on the record's seams that it does not name.
+  Read each one's Decision. Patch the ones it changes, and owe nothing
+  for the rest. A clash you cannot settle by naming goes to `conflicts` (step 6, below). A record that replaces a name
   says so in `retires:` (`guide#decision-records-in-a-hub`).
 - **What it shakes.** A change to what a record decides, or its
   acceptance, can make work that rests on it wrong: approved work, and
   planned work when an accepted record supersedes the record it rests
   on. Your read of the record ends with those items, each with its
   link, and the read that lists every one (`?rests-on: SHOP-2001 state:
-  open`); a write that marks none is refused with the same list. Read
-  each one's card and body before you write. Mark each in the header of
+  open`). A write that marks none saves, and that work goes stale until
+  you answer for it. Read each one's card and body before you write. Mark each in the header of
   the write that changes the record, the first time:
   `touches: { SW-12: holds }` when it still holds, or `reshape` to send
   it back to be shaped. Tell your person what you

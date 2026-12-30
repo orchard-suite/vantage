@@ -10,6 +10,7 @@
  * put, become what its person said (VAN-0017).
  */
 import { z } from 'zod';
+import { CHOICE_LINE_MAX } from '@vantage/mcp';
 import type { AskCard, CardChoice } from '../tracking/questions.ts';
 
 /** The longest thing a record keeps that its person said (VAN-0017). It lives here, beside the ask that writes one, so the record's types need nothing heavier than this file. */
@@ -18,7 +19,6 @@ export const SAID_MAX = 1000;
 /** The longest question a record asks: what it is about, an example, and the question, read in one breath. */
 export const ASK_QUESTION_MAX = 800;
 const LABEL_MAX = 120;
-const LINE_MAX = 200;
 
 const oneLine = (what: string, max: number) =>
   z
@@ -33,11 +33,11 @@ export const AskChoiceSchema = z
     /** The answer as a person says it: "Yes, bring them over". */
     label: oneLine('a choice label', LABEL_MAX),
     /** What it does and what it costs, in one line. */
-    line: oneLine('a choice line', LINE_MAX),
+    line: oneLine('a choice line', CHOICE_LINE_MAX),
     /** The writer's pick. */
     pick: z.literal(true).optional(),
     /** Why the writer picks it, on the pick. */
-    because: oneLine('because', LINE_MAX).optional(),
+    because: oneLine('because', CHOICE_LINE_MAX).optional(),
     /** The choice accepting the record decides. */
     decides: z.literal(true).optional(),
   })

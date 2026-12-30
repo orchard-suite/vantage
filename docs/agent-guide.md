@@ -2607,6 +2607,16 @@ When the old text is there more than once, give more of the text around
 it, name a part in the address, or set `all: true`. When it is not there,
 the answer shows the nearest lines.
 
+A record's or an item's header changes by path too, and a section of its
+body is set whole by its heading:
+
+```yaml
+edits:
+  - { address: SHOP-2001, op: set, path: touches, value: { SW-12: holds } }
+  - { address: SHOP-2001, op: add, path: related, value: SHOP-1004 }
+  - { address: SW-12, op: set, path: labels.size, value: small }
+```
+
 YAML also changes by path, which keeps comments and formatting and needs
 no old text:
 
@@ -3814,8 +3824,8 @@ ask:
   reads it once and knows what is asked (guide#writing-a-title: no key,
   no code, no inside word). At most 800 characters.
 - **Two to four choices**, each a `label` as a person says the answer,
-  and a `line`: what it does and what it costs, in one line. Never a
-  free answer: the person picks.
+  and a `line`: what it does and what it costs, in one line of at most
+  300 characters. Never a free answer: the person picks.
 - **`decides: true`** on the one choice that accepting this record
   decides. Picking it accepts the record. Picking any other declines it,
   with that choice as the reason, and whoever wrote it rewrites it.
@@ -3920,11 +3930,11 @@ way changes it.
   that proves a Design goes first on its roadmap.
 - No record builds on an unproven Design. A write by an agent that
   leaves a record accepted while it names an unproven record, in
-  `related:` or in its words, is refused with why. When the new record
-  builds on that record's Decision alone, say so in the header of the
-  same write: `builds: { SHOP-2001: decision }`. The hub reads it for
-  that write only and notes it in the history. When it builds on the
-  Design, write it proposed: it waits until the Design is proven.
+  `related:` or in its words, saves as building on that record's
+  Decision alone. The history notes it and the answer tells you. When
+  yours needs the Design to work, patch it to `proposed`: it waits until
+  the Design is proven. Say `builds: { SHOP-2001: decision }` in the
+  header of the write, and the answer has nothing to tell.
 
 ### Suggesting a ruling
 
@@ -3961,21 +3971,23 @@ no meaning. Agents judge.
 each bullet that starts with a bold name (`- **Agents first.** ...`) and
 each table row is a seam, and the records it cites sit on it. A new
 record, or a change to what a record decides, touches the seams that cite
-it or any record it cites. Each accepted record on those seams that the
-write does not name in `supersedes` or `related` is handed back, and the
-write is refused until it names those it changes, or changes them in
-place. Add
-`changes: none` to the header to say it changes none of the rest; it is
-read for that write and never kept. A wording fix (`minor: true`) is not
-checked. A clash you cannot settle by naming is a conflict.
+it or any record it cites. The write saves, and its answer hands you each
+accepted record on those seams that it does not name in `supersedes` or
+`related`. Read each one's Decision, name in `related` those it touches,
+and change in place those it changes. When it changes none, you owe
+nothing more. `changes: none` in the header says you looked already, so
+the answer lists none; it is read for that write and never kept. A
+wording fix (`minor: true`) is not checked. A clash you cannot settle by
+naming is a conflict.
 
 **Say what it shakes.** A change to what a record decides, or its
 acceptance, can move approved work that rests on it. A new record
 accepted with `supersedes` moves the open work that rests on the old
 record too, planned or approved. A read of the record lists that work
-under its text; the write is refused until its header marks each such
-item you write, `touches: { SW-12: holds }` or
-`reshape`, and it is read for that write and never kept
+under its text, and its header marks each such item you write,
+`touches: { SW-12: holds }` or `reshape`, read for that write and never
+kept. A write that marks none still saves: the work goes stale, and the
+answer names each item and the call that keeps it
 (guide#working-with-items). While a record is proposed, it holds that
 work instead (guide#a-decision-holds-its-ground).
 
@@ -5359,21 +5371,23 @@ the item that replaced it.
   work is refused until it holds again or goes back to be shaped. `SW-12#footing` shows, for each record and item above that
   changed, the text approved beside the text now.
 - Whoever changes the ground says what it shakes (VAN-0007). A change
-  that would make approved work stale asks its writer first: a record
+  that would make approved work stale asks its writer about it: a record
   changed in substance, a record accepted on a spine seam beside one the
   work rests on, an accepted successor of a record it rests on, and an
   item given a new body above work approved under it. A read of an
   accepted record ends with the open work that rests on it, up to eight
   items with their links and the read that lists every one
-  (`?rests-on: SHOP-2001 state: open`); a write that marks none of them
-  is refused with the same list. Read each, then mark it in the header
-  of the write that changes the record, `touches: { SW-12: holds, SW-14: reshape }`
+  (`?rests-on: SHOP-2001 state: open`). Read each, then mark it in the
+  header of the write that changes the record, `touches: { SW-12: holds, SW-14: reshape }`
   (on a record, an item, `vantage_decision_supersede`, or a `put`):
   `holds` when it still holds as approved, which judges only what your
   change moved; `reshape` to send it back to `shaping` with a note that
   names your change, or, where that move is not yours, a note for its
-  owner. The answer says what each mark did. Name only the items the
-  write shakes. Work in a space you do not write goes stale for its
+  owner. The answer says what each mark did. A write that leaves one out
+  saves, and its answer names the item and the `holds` action that says
+  it still stands; until you send it, the item is stale and cannot start.
+  A mark on an item the write does not shake does nothing, and the answer
+  says so. Work in a space you do not write goes stale for its
   owner, as does work under a wording fix (`minor`), a ruling on a
   record's page, or a proposed revision; a person sees the list on the
   record's page before they accept it. Work a waiting decision held

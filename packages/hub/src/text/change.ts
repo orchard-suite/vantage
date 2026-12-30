@@ -18,13 +18,14 @@ import { saveDocument } from '../documents/save.ts';
 import { createDecision, updateDecision, whoOf } from '../decisions/write.ts';
 import { keptRecord } from '../decisions/read.ts';
 import { HttpError, badRequest } from '../http.ts';
-import { lineRange, markdownRange, type Edit, type Range } from '@vantage/mcp';
-import { isPlace, place } from './place.ts';
+import { lineRange, markdownRange, type Edit } from '@vantage/mcp';
+import { headerEdit, markdownEdit, swap, yamlOp } from './edit-text.ts';
 import { parseAddress, partOf, thingAddress, type Address } from './address.ts';
-import { changedFields, createInput, parseRecordText, recordText } from './record-text.ts';
+import { changedFields, createInput, KEPT_RECORD, parseRecordText, recordText } from './record-text.ts';
 import { documentAt, pagePaths, readThing, recordAt, type DocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { commitItem, itemAtList, itemThing, placeAddress } from './items.ts';
+import { KEPT_ITEM } from './item-text.ts';
 import { mixedLine, notSaved, pageSentAsDocument, taught, topicOf, type Topic } from './teach.ts';
 import { documentLink, recordLink } from './links.ts';
 import { writeScopes } from '../scopes/write.ts';
@@ -137,9 +138,10 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
 const TITLED = /^title:[ \t]*\S/m;
 
 async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: ChangeOptions): Promise<ChangeResult> {
+  const told: string[] = [], tell = (line: string): void => void told.push(line), beside = (): string => told.map((l) => `\n${l}`).join('');
   if (w.create) {
-    const input = createInput(parseRecordText(w.text)), d = await createDecision(ctx, p, w.target, input, { as: w.as });
-    return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}${await proposalHolds(ctx, p.orgId, d)}${markedText(input.touches)}` };
+    const input = createInput(parseRecordText(w.text)), d = await createDecision(ctx, p, w.target, input, { as: w.as }, tell);
+    return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}${await proposalHolds(ctx, p.orgId, d)}${markedText(input.touches)}${beside()}` };
   }
   const at = await recordAt(ctx, p, w.target, 'author');
   const current = recordText(at.decision);
@@ -155,14 +157,14 @@ async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: 
   if (next === current) return { address: at.decision.ref, status: 'unchanged', version: at.version, link, message: `unchanged: ${at.decision.ref}` };
   const patch = changedFields(parseRecordText(current), parseRecordText(next));
   if (!Object.keys(patch).length) return { address: at.decision.ref, status: 'unchanged', version: at.version, link, message: `unchanged: ${at.decision.ref}` };
-  const d = await updateDecision(ctx, p, at.decision.ref, { ...patch, ...(opts.minor ? { minor: true } : {}), ...(opts.message ? { message: opts.message.slice(0, 500) } : {}) });
+  const d = await updateDecision(ctx, p, at.decision.ref, { ...patch, ...(opts.minor ? { minor: true } : {}), ...(opts.message ? { message: opts.message.slice(0, 500) } : {}) }, 'author', { tell });
   // A change the writer may not make alone waits as a revision, and the record in force stays as it was (VAN-3087).
   if (d.revision && d.revision.at !== at.decision.revision?.at) {
     const rulers = d.waitsOn?.rulers.join(', ') || 'its rulers';
-    return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `proposed a revision of ${d.ref} (${d.revision.fields.join(', ')}): you may not change it alone, so it waits on ${rulers}, who accept it in place or decline it at its link. The record in force is unchanged until then; tell your person it waits` };
+    return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `proposed a revision of ${d.ref} (${d.revision.fields.join(', ')}): you may not change it alone, so it waits on ${rulers}, who accept it in place or decline it at its link. The record in force is unchanged until then; tell your person it waits${beside()}` };
   }
   const fields = Object.keys(patch).filter((k) => k !== 'changes' && k !== 'touches' && k !== 'builds' && k !== 'reverses' && k !== 'carries');
-  return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${fields.join(', ')}); last updated ${d.updatedOn}${markedText(patch.touches)}` };
+  return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${fields.join(', ')}); last updated ${d.updatedOn}${markedText(patch.touches)}${beside()}` };
 }
 
 async function commitScopes(ctx: AppContext, p: Principal, text: string, opts: ChangeOptions): Promise<ChangeResult> {
@@ -338,59 +340,6 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   return withLeases(ctx, p, placed, out);
 }
 
-/** Where `old` sits in `text`, as offsets, inside `scope` when one is given. */
-function occurrences(text: string, old: string, scope: { start: number; end: number }): number[] {
-  const out: number[] = [];
-  for (let i = text.indexOf(old, scope.start); i >= 0 && i + old.length <= scope.end; i = text.indexOf(old, i + Math.max(1, old.length))) out.push(i);
-  return out;
-}
-
-const lineAt = (text: string, offset: number): number => text.slice(0, offset).split('\n').length;
-
-function offsets(text: string, range: Range | undefined): { start: number; end: number } {
-  if (!range) return { start: 0, end: text.length };
-  const lines = text.split('\n');
-  const start = lines.slice(0, range.from - 1).reduce((s, l) => s + l.length + 1, 0);
-  const end = lines.slice(0, range.to).reduce((s, l) => s + l.length + 1, 0);
-  return { start, end: Math.min(text.length, end) };
-}
-
-/** The lines of `text` most like the first line of `old`, for a patch that missed. */
-export function nearest(text: string, old: string): string {
-  const probe = (old.split('\n').find((l) => l.trim()) ?? '').trim().toLowerCase();
-  const words = probe.split(/\W+/).filter((w) => w.length > 2);
-  if (!words.length) return '';
-  const scored = text
-    .split('\n')
-    .map((l, i) => ({ l, i, score: words.filter((w) => l.toLowerCase().includes(w)).length }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, 3);
-  return scored.length ? ` Nearest lines: ${scored.map((x) => `L${x.i + 1}: ${x.l.trim().slice(0, 160)}`).join(' | ')}` : '';
-}
-
-/** A change to Markdown: placed by a part, or swapped for old. */
-function markdownEdit(text: string, e: Edit, range: Range | undefined, where: string, refusal: string): string {
-  if (isPlace(e.op)) return place(text, { ...e, op: e.op }, range);
-  if (e.op) throw badRequest(refusal);
-  return swap(text, e, range, where);
-}
-
-/** A change to YAML: by path, or swapped for old. */
-function yamlOp(e: Edit): asserts e is Edit & { op?: 'set' | 'add' | 'remove' } {
-  if (isPlace(e.op)) throw badRequest('before and after are for Markdown; YAML changes by set, add, or remove at a path, or by old and new');
-}
-
-function swap(text: string, e: Edit, range: Range | undefined, where: string): string {
-  if (e.old === undefined || e.old === '') throw badRequest('an edit gives old, the text as it stands, and new');
-  const hits = occurrences(text, e.old, offsets(text, range));
-  if (!hits.length) throw badRequest(`old was not found in ${where}; it must match exactly, spaces and line breaks included.${nearest(text, e.old)}`);
-  if (hits.length > 1 && !e.all) throw badRequest(`old is in ${where} ${hits.length} times (lines ${hits.slice(0, 8).map((h) => lineAt(text, h)).join(', ')}); give more of the text around it, name a part, or set all: true`);
-  let out = text;
-  for (const h of [...hits].reverse()) out = out.slice(0, h) + (e.new ?? '') + out.slice(h + e.old.length);
-  return out;
-}
-
 interface Open {
   readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'analytics-grants' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'status' | 'query' | 'journal' | 'sprout' | 'file' | 'dashboard';
   readonly key: string;
@@ -461,7 +410,12 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
         r.text = markdownEdit(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address, 'a journal day changes by old and new, or by before or after a part');
       } else if (a.kind === 'record' || a.kind === 'item' || a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'status' || a.kind === 'query') {
         const r = o.record!;
-        r.text = markdownEdit(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address, "a record, an item, a conflict, an exception, a delegation, or a status edition changes by old and new, or by before or after a part; its header's fields are text too (status: proposed)");
+        if (e.op === 'set' || e.op === 'add' || e.op === 'remove') r.text = headerEdit(r.text, e.op, e.path ?? part, e.value ?? e.new);
+        else {
+          // A place is a part of the thing, named in the address or as the path.
+          const at = part ?? (e.op ? e.path : undefined);
+          r.text = markdownEdit(r.text, e, at ? markdownRange(r.text, at) ?? missing(o.key, at) : undefined, e.address, '', a.kind === 'item' ? KEPT_ITEM : KEPT_RECORD);
+        }
       } else if (a.kind === 'page') {
         const d = o.doc!;
         const head = d.at.head!;

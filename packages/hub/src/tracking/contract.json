@@ -823,6 +823,17 @@
   },
   {
     "method": "post",
+    "path": "/workspaces/:workspace/unfiled",
+    "params": [
+      "workspace"
+    ],
+    "query": [],
+    "body": [
+      "commits"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/summary",
     "params": [
       "item"

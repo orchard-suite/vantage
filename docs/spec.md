@@ -3752,8 +3752,9 @@ the systems they decide about (VAN-3001).
   history reads `Design changed: <why>`. A Design is unproven until one
   item linked `decision` to its record is done; reads carry `unproven`,
   and an agent's write that leaves a record accepted while it names an
-  unproven record is refused unless its header says `builds: { <ref>:
-  decision }`.
+  unproven record saves as building on its Decision alone: the history
+  notes it and the answer says so. `builds: { <ref>: decision }` in the
+  header says it ahead.
 - **Proposed revisions (VAN-3087).** A write to an accepted record that
   the gate refuses only because it changes the Decision, Consequences, or
   position is kept as the record's pending revision
@@ -4016,9 +4017,9 @@ by hand, and published in editions (VAN-3018). The code is
   document `spine` in its workspace; each bullet that starts with a bold
   name and each table row of its pages is a seam, and the records it
   cites sit on it. A new record, or a non-minor change to what a record
-  decides, is refused while an accepted record on a seam it touches is
-  not named in its `supersedes` or `related`, unless the write
-  says `changes: none`. `<PREFIX>#sweep` hands an agent's
+  decides, saves, and its answer lists each accepted record on a seam it
+  touches that its `supersedes` and `related` do not name, unless the
+  write says `changes: none`. `<PREFIX>#sweep` hands an agent's
   sweep every accepted record, oldest first, with what it decides and the
   records it names, in pages of one read each; each page ends with its
   step, to fold it before the next read.
@@ -4895,10 +4896,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   seam beside a record approved work rests on, an accepted successor, and
   an item's new body each find the approved, open items not yet stale
   that they would make stale. Each one in a workspace the writer writes
-  must be marked in the same write (`touches: {KEY: holds | reshape}`, a
-  header read for that write and never kept); otherwise the write is
-  refused with up to eight as links, the count, and the `rests-on` query
-  that lists every one. A read of an accepted record ends with the same
+  may be marked in the same write (`touches: {KEY: holds | reshape}`, a
+  header read for that write and never kept). One left unmarked goes
+  stale: the write saves, and its answer lists up to eight as links, the
+  count, the `rests-on` query that lists every one, and the `holds` call
+  that keeps each. A read of an accepted record ends with the same
   list, so its writer marks them in the first write. `holds` judges only what the write moved;
   `reshape` moves the item to the state its approval left, with a note
   naming the change, or leaves its owner a note where that move is not
