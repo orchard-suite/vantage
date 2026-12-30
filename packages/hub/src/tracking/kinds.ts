@@ -23,6 +23,7 @@ import { laySteps, type KindMove, type SomeLevels } from './steps.ts';
 import { byPeople, drawnMoves, withProof } from './proof-shows.ts';
 import { checkTypes, layTypes, typeLabel, type RequestType } from './request-types.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
+import { checkMoveFields } from './move-form.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -195,7 +196,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   if (!own && !base) throw badRequest(`kind ${k.name} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
   // The horizon is worked out from plans and is never a label (VAN-3211): a kind that still names one drops it.
-  const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
+  const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (!l.required && base?.labels.some((b) => b.name === l.name && b.type === l.type && b.required) ? { ...l, required: true as const } : l));
   const merged = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
@@ -252,13 +253,14 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   };
   checkKind(def);
   if (k.types) checkTypes(def);
+  const laidOut = { ...def, moves: checkMoveFields(def) };
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
   if (own && base?.binding) checkBinding(def, { ...base, moves: drawnMoves(base) });
   checkRestate(def);
   checkRelabel(def);
   // Steps of its own that give proof a move say it moves, whatever its base says (VAN-3170); a move it leaves as its base has it says nothing.
   const proof = k.proof ?? ((k.changes ? k.changes.moves : own?.moves)?.some((m) => m.who?.includes('proof')) ? undefined : base?.proof);
-  return proof === 'shows' ? byPeople(def) : def;
+  return proof === 'shows' ? byPeople(laidOut) : laidOut;
 }
 
 /** Where a kind that draws no lifecycle of its own finds its base's: the shipped kind's, the kind its base follows, or its base, when that draws or changes one. */

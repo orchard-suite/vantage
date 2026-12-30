@@ -171,7 +171,9 @@
     "params": [
       "item"
     ],
-    "query": [],
+    "query": [
+      "to"
+    ],
     "body": []
   },
   {
@@ -237,6 +239,9 @@
     "query": [],
     "body": [
       "to",
+      "labels",
+      "owner",
+      "scope",
       "note",
       "revision",
       "on",

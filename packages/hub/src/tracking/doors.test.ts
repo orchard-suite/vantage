@@ -105,7 +105,7 @@ describe('items through the doors', () => {
     expect(card).toContain('title: The price list answers from one cache');
     expect(card).toContain('area: web');
     expect(card).not.toContain('owner: none');
-    expect((await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', owner: 'me', move: 'doing' }] } })).text).toContain('goes in its own action, apart from move');
+    expect((await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', title: 'Another', move: 'doing' }] } })).text).toContain('goes in its own action, apart from move');
   });
 
   test('over HTTP a write needs a key, a put by the owner\'s own key lands once, and the feed carries on from a bookmark', async () => {

@@ -23,7 +23,7 @@ import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, Ends, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
+import { actBody, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import { stackCount, type Line } from '../../../hub/src/desk/stack.ts';
@@ -31,7 +31,7 @@ import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
 import { useDraft } from '../lib/draft.ts';
 import { useStopped } from '../lib/release.ts';
-import { isMovedOn, noteMovedOn, useSeen } from '../lib/seen.ts';
+import { isMovedOn, useSeen } from '../lib/seen.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
@@ -40,6 +40,7 @@ import { StackCard } from './desk-stack.tsx';
 import { SetCard } from './desk-set.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
+import { sendNeeds } from '../lib/needs-send.ts';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
 import { History, Why } from './desk-stage-folds.tsx';
 import { Compare, RepeatLine } from './desk-compare.tsx';
@@ -159,20 +160,9 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     keys.current.set(a, key);
     setBusy(true);
     setErr(null);
-    // An act whose move needs values sends them and the move as one request; a refusal the card could not know shows its reason.
-    const batch = (actions: readonly Record<string, unknown>[]) =>
-      send<{ readonly results: readonly { readonly status: string; readonly key?: string; readonly line: string; readonly moved?: string }[] }>('POST', '/api/v1/items/batch', { actions }, seen).then((b) => {
-        const refused = b.results.find((x) => x.status === 'refused');
-        if (refused?.moved) noteMovedOn(refused.moved);
-        if (refused) throw new Error(refused.moved ?? refused.line);
-        return b.results;
-      });
-    // Work a request becomes is filed first, and links came-from it beside the move (VAN-3155).
-    const file = workToFile(a, r.title, vals, key);
+    // An act whose move takes values sends them and the move as one request; a refusal the card could not know shows its reason.
     const sent = a.needs?.inputs.length
-      ? (file ? batch([file]).then((made) => made[0]?.key) : Promise.resolve(undefined)).then((made) =>
-          batch([...(made ? [{ verb: 'link', key: `${key}:link:came-from`, item: made, rel: 'came-from', target: r.key }] : []), ...needsBatch(a, r.key, words, vals, key).actions]).then(() => ({})),
-        )
+      ? sendNeeds(a, r, words, vals, key, seen).then(() => ({}))
       : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key, ...seen });
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {

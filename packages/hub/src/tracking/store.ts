@@ -30,6 +30,8 @@ import { openWrite, VersionConflict } from './feed.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
 import { askWords, keepAsked } from './card-misses.ts';
 import { refuseAgentFiling, refuseAgentPlanning } from './filing.ts';
+import { madeMove, setEvents } from './move-sets.ts';
+import type { LifecycleMove } from '@vantage/model';
 
 /**
  * Who made a change, as far as the credential proves it. A person is a person's
@@ -97,6 +99,12 @@ export interface AppendInput {
   readonly under?: string | undefined;
   /** The proposal whose accepted change the event is (VAN-3028). */ readonly proposal?: string | undefined;
   /** A copy of a plan a person made, which an agent may stamp (VAN-3201). */ readonly copy?: true;
+  /** For a move: the one the gate let through, where its writer knows it; else the store finds it in the kind. */
+  readonly move?: LifecycleMove | undefined;
+  /** A move that only takes one back (an undo): what the move itself sets is not set again. */
+  readonly takesBack?: true | undefined;
+  /** Hears each event the move itself made after it, with the item on either side. */
+  readonly heard?: ((e: { readonly before: ItemState; readonly after: ItemState; readonly data: EventData }) => void) | undefined;
 }
 
 /** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). The feed's teller sends it (notices.ts). */
@@ -184,7 +192,22 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   // An install on finished work reads it once this transaction commits (VAN-3143).
   await queueShowcasePass(tx, input.orgId);
   // Its kind's roadmaps and the people it concerns hear of it from the feed's teller (VAN-3120), never from inside this write.
-  return after;
+  return data.type === 'moved' && !input.takesBack && input.actor.kind !== 'import' ? setByMove(tx, input, data, after, pending) : after;
+}
+
+/** Lays on an item what the move it just made sets (VAN-3175 point 5): events of their own, by whoever moved it, in the same transaction. */
+async function setByMove(tx: Db, input: AppendInput, moved: Extract<EventData, { type: 'moved' }>, s: ItemState, pending?: PendingStates): Promise<ItemState> {
+  const move = input.move ?? (await madeMove(tx, s.kindId, moved.from, moved.to, input.actor.kind === 'system'));
+  if (!move) return s;
+  // An app is no person, so a move it makes hands the item to nobody new.
+  const by = input.actor.kind === 'app' ? null : input.actor.userId;
+  let now = s;
+  for (const data of setEvents(s, move, by).events) {
+    const before = now;
+    now = await append(tx, { ...input, before, data, key: undefined, move: undefined, heard: undefined }, pending);
+    input.heard?.({ before, after: now, data });
+  }
+  return now;
 }
 
 /**

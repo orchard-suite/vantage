@@ -100,6 +100,23 @@ A card may fall behind its code, or run ahead of it. The card says so, and after
 
 When you turn on **Move the card**, nothing moves for code that landed before. Cards move from where they are when new code lands.
 
+## Ask for fields on a move
+
+A move can do more than change the stage. Ask your agent to set it up, in your own words. For example: "In Bug, going to Done must have a client. Ask for a note too, and give the item back to whoever asked for it."
+
+| A move can | What people see |
+|---|---|
+| Need a field | The item does not move until the field is filled |
+| Show a form | The fields open when someone drops the card or presses the button. Each shows the value it has now |
+| Set or clear a field | It changes as the item moves, and nobody has to do it |
+| Hand the item on | It goes to whoever asked for it, or to whoever made the move |
+
+![The form that opens when a card is dropped on Done](pictures/kinds-form.webp)
+
+A kind can also name fields that every new item needs. The **New item** window then asks for them, and does not make the item without them.
+
+The flow editor keeps all of this when you change the stages.
+
 ## Choose who does each step
 
 Under **Who does each step** in the space's settings, three choices hold for all kinds in it.

@@ -190,7 +190,7 @@ export type EventData =
   | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
   | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
-  | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy }
+  | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string; readonly by?: WaitBy; /** The move the item just made set it (VAN-3175). */ readonly onMove?: true }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2031). */
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
@@ -293,9 +293,9 @@ export type EventData =
   | { readonly type: 'split'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[] }
   /** An item took another in (VAN-0007): the other, by id and key, the links it carried over, and how many notes. */
   | { readonly type: 'merged'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[]; readonly notes: number }
-  | { readonly type: 'assigned'; readonly owner: Owner | null }
+  | { readonly type: 'assigned'; readonly owner: Owner | null; readonly onMove?: true }
   /** `held` marks an owner holding it back from their agents (VAN-3129), not only taking a delegation back. */
-  | { readonly type: 'delegated'; readonly to: Delegation | null; readonly held?: true }
+  | { readonly type: 'delegated'; readonly to: Delegation | null; readonly held?: true; readonly onMove?: true }
   | { readonly type: 'scoped'; readonly scope: string | null }
   /** A person's hours on the item for one day (VAN-3095): the newest for a person and day counts, and 0 takes it back. `line` is the charge line they picked when more than one fits. */
   | { readonly type: 'timed'; readonly userId: string; readonly day: string; readonly hours: number; readonly note?: string; readonly line?: string }
