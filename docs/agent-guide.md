@@ -6590,7 +6590,10 @@ note you may change has Edit or retract under it.
   `vantage.item.released` event carries `run`, `stop: true`, and `why`),
   and stays in the item's history. A person's abort also pauses the
   item's go: it keeps its go, paused, and no builder takes it again until
-  that person starts it (guide#starting-work). A note, a watch, and an answer to
+  that person starts it (guide#starting-work). Until the claim ends, the item
+  offers nobody else a move: its card, its page, and `/moves` list none,
+  and an approval that waits comes back when your run lets go. So release
+  an item whose design waits on your person's yes. A note, a watch, and an answer to
   your question still land while you work.
 - A standing delegation gives a background run a whole scope, or a
   type, with a policy of what it may do there alone (see Delegations and

@@ -277,7 +277,7 @@ export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemSta
       const out: Pending[] = [on(s.id, { type: 'linked', ...dup }), ...park(words(`merged into ${k.key}`), [dup]), on(k.id, { type: 'merged', from: s.id, key: s.key, links: carried, notes: notes.length }), ...notes.map((n) => on(k.id, { type: 'noted', text: n.text, said: n.said }))];
       let again = '';
       if (approvedNow(def, k) || approvedNow(def, s)) {
-        const back = openMoves(def, k, f.caller, members).find((o) => shapingStates(def).has(o.to))?.to;
+        const back = openMoves(def, k, { ...f.caller, fenced: undefined }, members).find((o) => shapingStates(def).has(o.to))?.to;
         if (!shapingStates(def).has(k.state)) {
           const note = `took in ${s.key}, so it is approved again before it is built`;
           const gate = back ? checkMove(def, k, back, f.caller, members, { note, ground: plan.keptGround! }) : undefined;

@@ -14,6 +14,7 @@ import { actOn, type Approval } from '../catalog/ask.ts';
 import { actedOn, waitingElsewhere } from '../catalog/waits.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { findItem, type Found } from '../tracking/access.ts';
+import { fencedMove } from '../tracking/fence.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { bodyOf } from '../tracking/item-turn.ts';
 import { classOf, stateOf } from '../tracking/kinds.ts';
@@ -182,6 +183,7 @@ export interface DecideInput {
 export async function decide(ctx: AppContext, p: Principal, ref: string, input: DecideInput, key: string | undefined): Promise<{ readonly line: string }> {
   const f = await findItem(ctx, p, ref);
   const b = (await built(ctx, p, f)).find((x) => x.card.id === input.question);
+  if (!b && f.caller.fenced && !f.caller.agent) throw await fencedMove(ctx.dbRead, f.item.key, f.caller.fenced);
   if (!b) throw new HttpError(409, `${f.item.key} no longer waits on this approval. Read it again.`);
   const choice = b.card.choices.find((c) => c.label === input.option);
   const does = b.does.get(input.option);

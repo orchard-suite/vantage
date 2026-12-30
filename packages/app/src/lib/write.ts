@@ -6,7 +6,7 @@
  * stays shut after it landed on a page that no longer updates.
  */
 import { useCallback, useRef, useState } from 'react';
-import { send } from './api.ts';
+import { Refused, send } from './api.ts';
 import { useActs } from './acts.tsx';
 import { useStopped } from './release.ts';
 
@@ -39,6 +39,8 @@ export function useWrite({ once = false }: { readonly once?: boolean } = {}): Wr
       } catch (e) {
         key.current = undefined;
         setError(e instanceof Error ? e.message : 'That did not land; try again.');
+        // The thing moved on since the page was read: the page reads again, so it offers only what the hub would take now.
+        if (e instanceof Refused && e.status === 409) void refresh().catch(() => undefined);
         return false;
       } finally {
         setBusy(false);

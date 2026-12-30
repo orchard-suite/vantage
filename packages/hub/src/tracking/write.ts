@@ -56,7 +56,7 @@ import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { holderLabel, releaseHow } from './liveness.ts';
-import { claimedBy, fence } from './fence.ts';
+import { claimedBy, fence, refuseFenced } from './fence.ts';
 import { taskEnds } from './task-drop.ts';
 import { refuseLockedWork } from './lock.ts';
 import { withFreed } from './freed.ts';
@@ -474,6 +474,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    await refuseFenced(tx, p, s);
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);

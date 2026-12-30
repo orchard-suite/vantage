@@ -224,7 +224,7 @@ export function oneCard(m: ItemFacts): OneCard {
   const q = runs?.question;
   const carded = runs?.decides ?? [];
   const open = m.cls !== 'done' && m.cls !== 'parked';
-  const working = worksNow(m);
+  const working = worksNow(m) || !!m.fenced;
   const moves = m.state.moves.filter((o) => !carded.includes(o.to));
   const doneMv = moves.find((o) => o.way === 'on' && o.done);
   const dropMv = moves.find((o) => o.way === 'aside');
@@ -328,11 +328,13 @@ export function oneCard(m: ItemFacts): OneCard {
     if (mine?.line) return { at: 'sprout-line', pill: ['In line', 'plain'], say: 'It waits for a free place.', say2: 'You have as many chats and runs open as you may. It goes on when one of them rests.', bar: [talk('plain')], ends: byClass };
     // 9b. A run works it now, or a part of it.
     const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
+    // Its design waits on the reader's yes, which they give once the agent lets it go.
+    const after = m.fenced?.approves ? ' You can approve the design when it stops.' : '';
     if (halts && floor && !part) {
       const reads = floor.person.id === m.reader;
       const by = `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}`;
       const at = floor.waits ? `, since ${since(floor.waits)}` : '';
-      return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
+      return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}${m.fenced?.approves ? ' To approve the design first, stop the agent.' : ''}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
     if (working || (part && !epic)) {
       const sproutOn = mine?.state === 'working' ? mine : undefined;
@@ -349,7 +351,7 @@ export function oneCard(m: ItemFacts): OneCard {
         ? `${part.builder ? `${part.builder} is` : 'An agent is'} on ${part.key}${at ? `, since ${since(at)}` : ''}.${left ? ` About ${left} of agent time is left.` : ''}`
         : sproutOn
           ? 'Sprout is at work now.'
-          : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? step : ' You can read this item, not change it.'}`;
+          : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? `${step}${after}` : ' You can read this item, not change it.'}`;
       return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [(part && rests ? undefined : talk('primary')) ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
