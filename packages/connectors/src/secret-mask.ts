@@ -139,8 +139,8 @@ function maskFact(v: Fact, m: (s: string) => string): Fact {
 /**
  * Every text a batch brings in, masked: tickets (title, body, text fields,
  * comments, history), entities (name, subtitle, description, facts, the
- * facts a box shows, what is open on them), open items, and commits (title
- * and diff). Keys, ids, links, and times are left as they are: they name
+ * facts a box shows, what is open on them), open items, commits (title
+ * and diff), and a tracker's versions (name and description). Keys, ids, links, and times are left as they are: they name
  * things, and a secret is never one.
  */
 export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally: MaskTally } {
@@ -166,6 +166,7 @@ export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally
     ...(batch.items ? { items: batch.items.map(item) } : {}),
     ...(batch.changes ? { changes: batch.changes.map((c) => ({ ...c, commits: c.commits.map((k) => ({ ...k, ...(k.title !== undefined ? { title: opt(k.title) } : {}), files: k.files.map((f) => ({ ...f, ...(f.patch !== undefined ? { patch: opt(f.patch) } : {}) })) })) })) } : {}),
     ...(batch.tickets ? { tickets: batch.tickets.map((t) => maskTicket(t, tally)) } : {}),
+    ...(batch.setup?.versions ? { setup: { ...batch.setup, versions: { ...batch.setup.versions, list: batch.setup.versions.list.map((v) => ({ ...v, name: m(v.name), ...(v.description !== undefined ? { description: opt(v.description) } : {}) })) } } } : {}),
     ...(batch.wiki ? { wiki: maskWiki(batch.wiki, tally) } : {}),
   };
   return { batch: out, tally };
@@ -195,13 +196,16 @@ function maskWiki(wiki: Wiki, tally: MaskTally): Wiki {
   return { ...wiki, ...(tree ? { tree } : {}), ...(pages ? { pages } : {}) };
 }
 
+/** How many masked values these texts hold, after maskBatch. */
+export const masksInText = (texts: readonly string[]): number => texts.reduce((n, s) => n + s.split(MASK).length - 1, 0);
+
 /** How many masked values a wiki page's text holds, after maskBatch. */
 export function masksInPage(p: WikiPage): number {
-  return [p.title, p.body, ...Object.values(p.fields).flatMap((v) => (v.type === 'text' ? [v.value] : []))].reduce((n, s) => n + s.split(MASK).length - 1, 0);
+  return masksInText([p.title, p.body, ...Object.values(p.fields).flatMap((v) => (v.type === 'text' ? [v.value] : []))]);
 }
 
 /** How many masked values a ticket's text holds, after maskBatch. */
 export function masksIn(t: Ticket): number {
   const texts = [t.title, t.body, ...t.comments.map((c) => c.text), ...Object.values(t.fields).flatMap((v) => (v.type === 'text' ? [v.value] : [])), ...(t.history ?? []).flatMap((h) => h.changes.flatMap((c) => [c.from ?? '', c.to ?? '']))];
-  return texts.reduce((n, s) => n + s.split(MASK).length - 1, 0);
+  return masksInText(texts);
 }
