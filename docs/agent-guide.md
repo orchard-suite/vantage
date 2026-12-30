@@ -4841,7 +4841,7 @@ on:
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
-| `shipping` | in progress | proof: a release tag (`v1.2.0`, or a component's `api-v1.2.0`) carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
+| `shipping` | in progress | proof: a release tag (`v1.2.0`, or a component's `api-v1.2.0`) carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153); one whose every part was dropped goes back to where it came from instead, and its owner is asked whether to drop it |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
 | `done` | done | reached by proof, or closed on its proof from any open state (below); a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
@@ -10905,6 +10905,14 @@ document.
   Move an epic's open parts in before its done ones: an epic whose
   every part is done the moment it has one ships at once, and proof never
   takes it back.
+- An item whose every part was dropped or declined shipped nothing, so
+  the hub never marks it done, even with every line of its Done when
+  ticked. It stays open, and the hub asks its owner whether to drop it,
+  keep it open, or call it done, once for each time its last part is
+  dropped; it takes the question back when a part opens. One that waited
+  only on proof (`shipping`, `delivery`) goes back to the state it came
+  from, since only from there can it be dropped. One part that shipped,
+  or a commit that names the item itself, and it finishes as any other.
 - An epic and every part under it are one line of work; work under
   no epic is one line of its own, per type (VAN-3165). A line orders
   the work and holds none back: an epic starts as many parts as a

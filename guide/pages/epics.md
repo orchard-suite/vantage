@@ -45,6 +45,10 @@ It is quicker to ask Sprout: "Split this into parts, and show me before you make
 
 Press the three dots beside the part, then **Detach**. The part stays as an item. It only stops being counted here.
 
+## When every part was dropped
+
+An epic whose parts were all dropped is not finished, because nothing came of it. It stays open, and its owner gets a question in the Inbox: drop it, keep it open, or say it is done. If you want to keep it, add the parts it still needs.
+
 ## Join work to a feature
 
 A feature is one thing a person can do in your product, such as "Reprint a label". When items name the feature they change, you can see every open bug in it at once.

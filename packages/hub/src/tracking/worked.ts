@@ -52,7 +52,7 @@ import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
 import { stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
-import { askDropped } from './request-work.ts';
+import { askDropped, backFromProof, mayAskToDrop, nothingLeft } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
 export function isWorked(def: KindDef): boolean {
@@ -287,12 +287,14 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     s = await partsLines(tx, orgId, s, namer);
     s = await ticketLines(tx, orgId, s, namer);
     // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
-    if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state)) continue;
+    if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state) && !(await mayAskToDrop(tx, def, s))) continue;
     const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
     if (tracked && !worked) continue;
     const proof = await readProof(tx, s, rootOf(def) === 'request');
     const before: ItemState = s;
-    const waits = s.class !== 'done' && (await waitsOnYes(tx, s));
+    // Work whose every part was dropped shipped nothing, so the hub never makes it done either: its owner says.
+    const dropped = await nothingLeft(tx, def, s, proof);
+    const waits = s.class !== 'done' && (dropped || (await waitsOnYes(tx, s)));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
@@ -305,6 +307,8 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       // On every kind that draws the check, the root's review too (VAN-3152).
       const pass = waits ? undefined : await proofPass(tx, orgId, def, s, proof);
       if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), (await linesMet(tx, s)) ? PASSED : PASSED_UNLINED);
+      const back = dropped && !tracked ? backFromProof(def, s) : undefined;
+      if (back) s = await hubMove(tx, orgId, def, s, back, proof, told, await namer(), SENT_BACK);
       // Past its check with nothing to ship, it is done: no commit names it and no open part or proof box waits (VAN-3153).
       for (const to of worked && !tracked && !waits ? nothingToShip(def, s, proof) : []) {
         const was = s;
@@ -346,8 +350,8 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       }
       if (s === at) break;
     }
-    // A request whose work was all dropped asks its owner what becomes of it (VAN-3155); the question moves nothing.
-    if (rootOf(def) === 'request') await askDropped(tx, orgId, def, s, proof, await namer());
+    // A request whose work was all dropped asks its owner what becomes of it (VAN-3155), and so does work whose every part was; the question moves nothing.
+    if (!tracked || rootOf(def) === 'request') await askDropped(tx, orgId, def, s, proof, dropped, await namer());
     if (s === before) continue;
     moved.push(s.key);
     changed.push(s.id);
@@ -365,8 +369,10 @@ const FINISHED = { note: 'every line of its Done when is met', submits: true } a
 const PASSED = { note: 'its proof passed the check: every line of its Done when is ticked with its evidence, its commits landed, and their pipeline is green', submits: false } as const;
 const PASSED_UNLINED = { note: 'it has no Done when to check: it passes on the word of whoever asked for the check', submits: false } as const;
 
-/** The hub's own move for an item whose lines and proof say so: a finish, or a check passed. */
-async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>, why: typeof FINISHED | typeof PASSED | typeof PASSED_UNLINED): Promise<ItemState> {
+const SENT_BACK = { note: 'sent back: every part of it was dropped, so nothing will ship from here', submits: false } as const;
+
+/** The hub's own move for an item whose lines and proof say so: a finish, a check passed, or a way back. */
+async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>, why: { readonly note: string; readonly submits: boolean }): Promise<ItemState> {
   const done = classOf(def, to) === 'done';
   const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: why.note, ...(proof.at ? { proven: proof.at } : {}), ...(why.submits ? { submits: { userId: null, agentId: null } } : {}), ...(done ? { grade: 'attested' as const } : {}) } as const;
   const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${why.note}`, named });
