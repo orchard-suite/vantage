@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.98.1](https://github.com/orchard-suite/vantage/compare/v11.98.0...v11.98.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say landed work awaits its release ([f27a6b4](https://github.com/orchard-suite/vantage/commit/f27a6b41872172abfc6197bb5bde6877074432ab))
+* **vantage:** follow a done item's release wait ([63b90ba](https://github.com/orchard-suite/vantage/commit/63b90ba72dfce7aefffd7f7cd52e21936adf5613))
+
 ## [11.98.0](https://github.com/orchard-suite/vantage/compare/v11.97.0...v11.98.0) (2026-12-30)
 
 ### Features
