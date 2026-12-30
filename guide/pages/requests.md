@@ -8,9 +8,11 @@ Do it here first. Then do it in your own space.
 
    ![The form for asking a team for something](pictures/request-form.webp)
 
-2. Say what you need in one short sentence.
-3. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
-4. Press **File the request**.
+2. Pick what you are asking for. Each team has its own list.
+3. Say what you need in one short sentence.
+4. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
+5. Fill in what is left. The form asks only what your kind of request needs.
+6. Press **File the request**.
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
@@ -101,6 +103,22 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 
 A person with that role can send requests and see their own. They cannot open anything else in the space.
 
+## Choose what people can ask for {#types}
+
+A new space takes three types of request: a question, a problem, and a change. You can put your own list in their place, such as "A key to a store" or "A new report".
+
+Ask your agent to do it. Tell it these things about each type:
+
+| What you say | What it does |
+|---|---|
+| Its name, and when to pick it | People see both on the form |
+| If it is a question, a problem, or a change | Only a change is checked against your program's decisions |
+| What the form should ask | Those boxes show when someone picks it, and no others |
+| Who owns it | New requests of this type go to that person or team |
+| If it is open or private | Vantage keeps your choice. For now, every request stays private |
+
+Name every type you want. Your list takes the place of the first three.
+
 ## Sort the people who ask into groups {#who-asks}
 
 Each person who sends a request is in one group. The group says how careful the team is with it. The request's page names it beside who asked, and under **More details**, at **Asker group**.
@@ -136,7 +154,7 @@ Another app in your organization can send requests too, such as a **Send feedbac
 1. An admin opens **Admin**, then **Keys and secrets**, and adds the app.
 2. They choose which kinds of item it may make, and which space they go to.
 
-Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
+The app can say which type each request is, and fill in what that type asks. Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
 
 ```quiz
 - word: triage
