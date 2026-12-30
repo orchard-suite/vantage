@@ -195,11 +195,11 @@ describe('forecasts in the hub', () => {
     const at = async (key: string, where: string, when: Date) => void (await db.query(`update item_events set at = $2 where item_id = $1 and ${where}`, [await idOf(key), when]));
     const began = (key: string, when: Date) => at(key, "type = 'moved' and data ->> 'class' = 'in-progress'", when);
     // Work with a part, begun ten days ago when finished work took four days; a second part joined two days later and is still open.
-    for (const [i, title] of ['New checkout', 'The basket', 'Gift cards', 'Supplier prices', 'Show the prices', 'Print a receipt'].entries()) await put(t.ctx, a, { kind: 'SW', title, ...(i === 3 ? { owner: 'bob@example.com' } : {}) }, `n${i}`);
+    for (const [i, title] of ['New checkout', 'The basket', 'Gift cards', 'Supplier prices', 'Show the prices', 'Print a receipt', 'Print a label'].entries()) await put(t.ctx, a, { kind: 'SW', title, ...(i === 3 || i === 6 ? { owner: 'bob@example.com' } : {}) }, `n${i}`);
     await link(t.ctx, a, 'ADA-8', { rel: 'part-of', target: 'ADA-7' }, 'l8');
     await link(t.ctx, a, 'ADA-9', { rel: 'part-of', target: 'ADA-7' }, 'l9');
     await link(t.ctx, a, 'ADA-11', { rel: 'waits-on', target: 'ADA-10' }, 'l11');
-    for (const k of ['ADA-7', 'ADA-8', 'ADA-10', 'ADA-11', 'ADA-12']) await at(k, 'true', ago(12));
+    for (const k of ['ADA-7', 'ADA-8', 'ADA-10', 'ADA-11', 'ADA-12', 'ADA-13']) await at(k, 'true', ago(12));
     await at('ADA-9', 'true', ago(8));
     for (const k of ['ADA-7', 'ADA-8']) {
       if ((await findItem(t.ctx, a, k)).item.class !== 'in-progress') await move(t.ctx, a, k, { to: 'doing' }, `g-${k}`);
@@ -210,9 +210,12 @@ describe('forecasts in the hub', () => {
     // Work begun twelve days ago on a wait that is still open.
     await move(t.ctx, a, 'ADA-11', { to: 'doing' }, 'g11');
     await began('ADA-11', ago(12));
-    // Work begun nine days ago that nothing explains.
-    await move(t.ctx, a, 'ADA-12', { to: 'doing' }, 'g12');
-    await began('ADA-12', ago(9));
+    // Work begun nine days ago: one took on a wait since, and nothing explains the other.
+    for (const k of ['ADA-12', 'ADA-13']) {
+      await move(t.ctx, a, k, { to: 'doing' }, `g-${k}`);
+      await began(k, ago(9));
+    }
+    await link(t.ctx, a, 'ADA-12', { rel: 'waits-on', target: 'ADA-9' }, 'l12');
     await db.query('update item_rows i set created_at = (select min(e.at) from item_events e where e.item_id = i.id)');
     await kept(t, a.orgId);
     const rows = await db.query<{ key: string; p85: string | null; waits: Record<string, string> }>('select i.key, r.p85, r.waits from forecast_replays r join items i on i.id = r.item_id');
@@ -227,21 +230,23 @@ describe('forecasts in the hub', () => {
     // The job asks for itself again, since some it played had come due.
     expect(await db.query("select 1 from jobs where kind = 'forecast' and org_id = $1 and state = 'queued'", [a.orgId])).toHaveLength(1);
     await kept(t, a.orgId);
-    // Three of the eight lines that passed did not hold: one had a part added after, one waited on late work, one shows no cause.
+    // Three of the eight lines of single pieces did not hold: one had work added after, one waited on late work, one shows no cause.
     const why = 'In the last 90 days, forecasts like this held their 85 percent day 5 of 8 times. That is too rarely to lean on. Of the 3 that missed, 1 had work added after the forecast, and 1 waited on work that came late.';
     expect(await itemPart(t.ctx, a, 'ADA-10', 'forecast')).toContain(`how often it holds: ${why}`);
+    // Work with parts misses at a rate of its own, so it never borrows this one.
+    expect(await itemPart(t.ctx, a, 'ADA-7', 'forecast')).toContain('to say how often it holds (1 so far).');
     const [c] = await get(t.ctx, a, ['ADA-10']);
     expect(c && 'card' in c && c.card).toMatchObject({ forecast: expect.stringContaining('; such forecasts held 5 of 8 times, too rarely; from'), outlook: { holds: why } });
     // Seven pieces of finished work are too few to call any old; ten are enough, and work with parts is held against its own pace.
     expect(await agingWork(db, a.orgId)).toEqual([]);
-    for (let i = 13; i <= 15; i++) {
+    for (let i = 14; i <= 16; i++) {
       await put(t.ctx, a, { kind: 'SW', title: `Done work ${i}` }, `d${i}`);
       await move(t.ctx, a, `ADA-${i}`, { to: 'doing' }, `dg${i}`);
       await move(t.ctx, a, `ADA-${i}`, { to: 'done' }, `df${i}`);
       await at(`ADA-${i}`, 'true', ago(20));
       await at(`ADA-${i}`, "type = 'moved' and data ->> 'to' = 'done'", ago(16));
     }
-    expect(await agingWork(db, a.orgId)).toMatchObject([{ scope: 'payments', parts: false, days: 4, items: [{ key: 'ADA-11', began: day(12), passed: addDays(day(12), 4) }, { key: 'ADA-12' }] }]);
+    expect(await agingWork(db, a.orgId)).toMatchObject([{ scope: 'payments', parts: false, days: 4, items: [{ key: 'ADA-11', began: day(12), passed: addDays(day(12), 4) }, { key: 'ADA-12' }, { key: 'ADA-13' }] }]);
   });
 
   test('a proposal shows the forecast before and after its changes', async () => {

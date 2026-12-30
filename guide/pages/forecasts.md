@@ -52,7 +52,7 @@ A forecast also says how it has done so far. Press **More details** on an item a
 | **Too rarely to lean on** | Under 70 in 100 were done by that day. Add some days before you promise it |
 | **Too few** to say | Fewer than five forecasts like it have come due |
 
-It counts the last 90 days, for the same team and the same kind of work. The 85 percent day is the one it calls **Almost surely by**.
+It counts the last 90 days, for the same team and the same kind of work. Work with parts, such as an epic, is counted apart from single items. The 85 percent day is the one it calls **Almost surely by**.
 
 When a forecast is right too rarely, it says why, if the history shows it:
 
