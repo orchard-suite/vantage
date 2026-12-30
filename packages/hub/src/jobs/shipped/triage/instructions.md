@@ -33,8 +33,10 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    (guide#keys-a-spaces-code). A true repeat links `duplicates` and
    moves to `duplicate`, with a note that says why.
 5. When its words do not say what it asks for, ask the asker
-   (`{"item": "REQ-12", "asks": "yours", "ask": "..."}`) and stop. It stays in
-   `triaging`, and their answer sends it to you again.
+   (`{"item": "REQ-12", "asks": "yours", "header": "<the ask in a few words>",
+   "ask": "...", "why": "<what the answer unblocks>", "words": true}`) and
+   stop. It stays in `triaging`, and their answer sends it to you again. A
+   note asks nobody: a question left in one leaves the request stuck.
    Then read its Done when as its builders will (VAN-3206). Each line
    is one the team that builds it can prove while it builds, on its own
    system, a test world, or its own account. A line worded from the
@@ -147,6 +149,7 @@ the run has:
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"type": "problem", "priority": "high", "size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
+| Ask its asker or owner | `vantage_item` with `ask`, `asks`, `header`, and `why` | `POST /items/REQ-12/move` `{"ask": "...", "asks": "yours", "header": "...", "why": "...", "words": true}` |
 | Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
 | Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |
 | Suggest the decision | `vantage_item` with `suggest` | `POST /items/REQ-12/suggest` `{"move": "accept", "values": {"note": "..."}, "why": {"note": "..."}}` |
