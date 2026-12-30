@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.120.0](https://github.com/orchard-suite/vantage/compare/v11.119.0...v11.120.0) (2026-12-30)
+
+### Features
+
+* **vantage:** let a move ask for and set fields ([b069a56](https://github.com/orchard-suite/vantage/commit/b069a566a26c0d5d992b406a3dcca49aad79b775))
+* **vantage:** carry a tracker's asks and sets ([a8aba9d](https://github.com/orchard-suite/vantage/commit/a8aba9dcc3b5892163dac54fabcfb5d80e7e7e21))
+* **vantage:** keep a form's fields in order ([2c26353](https://github.com/orchard-suite/vantage/commit/2c263530cbb86fba6e3f73ae0b8f1bb6c633bb4b))
+* **vantage:** let moves ask for and set fields ([6a7cfa5](https://github.com/orchard-suite/vantage/commit/6a7cfa56aa4452b8a78c5ccee3e800b5b163d3aa))
+
 ## [11.119.0](https://github.com/orchard-suite/vantage/compare/v11.118.0...v11.119.0) (2026-12-30)
 
 ### Features
