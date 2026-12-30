@@ -9,7 +9,8 @@
  * that waits on its approval, by whoever the space's plan step names
  * (VAN-3135), saying so when no agent may approve it alone; for work under way
  * with a line a commit or a check meets, the agents acting for its owner
- * (unless the owner held it back); a state that only proof moves on, the
+ * (unless the owner held it back), and so while a commit made for it waits to
+ * be merged; a state that only proof moves on, the
  * hub, once that proof arrives; a check, by whoever the space's check step
  * names (VAN-3152); for started work, its open parts; work not started that is delegated, the
  * agents it is delegated to; and otherwise its owner. Shipped work with none
@@ -55,6 +56,8 @@ async function answerer(r: TurnReads, item: ItemState): Promise<string> {
 }
 
 const lineList = (lines: readonly Criterion[]): string => lines.map((c) => `#${c.n}`).join(', ');
+
+const commitList = (shas: readonly string[]): string => `commit${shas.length === 1 ? '' : 's'} ${shas.map((s) => s.slice(0, 9)).join(', ')}`;
 
 /**
  * Whose the turn is, as a kind: its holder; a person, to answer its
@@ -248,6 +251,9 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   // Started work keeps its turn when nobody is on it and it went back to where it starts (VAN-3136).
   const started = item.class === 'in-progress' || (item.class === 'not-started' && item.began !== null);
   if (started && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open`, person: mine } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
+  // Every line met, and a commit made for it not merged: what is left is to merge it (VANW-1456).
+  const unmerged = started && t.criteria?.length ? await r.unmerged(item) : [];
+  if (unmerged.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${commitList(unmerged)} not merged`, person: mine } : { whose: 'agents', text: `the agents acting for ${owner}, to merge ${commitList(unmerged)}, or finish it if that work was dropped` };
   if (check) return check;
   const proof = proofOnly(t);
   if (proof.length) return { whose: 'proof', text: `the hub, to ${[...new Set(proof)].join(' or ')} once its proof arrives: no person or agent moves it on` };

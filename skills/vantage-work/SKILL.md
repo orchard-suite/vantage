@@ -44,6 +44,9 @@ release.
 
 - Never claim, start, note, tick, move, or finish an item your person
   handed you.
+- Work with no code to land has no commit to close it: once its lines are
+  ticked, send `finish`. The hub reports nothing done while your run holds
+  an item no commit names, or while a commit you made for it is not merged.
 - When your work makes another open item's text wrong (it names a thing
   you renamed, or a way you did not build), note that item before your
   closing commit: what changed, and what its builder does differently

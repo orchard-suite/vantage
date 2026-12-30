@@ -2,6 +2,7 @@ import { withDom } from '../testing/dom.ts';
 import { dock } from '../frame/dock-store.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
+import { ON_PAGE_PATH } from '../../../hub/src/web/app-paths.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
@@ -18,6 +19,8 @@ afterEach(() => {
 function wire(answer: (url: string) => { status: number; body: unknown } = () => ({ status: 200, body: {} })): { url: string; method: string; body: unknown; key: string | null }[] {
   const sent: { url: string; method: string; body: unknown; key: string | null }[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    // The page says it is being read by itself; these tests hold what a press sends.
+    if (url === ON_PAGE_PATH) return new Response('{}', { headers: { 'content-type': 'application/json' } });
     sent.push({ url, method: String(init.method), body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('idempotency-key') });
     const a = answer(url);
     return new Response(JSON.stringify(a.body), { status: a.status, headers: { 'content-type': 'application/json' } });
