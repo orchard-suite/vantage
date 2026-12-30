@@ -21,12 +21,14 @@ const read = (facts: string, what: RegExp): string => what.exec(facts)?.[1] ?? '
 /** What it says of the items the guide and the pictures show, by title. */
 const SAYS: Readonly<Record<string, (facts: string) => Written>> = {
   'A clerk changes a price at the till, beside the sale': (f) => ({
-    lead: 'The till gets its own price panel, so a clerk can change a price without leaving the sale.',
+    lead: 'Clerks change a price on a screen of its own, so they leave the sale while the shopper waits. This gives the till a price panel beside the sale. A clerk fixes the price there and goes on. Most of the panel is built, and the parts that are left are small.',
+    pick: '',
     stands: `${read(f, /(\d+) shipped/)} of ${read(f, /Its parts: (\d+)/)} parts have shipped. ${read(f, /(\d+) ready to start/)} more are ready, and nobody is on them.`,
     way: `The spend limit is reached, so no agent starts new parts. Other work must also ship first: [${read(f, /\[(\d+)\] A clerk finds any product/)}].`,
   }),
   'The label shows the new address when a customer moves': (f) => ({
-    lead: 'A label prints the new address when a customer moves, so a parcel no longer goes to the wrong door.',
+    lead: 'A label is printed from the address a customer gave with the order. When they move before it ships, the parcel goes to the old door. This makes the label read the newest address at the moment it prints.',
+    pick: '',
     stands: `An agent is building it now. ${read(f, /Its checks: (\d+ of \d+) are met/)} checks are met. Still to do: a parcel already packed keeps the label it has.`,
     way: '',
   }),
@@ -34,7 +36,7 @@ const SAYS: Readonly<Record<string, (facts: string) => Written>> = {
 
 const summary = (facts: string): Written => {
   const title = read(facts, /The work: (.+)/);
-  return SAYS[title]?.(facts) ?? { lead: `${title}.`, stands: `It is in ${read(facts, /Where it stands: ([^,\n]+)/)}.`, way: '' };
+  return SAYS[title]?.(facts) ?? { lead: `${title}.`, pick: '', stands: `It is in ${read(facts, /Where it stands: ([^,\n]+)/)}.`, way: '' };
 };
 
 const ask: ReadAsk = async (req) => {

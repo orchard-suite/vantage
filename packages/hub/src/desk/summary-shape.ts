@@ -8,8 +8,10 @@ export type Said = readonly (string | { readonly title: string; readonly url: st
 
 /** The parts Sprout writes, the same for everyone who sees the same facts. What the reader does is the hub's own to say (web/item-todo.ts). */
 export interface SummaryText {
-  /** What the work gives people, and why it matters. */
+  /** The story in one paragraph: where the work came from, how it fits what it is part of, what changed since, and where it is. */
   readonly lead: Said;
+  /** What whoever asked its open question recommends, and what each answer leads to; absent when nobody recommends anything. */
+  readonly pick?: Said;
   readonly stands: Said;
   /** What holds it up; absent when nothing does. */
   readonly way?: Said;

@@ -13,9 +13,10 @@
  * (VAN-3128): each as the key and the line's place, from 1 (`Meets: SW-12#2,
  * SW-12#3`), or `none`. Its keys count as named.
  *
- * A `Handoff:` line says what the next builder of the items it names must
+ * A `Handoff:` line says what the next builder of the commit's items must
  * know (VAN-3211): its words to the end of their paragraph, read from the
- * commit's own message only.
+ * commit's own message only. It talks about other work, so a key in it
+ * names nothing: the commit did no work on that item.
  *
  * A `Feature:` line names the features the commit changes (VAN-3201), each
  * by its id in the repository's own list (`Feature: cart`) or its whole
@@ -69,8 +70,8 @@ const MEETS_ONE = new RegExp(`^#?(${KEY})#(\\d{1,3})$`);
 const FEATURE_LINE = /^features?:[ \t]*(\S.*)$/gim;
 const FEATURE_ONE = /^[a-z0-9][a-z0-9._/-]{0,199}$/i;
 
-// A Handoff line: its words, and the lines after it up to a blank line or the next trailer.
-const HANDOFF_LINE = /^handoff:[ \t]*(.+(?:\n(?![ \t]*\n)(?![A-Za-z][A-Za-z-]*:[ \t]).+)*)/im;
+// A Handoff line: its words, and the lines after it up to a blank line, the next trailer, or a line that closes an item.
+const HANDOFF_LINE = new RegExp(`^handoff:[ \\t]*(.+(?:\\n(?![ \\t]*\\n)(?![A-Za-z][A-Za-z-]*:[ \\t])(?!(?:${CLOSING})[ \\t]+#?${KEY}).+)*)`, 'im');
 /** The longest handoff a commit carries: a run's handoff is as long. */
 export const HANDOFF_MAX = 400;
 
@@ -90,7 +91,7 @@ export function namedKeys(src: KeySources): NamedKeys {
     for (const k of keys) if (!list.includes(k) && list.length < MAX) list.push(k);
   };
   const read = (text: string): void => {
-    const t = text.replace(/\r\n/g, '\n');
+    const t = text.replace(/\r\n/g, '\n').replace(HANDOFF_LINE, '');
     add(work, keysIn(t, WORD));
     for (const m of t.matchAll(CLOSES)) {
       const keys = keysIn(m[1]!, WORD);

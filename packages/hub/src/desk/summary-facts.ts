@@ -26,38 +26,23 @@ import { nameOf } from '../web/people.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { reached } from '../tracking/budget.ts';
 import { aboutOf, linkedFacts } from './explain-write.ts';
+import { askedFacts, Names, storyFacts, unlinked } from './summary-story.ts';
 import type { Named } from './summary-words.ts';
 
 /** Moves every print when what the facts say, or how Sprout is asked, changes. */
-const SHAPE = 2;
+const SHAPE = 3;
 /** The most parts read, and how many of each group are named. */
 const PARTS = 200;
 const NAMED = 12;
-const NOTES = 3;
+const NOTES = 5;
 const NOTES_READ = 10;
-const NOTE_MAX = 600;
-const QUESTION_MAX = 400;
+const NOTE_MAX = 900;
 const WAY_MAX = 12;
 
 export interface SummaryFacts {
   readonly text: string;
   readonly names: readonly Named[];
   readonly print: string;
-}
-
-/** The things the facts name, each numbered when it is first said. */
-class Names {
-  readonly all: Named[] = [];
-  private readonly at = new Map<string, number>();
-  /** A thing by its number and its title. */
-  say(key: string, title: string, url: string): string {
-    if (!this.at.has(key)) this.at.set(key, this.all.push({ title, url }));
-    return `[${this.at.get(key)}] ${title}`;
-  }
-  /** Words with each key they hold put as its number, and the item's own key as "this". */
-  numbered(text: string, own: string): string {
-    return text.replace(/\b[A-Z][A-Z0-9]{1,9}-\d+\b/g, (key) => (key === own ? 'this' : this.at.has(key) ? `[${this.at.get(key)}]` : key));
-  }
 }
 
 /** What each group of an item's parts is, in the facts' words. */
@@ -184,11 +169,12 @@ async function peopleNamed(ctx: AppContext, orgId: string, text: string): Promis
   return namesIn(text, (a) => names.get(a.toLowerCase()) ?? nameOf(a));
 }
 
-/** What a person or an agent noted. The hub's own notes, and words meant for a run, say nothing of the work; who wrote a note, when, and the move it came with are said elsewhere. */
+/** What a person or an agent noted, and the day. The hub's own notes, and words meant for a run, say nothing of the work; who wrote a note, and the move it came with, are said elsewhere. */
 function noteOf(line: string): string | undefined {
   const [, head, words] = /^###([^\n]*)\n+([\s\S]*)$/.exec(line) ?? [];
   if (!words || / the hub \(note /.test(head!) || /^To (run \S+|its next run): /.test(words)) return undefined;
-  return words.replace(/^Moved from [^:.\n]* to [^:.\n]*[:.]\s*/, '').trim().slice(0, NOTE_MAX) || undefined;
+  const said = unlinked(words.replace(/^Moved from [^:.\n]* to [^:.\n]*[:.]\s*/, '')).trim().slice(0, NOTE_MAX);
+  return said ? `- on ${head!.trim().split(' ')[0]}: ${said}` : undefined;
 }
 
 /** An item as Sprout reads it to sum it up, for this reader and everyone who sees as much of it. */
@@ -204,17 +190,19 @@ export async function summaryFacts(ctx: AppContext, p: Principal, f: Found): Pro
   for (const t of card.related.links.flatMap((g) => g.targets)) if (t.url) names.say(t.text, t.title ?? t.text, t.url);
   const lines = card.criteria ?? [];
   const met = lines.filter((c) => c.tick).length;
-  const about = aboutOf(body);
+  const about = unlinked(aboutOf(body));
+  const [story, asked] = await Promise.all([storyFacts(ctx, p, f, card, body, names), askedFacts(ctx, f)]);
   const said = newest.lines.flatMap((l) => noteOf(l) ?? []).slice(0, NOTES);
   const text = [
     `The work: ${card.title}`,
     `Its kind: ${card.kindName}${card.related.partsTotal && !card.related.chain.length && !card.goal ? ', an epic made of parts' : ''}.`,
+    ...story,
     `Where it stands: ${restOf(f.kind.definition) === s.state ? 'Started, then paused' : card.stateText}, since ${dayOf(s.stateSince)}.`,
     ...goalFacts(card),
     ...(await handFacts(ctx, f, card)),
     ...(card.failed ? [`Its delivery failed at ${card.failed.stage} and sent it back: ${card.failed.what}`] : []),
     ...(card.stale ? ['Something it was approved on has changed since, so no agent takes it until its owner looks again.'] : []),
-    ...s.questions.map((q) => `${q.step ? 'A step only a person can do is open' : 'A question is open'}: ${q.text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX)}`),
+    ...asked,
     ...(about ? ['What it says it is for:', about] : []),
     ...(lines.length ? [`Its checks: ${met} of ${lines.length} are met.`, ...lines.map((c) => `- ${c.tick ? 'met' : 'not met yet'}: ${c.text}`)] : []),
     ...parts,
