@@ -23,3 +23,7 @@ export interface OfficeReads {
 
 /** The reader's own event stream: a word when something of theirs moves. */
 export const PERSON_EVENTS_PATH = '/api/me/events';
+
+/** Where the app says its reader has an item's card in front of them, and how often it says so again (notify/on-page.ts). */
+export const ON_PAGE_PATH = '/api/me/on-page';
+export const BEAT_MS = 30_000;

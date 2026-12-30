@@ -72,6 +72,7 @@ import { useThreadFind } from '../find/use-thread-find.ts';
 import { workspaceAreaProps } from '../keys/workspace-focus.ts';
 import { NO_SIDE_CHAT, parseSideChatCommand, type SideChat } from '../panel/side-chat.ts';
 import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
+import { useOnPage } from '../../lib/on-page.ts';
 import { useConversationActs } from './use-conversation-acts.ts';
 import { tellNotSent } from './ask-more.ts';
 import { useFirstDay } from './first-day.ts';
@@ -170,6 +171,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   const held = useConversation(shown, known, from);
   const conversation = held?.conversation;
+  // A run's own conversation shows what it asks, as its item's card does.
+  useOnPage('conversation', conversation?.entries.some((e) => e.kind === 'about' && e.about.works) ? shown : null);
   // The model and level the new chat's first message starts its conversation with.
   const [newModel, setNewModel] = useState('');
   const [newEffort, setNewEffort] = useState<Effort | undefined>();

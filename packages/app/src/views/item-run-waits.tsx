@@ -15,6 +15,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
+import { askAt } from '../lib/anchor.ts';
 
 const sendPath = (conversation: string): string => `${SPROUT_API}/${encodeURIComponent(conversation)}/send`;
 
@@ -50,7 +51,9 @@ export function RunWaitsCards({ waits }: { readonly waits: RunWaits | undefined 
         <HeldActCard key={s.id} id={s.id} body={s.body} settled={s.settled} onAct={null} />
       ))}
       {open.map((a) => (
-        <HeldActCard key={a.id} id={a.id} body={a.body} onAct={onAct} onVoice={onVoice} />
+        <div key={a.id} {...askAt(a.id)}>
+          <HeldActCard id={a.id} body={a.body} onAct={onAct} onVoice={onVoice} />
+        </div>
       ))}
       {waits && asks ? <RunAsk key={asks.id} conversation={waits.conversation} id={asks.id} ask={asks.body} /> : null}
     </div>
@@ -62,10 +65,10 @@ function RunAsk({ conversation, id, ask }: { readonly conversation: string; read
   const answer = (a: Answer): void => void w.run('POST', sendPath(conversation), { type: 'answer', ask: id, answer: a });
   if (ask.kind === 'secret') return null;
   return (
-    <>
+    <div {...askAt(id)}>
       {ask.kind === 'plan' ? <PlanAsk id={id} plan={ask.plan} busy={w.busy} answer={answer} /> : <Questions id={id} questions={ask.questions} busy={w.busy} answer={answer} />}
       <WriteError text={w.error} />
-    </>
+    </div>
   );
 }
 

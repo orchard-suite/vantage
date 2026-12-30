@@ -57,6 +57,7 @@ import { normalizeSelectedOptionValues, setPendingUserInputCustomAnswer, toggleP
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
+import { askAt } from '../lib/anchor.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { StepList } from './item-steps.tsx';
 import { ItemStartCard } from './item-start-card.tsx';
@@ -317,7 +318,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
       </button>
     ));
     return (
-      <div className={`iq iq-short ${takes ? pics.over : ''}`} {...(takes && boxOpen ? pics.target : {})}>
+      <div className={`iq iq-short ${takes ? pics.over : ''}`} {...askAt(card.id)} {...(takes && boxOpen ? pics.target : {})}>
         {short.more ? (
           <div className="iq-more">
             {rest ? (
@@ -383,7 +384,7 @@ function AskQuestion({ card, onDone, dock = shared, short, act }: QuestionProps)
     );
   }
   return (
-    <div className={`iq ${takes ? pics.over : ''}`} {...(takes && !card.steps?.length ? pics.target : {})}>
+    <div className={`iq ${takes ? pics.over : ''}`} {...askAt(card.id)} {...(takes && !card.steps?.length ? pics.target : {})}>
       {card.why || card.before || act ? (
         <div className="iq-head">
           <CardTop act={act}>{card.why ? <h2 className="iq-h">{card.header}</h2> : null}</CardTop>
