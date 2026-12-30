@@ -8,12 +8,13 @@ import { claim } from './work.ts';
 import { hasFact } from './facts.ts';
 import { itemOutline } from '../text/items.ts';
 import { shipsNet, shipStand } from './ship-waits.ts';
-import { link, put, release } from './write.ts';
+import { listenerBeat } from './wake.ts';
+import { link, move, put, release } from './write.ts';
 import { beat } from './liveness.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 
-const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: roadmap-item }\nviews: []\n';
 const REPO = 'git.example.com/acme/shop';
 const hex = (c: string): string => c.repeat(40);
 /** The builder's commit, brought in by the merge M, whose pipeline cuts the release tagged at T. */
@@ -91,6 +92,19 @@ describe('a wait on a release or a pipeline', () => {
       { type: 'waited', state: 'released', well: true },
       { type: 'woke', run: 'run-1', how: 'the release of shop@cccccccc came out: v1.2.0 carries it.' },
     ]);
+  });
+
+  test('an item reported done before its release is out is still followed: the release is read, and the session that waited is woken and handed to its machine', async () => {
+    const w = await waiting(`release:${REPO}@${C}`);
+    const { principal } = w.t.made.ada;
+    await move(w.t.ctx, principal, w.key, { to: 'reported', note: 'Built; its release is on its way.' }, 'm1');
+    await w.work();
+    expect(await w.events()).toEqual([]);
+    w.f.at.pipeline = 'success';
+    w.f.at.tag = true;
+    await w.work();
+    expect(await w.events()).toMatchObject([{ type: 'waited', state: 'released', well: true }, { type: 'woke', run: 'run-1' }]);
+    expect(await listenerBeat(w.t.ctx.db, { orgId: principal.orgId, userId: principal.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: w.key, run: 'run-1' }]);
   });
 
   test('a pipeline that fails ends the wait too: its builder hears which job broke, nobody asks the owner, and the same wait can be linked again', async () => {

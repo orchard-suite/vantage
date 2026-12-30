@@ -10,6 +10,7 @@ import type { TimelineEntry } from './item-timeline.ts';
 import type { MoveOption } from '../tracking/gate.ts';
 import type { OpenPart } from '../tracking/schedule.ts';
 import { splitOf } from './item-epic.ts';
+import { evidenceRows } from './work-evidence.ts';
 
 afterEach(() => {
   setSystemTime();
@@ -117,6 +118,10 @@ describe('an item page in plain words', () => {
     expect([done({ grade: 'proven' })?.look, done({ grade: 'approved' })?.look, done({ grade: 'attested' })?.look]).toEqual(['certified', 'certified', 'word']);
     // Only proof it named and has not landed stays amber; none named is done on a word, calmly (VAN-3207).
     expect([done({ grade: 'attested', awaitsProof: true })?.look, done({ grade: 'attested', awaitsProof: true })?.line]).toEqual(['unproven', 'The proof it names has not certified it yet.']);
+    // A commit that landed is proof on its way: the page waits for its release, and never says nothing landed.
+    const landed = evidenceRows([{ rel: 'proof', target: `commit:git.example.com/acme/shop@${'c'.repeat(40)}@2026-11-29T10:00:00Z` }]);
+    const reported = itemModel(undefined, base(card({ holders: [], state: 'reported', stateText: 'reported done', class: 'done', grade: 'attested', awaitsProof: true }), { evidence: landed }));
+    expect([reported.hero?.ships, reported.hero?.facts.at(-1)?.small, reported.folds.commits, reported.standing?.rows[0]?.text]).toEqual([true, 'landed, not released yet', '1 landed, none released yet', 'Landed']);
     // Work under way reads as building only while someone or a run is on it.
     expect([page(card({})).hero?.look, page(card({ holders: [] })).hero?.look, page(card({ holders: [], state: 'planned', class: 'not-started' })).hero]).toEqual(['building', 'paused', undefined]);
   });

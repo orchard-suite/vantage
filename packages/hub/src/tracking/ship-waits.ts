@@ -9,7 +9,9 @@
  * linked, one on each push the forge tells of, and one from a timed net
  * while a wait is open. The rules that end a wait are here, so no wait is
  * left that nothing would end: a repository no connector reads any more,
- * and a connector that cannot read it, end it too, with why.
+ * and a connector that cannot read it, end it too, with why. An item
+ * reported done keeps its wait: its release is still to come, and its
+ * session still waits for it.
  */
 import type { Changes, Ship } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
@@ -84,8 +86,12 @@ export async function readShipSoon(ctx: AppContext, orgId: string, repository: s
   if (source && (await runRefusal(source, ctx)) === undefined) await queueConnectorRun(ctx, source, { trigger: 'event', who: 'wait' });
 }
 
+/** How many days the wait of an item already done is followed: long past any release, and short of a commit that never lands. */
+const DONE_DAYS = 7;
+
+/** A wait nothing ended yet. An item is often reported done before its release is out, so being done never closes its wait; being set aside does. */
 const OPEN = `from ship_waits s join items i on i.id = s.item_id
-  where s.ended_at is null and i.class not in ('done', 'parked') and exists (select 1 from item_links l where l.item_id = s.item_id and l.rel = 'waits-on' and l.target = s.target)`;
+  where s.ended_at is null and (i.class not in ('done', 'parked') or (i.class = 'done' and s.asked_at > now() - interval '${DONE_DAYS} days')) and exists (select 1 from item_links l where l.item_id = s.item_id and l.rel = 'waits-on' and l.target = s.target)`;
 
 interface OpenWait {
   readonly item_id: string;
@@ -98,7 +104,7 @@ interface OpenWait {
 
 const openWaits = (db: Db, orgId: string): Promise<OpenWait[]> => db.query<OpenWait>(`select s.item_id, s.target, s.repository, s.sha, s.asked_at, s.read_at ${OPEN} and s.org_id = $1 order by s.asked_at limit 500`, [orgId]);
 
-/** The commits this connector is asked to follow, as host/owner/name@sha: each an open item waits on, in a repository it reads. */
+/** The commits this connector is asked to follow, as host/owner/name@sha: each an item waits on, in a repository it reads. */
 export async function shipsFor(db: Db, orgId: string, reads: (repository: string) => boolean): Promise<string[]> {
   return [...new Set((await openWaits(db, orgId)).filter((w) => reads(w.repository)).map((w) => `${w.repository}@${w.sha}`))];
 }

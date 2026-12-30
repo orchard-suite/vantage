@@ -11359,6 +11359,10 @@ lets go of the item for you, and the wake asks you to claim it again.
   asks again, for a pipeline somebody has to press or run anew.
 - A wait on something already over ends within the minute, so link it
   without looking first.
+- An item reported done keeps its wait for a week: the hub goes on
+  reading, the release certifies the item as it comes out, and you are
+  woken the same. So a `Fixes` in the commit you wait on costs you
+  nothing.
 - The hub reads the repository when the wait is linked, on each push the
   forge tells it of, and every five minutes while a wait is open. A
   repository it does not read is refused, and says so: there, a command

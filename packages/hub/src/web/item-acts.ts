@@ -370,7 +370,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const by = m.sinceBy ? `${cap(you(m.sinceBy))} reported it done ${m.since === 'today' || m.since === 'yesterday' ? m.since : `on ${m.since}`}. ` : '';
       return h.ships
         ? { at: 'reported', pill: ['Waiting', 'plain'], say: `${m.state.text}. It ships when its release lands.`, say2: `${by}Nothing for you to do.`, bar: [mv(backMv, 'ghost')], ends: 'none' }
-        : { at: 'unproven', pill: ['Waiting', 'plain'], say: h.head, say2: 'The proof it names has not landed.', bar: [mv(backMv, 'ghost')], ends: 'none' };
+        : { at: 'unproven', pill: ['Waiting', 'plain'], say: h.head, say2: h.line, bar: [mv(backMv, 'ghost')], ends: 'none' };
     }
     if (h?.look === 'dropped') return { at: 'dropped', pill: [m.state.text, 'plain'], say: 'Not doing this.', say2: h.line, bar: [mv(backMv, 'plain')], ends: 'none' };
     if (!open) return { at: 'ended', pill: [m.state.text, m.cls === 'done' ? 'done' : 'plain'], say: `${m.state.text}.`, say2: m.state.says, bar: [mv(backMv, m.cls === 'done' ? 'ghost' : 'plain')], ends: 'none' };

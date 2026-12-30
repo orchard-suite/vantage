@@ -54,8 +54,11 @@ async function howEnded(db: Db, itemId: string, since: string | undefined): Prom
   return said.length ? clip(said.join(' '), HOW_MAX) : undefined;
 }
 
+/** The item (aliased `i`) is open, or done while its session waited on a release or a pipeline that ended within the day: that session is still owed its wake (ship-waits.ts). */
+const WAKES = `(i.class not in ('done', 'parked') or (i.class = 'done' and exists (select 1 from ship_waits sw where sw.item_id = i.id and sw.ended_at > now() - interval '1 day' and sw.ended_at > (i.waiter ->> 'at')::timestamptz)))`;
+
 /** Items whose waiter's wait has ended and that nobody holds: what the pass wakes. */
-const WOKEN = `i.waiter is not null and i.class not in ('done', 'parked') and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
+const WOKEN = `i.waiter is not null and ${WAKES} and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
 
 /**
  * The wake pass: one `woke` event on each item whose waiter's wait has
@@ -131,7 +134,7 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
               (select e.data ->> 'words' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as words,
               (select e.data ->> 'how' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as how
          from items i join runs r on r.org_id = i.org_id and r.id = i.resume_run
-        where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and ${UNCLAIMED} and i.class not in ('done', 'parked') and ${WAKE_HELD}
+        where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and ${UNCLAIMED} and i.class <> 'parked' and ${WAKE_HELD}
        union all
        select w.item_key, coalesce(i.title, w.item_key), w.run, r.seat, w.until, w.message, null
          from wake_outcomes w join runs r on r.org_id = w.org_id and r.id = w.run left join item_rows i on i.id = w.item_id

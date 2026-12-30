@@ -17,6 +17,7 @@ import { NEXT_ROUND, NOTE_MAX, QUESTION_MAX, type EventData } from './state.ts';
 import type { HubChoice, HubQuestion } from './question-shape.ts';
 import { hubAsks } from './questions.ts';
 import { clip } from './notices.ts';
+import { parseShipTarget } from './ship-target.ts';
 import { endedWords } from './waited-words.ts';
 import type { Appended } from './notify-items.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
@@ -61,13 +62,15 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
   await itemTransaction(ctx.db, async (tx) => {
     told.length = 0;
     const before = await stateById(tx, itemId, true);
-    if (!before || before.class === 'done' || before.class === 'parked') return;
+    if (!before || before.class === 'parked' || (before.class === 'done' && !parseShipTarget(data.target))) return;
     const kind = await kindById(tx, before.kindId);
     if (!kind) return;
     const members = await membersOf(tx, orgId, kind.definition);
     const named = (x: typeof before) => namedBy(kind.definition, x, members);
     const ran = endedWords(data);
     const s = await append(tx, { orgId, itemId, before, data, actor: HUB, key: undefined, answer: `${before.key}: ${data.target} ${ran}`, named });
+    // Work already done keeps the end in its history, and the session that waited hears it when it is woken: nothing is left to ask or to work out.
+    if (before.class === 'done') return;
     if (data.well) {
       // An item whose every line is met may have waited on this alone.
       await rework(tx, orgId, [itemId, ...(await dependents(tx, [itemId]))], told);
