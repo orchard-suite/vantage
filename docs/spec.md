@@ -4812,6 +4812,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   holds stays in progress. The owner reads as Assignee and the asker as
   Reporter on every surface for this base. A tracker import with no
   mapping lands here, each tracker state on the state that says the same.
+- **A kind says what proof does to its items (VAN-3170).** On a kind
+  whose proof moves, commits, releases, and deployments make the moves
+  its lifecycle gives to proof. On one whose proof shows, they are linked
+  and move nothing: people make every move, and the item names the
+  furthest stage its code reached beside its own state. An item behind or
+  ahead of its code is counted in one insight for the space, which blocks
+  nothing. `people-work` shows, and so does a kind a mirror fills, before
+  and after its cutover. The space's leads set it, one kind at a time;
+  turned on, proof from then on moves an item from where it stands, and
+  nothing is moved for the past.
 - **Each step shows whether its work is done (VAN-5043).** The hub works
   out on each read whether an item is shaped, from the needs its approval
   names, and says what is missing and who wrote it; the item's text, its

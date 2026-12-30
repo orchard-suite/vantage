@@ -8,7 +8,7 @@
  */
 import { parseDocument, stringify } from 'yaml';
 import { lifecycleOf, TEMPLATE_BASE, type FlowSpec, type Template } from './shape.ts';
-import type { LifecycleMove, LifecycleState } from '@vantage/model';
+import type { LifecycleMove, LifecycleState, ProofAct } from '@vantage/model';
 import { lifecycleFrom, type LifecycleEdit } from './lifecycle-edit.ts';
 
 /** The YAML of a new kind that follows its base, a template's shipped path or another kind, until someone gives it its own. */
@@ -71,6 +71,14 @@ export function withLifecycle(yaml: string, edit: LifecycleEdit, before: { reado
     if (views) doc.addIn(['views'], doc.createNode(view));
     else doc.set('views', doc.createNode([view]));
   }
+  return doc.toString({ lineWidth: 0 });
+}
+
+/** The document's YAML with what proof does to the kind's items set (VAN-3170): `kind.proof` moves them or shows beside them. */
+export function withProofAct(yaml: string, act: ProofAct): string {
+  const doc = parseDocument(yaml);
+  if (!doc.has('kind')) throw new Error('this document holds no kind');
+  doc.setIn(['kind', 'proof'], act);
   return doc.toString({ lineWidth: 0 });
 }
 

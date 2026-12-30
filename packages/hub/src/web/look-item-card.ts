@@ -19,6 +19,8 @@ export const ITEM_CARD_CSS = `
 .nw-in>form,.nw-in>.alert{margin:12px 0 0}
 .nw-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .nw-pill{flex:none;display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--sunken);color:var(--ink2);font:600 12.5px/1 var(--font);letter-spacing:.01em;white-space:nowrap}
+.nw-code{display:inline-flex;align-items:center;gap:5px;color:var(--ink2);font:600 12.5px/1 var(--font);white-space:nowrap}
+.nw-code.gap{color:var(--warn-ink)}
 .nw-flame{display:inline-flex;align-items:center;gap:5px;color:var(--warn-ink);font:600 12.5px/1 var(--font);white-space:nowrap}
 .nw-pill>i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .nw-pill.blocked{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn-ink)}

@@ -5,6 +5,7 @@ kind:
   prefix: PWORK
   name: People's work
   base: work-item
+  proof: shows
   labels:
     - { name: tags, type: text, title: Tags }
     - { name: estimate, type: number, title: Estimate, min: 0 }

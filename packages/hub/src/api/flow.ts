@@ -7,20 +7,25 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CheckNameSchema, EvidenceEntrySchema, parseDocumentText, STATE_CLASSES } from '@vantage/model';
+import { CheckNameSchema, EvidenceEntrySchema, parseDocumentText, PROOF_ACTS, STATE_CLASSES } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { requireWorkspace, requireWorkspaceById } from '../authz.ts';
 import { kindNamed, kindOf, type KindRow } from '../tracking/kinds.ts';
+import { asDrawn, asEntered, showsProof } from '../tracking/proof-shows.ts';
+import { chooseProof } from '../tracking/register.ts';
+import { requireLead } from '../leads.ts';
+import { audit } from '../audit.ts';
+import { actorOf } from '../tracking/write.ts';
 import { kindImpact, type KindImpact } from '../setup/impact.ts';
 import { baseOf } from '../setup/kind-diff.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
 import { lifecycleOf, specProblems, TEMPLATES, type FlowSpec } from '../flow/shape.ts';
-import { newKindYaml, withFlow, withLifecycle, withStepSprout } from '../flow/write.ts';
+import { newKindYaml, withFlow, withLifecycle, withProofAct, withStepSprout } from '../flow/write.ts';
 import { editProblems, lifecycleFrom, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import { railSvg } from '../flow/svg.ts';
 import { attachMoveAction } from '../flow/move-actions.ts';
@@ -46,6 +51,7 @@ const PreviewBody = z.union([FlowBody, LifecycleBody]);
 const Version = { expectedVersion: z.string().min(1) };
 const SaveBody = z.union([FlowBody.extend(Version), LifecycleBody.extend(Version)]);
 const StepSproutBody = z.object({ button: z.string().max(40).optional(), instructions: z.string().max(4000).optional(), expectedVersion: z.string().min(1) });
+const ProofBody = z.object({ proof: z.enum(PROOF_ACTS), expectedVersion: z.string().min(1).optional() }).strict();
 const NewBody = z.union([
   z.object({ name: z.string().min(1).max(80), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) }).strict(),
   z.object({ name: z.string().min(1).max(80), base: z.string().min(1).max(200) }).strict(),
@@ -53,6 +59,9 @@ const NewBody = z.union([
 
 /** The message a save of Sprout's work at a step leaves in the document's history. */
 export const STEP_SPROUT_MESSAGE = "set Sprout's work at a step, on the flow page";
+
+/** The message a save of what proof does leaves in the document's history. */
+export const PROOF_MESSAGE = { moves: 'code that lands moves its items', shows: 'code that lands shows beside its items, and people move them' } as const;
 
 /** The message a save of a flow leaves in the document's history. */
 export const FLOW_MESSAGE = 'set how its work flows, in the flow editor';
@@ -75,17 +84,17 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const workspaceSelf = selfOf(ws.settings);
     if ('lifecycle' in input) {
       const e: LifecycleEdit = input.lifecycle;
-      const w = lifecycleFrom(e, kind.definition);
+      const w = lifecycleFrom(e, asDrawn(kind.definition));
       const problems = editProblems(e);
-      const read = problems.length ? undefined : await flowImpact(ctx, kind, (yaml) => withLifecycle(yaml, e, kind.definition));
+      const read = problems.length ? undefined : await flowImpact(ctx, kind, (yaml) => laid(kind, yaml, input));
       if (read?.refused) problems.push(read.refused);
-      return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: kind.definition.roles, workspaceSelf }), problems, ...(read?.impact ? { impact: read.impact } : {}) });
+      return c.json({ svg: railSvg({ ...asEntered(kind.definition, w), roles: kind.definition.roles, workspaceSelf }), problems, ...(read?.impact ? { impact: read.impact } : {}) });
     }
     const spec: FlowSpec = input;
     const w = lifecycleOf(spec, kind.definition.states);
     const problems = specProblems(spec);
-    const impact = problems.length ? undefined : (await flowImpact(ctx, kind, (yaml) => withFlow(yaml, spec, kind.definition.states)))?.impact;
-    return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf }), problems, ...(impact ? { impact } : {}) });
+    const impact = problems.length ? undefined : (await flowImpact(ctx, kind, (yaml) => laid(kind, yaml, spec)))?.impact;
+    return c.json({ svg: railSvg({ ...asEntered(kind.definition, w), roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf }), problems, ...(impact ? { impact } : {}) });
   });
 
   reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', lifecycle: 'in place of stages, any lifecycle: { states, moves }, as preview takes it', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
@@ -100,7 +109,7 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!doc || !head) throw notFound('document');
     let yaml: string;
     try {
-      yaml = 'lifecycle' in input ? withLifecycle(head.yaml, input.lifecycle, kind.definition) : withFlow(head.yaml, input, kind.definition.states);
+      yaml = laid(kind, head.yaml, input);
     } catch (err) {
       throw badRequest(err instanceof Error ? err.message : String(err));
     }
@@ -127,6 +136,29 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ status: r.status, version: r.version.id });
   });
 
+  reg.add({ method: 'put', path: '/kinds/:kind/proof', summary: "Set what proof does to a kind's items (VAN-3170): moves lets commits, releases, and deployments move them from now on, and shows links those beside them while people move them. Saved into the kind's document as a new version; on a list the hub ships, kept on the list. Nothing is moved for what landed before", tag: 'documents', params: ['kind'], body: { proof: 'moves or shows', expectedVersion: 'the version of the kind document the change started from; none for a list the hub ships' }, auth: 'author', responses: { '200': 'saved or unchanged', '403': 'only the leads of the space', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
+  app.put('/kinds/:kind/proof', async (c) => {
+    const { p, kind, ws } = await kindOf(c);
+    const input = await body(c, ProofBody);
+    await requireLead(ctx.db, p, ws, 'kinds');
+    if (!kind.document_id) {
+      const changed = await ctx.db.transaction(async (tx) => {
+        const did = await chooseProof(tx, kind, input.proof, actorOf(p));
+        if (did) await audit(tx, ctx.log, { orgId: p.orgId, who: p.userId, what: 'kind.proof', surface: p.surface, target: `kind:${kind.address}`, details: { proof: input.proof } });
+        return did;
+      });
+      return c.json({ status: changed ? 'saved' : 'unchanged' });
+    }
+    const doc = await documentById(ctx.db, kind.document_id);
+    const head = doc ? await headVersion(ctx.db, doc) : undefined;
+    if (!doc || !head) throw notFound('document');
+    if (!input.expectedVersion) throw new HttpError(422, 'name expectedVersion, the version of the kind document the change started from');
+    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, documentId: doc.id, yaml: withProofAct(head.yaml, input.proof), message: PROOF_MESSAGE[input.proof], expectedVersionId: input.expectedVersion, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
+    ctx.log.info('flow.proof.saved', { prefix: kind.address, documentId: doc.id, proof: input.proof, status: r.status, by: p.userId });
+    if (r.status === 'conflict') return c.json({ error: `${kind.address} changed while you edited it; reload to start from what it is now.` }, 409);
+    return c.json({ status: r.status, version: r.version.id });
+  });
+
   reg.add({ method: 'post', path: '/kinds/:kind/flow/actions', summary: "Make an Orrery action start on one of the kind's moves (VAN-3064): an on entry written into the action in Orrery, for the event vantage.item.moved with the kind, from, and to; the action is handed the item's key and the move's event id, and runs once per event", tag: 'documents', params: ['kind'], body: { from: 'the state the move leaves', to: 'the state it enters', action: "the Orrery action's id" }, auth: 'author', responses: { '200': 'attached, or it already starts there', '409': 'the hub reads no catalog', '422': 'the kind draws no such move' } });
   app.post('/kinds/:kind/flow/actions', async (c) => {
     const { p, kind } = await kindOf(c);
@@ -148,6 +180,12 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   });
 
   return app;
+}
+
+/** The kind's document with a new path or lifecycle laid in. A kind whose proof shows goes on showing: only its owner's setting turns moving on (VAN-3170). */
+function laid(kind: KindRow, yaml: string, input: FlowSpec | { readonly lifecycle: LifecycleEdit }): string {
+  const next = 'lifecycle' in input ? withLifecycle(yaml, input.lifecycle, asDrawn(kind.definition)) : withFlow(yaml, input, kind.definition.states);
+  return showsProof(kind.definition) ? withProofAct(next, 'shows') : next;
 }
 
 /** What saving this change would touch, read as the save reads it: the kind's document with the change laid in, over its base; or why the kind cannot take it, in the save's own words. Undefined for a kind the hub ships, which no save changes. */

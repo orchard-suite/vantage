@@ -32,6 +32,7 @@ import { HttpError } from '../http.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { kindNamed, type KindRow } from '../tracking/kinds.ts';
+import { showsProof } from '../tracking/proof-shows.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 
 /** What each field holds, by the name the mapping knows it by. */
@@ -106,12 +107,12 @@ export async function placedKinds(ctx: AppContext, workspaceId: string, home: Ki
 }
 
 /**
- * Adds the labels to the kind's own document, and sets its `stale_days` where
- * the mapping names one for it, keeping the rest of its text as it was;
+ * Adds the labels to the kind's own document, has its proof only show beside
+ * its cards, and sets its `stale_days` where the mapping names one for it, keeping the rest of its text as it was;
  * answers what it changed. A label the document names itself stays as it is;
  * one only its base names, as another type, takes the base's place.
  */
-async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[], staleDays: number | undefined): Promise<{ labels: KindLabel[]; staleDays?: number }> {
+async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: readonly KindLabel[], staleDays: number | undefined): Promise<{ labels: KindLabel[]; staleDays?: number; proof?: 'shows' }> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
@@ -122,11 +123,14 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: rea
   const own = new Set(isSeq(have) ? have.items.flatMap((x) => (isMap(x) && typeof x.get('name') === 'string' ? [x.get('name') as string] : [])) : []);
   const labels = wanted.filter((l) => !own.has(l.name));
   const days = staleDays !== undefined && block.get('stale_days') !== staleDays ? staleDays : undefined;
-  if (!labels.length && days === undefined) return { labels: [] };
+  // What its owner wrote for its proof stands.
+  const shows = !showsProof(kind.definition) && !block.has('proof');
+  if (!labels.length && days === undefined && !shows) return { labels: [] };
   if (labels.length && !isSeq(have)) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   if (days !== undefined) block.set('stale_days', days);
-  const said = [...(labels.length ? [`labels the mirror's mapping fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : [])];
+  if (shows) block.set('proof', 'shows');
+  const said = [...(labels.length ? [`labels the mirror's mapping fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : []), ...(shows ? ['code that lands shows beside its cards, and its people move them'] : [])];
   const r = await saveDocument(ctx, {
     orgId: kind.org_id,
     workspaceId: kind.workspace_id,
@@ -140,7 +144,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: rea
     surface: p.surface,
   });
   if (r.status === 'conflict') throw new HttpError(409, `kind ${kind.address} changed while the mirror declared its labels; put the mirror again`);
-  return { labels, ...(days !== undefined ? { staleDays: days } : {}) };
+  return { labels, ...(days !== undefined ? { staleDays: days } : {}), ...(shows ? { proof: 'shows' as const } : {}) };
 }
 
 /**
@@ -157,9 +161,10 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
     // A label the kind has as the mapping fills it stays; one it lacks, or has from its base as another type, is declared.
     const short = wanted.filter((l) => kind.definition.labels.find((x) => x.name === l.name)?.type !== l.type);
     const days = m.stale_days[kind.address];
-    if (!short.length && (days === undefined || days === kind.definition.staleDays)) continue;
+    // A tracker's kind shows its proof and is moved by its people, while it is mirrored and after its cutover (VAN-3170).
+    if (!short.length && (days === undefined || days === kind.definition.staleDays) && showsProof(kind.definition)) continue;
     const got = await declare(ctx, p, kind, short, days);
-    const parts = [...got.labels.map((l) => `${l.name} (${l.type})`), ...(got.staleDays !== undefined ? [`stale_days ${got.staleDays}`] : [])];
+    const parts = [...got.labels.map((l) => `${l.name} (${l.type})`), ...(got.staleDays !== undefined ? [`stale_days ${got.staleDays}`] : []), ...(got.proof ? ['proof shows'] : [])];
     if (parts.length) lines.push(`${kind.address}: ${parts.join(', ')}`);
   }
   return lines;

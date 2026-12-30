@@ -8,7 +8,7 @@
  * drop what one of them relies on. A save is refused too when it would
  * break setup that names what it takes away (`../setup/`).
  */
-import { BASE_KINDS, parseDocumentText, type BaseKind as BaseKindName, type Document } from '@vantage/model';
+import { BASE_KINDS, parseDocumentText, type BaseKind as BaseKindName, type Document, type ProofAct } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -18,6 +18,7 @@ import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
 import { closedByAccept, settleAccepted } from './request-work.ts';
 import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, partsOf, rootOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
+import { proofChanged, showsProof, sinceMoving } from './proof-shows.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
@@ -210,7 +211,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
     const doc = parseDocumentText(d.yaml, 'kind.vantage.yaml').document;
     const laid = doc ? kindOf(doc, base.definition) : undefined;
     if (!laid) return false;
-    def = await resolved(tx, orgId, d, laid, doc?.kind?.parts ?? [], 'id' in base ? base : undefined);
+    def = sinceMoving(d.definition, await resolved(tx, orgId, d, laid, doc?.kind?.parts ?? [], 'id' in base ? base : undefined));
   } catch (err) {
     problems.push(`kind ${d.address}: ${(err as Error).message}`);
     return false;
@@ -230,7 +231,7 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
   if (canonical(def) === canonical(d.definition)) return false;
   await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
   if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
-  if (JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
+  if (proofChanged(d.definition, def) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
   await relayDependents(tx, orgId, { id: d.id, definition: def }, problems, actor, versionId, depth + 1);
   return true;
 }
@@ -297,7 +298,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   if (!at) throw badRequest('the document that defines this kind is gone');
   const address = at.address;
   const id = existing?.id ?? randomId();
-  const def = await resolved(tx, input.orgId, { id, address }, laid, block?.parts ?? [], built);
+  const def = sinceMoving(existing?.definition, await resolved(tx, input.orgId, { id, address }, laid, block?.parts ?? [], built));
   await checkTiers(tx, input.orgId, def);
   const held = await maybe<{ name: string }>(tx, 'select name from item_kinds where org_id = $1 and address = $2 and document_id is distinct from $3', [input.orgId, address, input.documentId]);
   if (held) throw badRequest(`this space's ${held.name} list is at ${address} already; save this kind under another name`);
@@ -325,7 +326,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
     await tx.query('update item_kinds set address = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, address, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
-    if (items && JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, input.orgId, existing.id);
+    if (items && (proofChanged(existing.definition, def) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await reworkLater(tx, input.orgId, existing.id);
     await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
     await relabelItems(tx, input.orgId, existing, def, def.relabel ?? {}, actor, input.versionId);
     const problems: string[] = [];
@@ -353,6 +354,19 @@ export async function registerBuiltin(tx: Db, ws: { readonly id: string; readonl
   const def = builtinDef(base, name, id);
   await tx.query("insert into item_kinds (id, org_id, workspace_id, builtin, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, '')", [id, ws.org_id, ws.id, base, address, name, JSON.stringify(def)]);
   return { id, org_id: ws.org_id, workspace_id: ws.id, document_id: null, address, name, definition: def, version_id: '', series_id: null, builtin: base };
+}
+
+/** Sets what proof does on a list the hub ships (VAN-3170 point 6), which has no file to say it. Answers whether it changed. */
+export async function chooseProof(tx: Db, kind: Pick<KindRow, 'id'>, act: ProofAct, actor: Actor): Promise<boolean> {
+  const was = await maybe<KindRow>(tx, 'select * from item_kinds where id = $1 for update', [kind.id]);
+  if (!was?.builtin) throw badRequest('this kind has a file of its own, which says what its proof does');
+  if (showsProof(was.definition) === (act === 'shows')) return false;
+  const def = sinceMoving(was.definition, builtinDef(was.builtin, was.name, was.id, act));
+  await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [was.id, JSON.stringify(def)]);
+  await renameKinds(tx, was.org_id, [was.id]);
+  await reworkLater(tx, was.org_id, was.id);
+  await relayDependents(tx, was.org_id, { id: was.id, definition: def }, [], actor, was.version_id);
+  return true;
 }
 
 /** Queues the kind's open items to be worked out again once the save commits: moves it draws now may put them elsewhere (VAN-3136). */
@@ -389,7 +403,7 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
   const lay = (r: Row): KindDef => {
     const done = laid.get(r.id);
     if (done) return done;
-    if (r.builtin) return builtinDef(r.builtin, r.name, r.id);
+    if (r.builtin) return builtinDef(r.builtin, r.name, r.id, r.definition.chosen);
     if (!r.definition.base) return r.definition;
     if (open.has(r.id)) throw new Error(`a loop of bases through ${r.address}`);
     open.add(r.id);
@@ -418,9 +432,10 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
   let restated = 0;
   for (const r of rows) {
     try {
-      const def = r.definition.base ? lay(r) : r.definition;
+      const def = r.definition.base ? sinceMoving(r.definition, lay(r)) : r.definition;
       if (canonical(def) !== canonical(r.definition)) {
         await db.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
+        if (proofChanged(r.definition, def)) await reworkLater(db, r.org_id, r.id);
         changed++;
         log.info('kinds.relaid', { kind: r.address, base: def.base });
       }

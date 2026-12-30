@@ -58,7 +58,7 @@ function landOn(base: BaseKind, def: KindDef, w: Workflow, chose: ReadonlySet<st
     }
   }
   // The kind draws every move free, for anyone who writes the space, so it narrows none of the base's.
-  return { base, states, idOf, matched, diff: kindDiff(def, { states, moves: def.moves, labels: def.labels }) };
+  return { base, states, idOf, matched, diff: kindDiff(def, { ...def, states }) };
 }
 
 /**

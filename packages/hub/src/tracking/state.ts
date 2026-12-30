@@ -12,6 +12,8 @@ import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 import { liveAfter, type LiveRun, type RunEvent } from './run-shape.ts';
 import type { Failed } from './failed-shape.ts';
+import type { Reached } from './reached-shape.ts';
+import type { RunRecord } from './run-record.ts';
 import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
 import { spentGo, type AnswerFor, type WaitBy, type Waiter, type WakeAfter, type Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
@@ -51,6 +53,8 @@ export interface ItemState {
   readonly enteredFrom: string | null;
   /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
   readonly failed: Failed | null;
+  /** How far its code has got, on a kind whose proof only shows (VAN-3170); null while nothing landed. */
+  readonly reached: Reached | null;
   readonly holders: readonly string[];
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly revision: string | null;
@@ -212,6 +216,8 @@ export type EventData =
   | { readonly type: 'relabeled'; readonly labels: Readonly<Record<string, LabelValue | null>>; readonly version: string }
   /** Its proof now earns a done item another grade, with no move (VAN-3079): a part it waits on was certified. Only the hub writes one. */
   | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
+  /** How far the item's code has got, on a kind whose proof only shows (VAN-3170): it moves nothing. Null when it is no longer there. Only the hub writes one. */
+  | { readonly type: 'reached'; readonly reach: Reached | null }
   /** `back` marks a run taking back a claim its beats lost, once they come again (VAN-3080). */
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true; readonly estimate?: number; /** When its work began, where that was before the claim (VAN-3169). */ readonly began?: string; readonly after?: WakeAfter }
   /** No longer written: a beat moves the claim's end in its row (VAN-3121). An old log still holds them, and they fold. */
@@ -253,7 +259,7 @@ export type EventData =
   | { readonly type: 'tagged'; readonly tags: readonly string[]; readonly added?: readonly string[]; readonly removed?: readonly string[] }
   | { readonly type: 'planned'; readonly plan: InPlan | null; /** The plan joined, or the one left, by key and title as it stood. */ readonly named: string; /** The plan it left for this one. */ readonly was?: string; /** It only moved within the plan. */ readonly moved?: true; /** It joined at a place its writer named, which the hub's own ordering leaves alone (VAN-3211). */ readonly placed?: true }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
-  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string }
+  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string; /** The commit it links says the item is done (VAN-3170). */ readonly closes?: true }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
   | ({ readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string } & QuestionShape)
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
@@ -304,20 +310,7 @@ export type EventData =
 
 export type EventType = EventData['type'];
 
-/** What one agent run did on an item, as the run reports it. */
-export interface RunRecord {
-  readonly summary: string;
-  /** Where the work can be checked: a commit, a release, a link, an item. */
-  readonly proof: readonly string[];
-  /** What the next run must know. */
-  readonly handoff?: string;
-  readonly seconds?: number;
-  /** When its work ended, where that was before the finish: work filed after it was done (VAN-3169). */
-  readonly ended?: string;
-  /** What the run cost, as its runtime reported it. */
-  readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
-}
-
+export * from './run-record.ts';
 export * from './item-limits.ts';
 
 export interface ItemEvent {
@@ -365,6 +358,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       submitted: null,
       enteredFrom: null,
       failed: null,
+      reached: null,
       holders: [],
       claim: null,
       resume: null,
@@ -444,7 +438,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'renumbered':
       return { ...s, series: d.series, number: d.number, key: d.key };
     case 'rekinded':
-      return { ...s, kindId: d.kindId, ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}), state: d.state, class: d.class, ...(d.state !== before.state ? { stateSince: e.at, enteredFrom: before.state } : {}) };
+      return { ...s, reached: null, kindId: d.kindId, ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}), state: d.state, class: d.class, ...(d.state !== before.state ? { stateSince: e.at, enteredFrom: before.state } : {}) };
     case 'relocated':
       return { ...s, workspaceId: d.workspaceId };
     case 'restated': {
@@ -467,6 +461,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, ticks: ticked(before.ticks, d.text, null), notes: before.notes + (d.note ? 1 : 0) };
     case 'rechecked':
       return before.footing ? { ...s, footing: rechecked(before.footing, d.judged), notes: before.notes + (d.note ? 1 : 0) } : s;
+    case 'reached':
+      return { ...s, reached: d.reach };
     case 'graded':
       return before.class === 'done' ? { ...s, grade: d.grade } : s;
     case 'held':

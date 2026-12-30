@@ -163,6 +163,8 @@ export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow,
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   setView(text, kind.definition.name, target.own ? w.states : undefined);
   block.set('base', target.base);
+  // Its people move its cards, before and after its cutover, until its owner turns moving on (VAN-3170).
+  if (!block.has('proof')) block.set('proof', 'shows');
   if (target.own) block.set('lifecycle', WORKFLOW_VIEW);
   else block.delete('lifecycle');
   const labels = block.get('labels');

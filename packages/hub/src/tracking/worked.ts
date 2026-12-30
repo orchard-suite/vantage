@@ -42,12 +42,14 @@ import { allMet, criteriaOf } from './criteria.ts';
 import { unmergedIn } from './unmerged.ts';
 import { partsLines } from './parts-lines.ts';
 import { ticketLines } from './ticket-lines.ts';
-import { checkMoveFrom, proofPass } from './proof-check.ts';
+import { checkMoveFrom, notGreen, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
 import type { CheckResult, EvidenceContext, SwitchState } from './evidence.ts';
 import { stepCheckName } from './question-shape.ts';
 import { sendBack } from './failure.ts';
+import { beforeMoving, showsProof } from './proof-shows.ts';
+import { closedByCommit, keepReach } from './proof-reach.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
@@ -287,11 +289,22 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // Its parts meet or open its `(parts)` lines before its lines are read (VAN-3015), on every kind.
     s = await partsLines(tx, orgId, s, namer);
     s = await ticketLines(tx, orgId, s, namer);
+    // On a kind whose proof only shows, how far its code got is kept beside it and people move it (VAN-3170).
+    if (showsProof(def)) {
+      const proof = await readProof(tx, s, rootOf(def) === 'request');
+      s = await keepReach(tx, orgId, def, s, proof, namer);
+      if (rootOf(def) === 'request') await askDropped(tx, orgId, def, s, proof, await nothingLeft(tx, def, s, proof), await namer());
+      continue;
+    }
     // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
-    if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state) && !(await mayAskToDrop(tx, def, s))) continue;
+    // A free lifecycle has no state that waits on proof, so a commit's word that the item is done finishes it as met lines do (VAN-3170).
+    const said = !!def.free && isOpen(s) && (await closedByCommit(tx, def, s.id));
+    if (!worked && !mayStop(def, s) && !mayFinish(s) && !said && !checkMoveFrom(def, s.state) && !(await mayAskToDrop(tx, def, s))) continue;
     const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
     if (tracked && !worked) continue;
     const proof = await readProof(tx, s, rootOf(def) === 'request');
+    // What was known before its owner turned moving on moves nothing (VAN-3170).
+    if (await beforeMoving(tx, def, s, proof.at)) continue;
     const before: ItemState = s;
     // Work whose every part was dropped shipped nothing, so the hub never makes it done either: its owner says.
     const dropped = await nothingLeft(tx, def, s, proof);
@@ -301,12 +314,12 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
-      const lined = await linesMet(tx, s);
+      const lined = await linesMet(tx, s, said);
       // Work with a commit not merged yet is not done, whatever ticked its lines (VANW-1456).
       const unmerged = lined && s.class !== 'done' && (await unmergedIn(tx, [s])).has(s.id);
       const met = lined && !unmerged;
-      const finish = waits || mayLand(s, proof) ? undefined : metFinish(def, s, proof, met, check);
-      if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
+      const finish = waits || mayLand(s, proof) ? undefined : await metFinish(tx, orgId, def, s, proof, met, check);
+      if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), s.ticks.length ? FINISHED : SAID);
       // Where proof checks built work, it passes the check too (VAN-3135).
       // On every kind that draws the check, the root's review too (VAN-3152).
       const pass = waits || unmerged ? undefined : await proofPass(tx, orgId, def, s, proof);
@@ -370,6 +383,7 @@ function proofSummary(proof: Proof): string {
 
 /** Why the hub made a move its proof did not walk: every line met finishes the work (VAN-3128), and proof passes its check (VAN-3135). */
 const FINISHED = { note: 'every line of its Done when is met', submits: true } as const;
+const SAID = { note: 'a commit says it is done, and its code is out', submits: true } as const;
 const PASSED = { note: 'its proof passed the check: every line of its Done when is ticked with its evidence, its commits landed, and their pipeline is green', submits: false } as const;
 const PASSED_UNLINED = { note: 'it has no Done when to check: it passes on the word of whoever asked for the check', submits: false } as const;
 
@@ -390,11 +404,12 @@ export async function waitsOnYes(tx: Db, s: Pick<ItemState, 'id' | 'links'>): Pr
   return !!(await maybe(tx, `select 1 as x from item_links l where l.item_id = $1 and ${YES_OPEN} limit 1`, [s.id]));
 }
 
-/** Whether every line of an item's Done when is met; false for an item with none. */
-async function linesMet(tx: Db, s: ItemState): Promise<boolean> {
-  if (!s.bodyId || !s.ticks.length) return false;
+/** Whether every line of an item's Done when is met; for an item with none, whether a commit's word stands for them (`said`). */
+async function linesMet(tx: Db, s: ItemState, said = false): Promise<boolean> {
+  if (!s.bodyId || (!s.ticks.length && !said)) return said;
   const body = (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
-  return allMet(criteriaOf(body, s.ticks));
+  const lines = criteriaOf(body, s.ticks);
+  return lines.length ? allMet(lines) : said;
 }
 
 /** Whether an agent's live run is on an item no commit names yet: the run may still land one (VAN-3153), so the hub reports nothing done for it. */
@@ -416,7 +431,9 @@ export function nothingToShip(def: KindDef, s: ItemState, proof: Pick<Proof, 'co
 }
 
 /** Whether a met Done when may finish an item: it is open, under way or not, and someone ticked a line of it. */
-const mayFinish = (s: Pick<ItemState, 'class' | 'ticks'>): boolean => (s.class === 'in-progress' || s.class === 'not-started') && s.ticks.length > 0;
+const mayFinish = (s: Pick<ItemState, 'class' | 'ticks'>): boolean => isOpen(s) && s.ticks.length > 0;
+
+const isOpen = (s: Pick<ItemState, 'class'>): boolean => s.class === 'in-progress' || s.class === 'not-started';
 
 /** The state a kind's started work rests in when nobody is on it (VAN-3164); none for a kind whose work goes back to where it starts. */
 export const restOf = (def: Pick<KindDef, 'states'>): string | undefined => def.states.find((x) => x.rest)?.id;
@@ -458,10 +475,12 @@ const mayStop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean =
  * met and whose every commit a release carries (VAN-3128), held or not
  * (VAN-3136), unless a commit made for it waits to be merged or its run may
  * still land one (VANW-1456); none for an item with no Done when, or whose kind draws no
- * finish from where it stands.
+ * finish from where it stands. On a free lifecycle, code in a repository
+ * that releases nothing is out once it lands (VAN-3170).
  */
-function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean, check: StepLevel<'check'>): ReturnType<typeof finishMove> {
-  if (!met || !mayFinish(s)) return undefined;
+async function metFinish(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof, met: boolean, check: StepLevel<'check'>): Promise<ReturnType<typeof finishMove>> {
+  if (!met || !isOpen(s)) return undefined;
+  if (def.free) return (await notGreen(tx, orgId, proof)).length ? undefined : finishMove(def, s.state, check);
   if (!proof.commits.every((c) => proof.releases.some((r) => r.repository === c.repository && r.sha === c.sha))) return undefined;
   return finishMove(def, s.state, check);
 }

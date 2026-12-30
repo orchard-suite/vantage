@@ -569,6 +569,7 @@ features:
     - POST /api/v1/kinds/:kind/flow
     - POST /api/v1/kinds/:kind/flow/actions
     - POST /api/v1/kinds/:kind/flow/preview
+    - PUT /api/v1/kinds/:kind/proof
     - PUT /api/v1/kinds/:kind/sprout/:state
     - PUT /api/v1/workspaces/:workspace/code
     - POST /api/v1/workspaces/:workspace/kinds

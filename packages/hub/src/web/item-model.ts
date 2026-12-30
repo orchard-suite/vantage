@@ -16,6 +16,7 @@ import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
+import { codeModel, type CodeModel } from './item-code.ts';
 import { calendarDay, dayOf, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import type { Look } from '../tracking/look.ts';
@@ -213,6 +214,8 @@ export interface ItemModel {
   readonly reader: string;
   readonly me?: string;
   readonly stale?: StaleCard;
+  /** Where its proof only shows (VAN-3170): how far its code got, beside its own state, and what that says of it. */
+  readonly code?: CodeModel;
   /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
   readonly failed?: { readonly stage: string; readonly what: string; readonly link?: string; readonly at: string };
   /** How it was weighed against its program's lines (VAN-3151): the verdict in a line, the line it goes against, and the brief. */
@@ -513,6 +516,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(c.stale ? { stale: c.stale } : {}),
+    ...(c.code ? { code: codeModel(c.code) } : {}),
     ...(c.failed ? { failed: { stage: stateWords(c.failed.stage), what: c.failed.what, ...(c.failed.link ? { link: c.failed.link } : {}), at: c.failed.at } } : {}),
     ...(m.alignment ? { alignment: alignmentModel(c.key, m.alignment, m.keys) } : {}),
     ...(m.evidence?.length || m.barred?.length
