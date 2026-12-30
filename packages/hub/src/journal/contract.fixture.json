@@ -303,6 +303,50 @@
         ]
       },
       "answer": "Wrote the journal for 2026-11-28. Revision {rev:# Saturday\n\n## Next\n\nShip the plugin.}. The page went from 2 to 7 words.\n{path}\n{verified}"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "pages": [
+          {
+            "path": "kb/start.md",
+            "revision": "e3b0c44298fc",
+            "page": "# Start here\n\nRead [the plan](view:kb-plan>plan) next."
+          },
+          {
+            "path": "kb/plan.md",
+            "revision": "e3b0c44298fc",
+            "page": "# The plan\n\nBack to [the start](view:kb-start>start)."
+          }
+        ]
+      },
+      "answer": "Wrote 2 pages.\n\nWrote the page kb/start.md. Revision {rev:# Start here\n\nRead [the plan](view:kb-plan>plan) next.}. The page went from 0 to 7 words.\n{path}\n{verified}\n\nWrote the page kb/plan.md. Revision {rev:# The plan\n\nBack to [the start](view:kb-start>start).}. The page went from 0 to 7 words.\n{path}\n{verified}"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "pages": [
+          {
+            "path": "kb/new.md",
+            "revision": "e3b0c44298fc",
+            "page": "# New"
+          },
+          {
+            "path": "kb/plan.md",
+            "revision": "e3b0c44298fc",
+            "page": "# Blind"
+          }
+        ]
+      },
+      "error": true,
+      "answer": "Error: the page changed since that revision. Compose your change against it and write again. The page kb/plan.md. Revision {rev:# The plan\n\nBack to [the start](view:kb-start>start).}.\n\n# The plan\n\nBack to [the start](view:kb-start>start)."
+    },
+    {
+      "tool": "list_pages",
+      "args": {
+        "dir": "kb"
+      },
+      "answer": "2 pages under kb. Each line is a path relative to the ops folder and its revision.\n\nkb/plan.md (revision {rev:# The plan\n\nBack to [the start](view:kb-start>start).})\nkb/start.md (revision {rev:# Start here\n\nRead [the plan](view:kb-plan>plan) next.})"
     }
   ]
 }
