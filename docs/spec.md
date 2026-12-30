@@ -6706,7 +6706,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   changed since its last run; its trigger names the person's `day` there.
   With `each: true`, or a template whose `work` is `each`, it fires every
   night, changed or not, and after tonight's run once for each of the last
-  7 days whose night was missed, held back, or failed.
+  7 days whose night was missed, held back, or failed, or whose run ended
+  without saving that day's journal page: saving the page, with or without
+  a change, is what closes a night (`job_fires.closed_at`).
   A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
   ask}`, or Run now on a space's Jobs page, Your jobs, or the Jobs room): its person for themselves, an admin

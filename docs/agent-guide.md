@@ -9087,8 +9087,12 @@ never fires a run (ORC-4007):
   With `"each": true`, or a template whose `work` is `each`, it runs
   every night, whether or not the journal changed, so a day its person
   was away is closed too. After tonight's run it runs once more for each
-  of the last 7 days whose night was missed, held back, or failed, each
-  with that `day`.
+  of the last 7 days whose night was missed, held back, or failed, or
+  whose run ended without saving that day's journal page, each with that
+  `day`. Such a job closes a night by saving the page: on a day that needs
+  nothing more, save it as it reads (an edit that replaces a passage with
+  itself). A run that could not read what it needs saves nothing, and the
+  day comes again the next night.
 - `{"on": "times"}`, set by a template that offers `times` or `every`:
   at each time its person picked, or as often as they picked. A template
   whose `work` is `each`, such as a briefing, runs at every one; any
