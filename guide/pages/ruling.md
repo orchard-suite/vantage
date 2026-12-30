@@ -112,6 +112,7 @@ An admin can also set these:
 | Keep the writer out | The person who wrote a record cannot approve it |
 | Agents may rule | An agent may rule for the person it works for. It is off unless somebody turns it on |
 | How long before it moves up | After so many days, the people one level higher may rule too |
+| Work that needs an item | Every new feature needs an item, or every change does. See [which work needs one](view:items#which-work-needs-an-item) |
 | Lock it | The levels below cannot change these settings |
 
 A yes that comes from an agent on its own does not count. An agent may suggest an answer, and the page shows it as a suggestion.
