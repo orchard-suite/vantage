@@ -3,17 +3,26 @@
  * program's domains and the features in them, read live from the catalog
  * as the reader may see them, narrowed by the words asked. The item names
  * what it picks in its feature and domain labels, with the one item write.
+ * And the commits of a branch that owe an item where their space asks one
+ * of every change (VAN-3201): a read a repository's check makes before it
+ * merges, which changes nothing here.
  */
 import { Hono } from 'hono';
+import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
-import { principal } from './common.ts';
+import { body, principal } from './common.ts';
+import { requireWorkspace } from '../authz.ts';
+import { unfiledIn } from '../tracking/unfiled.ts';
 import { findItem } from '../tracking/access.ts';
 import { programFeatures, programKey } from '../catalog/features.ts';
 
 /** The most features one answer lists; more words narrow the rest. */
 const MOST = 40;
+/** The most commits one check reads: a branch longer than this is sent in parts. */
+export const CHECK_MOST = 500;
+const UnfiledBody = z.object({ commits: z.array(z.object({ sha: z.string().regex(/^[0-9a-f]{7,40}$/), message: z.string().max(20_000) }).strict()).max(CHECK_MOST) }).strict();
 
 export function featureRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -30,6 +39,12 @@ export function featureRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const fits = (x: { readonly key: string; readonly title: string }): boolean => words.every((w) => x.title.toLowerCase().includes(w) || x.key.toLowerCase().includes(w));
     const features = got.features.filter(fits).map((f) => ({ key: f.key, title: f.title, ...(f.status ? { status: f.status } : {}), ...(f.domain ? { domain: { key: f.domain.key, title: f.domain.title } } : {}) }));
     return c.json({ program, domains: got.domains.filter((d) => fits(d) || features.some((f) => f.domain?.key === d.key)), features: features.slice(0, MOST), ...(features.length > MOST ? { more: features.length - MOST } : {}), ...(got.domains.length || got.features.length ? {} : { says: 'Its program has no domains in the catalog yet: its repositories declare them in orrery.yaml.' }) });
+  });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/unfiled', summary: "Which of a branch's commits owe an item under the space's rule (VAN-3201): none where only a new feature needs one, and each that names no item the hub has where every change does. It reads and changes nothing", tag: 'items', params: ['workspace'], body: { commits: `[{ sha, message }], at most ${CHECK_MOST}` }, auth: 'viewer', responses: { '200': '{ rule: features | all, unfiled: [{ sha, title }] }' } });
+  app.post('/workspaces/:workspace/unfiled', async (c) => {
+    const p = principal(c);
+    const ws = await requireWorkspace(ctx.dbRead, p, c.req.param('workspace'), 'viewer');
+    return c.json(await unfiledIn(ctx, p.orgId, ws.id, (await body(c, UnfiledBody)).commits));
   });
   return app;
 }

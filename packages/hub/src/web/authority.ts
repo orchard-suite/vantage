@@ -9,16 +9,17 @@ import type { Effective } from '../decisions/policy.ts';
 import type { FieldName, Policy } from '../decisions/policy-schema.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
 
-const FIELD_WORDS: Readonly<Record<FieldName, string>> = {
+const FIELD_WORDS: Readonly<Record<FieldName | 'work', string>> = {
   rulers: 'Who rules',
   needs: 'How many must accept',
   separate: 'Writer kept out',
   agents: 'Agents may rule',
   escalate_days: 'Escalates after',
+  work: 'Work that needs an item',
 };
 
 /** One field of the policy that applies, in words. */
-function valueWords(e: Effective, f: FieldName): string {
+function valueWords(e: Effective, f: FieldName | 'work'): string {
   switch (f) {
     case 'rulers':
       return e.rulers ? e.rulers.join(', ') : 'The default: the record’s owner, else its decision makers, else the space owner';
@@ -30,6 +31,8 @@ function valueWords(e: Effective, f: FieldName): string {
       return e.agents ? 'Yes: an agent acting for a ruler accepts, supersedes, and retires' : 'No: only people take the rule act';
     case 'escalate_days':
       return e.escalateDays ? `${e.escalateDays} days, then the layer above rules too` : 'Never';
+    case 'work':
+      return e.work === 'all' ? 'Every change' : 'Every new feature. A quick fix only names the feature it fixes';
   }
 }
 
@@ -42,7 +45,7 @@ export interface PolicyLine {
 
 /** The policy that applies, each field with where it comes from. */
 export function effectiveLines(e: Effective, names: Readonly<Record<string, string>>): PolicyLine[] {
-  const fields: FieldName[] = ['rulers', 'needs', 'separate', 'agents', 'escalate_days'];
+  const fields: (FieldName | 'work')[] = ['rulers', 'needs', 'separate', 'agents', 'escalate_days', 'work'];
   return fields.map((f) => {
     const l = e.from[f];
     return { label: FIELD_WORDS[f], value: valueWords(e, f), from: l ? `set by ${names[l] ?? l}` : 'the default' };

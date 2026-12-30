@@ -20,6 +20,7 @@ import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
 import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack } from '../tracking/liveness.ts';
 import { pauseTurn, setTurn } from '../tracking/rest.ts';
 import { leftOf } from '../tracking/left.ts';
+import { fileThese } from '../tracking/unfiled.ts';
 import { askOnlyHere } from '../tracking/ask-home.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { BeatBody } from './runs.ts';
@@ -29,7 +30,7 @@ import { minuteOf } from '../day/pulse-model.ts';
 const TurnBody = z.object({ turn: z.enum(['agent', 'person', 'paused']) }).strict();
 const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
 const Sha = z.string().regex(/^[0-9a-fA-F]{7,40}$/);
-const CommitsBody = z.object({ shas: z.array(Sha).min(1).max(COMMITS_MAX), made: z.array(z.object({ sha: Sha, message: z.string().max(20_000), files: z.array(z.string().max(1000)).max(300) }).strict()).max(COMMITS_MAX).optional() }).strict();
+const CommitsBody = z.object({ shas: z.array(Sha).min(1).max(COMMITS_MAX), made: z.array(z.object({ sha: Sha, message: z.string().max(20_000), files: z.array(z.string().max(1000)).max(300), repository: z.string().max(300).optional(), workspace: z.string().max(100).optional() }).strict()).max(COMMITS_MAX).optional() }).strict();
 const OpenedBody = z.object({ at: z.string().datetime() }).strict();
 /** What the stop hook read in the reply the turn ends on: that it keeps the conversation open, and whether a hook sent this turn back already. */
 /** The most seconds one batch of the pulse carries, and how far back and ahead of the hub's clock a second may be. */
@@ -77,7 +78,7 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await nameRun(ctx, p, p.run, (await body(c, NameBody)).title));
   });
-  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as its checkout's own log tells them (VANW-1426). A commit that names an item nobody holds claims it for this run, and for no other run in the same checkout. made tells each whole: of it the hub keeps the items it names and the files that draw a screen, so the session's stop can ask for a picture the item is owed (VAN-3135). ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}`, made: '[{ sha, message, files }]' }, responses: { '200': '{ kept }' } });
+  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as its checkout's own log tells them (VANW-1426). A commit that names an item nobody holds claims it for this run, and for no other run in the same checkout. made tells each whole: of it the hub keeps the items it names and the files that draw a screen, so the session's stop can ask for a picture the item is owed (VAN-3135). ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}`, made: '[{ sha, message, files, repository?, workspace? }]' }, responses: { '200': '{ kept }' } });
   app.post('/session/commits', async (c) => {
     const p = await session(c);
     const b = await body(c, CommitsBody);
@@ -107,7 +108,7 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     if (counts.size) pulseTeller(ctx).touch(p.userId, counts.keys());
     return c.json({ kept: [...counts.values()].reduce((a, b) => a + b, 0) });
   });
-  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open item it started is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand. So does an item whose screen its commits changed with no picture of it, or that it reported done with a line only a picture or a live check meets still open (VAN-3135). A reply that keeps the conversation open (keepOpen) while the run's person has no open card from it goes back once, to give each step a card; again says a hook sent the turn back already. Otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', body: { keepOpen: 'the reply says to keep the conversation open', again: 'a hook sent this turn back already' }, responses: { '200': '{ decision: block, reason } | {}' } });
+  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open item it started is the run's own, it answers the stop hook's own words, a block with the next pieces, once for each place those pieces stand. So does an item whose screen its commits changed with no picture of it, or that it reported done with a line only a picture or a live check meets still open (VAN-3135). A reply that keeps the conversation open (keepOpen) while the run's person has no open card from it goes back once, to give each step a card; again says a hook sent the turn back already. A commit that owes an item or a feature by its space's rule goes back once too (VAN-3201). Otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', body: { keepOpen: 'the reply says to keep the conversation open', again: 'a hook sent this turn back already' }, responses: { '200': '{ decision: block, reason } | {}' } });
   app.post('/session/stop', async (c) => {
     const p = await session(c);
     const b = await body(c, StopBody);
@@ -117,6 +118,9 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     // No ask lives only in a conversation: a finish that keeps it open while no card holds a step goes back once.
     const homeless = b.keepOpen && !b.again ? await askOnlyHere(ctx, p, p.run) : undefined;
     if (homeless) return c.json({ decision: 'block', reason: homeless });
+    // Work it built that no item or feature names yet: asked for once a commit, while its person's reasons are still in front of it (VAN-3201).
+    const unfiled = await fileThese(ctx, p, p.run);
+    if (unfiled) return c.json({ decision: 'block', reason: unfiled });
     await setTurn(ctx, p, p.run, 'person');
     return c.json({});
   });

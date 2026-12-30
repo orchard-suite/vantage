@@ -207,7 +207,7 @@ views:
     title: 'Items'
     line: 'An item is one piece of work. This page explains how to make one, read it, change it, and move it along.'
     file: pages/items.md
-    features: [items]
+    features: [items, filing]
     teaches: [stage]
     was: [an-item]
   - id: proof

@@ -14,7 +14,7 @@ import { can } from '../roles.ts';
 export const GOVERNANCE = 'governance';
 
 const policyWords = (e: Effective): string =>
-  [`rulers ${e.rulers ? e.rulers.join(', ') : 'by the default chain (owner, decision makers, space owner)'}`, `needs ${e.needs}`, e.separate ? 'separate' : '', e.agents ? 'agents rule' : '', e.escalateDays ? `escalates after ${e.escalateDays} days` : '', e.lockedBy ? `locked by ${e.lockedBy}` : ''].filter(Boolean).join('; ');
+  [`rulers ${e.rulers ? e.rulers.join(', ') : 'by the default chain (owner, decision makers, space owner)'}`, `needs ${e.needs}`, e.separate ? 'separate' : '', e.agents ? 'agents rule' : '', e.escalateDays ? `escalates after ${e.escalateDays} days` : '', e.work === 'all' ? 'every change needs an item' : '', e.lockedBy ? `locked by ${e.lockedBy}` : ''].filter(Boolean).join('; ');
 
 export function governanceText(g: Governance, base: string): string {
   const lines: string[] = ['# Governance', '', `${g.findings.length} finding${g.findings.length === 1 ? '' : 's'}, ${g.workspaces.length} spaces keep records, ${g.waiting.length} proposals wait. Change who rules at policies.`, ''];

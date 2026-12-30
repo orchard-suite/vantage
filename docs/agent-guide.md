@@ -4270,6 +4270,7 @@ workspaces:
   side-project:                 # a team workspace by its slug
     rulers: [person:ana@example.com]
     agents: true
+    work: all                   # every change needs an item, not only a new feature
 deputies:
   - {for: ana@example.com, deputy: ben@example.com, until: 2026-12-31}
 ```
@@ -4286,6 +4287,9 @@ deputies:
   rule; a team may be an identity group), `steward` (of the space's
   owner scope), `owner` (the space's), `record-owner`, and `deciders`.
   A name the hub does not know is refused.
+- `work`: which work needs an item (guide#what-work-needs-an-item):
+  `features` (a new feature, the rule where no layer sets one) or `all`
+  (every change).
 - `needs`: how many different rulers accept the same revision. Each accept
   is an approval until enough have; an edit to the proposal starts the
   count again, and one decline declines it. A write cannot accept such a
@@ -7144,6 +7148,77 @@ runs.
   lane; any day that is over at `/orchestrate?tab=plans&at=now&day=2026-11-29`; runs that stopped on an earlier day under Earlier runs; a run that stopped before it finished as an Inbox ask with Start it again; each run's
   page at `/runs/<run>`, every agent at `/settings/agents`, and each agent's at `/agents/<agent>`.
 
+### What work needs an item
+
+Every new feature has an item that says why it was made, and every
+change can be traced to the feature it changed (VAN-3201). The agent
+that builds keeps both, as the first step of the job. Its person never
+files, approves, or touches one.
+
+A space's ruling policy says which work needs an item, in its `work`
+field, taken from the layer above where the space sets none
+(guide#ruling-policies):
+
+| `work` | A new feature | A quick fix |
+|---|---|---|
+| `features` (the rule where nobody set one) | needs an item | needs none, and its commit names the feature it fixed |
+| `all` | needs an item | needs an item |
+
+**On your person's go for new work**, before you build:
+
+1. `vantage_find` the work type for an item that covers it. One that does
+   is the item: link to it, and widen it where it falls short.
+2. With none, file one item for the whole piece of work, never one for
+   each commit, with a `vantage_write` to the work type of the space
+   that serves the program. Write it as guide#writing-an-item says: what
+   it does, and why your person wants it, in their own words, with what
+   you chose and what you turned down.
+3. Set its `feature` label to the feature it changes, by its catalog key.
+   A feature that does not exist yet gets its `domain` label, and the
+   change that builds it adds the feature to the repository's
+   `orrery.yaml`.
+4. Build, and name the item in every commit (guide#the-hub-keeps-the-books).
+
+**A quick fix names its feature** in a line of its own in the commit, by
+the feature's id in the repository's `orrery.yaml` or by its whole
+catalog key. `none` says no feature fits, such as a change to the build:
+
+```text
+fix(cart): keep the coupon after a reload
+
+Feature: cart
+```
+
+A commit that names an item with a `feature` label needs no such line. A
+fix is never tied to the old item that built the feature: that item is
+done, and its history stays what it was. A bug nobody can work on yet
+gets a bug item when your person reports it.
+
+**What changed a feature** reads at `features/<catalog key>`: its items,
+and each commit on the default branch that changed it. `features` counts
+them for every feature. A commit that landed with no feature named is
+tied afterwards, by a `vantage_write` to `features`, at most 1,000 at a
+time:
+
+```yaml
+commits:
+  github.com/acme/shop@4f2c9e1: cart
+  github.com/acme/shop@a80b77d: none
+```
+
+**One question, once.** When a turn ends and the session made a commit
+that owes an item or a feature, the hub sends the turn back with the
+commits and the calls that answer, once for each commit. The answer is
+yours: never bring it to your person. A chat that closed is not woken,
+and a run working by itself, which files no work, is asked only for the
+feature.
+
+**Where every change needs an item**, the repository's own check holds
+the line, before the branch merges: `vantage unfiled --space <slug>`
+reads the rule, names each commit with no item, and fails. It passes
+where the space asks items of features alone, so any repository may
+run it.
+
 ### The hub keeps the books
 
 An agent does the work, and the hub keeps the books from what it can
@@ -7156,6 +7231,8 @@ bookkeeping.
 - A commit names the item it is part of, in any form the hub reads:
   `Work: SW-12`, `#SW-12`, a bare `SW-12`. The commit that finishes the
   agent's part says `Fixes SW-12`.
+- A commit for work with no item names the feature it changed, in a
+  `Feature:` line (guide#what-work-needs-an-item).
 - A commit a live session made claims the item it names for that
   session, when nobody holds it (VAN-5035), and is linked as proof. A
   conversation on the shared host is such a session: its host tells the
@@ -7189,11 +7266,11 @@ names each one, and the item's page shows them all.
 So in a repository an agent never claims, starts, notes, ticks, moves,
 or finishes an item by hand, and never starts one for itself.
 
-**Work with no item files none.** A job a person asks for in a
-conversation, with no item, is built and landed, and no item is written
-for it before or after: the journal keeps what happened, and git keeps
-what changed. An item is filed when a person asks for one ("track this",
-"file it for later"), as guide#writing-an-item says.
+**A new feature has an item, and the agent that builds it files it**
+(VAN-3201). Its person files nothing and approves nothing: their word to
+build is the word to file. A quick fix needs no item where its space is
+casual, and names the feature it fixed. The whole rule is
+guide#what-work-needs-an-item.
 
 **What comes first is a link.** An agent that knows one item must be
 done before another links the later one to it, with why, in the call
@@ -8160,12 +8237,12 @@ names the delegation, and the queue offers only what was handed to you.
 There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
 
-**Who files work.** File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201). The hub
+**Who files work.** In a conversation your person opened, their word to build a feature is their word to file its item, and you file it (guide#what-work-needs-an-item); file, promote, or split any other work item only when they tell you to. When you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201). The hub
 tells the two apart by your run: one that holds a `handout` or names a
 background kind is working by itself, whatever its policy lists. It
 cannot read the conversation, so "when your person tells you to" is
-yours to keep. Work your person told you to build you build, and file
-nothing for it. Any agent still writes what is not work: a request, a
+yours to keep. Work your person told you to build you file, where it needs an item, and
+build in the same pass. Any agent still writes what is not work: a request, a
 proposal, an insight, a goal, an entry on the agent
 watchlist, and a task on its person's own to-do.
 
@@ -11822,7 +11899,7 @@ views: []
   /api/v1/admin/finders/<id>/off` and an optional `why` (one sentence):
   its open cards close with that reason, the same way. Retired:
   `owed-work` and `shipped-open` (VAN-3193 keeps an item's books from
-  commits, and a decision built in its conversation files no item),
+  commits, and the agent that builds a decision files its item),
   `no-outcome` and `big-unsplit` (told at the write).
 - **What one holds.** Labels `detector`, `subject` (what it is about),
   `severity` (high, medium, low), and `fingerprint`, a hash of its

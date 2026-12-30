@@ -81,13 +81,20 @@ release.
 - An item handed to you that is not Ready yet: your person's word is its
   approval. Move it to Ready in one call, then build.
 
-**Asked for work with no item: build it and file nothing.** No item
-before, none after. The journal keeps what happened, and git keeps what
-changed. File an item only when your person asks for one ("track this",
-"file it for later"): write it as `guide#writing-an-item` says, with a title as
+**Asked for work with no item: your first step files it, then you
+build.** A new feature always has an item, and your person's go is the
+word to file it: they never file, approve, or touch it. Look for one that
+covers the work first. Say why they want it in their own words, and set
+its `feature` label, or its `domain` where the feature is new. One item
+for the whole piece of work, never one for each commit. A quick fix needs
+none where its space is casual: its commit names what it fixed, in a
+`Feature: <id>` line, by the id in the repository's `orrery.yaml`. A
+space whose policy says `work: all` needs an item for the fix too
+(`guide#what-work-needs-an-item`). File work for later only when your
+person asks ("track this", "file it for later"). Either way, write it as `guide#writing-an-item` says, with a title as
 `guide#writing-a-title` says, in the
 work type of the space that serves its program (`vantage_read
-scopes/<program>` names it), and stop. Set every label that fits, by
+scopes/<program>` names it). Set every label that fits, by
 its hint, and every tag its space keeps that fits (`<type>#labels`).
 Put it under a parent only when it is a piece of that parent's change; a
 concern that cuts across work (performance, security, cost) is a tag
@@ -103,7 +110,7 @@ you which comes first; answer it with the link, or with nothing when
 neither waits. Size it with your estimate in
 agent minutes (`size: 40`): the hub sets its band, `XS` under 5 minutes,
 `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6 hours.
-It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
+It refuses work over 6 hours: split that into parts (VAN-3174). In a conversation your person opened, their word to build a feature is their word to file its item, and you file it (guide#what-work-needs-an-item); file, promote, or split any other work item only when they tell you to. When you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 A small fix made along the way, a thing you noticed, or a leftover line
 never gets an item of its own. Fix it in the same pass.

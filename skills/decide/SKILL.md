@@ -291,19 +291,20 @@ a record each.
 Fill every section. Plain words, short sentences. No em dashes or en
 dashes. Never name a person anywhere but the decision makers.
 
-## 5. File the work it owes, when it waits
+## 5. File the work it owes
 
 Work your person told you to build, or agreed to, is built in this
-conversation, and you file nothing for it: the record and your commits
-are its books (VAN-3193). Only work that waits goes on a roadmap, in the
-same pass as the record. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). Without your person's
+conversation. A new feature gets its item first, linked to the record,
+and your commits name it; the hub keeps the rest of its books (VAN-3193).
+Work that waits goes on a roadmap, in the same pass as the record. In a conversation your person opened, their word to build a feature is their word to file its item, and you file it (guide#what-work-needs-an-item); file, promote, or split any other work item only when they tell you to. When you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). Without your person's
 word, the one item of step 3 is one proposal to `<space>/work/proposals`
 (guide#delegations-and-proposals).
 
 1. **Ask what it owes.** Something to build, change, take out, or play,
    now or later. A record that only writes down what already stands owes
    nothing; say so in your answer. What this conversation builds now
-   gets no item.
+   goes in the work type, never the roadmap, when it is a feature
+   (`guide#what-work-needs-an-item`).
 2. **Find the roadmap.** The program's `vantage.yaml` names its types:
    `roadmap` (epics, such as `SHOPR`) and `work` (parts of them, such
    as `SHOPW`). Where it names neither, the estate's settings or the

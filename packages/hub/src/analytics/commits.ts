@@ -22,6 +22,9 @@ export interface CountedCommit {
   readonly at: string;
   readonly email?: string;
   readonly name?: string;
+  /** Its first line, and the items it names. */
+  readonly title?: string;
+  readonly work: readonly string[];
 }
 
 /** The commits of these changes that count: those on a default branch, with a landing time. */
@@ -31,7 +34,7 @@ export function countedCommits(changes: readonly Changes[]): CountedCommit[] {
       ? c.commits.flatMap((k) => {
           if (!k.at) return [];
           const email = k.author?.email?.trim().toLowerCase();
-          return [{ repository: c.repository, sha: k.sha, at: k.at, ...(email ? { email } : {}), ...(k.author?.name ? { name: k.author.name } : {}) }];
+          return [{ repository: c.repository, sha: k.sha, at: k.at, ...(email ? { email } : {}), ...(k.author?.name ? { name: k.author.name } : {}), ...(k.title ? { title: k.title } : {}), work: k.work ?? [] }];
         })
       : [],
   );
@@ -41,13 +44,15 @@ export function countedCommits(changes: readonly Changes[]): CountedCommit[] {
 export async function keepCommits(db: Db, source: Pick<SourceRow, 'id' | 'org_id' | 'workspace_id'>, changes: readonly Changes[]): Promise<{ kept: number; days: number }> {
   const commits = countedCommits(changes);
   if (!commits.length) return { kept: 0, days: 0 };
-  const rows = await db.query<{ day: string }>(
-    `insert into repository_commits (org_id, repository, sha, at, author_email, author_name, workspace_id, source_id)
-     select $1, c.repository, c.sha, c.at, c.email, c.name, $2, $3 from jsonb_to_recordset($4::jsonb) as c(repository text, sha text, at timestamptz, email text, name text)
-     on conflict (org_id, repository, sha) do nothing
-     returning to_char((at at time zone $5)::date, 'YYYY-MM-DD') as day`,
+  // One kept before its words were (VAN-3201) takes them the next time it is read.
+  const told = await db.query<{ day: string; fresh: boolean }>(
+    `insert into repository_commits (org_id, repository, sha, at, author_email, author_name, workspace_id, source_id, title, work)
+     select $1, c.repository, c.sha, c.at, c.email, c.name, $2, $3, c.title, c.work from jsonb_to_recordset($4::jsonb) as c(repository text, sha text, at timestamptz, email text, name text, title text, work text[])
+     on conflict (org_id, repository, sha) do update set title = excluded.title, work = excluded.work where repository_commits.title is null and excluded.title is not null
+     returning (xmax = 0) as fresh, to_char((at at time zone $5)::date, 'YYYY-MM-DD') as day`,
     [source.org_id, source.workspace_id, source.id, JSON.stringify(commits), timeZone()],
   );
+  const rows = told.filter((r) => r.fresh);
   const days = await recountDays(db, source.org_id, rows.map((r) => r.day));
   return { kept: rows.length, days };
 }

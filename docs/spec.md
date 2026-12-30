@@ -5076,6 +5076,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   shows it on a line of its own below the space's boards, and one
   thing on it reads as an agent watch. A person's own decisions are records in their own
   workspace's registry; neither is a companion page.
+- **Which work needs an item.** Every new feature has an item, filed by
+  the agent that builds it as the first step of its person's go, and its
+  person does nothing for it (VAN-3201). A layer's ruling policy carries
+  `work`: `features`, the rule where no layer sets one, or `all`, where
+  every change needs one. A commit names the item it is part of, or in a
+  `Feature:` line the feature it changed, and the hub keeps both beside
+  the commit: `features/<key>` reads a feature's items and changes, and a
+  write to `features` ties past commits. A session's stop asks once for
+  each commit it made that owes either, only of the live session, and of
+  a run working by itself only the feature. `vantage unfiled` holds the
+  line for a space on `all` before a branch merges: a read, so no
+  pipeline reports to the hub (VAN-3059).
 - **Who makes an item.** People, connectors, imports, and the hub make
   items. An agent in a conversation its person opened acts as that
   person (VAN-2020) and files, promotes, and splits when they tell it to

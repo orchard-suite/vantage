@@ -11,6 +11,12 @@ import { createConversation } from '../sprout/store.ts';
 import { claimStarted } from '../tracking/liveness.ts';
 import { floorRuns } from '../floor/read.ts';
 import { runSpans } from '../floor/spans.ts';
+import { changeLayer } from '../decisions/policy-text.ts';
+import { featureThing, writeTies } from '../catalog/feature-text.ts';
+import type { Changes } from '@vantage/connectors';
+import { putSecret } from '../secrets.ts';
+import { tieCommits } from '../catalog/feature-ties.ts';
+import { keepCommits } from '../analytics/commits.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -34,8 +40,8 @@ const shop = world(async (t) => {
   return { principal: me.principal as Principal, agentId: agent.id, token: plaintext, other };
 });
 
-async function seeded() {
-  const t = await shop();
+async function seeded(o: Parameters<typeof shop>[0] = {}) {
+  const t = await shop(o);
   const { principal, agentId, token, other } = t.made;
   const signed = { authorization: `Bearer ${token}` };
   const run = (id: string): Principal => ({ ...principal, agent: { id: agentId, label: 'claude-code on laptop-1' }, surface: 'mcp', run: id });
@@ -122,6 +128,43 @@ describe('a session reports its own run', () => {
     const line = await reason();
     expect(line).toContain('you said it is done, and line 1 still needs a picture');
     expect(line).not.toContain('what a person sees');
+  });
+
+  test('new work with no item and a fix with no feature go back once for each commit; a tie said before the commit lands holds after it; where every change needs an item, a fix owes one too', async () => {
+    const cart = 'github/example/shop/cart';
+    const listed = (blueprint: string) => ({ rows: blueprint === 'sw_feature' ? [{ key: cart, values: [cart] }] : [] });
+    const fetch = Object.assign(async (_: string | URL | Request, init?: RequestInit) => Response.json(listed((JSON.parse(String(init?.body ?? '{}')) as { sources?: { blueprint: string }[] }).sources?.[0]?.blueprint ?? '')), { preconnect: () => undefined });
+    const { t, run, connect, hook } = await seeded({ env: { CATALOG_ASK: JSON.stringify({ url: 'https://catalog.example.com', token: 'catalog-ask' }) }, fetch });
+    const me = run('session-1');
+    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, me.orgId, 'catalog-ask', 'ask-123');
+    const ws = (await t.ctx.db.query<{ id: string; slug: string }>("select id, slug from workspaces where slug like 'ada%'"))[0]!;
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    const repository = 'github.com/example/shop';
+    const commit = (n: number, message: string) => hook('commits', 'session-1', KEY, { shas: [`${n}`.repeat(40)], made: [{ sha: `${n}`.repeat(40), message, files: [], repository, workspace: ws.slug }] });
+    const reason = async (): Promise<string> => ((await hook('stop', 'session-1', KEY)).body['reason'] as string | undefined) ?? '';
+    await commit(1, 'feat(cart): save the cart');
+    await commit(2, 'fix(cart): keep the coupon');
+    await commit(3, 'fix(cart): round the total\n\nFeature: cart');
+    await commit(4, 'chore: tidy');
+    const asked = await reason();
+    expect(asked).toContain(`new work with no item (guide#what-work-needs-an-item):\n- ${repository}@111111111: feat(cart): save the cart\n`);
+    expect(asked).toContain(`These fixes name no feature:\n- ${repository}@222222222: fix(cart): keep the coupon\n`);
+    expect(asked).not.toContain('round the total');
+    expect(await reason()).toBe('');
+    // The tie is kept on the commit its session made, and the landing keeps it.
+    expect((await writeTies(t.ctx, me, `commits:\n  ${repository}@2222222: cart`)).message).toBe('tied 1 commit');
+    await expect(writeTies(t.ctx, me, `commits:\n  ${repository}@2222222: basket`)).rejects.toThrow(/nothing was tied: .* lists no one feature basket/);
+    const landed: Changes = { repository, branch: 'main', counted: true, head: '2'.repeat(40), commits: [{ sha: '2'.repeat(40), at: new Date().toISOString(), title: 'fix(cart): keep the coupon', files: [] }] };
+    await keepCommits(t.ctx.db, { id: 'src-git', org_id: me.orgId, workspace_id: ws.id }, [landed]);
+    expect(await tieCommits(t.ctx, me.orgId, [landed])).toEqual([]);
+    expect((await featureThing(t.ctx, me, cart)).text).toContain(`fix(cart): keep the coupon (${repository}@222222222)`);
+    await changeLayer(t.ctx, (await t.bearer('admin', { admin: true })).principal, { kind: 'estate' }, { work: 'all' }, 'api');
+    await commit(5, 'fix(cart): round it again\n\nFeature: cart');
+    expect(await reason()).toContain('fix(cart): round it again');
+    // The same rule, read by the repository's own check before a branch merges.
+    const check = await t.json(`/api/v1/workspaces/${ws.slug}/unfiled`, { method: 'POST', headers: (await t.bearer('ada')).headers, body: JSON.stringify({ commits: [{ sha: 'a'.repeat(40), message: 'docs: a page' }, { sha: 'b'.repeat(40), message: 'docs: a page\n\nWork: ADA-1' }, { sha: 'c'.repeat(40), message: 'docs: a page\n\nWork: ADA-99' }] }) });
+    expect((check.body as { unfiled: { sha: string }[] }).unfiled.map((c) => c.sha[0])).toEqual(['a', 'c']);
   });
 
   test('a finish that keeps the conversation open with no card for its ask is sent back once, and passes once a step has its card', async () => {

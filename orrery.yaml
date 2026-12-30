@@ -474,6 +474,14 @@ features:
     tools: [vantage_exceptions_import]
     jobs: [exception-end]
 # Tracked work
+- id: filing
+  title: Work that needs an item
+  domain: work
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/workspaces/:workspace/unfiled
+    commands: [vantage unfiled]
 - id: items
   title: Items
   domain: work
