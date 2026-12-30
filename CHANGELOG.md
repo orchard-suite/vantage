@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.81.2](https://github.com/orchard-suite/vantage/compare/v11.81.1...v11.81.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** draw one frame on the people filter ([50147f0](https://github.com/orchard-suite/vantage/commit/50147f074b57899e16b9ac4ac293448957547b13))
+
 ## [11.81.1](https://github.com/orchard-suite/vantage/compare/v11.81.0...v11.81.1) (2026-12-30)
 
 ### Bug Fixes
