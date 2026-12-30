@@ -77,13 +77,13 @@ A dashboard can show what AI cost a department this month. It adds up every prog
 | Pick | You see |
 |---|---|
 | This month so far | One number, and where the month will end at this rate |
-| Each part of it this month, beside its limit | One line for each program, with how much of its limit is used. For a department that holds others, one line for each: press one to open its programs |
+| Each part of it this month, beside its limit | One line for each program, with how much of its limit is used. For a department that holds others, one line for each, and one for the department itself: press one to open what it holds |
 | Each week, by part | One column a week |
 | Building or talking, this month | What agents spent building, beside what people spent in chats |
 
 ![A team's dashboard, with what each program spent beside its limit](pictures/dash-spend.webp)
 
-Building counts for the department whose space pays for it. Chats count for the department of the person who had them. The panels show totals and never a person's name. An admin sets [each limit](view:spaces#builder-limits).
+Building counts for the department whose space pays for it. Chats count for the department of the person who had them. Someone who leads a department counts for the one they lead, unless they sign in as part of another. The panels show totals and never a person's name. An admin sets [each limit](view:spaces#builder-limits).
 
 ## Look at another span of time
 

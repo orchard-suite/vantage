@@ -3116,12 +3116,13 @@ A `source` names exactly one of:
   `vantage_outline scopes` names each scope. `what` is `month` (this month
   so far, and where it lands at this rate), `parts` (this month by program,
   each beside its monthly limit; for a scope with scopes under it, one row
-  for each, which opens to its programs), `weeks` (each week over the range,
+  for each and one for the scope itself, which open to what they hold), `weeks` (each week over the range,
   by part), or `kinds` (building beside talking, this month). A panel that
   names no `view` draws each the way it reads best; only `weeks` follows
   the range. Building counts for the scope whose space pays for it, and a
   program's for the scope above it; chats, planning, and building in no
-  team's space count for the scope whose identity groups name the person.
+  team's space count for the scope whose identity groups name the person,
+  or, where none does, the highest scope that person is the steward of.
   It answers totals only, never a person (VAN-3094), so every reader of
   the dashboard sees the same numbers.
 - `note`: Markdown.
