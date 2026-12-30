@@ -65,7 +65,7 @@ export function LinkedChatTrigger({ linked, render }: { readonly linked: LinkedC
 function ChipWords({ linked: { chat, title } }: { readonly linked: LinkedChat }) {
   return (
     <>
-      {chat ? <ChatMarks conversation={chat} className="relative -top-[0.08em] me-0.5 align-middle" /> : <ChatIcon className={ICON} />}
+      {chat ? <ChatMarks conversation={chat} className="relative -top-[0.08em] me-1 align-middle" /> : <ChatIcon className={ICON} />}
       <span data-slot="context-chip-label">{title}</span>
     </>
   );
@@ -111,7 +111,7 @@ export function MarkdownConversationLink({ id, href, label }: { readonly id: str
 export function LinkedChatName({ linked: { chat, title } }: { readonly linked: LinkedChat }) {
   return (
     <>
-      {chat ? <ChatMarks conversation={chat} className="relative -top-[0.08em] me-0.5 align-middle" /> : null}
+      {chat ? <ChatMarks conversation={chat} className="relative -top-[0.08em] me-1 align-middle" /> : null}
       {title}
     </>
   );
