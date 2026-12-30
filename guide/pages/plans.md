@@ -64,6 +64,8 @@ The line at the top says how much is done, who started it, and the day it is lik
 
 Look at **Needs you** first. Everything else moves without you.
 
+A plan with dates has one more line above the groups: [its burndown](#burndown).
+
 ---
 
 ## Find a plan
@@ -89,6 +91,30 @@ A **sprint** is a plan with a first and a last day.
 4. Press **Save**.
 
 When a repeating sprint ends, Vantage makes the next one with the same goal and puts the unfinished work first in it. Those items say "carried once" or "carried twice", so you can see what keeps slipping. An item that was carried twice is often too large, or no longer needed.
+
+To see your work sprint by sprint, open a space's **Work**, press **Board**, and choose **Plan** under **Lanes**. Each sprint gets its own row.
+
+## See if a sprint is on track {#burndown}
+
+A **burndown** is a line that shows how much work is left each day.
+
+1. Open a sprint that is running.
+2. Press **Burndown**, above the groups.
+
+![The two charts of a sprint](pictures/plan-burndown.webp)
+
+The line beside the word says it in short: what is left now, what was there at the start, and what joined or was taken out since.
+
+| Chart | How to read it |
+|---|---|
+| **Work left each day** | The solid line is the work that is left. The dashed line is an even pace, flat on days off. Solid above dashed means you are behind |
+| **Shipped by each sprint** | One bar for each finished sprint, up to the last six. This is your **velocity**: how much you usually finish |
+
+The solid line goes up when somebody adds work. It goes down when work ships, is dropped, or is taken out.
+
+Each chart's title says what it counts. It counts hours when every item in it has a size, and items when one has none.
+
+If a sprint holds far more than your bars show, move some work out of it. The likely day at the top of the plan does not use these charts. It comes from how fast work really moves, sprint or no sprint.
 
 ## What Refresh does {#refresh}
 
@@ -159,7 +185,7 @@ When a plan is finished, it asks you to look at what shipped.
 
 1. Start with **Does not match**. It shows screens that differ from the drawing they were made from, side by side. Press **Ask for the fix** to make an item for one.
 2. Go through the pictures of what changed. Press a picture, or drag over a part of it, to comment.
-3. Read **How the sprint went** at the end: what was in it at the start, what was added, what shipped, and where the time went.
+3. Read **How the sprint went** at the end: [its two charts](#burndown), what was in it at the start, what was added, what shipped, and where the time went.
 4. Press **Finish review**. Each comment becomes an item in your next plan that has not started.
 
 ![The review of a sprint, with a screen that does not match its drawing](pictures/plan-review.webp)

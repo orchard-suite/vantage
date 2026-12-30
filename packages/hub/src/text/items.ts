@@ -55,6 +55,7 @@ import { mirrorOfWorkspace } from '../sources/mirror.ts';
 import { linePart, measurePart, towardPart } from './goal-text.ts';
 import { CHECKPOINT_PART, checkpointPart } from './pack-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { burndownPart } from '../tracking/plan-burndown.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
@@ -132,7 +133,7 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path', 'burndown'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
@@ -141,7 +142,7 @@ const PARTS_MAX = 500;
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
   const round = CHECKPOINT_PART.exec(part);
   if (round) return checkpointPart(ctx, p, await findItem(ctx, p, key), round[1]!, round[2]);
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment|path)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment|path|burndown)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -169,6 +170,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return forecastPart(ctx, p, f);
     case 'path':
       return pathPart(ctx, p, f);
+    case 'burndown':
+      return burndownPart(ctx, p, f.item);
     case 'measure':
       return measurePart(ctx, p, f, before);
     case 'toward':

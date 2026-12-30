@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.124.1](https://github.com/orchard-suite/vantage/compare/v11.124.0...v11.124.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep guide words out of a search test ([7727543](https://github.com/orchard-suite/vantage/commit/7727543e8abfcdbbf2c09a8b25024f85fb76ce2f))
+* **vantage:** say why rules earn no badge ([54ed09b](https://github.com/orchard-suite/vantage/commit/54ed09b54377f69d1af24d865d95e9ccc0fd6950))
+
 ## [11.124.0](https://github.com/orchard-suite/vantage/compare/v11.123.0...v11.124.0) (2026-12-30)
 
 ### Features

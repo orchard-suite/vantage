@@ -2371,7 +2371,9 @@ never in a plan; its work is.
 
 #### Sprint {#word-sprint}
 
-A plan with a start and an end. It closes itself the day after its end.
+A plan with a start and an end. One with a cadence closes itself the day
+after its end; one without stays open until its work is done. Its page
+shows a burndown and its velocity (guide#plans).
 
 #### Cadence {#word-cadence}
 
@@ -5617,6 +5619,8 @@ the item that replaced it.
   to for each later class, one that needs no note first. A record's are
   Proposed, then Accepted, its last. Read many in one call, and copy each
   line whole into a list of what your work touched.
+  A sprint's `SW-40#burndown` is its work left each day and what the
+  last finished sprints shipped (guide#plans).
   A parent's `SW-12#frontier` is where its shaping stands (VAN-0007): the
   open parts under it, at any depth, and the open items they and it wait
   on (an unknown, most often), split three ways. An epic still being
@@ -5922,7 +5926,8 @@ the item that replaced it.
   [{"name": "Working", "states": ["doing", "review"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
-  yourself, use a query, not a view. A view's column may carry its own
+  yourself, use a query, not a view. A view with `"lanes": "plan"` gives
+  each sprint a swimlane, in the order of their keys. A view's column may carry its own
   `limit` across its states. Every board of a type ships with one view
   first, `to-do-in-progress-done`, its states folded by class into To
   do, In progress, Done, and Set aside, and it opens on it until a
@@ -9938,6 +9943,15 @@ is the backlog.
   says it never ran, and lists its work as still in progress outside
   any sprint and as shipped outside it, never as its own. The page's
   Stop asks first; Put it away asks nothing, since Bring it back undoes it.
+- A sprint that runs, or ran, draws two charts on its page, read from the
+  items' events alone (VAN-3044): its burndown, the work left at the end
+  of each day beside an even pace that rests on days off, and its
+  velocity, what each of the last finished sprints in the same list
+  shipped, six at most, itself among them once it ends. They count agent time when every item in them has a size,
+  and items when one has none; the text says which. `SW-40#burndown` is
+  the same as text: read it before you say how a sprint goes. Neither is
+  a forecast: an item's likely day comes from measured flow, and a
+  sprint's dates never change it. A plan with no dates has none.
 - A running sprint is one line on Today (each the reader owns or has
   open work in, three at most, the rest in Orchestrate) and on its
   space's Overview: its name, space, day, a bar of its groups, how
