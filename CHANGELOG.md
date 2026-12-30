@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.1](https://github.com/orchard-suite/vantage/compare/v11.84.0...v11.84.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** date an ask from when it came ([b4ab628](https://github.com/orchard-suite/vantage/commit/b4ab6288d7971b0f616bc6fb48db85dee6e9d2db))
+* **vantage:** keep marks off the day rows' words ([5dd1440](https://github.com/orchard-suite/vantage/commit/5dd14407c78e7242280bfa8c45eaf68582968c2e))
+
 ## [11.84.0](https://github.com/orchard-suite/vantage/compare/v11.83.1...v11.84.0) (2026-12-30)
 
 ### Features
