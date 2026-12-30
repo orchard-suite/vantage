@@ -40,7 +40,7 @@ import { planned, refuseOpenClose } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
-import { checkLabels, goalLabels, needsLabels, withRequired } from './labels.ts';
+import { checkLabels, goalLabels, mergeLabels, needsLabels, withRequired } from './labels.ts';
 import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -75,6 +75,7 @@ import { meantState } from './move-word.ts';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
+import { refuseMovedOn, refuseOverSeen } from './seen.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -163,6 +164,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
     const out = await act(tx, before);
     await fence(tx, c.p, before, out.events);
+    // A press on a page that is behind is refused when what it rests on changed since that page was read.
+    await refuseOverSeen(tx, c.p, actorOf(c.p), before, out.events);
     await refuseLockedWork(tx, c.p, before, out.events);
     // Any call the claiming run makes on its item renews the claim in its row once half of it has run, so no model spends a turn on a heartbeat (VAN-3121).
     if (before?.claim && claimedBy(before.claim, c.p)) await beatClaims(tx, { orgId: c.p.orgId, userId: c.p.userId, run: runOf(c.p), minutes: CLAIM_MINUTES, item: before.id, within: CLAIM_MINUTES / 2 });
@@ -418,16 +421,6 @@ export async function against(tx: Db, ids: readonly string[]): Promise<EventData
   return { type: 'against', items };
 }
 
-/** Labels as they stand once a change lands: a null takes one away. */
-function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Readonly<Record<string, LabelValue | null>>): Record<string, LabelValue> {
-  const out: Record<string, LabelValue> = { ...before };
-  for (const [k, v] of Object.entries(change)) {
-    if (v === null) delete out[k];
-    else out[k] = v;
-  }
-  return out;
-}
-
 /** The events a placement makes: a rank for each unranked item shown before it, then the item's own. */
 export function placedEvents(id: string, p: Placement): { id: string; data: EventData }[] {
   return [...p.peers.map((x) => ({ id: x.id, data: { type: 'placed' as const, rank: x.rank } })), { id, data: { type: 'placed', rank: p.rank } }];
@@ -474,6 +467,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
+    await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });

@@ -13,6 +13,7 @@ import { hubFetch } from '../lib/door.ts';
 import { printOf } from '../lib/gone.ts';
 import { pageKey, type Fetched } from '../lib/api.ts';
 import { here, navigate } from '../lib/router.ts';
+import { seenIn } from '../lib/seen.ts';
 import { CARD_HEADER, PAGE_HEADER } from '../../../hub/src/web/app-paths.ts';
 import { lineId, type Line } from '../../../hub/src/desk/stack.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
@@ -22,21 +23,26 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 /** How long a card read ahead is shown with no newer read under way. */
 const CARD_MS = 30_000;
 
-async function readCard(href: string, signal: AbortSignal): Promise<DeskCard> {
+/** A card, and where in the feed it was read. */
+type ReadCard = DeskCard & { readonly seen?: number };
+
+async function readCard(href: string, signal: AbortSignal): Promise<ReadCard> {
   const r = await hubFetch(href, { headers: { [PAGE_HEADER]: '1', [CARD_HEADER]: '1', accept: 'application/json' }, signal });
   if (!r.ok) throw new Error(String(r.status));
-  return (await r.json()) as DeskCard;
+  const seen = seenIn(r.headers);
+  return { ...((await r.json()) as DeskCard), ...(seen !== undefined ? { seen } : {}) };
 }
 
 /** Puts a card in the page the reader holds, at the address that opens it. */
-function turnTo(client: QueryClient, href: string, card: DeskCard): void {
+function turnTo(client: QueryClient, href: string, card: ReadCard): void {
   const held = client.getQueryData<Fetched>(pageKey(here()));
   if (held?.kind !== 'page' || held.model.view.kind !== 'desk') return;
   const { open: _, ...rest } = held.model.view;
   const at = new URL(href, location.href);
   const key = `${at.pathname}${at.search}`;
   const view: ViewOf<'desk'> = { ...rest, ...(card.open ? { open: card.open } : {}), stage: card.stage };
-  const page: Fetched = { kind: 'page', href: key, model: { ...held.model, view } };
+  const { card: _was, ...on } = held;
+  const page: Fetched = { ...on, href: key, model: { ...held.model, view }, ...(card.seen !== undefined ? { card: card.seen } : {}) };
   client.setQueryData(pageKey(key), page);
 }
 
@@ -78,7 +84,7 @@ export function useCardPass(): (href: string, open: string | undefined) => void 
 const rowsIn = (l: Line): readonly DeskRow[] => (l.stack ? l.stack.rows : [l.row]);
 
 /** A line's card, read ahead of the reader or as it opens; read again when what the line asks changed. None is read for no line. */
-export function useCardAhead(line: Line | undefined, hrefOf: (open: string) => string): DeskCard | undefined {
+export function useCardAhead(line: Line | undefined, hrefOf: (open: string) => string): ReadCard | undefined {
   const href = line ? hrefOf(lineId(line)) : '';
   return useQuery({ queryKey: ['desk-card', href, line ? rowsIn(line).map(printOf).join() : ''], queryFn: ({ signal }) => readCard(href, signal), enabled: line !== undefined, staleTime: CARD_MS, retry: false }).data;
 }

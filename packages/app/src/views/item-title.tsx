@@ -33,8 +33,8 @@ export interface Title {
 }
 
 export function useTitle(m: ItemModel): Title {
-  const w = useWrite();
   const [editing, edit] = useState(false);
+  const w = useWrite({ held: editing });
   const rename = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const title = String(new FormData(e.currentTarget).get('title') ?? '').trim();

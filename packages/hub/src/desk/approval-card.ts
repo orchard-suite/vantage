@@ -184,7 +184,7 @@ export async function decide(ctx: AppContext, p: Principal, ref: string, input: 
   const f = await findItem(ctx, p, ref);
   const b = (await built(ctx, p, f)).find((x) => x.card.id === input.question);
   if (!b && f.caller.fenced && !f.caller.agent) throw await fencedMove(ctx.dbRead, f.item.key, f.caller.fenced);
-  if (!b) throw new HttpError(409, `${f.item.key} no longer waits on this approval. Read it again.`);
+  if (!b) throw new HttpError(409, `${f.item.key} no longer waits on this approval. Read it again.`, { say: 'This no longer waits for a yes, so your answer was not sent.', moved: true });
   const choice = b.card.choices.find((c) => c.label === input.option);
   const does = b.does.get(input.option);
   if (!choice || !does) throw badRequest(`This card offers: ${[...b.does.keys()].join(', ')}.`);

@@ -6,6 +6,8 @@ export interface HubVariables {
   csrf?: string;
   requestId: string;
   nonce: string;
+  /** The feed position a page is read at, which its answer says (SEEN_HEADER). */
+  seen?: number;
 }
 
 export type HubEnv = { Variables: HubVariables };
