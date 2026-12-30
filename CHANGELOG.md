@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.0](https://github.com/orchard-suite/vantage/compare/v11.79.4...v11.80.0) (2026-12-30)
+
+### Features
+
+* **vantage:** show AI spend on dashboards ([4f84691](https://github.com/orchard-suite/vantage/commit/4f84691ed286f96ec8e43e12c1caf27237e28d0b))
+
 ## [11.79.4](https://github.com/orchard-suite/vantage/compare/v11.79.3...v11.79.4) (2026-12-30)
 
 ### Bug Fixes
