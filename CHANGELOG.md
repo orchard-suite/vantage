@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.7](https://github.com/orchard-suite/vantage/compare/v11.80.6...v11.80.7) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** give the demo shop's people sprout ([73080a8](https://github.com/orchard-suite/vantage/commit/73080a841b72506ce1c4077e71829f72a5f0d0c3))
+* **vantage:** keep new dashboard in its picture ([22aada9](https://github.com/orchard-suite/vantage/commit/22aada9fa2394334ea75c6d7a759e396eb93d697))
+
 ## [11.80.6](https://github.com/orchard-suite/vantage/compare/v11.80.5...v11.80.6) (2026-12-30)
 
 ### Bug Fixes
