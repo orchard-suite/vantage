@@ -30,6 +30,8 @@ export interface Brick {
   readonly used?: { readonly memory: number; readonly cpu: number };
   /** It uses more memory than it keeps: where what it keeps ends. */
   readonly over?: number;
+  /** It uses more CPU than it keeps: the rest, drawn from where what it keeps ends. */
+  readonly lent?: { readonly at: Stretch; readonly label?: string; readonly small?: string };
   /** Nobody is in it yet. */
   readonly warm?: true;
   /** What stands on its memory side, and on its CPU side; none where it is too thin for words. */
@@ -51,7 +53,7 @@ export interface Rack {
   readonly heads: readonly [memory: string, cpu: string];
   readonly bricks: readonly Brick[];
   /** What is left at the top of each side. */
-  readonly free?: { readonly memory: string; readonly cpu?: string; readonly at: readonly [memory: number, cpu: number] };
+  readonly free?: { readonly memory: string; readonly cpu?: string; readonly cpuSmall?: string; readonly at: readonly [memory: number, cpu: number] };
   readonly strong?: string;
   readonly says?: string;
 }
@@ -69,6 +71,8 @@ export interface BoxRow {
   readonly pill?: { readonly text: string; readonly tone: Tone };
   readonly top: string;
   readonly cpu: string;
+  /** The most its agent may use. */
+  readonly cpuSays?: string;
 }
 
 /** One stretch of the day, each height a share of the picture, 0 to 100. */

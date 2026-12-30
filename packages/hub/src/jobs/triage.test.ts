@@ -1,8 +1,9 @@
 /** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
 import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
-import { jobsWorld } from './fixture.ts';
-import { changeInstall, installJob, removeInstall, switchInstall } from './install-write.ts';
+import { jobsWorld, ran } from './fixture.ts';
+import { endsPass } from './ends.ts';
+import { changeInstall, holdWorkspace, installJob, removeInstall, switchInstall } from './install-write.ts';
 import { changeRule, makeRule } from './rules.ts';
 import { metered } from './view.ts';
 import { liveInstalls } from './install.ts';
@@ -70,7 +71,7 @@ describe('the triage agent', () => {
     expect(await s.waits()).not.toHaveProperty('REQ-1');
     // The press fires the agent.
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
-    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'");
     expect(await check(s.t.ctx, queued!.payload, s.org)).toMatchObject({ install: triage.id });
     const [fire] = await s.t.ctx.db.query<{ event: { data: { trigger: unknown } } }>('select event from job_fires');
     expect(fire!.event.data.trigger).toMatchObject({ on: 'item', items: 1, first: 'REQ-1' });
@@ -117,7 +118,7 @@ describe('the triage agent', () => {
     await s.bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
     await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     await jobPass(s.t.ctx, s.org);
-    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'");
     await check(s.t.ctx, queued!.payload, s.org);
     const [fire] = await s.t.ctx.db.query<{ run: string }>('select run from job_fires');
     const space = async (slug: string, bobRole: string | null, level?: string) => {
@@ -165,6 +166,132 @@ describe('the triage agent', () => {
     expect((await s.card('REQ-1')).state).toBe('new');
   });
 
+  test('turned on, set to triage by itself, or let run again, it takes the requests already waiting, and leaves one it handed back (VAN-3134)', async () => {
+    const s = await shop();
+    const { db } = s.t.ctx;
+    const file = (as: typeof s.bob, title: string) => as('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
+    const states = async () => (await db.query<{ state: string }>('select state from items order by created_at')).map((r) => r.state);
+    /** Runs the look at what waited, as the worker would, and answers where each request sits. */
+    const looked = async () => {
+      const [q] = await db.query<{ payload: Record<string, unknown> }>("delete from jobs where kind = 'job-check' and state = 'queued' and payload ? 'waiting' returning payload");
+      if (q) await check(s.t.ctx, q.payload, s.org);
+      return states();
+    };
+    await file(s.bob, 'A price feed for the shop');
+    await file(s.bob, 'Tags on shelf pages');
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    const flip = (on: boolean) => switchInstall(s.t.ctx, s.ada.principal, triage.id, on);
+    // Waiting for a press, it takes only what was asked from outside the team.
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'new']);
+    await db.query("update item_rows set asker_id = $1 where key = 'REQ-2'", [s.cy.principal.userId]);
+    await flip(false);
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'triaging']);
+    // Set to triage by itself, it takes the rest, and its run is on the way with no pass to read the events.
+    await changeInstall(s.t.ctx, s.ada.principal, triage.id, { trigger: { on: 'triage', itself: true } });
+    expect(await looked()).toEqual(['triaging', 'triaging']);
+    expect(await db.query("select 1 from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'")).toHaveLength(1);
+    // The agent hands one back. Off, the hub gives back the other; on, only that one goes again.
+    const agent = await agentOf(s, triage.id);
+    expect((await agent('POST', '/items/REQ-1/move', { to: 'new', note: 'Which prices it means is not said.' })).status).toBe(200);
+    await flip(false);
+    expect(await states()).toEqual(['new', 'new']);
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'triaging']);
+    // A look that comes after the space's jobs were stopped takes nothing, and comes again when they run.
+    await file(s.bob, 'Show the sale price');
+    await holdWorkspace(s.t.ctx, s.ada.principal, 'shop-floor', true);
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'triaging', 'new']);
+    await holdWorkspace(s.t.ctx, s.ada.principal, 'shop-floor', false);
+    expect(await looked()).toEqual(['new', 'triaging', 'triaging']);
+  });
+
+  /** Two requests with the agent, and what its queued check, its runs, and their ends do to them. */
+  async function twoWait() {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    for (const title of ['A price feed for the shop', 'Tags on shelf pages']) await s.bob('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
+    for (const key of ['REQ-1', 'REQ-2']) await s.bob('POST', `/items/${key}/move`, { to: 'triaging' });
+    await jobPass(s.t.ctx, s.org);
+    const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });
+    const queued = async () => (await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'"))[0]?.payload;
+    /** Runs the queued check as the worker would. */
+    const fire = async () => {
+      const payload = await queued();
+      expect(payload).toBeDefined();
+      await s.t.ctx.db.query("delete from jobs where kind = 'job-check'");
+      return check(s.t.ctx, payload!, s.org);
+    };
+    const as = (run: string) => s.as({ authorization: `Bearer ${minted.body['token'] as string}`, 'x-vantage-install': triage.id, 'x-vantage-run': run });
+    const end = async (run: string, state: 'done' | 'failed') => {
+      await ran(s.t.ctx.db, { install: triage.id, run, state, cost: 0.1 });
+      await endsPass(s.t.ctx, s.org);
+    };
+    const states = async () => [(await s.card('REQ-1')).state, (await s.card('REQ-2')).state];
+    const lastNote = async (key: string) => (await s.t.ctx.db.query<{ note: string }>("select e.data->>'note' as note from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'moved' order by e.position desc limit 1", [key]))[0]!.note;
+    return { ...s, triage, queued, fire, as, end, states, lastNote };
+  }
+
+  test('a request its run left behind goes to a new run, and back to people once two runs got to it and left it', async () => {
+    const s = await twoWait();
+    // The first run ends on a refused write, having sorted nothing.
+    await s.end((await s.fire()).run!, 'failed');
+    expect(await s.states()).toEqual(['triaging', 'triaging']);
+    // The second passes over REQ-1 and sorts REQ-2.
+    const second = (await s.fire()).run!;
+    expect((await s.as(second)('POST', '/items/REQ-2/move', { to: 'new', note: 'Which shelf pages it means is not said.' })).status).toBe(200);
+    expect(await s.states()).toEqual(['triaging', 'new']);
+    await s.end(second, 'done');
+    expect(await s.states()).toEqual(['new', 'new']);
+    expect(await s.lastNote('REQ-1')).toBe('The triage agent tried this 2 times and could not sort it, so this comes back to be worked here.');
+    expect(await s.lastNote('REQ-2')).toBe('Which shelf pages it means is not said.');
+    expect(await s.queued()).toBeUndefined();
+  });
+
+  test('a request a run never got to keeps its tries, and one a newer run holds is left to that run', async () => {
+    const s = await twoWait();
+    const first = (await s.fire()).run!;
+    // REQ-1 goes round again while the first run works, so a second run is handed both.
+    await s.as(first)('POST', '/items/REQ-1/move', { to: 'new', note: 'Which feed it means is not said.' });
+    await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
+    await jobPass(s.t.ctx, s.org);
+    const second = (await s.fire()).run!;
+    await s.end(first, 'done');
+    expect(await s.queued()).toBeUndefined();
+    // Both runs stopped at their budget before REQ-2: it is no failed try.
+    await s.as(second)('POST', '/items/REQ-1/move', { to: 'new', note: 'Still not said.' });
+    await s.end(second, 'done');
+    expect(await s.states()).toEqual(['new', 'triaging']);
+    expect(await s.queued()).toMatchObject({ install: s.triage.id });
+  });
+
+  test('a request left behind before anyone looked is found by the next pass, and one the runtime refused is not fired again', async () => {
+    const s = await twoWait();
+    await s.fire();
+    // Its run ended and was told of long ago, and its fire kept only the oldest item's name.
+    await s.t.ctx.db.query("update job_fires set sent_at = now(), told_at = now(), cause = cause - 'keys'");
+    await endsPass(s.t.ctx, s.org);
+    expect(await s.queued()).toMatchObject({ install: s.triage.id });
+    await s.fire();
+    await s.t.ctx.db.query("update job_fires set refused = '422 no such template' where told_at is null");
+    await endsPass(s.t.ctx, s.org);
+    expect(await s.queued()).toBeUndefined();
+    expect(await s.states()).toEqual(['triaging', 'triaging']);
+  });
+
+  test('a request whose run is held back comes back to people at once, with why', async () => {
+    const s = await twoWait();
+    await s.t.ctx.db.query('update job_installs set budget = $2 where id = $1', [s.triage.id, JSON.stringify({ amount: 0.05, per: '7d' })]);
+    await ran(s.t.ctx.db, { install: s.triage.id, run: 'run-spent', state: 'done', cost: 0.1 });
+    expect((await s.fire()).held).toContain('at its budget');
+    expect(await s.states()).toEqual(['new', 'new']);
+    expect(await s.lastNote('REQ-1')).toMatch(/^The triage agent could not run: the job is at its budget of .+\. So this comes back to be worked here\.$/);
+  });
+
   test("a rule's change reaches each space that kept the rule's setting, and a space that set its own keeps it and shows it (VAN-3210)", async () => {
     const s = await shop();
     const { rule } = await makeRule(s.t.ctx, s.ada.principal, { template: 'triage', fit: 'workspace:shop-floor', trigger: { on: 'triage' } });
@@ -187,7 +314,7 @@ describe('the triage agent', () => {
     for (const title of ['A price feed for the shop', 'Tags on shelf pages']) await s.bob('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
     for (const key of ['REQ-1', 'REQ-2']) await s.bob('POST', `/items/${key}/move`, { to: 'triaging' });
     await jobPass(s.t.ctx, s.org);
-    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'");
     await check(s.t.ctx, queued!.payload, s.org);
     const [fire] = await s.t.ctx.db.query<{ run: string }>('select run from job_fires');
     const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });

@@ -3,10 +3,13 @@
  * trigger is `triage`. Where one is installed and on, a kind's moves and
  * states marked `job: triage` are open there: a person sends a request to
  * the agent with one press, or, when the install triages by itself, the hub
- * sends each request that reaches its start state. A request with the agent
+ * sends each request that reaches its start state, and each one already
+ * there when it is turned on. A request with the agent
  * waits on no person. Where none is, those moves are not offered and the
  * gate refuses them. When the install is turned off or removed, each item
- * still with it goes back where it came from, with a note.
+ * still with it goes back where it came from, with a note. An item a run
+ * left with it is never forgotten: it goes to a new run, and back to
+ * people once `TRIES` runs got to it and none sorted it.
  */
 import { JOB_ACTS, type JobAct } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -48,6 +51,8 @@ export const backMove = (def: KindDef, state: string, act: JobAct) => def.moves.
 
 /** The words that name the agent doing an act. */
 export const JOB_WORDS: Readonly<Record<JobAct, string>> = { triage: 'the triage agent' };
+/** The same words where they start a sentence. */
+const JOB_NAMED: Readonly<Record<JobAct, string>> = { triage: 'The triage agent' };
 
 /**
  * Sends one item to the job, as the hub, when it still sits where the move
@@ -70,15 +75,32 @@ export async function sendToJob(db: Db, orgId: string, itemId: string, act: JobA
 
 /** The items in a workspace that wait on a job doing this act, oldest first; one with a question open waits on a person until it is answered (VAN-3137). */
 export async function itemsWithJob(db: Db, workspaceId: string, act: JobAct): Promise<{ id: string; key: string }[]> {
-  const rows = await db.query<{ id: string; key: string; kind_id: string; state: string }>("select i.id, i.key, i.kind_id, i.state from items i where i.workspace_id = $1 and i.class = 'not-started' and jsonb_array_length(i.questions) = 0 order by i.created_at", [workspaceId]);
-  const defs = new Map<string, KindDef | undefined>();
-  const out: { id: string; key: string }[] = [];
-  for (const r of rows) {
-    if (!defs.has(r.kind_id)) defs.set(r.kind_id, (await kindById(db, r.kind_id))?.definition);
-    const def = defs.get(r.kind_id);
-    if (def && jobOfState(def, r.state) === act) out.push({ id: r.id, key: r.key });
-  }
-  return out;
+  return db.query<{ id: string; key: string }>(
+    `select i.id, i.key from items i join item_kinds k on k.id = i.kind_id
+      where i.workspace_id = $1 and i.class = 'not-started' and jsonb_array_length(i.questions) = 0
+        and exists (select 1 from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state and s ->> 'job' = $2)
+      order by i.created_at`,
+    [workspaceId, act],
+  );
+}
+
+/**
+ * The items in a workspace a person could send to a job doing this act that
+ * wait there with no word from anyone, oldest first: filed, or given back by
+ * the hub. One the job itself handed back stays with people, as does one its
+ * asker answered back (VAN-3149) or one with a question open (VAN-3137).
+ */
+export async function itemsBeforeJob(db: Db, workspaceId: string, act: JobAct): Promise<string[]> {
+  const rows = await db.query<{ id: string }>(
+    `select i.id from items i join item_kinds k on k.id = i.kind_id
+      where i.workspace_id = $1 and i.class = 'not-started' and jsonb_array_length(i.questions) = 0
+        and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') m join jsonb_array_elements(k.definition -> 'states') s on s ->> 'id' = m ->> 'to'
+                     where m ->> 'from' = i.state and m ->> 'job' = $2 and s ->> 'job' = $2)
+        and coalesce((select e.actor_kind from item_events e where e.item_id = i.id and e.type = 'moved' order by e.position desc limit 1), $3) = $3
+      order by i.created_at`,
+    [workspaceId, act, HUB.kind],
+  );
+  return rows.map((r) => r.id);
 }
 
 /** Gives one item still with the job back to be worked by people, as the job's own hand back would, with a note that says why. Answers whether it was with it. */
@@ -95,10 +117,75 @@ export async function giveBack(db: Db, orgId: string, itemId: string, act: JobAc
   });
 }
 
+/** How many ended runs may get to an item and leave it with the job before it goes back to people. */
+export const TRIES = 2;
+
+/** One fire of a workspace's agent, as what it did with the items it was handed is read. */
+interface Handed {
+  readonly at: Date;
+  /** The items it was handed, in the order it takes them: oldest first. */
+  readonly keys: readonly string[];
+  /** Whether its run was seen to end. */
+  readonly over: boolean;
+  /** Whether the runtime refused it, so it had no run. */
+  readonly refused: boolean;
+  /** The items its run moved on or asked about. */
+  readonly sorted: readonly string[];
+}
+
+/** Whether a run got to an item: it stopped short of it when all it sorted came before it. */
+function gotTo(h: Handed, key: string): boolean {
+  const at = h.keys.indexOf(key);
+  const sorted = h.sorted.map((k) => h.keys.indexOf(k));
+  return !sorted.length || sorted.some((n) => n > at);
+}
+
+/** The items in a workspace that wait on the job and that no run holds, each with the runs that were handed it since it came. One whose newest fire the runtime refused is not among them: a new fire would be refused the same way. */
+async function leftWithJob(db: Db, workspaceId: string, act: JobAct): Promise<{ id: string; key: string; runs: readonly Handed[] }[]> {
+  const waiting = await itemsWithJob(db, workspaceId, act);
+  if (!waiting.length) return [];
+  // It came when it was last sent there, or last answered while it sat there.
+  const came = new Map(
+    (await db.query<{ item_id: string; at: Date }>("select e.item_id, max(e.at) as at from item_events e join items i on i.id = e.item_id where e.item_id = any($1::text[]) and (e.type = 'answered' or (e.type = 'moved' and e.data ->> 'to' = i.state)) group by e.item_id", [waiting.map((w) => w.id)])).map((r) => [r.item_id, new Date(r.at).getTime()]),
+  );
+  const fires = await db.query<Handed>(
+    `select f.at, coalesce(f.cause -> 'keys', jsonb_build_array(f.cause ->> 'first')) as keys, f.told_at is not null as over, f.refused is not null as refused,
+            array(select distinct i.key from item_events e join items i on i.id = e.item_id where e.org_id = f.org_id and e.run = f.run and e.at >= f.at and e.type in ('moved', 'asked')) as sorted
+       from job_fires f join job_installs j on j.id = f.install_id
+      where j.workspace_id = $1 and j.trigger ->> 'on' = $2 and f.held is null and f.at >= $3 and f.cause ? 'first' order by f.at`,
+    [workspaceId, act, new Date(Math.min(...waiting.map((w) => came.get(w.id) ?? 0)))],
+  );
+  return waiting.flatMap((w) => {
+    const handed = fires.filter((f) => new Date(f.at).getTime() >= (came.get(w.id) ?? 0) && f.keys.includes(w.key));
+    const runs = handed.filter((f) => !f.refused);
+    return handed.at(-1)?.refused || runs.some((r) => !r.over) ? [] : [{ ...w, runs }];
+  });
+}
+
+/**
+ * What ended runs left with the job: each item `TRIES` of them got to and
+ * could not sort goes back to people, with a note. Answers whether any
+ * other a run was handed still waits, so the job is due again for it now;
+ * one no run was handed yet has its check coming.
+ */
+export async function afterRuns(db: Db, orgId: string, workspaceId: string, act: JobAct): Promise<boolean> {
+  let again = false;
+  for (const { id, key, runs } of await leftWithJob(db, workspaceId, act)) {
+    if (runs.filter((r) => gotTo(r, key)).length >= TRIES) await giveBack(db, orgId, id, act, `${JOB_NAMED[act]} tried this ${TRIES} times and could not sort it, so this comes back to be worked here.`);
+    else again ||= runs.length > 0;
+  }
+  return again;
+}
+
+/** Gives back what waits on a job whose fire was held back: no run comes for it, so people work it. */
+export async function afterHeld(db: Db, orgId: string, workspaceId: string, act: JobAct, held: string): Promise<void> {
+  for (const { id } of await leftWithJob(db, workspaceId, act)) await giveBack(db, orgId, id, act, `${JOB_NAMED[act]} could not run: ${held}. So this comes back to be worked here.`);
+}
+
 /** Gives back every item still with the job, when its install is turned off or removed and no other install in the space does the act. */
 export async function handBack(db: Db, orgId: string, workspaceId: string, act: JobAct, why: string): Promise<number> {
   if ((await jobActsIn(db, [workspaceId])).get(workspaceId)?.includes(act)) return 0;
-  const note = `${JOB_WORDS[act][0]!.toUpperCase()}${JOB_WORDS[act].slice(1)} ${why}, so this comes back to be worked here.`;
+  const note = `${JOB_NAMED[act]} ${why}, so this comes back to be worked here.`;
   let n = 0;
   for (const { id } of await itemsWithJob(db, workspaceId, act)) if (await giveBack(db, orgId, id, act, note)) n++;
   return n;

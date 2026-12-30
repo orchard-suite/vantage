@@ -216,6 +216,20 @@ export async function spaceSeries(tx: Db, workspaceId: string): Promise<string> 
   return series;
 }
 
+/**
+ * Gives a kind a series of its own, under the code asked for or the first
+ * free one it grows, when it has none; its space's series is made first, so
+ * the kind's is never taken for it. Call it in a transaction.
+ */
+export async function keepOwnSeries(tx: Db, kindId: string, code: string): Promise<void> {
+  const kind = await maybe<Pick<KindRow, 'org_id' | 'workspace_id' | 'series_id'>>(tx, 'select org_id, workspace_id, series_id from item_kinds where id = $1 for update', [kindId]);
+  if (!kind || kind.series_id) return;
+  await spaceSeries(tx, kind.workspace_id);
+  const wanted = code.toUpperCase();
+  const series = await makeSeries(tx, kind.org_id, kind.workspace_id, await freeCode(tx, kind.org_id, PREFIX_PATTERN.test(wanted) ? [wanted] : []), kindId);
+  await tx.query('update item_kinds set series_id = $2 where id = $1', [kindId, series]);
+}
+
 /** The series a kind's items are filed in: its own while it keeps one, else its space's. */
 export async function seriesOf(tx: Db, kind: Pick<KindRow, 'series_id' | 'workspace_id'>): Promise<string> {
   return kind.series_id ?? (await spaceSeries(tx, kind.workspace_id));

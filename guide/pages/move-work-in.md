@@ -49,6 +49,7 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 
 - Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
 - A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
+- Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - The space's settings list tickets that could not be placed, and why.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
 

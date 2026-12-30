@@ -51,6 +51,9 @@ const ORDER: Readonly<Record<BoxFill, number>> = { builder: 0, chat: 1, job: 2 }
 export const boxesOn = (f: Facts, node: string): RoomBox[] =>
   f.room.boxes.filter((b) => b.node === node).sort((a, b) => Number(a.kind === 'spare') - Number(b.kind === 'spare') || ORDER[fillOf(f, a)] - ORDER[fillOf(f, b)] || Date.parse(a.since) - Date.parse(b.since) || a.id.localeCompare(b.id));
 
+/** The CPU a box uses past what it keeps; none where the page would say the two as one number. */
+const lentTo = (b: RoomBox): number => (b.kind !== 'spare' && b.usedCpu !== undefined && Number(one(b.usedCpu)) > b.keepCpu ? b.usedCpu - b.keepCpu : 0);
+
 function brick(f: Facts, n: Size, b: RoomBox, at: { memory: number; cpu: number }, waits = false): Brick {
   const [took, warm, fill] = [takes(b), b.kind === 'spare', fillOf(f, b)];
   const up = (from: number, by: number, of: number): Stretch => [pct(from, of), pct(from + by, of)];
@@ -67,7 +70,7 @@ function brick(f: Facts, n: Size, b: RoomBox, at: { memory: number; cpu: number 
   return {
     ...(warm ? {} : { id: b.id }),
     fill,
-    tip: `${warm ? `Warm box for ${readyFor(f, b)}` : `${who}, ${b.kind === 'other' ? 'a test of an agent' : KIND[fill]}`}: ${uses}${keeps}`,
+    tip: `${warm ? `Warm box for ${readyFor(f, b)}` : `${who}, ${b.kind === 'other' ? 'a test of an agent' : KIND[fill]}`}: ${uses}${keeps}${lentTo(b) ? `, so ${cores(lentTo(b))} CPU is borrowed` : ''}`,
     memory,
     cpu,
     ...(told && !warm ? { used: { memory: took > 0 ? Math.min(1, b.usedMemory! / took) : 0, cpu: b.keepCpu > 0 ? Math.min(1, (b.usedCpu ?? 0) / b.keepCpu) : 0 } } : {}),
@@ -75,7 +78,7 @@ function brick(f: Facts, n: Size, b: RoomBox, at: { memory: number; cpu: number 
     ...(warm ? { warm: true } : {}),
     ...(high >= LINE ? { label: who } : {}),
     ...(waits ? { small: 'Waits for this node' } : warm ? (two ? { small: `Keeps ${gb(b.keepMemory).replace(/\.\d+ /, ' ')}` } : {}) : high < LINE ? {} : told ? { small: two ? `${gb(b.usedMemory!)} used, ${one(b.keepMemory / 1024 ** 3)} kept` : gb(b.usedMemory!) } : { small: `${gb(b.keepMemory)} kept` }),
-    ...(two && wide >= TWO && !waits ? (warm || b.usedCpu === undefined ? { cores: one(b.keepCpu), coresSmall: 'kept' } : { cores: one(b.usedCpu), coresSmall: `of ${one(b.keepCpu)}` }) : {}),
+    ...(two && wide >= TWO && !waits ? (warm || b.usedCpu === undefined ? { cores: one(b.keepCpu), coresSmall: 'kept' } : { cores: `${one(b.usedCpu)} used`, coresSmall: `${one(b.keepCpu)} kept` }) : {}),
     ...(two ? { tall: true } : {}),
   };
 }
@@ -94,6 +97,33 @@ export function roomWords(f: Facts, n: RoomNode): { readonly strong?: string; re
   return { strong: 'Full.', says: byCpu && free.memory >= least.memory ? `The CPU is all kept, and ${Math.round(free.memory / GB)} GB of memory sits empty.` : byCpu ? 'The CPU and the memory are all kept.' : `The memory is all kept, and ${one(free.cpu)} CPU sits idle.` };
 }
 
+/**
+ * Draws what each box borrows, from where what it keeps ends: over the room
+ * nobody keeps, and over what a neighbor keeps and leaves idle, since that is
+ * whose CPU it uses. Two that borrow stand one on the other. One with no
+ * space left above it says so in its own words.
+ */
+function lend(n: RoomNode, boxes: readonly { readonly b: RoomBox; readonly drawn: Brick }[]): Brick[] {
+  let top = 0;
+  const all = boxes.map(({ b, drawn }): Brick => {
+    const by = lentTo(b);
+    if (!by) return drawn;
+    const from = Math.max(top, drawn.cpu[1]);
+    const at: Stretch = [from, Math.min(100, from + pct(by, n.cpu))];
+    top = at[1];
+    const high = at[1] - at[0];
+    if (high < LINE) return { ...drawn, ...(high > 0 ? { lent: { at } } : {}), ...(drawn.cores ? { coresSmall: `${cores(by)} over` } : {}) };
+    return { ...drawn, lent: { at, label: `+${cores(by)}`, ...(high >= TWO ? { small: 'borrowed' } : {}) } };
+  });
+  // Words under a neighbor's borrowed part could not be read.
+  return all.map((b) => {
+    const mid = (b.cpu[0] + b.cpu[1]) / 2;
+    if (!b.cores || !all.some((o) => o !== b && o.lent && o.lent.at[0] < mid + LINE && o.lent.at[1] > mid - LINE)) return b;
+    const { cores: _c, coresSmall: _s, ...rest } = b;
+    return rest;
+  });
+}
+
 const heads = (n: Size): Rack['heads'] => [`Memory, ${gb(n.memory)}`, `CPU, ${one(n.cpu)}`];
 const system = (n: RoomNode): string => (n.shared ? 'Other apps' : 'The system');
 
@@ -106,9 +136,11 @@ export function rack(f: Facts, n: RoomNode): Rack {
   const at = { memory: n.otherMemory ?? 0, cpu: n.otherCpu ?? 0 };
   const label = system(n);
   const base: Brick[] = at.memory || at.cpu ? [{ fill: 'system', tip: `${label}: ${gb(at.memory)} and ${one(at.cpu)} CPU`, memory: [0, pct(at.memory, n.memory)], cpu: [0, pct(at.cpu, n.cpu)], ...(pct(at.memory, n.memory) >= LINE ? { label, small: gb(at.memory) } : {}), ...(pct(at.cpu, n.cpu) >= LINE ? { cores: one(at.cpu) } : {}) }] : [];
-  const bricks = [...base, ...boxesOn(f, n.name).map((b) => brick(f, n, b, at))];
+  const bricks = [...base, ...lend(n, boxesOn(f, n.name).map((b) => ({ b, drawn: brick(f, n, b, at) })))];
+  const top = Math.max(pct(at.cpu, n.cpu), ...bricks.map((b) => b.lent?.at[1] ?? 0));
+  const lent = (top * n.cpu) / 100 - at.cpu;
   const left = { memory: Math.max(0, n.memory - at.memory), cpu: Math.max(0, n.cpu - at.cpu) };
-  const [fm, fc] = [pct(left.memory, n.memory), pct(left.cpu, n.cpu)];
+  const [fm, fc] = [pct(left.memory, n.memory), 100 - top];
   return {
     id: n.name,
     title: f.names.get(n.name) ?? n.name,
@@ -116,7 +148,7 @@ export function rack(f: Facts, n: RoomNode): Rack {
     gauges: gauges(n),
     heads: heads(n),
     bricks,
-    ...(fm >= LINE && n.otherMemory !== undefined ? { free: { memory: `${gb(left.memory)} free`, ...(fc >= 4 ? { cpu: `${one(left.cpu)} free` } : {}), at: [100 - fm, 100 - fc] } } : {}),
+    ...(fm >= LINE && n.otherMemory !== undefined ? { free: { memory: `${gb(left.memory)} free`, ...(fc >= 4 ? { cpu: `${one(left.cpu)} free` } : {}), ...(fc >= TWO && lent >= 0.05 ? { cpuSmall: `${cores(lent)} lent` } : {}), at: [100 - fm, 100 - fc] } } : {}),
     ...roomWords(f, n),
   };
 }

@@ -32,6 +32,11 @@ export const SPROUT_RUNNING_CSS = `
 .rn-case .keep{fill:color-mix(in srgb,var(--k) 20%,var(--panel));stroke:var(--sunken);stroke-width:2;vector-effect:non-scaling-stroke}
 .rn-case .use{fill:color-mix(in srgb,var(--k) 34%,transparent);pointer-events:none}
 .rn-case .warm .keep{fill:color-mix(in srgb,var(--k) 5%,var(--panel));stroke:var(--k);stroke-width:1.25;stroke-dasharray:4 3}
+.rn-case .lent{fill:color-mix(in srgb,var(--k) 14%,var(--panel))}
+.rn-lb.lent{border-bottom:1.5px dashed var(--ink)}
+.rn-lb.lent{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--k,var(--muted)) 45%,transparent) 0 2px,transparent 2px 7px)}
+.scn-legend i.lent{background:repeating-linear-gradient(135deg,var(--muted) 0 1.5px,color-mix(in srgb,var(--muted) 14%,var(--panel)) 1.5px 3.5px)}
+.rn-lb.lent :is(b,em){padding:0 4px;border-radius:var(--r-s);background:var(--panel)}
 .rn-case .hot .keep{stroke:var(--ink)}
 .rn-case .over{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;pointer-events:none}
 .rn-lb{position:absolute;left:0;display:flex;gap:6px;align-items:center;justify-content:space-between;width:64%;padding:0 7px;overflow:hidden;color:var(--ink);font-size:var(--fs-xs);line-height:1.2;white-space:nowrap;pointer-events:none}
@@ -43,7 +48,7 @@ export const SPROUT_RUNNING_CSS = `
 .rn-lb.cpu{left:74%;justify-content:center;width:26%;padding:0 5px}
 .rn-lb.cpu.tall{align-items:center}
 .rn-lb.free{justify-content:center}
-.rn-lb.free b{color:var(--muted);font-weight:400}
+.rn-lb.free :is(b,em){color:var(--muted);font-weight:400}
 .rn-none{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:var(--fs-s)}
 .scn-h+.scn-scroll>.rn-boxes{margin-top:8px;border-top:1px solid var(--line)}
 .rn-boxes th{padding-top:8px}

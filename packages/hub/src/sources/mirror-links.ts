@@ -19,13 +19,14 @@ import { kindById } from '../tracking/kinds.ts';
 import { commit } from '../tracking/write.ts';
 import { stateById } from '../tracking/store.ts';
 import type { EventData, LinkRel } from '../tracking/state.ts';
+import { isVersionRef, versionRef } from '../tracking/version-ref.ts';
 import type { MirrorRow } from './mirror.ts';
 
 /** The most items one run gives their parents from what is kept; the next run goes on. */
 const SETTLE_MOST = 5_000;
 
 /** The links a mirror keeps between items, read from the tracker's side of each ticket. */
-const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates'];
+const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates', 'toward'];
 
 /** Whose links are made: the mirror, and who writes it. */
 export interface Linking {
@@ -38,12 +39,13 @@ export interface Linking {
 const SITE_ITEMS = `(select i.id, i.ref, i.workspace_id, i.parent_id from items i join workspace_mirrors sm on sm.workspace_id = i.workspace_id where sm.org_id = $1 and sm.tracker = $2 and sm.site = $3 and i.ref is not null)`;
 const siteOf = (m: MirrorRow): readonly unknown[] => [m.org_id, m.tracker, m.site];
 
-/** Keeps each ticket's links as the tracker last said them. A ticket has one parent, the first it names; any other reads as related. */
+/** Keeps each ticket's links as the tracker last said them. A ticket has one parent, the first it names; any other reads as related. The versions it names are kept too: `toward` each it is to ship in, `relates` to each it was found in. */
 export async function keepLinks(db: Db, workspaceId: string, tickets: readonly Ticket[]): Promise<void> {
   for (const t of tickets) {
     await db.query('delete from workspace_mirror_links where workspace_id = $1 and from_ref = $2', [workspaceId, t.key]);
     const parent = t.links.find((l) => l.type === 'subtask-of');
-    for (const l of t.links) await db.query('insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, $2, $3, $4) on conflict do nothing', [workspaceId, t.key, l.type === 'subtask-of' && l !== parent ? 'relates' : l.type, l.key]);
+    const versions = [...(t.versions?.fixes ?? []).map((id) => ({ type: 'toward', key: versionRef(id) })), ...(t.versions?.affects ?? []).map((id) => ({ type: 'relates', key: versionRef(id) }))];
+    for (const l of [...t.links.map((x) => (x.type === 'subtask-of' && x !== parent ? { type: 'relates', key: x.key } : x)), ...versions]) await db.query('insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, $2, $3, $4) on conflict do nothing', [workspaceId, t.key, l.type, l.key]);
   }
 }
 
@@ -56,7 +58,8 @@ async function sitsUnder(db: Db, id: string, aboveId: string): Promise<boolean> 
 /**
  * Makes the links of these items match what the tracker says: a parent is
  * `part-of`; a block is `waits-on`; a duplicate is `duplicates`; a pair that
- * relates is one link, from the lower key. A parent that still sits under
+ * relates is one link, from the lower key; a version is `toward` where the
+ * ticket is to ship in it, and `relates` where it was found in it. A parent that still sits under
  * the item, since its own move is not read yet, waits for the next run.
  */
 async function linkRefs({ ctx, p, m }: Linking, refs: readonly string[]): Promise<number> {
@@ -86,7 +89,8 @@ async function linkRefs({ ctx, p, m }: Linking, refs: readonly string[]): Promis
         else if (!want.some((x) => x.rel === 'part-of')) want.push({ rel: 'part-of', target });
       } else if (l.type === 'depends-on') want.push({ rel: 'waits-on', target });
       else if (l.type === 'duplicates') want.push({ rel: 'duplicates', target });
-      else if (l.type === 'relates' && ref < l.to_ref) want.push({ rel: 'relates', target });
+      else if (l.type === 'toward') want.push({ rel: 'toward', target });
+      else if (l.type === 'relates' && (isVersionRef(l.to_ref) || ref < l.to_ref)) want.push({ rel: 'relates', target });
     }
     const have = s.links.filter((l) => MIRRORED.includes(l.rel) && mine.has(l.target));
     // An item is part of one parent: a part-of another space holds goes when the tracker names a parent, or when it was the tracker's and is no more.

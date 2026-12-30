@@ -53,7 +53,7 @@ function partText(p: Part): string[] {
     case 'meter': return [`- ${p.parts.map((x) => `${x.name} ${Math.round(x.pct)}%`).join(', ')}${p.says ? `. ${p.says}` : ''}`];
     case 'words': return [p.text];
     case 'racks': return p.racks.flatMap(rackText);
-    case 'boxes': return ['', '| Who | Node | Running for | Agent memory | Highest so far | CPU |', '|---|---|---|---|---|---|', ...p.rows.map((r) => `| ${[`${r.who}, ${r.what}${r.item ? `: [${r.item.text}](${r.item.href})` : ''}`, r.node, r.ran, `${r.memory.says}${r.pill ? ` (${r.pill.text})` : ''}`, r.top, r.cpu].map((x) => x.replace(/\|/g, '/')).join(' | ')} |`), ''];
+    case 'boxes': return ['', '| Who | Node | Running for | Agent memory | Highest so far | CPU |', '|---|---|---|---|---|---|', ...p.rows.map((r) => `| ${[`${r.who}, ${r.what}${r.item ? `: [${r.item.text}](${r.item.href})` : ''}`, r.node, r.ran, `${r.memory.says}${r.pill ? ` (${r.pill.text})` : ''}`, r.top, `${r.cpu}${r.cpuSays ? ` (${r.cpuSays})` : ''}`].map((x) => x.replace(/\|/g, '/')).join(' | ')} |`), ''];
     case 'room-day': return [...(p.most ? [p.most.says] : []), ...p.steps.map((s) => `- ${s.says}${s.mark ? ` ${s.mark}.` : ''}`)];
     case 'computers': return p.computers.map((c) => `- ${c.name}: ${c.who} ${[...c.gauges.map((g) => `${g.label} ${g.says}`), ...(c.pill ? [c.pill.text] : []), ...(c.says ? [c.says.replace(/\.$/, '')] : []), c.heard].join('. ')}.`);
   }

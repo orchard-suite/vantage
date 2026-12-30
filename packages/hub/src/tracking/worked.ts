@@ -48,6 +48,7 @@ import type { StepLevel } from '@vantage/model';
 import type { CheckResult, EvidenceContext, SwitchState } from './evidence.ts';
 import { stepCheckName } from './question-shape.ts';
 import { sendBack } from './failure.ts';
+import { isVersionRef } from './version-ref.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
@@ -295,7 +296,9 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     const before: ItemState = s;
     // Work whose every part was dropped shipped nothing, so the hub never makes it done either: its owner says.
     const dropped = await nothingLeft(tx, def, s, proof);
-    const waits = s.class !== 'done' && (dropped || (await waitsOnYes(tx, s)));
+    // Its tracker alone says a version it mirrors was released: proof starts one and never ships it.
+    const version = tracked && isVersionRef(s.ref);
+    const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
@@ -321,7 +324,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
         told.push({ before: was, after: s, data, actor: HUB });
       }
       // Work whose every line is met and waits on its release is still under way, held or not.
-      const held = tracked || heldNow(s) || (met && s.class === 'in-progress');
+      const held = (tracked && !version) || heldNow(s) || (met && s.class === 'in-progress');
       // Failed delivery sends work back to where it came from, marked failed (VAN-3064).
       const failed = worked && !tracked ? await sendBack(tx, orgId, def, s, [...new Set(proof.commits.map((c) => c.repository))], proof.checks) : undefined;
       if (failed) {
