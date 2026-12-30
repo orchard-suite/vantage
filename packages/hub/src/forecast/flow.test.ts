@@ -7,6 +7,7 @@ const at = (daysAgo: number): string => new Date(Date.parse(TODAY) - daysAgo * 8
 
 /** An item made `made` days ago, under way `start` days ago, done `end` days ago. */
 const log = (key: string, made: number, start: number | null, end: number, owner: string | null = 'user:ada', agent?: string): ItemLog => ({
+  id: key.toLowerCase(),
   key,
   kind: key.split('-')[0]!,
   owner,

@@ -45,6 +45,7 @@ If the facts change later, it can come back. For example, "Labels take twice as 
 |---|---|
 | Agents tried one item three times and got nowhere | Read what the last agent wrote. Then split the item, or answer what it asked |
 | Items of one size keep taking more than one sitting | Split items of that size before you start them |
+| Items have been under way longer than most finished ones took | Open each one. Finish it, split it, clear what holds it, or drop it |
 | Work came back after it was finished | Find out what the check missed |
 | Agents cost much more than usual this week | Look for one item that is running in circles |
 | People take twice as long to answer as last month | Look at who has the questions |

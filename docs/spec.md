@@ -7149,7 +7149,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   same-kind `came-from` copies, three or more finished in the last 365
   days; `<key>#steps` and a starter's page show each step's runs; the
   proposal diff reads them before and after; the item page and the
-  timeline show the range (VAN-3030).
+  timeline show the range (VAN-3030). Every forecast shows how often its
+  85 percent day held (VAN-3055): the job plays the forecast of each item
+  and milestone again as of the moment work on it began, from the events
+  up to then (`forecast/replay.ts`), and judges it the day after its 85
+  percent day, per scope and kind, over 90 days (`forecast/holds.ts`).
+  One that holds under 70 times in 100 says so, and names how many misses
+  had work added after or waited on late work. The played rows
+  (`forecast_replays`) may be thrown away; the job makes them again.
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
   evidence by address, a scope, an owner (the scope's steward), a
   severity, and a fingerprint of its facts. Detectors are plugin files in
@@ -7157,7 +7164,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
   milestones, work under way, refused standard editions, what each
-  size of a kind took in run records, and roadmap health: each kind with a
+  size of a kind took in run records, work under way older than the 85th
+  percentile of its scope's finished cycle time for its kind (VAN-3055),
+  and roadmap health: each kind with a
   horizon and its open items, the records that owe work, and the records
   on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
   is nine detectors, each ending its own card once the roadmap no longer

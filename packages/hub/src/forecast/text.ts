@@ -9,6 +9,7 @@ import { ownerLabels } from '../tracking/owner.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Owner } from '../tracking/state.ts';
 import { groupText, type Flow, type Group } from './flow.ts';
+import { holdShort, holdText, type Hold } from './holds.ts';
 import type { Basis, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
 
 /** Owners by their `user:<id>` or `team:<id>`, in the words people use. */
@@ -52,26 +53,29 @@ export function laneText(f: Pick<ItemForecast, 'lane' | 'line'>): string {
   return `its owner works ${n} at once in its kind${f.line && !f.line.running ? `; ${which} runs nothing yet, so this counts as if it were handed out today` : ''}`;
 }
 
-/** An item's forecast in one line. */
-export function itemForecastText(f: ItemForecast, names: ReadonlyMap<string, string>): string {
-  return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.line && !f.line.running ? ['as if its line were handed out today'] : []), ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.outside.length ? [`waits on ${f.outside.join(', ')}, counted from today`] : [])].join('; ');
+/** An item's forecast in one line, with how often such dates held. */
+export function itemForecastText(f: ItemForecast, names: ReadonlyMap<string, string>, hold?: Hold): string {
+  const held = holdShort(hold);
+  return [`50% by ${f.p50}, 85% by ${f.p85}`, ...(held ? [held] : []), `from ${basisText(f.basis, names)}`, ...(f.line && !f.line.running ? ['as if its line were handed out today'] : []), ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.outside.length ? [`waits on ${f.outside.join(', ')}, counted from today`] : [])].join('; ');
 }
 
 const pathText = (path: readonly PathStep[]): string => path.map((s) => s.key).join(' → ');
 
-/** A milestone's forecast in one line. */
-export function milestoneForecastText(m: MilestoneForecast): string {
+/** A milestone's forecast in one line, with how often such dates held. */
+export function milestoneForecastText(m: MilestoneForecast, hold?: Hold): string {
+  const held = holdShort(hold);
   if (!m.p50 || !m.p85) return m.unforecast.length ? `no forecast: ${m.unforecast.join(', ')} ${m.unforecast.length === 1 ? 'has' : 'have'} none` : 'no forecast: nothing open links toward it';
   const risk = m.date ? (m.atRisk ? `; at risk, its 85th percentile passes ${m.date}` : `; on track for ${m.date} at the 85th percentile`) : '';
-  return `50% by ${m.p50}, 85% by ${m.p85}${risk}${m.path.length ? `; critical path ${pathText(m.path)}` : ''}${m.unforecast.length ? `; ${m.unforecast.length} item${m.unforecast.length === 1 ? '' : 's'} with no forecast left out` : ''}`;
+  return `50% by ${m.p50}, 85% by ${m.p85}${held ? `; ${held}` : ''}${risk}${m.path.length ? `; critical path ${pathText(m.path)}` : ''}${m.unforecast.length ? `; ${m.unforecast.length} item${m.unforecast.length === 1 ? '' : 's'} with no forecast left out` : ''}`;
 }
 
 /** An item's forecast part: the range, where it comes from, its lane, and what it waits on. */
-export function itemForecastPart(key: string, f: ItemForecast | undefined, names: ReadonlyMap<string, string>, why: string): string {
+export function itemForecastPart(key: string, f: ItemForecast | undefined, names: ReadonlyMap<string, string>, why: string, hold?: Hold): string {
   const path = `every step before it, across programs, in the order they run: vantage_read ${key}#path`;
   if (!f) return `${key} has no forecast: ${why}\n${path}`;
   return [
     `${key} forecast: 50% by ${f.p50}, 85% by ${f.p85}`,
+    `how often it holds: ${holdText(hold)}`,
     `from: ${basisText(f.basis, names)}`,
     ...(f.basis.group === 'parts' ? [] : [`lane: ${laneText(f)}`]),
     `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.outside.length ? `; ${f.outside.join(', ')}, whose end is not known, so it is counted from today` : ''}`,
@@ -81,9 +85,9 @@ export function itemForecastPart(key: string, f: ItemForecast | undefined, names
 }
 
 /** A milestone's forecast part: its range against its date, the critical path, and every item's slack. */
-export function milestoneForecastPart(key: string, m: MilestoneForecast | undefined): string {
+export function milestoneForecastPart(key: string, m: MilestoneForecast | undefined, hold?: Hold): string {
   if (!m) return `${key} has no forecast: it is done or dropped`;
-  const lines = [`${key} forecast: ${milestoneForecastText(m)}`, `due: ${m.date ?? 'it has no date'}`];
+  const lines = [`${key} forecast: ${milestoneForecastText(m)}`, ...(m.p85 ? [`how often it holds: ${holdText(hold)}`] : []), `due: ${m.date ?? 'it has no date'}`];
   if (m.path.length) lines.push('critical path, first to last (finish on median durations, slack in days):', ...m.path.map((s) => `  ${s.key}  ${s.finish}  slack ${s.slack}`));
   const off = m.slack.filter((s) => !m.path.some((p) => p.key === s.key));
   if (off.length) lines.push('off the path:', ...off.slice(0, 30).map((s) => `  ${s.key}  ${s.finish}  slack ${s.slack}`), ...(off.length > 30 ? [`  and ${off.length - 30} more`] : []));

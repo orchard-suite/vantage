@@ -12,12 +12,13 @@ import { itemPart } from '../text/items.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 import { forecastOf, keepForecast } from './plan.ts';
+import { agingWork } from '../insights/aging.ts';
 
 /** The forecast job, as the worker runs it after a change. */
 const kept = (t: { ctx: { db: Parameters<typeof keepForecast>[0] } }, orgId: string) => keepForecast(t.ctx.db, orgId);
 
 const KINDS = [
-  'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
+  'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item, parts: [SW] }\nviews: []\n',
   // No start limit, so plan items form no line and each owner's lane is its own: these tests weigh waits, not lines.
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, start_limit: 0 }\nviews: []\n',
   'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
@@ -132,6 +133,63 @@ describe('forecasts in the hub', () => {
     expect(read.trials).not.toBe(7);
     const again = await t.ctx.db.query<{ version: string; trials: number }>(`select version, (body ->> 'trials')::int as trials from forecasts where org_id = $1`, [a.orgId]);
     expect(again[0]).toEqual({ version: '2.0.0', trials: read.trials });
+  });
+
+  test('past forecasts are played again from what the events said then and judged once their line passes; the rate and why it misses stand beside each forecast, and work past its pace is aging', async () => {
+    const { t, a } = await seeded();
+    const db = t.ctx.db;
+    const ago = (days: number) => new Date(Date.now() - days * DAY);
+    const idOf = async (key: string) => (await findItem(t.ctx, a, key)).item.id;
+    const at = async (key: string, where: string, when: Date) => void (await db.query(`update item_events set at = $2 where item_id = $1 and ${where}`, [await idOf(key), when]));
+    const began = (key: string, when: Date) => at(key, "type = 'moved' and data ->> 'class' = 'in-progress'", when);
+    // Work with a part, begun ten days ago when finished work took four days; a second part joined two days later and is still open.
+    for (const [i, title] of ['New checkout', 'The basket', 'Gift cards', 'Supplier prices', 'Show the prices', 'Print a receipt'].entries()) await put(t.ctx, a, { kind: 'SW', title, ...(i === 3 ? { owner: 'bob@example.com' } : {}) }, `n${i}`);
+    await link(t.ctx, a, 'ADA-8', { rel: 'part-of', target: 'ADA-7' }, 'l8');
+    await link(t.ctx, a, 'ADA-9', { rel: 'part-of', target: 'ADA-7' }, 'l9');
+    await link(t.ctx, a, 'ADA-11', { rel: 'waits-on', target: 'ADA-10' }, 'l11');
+    for (const k of ['ADA-7', 'ADA-8', 'ADA-10', 'ADA-11', 'ADA-12']) await at(k, 'true', ago(12));
+    await at('ADA-9', 'true', ago(8));
+    for (const k of ['ADA-7', 'ADA-8']) {
+      if ((await findItem(t.ctx, a, k)).item.class !== 'in-progress') await move(t.ctx, a, k, { to: 'doing' }, `g-${k}`);
+      await began(k, ago(k === 'ADA-8' ? 10.1 : 10));
+    }
+    await move(t.ctx, a, 'ADA-8', { to: 'done' }, 'f8');
+    await at('ADA-8', "type = 'moved' and data ->> 'to' = 'done'", ago(7));
+    // Work begun twelve days ago on a wait that is still open.
+    await move(t.ctx, a, 'ADA-11', { to: 'doing' }, 'g11');
+    await began('ADA-11', ago(12));
+    // Work begun nine days ago that nothing explains.
+    await move(t.ctx, a, 'ADA-12', { to: 'doing' }, 'g12');
+    await began('ADA-12', ago(9));
+    await db.query('update item_rows i set created_at = (select min(e.at) from item_events e where e.item_id = i.id)');
+    await kept(t, a.orgId);
+    const rows = await db.query<{ key: string; p85: string | null; waits: Record<string, string> }>('select i.key, r.p85, r.waits from forecast_replays r join items i on i.id = r.item_id');
+    const line = (key: string) => rows.find((r) => r.key === key)?.p85;
+    const day = (n: number) => dayOf(ago(n));
+    // Each says what the hub would have said that day, whatever happened after: a part's four days, and four more behind a wait.
+    expect(line('ADA-7')).toBe(addDays(day(10), 4));
+    expect(line('ADA-12')).toBe(addDays(day(9), 4));
+    expect(line('ADA-11')).toBe(addDays(day(12), 8));
+    // The first work begun had nothing finished before it, so it had no forecast.
+    expect(line('ADA-6')).toBeNull();
+    // The job asks for itself again, since some it played had come due.
+    expect(await db.query("select 1 from jobs where kind = 'forecast' and org_id = $1 and state = 'queued'", [a.orgId])).toHaveLength(1);
+    await kept(t, a.orgId);
+    // Three of the eight lines that passed did not hold: one had a part added after, one waited on late work, one shows no cause.
+    const why = 'In the last 90 days, forecasts like this held their 85 percent day 5 of 8 times. That is too rarely to lean on. Of the 3 that missed, 1 had work added after the forecast, and 1 waited on work that came late.';
+    expect(await itemPart(t.ctx, a, 'ADA-10', 'forecast')).toContain(`how often it holds: ${why}`);
+    const [c] = await get(t.ctx, a, ['ADA-10']);
+    expect(c && 'card' in c && c.card).toMatchObject({ forecast: expect.stringContaining('; such forecasts held 5 of 8 times, too rarely; from'), outlook: { holds: why } });
+    // Seven pieces of finished work are too few to call any old; ten are enough, and work with parts is held against its own pace.
+    expect(await agingWork(db, a.orgId)).toEqual([]);
+    for (let i = 13; i <= 15; i++) {
+      await put(t.ctx, a, { kind: 'SW', title: `Done work ${i}` }, `d${i}`);
+      await move(t.ctx, a, `ADA-${i}`, { to: 'doing' }, `dg${i}`);
+      await move(t.ctx, a, `ADA-${i}`, { to: 'done' }, `df${i}`);
+      await at(`ADA-${i}`, 'true', ago(20));
+      await at(`ADA-${i}`, "type = 'moved' and data ->> 'to' = 'done'", ago(16));
+    }
+    expect(await agingWork(db, a.orgId)).toMatchObject([{ scope: 'payments', parts: false, days: 4, items: [{ key: 'ADA-11', began: day(12), passed: addDays(day(12), 4) }, { key: 'ADA-12' }] }]);
   });
 
   test('a proposal shows the forecast before and after its changes', async () => {

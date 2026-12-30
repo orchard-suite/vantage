@@ -15,6 +15,7 @@
  */
 import { addDays } from '../tracking/due.ts';
 import { percentile, type Flow, type Group } from './flow.ts';
+import type { Hold } from './holds.ts';
 
 /** How many trials a forecast runs. */
 export const TRIALS = 500;
@@ -99,6 +100,8 @@ export interface ItemForecast {
   readonly line?: { readonly key?: string; readonly running: boolean };
   readonly waits: readonly string[];
   readonly outside: readonly string[];
+  /** Where in the forecast's `holds` the rate for its scope and kind stands (VAN-3055). */
+  readonly like?: number;
 }
 
 export interface PathStep {
@@ -122,6 +125,8 @@ export interface MilestoneForecast {
   readonly path: readonly PathStep[];
   /** Every item that reaches it, by key, with its slack. */
   readonly slack: readonly PathStep[];
+  /** Where in the forecast's `holds` the rate for its scope and kind stands. */
+  readonly like?: number;
 }
 
 export interface Forecast {
@@ -133,6 +138,8 @@ export interface Forecast {
   readonly milestones: Readonly<Record<string, MilestoneForecast>>;
   /** Open items with no forecast, by key: nothing like them finished in the window, or they wait on one that has none. */
   readonly unforecast: readonly string[];
+  /** How often 85 percent dates held, for each scope and kind where one came due (VAN-3055). */
+  readonly holds?: readonly Hold[];
 }
 
 /** A seeded generator, so one plan on one day forecasts the same each time. */

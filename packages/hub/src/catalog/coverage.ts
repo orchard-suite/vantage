@@ -371,6 +371,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   place_open: none('machinery'),
   place_shipped: none('machinery'),
   forecasts: none('machinery'),
+  forecast_replays: none('machinery'),
   render_states: none('machinery'),
   artifacts: none('machinery'),
   leases: none('machinery'),
