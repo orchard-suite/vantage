@@ -92,7 +92,7 @@ labels: { Priority: ~, Estimation: ~, Spent time: ~, Due Date: { label: due }, D
     const real = await importFromTracker(s.hub, { ...s.args, dryRun: false }, { fetch: tracker });
     expect(real.isError).toBeUndefined();
     expect(real.text).toContain('imported from YouTrack https://tracker.example.com project BCN: 3 tickets, 3 created');
-    expect(real.text).toContain('notes 2, files 1 (1 sent)');
+    expect(real.text).toContain('notes 3, files 1 (1 sent)');
     const form = await findItem(s.t.ctx, s.p, 'SW:BCN-2');
     expect(form.item.files).toBe(1);
     expect(form.item.links.some((l) => l.rel === 'part-of')).toBe(true);

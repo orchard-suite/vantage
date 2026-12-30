@@ -28,10 +28,10 @@ export async function attach(ctx: AppContext, p: Principal, ref: string, file: {
   if (again) return again;
   const f = await findReadable(ctx, p, ref);
   requireAuthorOrAsker(f);
-  return attachTo(ctx, p, f.item.id, { ...file, ...(askersWords(f, p, isAgent(p)) ? { asked: true as const } : {}), ...(f.publicly ? { plain: true as const } : {}) }, key);
+  return attachTo(ctx, p, f.item.id, { ...file, ...(!p.importing && askersWords(f, p, isAgent(p)) ? { asked: true as const } : {}), ...(f.publicly ? { plain: true as const } : {}) }, key);
 }
 
-/** The same onto an item already found, by a caller that may: the door's sweep, whose app sent the file (VANW-1435). `masked` is what the sweep cut from it. `asked` says its asker sent it, so it is public, as their words are; any other file follows the note that names it (VAN-3155). `plain` answers a reader of the public view. */
+/** The same onto an item already found, by a caller that may: the door's sweep, whose app sent the file (VANW-1435). `masked` is what the sweep cut from it. `asked` says its asker sent it, so it is public, as their words are; any other file follows the note that names it (VAN-3155), and one an import carries is the team's, since its tracker may have kept it from them. `plain` answers a reader of the public view. */
 export async function attachTo(ctx: AppContext, p: Principal, itemId: string, file: { name: string; contentType: string; body: ReadableStream<Uint8Array> | Uint8Array; shot?: ShotInput | undefined; masked?: Omit<MaskedEvent, 'type' | 'file'>; asked?: true; plain?: true }, key: string | undefined): Promise<WriteAnswer> {
   const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
   if (!name) throw badRequest('a file has a name');

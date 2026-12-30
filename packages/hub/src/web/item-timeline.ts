@@ -275,7 +275,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.how ? RELEASED[d.how] : 'stopped working on it', held(holders.filter((h) => h !== d.userId)));
         break;
       case 'watched':
-        push('started watching it');
+        // An import sets the asker of an open request to watch it.
+        push(names.has(d.userId) && names.get(d.userId) !== e.actor ? `set ${nameOf(d.userId)} to watch it` : 'started watching it');
         break;
       case 'unwatched':
         push('stopped watching it');
@@ -394,6 +395,7 @@ function peopleIn(d: EventData): (string | null)[] {
     case 'claimed':
     case 'held':
     case 'released':
+    case 'watched':
       return [d.userId];
     case 'created':
     case 'mirrored':

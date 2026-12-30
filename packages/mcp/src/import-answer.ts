@@ -23,6 +23,8 @@ export interface ImportCounts {
   /** By relation; one that names a ticket left behind reads `waits-on ticket`. */
   readonly links: Readonly<Record<string, number>>;
   readonly notes: number;
+  /** Of the notes, the ones a request's asker reads too; the rest are the team's. */
+  readonly public?: number;
   readonly files: number;
 }
 
@@ -77,6 +79,7 @@ export function sumAnswers(answers: readonly ImportAnswer[]): ImportAnswer {
       owners: add(c.owners, a.counts.owners),
       links: add(c.links, a.counts.links),
       notes: c.notes + a.counts.notes,
+      public: (c.public ?? 0) + (a.counts.public ?? 0),
       files: c.files + a.counts.files,
     }),
     EMPTY_COUNTS,
@@ -106,7 +109,7 @@ export function importText(a: ImportAnswer, extra: { readonly from?: string; rea
   const left = Object.values(c.left).reduce((n, v) => n + v, 0);
   const lines = [`${a.dryRun ? 'dry run, nothing written' : 'imported'}${extra.from ? ` from ${extra.from}` : ''}: ${c.tickets} tickets, ${c.create} ${a.dryRun ? 'to create' : 'created'}, ${c.kept} already here (matched by ref), ${left} left out`];
   if (left) lines.push(`left out by state: ${listed(c.left)}`);
-  lines.push(`by kind: ${listed(c.kinds)}`, `by state: ${listed(c.states)}`, `by owner: ${listed(c.owners)}`, `links: ${listed(c.links)}`, `notes ${c.notes}, files ${c.files}${extra.files !== undefined ? ` (${extra.files} sent)` : ''}`);
+  lines.push(`by kind: ${listed(c.kinds)}`, `by state: ${listed(c.states)}`, `by owner: ${listed(c.owners)}`, `links: ${listed(c.links)}`, `notes ${c.notes}${c.public ? ` (${c.public} public, ${c.notes - c.public} for the team)` : ''}, files ${c.files}${extra.files !== undefined ? ` (${extra.files} sent)` : ''}`);
   if (!a.dryRun) lines.push(`links made: ${a.linked}`);
   const gaps = Object.entries(a.unmapped);
   if (gaps.length) {

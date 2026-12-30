@@ -93,7 +93,7 @@ export const logOf = (ctx: AppContext, f: Found): Promise<PublicLog> => publicLo
 /** Who made each event, as a public reader reads it: the asker is named only to themselves. */
 export async function publicActors(ctx: AppContext, item: Pick<ItemState, 'askerId'>, events: readonly PublicEvent[], r: PublicReader): Promise<(e: PublicEvent) => string | null> {
   const names = await people(ctx, events.map((e) => e.actorId));
-  return (e) => (e.actorId === null ? null : e.actorId === item.askerId && e.actorId !== r.userId ? 'The asker' : (names.get(e.actorId) ?? 'a person'));
+  return (e) => (e.actorId === null ? (e.name ?? null) : e.actorId === item.askerId && e.actorId !== r.userId ? 'The asker' : (names.get(e.actorId) ?? e.name ?? 'a person'));
 }
 
 /** The notes of a public stream: the events whose words are a note, and still stand. */
@@ -167,7 +167,7 @@ export async function publicView(ctx: AppContext, p: Principal, f: Found, log?: 
     stateText: least && least !== 'dropped' ? STAGE_WORDS[least] : (stateOf(def, item.state)?.text ?? item.state),
     class: item.class,
     since: dayOf(item.stateSince),
-    filed: dayOf(item.createdAt),
+    filed: dayOf(stream.events.find((e) => e.data.type === 'created')?.at ?? item.createdAt),
     yours: item.askerId === reader.userId,
     open: isOpen(def, item),
     ...(type ? { type: { name: type.name, title: typeTitle(type) } } : {}),

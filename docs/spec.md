@@ -6128,6 +6128,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item. An imported item
   keeps the ticket's dates: it reached its state when the ticket closed
   (or, still open, when it was opened), and began when it was opened.
+  A help desk project comes in as a space's requests: the reporter is the
+  asker, a comment is public only when the tracker says its asker may read
+  it, a closed ticket is resolved, and the asker of an open one watches
+  it, told nothing by the import (VAN-3155).
   Each item keeps when work on it began, its first move into an
   in-progress state. Old work with no machine proof is reported done with
   the day it was done (`on`, no later than today, on the report-done move

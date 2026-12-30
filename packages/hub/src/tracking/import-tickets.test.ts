@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { Ticket } from '@vantage/connectors';
 import { testUser, world } from '../testing.ts';
-import { findItem } from './access.ts';
+import { findItem, findReadable } from './access.ts';
 import { rebuild } from './store.ts';
+import { logOf, publicActors, publicNotes, readerOfPublic, publicView } from './public-view.ts';
+import { UNKNOWN_READERS } from './import-desk.ts';
 import { linksOf, notes } from './read.ts';
-import { link } from './write.ts';
+import { link, move } from './write.ts';
 import { importTickets, plannedLinks, type TicketImport } from './import-tickets.ts';
 import { parseMapping } from './import-map.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -22,6 +24,11 @@ views: []
 `;
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+views: []
+`;
+
+const DESK = `title: Shop requests
+kind: { prefix: ASK, name: Shop requests, base: request }
 views: []
 `;
 
@@ -68,7 +75,7 @@ const tracker = world(async (t) => {
   const me = await t.bearer('ada');
   await testUser(t.ctx, 'bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  for (const yaml of [SW, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  for (const yaml of [SW, PLAN, DESK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client')", [w.org_id, w.id]);
   return { me, ws };
@@ -93,6 +100,10 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(await itemCount(s)).toBe(0);
     expect(await s.run({ dryRun: false }).catch((e: Error) => e.message)).toContain('must place state ada/shop-work first');
     expect(await itemCount(s)).toBe(0);
+    // A roadmap item comes in reported, as the guide says; only its proof ships it.
+    const epic = { ...TICKETS[0]!, fields: { ...TICKETS[0]!.fields, State: f('Done') } };
+    expect((await s.run({ tickets: [epic] })).counts.states).toEqual({ 'ada/platform-roadmap reported': 1 });
+    expect(Object.keys((await s.run({ tickets: [epic], mapping: parseMapping(MAPPING.replace('Done: reported', 'Done: shipped')) })).unmapped).join()).toContain('state');
     const stranger = await s.t.bearer('stranger');
     expect(await importTickets(s.t.ctx, stranger.principal, { kind: 'SW', from: 'YouTrack', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true }).catch((e: Error) => e.message)).toMatch(/author role|no kind|kinds/);
   });
@@ -250,5 +261,48 @@ describe('work comes in from another tracker once, item by item', () => {
     await importTickets(s.t.ctx, runner.principal, { kind: 'SW', from: 'YouTrack https://tracker.example.com project BCN', mapping: parseMapping(MAPPING), tickets: [TICKETS[0]!], phase: 'items', dryRun: false });
     const asker = (await s.t.ctx.db.query<{ asker_id: string }>("select asker_id from items where ref = 'BCN-1'"))[0]?.asker_id;
     expect(asker).toBe(s.p.userId);
+  });
+
+  test("a help desk's tickets become requests: a closed one is resolved, only a comment the tracker calls public reaches its asker, and nobody is told", async () => {
+    const s = await seeded();
+    const cy = { login: 'cy', name: 'Cy', email: 'cy@example.com' };
+    const ada = { login: 'ada', email: 'ada@example.com' };
+    const said = (id: string, author: Ticket['reporter'], text: string, audience?: 'team' | 'public'): Ticket['comments'][number] => ({ id, author: author!, at: `2026-01-0${id}T00:00:00.000Z`, text, ...(audience ? { audience } : {}) });
+    const desk = (key: string, state: string, more: Partial<Ticket> = {}): Ticket => ({ ...base(key), title: `Refund ${key}`, reporter: cy, fields: { State: f(state) }, links: [], ...more });
+    const closed = '2026-02-01T00:00:00.000Z';
+    const tickets = [
+      desk('HELP-1', 'Pending', { comments: [said('2', cy, 'Any news?', 'public'), said('3', ada, 'The zebra ledger is wrong.', 'team'), said('4', { login: 'dan', name: 'Dan' }, 'Fixed on Friday.', 'public'), said('5', ada, 'A zebra nobody placed.')] }),
+      desk('HELP-2', 'Fixed', { resolved: closed }),
+      // Closed in the tracker under a state the mapping calls open: closed wins.
+      desk('HELP-3', 'Pending', { resolved: closed }),
+      desk('HELP-4', "Won't fix", { resolved: closed }),
+    ];
+    const mapping = parseMapping("connector: youtrack\nstate: State\nstates:\n  ASK: { Pending: triaged, Won't fix: declined }\n");
+    const over = { kind: 'ASK', mapping, tickets };
+    const dry = await s.run(over);
+    expect(dry.counts).toMatchObject({ create: 4, notes: 4, public: 2, states: { 'ada/shop-requests triaged': 1, 'ada/shop-requests resolved': 2, 'ada/shop-requests declined': 1 } });
+    expect(dry.unmapped[UNKNOWN_READERS]).toEqual({ 'HELP-1': 1 });
+    await s.run({ ...over, dryRun: false });
+    const db = s.t.ctx.db;
+    expect(await db.query<{ ref: string; state: string; email: string }>("select i.ref, i.state, u.email from items i join users u on u.id = i.asker_id order by i.ref")).toEqual([
+      { ref: 'HELP-1', state: 'triaged', email: 'cy@example.com' },
+      { ref: 'HELP-2', state: 'resolved', email: 'cy@example.com' },
+      { ref: 'HELP-3', state: 'resolved', email: 'cy@example.com' },
+      { ref: 'HELP-4', state: 'declined', email: 'cy@example.com' },
+    ]);
+    const watched = "select i.ref from item_events e join items i on i.id = e.item_id where e.type = 'watched'";
+    expect(await db.query<{ ref: string }>(watched)).toEqual([{ ref: 'HELP-1' }]);
+    expect(await db.query('select kind, title from notifications')).toEqual([]);
+    // Its asker reads their own word and the answer, each at the tracker's time under who wrote it, and nothing of the team's.
+    const asker = (await s.t.bearer('cy')).principal;
+    const found = await findReadable(s.t.ctx, asker, 'ASK:HELP-1');
+    expect(found.publicly).toBe(true);
+    const log = await logOf(s.t.ctx, found);
+    const who = await publicActors(s.t.ctx, found.item, log.events, readerOfPublic(found));
+    expect(publicNotes(log).map((e) => [e.at.slice(0, 10), who(e), 'text' in e.data ? e.data.text : ''])).toEqual([['2026-01-02', 'cy@example.com', 'Any news?'], ['2026-01-04', 'Dan', 'Fixed on Friday.']]);
+    expect(await publicView(s.t.ctx, asker, found)).toMatchObject({ yours: true, open: false, watching: true, filed: '2026-01-01' });
+    // The asker hears of what the team does next.
+    await move(s.t.ctx, s.p, found.item.key, { to: 'resolved', note: 'Paid back.' }, 'go');
+    expect((await db.query('select 1 from notifications where user_id = $1', [asker.userId])).length).toBeGreaterThan(0);
   });
 });
