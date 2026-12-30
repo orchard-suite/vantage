@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.4](https://github.com/orchard-suite/vantage/compare/v11.84.3...v11.84.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** date a problem from its first bad day ([75285ed](https://github.com/orchard-suite/vantage/commit/75285ed6693349b32d846b848bb790edc21862fa))
+* **vantage:** tell agents how to read by address ([c146d05](https://github.com/orchard-suite/vantage/commit/c146d059db27d846e1dcff7790f17eeafc60f759))
+
 ## [11.84.3](https://github.com/orchard-suite/vantage/compare/v11.84.2...v11.84.3) (2026-12-30)
 
 ### Bug Fixes
