@@ -29,10 +29,9 @@ hand is sized by its lead.
 
 ## Capacity
 
-| Owner | Committed hours a week | Until |
-| --- | --- | --- |
-| The portal program | 70 | |
-| The data program | 35 | 2027-03-01 |
+Each owner's committed hours a week are on the hub, as `hours` at
+`steering`, where the roadmap checks them. Set the data program's again on
+2027-03-01, when two people join it.
 
 ## Floors
 

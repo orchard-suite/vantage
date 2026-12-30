@@ -97,6 +97,7 @@ Programs sit inside teams, teams inside departments, and departments inside the 
 | **A limit on agents** | The most agents that may work in it at once |
 | **A spend limit** | The most its agents may cost in a month |
 | **A share** | How much of the work each program under it should get |
+| **Hours a week** | How much work it can do. The [roadmap](view:roadmap#hours) shows when it has more |
 | **Quiet days** | Days when nothing starts by itself |
 
 A limit on a department also holds for every program inside it. A **steward** can change these for their own part of the tree.
