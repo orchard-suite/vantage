@@ -5,6 +5,7 @@ import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { parseMapping } from '../tracking/import-map.ts';
 import { f, MAPPING, seeded, SHOP, ticket } from './mirror-kit.ts';
+import { joined, laidOver } from './mirror-asks.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
 import { applyTrackerSetup, movesUnread } from './mirror-setup.ts';
 import { sourceById } from './repo.ts';
@@ -38,8 +39,9 @@ const FLOW: NonNullable<TrackerSetup['workflows']>[number] = {
   ],
 };
 
-async function mirrored() {
+async function mirrored(mapping?: string) {
   const m = await seeded();
+  if (mapping) await m.t.ctx.db.query('update workspace_mirrors set mapping = $2 where workspace_id = $1', [m.workspaceId, mapping]);
   await m.push([ticket('SHOP-1'), ticket('SHOP-2', { fields: { ...ticket('SHOP-2').fields, Status: f('In Progress') } }), ticket('SHOP-3', { fields: { ...ticket('SHOP-3').fields, Status: f('Done') } })]);
   const source = (await sourceById(m.t.ctx.db, 'jm1'))!;
   const states = async () => Object.fromEntries((await m.t.ctx.db.query<{ key: string; state: string }>('select key, state from items where workspace_id = $1 order by key', [m.workspaceId])).map((r) => [r.key, r.state]));
@@ -257,5 +259,53 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect((await m.t.ctx.db.query("insert into space_leads (org_id, workspace_id, user_id, named_by) values ($1, $2, $3, 'ada') returning user_id", [m.source.org_id, m.workspaceId, m.bob.principal.userId])).length).toBe(1);
     expect((await move(m.bob, 'SHOP-2', 'canceled')).status).toBe(200);
     expect((await move(m.ada, 'SHOP-3', 'canceled')).status).toBe(200);
+  });
+
+  test('what the tracker asks for and sets lands on the moves and the kind, the gate holds to it, and what has no place is said (VAN-3175)', async () => {
+    const m = await mirrored(`${MAPPING}  Due Date: { label: due }\n`);
+    const field = (id: string, name: string) => ({ id, name });
+    const [due, priority, assignee, program] = [field('duedate', 'Due Date'), field('priority', 'Priority'), field('assignee', 'Assignee'), field('customfield_10050', 'Client Program')];
+    const does = (part: 'validator' | 'action' | 'screen', says: string, d: NonNullable<NonNullable<(typeof FLOW)['transitions'][number]['rules']>[number]['does']>) => ({ part, key: `system:${d.is}`, says, does: d });
+    const rules: Record<string, ReturnType<typeof does>[]> = {
+      Start: [does('action', 'changes the assignee', { is: 'owner', field: assignee, to: 'actor' }), does('action', 'sets a field: Priority', { is: 'set', field: priority, value: 'High' })],
+      'Ready for QA': [does('validator', 'checks a field: Due Date, Client Program', { is: 'needs', fields: [due, program] }), does('screen', 'opens a form', { is: 'form', fields: [priority, assignee] })],
+      Pass: [does('action', 'sets a field: Due Date', { is: 'set', field: due, value: null }), does('action', 'sets a field: Priority', { is: 'set', field: priority, value: 'Someday' })],
+    };
+    const flow = { ...FLOW, transitions: FLOW.transitions.map((t) => ({ ...t, who: undefined, rules: rules[t.name] ?? [] })) };
+    const setup: TrackerSetup = { ...SETUP, workflows: [flow], creates: [{ type: 'Task', needs: [field('summary', 'Summary'), due, assignee, field('components', 'Components')] }] };
+    const def = async () => (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!.definition;
+    const asks = async () => Object.fromEntries((await def()).moves.flatMap(({ from, to, needs, form, set, owner }) => (needs || form || set || owner ? [[`${from} > ${to}`, { ...(needs ? { needs } : {}), ...(form ? { form } : {}), ...(set ? { set } : {}), ...(owner ? { owner } : {}) }]] : [])));
+    const must = async () => (await def()).labels.filter((l) => l.required && l.name !== 'type').map((l) => l.name);
+    const r = await applyTrackerSetup(m.t.ctx, m.source, setup);
+    expect(await asks()).toEqual({ 'todo > in-progress': { set: { priority: 'high' }, owner: 'actor' }, 'in-progress > qa': { needs: ['label:due'], form: ['label:priority', 'owner'] } });
+    expect(await must()).toEqual(['due']);
+    expect(r?.lines.filter((l) => l.includes('come across') && !l.startsWith('board'))).toEqual([
+      'new items of shop-jira/shop: a field its tracker asks for does not come across: Components (the mapping does not place it)',
+      'workflow SHOP delivery, move Ready for QA: a check that does not come across whole: checks a field: Due Date, Client Program (Client Program: the mapping does not place it)',
+      'workflow SHOP delivery, move Pass: an action that does not come across: sets a field: Due Date (Due Date: label due is never cleared)',
+      'workflow SHOP delivery, move Pass: an action that does not come across: sets a field: Priority (Priority: the mapping has no value for Someday)',
+    ]);
+    expect((await applyTrackerSetup(m.t.ctx, m.source, setup))?.drawn).toEqual([]);
+    // What the tracker stops asking goes, and a run that could not read it keeps it.
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, workflows_unread: 'Jira answered 403', creates_unread: 'Jira answered 403' });
+    expect([Object.keys(await asks()).length, await must()]).toEqual([2, ['due']]);
+    await applyTrackerSetup(m.t.ctx, m.source, { ...setup, creates: [{ type: 'Task', needs: [] }], workflows: [{ ...flow, transitions: flow.transitions.map((t) => (t.name === 'Ready for QA' ? { ...t, rules: [] } : t)) }] });
+    expect(Object.keys(await asks())).toEqual(['todo > in-progress', 'qa > done']);
+    expect(await must()).toEqual([]);
+    // Cut over, the gate asks for what the tracker asked for, and the move sets what its rules set.
+    await applyTrackerSetup(m.t.ctx, m.source, setup);
+    await m.t.ctx.db.query('delete from workspace_mirrors where workspace_id = $1', [m.workspaceId]);
+    const move = async (key: string, body: object) => m.t.json(`/api/v1/items/${key}/move`, { method: 'POST', headers: { ...m.ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+    expect(JSON.stringify((await move('SHOP-2', { to: 'qa' })).body)).toContain('label due set first');
+    expect((await move('SHOP-2', { to: 'qa', labels: { due: '2026-03-01' } })).status).toBe(200);
+  });
+
+  test('a need an owner added to a mirrored move outlives the one the tracker drops, and two ways are one move that refuses neither', () => {
+    const move = { from: 'todo', to: 'qa', label: 'Ready', who: ['author'] };
+    const first = laidOver({ ...move, needs: ['label:due'], set: { priority: 'high' } }, { ...move, needs: ['note'] }, undefined);
+    expect(first).toEqual({ move: { ...move, needs: ['label:due', 'note'], set: { priority: 'high' } }, wrote: { needs: ['label:due'], set: { priority: 'high' } } });
+    expect(laidOver(move, first.move, first.wrote)).toEqual({ move: { ...move, needs: ['note'] }, wrote: {} });
+    // Two ways between the same two states never ask for what one of them let through.
+    expect(joined([{ needs: ['label:due', 'owner'], owner: 'actor' }, { needs: ['owner'], form: ['scope'], owner: 'actor' }])).toEqual({ asks: { needs: ['owner'], form: ['scope'], owner: 'actor' }, less: true });
   });
 });

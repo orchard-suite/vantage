@@ -34,11 +34,15 @@ async function onFlow(ctx: AppContext, kind: KindRow, signature: string, held: K
 }
 
 /** The kind's YAML: the shared workflow on its shipped base. */
-function sharedText(w: Workflow, landing: Landing, name: string): string {
+function sharedText(w: Workflow, landing: Landing, kind: KindRow['definition'], name: string): string {
+  const base = shippedDef(landing.base);
+  // The labels its moves ask for or set, which every kind on it has under the same name.
+  const named = new Set((w.moves ?? []).flatMap((m) => [...Object.keys(m.set ?? {}), ...[...(m.needs ?? []), ...(m.form ?? [])].flatMap((n) => n.split('|')).flatMap((n) => (n.startsWith('label:') ? [n.slice(6)] : []))]));
+  const labels = kind.labels.filter((l) => named.has(l.name) && !base.labels.some((b) => b.name === l.name && b.type === l.type)).map(({ required: _, ...l }) => l);
   const text = parseDocument(`title: ${JSON.stringify(name)}\n`);
   text.set('description', `The workflow several tracker projects share (VAN-3179). Each project's kind builds on it, so a change here reaches every one of them.`);
-  text.set('kind', text.createNode({ name, base: landing.base, ...(Object.keys(w.roles ?? {}).length ? { roles: w.roles } : {}) }));
-  writeSteps(text, shippedDef(landing.base), stepsOfWorkflow(w));
+  text.set('kind', text.createNode({ name, base: landing.base, ...(Object.keys(w.roles ?? {}).length ? { roles: w.roles } : {}), ...(labels.length ? { labels } : {}) }));
+  writeSteps(text, base, stepsOfWorkflow(w));
   return text.toString();
 }
 
@@ -60,7 +64,7 @@ export async function sharedFlow(ctx: AppContext, p: Principal, kind: KindRow, w
     workspaceId: kind.workspace_id,
     name,
     slug,
-    yaml: sharedText(w, landing, name),
+    yaml: sharedText(w, landing, kind.definition, name),
     message: `the workflow ${[kind.address, ...others].join(', ')} share, as one base`,
     authorUserId: p.userId.startsWith('connector:') ? null : p.userId,
     writer: p,
