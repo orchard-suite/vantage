@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.10](https://github.com/orchard-suite/vantage/compare/v11.80.9...v11.80.10) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** read a record kept with no Design ([aa1d1fe](https://github.com/orchard-suite/vantage/commit/aa1d1fe15ad34d92e3abc761d6dd52e0a8523e17))
+* **vantage:** make one problem of one cause ([b7efc00](https://github.com/orchard-suite/vantage/commit/b7efc0021785f2f91659b1898433789140a94709))
+
 ## [11.80.9](https://github.com/orchard-suite/vantage/compare/v11.80.8...v11.80.9) (2026-12-30)
 
 ### Bug Fixes
