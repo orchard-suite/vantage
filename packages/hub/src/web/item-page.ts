@@ -102,6 +102,8 @@ export interface ItemPageModel {
   readonly findsProof?: true | undefined;
   /** For a person who writes an item with parts: Start one like this, and whether its space marks it a starter (VAN-0007). */
   readonly stamp?: { readonly starter: boolean } | undefined;
+  /** The buttons its kind's rules put on it (VAN-3176), for an author. */
+  readonly presses?: readonly { readonly id: string; readonly words: string; readonly name: string }[] | undefined;
   /** An agent's run holds it, so no move is open to the reader (tracking/fence.ts): `approves` when its written design waits on their yes once that ends. */
   readonly fenced?: { readonly approves: boolean } | undefined;
   /** Who an agent's live claim is for, when the reader may stop its run: `me`, or that person's address for an author (VAN-3080). */

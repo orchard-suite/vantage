@@ -13,6 +13,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useWrite } from '../lib/write.ts';
 import { navigate } from '../lib/router.ts';
 import { FlowEditor } from './flow-editor.tsx';
+import { FlowRules } from './flow-rules.tsx';
 import { FlowVersions } from './flow-versions.tsx';
 import { ProofSettingSection } from './flow-proof.tsx';
 import { SproutSteps } from './flow-sprout.tsx';
@@ -98,6 +99,7 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
         <p className="none">Items move only along these arrows.{m.proof.act === 'moves' ? ' Some move on their own when work ships.' : ' People make every move.'}</p>
       </section>
       <ProofSettingSection key={m.proof.act} m={m.proof} />
+      {m.kindRules ? <FlowRules m={m.kindRules} /> : null}
       {m.sprout ? <SproutSteps m={m.sprout} /> : null}
       {m.editor ? <FlowEditor key={m.editor.version ?? ''} m={m.editor} onPicture={redraw} /> : null}
       {m.versions ? <FlowVersions key={m.versions.head} m={m.versions} /> : null}

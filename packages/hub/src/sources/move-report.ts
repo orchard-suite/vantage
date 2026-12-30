@@ -19,6 +19,7 @@ import type { BoardOutcome } from './mirror-boards.ts';
 import type { DashboardsOutcome } from './mirror-dashboards.ts';
 import type { LeftField } from './mirror-asks.ts';
 import type { FlowRead } from './mirror-moves.ts';
+import type { RuleOutcome } from './mirror-rules.ts';
 import { MOVES_REACH } from './mirror-setup.ts';
 import { liveMirrorBySource, type MirrorRow } from './mirror.ts';
 import type { SourceRow } from './repo.ts';
@@ -68,6 +69,8 @@ export interface SetupOutcome {
   readonly unasked: readonly LeftField[];
   /** Why the fields it asks of a new ticket were not read. */
   readonly asksUnread: readonly string[];
+  /** What became of each of the tracker's rules; undefined when they were not read. */
+  readonly rules?: readonly RuleOutcome[] | undefined;
   /** What the tracker's dashboards came to; undefined when they were not drawn. */
   readonly drew?: DashboardsOutcome;
   /** The setup's lines, which name a version that was not written. */
@@ -94,7 +97,6 @@ const noAnswer = (says: string): Answerer => (t) => (t.off ? { answer: 'not used
 /** The parts nothing in Vantage stands in for yet. */
 const ANSWERS = {
   sprints: noAnswer('Its sprints are not carried here yet'),
-  automations: noAnswer('No rule here does this yet'),
   'request types': noAnswer('No form here asks for this yet'),
   queues: noAnswer('No view here stands for this queue yet'),
   targets: noAnswer('Nothing here times work against it yet'),
@@ -109,6 +111,19 @@ const workflows = (o: SetupOutcome): Answerer => (t) => {
   const notes = [...new Set(reads.flatMap((m) => m.lines))].map((l) => said(cap(l)));
   const whole = reads.every((m) => m.whole);
   return { answer: whole ? 'comes across' : 'comes across in part', says: said(t.about, `Its steps and moves are the ones here${whole ? ', with who makes each' : ', but not every rule on them'}`), ...(notes.length ? { notes } : {}) };
+};
+
+/** An automation rule: a rule of the kinds here, with a note for each part of it that is not. One it has several starts for is several here. */
+const automations = (o: SetupOutcome): Answerer => (t) => {
+  if (t.off) return { answer: 'not used', says: 'Turned off in the tracker.' };
+  const mine = (o.rules ?? []).filter((r) => r.id === t.id || (r.id.startsWith(`${t.id}-`) && /^\d+$/.test(r.id.slice(t.id.length + 1))));
+  if (!mine.length) return { answer: 'no answer yet', says: said(t.about, 'Its steps were not read') };
+  const notes = [...new Set(mine.flatMap((r) => r.notes))].map((n) => said(cap(n.replace(' (guide#events-on-the-broker)', ''))));
+  if (mine.every((r) => r.on.size && !r.notes.length)) return { answer: 'comes across', says: said(t.about, 'Is a rule here, which runs once the tracker no longer does') };
+  if (mine.some((r) => r.on.size)) return { answer: 'comes across in part', says: said(t.about, 'Is a rule here, but not all of it'), notes };
+  if (mine.some((r) => r.lost)) return { answer: 'no answer yet', says: said(t.about, 'It is not a rule here yet'), notes };
+  if (mine.some((r) => r.outside)) return { answer: 'the estate rebuilds it', says: said(t.about, 'All it does is outside the tracker, so the estate builds a listener of its own on the changes Vantage sends out'), notes };
+  return { answer: 'not used', says: said(t.about, "It never acts on this space's work") };
 };
 
 /** What a mapping does with a field, by its name or id; undefined when it does not name it. */
@@ -245,7 +260,7 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
     filters: lines('filters', filterAnswer(o, now)),
     sprints: lines('sprints', ANSWERS.sprints),
     dashboards: dashboardLines(setup, o),
-    automations: lines('automations', ANSWERS.automations),
+    automations: lines('automations', automations(o)),
     'add-ons': lines('add-ons', addonAnswer(o.mapping, blind)),
     'request types': lines('request types', ANSWERS['request types']),
     queues: lines('queues', ANSWERS.queues),

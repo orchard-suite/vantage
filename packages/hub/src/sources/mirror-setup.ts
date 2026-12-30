@@ -11,7 +11,8 @@
  * maps each status to its own state, and each board is a shared view of
  * the kind's board (`mirror-boards.ts`). Each version is a milestone
  * (`mirror-versions.ts`), and each shared dashboard a dashboard of the space
- * (`mirror-dashboards.ts`). A mapping that changes owes a full
+ * (`mirror-dashboards.ts`). Each of its automation rules is a rule of the
+ * kinds (`mirror-rules.ts`). A mapping that changes owes a full
  * read, so every item takes its exact status on the next run; the tickets
  * of this run are written by the new mapping already. What did not come
  * across is kept on the mirror (`setup`), for its Settings and its answer.
@@ -34,6 +35,7 @@ import { tilePlace } from './mirror-place.ts';
 import type { TilePlace } from './mirror-tiles.ts';
 import { mirrorVersions } from './mirror-versions.ts';
 import { boardOutcomes, boardViews, mergedViews, type BoardOutcome } from './mirror-boards.ts';
+import { jqlsOf, mirrorRules } from './mirror-rules.ts';
 import { placeAt, placeKept, siblingsOf, whomAndWhat, type KeptPlace } from './mirror-span.ts';
 import type { SetupOutcome } from './move-report.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, holdsWorkflow, kindStatuses, remapped, typeIsOf, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
@@ -201,7 +203,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const boards: ReadonlyMap<string, BoardOutcome>[] = [];
   const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
   const places = [...flows.values()].map(({ kind, w }) => placeKept(setup, kind.address, w, labels));
-  const named = await whomAndWhat(ctx.db, m, setup.boards);
+  const named = await whomAndWhat(ctx.db, m, [...setup.boards.flatMap((b) => b.filter ?? []), ...jqlsOf(setup.automations?.list)]);
   const own = places.map((k) => placeAt(m.project, k, mapping.people, named));
   const siblings = await siblingsOf(ctx.db, m, named);
   for (const { kind, w } of flows.values()) {
@@ -215,12 +217,15 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const next = mergedViews(before, by, made.views);
     if (JSON.stringify(next) !== JSON.stringify(before)) await keepBoardViews(ctx.db, m.workspace_id, place, next);
   }
+  const kinds = [...flows.values()].sort((a, b) => Number(b.kind.id === home.id) - Number(a.kind.id === home.id));
+  const rules = await mirrorRules(ctx, p, { project: m.project, home: home.address, kinds, setup, mapping, labels, named });
+  lines.push(...rules.lines);
   const known = await keepVersions(ctx, p, m, setup, lines);
   const tiles = setup.dashboards ? tilePlace(m.project, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }) : undefined;
   const drew = setup.dashboards && ws && tiles ? await keepDashboards(ctx, m, ws.slug, setup.dashboards, tiles, lines) : undefined;
   await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}) } satisfies MirrorSetup)]);
-  ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
-  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], unasked, asksUnread: [...unreadAsks], ...(drew ? { drew } : {}), lines };
+  ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, rules: rules.written, lines: lines.length });
+  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], unasked, asksUnread: [...unreadAsks], rules: rules.became, ...(drew ? { drew } : {}), lines };
   return { drawn, remapped: text !== undefined, views, lines, outcome };
 }
 

@@ -64,9 +64,9 @@ export interface Named {
   readonly parents: ReadonlyMap<string, string>;
 }
 
-/** The people and the parents the boards' filters name, as the hub holds them: a person by their email, or by the account a ticket named them with, and a parent as the item any mirror of the site made of it. */
-export async function whomAndWhat(db: Db, m: MirrorRow, boards: readonly SetupBoard[]): Promise<Named> {
-  const named = boards.flatMap((b) => (b.filter ? [namedIn(b.filter)] : []));
+/** The people and the parents these filters name, as the hub holds them: a person by their email, or by the account a ticket named them with, and a parent as the item any mirror of the site made of it. */
+export async function whomAndWhat(db: Db, m: MirrorRow, filters: readonly string[]): Promise<Named> {
+  const named = filters.map(namedIn);
   const keys = [...new Set(named.flatMap((n) => n.keys))];
   const accounts = new Map([...new Set(named.flatMap((n) => n.words))].flatMap((w) => [[trackerAddress(m.site, w), w] as const]).filter((x): x is readonly [string, string] => x[0] !== undefined));
   const held = accounts.size

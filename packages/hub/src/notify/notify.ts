@@ -45,7 +45,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'token', 'tools', 'voice'] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', 'rule', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'token', 'tools', 'voice'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
@@ -55,6 +55,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   'publication-failed': 'Something failed to publish',
   status: 'A status update you follow is out',
   job: 'A job of yours finished, with its report',
+  rule: 'A rule of a space tells you something, or one you lead stopped',
   mention: 'Someone mentions you',
   assigned: 'You are given an item',
   delegated: 'An item is handed to your agents',
@@ -95,6 +96,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   'publication-failed': 'email',
   status: 'inbox',
   job: 'inbox',
+  rule: 'inbox',
   mention: 'inbox',
   assigned: 'inbox',
   delegated: 'inbox',

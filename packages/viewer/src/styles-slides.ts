@@ -20,7 +20,7 @@ export const SLIDE_STYLES = `
 .v-slides-pick:focus-visible{outline:none}
 .v-slides-pick:focus-visible .v-slides-thumb{box-shadow:var(--ring)}
 .v-slides-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
-.v-slides-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.v-slides-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none}
 .v-slide-frame{position:relative;width:100%;height:100%;overflow:hidden}
 .v-slide-plane{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
 .v-slide-plane>svg{display:block;width:100%;height:100%}

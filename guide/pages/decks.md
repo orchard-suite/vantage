@@ -56,6 +56,8 @@ Go forward with the arrow keys, Page Down, or a clicker. Press Esc to stop.
 
 On a phone, turn it sideways for the largest slide. Swipe left or right to change slides, and press the cross at the top right to stop.
 
+To see something small, put two fingers on the slide and spread them. Move the slide with one finger. Pinch it back to its full size before you swipe to the next one. This works in the normal view too.
+
 ---
 
 ## See your notes while you present

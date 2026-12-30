@@ -2,16 +2,15 @@
  * A deck in its own slide view (VAN-3033), as slide software shows one:
  * one slide at a time, fitted whole, with a strip of every slide beside it
  * (under it on a phone), the slide's number, and buttons, arrow keys, and a
- * swipe to move; under the slide, the presenter's panel (deck-notes.ts). A deck never sits on the diagram canvas. The hub sends the
+ * swipe to move, and two fingers to look closer (slide-touch.ts); under the slide, the presenter's panel (deck-notes.ts). A deck never sits on the diagram canvas. The hub sends the
  * slides as one stacked picture, shown in the frames of deck-frame.ts.
  */
 import type { BundleView } from './bundle.ts';
 import { h, iconButton } from './dom.ts';
 import { SpeakerPanel } from './deck-notes.ts';
 import { frame, SlideFrame } from './deck-frame.ts';
+import { touchSlide } from './slide-touch.ts';
 
-/** How far a finger moves sideways before a swipe turns the slide. */
-const SWIPE = 40;
 /** The keys slide software turns slides with, a presenter's clicker among them (it sends Page Up and Page Down). */
 const TURNS: Readonly<Record<string, 1 | -1 | 'first' | 'last'>> = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1, Home: 'first', End: 'last' };
 
@@ -58,11 +57,10 @@ export class SlideShow {
     this.strip.setAttribute('aria-label', 'Slides');
     this.el.append(this.strip, main, this.source);
     this.el.setAttribute('aria-roledescription', 'slide view');
-    let x0 = 0;
-    this.stage.addEventListener('touchstart', (e) => (x0 = e.touches[0]?.clientX ?? 0), { passive: true });
-    this.stage.addEventListener('touchend', (e) => {
-      const dx = (e.changedTouches[0]?.clientX ?? x0) - x0;
-      if (Math.abs(dx) > SWIPE) this.step(dx < 0 ? 1 : -1);
+    touchSlide(this.stage, {
+      zoomed: () => this.shown?.zoomed ?? false,
+      move: (by, from, to) => this.shown?.move(by, from, to),
+      turn: (d) => void this.step(d),
     });
     host.area.appendChild(this.el);
   }
