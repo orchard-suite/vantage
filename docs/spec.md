@@ -3078,8 +3078,8 @@ export interface IndexTarget {
   turn and its work is the word on the line, the hover card names each
   piece of work, and opening the chat goes to the card of the work its
   line spoke of. A conversation opened on an item
-  shows its kind as an emoji on its row (a builder, a shaping chat, or a
-  Sprout chat) and whose move it is as a sign and a word. Its job, which
+  shows its kind as an emoji on its row (an agent that works by itself, as
+  a builder or a plan's check does, a shaping chat, or a Sprout chat) and whose move it is as a sign and a word. Its job, which
   is the step's own name or Building, the item's key, what a paused step
   still needs, and why a settled one was put away stand on the row's hover
   card, which a finger held on the row opens on a phone; the dock's header
@@ -5395,7 +5395,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   proposal as rows with a box each: done, dropped, taken out, added,
   merged, split, and the order, which is one `arrange` change worked out
   after the rest. Words typed under them go to the same conversation,
-  which revises the proposal. The hub never applies a refresh by itself.
+  which revises the proposal. The conversation has the agent's emoji, in
+  the hub's list and on the person's machine, and the hub settles it once
+  its answer is in; one that asks, failed, or ended with no answer stays
+  in the list. The hub never applies a refresh by itself.
   Applying it or leaving the plan as it is sets the plan's `checked`
   label to the day, which the plan and its line in the list say.
   A running sprint is one line on Today (each the reader owns or has

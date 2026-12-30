@@ -17,6 +17,11 @@
  *   conversation back. One whose turn failed stays, and one its person
  *   brought back stays until its next turn ends. Its machine puts its own
  *   copy away by the same rule (put-away.ts).
+ * - A conversation that reads a plan again is an agent's too: it is
+ *   settled once it answered with the changes it proposes, which wait on the
+ *   plan's page, and kept until its person applies or leaves them, since
+ *   what they say there goes to it. One that asks, failed, or ended with no
+ *   answer stays.
  * - A settled one whose work is over is deleted a day later. The day lets
  *   its person read the last answer. A message brings it back, and it is
  *   settled again once Sprout answered. One its person brought back by hand
@@ -41,7 +46,7 @@ import type { AppContext } from '../context.ts';
 import { channelName, type Db } from '../db/db.ts';
 import { clockIn } from '../day.ts';
 import { zoneOfPerson } from './day.ts';
-import { CLAIMS, NO_TURN, NOTHING_OWED, OVER, OVER_AT, STEP_OPEN } from './chat-step.ts';
+import { ANSWERED, CLAIMS, NO_TURN, NOTHING_OWED, OVER, OVER_AT, STEP_OPEN } from './chat-step.ts';
 import { CANNOT_GO_ON } from '../tracking/facts.ts';
 import { tellItemPeople } from './on-item.ts';
 import { removeConversations, SPROUT_PERSON_PREFIX } from './store.ts';
@@ -63,6 +68,9 @@ const FINISHED = `exists (select 1 from item_rows i where i.id = c.item_id and (
 
 /** Finished, with nothing owed either way. */
 export const READY = `(c.works is not null and ${FINISHED} and exists (select 1 from item_rows i where i.id = c.item_id and ${NOTHING_OWED}))`;
+
+/** A plan's read that gave its answer, and that its person did not bring back since. It is put away then, and kept until they answer it: their next words go to it. */
+const READ = `(${READY} or ((c.brought_back_at is null or c.brought_back_at < c.ended_at) and exists (select 1 from item_rows i where i.id = c.item_id and ${ANSWERED} and ${NOTHING_OWED})))`;
 
 /** Its step still stands open: its person finds it in their list however long it takes. */
 const UNFINISHED = `exists (select 1 from item_rows i where i.id = c.item_id and ${STEP_OPEN})`;
@@ -125,7 +133,7 @@ export async function settleFinished(tx: Db, items?: readonly string[]): Promise
   const only = items ? 'and c.item_id = any($1::text[])' : '';
   const args = items ? [items] : [];
   const back = await tx.query<Settled>(`update sprout_conversations c set settled_at = null, settled_why = null, unsettled_at = now() where c.settled_why = 'finished' ${only} and ${UNFINISHED} returning c.id, c.user_id, c.works`, args);
-  const settled = await tx.query<Settled>(`update sprout_conversations c set settled_at = now(), settled_why = 'finished', brought_back_at = null where c.settled_at is null and c.works is not null ${only} and ${AT_REST} and ${READY} returning c.id, c.user_id, c.works`, args);
+  const settled = await tx.query<Settled>(`update sprout_conversations c set settled_at = now(), settled_why = 'finished', brought_back_at = null where c.settled_at is null and c.works is not null ${only} and ${AT_REST} and ${READ} returning c.id, c.user_id, c.works`, args);
   const shelved = await shelveBuilders(tx, only, args);
   await tellSettled(tx, [...back, ...settled, ...shelved]);
   return [...settled, ...shelved].map((r) => r.id);

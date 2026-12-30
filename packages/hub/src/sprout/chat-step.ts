@@ -34,6 +34,10 @@ export const runOfChat = (r: string): string =>
 export const ASKED = `(select coalesce(array_agg(q ->> 'id'), '{}') from jsonb_array_elements(case when i.class in ('done', 'parked') then '[]'::jsonb else i.questions end) q
   where exists (select 1 from item_events a where a.item_id = i.id and a.type = 'asked' and a.data ->> 'id' = q ->> 'id' and ${runOfChat('a.run')}))`;
 
+/** It read its plan again and answered: its turn is over, and the changes it proposes since it was last spoken to wait on their person, on the plan's page (tracking/plan-refresh.ts). */
+export const ANSWERED = `(c.works = 'refresh' and c.state = 'done' and exists (select 1 from items r join item_kinds k on k.id = r.kind_id join item_bodies b on b.id = r.body_id
+  where r.org_id = c.org_id and k.root = 'proposal' and r.class = 'not-started' and r.updated_at > coalesce(c.sent_at, c.created_at) and b.text ~* ('refresh:[^}]*\\mplan:\\s*["'']?' || i.key || '\\M')))`;
+
 /** Nothing runs, and nothing waits to be sent. */
 export const NO_TURN = `(c.state <> 'working' and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken')))`;
 

@@ -5,8 +5,10 @@
  * the code as well as the hub. It speaks first, and it answers with one
  * proposal, which the plan's page draws as changes to tick
  * (web/plan-refresh.ts); the person's next words go to the same
- * conversation, and it revises that proposal. One refresh of a plan stands
- * at a time: a new one settles the one before and withdraws its proposal.
+ * conversation, and it revises that proposal. The hub puts the conversation
+ * away once it has answered (tidy.ts), and those words bring it back. One
+ * refresh of a plan stands at a time: a new one settles the one before and
+ * withdraws its proposal.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -127,14 +129,17 @@ export interface Reading {
   readonly since: Date;
 }
 
-/** The newest conversation reading each plan that its person has not settled, whose plan was not checked since it was last spoken in. */
+/** A plan's read stands until its person puts it away: the hub takes one that gave its answer off their list, and it still is the read. */
+const STANDS = "(c.settled_at is null or c.settled_why = 'finished')";
+
+/** The newest conversation reading each plan that stands, whose plan was not checked since it was last spoken in. */
 export async function readingsOf(db: Db, orgId: string, planIds: readonly string[]): Promise<Map<string, Reading>> {
   if (!planIds.length) return new Map();
   const rows = await db.query<{ id: string; item_id: string; user_id: string; state: ConversationState; since: Date }>(
     `select distinct on (c.item_id) c.id, c.item_id, c.user_id, coalesce(c.sent_at, c.created_at) as since,
             case when exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') then 'working' else c.state end as state
        from sprout_conversations c
-      where c.org_id = $1 and c.item_id = any($2::text[]) and c.works = 'refresh' and c.settled_at is null
+      where c.org_id = $1 and c.item_id = any($2::text[]) and c.works = 'refresh' and ${STANDS}
         and not exists (select 1 from item_events e where e.item_id = c.item_id and e.type = 'changed' and e.data -> 'labels' ? 'checked' and e.at > coalesce(c.sent_at, c.created_at))
       order by c.item_id, c.created_at desc`,
     [orgId, [...planIds]],
@@ -143,10 +148,10 @@ export async function readingsOf(db: Db, orgId: string, planIds: readonly string
 }
 
 /** The caller's own reading of the plan, if one stands. */
-const mine = (db: Db, o: Owner, planId: string): Promise<{ id: string; state: ConversationState } | undefined> =>
-  maybe<{ id: string; state: ConversationState }>(
+const mine = (db: Db, o: Owner, planId: string): Promise<{ id: string; state: ConversationState; away: boolean } | undefined> =>
+  maybe<{ id: string; state: ConversationState; away: boolean }>(
     db,
-    "select id, state from sprout_conversations where org_id = $1 and user_id = $2 and item_id = $3 and works = 'refresh' and settled_at is null order by created_at desc limit 1",
+    `select c.id, c.state, c.settled_at is not null as away from sprout_conversations c where c.org_id = $1 and c.user_id = $2 and c.item_id = $3 and c.works = 'refresh' and ${STANDS} order by c.created_at desc limit 1`,
     [o.orgId, o.userId, planId],
   );
 
@@ -181,7 +186,7 @@ export async function refreshPlan(ctx: AppContext, chats: SproutChats, p: Princi
     return { conversation: held.id };
   }
   if (held?.state === 'working' && !says) return { conversation: held.id };
-  if (held) await putAway(ctx, chats, o, held.id);
+  if (held && !held.away) await putAway(ctx, chats, o, held.id);
   // A read that starts over takes the place of the changes the last one left unanswered; one told what to change keeps them until it writes its own.
   if (!says) {
     const old = await openRefresh(ctx.db, p.orgId, f.item.key);

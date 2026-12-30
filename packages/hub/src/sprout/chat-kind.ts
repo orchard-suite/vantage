@@ -4,9 +4,9 @@
  * same one, so a chat looks alike in both.
  */
 
-/** The day, building an item, shaping one, or whatever its person asks. */
-export type ChatKind = 'chief' | 'build' | 'shape' | 'sprout';
+/** The day, building an item, shaping one, reading a plan again, or whatever its person asks. One an agent works by itself, and that puts itself away, has the agent's emoji. */
+export type ChatKind = 'chief' | 'build' | 'shape' | 'check' | 'sprout';
 
-export const chatKind = (c: { readonly day?: string | null | undefined; readonly works?: string | null | undefined }): ChatKind => (c.day ? 'chief' : c.works === 'start' ? 'build' : c.works === 'step' ? 'shape' : 'sprout');
+export const chatKind = (c: { readonly day?: string | null | undefined; readonly works?: string | null | undefined }): ChatKind => (c.day ? 'chief' : c.works === 'start' ? 'build' : c.works === 'step' ? 'shape' : c.works === 'refresh' ? 'check' : 'sprout');
 
-export const KIND_EMOJI: Readonly<Record<ChatKind, string>> = { chief: '💼', build: '🤖', shape: '💭', sprout: '🌱' };
+export const KIND_EMOJI: Readonly<Record<ChatKind, string>> = { chief: '💼', build: '🤖', shape: '💭', check: '🤖', sprout: '🌱' };

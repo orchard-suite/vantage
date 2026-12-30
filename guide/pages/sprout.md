@@ -308,7 +308,7 @@ The full page has a list of your conversations on the left.
 
 ![The list of conversations](pictures/sprout-list.webp)
 
-Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, 🤖 one that builds an item, or 💼 the one that runs your day.
+Each one stands under the [space](view:spaces) it is about. The picture in front says what kind it is: 🌱 a chat with Sprout, 💭 one that plans an item, 🤖 an agent that works by itself, or 💼 the one that runs your day.
 
 In each space, what needs you is at the top. The word at the end of the line says why.
 
@@ -340,6 +340,8 @@ To move a conversation to another space, right-click it and press **Move to spac
 Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back. A conversation stays while work you started from it is still open.
 
 A builder's conversation puts itself away. It goes when the item is done, when it has to wait, and when it asks you something, since the question is in your [Inbox](view:inbox). It comes back by itself when the builder goes on. One that failed stays in the list, so you see it.
+
+The conversation that [refreshes a plan](view:plans#refresh) puts itself away too, when its changes are ready. You find them on the plan. If you tell it what to change there, it comes back while it works.
 
 Drag a space by its name to move it up or down. Drag the edge of the list to make it wider, and press the edge twice to set it back.
 

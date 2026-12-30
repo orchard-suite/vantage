@@ -29,8 +29,8 @@ export interface ChatMark {
   readonly key: string;
   readonly title: string;
   readonly href: string;
-  /** How it works the item: a step's button, or Start. None for one that only asks about it. */
-  readonly works?: 'step' | 'start';
+  /** What it does with the item: works it, from a step's button or Start, or reads a plan again. None for one that only asks about it. */
+  readonly works?: 'step' | 'start' | 'refresh';
   /** The job it was opened for: the step's own name, or Building. */
   readonly tag?: string;
   /** The step ends as this is approved: a work item's design, or a plan. */
