@@ -62,6 +62,9 @@ export interface Watch {
 export function createWatch(ctx: AppContext, now: () => number = Date.now): Watch {
   const seen = new Map<string, { readonly start: number; readonly things: Set<string>; told: boolean }>();
   let told = { start: now(), count: 0 };
+  // Counted from zero, so an alert on a rise sees the first one: a count that starts at one never rose.
+  for (const kind of ['keys', 'passcode', 'probing'] satisfies Suspicion[]) ctx.metrics.suspected.add(0, { kind });
+  for (const surface of ['api', 'mcp', 'browser'] satisfies Surface[]) ctx.metrics.auth.add(0, { outcome: 'revoked', surface });
 
   /** Notes one thing a caller tried; the count of different ones, the moment it first reaches `most`. */
   const note = (key: string, thing: string, most: number): { readonly first: boolean; readonly reached: boolean } => {
