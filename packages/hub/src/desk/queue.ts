@@ -60,6 +60,8 @@ export interface DeskRow {
   /** What kind of ask, in two or three words. */
   readonly what: string;
   readonly who: Asker;
+  /** For an item someone other than the reader filed: who did, by their address (VAN-5039). */
+  readonly from?: string;
   /** A line under the asker: where it sits, or what it waits on. */
   readonly where: string;
   /** The space it sits in, by name, when it sits in one. */
@@ -137,6 +139,8 @@ export interface PlanFacts {
 
 export interface DeskInput {
   readonly mine: Mine;
+  /** The reader as an item names who filed it, so what they filed never reads as from someone. Undefined for a fold nobody reads. */
+  readonly me: string | undefined;
   /** Keys among the items that wait on the reader whose kind is a proposal (VAN-3028). */
   readonly proposals: ReadonlySet<string>;
   /** What each proposal asks of its approver, by key, for those whose block parses. */
@@ -186,11 +190,20 @@ export interface Desk {
 
 const itemHref = (r: Pick<Row, 'workspace' | 'key'>): string => `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`;
 
-/** Who works or holds an item: its agent, else its first holder, else the hub. */
+/** Who works or holds an item: its agent, else its first holder, else the hub; an item nobody is on is from who filed it (fromOf). */
 function itemAsker(r: Row): Asker {
   if (r.agent) return { kind: 'agent', name: r.agent, live: !!r.beats };
   const h = r.holders[0];
   return h ? { kind: 'person', name: h } : { kind: 'hub' };
+}
+
+/** Rows whose line says who wants the reader's act, so an item nobody is on names who filed it there. */
+const ASKING: ReadonlySet<RowForm> = new Set(['move', 'task', 'question', 'proposal']);
+
+/** Who filed a row's item, when that is a person other than the reader (VAN-5039): the hub never stands in for them. */
+function fromOf(r: Bare, askers: ReadonlyMap<string, string>): Partial<Pick<DeskRow, 'from' | 'who'>> {
+  const from = ITEM_FORMS.has(r.form) && r.form !== 'review' ? askers.get(r.key) : undefined;
+  return from ? { from, ...(r.who.kind === 'hub' && ASKING.has(r.form) ? { who: { kind: 'person', name: from } } : {}) } : {};
 }
 
 /** A mention asks the reader something when its words ask a question. */
@@ -332,7 +345,9 @@ export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'ta
 export function deskQueue(i: DeskInput): Desk {
   const w = i.mine.waiting;
   const seen = new Set<string>();
-  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...askOf(r, i), ...goOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
+  const items = [...w.rows, ...i.orphan, ...i.freed, ...i.mine.stopped.rows, ...i.mine.due.rows, ...(i.mine.start?.rows ?? [])];
+  const askers = new Map(items.flatMap((r) => (r.asker && r.asker !== i.me ? [[r.key, r.asker] as const] : [])));
+  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...fromOf(r, askers), ...askOf(r, i), ...goOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
   const once = (bare: readonly Bare[]): DeskRow[] =>
     bare.map((r) => weigh(r)).filter((r) => {
       const k = r.form === 'record' || r.form === 'batch' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;

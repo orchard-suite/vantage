@@ -10,6 +10,7 @@ import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
 import { showcaseAfter, type Shot, type Showcase, type ShowcaseVerdict } from './showcase-shape.ts';
 import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
+import type { Came } from './came-words.ts';
 import { liveAfter, type LiveRun, type RunEvent } from './run-shape.ts';
 import type { Failed } from './failed-shape.ts';
 import type { Reached } from './reached-shape.ts';
@@ -95,8 +96,7 @@ export interface ItemState {
   readonly go: Go | null;
   /** A finished plan's review (VAN-3211): open until its owner finishes or skips it; null for one that asks for none. */
   readonly review: Review | null;
-  /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */
-  readonly tags: readonly string[];
+  /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */ readonly tags: readonly string[];
   readonly position: number;
   readonly events: number;
   readonly notes: number;
@@ -185,7 +185,7 @@ export interface Submitted extends Submitter {
 
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
-  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null; /** The inbox its filing took it past: its own team filed it, so it never waited there (VAN-3214). */ readonly tookOn?: string }
+  | { readonly type: 'created'; readonly key: string; readonly number: number; /** The series it numbers in (VAN-3144); absent on an item made while each kind kept its own, whose series carries the kind's id. */ readonly series?: string; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null; /** How it came in (VAN-5039); absent on an item filed before the way was kept, whose event's actor says it. */ readonly came?: Came; /** The inbox its filing took it past: its own team filed it, so it never waited there (VAN-3214). */ readonly tookOn?: string }
   /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
   | { readonly type: 'mirrored'; readonly at: string; /** When the tracker itself last changed the ticket, where the mirror read it; a fill, which reads only fields, names none. */ readonly tracked?: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
   /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */

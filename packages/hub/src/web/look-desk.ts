@@ -173,6 +173,7 @@ export const DESK_CSS = `
 .sg-card>header,.sg-board>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-s)}
 .sg-board>header b{color:var(--ink);font-weight:var(--w-medium)}
 .sg-t{margin:0;font-weight:var(--w-medium);line-height:1.45;overflow-wrap:anywhere}
+.sg-whose{margin:4px 0 -4px;font-size:var(--fs-s);font-weight:var(--w-medium);color:var(--muted)}
 .sg-ex{margin:0;color:var(--ink2);line-height:1.5;overflow-wrap:anywhere}
 .sg-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .sg-pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--sunken);color:var(--ink2);font-size:var(--fs-xs);font-weight:var(--w-medium)}

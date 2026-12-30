@@ -13,6 +13,7 @@ import { useState, type CSSProperties } from 'react';
 import type { Drop, Group, Grouping, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
+import { PersonName } from '../../kit/marks.tsx';
 import { useList } from './acts.tsx';
 import { CellView, MarkView, PropCells, RowKey, RowMark, RowTagView, SubLine } from './cells.tsx';
 import { PickBox, usePeekRow } from './rows.tsx';
@@ -42,11 +43,23 @@ function Add({ drop, where }: { readonly drop: Group['drop']; readonly where: st
 /** The properties a card shows as faces at the right end of its last line, where the row shows them: who holds it and who owns it. */
 const FACES = ['holder', 'owner'];
 
+/** Who a card is from (VAN-5039): its filer, where that is someone other than the reader. The list says it under its own heading. */
+function From({ r }: { readonly r: ListRow }) {
+  const l = useList();
+  const by = l.d.props.includes('asker') ? r.cells['asker'] : undefined;
+  if (by?.kind !== 'person' || by.you) return null;
+  return (
+    <span className="ls-sub">
+      From <PersonName who={by.who} />
+    </span>
+  );
+}
+
 /** A card is the row folded to a column's width: its mark and key, its title and its line under it, then its properties with the faces last. */
 function Card({ r, at }: { readonly r: ListRow; readonly at?: Group }) {
   const l = useList();
   const { className, ...drag } = l.row(r, at);
-  const has = (only: boolean) => l.d.props.some((p) => FACES.includes(p) === only && (r.brief?.[p] ?? r.cells[p]));
+  const has = (only: boolean) => l.d.props.some((p) => p !== 'asker' && FACES.includes(p) === only && (r.brief?.[p] ?? r.cells[p]));
   return (
     <article className={`bd-card${r.quiet ? ' quiet' : ''}${className}`} {...usePeekRow(r)} {...drag}>
       <div className="bd-l1">
@@ -55,10 +68,11 @@ function Card({ r, at }: { readonly r: ListRow; readonly at?: Group }) {
         <RowKey r={r} />
       </div>
       <span className="ls-t">{r.title}</span>
+      <From r={r} />
       {r.sub ? <SubLine s={r.sub} /> : null}
       {has(false) || has(true) ? (
         <div className="bd-l3">
-          <PropCells r={r} d={l.d} except={FACES} />
+          <PropCells r={r} d={l.d} except={[...FACES, 'asker']} />
           <span className="sp" />
           <PropCells r={r} d={l.d} only={FACES} />
         </div>

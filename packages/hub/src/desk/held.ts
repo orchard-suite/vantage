@@ -20,7 +20,7 @@ import { deskQueue, ITEM_FORMS, type Desk, type PlanFacts, type Question } from 
 import { isAsk } from './words.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
 import type { Started } from '../web/go-words.ts';
-import { readDesk, type DeskParts } from './read.ts';
+import { meOf, readDesk, type DeskParts } from './read.ts';
 import { currentWork } from '../load/work.ts';
 import { CATCH_UP_MS, reached, waitFor } from '../models/model.ts';
 import { DESK_MODEL, wantDesks } from '../models/desk.ts';
@@ -164,7 +164,7 @@ export async function askedItems(ctx: AppContext, p: Principal): Promise<string[
 /** The Desk folded from the reader's row and their work, without what they snoozed (VAN-3141). */
 export async function heldQueue(ctx: AppContext, p: Principal, held: Held, names: (slug: string) => string, work: Mine = held.mine): Promise<{ desk: Desk; mine: Mine }> {
   const m = await snoozeMine(ctx, p, work, held.parts);
-  return { desk: deskQueue({ ...snoozeParts(held.parts, m), mine: m, names }), mine: m };
+  return { desk: deskQueue({ ...snoozeParts(held.parts, m), mine: m, me: await meOf(ctx, p), names }), mine: m };
 }
 
 /** The reader's own work (VAN-3024) from their row, with the approvals another system holds as last read; a page of another size is read from the sources. */
