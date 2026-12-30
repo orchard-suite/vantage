@@ -5,6 +5,7 @@ import { JiraSourceSchema } from './jira.ts';
 import { cronOf } from './jira-cron.ts';
 import { readJiraSetup } from './jira-setup.ts';
 import { TrackerSetupSchema } from './setup.ts';
+import { componentValue } from './ticket.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
 const config = JiraSourceSchema.parse({ url: 'https://example.atlassian.net', project: 'BCN', email: 'ada@example.com', token: 'https://vault.example.com/secrets/jira' });
@@ -25,8 +26,8 @@ const DASHBOARD_ROUTES = [
   { match: /\/dashboard\/23\/gadget$/, json: { errorMessages: ['no'] }, status: 403 },
 ];
 
-/** Jira's setup routes; `refused` answers the project's statuses with that status, `workflows` its workflows, `versions` its versions, and `asks` its forms and what a new ticket needs. */
-export function setupRoutes(o: { refused?: number; workflows?: number; versions?: number; asks?: number } = {}) {
+/** Jira's setup routes; `refused` answers the project's statuses with that status, `workflows` its workflows, `versions` its versions, `components` its components, and `asks` its forms and what a new ticket needs. */
+export function setupRoutes(o: { refused?: number; workflows?: number; versions?: number; components?: number; asks?: number } = {}) {
   return [
     o.workflows ? { match: /\/api\/3\/workflows$/, json: { errorMessages: ['no'] }, status: o.workflows } : { match: /\/api\/3\/workflows$/, file: 'jira-workflows.json' },
     { match: /\/project\/BCN\/role$/, json: { 'QA leads': 'https://example.atlassian.net/rest/api/3/project/10000/role/10100' } },
@@ -45,6 +46,7 @@ export function setupRoutes(o: { refused?: number; workflows?: number; versions?
     o.refused ? { match: /\/project\/BCN\/statuses$/, json: { errorMessages: ['no'] }, status: o.refused } : { match: /\/project\/BCN\/statuses$/, file: 'jira-project-statuses.json' },
     o.versions ? { match: /\/project\/BCN\/versions$/, json: { errorMessages: ['no'] }, status: o.versions } : { match: /\/project\/BCN\/versions$/, file: 'jira-project-versions.json' },
     { match: /\/project\/BCN$/, json: { id: '10000', key: 'BCN', name: 'Beacon' } },
+    o.components ? { match: /\/project\/BCN\/components$/, json: { errorMessages: ['no'] }, status: o.components } : { match: /\/project\/BCN\/components$/, file: 'jira-project-components.json' },
     { match: /\/agile\/1\.0\/board\?projectKeyOrId=BCN/, file: 'jira-boards.json' },
     ...[1, 2, 3, 4].map((id) => ({ match: new RegExp(`/agile/1\\.0/board/${id}/configuration$`), file: `jira-board-${id}-configuration.json` })),
     { match: /\/filter\/102$/, json: { errorMessages: ['The filter is private'] }, status: 403 },
@@ -87,10 +89,27 @@ describe('jira setup reader (VAN-3052)', () => {
     });
   });
 
-  test('versions Jira refuses are said, and the workflow and boards still come across', async () => {
-    const f = fixtureFetch(dir, setupRoutes({ versions: 403 }));
+  test('a component names whom it assigns only when that person is its own, never the project default', async () => {
+    const f = fixtureFetch(dir, setupRoutes());
+    const setup = TrackerSetupSchema.parse(await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' })));
+    expect(setup.components).toEqual({
+      list: [
+        { id: '10300', name: 'Payments', assignee: { login: 'acct-ada', name: 'Ada' } },
+        { id: '10301', name: 'Web', assignee: { login: 'acct-bob', name: 'Bob' } },
+        { id: '10302', name: 'Search, "old"' },
+        { id: '10303', name: 'Docs' },
+        { id: '10304', name: 'Wallet' },
+      ],
+    });
+    // As a ticket's value and in a rule's query, a name can hold neither the comma between values nor a quote.
+    expect(setup.components!.list.map((c) => componentValue(c.name))).toEqual(['Payments', 'Web', 'Search / old', 'Docs', 'Wallet']);
+  });
+
+  test('versions or components Jira refuses are said, and the workflow and boards still come across', async () => {
+    const f = fixtureFetch(dir, setupRoutes({ versions: 403, components: 403 }));
     const setup = await readJiraSetup(fixtureContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }));
     expect(setup.versions).toEqual({ list: [], unread: 'they could not be read: Jira answered 403' });
+    expect(setup.components).toEqual({ list: [], unread: 'they could not be read: Jira answered 403' });
     expect([setup.statuses.length, setup.boards.length]).toEqual([7, 4]);
   });
 
@@ -162,7 +181,7 @@ describe('jira setup reader (VAN-3052)', () => {
       ['Cancel', 'any', '10005'],
     ]);
     expect(moves[1]!.who).toEqual([[{ is: 'assignee', name: 'the assignee' }, { is: 'person', name: '2 people named by account' }]]);
-    expect(JSON.stringify(setup)).not.toContain('acct-');
+    expect(JSON.stringify(setup.workflows)).not.toContain('acct-');
     // Either of a role and a group, and a permission besides.
     expect(moves[3]!.who).toEqual([[{ is: 'role', id: '10100', name: 'QA leads' }, { is: 'group', id: 'g-qa', name: 'qa-team' }], [{ is: 'permission', name: 'CLOSE_ISSUES' }]]);
     expect(moves[3]!.rules!.map((r) => [r.part, r.says])).toEqual([['condition', 'keeps off whoever made an earlier move'], ['action', 'copies one field to another: reporter, Assignee'], ['action', 'sets a field: Due Date'], ['action', 'sets a field: Labels'], ['action', 'sets a field: reporter']]);

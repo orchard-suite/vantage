@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
-import { HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type FilledTicket, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+import { componentValue, HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type FilledTicket, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 import { extraValue, JIRA_FIELD_IDS, JIRA_FIELDS, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
 
 export { JIRA_FIELDS } from './jira-fields.ts';
@@ -116,7 +116,7 @@ function fieldsOf(f: JiraIssue['fields'], extra: ExtraFields): Record<string, Ti
   if (assignee) out['Assignee'] = { type: 'people', people: [assignee] };
   if (f.labels?.length) out['Labels'] = { type: 'choice', values: f.labels };
   for (const [field, key] of Object.entries(NAMED)) {
-    const values = ((f[key] as unknown[] | undefined) ?? []).flatMap((c) => name(c) ?? []);
+    const values = ((f[key] as unknown[] | undefined) ?? []).flatMap((c) => name(c) ?? []).map((v) => (field === 'Components' ? componentValue(v) : v));
     if (values.length) out[field] = { type: 'choice', values };
   }
   if (typeof f['duedate'] === 'string') out['Due Date'] = { type: 'date', date: f['duedate'] };

@@ -5,7 +5,8 @@
  * (VAN-3175), what a new ticket needs, and the boards its people look at. The
  * hub makes the statuses and moves the mirror kind's lifecycle and each
  * board a shared view of that kind's board (VAN-3101), and each version a
- * milestone (VAN-3071), and each shared dashboard a dashboard of the
+ * milestone (VAN-3071), and each component a value of a field with a rule for
+ * whom it assigns, and each shared dashboard a dashboard of the
  * mirror's space (`dashboards.ts`). With them come the custom fields the
  * mapping reads, by id and name, as boards' filters name them. It keeps
  * the tracker's own names; the hub decides what each becomes. About once a
@@ -14,6 +15,7 @@
  */
 import { z } from 'zod';
 import { SetupDashboardsSchema } from './dashboards.ts';
+import { TicketPersonSchema } from './ticket.ts';
 import { TrackerUsesSchema } from './uses.ts';
 
 /** The most statuses, boards, and columns of one board a setup carries. */
@@ -27,6 +29,7 @@ export const SETUP_RULES_MAX = 100;
 /** The most fields one rule, one form, or one ticket type asks for. */
 export const SETUP_ASKS_MAX = 200;
 export const SETUP_VERSIONS_MAX = 5000;
+export const SETUP_COMPONENTS_MAX = 1000;
 /** The longest a version's description may be; a longer one is cut where it is read. */
 export const VERSION_DESCRIPTION_MAX = 20_000;
 
@@ -135,6 +138,14 @@ export const SetupVersionSchema = z
   })
   .strict();
 
+export const SetupComponentSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    name: z.string().min(1).max(300),
+    assignee: TicketPersonSchema.optional().describe('Whom the tracker gives a new ticket in it; absent when the project decides, or nobody gets it'),
+  })
+  .strict();
+
 /** The most automation rules a setup carries, and the most steps of one. */
 export const SETUP_AUTOMATIONS_MAX = 100;
 export const SETUP_STEPS_MAX = 100;
@@ -224,6 +235,14 @@ export const TrackerSetupSchema = z
       .strict()
       .optional()
       .describe("The project's versions, each a milestone in the mirror's space"),
+    components: z
+      .object({
+        list: z.array(SetupComponentSchema).max(SETUP_COMPONENTS_MAX),
+        unread: z.string().max(500).optional().describe('What of them was not read, and why, when some or all were not'),
+      })
+      .strict()
+      .optional()
+      .describe("The project's components, each with whom it gives new tickets to"),
     automations: z
       .object({
         list: z.array(SetupAutomationSchema).max(SETUP_AUTOMATIONS_MAX),
@@ -247,6 +266,7 @@ export type SetupTransition = z.output<typeof SetupTransitionSchema>;
 export type SetupWorkflow = z.output<typeof SetupWorkflowSchema>;
 export type SetupBoard = z.output<typeof SetupBoardSchema>;
 export type SetupVersion = z.output<typeof SetupVersionSchema>;
+export type SetupComponent = z.output<typeof SetupComponentSchema>;
 export type SetupStart = z.output<typeof SetupStartSchema>;
 export type SetupPerson = z.output<typeof SetupPersonSchema>;
 export type SetupAutomation = z.output<typeof SetupAutomationSchema>;
