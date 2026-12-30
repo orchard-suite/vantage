@@ -10,7 +10,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { lineage } from '../scopes/repo.ts';
-import type { FieldName, Policy, PolicyFields } from './policy-schema.ts';
+import type { FieldName, Policy, PolicyFields, WorkRule } from './policy-schema.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { once } from '../load/loader.ts';
 
@@ -31,8 +31,10 @@ export interface Effective {
   readonly separate: boolean;
   readonly agents: boolean;
   readonly escalateDays: number | null;
+  /** What work gets an item here (VAN-3201). */
+  readonly work: WorkRule;
   /** The layer each field came from; a field no layer set is absent. */
-  readonly from: Partial<Record<FieldName, Layer>>;
+  readonly from: Partial<Record<FieldName | 'work', Layer>>;
   /** The layer that locks the chain, when one does. */
   readonly lockedBy: Layer | null;
 }
@@ -72,12 +74,12 @@ export function heldChain(chain: readonly Layer[], policies: ReadonlyMap<string,
   return { chain: [...chain], lockedBy: null };
 }
 
-const DEFAULTS = { needs: 1, separate: false, agents: false } as const;
+const DEFAULTS = { needs: 1, separate: false, agents: false, work: 'features' } as const;
 
 /** The policy a chain gives, for plain records or for those that set a line. Pure: the caller loads the layers. */
 export function resolve(chain: readonly Layer[], policies: ReadonlyMap<string, Policy>, lines = false): Effective {
   const held = heldChain(chain, policies);
-  const from: Partial<Record<FieldName, Layer>> = {};
+  const from: Partial<Record<FieldName | 'work', Layer>> = {};
   const pick = <K extends FieldName>(k: K): PolicyFields[K] | undefined => {
     if (lines) {
       for (const layer of held.chain) {
@@ -97,12 +99,15 @@ export function resolve(chain: readonly Layer[], policies: ReadonlyMap<string, P
     }
     return undefined;
   };
+  const works = held.chain.find((layer) => policies.get(layer)?.work);
+  if (works) from.work = works;
   return {
     rulers: pick('rulers') ?? null,
     needs: pick('needs') ?? DEFAULTS.needs,
     separate: pick('separate') ?? DEFAULTS.separate,
     agents: pick('agents') ?? DEFAULTS.agents,
     escalateDays: pick('escalate_days') ?? null,
+    work: (works && policies.get(works)?.work) || DEFAULTS.work,
     from,
     lockedBy: held.lockedBy,
   };

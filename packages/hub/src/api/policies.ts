@@ -13,7 +13,7 @@ import { body, principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { requireRoom } from '../roles.ts';
 import { changeLayer, changePolicies, parsePoliciesText, policiesDoc, policiesThing, type PoliciesDoc } from '../decisions/policy-text.ts';
-import { PolicySchema, type Policy } from '../decisions/policy-schema.ts';
+import { PolicySchema, WORK_RULES, type Policy } from '../decisions/policy-schema.ts';
 import { governance } from '../governance/model.ts';
 import { access, reachOf } from '../governance/access.ts';
 import { writerName } from '../decisions/owner.ts';
@@ -38,6 +38,7 @@ const FormBody = z
     escalate_days: z.number().int().nullable().optional(),
     lines_rulers: z.string().max(4_000).optional(),
     lines_needs: z.number().int().nullable().optional(),
+    work: z.enum(['', ...WORK_RULES]).optional(),
     locked: z.boolean().optional(),
     dryRun: z.boolean().optional(),
   })
@@ -61,6 +62,7 @@ export function formPolicy(f: z.output<typeof FormBody>): Policy | null {
     ...(yes(f.agents) !== undefined ? { agents: yes(f.agents)! } : {}),
     ...(f.escalate_days ? { escalate_days: f.escalate_days } : {}),
     ...(Object.keys(lines).length ? { lines } : {}),
+    ...(f.work ? { work: f.work } : {}),
     ...(f.locked ? { locked: true } : {}),
   };
   const parsed = PolicySchema.safeParse(raw);
