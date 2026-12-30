@@ -70,10 +70,15 @@ export function callsOf(calls: readonly Call[]): Pick<Described, 'acts' | 'fails
 export async function describeTurn(db: Db, conversationId: string, turn: string): Promise<Described> {
   const [calls, times] = [
     await db.query<Call>(
-      `select s.body->>'call' as call, s.body->>'name' as name, s.body->'input' as input, left(e.body->>'output', 4000) as output, (e.body->>'error')::boolean as error, coalesce(e.at, s.at) as at
-         from sprout_events s
-         left join sprout_events e on e.conversation_id = s.conversation_id and e.body->>'kind' = 'tool.ended' and e.body->>'call' = s.body->>'call'
-        where s.conversation_id = $1 and s.body->>'kind' = 'tool.started' and s.body->>'turn' = $2 order by s.seq`,
+      // Each side is read out of its events once, then joined on those words: a join on the events themselves opens each one again for every call it is held against.
+      `with began as materialized (
+         select e.seq, e.at, e.body->>'call' as call, e.body->>'name' as name, e.body->'input' as input
+           from sprout_events e where e.conversation_id = $1 and e.body->>'kind' = 'tool.started' and e.body->>'turn' = $2),
+            ended as materialized (
+         select e.at, e.body->>'call' as call, left(e.body->>'output', 4000) as output, (e.body->>'error')::boolean as error
+           from sprout_events e where e.conversation_id = $1 and e.body->>'kind' = 'tool.ended')
+       select b.call, b.name, b.input, e.output, e.error, coalesce(e.at, b.at) as at
+         from began b left join ended e on e.call = b.call order by b.seq`,
       [conversationId, turn],
     ),
     await maybe<{ asked: Date | null; text: string | null; card: boolean; page: boolean; comment: boolean; opening: Date | null; ready: Date | null; started: Date | null; first: Date | null; ended_before: Date | null; before: string | null; before_at: Date | null }>(

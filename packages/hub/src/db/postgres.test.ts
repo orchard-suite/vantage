@@ -4,6 +4,7 @@ import { connectPostgres, stopAfter } from './postgres.ts';
 import { dropped, givenUp, PoolWait } from './lanes.ts';
 import { silentLogger } from '../log.ts';
 import { migrate, readMigrations } from './migrate.ts';
+import { blankDatabase } from './test-server.ts';
 import type { Db } from './db.ts';
 import type { AppContext } from '../context.ts';
 import { linksFor } from '../text/links.ts';
@@ -351,4 +352,24 @@ test('a database too busy for the links in a text fails the read that asked, nev
   } finally {
     process.off('unhandledRejection', keep);
   }
+});
+
+test('a transaction whose tables a release changed under it runs again whole, however many of its statements went stale', async () => {
+  const db = await blankDatabase();
+  const tables = Array.from({ length: 8 }, (_, i) => `t_stale_${i}`);
+  for (const t of tables) await db.exec(`create table ${t} (a int); insert into ${t} values (1)`);
+  const all = () => db.transaction(async (tx) => {
+    await tx.query('update t_stale_0 set a = a + $1::int', [1]);
+    let seen = 0;
+    for (const t of tables) seen += (await tx.query(`select * from ${t} where a >= $1`, [1])).length;
+    return seen;
+  });
+  // Side by side, so every connection of the pool holds the statements.
+  const each = () => Promise.all(Array.from({ length: 4 }, all));
+  expect(await each()).toEqual([8, 8, 8, 8]);
+  for (const t of tables) await db.exec(`alter table ${t} add column b int`);
+  expect(await each()).toEqual([8, 8, 8, 8]);
+  // The tries the database refused left nothing behind.
+  expect((await db.query<{ a: number }>('select a from t_stale_0'))[0]!.a).toBe(9);
+  await db.close();
 });
