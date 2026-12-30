@@ -23,10 +23,14 @@ export const guided = (l: KindLabel): boolean => !!(l.hint || (l.hints && Object
 
 /** What a label takes, in a few words: `one of: api, web`, `number from 1 to 5`. */
 export function labelShape(l: KindLabel): string {
-  if (l.type === 'choice') return `${l.required ? 'required, ' : ''}one of: ${(l.choices ?? []).join(', ')}`;
-  if (l.type === 'number' && (l.min !== undefined || l.max !== undefined)) return `number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`;
-  return l.type;
+  const must = l.required ? 'required, ' : '';
+  if (l.type === 'choice') return `${must}one of: ${(l.choices ?? []).join(', ')}`;
+  if (l.type === 'number' && (l.min !== undefined || l.max !== undefined)) return `${must}number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`;
+  return `${must}${l.type}`;
 }
+
+/** What a refusal says a label takes: a choice's values with when each applies, or its type, with what it is for. */
+export const labelTakes = (l: KindLabel): string => (l.type === 'choice' ? valuesWithHints(l) : `${labelShape({ ...l, required: undefined })}${l.hint ? ` (${l.hint})` : ''}`);
 
 const cut = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 3).trimEnd()}...` : text);
 

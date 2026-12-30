@@ -11,6 +11,7 @@ import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { GuideSchema } from './schema-guide.ts';
 import { z } from 'zod';
 import { KindLabelSchema } from './schema-labels.ts';
+import { MOVE_FIELDS } from './schema-move-fields.ts';
 import { GoalsSchema } from './schema-goals.ts';
 import { JOB_ACTS, STATE_REST, STEP_WORK, STEPS, StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
@@ -436,6 +437,7 @@ export const LifecycleMoveSchema = z
     job: z.enum(JOB_ACTS).optional().describe('Offered only where the item\'s space has a job installed and on that does this (VAN-3134): triage. Elsewhere the move is left out of every list of moves, and the hub refuses it'),
     step: z.enum(STEPS).optional().describe('A step whose doer the space sets (VAN-3135): plan or check. Who makes the move follows the level the space and the kind set for it, never this move\'s own rules alone: the check at proof is made by the hub alone, at agent by an agent that never held the item, at person by a person who did not work it; the plan at agent by its owner or an agent for them, at person by a person'),
     free: z.literal(true).optional().describe('Leave it out: the hub marks each move a free lifecycle gives (VAN-3154)'),
+    ...MOVE_FIELDS,
   })
   .strict();
 

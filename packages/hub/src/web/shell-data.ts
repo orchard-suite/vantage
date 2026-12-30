@@ -5,6 +5,7 @@
  * registries, so the Spaces panel draws the tree and the open space's
  * lines, and create offers every place the reader may file in.
  */
+import type { LabelType } from '../../../model/src/schema-labels.ts';
 import { personalArea, spaceArea } from '../areas/area.ts';
 import { areaDefinitions, type AreaDefinition, type AreaKind } from '../areas/definitions.ts';
 import { spaceName } from './library.ts';
@@ -85,13 +86,21 @@ export interface ShellScope {
   readonly parent?: string;
 }
 
+/** A field a new item of a kind is never made without. */
+export interface MustField {
+  readonly name: string;
+  readonly title: string;
+  readonly type: LabelType;
+  readonly choices?: readonly string[];
+}
+
 export interface ShellSpace {
   readonly slug: string;
   /** The scope it belongs to and the program it serves; either may be absent. */
   readonly scope?: string;
   readonly program?: string;
   /** Its kinds, by address and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Orchestrate page (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The types a new one picks from, where its kind requires a type (VAN-3211). */ readonly types?: readonly string[]; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
+  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Orchestrate page (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The types a new one picks from, where its kind requires a type (VAN-3211). */ readonly types?: readonly string[]; /** The other fields its kind requires, which create asks for (VAN-3175 point 5). */ readonly must?: readonly MustField[]; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -234,7 +243,8 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
           const job = jobOf(k.definition);
           const agent = starts.get(k.id);
           const types = k.definition.labels.find((l) => l.name === 'type' && l.required)?.choices;
-          return { ...(types ? { types } : {}), ...(agent ? { starts: { agent, name: startNames.get(agent) ?? 'an agent' } } : {}), address: k.address, name: k.name, count: counts.items[k.address] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
+          const must = k.definition.labels.filter((l) => l.required && l.name !== 'horizon' && !(types && l.name === 'type')).map((l) => ({ name: l.name, title: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), type: l.type, ...(l.choices ? { choices: l.choices } : {}) }));
+          return { ...(types ? { types } : {}), ...(must.length ? { must } : {}), ...(agent ? { starts: { agent, name: startNames.get(agent) ?? 'an agent' } } : {}), address: k.address, name: k.name, count: counts.items[k.address] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),

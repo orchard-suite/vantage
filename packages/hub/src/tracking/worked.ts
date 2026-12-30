@@ -320,7 +320,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       for (const to of worked && !tracked && !waits && !unmerged ? nothingToShip(def, s, proof) : []) {
         const was = s;
         const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: NOTHING_TO_SHIP, ...(classOf(def, to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
-        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${to}: ${NOTHING_TO_SHIP}`, named: await namer() });
+        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${to}: ${NOTHING_TO_SHIP}`, named: await namer(), heard: (x) => told.push({ ...x, actor: HUB }) });
         told.push({ before: was, after: s, data, actor: HUB });
       }
       // Work whose every line is met and waits on its release is still under way, held or not.
@@ -330,7 +330,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       if (failed) {
         const was = s;
         const data = { type: 'moved', from: s.state, to: failed.to, class: classOf(def, failed.to)!, note: `sent back: ${failed.failed.what}${failed.failed.link ? ` (${failed.failed.link})` : ''}`, proven: failed.at, failed: failed.failed } as const;
-        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${failed.to}: ${failed.failed.what}`, named: await namer() });
+        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${failed.to}: ${failed.failed.what}`, named: await namer(), heard: (x) => told.push({ ...x, actor: HUB }) });
         told.push({ before: was, after: s, data, actor: HUB });
         break;
       }
@@ -352,7 +352,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
         const was = s;
         const why = `${approvedBy?.length ? `approved in the pipeline by ${approvedBy.join(', ')}; ` : ''}${skipped?.length ? `live in production before anyone made ${skipped.join(', ')}; ` : ''}`;
         const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `${why}worked out from its proof (${summary})`, ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
-        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer() });
+        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer(), heard: (x) => told.push({ ...x, actor: HUB }) });
         told.push({ before: was, after: s, data, actor: HUB });
       }
       if (s === at) break;

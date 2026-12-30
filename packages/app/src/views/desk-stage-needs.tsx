@@ -63,13 +63,14 @@ function inputsOf(acts: readonly Act[]): NeedInput[] {
   return [...seen.values()];
 }
 
-function Field({ i, value, set }: { readonly i: NeedInput; readonly value: string; readonly set: (v: string) => void }) {
+/** One field, drawn as what it holds. */
+export function Field({ i, value, set }: { readonly i: NeedInput; readonly value: string; readonly set: (v: string) => void }) {
   if (i.kind === 'criteria') return <textarea className="field" rows={3} value={value} onChange={(e) => set(e.target.value)} aria-label={i.title} placeholder="One line for each thing that must be true when it is done" />;
   const options = i.kind === 'owner' || i.kind === 'scope' ? i.options : i.kind === 'label' && i.type === 'choice' ? (i.choices ?? []).map((c) => ({ value: c, name: c })) : null;
   if (options)
     return (
       <select className="field" value={value} onChange={(e) => set(e.target.value)} aria-label={i.title}>
-        <option value="">Choose</option>
+        <option value="">{i.optional ? 'None' : 'Choose'}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.name}
@@ -109,9 +110,9 @@ function WorkField({ i, value, set }: { readonly i: Extract<NeedInput, { kind: '
   );
 }
 
-/** The values an agent proposed for the acts' needs (VANR-391), filled in for the reader to change or send. */
+/** What the inputs start from: the value an agent proposed (VANR-391), else what the item holds, for the reader to change or send. */
 export function suggestedValues(acts: readonly Act[]): NeedValues {
-  return Object.fromEntries(inputsOf(acts).flatMap((i) => (i.suggested ? [[i.need, i.suggested.value]] : [])));
+  return Object.fromEntries(inputsOf(acts).flatMap((i) => ((i.suggested?.value ?? i.value) !== undefined ? [[i.need, (i.suggested?.value ?? i.value)!]] : [])));
 }
 
 /** The note the agent wrote for the act it picked, which the note box starts with (VAN-3134). */
@@ -134,15 +135,15 @@ export function SuggestionLines({ acts }: { readonly acts: readonly Act[] }) {
 }
 
 /** The inputs the card's acts need, each set once for every act that needs it. */
-export function NeedFields({ acts, vals, set }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly set: (need: string, v: string) => void }) {
+export function NeedFields({ acts, vals, set, title }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly set: (need: string, v: string) => void; readonly title?: string }) {
   const inputs = inputsOf(acts);
   if (!inputs.length) return null;
   return (
     <fieldset className="sg-needs">
-      <legend>What it needs first</legend>
+      <legend>{title ?? (inputs.every((i) => i.optional) ? 'What to fill in with it' : 'What it needs first')}</legend>
       {inputs.map((i) => (
         <label key={i.need} className="sg-need">
-          <span className="sg-nl">{i.title}</span>
+          <span className="sg-nl">{i.optional ? `${i.title} (optional)` : i.title}</span>
           <Field i={i} value={vals[i.need] ?? ''} set={(v) => set(i.need, v)} />
           {i.suggested?.why ? <span className="sg-nwhy">{i.suggested.why}</span> : null}
         </label>
@@ -200,7 +201,7 @@ export function WaitLines({ acts, lead }: { readonly acts: readonly Act[]; reado
               {e.short}
             </span>
           ))}
-          {a.needs!.inputs.map((i) => (
+          {a.needs!.inputs.filter((i) => !i.optional).map((i) => (
             <span key={i.need} className="sg-then-need">
               <Icon name="close" size={11} />
               {i.title.toLowerCase()}

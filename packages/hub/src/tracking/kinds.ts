@@ -18,6 +18,7 @@ import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { laySteps, type SomeLevels } from './steps.ts';
 import { scaledRoot, withScale } from './size-scale.ts';
+import { checkMoveFields } from './move-form.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -200,7 +201,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   if (!own && !base) throw badRequest(`kind ${k.name} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
   // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
   // The horizon is worked out from plans and is never a label (VAN-3211): a kind that still names one drops it.
-  const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
+  const ownLabels = (k.labels ?? []).filter((l) => l.name !== 'horizon').map((l) => (!l.required && base?.labels.some((b) => b.name === l.name && b.type === l.type && b.required) ? { ...l, required: true as const } : l));
   const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
   const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];
@@ -255,11 +256,12 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(Object.keys(checks).length ? { checks } : {}),
   };
   checkKind(def);
+  const laidOut = { ...def, moves: checkMoveFields(def) };
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
   if (own && base?.binding) checkBinding(def, base);
   checkRestate(def);
   checkRelabel(def);
-  return def;
+  return laidOut;
 }
 
 /** A kind's goals block laid over its base's: each setting it names takes the base's place. */

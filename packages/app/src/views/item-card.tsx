@@ -14,6 +14,7 @@ import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { send } from '../lib/api.ts';
 import { useOnPage } from '../lib/on-page.ts';
+import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -21,6 +22,7 @@ import { dock } from '../frame/dock-store.ts';
 import { SproutStart } from '../frame/sprout-start.tsx';
 import { BuilderLive } from '../chat/timeline/builder-live.tsx';
 import { WatchCtx } from '../chat/timeline/watch-context.ts';
+import { useMoveForm } from '../widgets/move-form.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
@@ -185,6 +187,8 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const c = m.card;
   useOnPage('item', m.key);
   const w = useWrite();
+  const { refresh } = useActs();
+  const ask = useMoveForm();
   const watch = use(WatchCtx);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
@@ -202,6 +206,10 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
   const press = (to: string): void => {
     const o = moveTo(to);
     if (!o) return;
+    if (o.asks) {
+      close();
+      return void ask.move(m.key, to).then((ok) => (ok ? refresh() : undefined)).catch((e: Error) => w.fail(e.message));
+    }
     if (o.note !== 'none') return open({ kind: 'note', to });
     close();
     void w.run('POST', `${m.api}/move`, { to });
@@ -367,6 +375,7 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         {panel?.kind === 'showcase' ? <ShowcaseForm api={m.api} close={close} /> : null}
         {panel?.kind === 'feedback' ? <FeedbackForm itemKey={m.key} onClose={close} /> : null}
         {starts.ask}
+        {ask.form}
         <WriteError text={w.error ?? starts.error} />
       </div>
       <div className={bare ? 'nw-acts bare' : 'nw-acts'}>

@@ -84,6 +84,8 @@ export interface MoveModel {
   readonly label: string;
   readonly button: string;
   readonly note: 'none' | 'optional' | 'required';
+  /** Its kind names fields for it: the page asks the hub what to fill in before it is made (VAN-3175). */
+  readonly asks?: true;
   /** Where it leads: on along the track, back along it, or aside out of it (declined, a repeat, parked). */
   readonly way: 'on' | 'back' | 'aside';
   /** It starts the work by hand, for a reader whose agents can start it: the last choice, in the menu (VANW-2145). */
@@ -352,6 +354,9 @@ const AT_DAY: Readonly<Record<string, true>> = { today: true, yesterday: true, t
 /** Whether agents can work it for the reader: it is handed to agents, or the reader may start a run of it. */
 const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.builds || !!m.start?.default || !!m.start?.picks.length;
 
+/** Whether a move asks for more than a note: a field its form shows, or a need the item may lack. */
+const asksFields = (o: MoveOption): boolean => (o.form ?? []).some((f) => f !== 'note') || o.needs.some((n) => !n.split('|').includes('note'));
+
 /**
  * The moves open to the reader, each with where it leads: an insight with
  * its own acts leaves dismissing to them. A move that takes work not yet
@@ -364,7 +369,7 @@ function movesOf(m: ItemPageModel): MoveModel[] {
   const starts = (to: string): boolean => m.card.class === 'not-started' && m.lifecycle.states[at(to)]?.class === 'in-progress' && !m.task && agentsCan(m);
   return m.moves
     .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
-    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', ...(asksFields(o) ? { asks: true as const } : {}), way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
 }
 
 /**

@@ -190,12 +190,14 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
-  const fields = a.title !== undefined || a.labels !== undefined || a.owner !== undefined;
+  // With a move, labels and an owner are the values it saves as it moves.
+  const fields = a.title !== undefined || (a.move === undefined && (a.labels !== undefined || a.owner !== undefined));
   if (fields && verbs.length) throw badRequest(`a change to title, labels, or owner goes in its own action, apart from ${verbs[0]}`);
   const none = (v: string | undefined): string | null | undefined => (v === 'none' ? null : v);
+  const cleared = (l: Readonly<Record<string, string>> | undefined) => l && Object.fromEntries(Object.entries(l).map(([k, v]) => [k, none(v)]));
   if (fields) {
     // A note beside the change says why: the change lands, then the note.
-    const r = await put(ctx, p, { item, title: a.title, labels: a.labels && Object.fromEntries(Object.entries(a.labels).map(([k, v]) => [k, none(v)])), owner: none(a.owner) }, key);
+    const r = await put(ctx, p, { item, title: a.title, labels: cleared(a.labels), owner: none(a.owner) }, key);
     if (a.note === undefined) return r;
     const n = await note(ctx, p, item, a.note, key && `${key}:note`, a.from, a.to);
     return { ...r, line: `${r.line}; ${n.line}` };
@@ -213,7 +215,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (ruled) return ruled;
   switch (verbs[0]) {
     case 'move':
-      return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision, on: a.on }, key);
+      return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision, on: a.on, labels: cleared(a.labels), owner: none(a.owner) }, key);
     case 'hold':
       return hold(ctx, p, a.item, a.hold, key);
     case 'release':

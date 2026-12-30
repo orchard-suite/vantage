@@ -23,7 +23,7 @@ import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, Ends, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
+import { actBody, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import type { Line } from '../../../hub/src/desk/stack.ts';
@@ -35,6 +35,7 @@ import { Ago, AskerLine, DeskGlyph, WhereChip } from './desk-marks.tsx';
 import { StackCard } from './desk-stack.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
+import { sendNeeds } from '../lib/needs-send.ts';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
 import { History, Why } from './desk-stage-folds.tsx';
 import { Compare, RepeatLine } from './desk-compare.tsx';
@@ -148,19 +149,9 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
     keys.current.set(a, key);
     setBusy(true);
     setErr(null);
-    // An act whose move needs values sends them and the move as one request; a refusal the card could not know shows its reason.
-    const batch = (actions: readonly Record<string, unknown>[]) =>
-      send<{ readonly results: readonly { readonly status: string; readonly key?: string; readonly line: string }[] }>('POST', '/api/v1/items/batch', { actions }).then((b) => {
-        const refused = b.results.find((x) => x.status === 'refused');
-        if (refused) throw new Error(refused.line);
-        return b.results;
-      });
-    // Work a request becomes is filed first, and links came-from it beside the move (VAN-3155).
-    const file = workToFile(a, r.title, vals, key);
+    // An act whose move takes values sends them and the move as one request; a refusal the card could not know shows its reason.
     const sent = a.needs?.inputs.length
-      ? (file ? batch([file]).then((made) => made[0]?.key) : Promise.resolve(undefined)).then((made) =>
-          batch([...(made ? [{ verb: 'link', key: `${key}:link:came-from`, item: made, rel: 'came-from', target: r.key }] : []), ...needsBatch(a, r.key, words, vals, key).actions]).then(() => ({})),
-        )
+      ? sendNeeds(a, r, words, vals, key).then(() => ({}))
       : send<{ readonly state?: string; readonly message?: string }>(a.method, a.api, actBody(a, words, [...on], all.length), { 'idempotency-key': key });
     sent
       .then((j: { readonly state?: string; readonly message?: string }) => {

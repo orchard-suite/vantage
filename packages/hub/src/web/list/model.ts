@@ -213,8 +213,8 @@ export interface SayPart {
   readonly ask?: string;
 }
 
-/** What a drop asks the hub for: a move to a state, or a label set to a value (empty clears it). */
-export type Drop = { readonly move: string } | { readonly label: string; readonly value: string };
+/** What a drop asks the hub for: a move to a state, or a label set to a value (empty clears it). `asks` marks a state some move into asks for values, so the page reads what to ask before it moves a row there. */
+export type Drop = { readonly move: string; readonly asks?: true } | { readonly label: string; readonly value: string };
 
 /** A grouping: its groups in order, every one the source can name, empty ones too. */
 export interface Grouping extends Choice {
