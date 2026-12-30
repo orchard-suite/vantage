@@ -6,8 +6,7 @@
  * are drawn inside it.
  */
 import { RULES } from '@vantage/layout/style';
-import { minutesText } from '@vantage/layout/core';
-import type { LaneMark, RunLaneLayout, RunMomentKind } from '@vantage/layout/run-lane';
+import { minutesText, type LaneMark, type RunLaneLayout, type RunMomentKind } from '@vantage/layout/run-lane';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 

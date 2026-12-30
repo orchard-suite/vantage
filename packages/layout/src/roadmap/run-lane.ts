@@ -195,3 +195,12 @@ export function laneScale(from: string, to: string, width: number): (at: string)
   const span = Math.max(1, Date.parse(to) - a);
   return (at) => Math.min(width, Math.max(0, ((Date.parse(at) - a) / span) * width));
 }
+
+/** Minutes as a person reads them: 45 m, 2 h 05 m. */
+export function minutesText(m: number): string {
+  const n = Math.max(0, Math.round(m));
+  if (n < 60) return `${n} m`;
+  const h = Math.floor(n / 60);
+  const r = n % 60;
+  return r ? `${h} h ${String(r).padStart(2, '0')} m` : `${h} h`;
+}

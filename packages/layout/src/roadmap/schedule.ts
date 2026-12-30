@@ -6,7 +6,7 @@
  * that waits on the reader. The hub fills it; the looks only place it.
  * Times are minutes of agent time from the size forecasts (VAN-3058).
  */
-import type { LaneRun } from './run-lane.ts';
+import { minutesText, type LaneRun } from './run-lane.ts';
 import type { StateClass } from '@vantage/model';
 
 /** A builder looks stuck when it has been quiet this many minutes and is past its size (VAN-3166). */
@@ -273,15 +273,6 @@ export interface ScheduleData {
   readonly moves: readonly ScheduleMove[];
   /** How each size's time was measured, in one line. */
   readonly times: string;
-}
-
-/** Minutes as a person reads them: 45 m, 2 h 05 m. */
-export function minutesText(m: number): string {
-  const n = Math.max(0, Math.round(m));
-  if (n < HOUR) return `${n} m`;
-  const h = Math.floor(n / HOUR);
-  const r = n % HOUR;
-  return r ? `${h} h ${String(r).padStart(2, '0')} m` : `${h} h`;
 }
 
 /** A card's time as its face says it: "45 m to 1 h 12 m", with a star where only clock time bounds it. */

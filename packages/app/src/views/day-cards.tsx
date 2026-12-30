@@ -365,7 +365,7 @@ export function Made({ items, all, clock }: { readonly items: readonly Activity[
         <Head k={a.missed ? 'missed' : 'made'} icon={a.missed ? 'close' : 'clock'} word={`${a.missed ? 'Did not run' : 'Next due'}, ${clock(a.at)}`} />
         <h3 className="rb-pt">{a.title}</h3>
         {a.missed ? <p className="rb-pm">{a.missed}</p> : null}
-        {a.href ? <div className="rb-pa"><Open href={a.href}>{a.missed ? 'Open the run' : 'Open the job'}</Open></div> : null}
+        {a.href ? <div className="rb-pa"><Open href={a.href}>{a.missed ? 'See what happened' : 'Open the job'}</Open></div> : null}
       </>
     );
   return (
@@ -458,7 +458,7 @@ export function Run({ a, m, all, now }: { readonly a: Activity; readonly m: DayM
       )}
       <div className="rb-pa">
         {ask?.href ? <Open href={ask.href} primary>Answer</Open> : null}
-        {a.href ? <Open href={a.href}>Open the run</Open> : null}
+        {a.href ? <Open href={a.href}>See the agent’s work</Open> : null}
       </div>
     </>
   );
