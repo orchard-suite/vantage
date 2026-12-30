@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.104.1](https://github.com/orchard-suite/vantage/compare/v11.104.0...v11.104.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** show cpu a box borrows past its floor ([d64a051](https://github.com/orchard-suite/vantage/commit/d64a051cb4dbe0b2accffb0ba06c6ee0bcff3ca0))
+
 ## [11.104.0](https://github.com/orchard-suite/vantage/compare/v11.103.1...v11.104.0) (2026-12-30)
 
 ### Features
