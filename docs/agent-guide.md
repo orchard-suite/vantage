@@ -13454,7 +13454,8 @@ to that link.
   type; a ticket that comes without one stays as Jira has it. Only a
   field the mapping places on a label, the owner, or the scope comes
   across, so a field left out is listed with its name: map it, and the
-  next run carries it. A rule that names a person's account, copies
+  next run carries it. The move report names each field a new ticket must
+  have and a new item here need not. A rule that names a person's account, copies
   between tickets, or runs an app's own code is listed too. Where two
   moves become one, it needs and sets only what both do, asks for what
   either shows, and the rest is listed. What a space's lead adds to a

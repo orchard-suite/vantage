@@ -70,7 +70,7 @@ describe('the palette search', () => {
 
   test('never answers what the reader may not open', async () => {
     const a = await ask('shop picture');
-    expect(a.docs.map((d) => d.title)).toEqual(['Shop picture']);
+    expect(a.docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title)).toEqual(['Shop picture']);
     expect((await ask('hidden')).spaces).toEqual([]);
     expect((await ask('secret', sam.headers)).docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title)).toEqual(['Secret shop picture']);
   });

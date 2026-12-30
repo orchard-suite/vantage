@@ -26,7 +26,7 @@ import { placeOf } from '../prefs/display.ts';
 import { isShipped, kindById, kindNamed, shippedDef, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
-import { newNeeds, NO_ASKS, type KeptAsks } from './mirror-asks.ts';
+import { newNeeds, NO_ASKS, type KeptAsks, type LeftField } from './mirror-asks.ts';
 import { placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
 import { mirrorDashboards, type DashboardsOutcome } from './mirror-dashboards.ts';
@@ -117,6 +117,8 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const undrawn: string[] = [];
   const moves: FlowRead[] = [];
   const unreadMoves = new Set<string>();
+  const unasked: LeftField[] = [];
+  const unreadAsks = new Set<string>();
   const flows = new Map<string, { kind: KindRow; w: Workflow }>();
   const ws = await workspaceById(ctx.db, m.workspace_id);
   const by = `connector:${source.id}`;
@@ -128,6 +130,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     } catch (err) {
       if (!(err instanceof HttpError) || err.status >= 500) throw err;
       lines.push(`new items of ${kind.address}: the hub did not take what its tracker asks for (${[...on, ...off].join(', ')}): ${err.message}`);
+      unasked.push(...on.map((name) => ({ name, why: err.message })));
       return false;
     }
   };
@@ -144,6 +147,8 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const fresh = newNeeds(setup, kind.address, types, setup.workflows ?? [], { mapping: carried, def: kind.definition });
     const must = mustOf(kind, wrote.required, fresh.labels, whole);
     lines.push(...fresh.lines);
+    unasked.push(...fresh.left);
+    if (fresh.unread) unreadAsks.add(fresh.unread);
     const read = movesOf(setup, isOf, raw.states, raw.stateOf, teams, { mapping: carried, def: must.def });
     const landing = nearestBase({ ...raw, moves: read.moves }, raw.chosen);
     const had = drawsOwn(kind) ? kind.definition : undefined;
@@ -215,7 +220,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const drew = setup.dashboards && ws && tiles ? await keepDashboards(ctx, m, ws.slug, setup.dashboards, tiles, lines) : undefined;
   await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}) } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
-  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], ...(drew ? { drew } : {}), lines };
+  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], unasked, asksUnread: [...unreadAsks], ...(drew ? { drew } : {}), lines };
   return { drawn, remapped: text !== undefined, views, lines, outcome };
 }
 
