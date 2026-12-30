@@ -190,8 +190,8 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
   const paid = new Map<string, string>();
   for (const user of new Set(people.map((x) => x.user))) paid.set(user, (await createConversation(db, { orgId, userId: user }, '', SHARED_HOST)).id);
   await db.query(
-    `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, created_at, counted)
-     select 'trn_paid-' || row_number() over (), $1, "user", talk, 'claude-opus-5-5', 'done', 900, 400, 0, 0, usd, least(day::date + time '18:00', now() - interval '4 days'), true from jsonb_to_recordset($2::jsonb) as c("user" text, talk text, day text, usd float8)`,
+    `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, created_at, counted, chief)
+     select 'trn_paid-' || row_number() over (), $1, "user", talk, 'claude-opus-5-5', 'done', 900, 400, 0, 0, usd, least(day::date + time '18:00', now() - interval '4 days'), true, row_number() over () % 3 = 0 from jsonb_to_recordset($2::jsonb) as c("user" text, talk text, day text, usd float8)`,
     [orgId, JSON.stringify(people.map((x) => ({ ...x, talk: paid.get(x.user) })))],
   );
   // The thumbs under them, most of them up.
