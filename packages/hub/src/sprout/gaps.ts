@@ -42,8 +42,8 @@ export interface GapCount {
   readonly times: number;
 }
 
-/** The counts of a month (YYYY-MM) in a zone, the most asked first. */
-export async function gapsIn(db: Db, orgId: string, month: string, zone: string): Promise<GapCount[]> {
-  const rows = await db.query<{ makes: string; times: number }>("select makes, count(*)::int as times from sprout_gaps where org_id = $1 and to_char(at at time zone $3, 'YYYY-MM') = $2 group by makes order by times desc, makes", [orgId, month, zone]);
+/** The counts of the days from one through another in a zone, the most asked first. */
+export async function gapsIn(db: Db, orgId: string, s: { readonly from: string; readonly to: string }, zone: string): Promise<GapCount[]> {
+  const rows = await db.query<{ makes: string; times: number }>("select makes, count(*)::int as times from sprout_gaps where org_id = $1 and at >= $2::date::timestamp at time zone $4 and at < ($3::date + 1)::timestamp at time zone $4 group by makes order by times desc, makes", [orgId, s.from, s.to, zone]);
   return rows.map((r) => ({ makes: (GAPS as Readonly<Record<string, string>>)[r.makes] ?? r.makes, times: r.times }));
 }

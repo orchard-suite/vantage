@@ -43,6 +43,7 @@ button.ys-card{cursor:pointer}
 .ys-pill.n{background:var(--sunken);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .ys-pill.k{background:var(--ok-bg);color:var(--ok-ink)}
 .ys-pill.w{background:var(--warn-bg);color:var(--warn-ink)}
+.ys-pill.x{background:var(--bad-bg);color:var(--bad-ink)}
 button.ys-pill{cursor:pointer;min-height:26px;padding:1px 12px;font-size:var(--fs-s)}
 .ys-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 .st-h+.ys-row,.st-sec>.ys-row:first-child,.st-sec>.ys-week:first-child>.ys-row:first-child{border-top:0}

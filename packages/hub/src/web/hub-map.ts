@@ -3,13 +3,12 @@
  * three columns (what comes in, what the hub does, what goes out) joined by
  * wires as thick as the traffic between them, a band under them (who runs
  * it), a headline sentence that names what is wrong with its numbers as
- * links, then Needs an admin, worst first, and Changed by people. Each box
+ * links, Sprout's own band above the map with its four numbers, then Needs an admin, worst first, and Changed by people. Each box
  * shows one number and a health dot, and opens a drawer that links to its
  * room. Agents read the same map at the text address `hub` (hub-text.ts).
  */
 import { verbOf } from './change-words.ts';
 import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
-import { sproutHref } from './sprout-paths.ts';
 import { orgHref } from './organization-paths.ts';
 import type { HubFacts } from './hub-map-data.ts';
 import { bytes } from './admin-view.ts';
@@ -50,13 +49,13 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       n: n(c.total),
       small: kinds.length ? kinds.slice(0, 4).join(', ') : 'Nothing reads in yet',
       tone: c.failed.length ? 'bad' : c.waiting ? 'warn' : c.total ? 'ok' : 'idle',
-      status: worst ? `${plural(c.failed.length, 'failed', 'failed')}, the oldest ${ago(daysSince(worst.at, now))}` : c.waiting ? `${plural(c.waiting, 'waits', 'wait')} for approval` : c.total ? 'Each sent last time' : 'None set up',
+      status: worst ? `${n(c.failed.length)} failed, the oldest ${ago(daysSince(worst.at, now))}` : c.waiting ? `${plural(c.waiting, 'waits', 'wait')} for approval` : c.total ? 'Each sent last time' : 'None set up',
       ...(worst
         ? { issue: { link: plural(c.failed.length, 'connector'), rest: ` ${c.failed.length === 1 ? 'has' : 'have'} failed, the oldest ${ago(daysSince(worst.at, now))}`, detail: `${worst.name}, into ${worst.workspace}, stopped the last time it read.`, act: ROOMS.connectors, result: 'Each failed connector shows its error. Try it again or stop it' } }
         : c.waiting
           ? { issue: { link: plural(c.waiting, 'connector'), rest: ` ${c.waiting === 1 ? 'waits' : 'wait'} for approval`, detail: 'A connector sends nothing until an admin approves it.', act: ROOMS.connectors, result: 'Each connector waits in your Inbox as an approval', gated: true } }
           : {}),
-      lead: c.total ? `${n(c.total)} read in. ${c.failed.length ? `${plural(c.failed.length, 'failed')} the last time, so the work it mirrors stopped moving then.` : 'Each sent last time.'}` : 'Nothing reads into this hub yet.',
+      lead: c.total ? `${n(c.total)} read in. ${c.failed.length ? `${n(c.failed.length)} failed the last time, so the work it mirrors stopped moving then.` : 'Each sent last time.'}` : 'Nothing reads into this hub yet.',
       lines: c.failed.map((x) => ({ text: `${x.connector}: ${x.name}, into ${x.workspace}`, note: `Failed ${ago(daysSince(x.at, now))}${x.error ? `: ${x.error.slice(0, 120)}` : ''}`, tone: 'bad' as const })),
       rooms: [ROOMS.connectors],
     },
@@ -216,23 +215,11 @@ function goesOut(f: HubFacts): MapBox[] {
       n: n(p.total),
       small: p.total ? `${plural(p.total, 'publication')} send out` : 'Nothing publishes from this hub',
       tone: p.failed ? 'bad' : p.waiting ? 'warn' : p.total ? 'ok' : 'idle',
-      status: p.failed ? `${plural(p.failed, 'failed', 'failed')} last time` : p.waiting ? `${plural(p.waiting, 'waits', 'wait')} for approval` : p.total ? 'Each sent last time' : 'None set up',
+      status: p.failed ? `${n(p.failed)} failed last time` : p.waiting ? `${plural(p.waiting, 'waits', 'wait')} for approval` : p.total ? 'Each sent last time' : 'None set up',
       ...(p.failed ? { issue: { link: plural(p.failed, 'publication'), rest: ` failed the last time ${p.failed === 1 ? 'it' : 'they'} sent`, detail: 'What they send is out of date where people read it.', act: ROOMS.connectors, result: 'Each failed publication shows its error. Send it again or stop it' } } : {}),
       lead: p.total ? `${plural(p.total, 'publication')} send this hub's documents out.` : 'Nothing publishes from this hub.',
       lines: [],
       rooms: [ROOMS.connectors],
-    },
-    {
-      id: 'sprout',
-      col: 'out',
-      title: 'Sprout',
-      n: f.sprout.on ? n(f.sprout.people) : 'off',
-      small: f.sprout.on ? 'People who talked with it this month' : 'No credential on this hub',
-      tone: f.sprout.on ? 'ok' : 'idle',
-      status: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} this month` : 'off',
-      lead: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} talked with Sprout this month.` : 'Sprout needs a model credential on this hub.',
-      lines: [],
-      rooms: [ROOMS.sprout, { label: "Sprout's tools", href: sproutHref('tools'), page: 'sprout' }, ROOMS.money],
     },
   ];
 }
@@ -316,7 +303,6 @@ function wiresOf(f: HubFacts): Wire[] {
     ['workers', 'jobs', jobs, `${n(jobs)} jobs ran today`],
     ['workers', 'notices', f.notices, `${n(f.notices)} notices this week`],
     ['workers', 'publications', f.publications.total, `${plural(f.publications.total, 'publication')}`],
-    ['door', 'sprout', f.sprout.people, `${plural(f.sprout.people, 'person', 'people')} with Sprout`],
   ]);
 }
 
@@ -327,24 +313,31 @@ export function hubMapModel(f: HubFacts, undoes: boolean): HubMapModel {
   const now = f.at.getTime();
   const boxes = [...comesIn(f, now), ...hubDoes(f), ...goesOut(f), ...runsIt(f)];
   const wrong = boxes.filter((b): b is MapBox & { issue: Issue } => !!b.issue && (b.tone === 'bad' || b.tone === 'warn')).sort((a, b) => RANK[a.tone] - RANK[b.tone]);
-  const said: Said[] = [{ text: f.health.dbMs === null ? 'The database does not answer.' : 'The hub answers.' }];
   const told = wrong.slice(0, 3);
+  const { troubled } = f.sprout.band;
+  const fine = troubled > 0 && !told.length && f.health.dbMs !== null;
+  const said: Said[] = [
+    ...(troubled ? [{ text: `Sprout is in trouble in ${troubled === 1 ? 'one app' : `${troubled} apps`}. ` }] : []),
+    { text: f.health.dbMs === null ? 'The database does not answer.' : fine ? 'The rest of the hub is fine.' : 'The hub answers.' },
+  ];
   told.forEach((b, i) => {
     said.push({ text: i === 0 ? ' ' : i === told.length - 1 ? ', and ' : ', ' });
     said.push({ text: b.issue.link, box: b.id, tone: b.tone as 'bad' | 'warn' });
     said.push({ text: b.issue.rest });
   });
-  said.push({ text: told.length ? '.' : ' Nothing needs an admin.' });
+  if (!fine) said.push({ text: told.length ? '.' : f.sprout.needs.length ? '' : ' Nothing needs an admin.' });
   const findings = [...f.governance.findings].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'high' ? -1 : b.severity === 'high' ? 1 : a.severity === 'medium' ? -1 : 1));
-  const needs: Need[] = [
+  const all: Need[] = [
     ...wrong.map((b): Need => ({ id: b.id, tone: b.tone as 'bad' | 'warn', title: `${b.issue.link.charAt(0).toUpperCase()}${b.issue.link.slice(1)}${b.issue.rest}`, detail: b.issue.detail, act: b.issue.act, result: b.issue.result, ...(b.issue.gated ? { gated: true as const } : {}) })),
+    ...f.sprout.needs.map((x): Need => ({ id: x.id, tone: x.tone, title: x.title, detail: x.says, act: { label: x.label, href: x.href, page: 'sprout' }, result: x.result })),
     ...findings.filter((x) => x.severity !== 'low').map((x): Need => ({ id: `${x.kind}:${x.href}`, tone: x.severity === 'high' ? 'bad' : 'warn', title: x.title, detail: x.detail, act: { label: 'Open', href: x.href, page: 'records' }, result: 'The finding opens where you fix it' })),
-  ]
-    .slice(0, NEEDS_SHOWN);
+  ];
+  const needs = all.sort((a, b) => RANK[a.tone] - RANK[b.tone]).slice(0, NEEDS_SHOWN);
   const c = f.changes;
   return {
     at: f.at.toISOString(),
-    headline: said,
+    headline: said.filter((x) => x.text),
+    sprout: f.sprout.band,
     boxes,
     wires: wiresOf(f),
     needs,

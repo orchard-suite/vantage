@@ -75,7 +75,7 @@ export async function saidBetween(call: ProductCall, conv: string, from: string,
 export async function readSaid(ctx: AppContext, p: Principal, conv: string, from: string, to: string, bots: boolean): Promise<{ readonly lines: readonly SaidLine[] }> {
   convParts(conv);
   if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw badRequest('from and to are ISO instants, as the day hands them out');
-  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
+  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId, conversationId: p.conversation });
   if (!opened) throw new HttpError(409, "no tools of yours read Teams: an admin switches on a personal template with Microsoft 365 tools in Sprout's tools");
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
   const live = opened.open;

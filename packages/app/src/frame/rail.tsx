@@ -22,7 +22,9 @@ import { useDismiss } from '../kit/controls.tsx';
 import { named } from '../lib/people.ts';
 import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
-import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { SPROUT_NAME, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { SPROUT_ROOM } from '../../../hub/src/web/sprout-paths.ts';
+import { SproutFace } from './sprout-face.tsx';
 import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 import { RAIL_NEEDS } from '../../../hub/src/widgets/needs.ts';
 import { ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
@@ -141,6 +143,12 @@ function AdminItem({ go }: { readonly go: () => void }) {
         <a role="menuitem" href={CONTROL_ROOM.href} onClick={go}>
           <Icon name={CONTROL_ROOM.icon} size={15} />
           {CONTROL_ROOM.label}
+        </a>
+        <a role="menuitem" href={SPROUT_ROOM} onClick={go}>
+          <span className="ys-leaf">
+            <SproutFace state="resting" size={16} />
+          </span>
+          {SPROUT_NAME}
         </a>
         {ADMIN_GROUPS.map(([group, pages]) => (
           <div key={group} role="group" aria-label={group}>

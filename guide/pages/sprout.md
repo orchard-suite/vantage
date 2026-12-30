@@ -345,13 +345,13 @@ Only you can read your conversations, unless your organization keeps them as rec
 
 | It says | What to do |
 |---|---|
-| You reached your limit | Wait until the next day or month, or ask an admin for more |
+| You reached your limit | Wait until the next day or month, or press **Ask for more** |
 | It spent what you gave it | Press **Resume** to let it spend the same again |
 | It was cut short | Press **Resume**, and it goes on from where it was |
 | It is waiting for a machine | Wake the computer it runs on |
 | It cannot open something | Ask the owner of that space to let you in |
 
-An admin sets the limits. See [Look after Sprout](view:sprout-admin).
+An admin sets the limits. See [Sprout for everyone](view:sprout-admin#limits).
 
 ```quiz
 - ask: 'Which way of asking works best?'

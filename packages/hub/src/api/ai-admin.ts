@@ -15,6 +15,7 @@ import { clearPersonLimits, orgLimits, OrgLimitsSchema, personLimits, PersonLimi
 import { monthlyTotals, usageCsv, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { sproutUseCsv } from '../web/admin-sprout-data.ts';
+import { readsPeople } from '../web/friction-room-data.ts';
 import { saveSproutForm, SproutFormSchema } from '../web/sprout-form.ts';
 
 export function aiAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -49,11 +50,11 @@ export function aiAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json(await saveSproutForm(ctx, p, await body(c, SproutFormSchema)));
   });
 
-  reg.add({ method: 'get', path: '/admin/sprout-use.csv', summary: "Sprout's turns in a month as CSV, one line per day, person, space, and model, with tokens and US dollars; counts only, never a conversation", tag: 'admin', query: ['month'], auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/sprout-use.csv', summary: "Sprout's turns in a month as CSV, one line per day, space, and model, with tokens and US dollars, and per person for a reader who may see numbers about a person; counts only, never a conversation", tag: 'admin', query: ['month'], auth: 'admin' });
   app.get('/admin/sprout-use.csv', async (c) => {
     const p = requireRoom(principal(c), 'sprout', 'read');
     const key = monthKey(askedMonth(c.req.query('month')));
-    return c.body(await sproutUseCsv(ctx, p.orgId, key), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-sprout-${key}.csv"` });
+    return c.body(await sproutUseCsv(ctx, p.orgId, key, readsPeople(p)), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-sprout-${key}.csv"` });
   });
 
   reg.add({ method: 'get', path: '/admin/ai-limits', summary: "What the model may spend, in US dollars: each person's default daily and monthly limit, the organization's monthly limit, and the people with limits of their own", tag: 'admin', auth: 'admin' });

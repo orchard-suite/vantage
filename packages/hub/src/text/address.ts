@@ -24,7 +24,7 @@ import { chatOfLink } from '../sprout/chat-links.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -102,6 +102,8 @@ export type Address =
   | { readonly kind: 'load-budgets'; readonly part?: string }
   /** The Control room (VAN-5048): the hub as a map, its needs, and the week's changes by people; admins and org readers. */
   | { readonly kind: 'hub'; readonly part?: string }
+  /** The Sprout section of Admin (VAN-5021): `admin/sprout`, and `admin/sprout/<page>` for each page under it; every system role reads it. */
+  | { readonly kind: 'sprout-console'; readonly address: string; readonly part?: string }
   | { readonly kind: 'wakes'; readonly part?: string }
   /** A person's own friction score (VAN-3196): cards, questions, steps, filing, finders, and runs by day. */
   | { readonly kind: 'friction'; readonly part?: string }
@@ -210,6 +212,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'load') return { kind: 'load', ...withPart };
   if (head === HUB_SETTINGS) return { kind: 'hub-settings', ...withPart };
   if (head === 'hub') return { kind: 'hub', ...withPart };
+  if (head === 'admin/sprout' || head.startsWith('admin/sprout/')) return { kind: 'sprout-console', address: head, ...withPart };
   if (head === 'wakes') return { kind: 'wakes', ...withPart };
   if (head === 'friction') return { kind: 'friction', ...withPart };
   if (head === 'features') return { kind: 'features', ...withPart };
@@ -376,6 +379,8 @@ export function thingAddress(a: Address): string {
       return LOAD_BUDGETS;
     case 'hub':
       return 'hub';
+    case 'sprout-console':
+      return a.address;
     case 'wakes':
       return 'wakes';
     case 'friction':

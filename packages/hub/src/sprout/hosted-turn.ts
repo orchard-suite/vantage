@@ -5,9 +5,9 @@
  * journal job takes, and the things it rests on. A chat's turn counts on its
  * person's allowance whichever computer ran it (purse.ts). A builder's on
  * the shared host is kept as its run's; one on a person's own machine
- * reports its own spend there, so its turns are not kept a second time. The
- * journal and the counters of a turn on a person's machine are its session's
- * there.
+ * reports its own spend there, so its turn is kept here at no cost, for the
+ * counts of what failed. The journal and the counters of a turn on a
+ * person's machine are its session's there.
  */
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -22,6 +22,10 @@ import { ToolTally } from './tool-tally.ts';
 import { noteNamed } from './old-items.ts';
 import { keepTurnThings } from './turn-things.ts';
 import { countTurn, recordTurn, type TurnEnd } from './usage.ts';
+import { describeTurn } from './watch/describe.ts';
+import { deadWhy } from './watch/fail-kind.ts';
+import { foldTurns } from './watch/fold.ts';
+import { turnRanOn } from './watch/ran-on.ts';
 
 type Ended = Extract<HostEvent, { kind: 'turn.ended' }>;
 
@@ -86,16 +90,17 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
   const { limit } = cut;
   const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent ? { message: sent.id } : {}), ...cut };
   const chat = at.works !== 'start' && !at.job_run;
-  if (!shared && !chat) return base;
-  const t = await tally(tx, at.id, e.turn);
+  // A builder on its person's own machine reports what it spent there itself.
+  const paidHere = shared || chat;
+  const [t, did, ranOn] = [await tally(tx, at.id, e.turn), await describeTurn(tx, at.id, e.turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
   const use: TurnEnd = {
     orgId: at.org_id,
     userId: at.user_id,
     conversationId: at.id,
     model: e.model,
     outcome: e.outcome,
-    tokens: e.tokens,
-    costUsd: e.costUsd,
+    tokens: paidHere ? e.tokens : NO_TOKENS,
+    costUsd: paidHere ? e.costUsd : 0,
     ms: e.ms,
     tools: t.calls,
     toolErrors: t.errors,
@@ -106,19 +111,33 @@ export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, 
     ...(sent?.waited_ms != null ? { waitedMs: Math.max(0, sent.waited_ms) } : {}),
     ...(limit ? { limit } : {}),
     ...(e.error !== undefined ? { error: e.error } : {}),
+    turn: e.turn,
+    did,
+    ranOn,
+    ...(shared ? {} : { own: true }),
+    ...(e.outcome === 'failed' ? { why: deadWhy(e.error, limit) } : {}),
   };
   await recordTurn(tx, use);
   if (!shared) {
-    // Its session on that machine reports what it spent too: the turn kept here is the one that counts.
-    await countedAsChat(tx, at.org_id, at.id, new Date(Date.now() - e.ms));
+    // A chat's session on that machine reports what it spent too: the turn kept here is the one that counts.
+    if (chat) await countedAsChat(tx, at.org_id, at.id, new Date(Date.now() - e.ms));
     return base;
   }
   if (at.works === 'start') await reportBuilder(tx, at);
   return { ...base, use };
 }
 
+const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+/** Keeps a turn its host never ended: one it would not start, or one lost when the host started again. Such an answer died too, and is counted as one that did. */
+export async function recordLostTurn(tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, turn: string, error: string, shared: boolean): Promise<void> {
+  const [t, did, ranOn] = [await tally(tx, at.id, turn), await describeTurn(tx, at.id, turn), await turnRanOn(tx, at.org_id, at.user_id, at.id)];
+  await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: '', outcome: 'failed', tokens: NO_TOKENS, costUsd: 0, tools: t.calls, toolErrors: t.errors, toolNames: t.byName(), outside: t.outside, turn, did, ranOn, why: deadWhy(error, undefined), ...(shared ? {} : { own: true }) });
+}
+
 /** What a turn keeps once its end is: its counters, the journal line for a turn that answered its person, and the things it rests on. */
 export async function settleHostedTurn(ctx: AppContext, end: HostedEnd): Promise<void> {
+  await foldTurns(ctx);
   if (end.use) {
     countTurn(ctx, end.use);
     // A turn that was stopped or failed still holds what its person asked and what was done by then.

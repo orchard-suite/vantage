@@ -96,6 +96,8 @@ type RowBody =
   | { readonly kind: 'offer'; readonly id: string; readonly entry: EntryOf<'offer'> }
   /** A card of the person's Sprout that Sprout changed for them, with Undo (VAN-5096). */
   | { readonly kind: 'tuned'; readonly id: string; readonly entry: EntryOf<'tuned'> }
+  /** What an admin had Sprout tell the person. */
+  | { readonly kind: 'note'; readonly id: string; readonly entry: EntryOf<'note'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** A fact of the conversation's life drawn on its own: a subagent at work, a session cleared, a turn resumed or moved. */
@@ -239,6 +241,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           return { kind: 'offer', id: entry.id, entry };
         case 'tuned':
           return { kind: 'tuned', id: entry.id, entry };
+        case 'note':
+          return { kind: 'note', id: entry.id, entry };
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':

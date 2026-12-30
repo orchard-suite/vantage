@@ -1,5 +1,6 @@
 /** What people turned Sprout back on, as the platform team reads it (ORC-4024): counts and kinds, never who, where, or in what words. corrections.ts keeps the rows. */
 import { maybe, type Db } from '../db/db.ts';
+import type { Rating } from './contract.ts';
 
 /** The days a count covers, and is held against the same number before them (ORC-4024 point 8). */
 export const COUNT_DAYS = 30;
@@ -77,4 +78,34 @@ export async function correctionsOf(db: Db, orgId: string, now = new Date()): Pr
     downs: k?.downs ?? 0,
     kinds: kinds.map((r) => ({ ...r, said: [...new Set(r.said)].slice(0, SHOWN) })),
   };
+}
+
+/** A stretch of time, its end left out. */
+interface Stretch {
+  readonly from: Date;
+  readonly to: Date;
+}
+
+/** The thumbs under a stretch's answers, with the model that wrote each; none for one kept before the hub knew its answer by name. */
+export async function thumbsIn(db: Db, orgId: string, s: Stretch): Promise<readonly { readonly rating: Rating; readonly model: string | null; readonly n: number }[]> {
+  return db.query<{ rating: Rating; model: string | null; n: number }>(
+    `select k.rating, t.model, count(*)::int as n from sprout_corrections k left join sprout_turn_rows t on t.conversation_id = k.conversation_id and t.turn = k.turn
+      where k.org_id = $1 and k.at >= $2 and k.at < $3 and k.rating is not null group by 1, 2`,
+    [orgId, s.from, s.to],
+  );
+}
+
+/** What people turned back in a stretch: how many answers, the kinds of what was wrong with the heaviest first, and the newest sentences the hub wrote of them. */
+export async function turnedBackIn(db: Db, orgId: string, s: Stretch, newest: number): Promise<{ readonly answers: number; readonly kinds: readonly { readonly label: string; readonly n: number }[]; readonly said: readonly { readonly said: string; readonly label: string | null; readonly at: Date }[] }> {
+  const args = [orgId, s.from, s.to];
+  const inside = 'k.org_id = $1 and k.at >= $2 and k.at < $3';
+  const [all, kinds, said] = await Promise.all([
+    maybe<{ n: number }>(db, `select count(*)::int as n from sprout_corrections k where ${inside} and ${TURNED_BACK}`, args),
+    db.query<{ label: string; n: number }>(`select g.label, count(*)::int as n from sprout_corrections k join sprout_correction_groups g on g.id = k.group_id where ${inside} and k.corrects group by g.id, g.label order by 2 desc, 1`, args),
+    db.query<{ said: string; label: string | null; at: Date }>(
+      `select * from (select distinct on (k.said) k.said, g.label, k.at from sprout_corrections k left join sprout_correction_groups g on g.id = k.group_id where ${inside} and k.corrects and k.said is not null order by k.said, k.at desc) x order by at desc limit ${newest}`,
+      args,
+    ),
+  ]);
+  return { answers: all?.n ?? 0, kinds, said };
 }

@@ -150,7 +150,8 @@ describe("a person's day", () => {
   test("a switched tool's new version reaches the admin's Inbox once, Today says it waits on an admin, and turning it on brings the day back at once", async () => {
     const { t, ada, bob, net } = await world();
     expect((await readDay(t.ctx, bob.principal)).activity.length).toBeGreaterThan(0);
-    // The runtime runs version 4 now; the runtime serves version 3 to nobody, so no read of the person's reaches Graph.
+    // The runtime runs version 4 now, and the hub kept no copy of version 3, so nobody has either and no read of the person's reaches Graph.
+    await t.ctx.db.query('update tool_switches set copy = null');
     await tell(t.ctx, ada.principal.orgId, { ...template, version: 4 });
     const answer = net.also;
     net.also = (c) => {
@@ -162,7 +163,7 @@ describe("a person's day", () => {
     expect(await switchNet(t.ctx, ada.principal.orgId)).toEqual({ read: 1, behind: 1, told: 0 });
     const told = (await personNotifications(t.ctx, ada.principal.userId)).filter((n) => n.kind === 'tools');
     expect(told.map((n) => n.title)).toEqual(['Version 4 of mail serves nobody until you turn it on']);
-    expect(told[0]!.body).toContain('/admin/sprout?tab=tools');
+    expect(told[0]!.body).toContain('/admin/sprout/apps');
     expect((await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'tools')).toEqual([]);
     await t.ctx.db.query("update day_copies set read_at = now() - interval '2 minutes'");
     await refreshCopies(t.ctx);

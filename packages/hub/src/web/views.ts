@@ -59,6 +59,7 @@ import type { OrgModel } from './organization.ts';
 import type { AdminGuideModel } from './admin-guide.ts';
 import type { ChangesModel } from './changes-shape.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
+import type { ConsolePage } from './sprout-console/blocks.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
@@ -152,6 +153,7 @@ export type View =
   | ({ readonly kind: 'admin-friction' } & FrictionRoomModel)
   | { readonly kind: 'admin-friction-person'; readonly name: string; readonly friction: FrictionModel }
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
+  | ({ readonly kind: 'sprout-console' } & ConsolePage)
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)

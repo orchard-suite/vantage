@@ -75,7 +75,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
           {n}
         </Alert>
       ))}
-      <Sec id="personal" title="For everyone" lead="A personal template names tools over one person's own things: their mail, their calendar, their files. One switch turns it on for the whole organization, at the version you read. A newer version serves nobody until you turn it on.">
+      <Sec id="personal" title="For everyone" lead="A personal template names tools over one person's own things: their mail, their calendar, their files. One switch turns it on for the whole organization, at the version you read. A newer version waits for your yes, and the one you turned on serves until then.">
         {m.personal.length ? (
           <div className="st-tbl" style={cols('minmax(0,1fr) 300px')}>
             {m.personal.map((r) => (

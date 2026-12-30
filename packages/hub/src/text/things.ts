@@ -52,6 +52,7 @@ import { favoritesThing } from '../favorites/text.ts';
 import { loadBudgetsThing, loadThing } from '../load/text.ts';
 import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubThing } from '../web/hub-text.ts';
+import { consoleThing } from '../web/sprout-console/text.ts';
 import { wakesThing } from '../tracking/wakes-text.ts';
 import { frictionThing } from '../friction/text.ts';
 import { featuresThing, featureThing } from '../catalog/feature-text.ts';
@@ -282,6 +283,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await loadBudgetsThing(ctx, p)), kind: 'yaml' };
     case 'hub':
       return { ...(await hubThing(ctx, p)), kind: 'markdown' };
+    case 'sprout-console':
+      return { ...(await consoleThing(ctx, p, a.address)), kind: 'markdown' };
     case 'wakes':
       return { ...(await wakesThing(ctx, p)), kind: 'markdown' };
     case 'friction':

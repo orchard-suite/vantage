@@ -4,8 +4,8 @@
  * the map stays cheap on a big hub. What comes in: connectors, agents,
  * people, and tokens. What the hub does: its workers, the agent door, the
  * search index, the database, and the file store (the Load view and the
- * newest census). What goes out: jobs, notices, publications, and Sprout.
- * Who runs it: the scope tree, workspaces, records and their rulers, and
+ * newest census). What goes out: jobs, notices, and publications.
+ * Sprout's own band. Who runs it: the scope tree, workspaces, records and their rulers, and
  * budgets. Beside them, the governance findings and the week's audit acts.
  */
 import type { AppContext } from '../context.ts';
@@ -14,7 +14,7 @@ import { orgPublications } from '../publishing/repo.ts';
 import { governance, type Governance } from '../governance/model.ts';
 import type { LoadView } from '../load/view.ts';
 import { loadCopy } from '../load/kept.ts';
-import { chatsOn, sproutSettings } from '../sprout/settings.ts';
+import { sproutFacts, type SproutFacts } from './sprout-console/band.ts';
 import { acts } from '../models/agent-acts.ts';
 import { monthStart } from '../day.ts';
 import { actsByDay, ADMIN_ACTS, health, type Acts, type Health } from './hub-health.ts';
@@ -46,7 +46,7 @@ export interface HubFacts {
   readonly tokens: { readonly total: number; readonly forever: number; readonly idle: number };
   readonly jobs: { readonly installs: number; readonly failed: number };
   readonly notices: number;
-  readonly sprout: { readonly on: boolean; readonly people: number };
+  readonly sprout: SproutFacts;
   readonly scopes: Readonly<Record<string, number>>;
   readonly workspaces: { readonly total: number; readonly loose: number };
   readonly registries: number;
@@ -90,7 +90,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
   const stranded = live.filter((w) => w.kind === 'personal' && w.owner_user_id && folk.byId.get(w.owner_user_id)?.disabled).length;
   const scopeKinds: Record<string, number> = {};
   for (const s of tree) scopeKinds[s.kind] = (scopeKinds[s.kind] ?? 0) + 1;
-  const [agents, tokens, forever, idle, installs, failedJobs, notices, sproutPeople, registries, unpriced, budgetSet, changes, machines] = await Promise.all([
+  const [agents, tokens, forever, idle, installs, failedJobs, notices, sprout, registries, unpriced, budgetSet, changes, machines] = await Promise.all([
     count('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId]),
     count('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())', [orgId]),
     one(db.query('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and expires_at is null', [orgId])),
@@ -98,7 +98,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
     count('select count(*)::int as n from job_installs where org_id = $1', [orgId]),
     count("select count(*)::int as n from job_history where org_id = $1 and state = 'failed' and updated_at >= $2", [orgId, week]),
     count('select count(*)::int as n from notifications where org_id = $1 and created_at >= $2', [orgId, week]),
-    count('select count(distinct user_id)::int as n from sprout_conversations where org_id = $1 and updated_at >= $2', [orgId, monthStart(now)]),
+    sproutFacts(ctx, orgId, map),
     count('select count(*)::int as n from decision_registries where org_id = $1', [orgId]),
     one(db.query(`select count(*)::int as n from ${acts('$1')} a where a.type = 'ran' and not a.priced and a.at >= $2`, [orgId, monthStart(now)])),
     count('select (select count(*) from budgets where org_id = $1)::int + (select count(*) from outcome_budgets where org_id = $1)::int + (select count(*) from job_installs where org_id = $1 and budget is not null)::int as n', [orgId]),
@@ -128,7 +128,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
     tokens: { total: tokens, forever, idle },
     jobs: { installs, failed: failedJobs },
     notices,
-    sprout: { on: chatsOn(await sproutSettings(ctx.db, orgId)), people: sproutPeople },
+    sprout,
     scopes: scopeKinds,
     workspaces: { total: live.length, loose: live.filter((w) => !w.scope && w.kind !== 'personal').length },
     registries,

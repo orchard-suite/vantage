@@ -106,7 +106,7 @@ async function tellAdmins(ctx: AppContext, orgId: string, waiting: readonly Agen
   const ready = waiting.filter((t) => !untested(t.now!));
   if (!ready.length) return;
   const admins = await ctx.db.query<{ id: string }>("select id from users where org_id = $1 and disabled_at is null and pending_since is null and system_role in ('admin', 'platform') order by id", [orgId]);
-  const link = `${ctx.config.PUBLIC_URL}${sproutHref('agents')}`;
+  const link = `${ctx.config.PUBLIC_URL}${sproutHref('agents/all')}`;
   for (const t of ready) {
     const now = t.now!;
     const title = t.approved ? `Version ${now.version} of ${t.title} waits for your yes` : `A new agent, ${t.title}, waits for your yes`;

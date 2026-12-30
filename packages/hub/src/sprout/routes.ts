@@ -31,6 +31,7 @@ import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } f
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
 import { chatsOn, sproutSettings } from './settings.ts';
+import { fillFromDirectory } from './admin/person.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
@@ -45,7 +46,7 @@ import { searchConversations } from './search.ts';
 import { keepingLine, recordsSettings } from './records.ts';
 import { today } from './day.ts';
 import type { SproutChats } from './chats.ts';
-import { claudeModels, keptModels, type ListModels } from './models.ts';
+import { readModels, type ListModels } from './models.ts';
 import { markedSummaries, markedSummary } from './marks.ts';
 import { keptIn, moveTo } from './space.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type ConversationRow, type Owner } from './store.ts';
@@ -158,9 +159,9 @@ function person(c: Context<HubEnv>): Principal {
   return p;
 }
 
-export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations: Live, lists: Live, list: ListModels = claudeModels(ctx)): Hono<HubEnv> {
+export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations: Live, lists: Live, list?: ListModels): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  const models = keptModels(ctx, list);
+  const models = readModels(ctx, list);
   const sends = createRateLimiter(SEND_LIMIT.requests, SEND_LIMIT.windowMs);
   const wake = (id: string): void => void chats.wake(id).catch((err: unknown) => ctx.log.error('sprout.wake.failed', { conversationId: id, error: err }));
   // The person's own words to a run also say that it goes on; an admin who joined speaks for no budget of theirs.
@@ -199,8 +200,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const o = owner(c);
     const p = c.get('principal')!;
     const [{ models: list, reach }, place] = await Promise.all([models(c.req.query('fresh') === '1'), placeIfAny(ctx, p, o)]);
-    const picked = await pickModel(ctx, p, { template: place?.template?.name });
-    return c.json({ models: list, default: picked.model, ...(picked.locked ? { locked: true } : {}), reach } satisfies SproutModels);
+    const [picked, { modelsOff }] = await Promise.all([pickModel(ctx, p, { template: place?.template?.name }), sproutSettings(ctx.db, p.orgId)]);
+    return c.json({ models: modelsOff.size ? list.filter((m) => !modelsOff.has(m.value)) : list, default: picked.model, ...(picked.locked ? { locked: true } : {}), reach } satisfies SproutModels);
   });
 
   // Where a new conversation may run: the machines the person named, and, where the hub runs the shared host, each agent template they hold.
@@ -241,6 +242,8 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
   app.post(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, NewSchema);
+    // What the directory knows of a person who never set up Your Sprout is there from their first chat.
+    await fillFromDirectory(ctx, o.orgId, o.userId);
     // The person's conversation for today: found, or made by their first message of the day (VAN-5042 point 5).
     if (input.today) {
       // Where the estate runs every conversation on its own template, the day's runs there too (ORC-0080).

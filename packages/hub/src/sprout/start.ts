@@ -31,6 +31,7 @@ import { cutOf, dropCut } from './resume.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
 import { picksFor, type StartPicks } from './abilities.ts';
+import { hasSprout } from './rollout.ts';
 import { sproutSettings } from './settings.ts';
 import type { Kept } from './space.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
@@ -104,9 +105,11 @@ async function sproutOff(db: Db, orgId: string, why: string): Promise<HttpError>
  * shared host, on the estate's template for it, where the estate names one
  * (ORC-0080). With neither, Sprout is off for the person: the 409 says so
  * and whom to ask. `shared` is a person who asked for the shared host, so
- * no machine of theirs.
+ * no machine of theirs. A person whose wave has not started has none
+ * either, and hears when it does.
  */
 export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner, shared = false): Promise<Place> {
+  await started(ctx, o);
   const [s, prefs] = await Promise.all([sproutSettings(ctx.db, o.orgId), readPrefs(ctx.db, o.userId)]);
   const own = shared ? undefined : await firstMachine(ctx.db, o, prefs['sprout.host']);
   if (own) return { host: own };
@@ -118,6 +121,12 @@ export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner, shar
     throw await sproutOff(ctx.db, o.orgId, `Sprout is off on this hub: ${err.message}`);
   });
   return { host: SHARED_HOST, template };
+}
+
+/** Holds a chat to a person who has Sprout now (rollout.ts); what they are told is the organization's own words, or the day they start. */
+async function started(ctx: AppContext, o: Owner): Promise<void> {
+  const r = await hasSprout(ctx.db, o.orgId, o.userId);
+  if (!r.has) throw new HttpError(409, r.says);
 }
 
 /** Where a conversation that names no place would run, or none while Sprout has no place for the person now. */
@@ -144,7 +153,9 @@ export async function placeOfPerson(ctx: AppContext, o: Owner): Promise<{ readon
  * Code with a shell and files, so it runs only what a template its person
  * holds says (ORC-0077 point 13).
  */
-async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string | undefined, template: Usable | undefined): Promise<Place> {
+async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string | undefined, template: Usable | undefined, works: boolean): Promise<Place> {
+  // Work on an item is started by whoever may start it, and is no chat.
+  if (!works) await started(ctx, o);
   if (machine !== undefined && machine !== SHARED_HOST) {
     if (template) throw badRequest('a machine of your own runs the agent it has; an agent template runs on the shared host');
     await heldHost(ctx.db, { ...o, machine });
@@ -157,6 +168,7 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
 
 /** Holds a conversation's place to being one that runs a message now: what pays for it (purse.ts) has some left, and a machine of its person's is still theirs. */
 export async function mayRun(ctx: AppContext, o: Owner, host: string, works?: string | null, id?: string): Promise<void> {
+  if (!works) await started(ctx, o);
   // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
   if (host !== SHARED_HOST) await heldHost(ctx.db, { ...o, machine: host });
   // A limit follows the person and the space, whichever computer runs it, and it is told now, not after the turn opens.
@@ -201,7 +213,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
       return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
     }
   }
-  const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
+  const { host, template } = await placeFor(ctx, p, o, open.host, open.template, works !== undefined);
   // Words that start it are sent whole or not at all, so what would stop them stops it here, and no empty chat is left behind.
   if (open.say) await mayRun(ctx, o, host);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);

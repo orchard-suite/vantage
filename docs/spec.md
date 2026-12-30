@@ -1790,7 +1790,7 @@ export interface IndexTarget {
     their agent changes a card when they ask, and a row there says what
     changed, with Undo; no agent writes one anywhere else. An admin sets
     which cards are asked, adds the organization's questions, and sets a
-    way of talking for everyone (`/admin/sprout?tab=form`).
+    way of talking for everyone (`/admin/sprout/voice/form`).
   - A writing voice (VAN-5097, `packages/hub/src/voice/`) belongs to a
     person, a team space, or the organization, in versions (`voices`). A
     person's has groups of readers, each with its own words, three dials
@@ -3184,11 +3184,11 @@ export interface IndexTarget {
   (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
   calendar, files) is never installed: an org admin turns it on for the
-  whole organization on the Tools tab of the Sprout room
-  (`/admin/sprout?tab=tools`; `/admin/tools` answers 301 there) or `PUT
+  whole organization on Apps and tools of the Sprout section
+  (`/admin/sprout/apps`; `/admin/tools` answers 301 there) or `PUT
   /api/v1/switches/<template>`, naming the version they read, and the
-  switch is every person's consent. A newer version serves nobody until
-  it is switched on. A workspace one is installed into a workspace like
+  switch is every person's consent. The hub keeps the copy that was
+  switched on, so a newer version waits for an admin while that one serves. A workspace one is installed into a workspace like
   a job, with no trigger, acts, model, budget, or people: it starts off,
   its workspace's owner or an admin turns it on, and it covers each
   person who belongs to the workspace, where an admin's reach is no
@@ -3512,28 +3512,36 @@ export interface IndexTarget {
   range, so an address that changes after the check still reaches nothing
   inside: Graft's sandbox holds that egress policy. An act that reaches other people waits on
   Send in every conversation, web or not.
-- Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
-  `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
-  Settings, Instructions, Personas, Agents, Tools, Use; `?tab=`): the credential and model, the
-  powers it has and lacks, the `sprout` settings (the spaces that write skills, the
-  chief of staff, the web lists, the model's limits, and how long
-  conversations are kept) and the organization's instruction layer with
-  its history, edited as the same text an agent writes, the skills with
-  their use, the tools, use and spend by day, month, person, workspace,
-  model, and skill, and the day's conversations beside every other chat,
-  with a CSV, and health (sessions open, waits, turns
-  cut short, failures, and the cache's share of input). Each turn records
-  the workspace whose page its message came from. Every number comes from
-  `sprout_turns`, the queue's states, the leases, and the skill uses, never
-  a conversation, and every change is audited with what it was before.
-  The Settings tab is a form over the same `sprout` text (`PUT
-  /api/v1/admin/sprout-settings`, `packages/hub/src/web/sprout-form.ts`):
-  it sends the version it read, is refused with 409 when the text moved
-  since, and merges its fields into the text, keeping every other line.
-  The text stays open beneath it. The Instructions tab shows the layers
-  as one stack, the kernel, the estate, each persona, each workspace, and
-  a person's own, each with its version and whose conversations it
-  reaches.
+- The Sprout section of Admin (VAN-5021 point 19, `/admin/sprout`,
+  `packages/hub/src/web/sprout-console/`): its first page and fourteen
+  under it, in four groups (Watch, Set up, Keep safe, Support). The hub
+  makes each page as blocks of data (`blocks.ts`), the app draws them with
+  one renderer, and the same page is text at `admin/sprout/<page>` for an
+  agent. Every system role reads each page, and a System admin or a
+  Platform admin acts; the organization's own limit and how conversations
+  are kept stay a Platform admin's.
+  - What it shows is counted when it happens
+    (`packages/hub/src/sprout/watch/`): each answer keeps its acts, its
+    failures by kind, and how long each part of its start took, and one
+    fold adds them to the day's counts (`sprout_day_counts`,
+    `sprout_person_days`). A failed call keeps the names and kinds of the
+    fields it sent, never a value. No page reads a conversation, a group
+    under 5 says so, and a number about a named person is shown to nobody
+    there. The cost page sets the day's conversations beside every other
+    chat, and the month is a CSV too.
+  - Failures of one act of one app make one problem
+    (`sprout/watch/problems.ts`), which reaches an admin's Inbox and
+    closes when the calls work again.
+  - A new version of an app, an agent, a model, or the organization's
+    cards runs on the pilot wave first when an admin says so
+    (`sprout/watch/trials.ts`), and goes back by itself when it fails
+    twice as often, where that is on.
+  - Waves (`rollout.waves` in the text at `sprout`) say who has Sprout and
+    from when; a person before their day is told it.
+  - The parts that are changed whole sit under a page (`voice/personas`,
+    `voice/form`, `voice/words`, `voice/reads`, `apps/all`, `agents/all`,
+    `agents/skills`, `models/text`). Every change is audited with what it
+    was before, whichever page made it.
 - Sprout's six measures (VAN-5032, `packages/hub/src/sprout/measures.ts`):
   weekly use, use 30 days after the first turn, the share of turns that
   call a tool outside the hub (each turn records it), drafts held for Send
@@ -3541,7 +3549,8 @@ export interface IndexTarget {
   cost for each active person beside the bought seat's price, and seats
   not renewed. The seat is written at `sprout` under `seat`. The hub emits
   the counts as `vantage.sprout.measure.*` gauges by organization, and the
-  admin page shows the six with where the two outside facts come from.
+  Sprout section shows each where it belongs: use, use after 30 days, and
+  outside tools on Adoption, drafts on Answers, cost and seats on Cost.
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with
@@ -6447,8 +6456,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   template Sprout runs on is everyone's, an admin may use every one, and
   an install or a switch is its own yes. The runtime reads which copy to
   run off each conversation, install, and switch it reads back. An agent
-  never approves a copy. Its page is the Agents tab of the Sprout
-  room (`/admin/sprout?tab=agents`). Any item may run on any template its person may
+  never approves a copy. Its page is under Agents and skills of
+  the Sprout section (`/admin/sprout/agents/all`). Any item may run on any template its person may
   use (ORC-0077 point 10). Its owner starts the item on one
   from the item page, or an agent acting as them reads the places it may
   run (`<KEY>#templates`) and names a template in `delegate`. Either
@@ -6461,8 +6470,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tools and levels it holds. The hub keeps the list whole
   (`agent_shelf`), in words alone: it drops any address, scope, or
   credential it is sent, and the first sentence of a description is all
-  it keeps. The Tools tab of the Sprout room lists every tool once, and
-  each template there and on the Agents tab shows the tools it holds and
+  it keeps. Every tool, under Apps and tools of the Sprout section, lists each tool
+  once, and each template there and under Agents and skills shows the tools it holds and
   what each can never do. A level's own word is no fence where the gate
   cannot tell a read from a change (`product_decides`), so the page says
   the product decides, and never that the tool cannot change a thing.

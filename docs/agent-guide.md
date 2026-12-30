@@ -7573,7 +7573,7 @@ not ask first and do not repeat it. You may write a card only in a Sprout
 conversation its person is in. A few answers are theirs alone, such as
 what may always be deleted, and the card says which.
 
-An admin sets the form on Admin, Sprout, The Sprout form: which cards are
+An admin sets the form on Admin, Sprout, Voice and rules: which cards are
 asked, extra questions of the organization's own, and which ways of
 talking are set for everyone.
 
@@ -7679,9 +7679,18 @@ slot (below).
 
 The addresses:
 
-- `sprout`: the settings, as YAML. Anyone reads them; a Platform admin
-  writes them. `people` sets a person's default model, by sign-in
-  address: `- person: <address>`, `model: <id>`, and `lock: true` to
+- `sprout`: the settings, as YAML. Anyone reads them; a System admin
+  writes them, all but `limits.org_monthly_usd`, `records`, and
+  `keep_days`, which are a Platform admin's. `waves` are the groups that
+  get Sprout together, each with `name`, `who` (`team:<slug>` or a sign-in
+  address), `starts`, and `pilot`, and `everyone_else` is `now`, `never`,
+  or a day for the people in none; with neither, everyone has it.
+  `apps.<app>` holds an app back: `on`, `for` whom, and `may` (`read`,
+  `change`, or `reach` other people); it gives nobody an app they do not
+  hold. `models_off` lists the models nobody may pick, `rollout` says how
+  new versions arrive, and `tell_admins` and `at_limit` hold the switches
+  of Service and Limits. `people` sets a person's default model, or
+  a team's or a wave's: `- person: <address, team:<slug>, or wave:<name>>`, `model: <id>`, and `lock: true` to
   keep them to it. `turns` says what one turn may spend: `turn_usd`,
   `turn_steps`, `big_job_usd`, and `big_job_steps`; a turn that nears
   its cap and still gets somewhere moves to a big job's by itself, and
@@ -7813,14 +7822,41 @@ seat:
   not_renewed: 6
 ```
 
-An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
-on, what it may and may not do, this text and the organization's
-instructions with their history, the skills written here, the tools,
-use and spend by day, month, person, space, model, and skill, and the
-daily chief of staff beside every other chat, with a
-CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
-its health. Every
-number there is a count; none reads a conversation.
+#### Running Sprout {#running-sprout}
+
+An admin runs all of this in one section, Admin, Sprout
+(`/admin/sprout`). Each page is text too, so you can answer from it:
+`vantage_read admin/sprout` says how Sprout is doing and what needs an
+admin, and `admin/sprout/<page>` is one page of it. Every system role
+reads them, and a System admin or a Platform admin changes what they hold.
+
+| Page | What it answers |
+|---|---|
+| `adoption` | who has Sprout, who uses it, and who stopped, as groups |
+| `answers` | thumbs, what people turned Sprout back on, drafts kept, the organization's own checks |
+| `failures` | what breaks, worst first; `failures/<id>` is one problem and the ways to fix it |
+| `service` | each part day by day, how long the first word takes, and what is open now |
+| `cost` | the month by person, team, and model, the daily chief of staff beside every other chat, and the bought seat |
+| `people` | the waves people get Sprout in, and what the next wave still lacks |
+| `voice` | who the organization is and how Sprout talks; `voice/card/<id>` is one card |
+| `apps` | each app, what Sprout may do there and for whom, and new versions that wait |
+| `agents` | each agent and skill, who has it, and how it does |
+| `models` | the models people may pick, with the organization's own numbers |
+| `limits` | what may be spent, and who asks for more |
+| `safety` | what waits for a yes, what was stopped, how conversations are kept, and who changed what |
+| `versions` | what runs now, and what is on the pilot |
+| `help/<person>` | what works for one person, never what they asked |
+
+Every number is a count, kept apart from the conversation it came from;
+none reads one. A group under 5 people says "Under 5", and a team that
+small is never shown. The counts by day come as a CSV
+(`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), and one per person only
+for who may see numbers about a person.
+
+A new version of an app, an agent, a model, or the organization's
+instructions can run on the pilot first: the wave marked as the pilot gets
+it, and Versions sets the two side by side. You may start and end nothing
+there for your person: giving a new version to people is theirs to press.
 
 ### What people correct Sprout on
 
@@ -8656,8 +8692,8 @@ runs. The runtime tells the hub which it has, and the hub says who may
 use each (ORC-2008). What a person sees in the catalog never decides it.
 
 - **Who may use one.** An agent is closed until an admin gives it to
-  everyone, a team, or a person, at Admin, Sprout, Agents
-  (`/admin/sprout?tab=agents`), or with `PUT
+  everyone, a team, or a person, at Admin, Sprout, Agents and skills
+  (`/admin/sprout/agents/all`), or with `PUT
   /api/v1/templates/<name>/access` and `{"add": ["everyone"]}`, an email
   address, or `team:<slug>` (`remove` takes one back). The agent Sprout
   runs on is open to everyone. An admin may use every one. A job or a
@@ -8745,10 +8781,10 @@ Read them as text:
   `installs` with mode `live`, and shows on the space's Jobs page as
   Sprout's tools. One that names a person's own things (mail, calendar,
   files) is never installed: a System admin turns it on for the whole
-  organization at Admin, Sprout's tools (`/admin/tools`), or with `PUT
+  organization at Admin, Sprout, Apps and tools (`/admin/sprout/apps`), or with `PUT
   /api/v1/switches/<template>` and `{on, version}`, naming the version
-  `GET /api/v1/switches` offers. A newer version serves nobody until it
-  is turned on. An admin reads each switch at the end of `installs`.
+  `GET /api/v1/switches` offers. A newer version waits for an admin's
+  yes, and the one turned on serves until then. An admin reads each switch at the end of `installs`.
   Check as me on that page, or `POST /api/v1/switches/<template>/check`,
   opens the admin's own session as a conversation would, and answers
   the tools the runtime holds for them and whether they signed in, or
@@ -13155,7 +13191,7 @@ holding everything the one before it holds:
 | Role | Reads | Changes |
 |---|---|---|
 | System reader | every room of the Control room | nothing |
-| System admin | every room | every room but Sprout and Keys, which it reads |
+| System admin | every room | every room but Keys, which it reads; in Sprout, not the organization's own limit or how conversations are kept |
 | Platform admin | every room | every room, and every space's content |
 
 A room a role only reads opens read-only and says who changes it. Only a

@@ -18,7 +18,7 @@ import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { cannotAt, holdsAt, openOnHost, personOf, SHARED_HOST, type Line } from './hosts.ts';
+import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
 import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
@@ -29,10 +29,12 @@ import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { isChatNews } from '../tracking/wake-words.ts';
 import { HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
 import { ENDED } from './takeover.ts';
-import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
+import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
+import { full, tellFull } from './hosted-full.ts';
+import { keepPeak } from './watch/peaks.ts';
 import { sessionStart } from './rewind.ts';
 import { goesOn } from './resume.ts';
 import { lanesOf } from './hosted-lanes.ts';
@@ -61,29 +63,6 @@ interface Waiting extends Handed {
 const sentOf = (m: Waiting) => ({ kind: 'sent' as const, id: m.id, text: m.text, ...(m.points ? { points: m.points } : {}), ...(m.scheduled ? { hub: true as const } : {}), ...(m.news ? { news: m.news } : {}) });
 
 const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q`;
-
-/**
- * Whether the conversation must wait to open on the shared host: its person
- * holds as many open there as one may (ORC-0077 point 15). A quiet one holds
- * no sandbox and counts for nothing, and a job's is held to its install's
- * budget instead. The person's line is held until the transaction ends, so
- * two that open at once cannot both take the last place.
- */
-async function full(tx: Db, at: Hosted): Promise<boolean> {
-  if (at.host !== SHARED_HOST || at.job_run !== null) return false;
-  await tx.query("select pg_advisory_xact_lock(hashtext('vantage.sprout.hosted'), hashtext($1))", [at.user_id]);
-  return (await openOnHost(tx, at.org_id, at.user_id, at.id)) >= at.cap;
-}
-
-/** Says once, on the message that waits, that the person's other conversations on the shared host hold every place. */
-async function tellFull(tx: Db, at: Hosted): Promise<void> {
-  const m = await maybe<{ id: string }>(
-    tx,
-    "update sprout_queue set told_at = now() where id = (select id from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') order by created_at limit 1) and told_at is null returning id",
-    [at.id],
-  );
-  if (m) await appendIn(tx, at.id, [{ kind: 'queue.waiting', id: m.id, why: 'hosted' }]);
-}
 
 /** What the hub puts on a command it sends: the context the words and the limits need. */
 interface Sending {
@@ -241,6 +220,7 @@ async function fail(tx: Db, at: Hosted, says?: string): Promise<void> {
     bodies.push(sentOf(next));
   }
   bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, ...(says === undefined ? { outcome: 'stopped' } : { outcome: 'failed', error: says }), model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0 }, { kind: 'state', state: says === undefined ? 'done' : 'failed' }, { kind: 'opening', on: null });
+  if (says !== undefined) await recordLostTurn(tx, at, turn, says, at.host === SHARED_HOST);
   await appendIn(tx, at.id, bodies);
   if (message !== undefined) await finishMessage(tx, message);
   await keep(tx, at, { held: null, turn: null });
@@ -427,6 +407,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           // What the hub noted it wrote while the step ran is the step's, however its answer came back (made.ts).
           const made = e.kind === 'tool.ended' ? [...(await takeMade(tx, at.id)), ...(await noteSaved(ctx, tx, at, e, (call) => bodies.flatMap((b) => (b.kind === 'tool.started' && b.call === call ? [b.name] : []))[0]))] : [];
           bodies.push(bodyOf(at.id, e, made));
+          if (e.kind === 'limits' && e.used !== undefined) await keepPeak(tx, at.org_id, 'model-limit', Math.round(e.used * 100));
           // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
           const asks = askOfCall(e);
           if ((asks.length || e.kind === 'tool.ended') && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks, ...(await closedAsk(tx, at.id, e, bodies)));
@@ -546,8 +527,10 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       const taken = await maybe<{ id: string; turn: string }>(tx, `select q.id, q.turn from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [id]);
       if (at.turn !== null) {
         await tx.query("update sprout_queue set state = 'queued', turn = null where conversation_id = $1 and turn = $2 and state = 'taken' and steered is not null", [id, at.turn]);
+        const says = key.userId === undefined ? 'The shared host started again before this turn ended.' : `The runner on ${key.machine} started again before this turn ended.`;
+        await recordLostTurn(tx, at, at.turn, says, key.userId === undefined);
         const mine = taken?.turn === at.turn;
-        await appendIn(tx, id, [{ kind: 'turn.ended', turn: at.turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: key.userId === undefined ? 'The shared host started again before this turn ended.' : `The runner on ${key.machine} started again before this turn ended.` }, { kind: 'state', state: 'failed' }]);
+        await appendIn(tx, id, [{ kind: 'turn.ended', turn: at.turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' }]);
         if (mine && taken) await finishMessage(tx, taken.id);
         await keep(tx, at, { state: 'closed', n: 0, turn: null, held: mine ? null : (taken?.turn ?? null) });
       } else await keep(tx, at, { state: 'closed', n: 0, held: taken?.turn ?? null });

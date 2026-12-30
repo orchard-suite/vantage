@@ -2,14 +2,18 @@
  * The Preferences nav beside every preferences page (VAN-5017, VAN-5075
  * point 5): Your Sprout first, where the hub runs one (VAN-5096), Your account and the spaces the reader owns, with the open
  * page's own sections under its line. An admin page carries Admin's nav in
- * its place (VAN-5075 point 6): the Control room, then every room in its group.
+ * its place (VAN-5075 point 6): the Control room, Sprout with its own pages
+ * under it (VAN-5048), then every other room in its group. Where there is no
+ * room beside the page, Admin's nav is one list to pick a page from.
  */
-import { Fragment, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
 import { ACCOUNT_LINKS, ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
+import { SPROUT_NAV, SPROUT_ROOM, sproutHref, type SproutPage } from '../../../hub/src/web/sprout-paths.ts';
+import { SPROUT_NAME } from '../../../hub/src/sprout/contract.ts';
 import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
@@ -39,7 +43,74 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
 
 const ROOM = new Map(ADMIN_LINKS.map(([page, label, icon, href]) => [page, { label, icon, href }]));
 
-/** Admin's nav, beside every admin page: the Control room, then every room in its group. */
+/** Sprout's own lines in Admin's nav, open on every admin page: its first page, then the rest in their groups. */
+function SproutLines({ on, failures }: { readonly on: SproutPage | 'home' | undefined; readonly failures: number }) {
+  return (
+    <>
+      <Line
+        href={SPROUT_ROOM}
+        lead={
+          <span className="ys-leaf">
+            <SproutFace state="resting" size={16} />
+          </span>
+        }
+        label={SPROUT_NAME}
+        on={on === 'home'}
+      />
+      {SPROUT_NAV.map(([group, pages]) => (
+        <div key={group} className="st-sprout" role="group" aria-label={`${SPROUT_NAME}: ${group}`}>
+          <div className="st-ssg" aria-hidden="true">
+            {group}
+          </div>
+          {pages.map(([page, label]) => (
+            <a key={page} className="st-nv sub" href={sproutHref(page)} {...(on === page ? { 'aria-current': 'page' as const } : {})}>
+              <span className="t">{label}</span>
+              {page === 'failures' && failures ? (
+                <span className="st-cnt" title={`${failures} open ${failures === 1 ? 'problem' : 'problems'}`}>
+                  {failures}
+                </span>
+              ) : null}
+            </a>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Every admin page in one list, in place of the nav where there is no room beside the page. */
+function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
+  const on = nav.sprout?.on;
+  const at = on ? sproutHref(on === 'home' ? undefined : on) : 'admin' in nav.on && nav.on.admin !== 'control' ? (ROOM.get(nav.on.admin)?.href ?? CONTROL_ROOM.href) : CONTROL_ROOM.href;
+  return (
+    <div className="st-pagepick">
+      <select className="field" aria-label="Admin page" value={at} onChange={(e) => navigate(e.target.value)}>
+        <option value={CONTROL_ROOM.href}>{CONTROL_ROOM.label}</option>
+        <option value={SPROUT_ROOM}>{SPROUT_NAME}</option>
+        {SPROUT_NAV.map(([group, pages]) => (
+          <optgroup key={group} label={`${SPROUT_NAME}: ${group}`}>
+            {pages.map(([page, label]) => (
+              <option key={page} value={sproutHref(page)}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+        {ADMIN_GROUPS.map(([group, pages]) => (
+          <optgroup key={group} label={group}>
+            {pages.map((page) => (
+              <option key={page} value={ROOM.get(page)!.href}>
+                {ROOM.get(page)!.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Admin's nav, beside every admin page: the Control room, Sprout and its pages, then every other room in its group. */
 function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
   return (
     <nav className="st-nav" aria-label="Admin">
@@ -48,6 +119,7 @@ function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
         Admin
       </div>
       <Line href={CONTROL_ROOM.href} lead={<Icon name={CONTROL_ROOM.icon} size={14} />} label={CONTROL_ROOM.label} on={sameOn({ admin: 'control' }, nav.on)} />
+      <SproutLines on={nav.sprout?.on} failures={nav.sprout?.failures ?? 0} />
       {ADMIN_GROUPS.map(([group, pages]) => (
         <Fragment key={group}>
           <div className="st-sg">{group}</div>
@@ -71,7 +143,13 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   const here = (x: SettingsOn): boolean => sameOn(x, nav.on);
   const open = 'space' in nav.on ? nav.on.space : undefined;
   const sprout = useFrame().sprout.configured;
-  if ('admin' in nav.on) return <AdminNav nav={nav} />;
+  if ('admin' in nav.on)
+    return (
+      <>
+        <AdminPick nav={nav} />
+        <AdminNav nav={nav} />
+      </>
+    );
   return (
     <nav className="st-nav" aria-label="Preferences">
       <div className="st-title">
@@ -116,8 +194,15 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   );
 }
 
-/** A settings or admin page: the nav, then the page's body beside it. */
-export function SettingsShell({ nav, children }: { readonly nav: SettingsNavModel; readonly children: ReactNode }) {
+/** Whether the reader only reads the page they are on. */
+export const ReadsOnly = createContext(false);
+
+/**
+ * A settings or admin page: the nav, then the page's body beside it. For a
+ * reader who changes nothing here, every button and field is off; a page
+ * that `asks` reads `ReadsOnly` itself, since some of its fields only find.
+ */
+export function SettingsShell({ nav, asks = false, children }: { readonly nav: SettingsNavModel; readonly asks?: boolean; readonly children: ReactNode }) {
   const menu = 'account' in nav.on && nav.on.account === 'menu';
   return (
     <div className={`sett${menu ? ' st-menu-page' : ''}`}>
@@ -127,9 +212,13 @@ export function SettingsShell({ nav, children }: { readonly nav: SettingsNavMode
           <>
             <Note>{nav.reads}</Note>
             {/* A disabled fieldset turns off every button and field inside it; links still open. */}
-            <fieldset className="st-reads" disabled>
-              {children}
-            </fieldset>
+            {asks ? (
+              <ReadsOnly.Provider value>{children}</ReadsOnly.Provider>
+            ) : (
+              <fieldset className="st-reads" disabled>
+                {children}
+              </fieldset>
+            )}
           </>
         ) : (
           children

@@ -41,7 +41,7 @@ export async function shareHost(ctx: AppContext, admin: Principal, more: readonl
   await openToAll(ctx, admin.orgId, ...more.filter((t) => !t.personal).map((t) => t.key));
   const { text } = await sproutSettingsThing(ctx, admin);
   const saved = await writeSproutSettings(ctx, admin, text.replace(/^(\s*)shared: false$/m, `$1shared: true\n$1template: ${CHAT_TEMPLATE}`));
-  if (saved.status !== 'saved') throw new Error(`the shared host did not turn on: ${saved.status}`);
+  if (saved.status !== 'saved' && saved.status !== 'unchanged') throw new Error(`the shared host did not turn on: ${saved.status}`);
   const agent = await createAgent(ctx.db, { orgId: admin.orgId, userId: admin.userId, name: runner.reader, client: 'token' });
   const { plaintext } = await createToken(ctx.db, { orgId: admin.orgId, userId: admin.userId, kind: 'automation', scope: { reach: 'maker', role: 'author' }, name: 'runtime', agentId: agent.id });
   return plaintext;

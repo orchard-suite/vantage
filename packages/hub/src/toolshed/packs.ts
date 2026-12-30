@@ -56,3 +56,44 @@ export async function holding(config: Config, person: string, fetcher: typeof fe
     return { error: err instanceof Error ? err.message : String(err) };
   }
 }
+
+/** One pack a session may hold: who it is for, by ring, and the shelf tools in it, each at a level. */
+export interface SessionPack {
+  readonly name: string;
+  readonly rings: readonly { readonly name: string; /** The ring names nobody, so it is everyone's. */ readonly everyone: boolean }[];
+  readonly shelf: readonly { readonly tool: string; readonly level: string }[];
+}
+
+interface ShedPack {
+  readonly name: string;
+  readonly targets?: readonly string[];
+  readonly person?: string;
+  readonly rings?: readonly { readonly name: string; readonly people?: readonly string[]; readonly groups?: readonly string[] }[];
+  readonly shelf?: readonly { readonly tool: string; readonly level: string }[];
+}
+
+/** How long the shed as last read stands: it changes with a landing, and an admin's page is not held for it. */
+const SHED_MS = 5 * 60_000;
+let shed: { readonly at: number; readonly url: string; readonly packs: Promise<readonly SessionPack[] | undefined> } | undefined;
+
+/** The packs that hold shelf tools for people's sessions, as the Toolshed lists them, a person's own pack left out; undefined where the hub reads none or it did not answer. */
+export async function sessionPacks(config: Config, fetcher: typeof fetch = fetch, now = Date.now()): Promise<readonly SessionPack[] | undefined> {
+  if (!config.TOOLSHED_URL || !config.TOOLSHED_TOKEN) return undefined;
+  const url = config.TOOLSHED_URL.replace(/\/$/, '');
+  if (shed && shed.url === url && now - shed.at < SHED_MS) return shed.packs;
+  const read = async (): Promise<readonly SessionPack[] | undefined> => {
+    try {
+      const res = await fetcher(`${url}/v1/shed`, { headers: { authorization: `Bearer ${config.TOOLSHED_TOKEN}` }, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) return undefined;
+      const { packs = [] } = (await res.json()) as { readonly packs?: readonly ShedPack[] };
+      return packs.filter((p) => !p.person && p.shelf?.length && p.targets?.includes('session')).map((p) => ({ name: p.name, rings: (p.rings ?? []).map((r) => ({ name: r.name, everyone: !r.people?.length && !r.groups?.length })), shelf: p.shelf! }));
+    } catch {
+      return undefined;
+    }
+  };
+  const packs = read();
+  shed = { at: now, url, packs };
+  // One that failed is asked again at the next look.
+  if ((await packs) === undefined) shed = undefined;
+  return packs;
+}

@@ -172,6 +172,8 @@ export type EventBody =
   /** Work Sprout offers to hand to an agent of its own, on a card its person starts or puts away (ORC-0069), and how that ended. */
   | { readonly kind: 'offer'; readonly offer: string; readonly turn: string; readonly card: OfferCard }
   | { readonly kind: 'offer.settled'; readonly offer: string; readonly end: OfferEnd }
+  /** What an admin has Sprout tell its person, with no turn of its own (VAN-5021 point 19). */
+  | { readonly kind: 'note'; readonly id: string; readonly text: string; readonly link?: { readonly label: string; readonly href: string } }
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096): the lines it added and took away, and the version Undo goes back from. */
   | { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[] }
   | { readonly kind: 'tuned.undone'; readonly version: number }
@@ -235,6 +237,7 @@ export type EventBody =
 export type EventKind = EventBody['kind'];
 export * from './tool-card-contract.ts';
 export * from './place-contract.ts';
+export * from './persona-contract.ts';
 export type { ChatMark, ChatStand } from './mark-shape.ts';
 
 /** Why a message waits to be let in (`queue.waiting`). */ export type QueueWait = Extract<EventBody, { kind: 'queue.waiting' }>['why'];
@@ -328,17 +331,6 @@ export interface ConversationMatch {
 /** The models a person may pick, as `SproutModels`. */
 export const SPROUT_MODELS_API = '/api/sprout/models';
 
-/** The personas a person may pick, as `SproutPersonas` (VAN-5046). */
-export const SPROUT_PERSONAS_API = '/api/sprout/personas';
-
-/** The personas open to a person, and the one a new conversation of theirs follows: their default, else the organization's. */
-export interface SproutPersonas {
-  readonly personas: readonly string[];
-  readonly follows: string | null;
-  /** What Sprout goes by under each of them that gives it a name of its own. */
-  readonly called?: Readonly<Record<string, string>>;
-}
-
 /** Sprout's page: the new chat at this address, and a conversation at its id under it. */
 export const SPROUT_PAGE = '/sprout';
 
@@ -370,6 +362,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'ask.answered',
   'act.held',
   'act.settled',
+  'note',
   'offer',
   'offer.settled',
   'tuned',
@@ -465,6 +458,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
     case 'act.settled':
       return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
+    case 'note':
+      return str(o, 'id') && str(o, 'text') && (o['link'] === undefined || (isObject(o['link']) && str(o['link'], 'label') && str(o['link'], 'href')));
     case 'offer':
       return str(o, 'offer') && str(o, 'turn') && isOfferCard(o['card']);
     case 'offer.settled':

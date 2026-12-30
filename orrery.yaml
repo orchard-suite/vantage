@@ -857,6 +857,7 @@ features:
   surfaces:
     api:
     - GET /api/sprout/about
+    - POST /api/sprout/ask-more
     - DELETE /api/sprout/conversations
     - GET /api/sprout/conversations
     - POST /api/sprout/conversations
@@ -877,6 +878,7 @@ features:
     - POST /api/sprout/conversations/:id/secret
     - POST /api/sprout/conversations/:id/send
     - GET /api/sprout/events
+    - GET /api/sprout/first-day
     - GET /api/sprout/models
     - GET /api/sprout/personas
     - GET /api/sprout/search
@@ -975,6 +977,39 @@ features:
   status: released
   surfaces:
     api:
+    - POST /api/v1/admin/sprout/agents/:name/give
+    - PUT /api/v1/admin/sprout/apps/:app
+    - PUT /api/v1/admin/sprout/asks/:id
+    - PUT /api/v1/admin/sprout/cards/:id
+    - POST /api/v1/admin/sprout/changes/:id/undo
+    - POST /api/v1/admin/sprout/checks
+    - DELETE /api/v1/admin/sprout/checks/:id
+    - PUT /api/v1/admin/sprout/checks/:id
+    - POST /api/v1/admin/sprout/checks/ask
+    - PUT /api/v1/admin/sprout/everyone-else
+    - PUT /api/v1/admin/sprout/members
+    - PUT /api/v1/admin/sprout/models/:value
+    - PUT /api/v1/admin/sprout/models/for
+    - POST /api/v1/admin/sprout/notes
+    - POST /api/v1/admin/sprout/people/:id/fresh
+    - PUT /api/v1/admin/sprout/people/:id/setup
+    - POST /api/v1/admin/sprout/people/:id/signin
+    - PUT /api/v1/admin/sprout/people/:id/wave
+    - POST /api/v1/admin/sprout/problems/:id/back
+    - POST /api/v1/admin/sprout/problems/:id/off
+    - POST /api/v1/admin/sprout/problems/:id/owner
+    - POST /api/v1/admin/sprout/problems/:id/state
+    - POST /api/v1/admin/sprout/ready
+    - POST /api/v1/admin/sprout/rules/back
+    - PATCH /api/v1/admin/sprout/settings
+    - POST /api/v1/admin/sprout/sites
+    - DELETE /api/v1/admin/sprout/skills/:name
+    - POST /api/v1/admin/sprout/trials
+    - POST /api/v1/admin/sprout/trials/:id/back
+    - POST /api/v1/admin/sprout/trials/:id/give
+    - POST /api/v1/admin/sprout/waves
+    - DELETE /api/v1/admin/sprout/waves/:name
+    - PUT /api/v1/admin/sprout/waves/:name
     - GET /api/v1/admin/sprout-form
     - PUT /api/v1/admin/sprout-form
     - PUT /api/v1/admin/sprout-settings

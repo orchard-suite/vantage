@@ -34,7 +34,7 @@ Press one of the buttons at the top of their page.
 | Role | What they can do |
 |---|---|
 | **System reader** | Read every room of Admin, and change nothing |
-| **System admin** | Run every room, but only read Sprout and Keys |
+| **System admin** | Run every room, Sprout too, but only read Keys |
 | **Platform admin** | Open and change every space and every room |
 | **Org reader** | Open every space and read it. This gives no admin rooms |
 

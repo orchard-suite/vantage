@@ -17,6 +17,7 @@ import type { Form } from '../cards/fields.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { followedPersona } from '../sprout/persona-follow.ts';
+import { fillFromDirectory } from '../sprout/admin/person.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { personStack } from '../sprout/stack.ts';
 import { mayChange, personVoice, teamVoice, voiceVersions, type Owner } from '../voice/store.ts';
@@ -50,6 +51,7 @@ export function yourSproutPages(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     if (!chatsOn(await sproutSettings(ctx.db, p.orgId))) throw notFound('this hub runs no Sprout');
+    if (!p.viewAs) await fillFromDirectory(ctx, p.orgId, p.userId);
     return { p, form: await sproutForm(ctx.dbRead, p.orgId) };
   };
   const send = (c: Context<HubEnv>, p: Principal, form: Form, at: { readonly id?: string; readonly title?: string; readonly past?: string }, view: View): Promise<Response> => {

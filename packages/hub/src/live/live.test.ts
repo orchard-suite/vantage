@@ -116,7 +116,7 @@ describe("the organization's switch on a person's tools", () => {
     expect((await put(bob.headers, 'mail', { on: true, version: 3 })).status).toBe(403);
     expect((await t.json('/api/v1/switches', { headers: bob.headers })).status).toBe(403);
     // A live template that does not say whose tools it names is offered nowhere.
-    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null }] });
+    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null, kept: false }] });
     expect((await put(ada.headers, 'mail', { on: true })).status).toBe(400);
     expect((await put(ada.headers, 'mail', { on: true, version: 2 })).status).toBe(409);
     expect((await put(ada.headers, 'ledger', { on: true, version: 3 })).status).toBe(400);
@@ -129,8 +129,9 @@ describe("the organization's switch on a person's tools", () => {
     expect((await t.json('/api/v1/switches/mail?person=eve@quay.example', { headers: reader })).body).toMatchObject({ covers: false });
     expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: bob.headers })).status).toBe(403);
 
-    // The runtime runs a newer version: the switch still names the one the admin read, and only the new one can be turned on.
+    // The runtime runs a newer version: the copy the admin read goes on serving, and only the new one can be turned on.
     await tell(t.ctx, ada.principal.orgId, template('mail', 'personal', 4));
+    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).body).toMatchObject({ version: 3, covers: true, serves: { name: 'mail', version: 3, mark: 'copy-3' } });
     expect((await put(ada.headers, 'mail', { on: true, version: 3 })).status).toBe(409);
     expect((await put(ada.headers, 'mail', { on: true, version: 4 })).body).toMatchObject({ version: 4, on: true });
     expect((await put(ada.headers, 'mail', { on: false })).body).toMatchObject({ version: 4, on: false });
@@ -203,6 +204,14 @@ describe("a person's live session", () => {
     expect((await t.json(`/api/v1/live/${open.id}`, { headers: bob.headers })).status).toBe(403);
     expect((await t.json('/api/v1/live/live_none', { headers: reader })).status).toBe(404);
 
+    // An admin holds Bob's Sprout back in mail and turned the ledger off there: a session of a chat says so, and a page he works in is his whole.
+    for (const [app, rule] of [['mail', { may: 'read' }], ['ledger', { on: false }]] as const) expect((await t.json(`/api/v1/admin/sprout/apps/${app}`, { method: 'PUT', headers: ada.headers, body: JSON.stringify(rule) })).status).toBe(200);
+    const chat = (await openLive(t.ctx, { ...who(bob), conversationId: (await createConversation(t.ctx.db, who(bob), '', SHARED_HOST)).id })) as { open: LiveOpen };
+    const page = (await openLive(t.ctx, who(bob))) as { open: LiveOpen };
+    const held = async (id: string) => (await t.json(`/api/v1/live/${id}`, { headers: reader })).body as { grants: { template: string }[]; apps?: unknown };
+    expect([(await held(chat.open.id)).grants.map((g) => g.template), (await held(chat.open.id)).apps]).toEqual([['mail'], { mail: 'read', ledger: 'none' }]);
+    expect([(await held(page.open.id)).grants.length, (await held(page.open.id)).apps]).toEqual([2, undefined]);
+
     // A workspace whose owner stopped its jobs gives no tools; the open session keeps the set it opened with.
     await t.json('/api/v1/workspaces/shop-floor/jobs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ stopped: true }) });
     expect(await setFor(t.ctx, bob.principal.orgId, bob.principal.userId)).toEqual([{ template: 'mail', version: 3 }]);
@@ -218,7 +227,7 @@ describe("a person's live session", () => {
     expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(0);
     await t.ctx.db.query("update live_sessions set opened_at = now() - interval '31 days'");
     expect((await t.json(`/api/v1/live/${open.id}`, { headers: reader })).body).toMatchObject({ open: false });
-    expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(2);
+    expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(4);
   });
 
   test("the hub's own tools that send out wait as a card for the person's Send; reading who holds a thing does not", async () => {

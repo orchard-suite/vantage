@@ -126,7 +126,7 @@ async function readSource(ctx: AppContext, p: Principal, w: DayWindow, s: DaySou
 
 /** Opens the person's tools when a source needs them, and says why there are none when there are none. */
 export async function withTools<T>(ctx: AppContext, p: Principal, use: (tools: (source: string) => SourceTools) => Promise<T>): Promise<T> {
-  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
+  const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId, conversationId: p.conversation });
   if (!opened) return use(() => ({ reads: () => undefined, gap: 'off' }));
   if ('failed' in opened) return use(() => ({ reads: () => undefined, gap: 'failed' }));
   const live = opened.open;

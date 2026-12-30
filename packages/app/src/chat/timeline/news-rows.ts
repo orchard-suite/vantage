@@ -205,7 +205,7 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
 const endsWake = (row: MarkedRow): boolean => row.kind === 'hub-mark' || (row.kind === 'message' && row.role === 'user') || (row.kind === 'event' && row.event.type !== 'subagent' && row.event.type !== 'moved');
 
 /** What stays in the talk when the agent's own words fold: what it asks, what it made or put before the person, and how it stands. */
-const STAYS: ReadonlySet<TimelineRow['kind']> = new Set<TimelineRow['kind']>(['ask', 'act', 'offer', 'tuned', 'proposed-plan', 'made', 'failure', 'context-compaction', 'sent-message', 'html-render', 'working']);
+const STAYS: ReadonlySet<TimelineRow['kind']> = new Set<TimelineRow['kind']>(['ask', 'act', 'offer', 'tuned', 'note', 'proposed-plan', 'made', 'failure', 'context-compaction', 'sent-message', 'html-render', 'working']);
 
 export interface NewsInput {
   readonly standing: Standing;

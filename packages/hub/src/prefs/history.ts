@@ -17,8 +17,8 @@ export const VERSIONED = ['sprout.instructions', 'person.facts', 'sprout.cards']
 export type VersionedName = (typeof VERSIONED)[number];
 export const isVersioned = (name: string): name is VersionedName => (VERSIONED as readonly string[]).includes(name);
 
-/** What made a version: `agent` is Sprout, in a conversation its person was in, when they asked. */
-export type VersionVia = 'save' | 'import' | 'restore' | 'clear' | 'agent';
+/** What made a version: `agent` is Sprout, in a conversation its person was in, when they asked; `admin` is an admin, or the directory, that filled in what the person had left blank. */
+export type VersionVia = 'save' | 'import' | 'restore' | 'clear' | 'agent' | 'admin';
 
 export interface PrefVersion {
   readonly version: number;

@@ -2,14 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { can, changesPerson, grants, opensHub, overrides, ROOMS, type Room, type SystemRole } from './roles.ts';
 
 const as = (system?: SystemRole) => (system ? { system } : {});
-const ACTS_ONLY_PLATFORM: readonly Room[] = ['sprout', 'keys'];
+const ACTS_ONLY_PLATFORM: readonly Room[] = ['keys'];
 
 describe('the roles table (VAN-2034)', () => {
   test('a System reader reads every room and acts in none', () => {
     for (const room of ROOMS) expect([room, can(as('reader'), room, 'read'), can(as('reader'), room, 'act')]).toEqual([room, true, false]);
   });
 
-  test('a System admin acts in every room but Sprout and Keys, which it reads', () => {
+  test('a System admin acts in every room but Keys, which it reads', () => {
     for (const room of ROOMS) expect([room, can(as('admin'), room, 'read'), can(as('admin'), room, 'act')]).toEqual([room, true, !ACTS_ONLY_PLATFORM.includes(room)]);
   });
 

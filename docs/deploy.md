@@ -818,6 +818,13 @@ gives each other agent at Admin, Sprout, Agents (ORC-2008). A person with no pla
 or without the template, is told Sprout is off for them and which admins
 to ask.
 
+What an admin holds Sprout back from in an app, and an older version of a
+person's tools that is still switched on, are kept by the runtime. It reads
+the first with the conversation (`docs/host-contract.md`), and the second
+with the switch (`/api/v1/switches/<template>?person=`), whose answer names
+the version and its mark. Graft does both from version 22.32.0. An older
+one gives every tool in full, at its newest version.
+
 ## Jobs an agent runtime runs
 
 With `JOB_RUNNER` set, the hub fires the jobs an admin installs (VAN-3106)
@@ -864,9 +871,9 @@ The runtime needs, in the same estate:
 - Its own agent here (`reader`), which tells the hub every template it
   runs, and every tool on its shelf: `PUT /api/v1/runtime/templates`.
   It sends no tool's address, scope, or credential, and the hub keeps
-  none. A runtime that tells no shelf leaves the Tools tab saying so.
+  none. A runtime that tells no shelf leaves Every tool saying so.
   The install form, Start, and
-  the Agents tab list what it told, and need no catalog. A runtime older
+  Agents and skills list what it told, and need no catalog. A runtime older
   than that list tells of none and vets each agent itself: until one
   tells, chats run on the agent an admin picked for Sprout, installed
   jobs run, and no agent can be given or installed here. So the hub and

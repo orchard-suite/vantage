@@ -17,8 +17,10 @@ import { addMonths, dayStart } from '../day.ts';
 import { HttpError } from '../http.ts';
 import { allowance, left, refusal, resetsAt } from '../revise/limits.ts';
 import { reachedText, standings, windowStart, type Standing } from '../tracking/budget.ts';
+import { SPROUT_AGENT } from './agent.ts';
 import { placeRun } from '../tracking/spend-place.ts';
 import { hostedRun, keepHostedRun } from './hosted-run.ts';
+import { sproutSettings } from './settings.ts';
 
 /** A conversation, as far as who pays for it goes. */
 export interface Payer {
@@ -64,8 +66,8 @@ async function builderPurse(db: Db, at: Payer, now: Date): Promise<Purse> {
 /** What a person's own conversation may still spend, and from which limit. */
 export async function purseOf(ctx: Pick<AppContext, 'config'>, db: Db, at: Payer, now = new Date()): Promise<Purse> {
   if (at.works === 'start') return builderPurse(db, at, now);
-  const a = await allowance(db, ctx.config, at.org_id, at.user_id, now);
-  const [no, resets] = [refusal(a), resetsAt(a, now)];
+  const [a, { atLimit }] = await Promise.all([allowance(db, ctx.config, at.org_id, at.user_id, now), sproutSettings(db, at.org_id)]);
+  const [no, resets] = [refusal(a, { sayReset: atLimit.say_reset, mayAsk: atLimit.may_ask }), resetsAt(a, now)];
   return { usd: left(a), ...(no ? { refusal: no } : {}), ...(resets ? { resetsAt: resets } : {}) };
 }
 

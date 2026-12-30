@@ -32,6 +32,7 @@ import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
 import { OfferCtx, OfferRow, type OnOffer } from './offer-row.tsx';
 import { HeldActCtx, HeldActRow, TuneCtx, type OnAct, type OnTune } from './held-act-row.tsx';
 import { TunedRow } from './tuned-row.tsx';
+import { NoteRow } from './note-row.tsx';
 import { ToolCardRow, ToolCardStopCtx } from './tool-card-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
 import { AskRow, ProposedPlanRow } from './ask-rows.tsx';
@@ -204,6 +205,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <OfferRow row={row} />;
     case 'tuned':
       return <TunedRow row={row} />;
+    case 'note':
+      return <NoteRow row={row} />;
     case 'tool-card':
       return <ToolCardRow row={row} conversationId={conversationId} />;
     case 'turn-fold':

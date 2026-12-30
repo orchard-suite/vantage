@@ -1,15 +1,122 @@
 ## Get Sprout ready for people
 
-Press **Admin**, then **Sprout**. Go through the tabs from left to right.
-
-1. **Settings.** Set how much a person may spend. See below.
-2. **Instructions.** Write what every conversation should know about your organization.
-3. **Tools and skills.** Turn on mail, calendar, or files.
-4. **Agents.** Choose who may use which kind of Sprout.
+Press **Admin**, then **Sprout**. The first page says how Sprout is doing, and what needs you.
 
 ![How Sprout is doing](pictures/sa-overview.webp)
 
-Then open Sprout yourself and try it, before you tell anyone.
+The menu on the left has four parts. **Watch** shows what happens. **Set up** is where you change things. **Keep safe** holds the limits and the records. **Support** helps one person.
+
+To start, do these in order:
+
+1. **Voice and rules.** Say who your organization is.
+2. **Apps and tools.** Turn on mail, calendar, or files.
+3. **Limits.** Set how much a person may spend.
+4. **People and rollout.** Give Sprout to a small group first.
+
+The bar under **Setup** shows how far you are. Then open Sprout yourself and try it, before you tell anyone.
+
+A System admin can change these pages. A System reader can open all of them, and change nothing.
+
+## Give it to a few people first {#people}
+
+A wave is a group of people who get Sprout on the same day.
+
+![The waves, and who is ready](pictures/sa-people.webp)
+
+To add one:
+
+1. Press **Add a wave**.
+2. Give it a name, and add teams or people.
+3. Pick the day it starts.
+4. Turn on **It is the pilot** for your first group. They get every new version before the others.
+
+**Everyone else** holds the people in no wave. Press **Set a date** to say when they start.
+
+Before their day, a person who opens Sprout sees the day it starts for them.
+
+**Getting ready** shows what people in the next wave still miss, such as their first sign-in. Press **Send**, and each of them gets their own link.
+
+Under **Their first day** you write a welcome note and three things to try. Each person sees them once, the first time they open Sprout.
+
+## Say who you are, and how it talks {#voice}
+
+**Voice and rules** has six cards. You answer short questions, and Vantage writes the text that Sprout reads.
+
+![The six cards, and what Sprout reads](pictures/sa-voice.webp)
+
+To fill one in:
+
+1. Open a card.
+2. Pick or write your answers. The example shows how an answer changes.
+3. Press **Try on the pilot first**, or **Save for everyone**.
+
+![The card with your house rules](pictures/sa-rules.webp)
+
+Every save is a version. Press **Go back** to return to the one before.
+
+**Read it as Sprout does** shows the whole text, in the order Sprout reads it. To write in your own words instead, press **All versions**.
+
+### Write personas {#personas}
+
+A persona is a set of instructions with a name. A person picks one for a conversation. Press **Add** beside **Personas**.
+
+![A persona, with its words and its versions](pictures/sa-persona.webp)
+
+- **Open to** limits it to some spaces.
+- **Goes by** gives Sprout another name for this persona. In a conversation that uses it, Sprout calls itself by that name, and so does the page. Leave it empty and the name stays Sprout.
+- A saved text is used from the next conversation on.
+- **Go back to it** brings back an older version, with the name it had.
+
+The name is all that changes. The face and the mark stay, and in a comment you still write `@Sprout`.
+
+Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
+
+### Choose what people are asked {#form}
+
+[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there. Press **Edit** beside **The Your Sprout form**.
+
+![The questions that people are asked](pictures/sa-form.webp)
+
+- Turn off a card that makes no sense for you.
+- **Add a question** adds one of your own, such as "I approve purchase orders". You also write the sentence that Sprout reads when somebody ticks it.
+- **Set for everyone** makes a choice for all. People see it, but cannot turn it off.
+
+## Turn on apps {#apps}
+
+**Apps and tools** lists each app Sprout can reach, what it may do there, who has it, and how often it fails.
+
+![The apps, what Sprout may do in each, and for whom](pictures/sa-apps.webp)
+
+The switch turns an app on or off for everyone. Press the name of an app to say who may use it from Sprout, and the most it may do there: only read, also change things, or also reach other people.
+
+You can hold back an app here. You cannot give one: a person has an app in Sprout only when they have it already.
+
+This holds Sprout only. The mail and meetings on a person's own **Today** page, and the files they open, stay as they are. A chat that is busy when you turn an app off keeps it until the chat has been quiet for about two minutes.
+
+Sprout always uses the person's own account, so nobody can read somebody else's mail. Anything that reaches another person waits for them to press **Send**.
+
+A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first.
+
+To test an app before you turn it on, press **Every tool**, then **Check as me**.
+
+![The switch that turns on mail for everyone](pictures/sa-tools.webp)
+
+### Where tools come from {#shelf}
+
+**Every tool** also lists each tool that any agent here can hold.
+
+![Every tool, with its product and its levels](pictures/sa-shelf.webp)
+
+- **Product** is the system the tool works in, such as your mail.
+- **Levels** say how much it may do. A level includes the levels before it. An agent with **draft** can also **read**, but it cannot **send**.
+
+Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime. Vantage never has them.
+
+To add a tool or change one, ask the people who run the runtime. The list here follows by itself.
+
+Sometimes a line says that the product decides what a tool may change. Then the runtime cannot tell reading from changing for this tool. What stops a change is the person's own rights in that system.
+
+A conversation keeps the tools it started with. A change counts from the next conversation.
 
 ## Limit what it may spend {#limits}
 
@@ -17,12 +124,12 @@ Then open Sprout yourself and try it, before you tell anyone.
 
 | Limit | A good start |
 |---|---|
-| **Each person a day** | Start low. After a week, look at **Use** and set it from what people really need |
-| **The organization a month** | What you are ready to pay in a bad month |
-| **One turn may cost** | Leave it. It stops one question from costing a lot |
-| **A big job may cost** | Leave it. A long piece of work may go up to this |
+| **For each person, a day** | Start low. The line shows the most anyone used, so you can see what people really need |
+| **For the organization, a month** | What you are ready to pay in a bad month. Only a Platform admin sets it |
+| **A normal answer** | Leave it. It stops one question from costing a lot |
+| **A big job** | Leave it. A long piece of work may go up to this |
 
-A person who gets to the limit sees **Spending limit reached**, with the time it starts again. They can let Sprout go on by itself then. Nothing they made is lost.
+A person who gets to the limit sees when it starts again. When **Let them ask you for more** is on, they can press **Ask for more**. You find it under **They ask for more**, and you give them a limit of their own or say not now. Nothing they made is lost.
 
 The limit is for the person, not for a computer. Every chat counts, on any computer. Small helpers count too, such as **Explain**.
 
@@ -47,87 +154,21 @@ Each space can have a limit for the agents that build in it. This keeps one busy
 
 At the limit, no new agent starts building in that space. An agent at work finishes its step and waits. The work goes on by itself the next day or month, or when you raise the limit.
 
-## Turn on tools
-
-1. Press **Check as me**. Sprout tries the tool with your own account.
-2. If it works, turn on the switch.
-
-![The switch that turns on mail for everyone](pictures/sa-tools.webp)
-
-Everyone has the tool from their next conversation. It always uses the person's own account, so nobody can read somebody else's mail.
-
-Under each switch you see the tools it gives, and what each one can never do. Read that before you turn it on.
-
-### Where tools come from {#shelf}
-
-**Every tool** lists each tool that any agent here can hold.
-
-![Every tool, with its product and its levels](pictures/sa-shelf.webp)
-
-- **Product** is the system the tool works in, such as your mail.
-- **Levels** say how much it may do. A level includes the levels before it. An agent with **draft** can also **read**, but it cannot **send**.
-
-Vantage does not make these tools. The people who run your agent runtime add them there, once, and every agent takes its tools from that one list. The address, the rights, and the password of a tool stay in the runtime. Vantage never has them.
-
-To add a tool or change one, ask the people who run the runtime. The list here follows by itself.
-
-Sometimes a line says that the product decides what a tool may change. Then the runtime cannot tell reading from changing for this tool. What stops a change is the person's own rights in that system.
-
-A conversation keeps the tools it started with. A change counts from the next conversation.
-
 ---
 
-## Decide who uses which agent
+## See if people use it {#adoption}
 
-![Agents that wait for approval, and who may use each](pictures/sa-agents.webp)
+**Adoption** shows how many people used Sprout each week, by wave.
 
-The top part has new versions. A new version that can reach more than the last one waits for you. The card says exactly what is new. The old version goes on until you press **Approve**.
+![Who used it each week, and from invited to a habit](pictures/sa-adoption.webp)
 
-The lower part says who may use each agent. Pick a person or a team and press **Give**. Press the cross beside a name to take it away.
+You see groups, never a list of names. A team with fewer than 5 people is not shown. **People went quiet** counts those who used it and stopped. Press **Send them a tip**, and each of them gets it in their own chat. You do not see who they are.
 
-## Write personas
+**Cost and value** shows what Sprout costs for each person, beside a seat of an assistant you buy. Type in what a seat costs, and how many you still pay for.
 
-A persona is a set of instructions with a name. A person picks one for a conversation.
+![What it costs, by team and by model](pictures/sa-cost.webp)
 
-![A persona, with its words and its versions](pictures/sa-persona.webp)
-
-- **Open to** limits it to some spaces.
-- **Goes by** gives Sprout another name for this persona. In a conversation that uses it, Sprout calls itself by that name, and so does the page. Leave it empty and the name stays Sprout.
-- A saved text is used from the next conversation on.
-- **Go back to it** brings back an older version, with the name it had.
-
-The name is all that changes. The face and the mark stay, and in a comment you still write `@Sprout`.
-
-Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
-
-## Let a space teach Sprout a skill
-
-A skill is a short text that says how to do one job, such as how your team writes release notes. Most skills come with a person's tool packs. A space can also write its own.
-
-1. Open **Settings**. Under **Personas and skills**, turn on the space and press **Save**.
-2. The owner of the space asks Sprout: "Write a skill for this space that says how we write release notes."
-
-Everyone in that space has the skill from their next conversation. Nobody outside the space sees it. A skill is only words: it gives Sprout no new tool.
-
-## Choose what people are asked
-
-[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there.
-
-![The questions that people are asked](pictures/sa-form.webp)
-
-- Turn off a card that makes no sense for you.
-- **Add a question** adds one of your own, such as "I approve purchase orders". You also write the sentence that Sprout reads when somebody ticks it.
-- **Set for everyone** makes a choice for all. People see it, but cannot turn it off.
-
-## See who uses it, and what it costs
-
-![Use by day, person, and space](pictures/sa-use.webp)
-
-**Use** counts the turns and the cost for each person, space, and model. You see numbers only. You never see what anybody wrote.
-
-The second table shows the daily [chief of staff](view:chief-of-staff) beside every other chat. Under it is how many old items it brought back up, and how many of those people then acted on.
-
-**Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. It keeps the kind of thing and nothing else: never who asked, or their words. When one is asked for often, look for an agent that makes it.
+It also sets the daily [chief of staff](view:chief-of-staff) beside every other chat. It says how many old items the chief brought back up, and how many of those people then acted on.
 
 **Money** shows all AI in the organization, also the agents on people's own computers.
 
@@ -135,11 +176,97 @@ The second table shows the daily [chief of staff](view:chief-of-staff) beside ev
 
 The grey part was used but never reported to Vantage. Vantage cannot stop that part when a limit is reached.
 
+## See if the answers are good {#answers}
+
+Under each answer, a person can press a thumb up or a thumb down. It asks them nothing. When they write next that the answer was wrong, Vantage notes what was wrong and what they wanted.
+
+![What people said of the answers](pictures/sa-answers.webp)
+
+**What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
+
+Press **Turn into a check** to have Sprout asked the same thing each night.
+
+**Your own checks** are questions you know the answer to. Press **Add a question**, and write what the answer must have in it. Sprout is asked each night, and you hear when an answer goes wrong.
+
+**Asked for, and nothing here makes it** counts what people wanted and no agent could make, such as a video. It keeps the kind of thing and nothing else: never who asked, or their words. When one is asked for often, look for an agent that makes it.
+
+## Fix what fails {#failures}
+
+**Failures** puts the calls that break in the same way together as one problem, the worst first.
+
+![The problems, and why calls fail](pictures/sa-failures.webp)
+
+Press a problem. You see when it began, what Sprout sent, and what the app answered. You see the names of the fields, never what was in them.
+
+![One problem, and the ways to fix it](pictures/sa-problem.webp)
+
+Under **Fix it** you can:
+
+- go back to the version of the app that worked,
+- tell the people it hit,
+- send it to the team that owns the app,
+- or turn the app off for now.
+
+A problem closes by itself when the calls work again.
+
+**Service** shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
+
+![Each part, day by day](pictures/sa-service.webp)
+
+## Help one person {#help}
+
+Somebody says that Sprout is broken. Press **Help a person** and type their name.
+
+![What works for one person, and what you can do](pictures/sa-help.webp)
+
+You see what is connected for them, and what failed. You can send them their sign-in, or start their Sprout fresh. Their chats stay. You never see what they asked, or how much they use it.
+
+---
+
+## Decide who uses which agent {#agents}
+
+**Agents and skills** shows each agent, who has it, and how it does. Press **Every agent** to choose who may use one.
+
+![Agents that wait for approval, and who may use each](pictures/sa-agents.webp)
+
+The top part has new versions. A new version that can reach more than the last one waits for you. The card says exactly what is new. The old version goes on until you press **Approve**.
+
+The lower part says who may use each agent. Pick a person or a team and press **Give**. Press the cross beside a name to take it away.
+
+### Let a space teach Sprout a skill {#skills}
+
+A skill is a short text that says how to do one job, such as how your team writes release notes. Most skills come with a person's tool packs. A space can also write its own.
+
+1. Open **Models and machines**, then **Settings as text**. Under **Personas and skills**, turn on the space and press **Save**.
+2. The owner of the space asks Sprout: "Write a skill for this space that says how we write release notes."
+
+Everyone in that space has the skill from their next conversation. Nobody outside the space sees it. A skill is only words: it gives Sprout no new tool.
+
+## Choose the models {#models}
+
+**Models and machines** shows each model with your own numbers: how fast it starts, what an answer costs, and how often people liked it. Turn off a model, and nobody can pick it.
+
+![The models people may pick, with your own numbers](pictures/sa-models.webp)
+
+You can give a team another model to start on, and you can hold them to it.
+
+## Try new things on the pilot {#versions}
+
+**Versions** lists what runs now. When something new is on the pilot, it shows the old and the new side by side.
+
+![What is on the pilot, and what runs now](pictures/sa-versions.webp)
+
+When the numbers are good, press **Give it to everyone**. When they are not, press **Go back**. With **Go back by itself** on, Vantage does that for you when the new one fails twice as often.
+
 ## Keep conversations as records {#records}
 
-Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law.
+Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law. **Safety and records** says which it is, and how long conversations are kept.
 
-1. Ask Sprout to turn on records, and say how many days to keep them.
+![What stops a mistake, and what is kept](pictures/sa-safety.webp)
+
+To keep them:
+
+1. Ask Sprout to turn on records, and say how many days to keep them. Only a Platform admin can.
 2. Name the people who may read them. Being an admin is not enough.
 3. Tell everyone. Vantage does this too: each person sees a note in Sprout.
 
@@ -155,9 +282,9 @@ Everyone who opens this page can see who looked, when, and why.
 - ask: 'What should you do before you tell anyone about Sprout?'
   right: 'Open it yourself and try it'
   wrong:
-    - 'Turn every tool on'
+    - 'Turn every app on'
     - 'Turn records on'
-  why: 'Set the limits, write the instructions, turn on the tools, and then try it.'
+  why: 'Set the limits, write the instructions, turn on the apps, and then try it.'
   part: 'Get Sprout ready for people'
 - ask: 'How do you pick a good limit for each person a day?'
   right: 'Start low, and set it from a week of real use'
@@ -166,13 +293,13 @@ Everyone who opens this page can see who looked, when, and why.
     - 'Ask each person for a number'
   why: 'Use shows what people really need.'
   part: 'limits'
-- ask: 'You turn on the mail tool. Whose mail can Sprout read for a person?'
+- ask: 'You turn on the mail app. Whose mail can Sprout read for a person?'
   right: 'Only that person''s'
   wrong:
     - 'Everyone''s'
     - 'Mail sent to the whole company'
-  why: 'A tool always uses the person''s own account.'
-  part: 'Turn on tools'
+  why: 'Sprout always uses the person''s own account.'
+  part: 'apps'
 - ask: 'Your organization must keep conversations. Who can read them?'
   right: 'Only the people you name, and they give a reason'
   wrong:

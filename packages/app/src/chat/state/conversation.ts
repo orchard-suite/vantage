@@ -32,6 +32,8 @@ export type Entry =
   | (Placed & { readonly kind: 'offer'; readonly turn: string; readonly card: OfferCard; readonly settled?: OfferEnd })
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096); `undone` once they took it back. */
   | (Placed & { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[]; readonly undone?: true })
+  /** What an admin had Sprout tell its person, on no turn of its own (VAN-5021 point 19). */
+  | (Placed & { readonly kind: 'note'; readonly text: string; readonly link?: { readonly label: string; readonly href: string } })
   /** `quiet`: the hub compacted it while it was quiet, before its cache ran out (VAN-5042 point 8). */
   | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number; readonly quiet?: true })
   /** The card the conversation was opened from, with what it showed (VAN-5039). */
@@ -255,6 +257,8 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: [...c.entries, { kind: 'offer', id: e.offer, seq: e.seq, at: e.at, turn: e.turn, card: e.card }] };
     case 'offer.settled':
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'offer' && x.id === e.offer, (x) => ({ ...(x as EntryOf<'offer'>), settled: e.end })) };
+    case 'note':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'note', id: `note:${e.id}`, seq: e.seq, at: e.at, text: e.text, ...(e.link ? { link: e.link } : {}) }] };
     case 'tuned':
       return { ...c, ...at, entries: [...c.entries, { kind: 'tuned', id: `tuned:${e.version}`, seq: e.seq, at: e.at, turn: e.turn, card: e.card, title: e.title, version: e.version, added: e.added, removed: e.removed }] };
     case 'tuned.undone':

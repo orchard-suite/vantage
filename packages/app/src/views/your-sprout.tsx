@@ -5,7 +5,7 @@
  * not forms, the person's own words and the engine and its tools.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { ReadsMeter, SproutCard, Whose } from '../../../hub/src/web/your-sprout.ts';
+import type { ReadsMeter, SproutCard, SproutReadsModel, Whose } from '../../../hub/src/web/your-sprout.ts';
 import { dock, NEW_CHAT } from '../frame/dock-store.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { WriteError } from '../kit/controls.tsx';
@@ -97,6 +97,15 @@ export function SproutReadsView({ view: m }: { readonly view: ViewOf<'sprout-rea
   return (
     <div className="ys">
       <PageHeader title="What Sprout reads" sub={['Every conversation starts with these words, in this order.']} />
+      <ReadsBody m={m} />
+    </div>
+  );
+}
+
+/** The words themselves, each part folded with its size; the person's own open. */
+export function ReadsBody({ m }: { readonly m: SproutReadsModel }) {
+  return (
+    <>
       <div className="ys-card ys-reads">
         <b>
           In all
@@ -116,7 +125,7 @@ export function SproutReadsView({ view: m }: { readonly view: ViewOf<'sprout-rea
           <pre>{x.text}</pre>
         </details>
       ))}
-    </div>
+    </>
   );
 }
 

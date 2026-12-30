@@ -70,7 +70,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
   token: 'An admin gives a token of yours an end date',
-  tools: "A new version of a tool switched on for everyone serves nobody until you turn it on",
+  tools: "A new version of a tool switched on for everyone waits for your yes",
   voice: 'Sprout studied how you write, or how your team does, and has something to show',
 };
 
@@ -82,7 +82,7 @@ export type Channel = (typeof CHANNELS)[number];
  * Each kind's channel until a person changes it (VAN-6003, VAN-6007). Email
  * is for what an admin must handle and has no other place a person looks:
  * a failed publication, a request to read a bundle they steward, and a new
- * version of a switched tool that serves nobody until they turn it on. Every
+ * version of a switched tool that waits for their yes. Every
  * other kind, an ask included, starts in the inbox, where the Desk already
  * shows what waits on the person. Drift is already on the diagram, so it
  * starts off. Any kind is one pick away from email.
@@ -282,6 +282,8 @@ export interface PersonNotification extends Notification {
   readonly userId: string;
   /** A notice sent once per thing it is about: a second with the same key for the same person is not stored or sent. */
   readonly once?: string;
+  /** An admin asked for it to reach someone who has not signed in yet; the hub's own notices never do (VAN-3024). */
+  readonly invite?: true;
 }
 
 export interface PersonNotified {
@@ -300,7 +302,7 @@ export interface PersonNotified {
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet.
-  const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and pending_since is null', [n.userId]);
+  const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true]);
   const picked = person ? channelOf(person.notify, n.kind) : 'off';
   if (!person || picked === 'off') {
     log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });

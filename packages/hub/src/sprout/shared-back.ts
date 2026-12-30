@@ -20,6 +20,10 @@ import { isRunner } from '../jobs/runner.ts';
 import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
+import { appLimits, type AppLimits } from './app-rules.ts';
+import { WEB_APP } from './watch/act-name.ts';
+import { checkOf } from './watch/check-run.ts';
+import { templatesFor, type Trial } from './watch/trials.ts';
 import { personStack } from './stack.ts';
 import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
@@ -77,6 +81,8 @@ export interface SharedBack {
   readonly chat?: string;
   /** The web as the estate turned it on for Sprout: Graft's gate fetches a page only while it is on, and only on a site the lists let through. None for a job, whose template says. */
   readonly web?: WebSettings;
+  /** Each app an admin holds Sprout back in for its person, by its tool's name on the runtime's shelf, and the most it may do there: nothing, read, or change what stays the person's own (app-rules.ts). Graft narrows the session's tools to it. None for a job, whose install says. */
+  readonly apps?: AppLimits;
   /** The skills its person's spaces write, at the versions it began with (VAN-5042 point 16); the runtime loads them beside what the person's packs hold. Absent with none, and for a job. */
   readonly skills?: readonly SpaceSkill[];
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
@@ -84,11 +90,17 @@ export interface SharedBack {
 }
 
 /** The copy of a conversation's template that runs. A job runs what an admin installed; a person's own conversation asks again whether they may use it. */
-async function templateBack(ctx: AppContext, orgId: string, name: string, person: Principal | undefined): Promise<Served | undefined> {
-  const told = await agentTemplates(ctx.db, orgId);
+async function templateBack(ctx: AppContext, orgId: string, name: string, person: Principal | undefined, trials: readonly Trial[] | undefined): Promise<Served | undefined> {
+  const told = person ? await templatesFor(ctx.db, person, trials) : await agentTemplates(ctx.db, orgId);
   if (!told.length) return undefined;
   if (person && !(await mayUse(ctx.db, person))(name)) return { name, version: 0, mark: '', why: `${name} is not an agent its person may use now; an admin of the hub gives it` };
   return served(told.find((t) => t.name === name), name, person);
+}
+
+/** What Sprout is told of the apps it is held back in, so it says so when someone asks. */
+function heldWords(apps: AppLimits): string {
+  const lines = Object.entries(apps).map(([app, may]) => `- ${app}: ${may === 'none' ? 'off' : may === 'read' ? 'read only' : "read, and change only what stays the person's own"}`);
+  return lines.length ? `\n\nAn admin here holds you back in these apps, whatever tools you see for them. When someone asks for more, say an admin turned it off, and do not look for a way around it:\n${lines.join('\n')}` : '';
 }
 
 /** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
@@ -99,19 +111,23 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
   const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; works: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null; in_space: string | null }>(ctx.db, `select org_id, user_id, host, job_run, works, model, effort, template, persona, day, (select w.slug from workspaces w where w.id = in_space) as in_space from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
-  const job = r.job_run ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
+  // One of the admins' own checks is asked as a person asks, by its author, under the trial it tries.
+  const check = r.job_run ? await checkOf(ctx.db, r.org_id, r.job_run) : undefined;
+  const job = r.job_run && !check ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
   const budget = job ? job.budget_usd : Math.min((await purseOf(ctx, ctx.db, { ...r, id })).usd, (await runRoom(ctx.db, id))?.left ?? Infinity);
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
-  const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}) }) : undefined;
+  const stack = person ? await personStack(ctx, person, { persona: r.persona, ...(r.in_space ? { space: r.in_space } : {}), ...(check ? { trials: check.trials } : {}) }) : undefined;
   const held = person ? await conversationSkills(ctx, person, id) : [];
   const skills = spaceSkills(held);
-  const web = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
+  const apps = person ? await appLimits(ctx.db, r.org_id, r.user_id) : {};
+  const set = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
+  const web = set && apps[WEB_APP] === 'none' ? { ...set, on: false } : set;
   const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, called: stack?.called, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, r.org_id, id, held) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
-  const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
-  const template = r.template ? await templateBack(ctx, r.org_id, r.template, person) : undefined;
+  const model = person && !check ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
+  const template = r.template ? await templateBack(ctx, r.org_id, r.template, person, check?.trials) : undefined;
   return {
     id,
     person: await personOf(ctx.db, r.user_id),
@@ -124,7 +140,8 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
     sprout: person !== undefined,
     ...(web ? { web } : {}),
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
-    ...(chat ? { chat } : {}),
+    ...(Object.keys(apps).length ? { apps } : {}),
+    ...(chat ? { chat: `${chat}${heldWords(apps)}` } : {}),
     ...(skills.length ? { skills } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
   };

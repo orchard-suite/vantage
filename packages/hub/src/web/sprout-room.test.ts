@@ -13,7 +13,7 @@ describe('the Sprout room', () => {
   test('the form saves into the same text with the rest kept, refuses a form read before a change, and is an admin\'s alone', async () => {
     const t = await room({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' } });
     const { ada, other } = t.made;
-    const view = async () => (await pageModel(t, '/admin/sprout?tab=settings', ada, 'admin-sprout')).view;
+    const view = async () => (await pageModel(t, '/admin/sprout/models/text', ada, 'admin-sprout')).view;
     const put = (body: unknown, headers = ada) => t.json('/api/v1/admin/sprout-settings', { method: 'PUT', headers, body: JSON.stringify(body) });
     // Records are on in the text, which the form does not hold; the form's save keeps them.
     const text = (await view()).settings.text.replace('mode: private', 'mode: records').replace(/readers: \[\]/, 'readers: [grace@example.com]');

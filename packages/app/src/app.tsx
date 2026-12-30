@@ -356,7 +356,7 @@ export function App() {
               <PageBoundary key={viewKey(model.view.kind, drawn)} kind={model.view.kind}>
                 <ActsContext.Provider value={acts}>
                   {model.settings ? (
-                    <SettingsShell nav={model.settings}>
+                    <SettingsShell nav={model.settings} asks={model.view.kind === 'sprout-console'}>
                       <PageView view={model.view} />
                     </SettingsShell>
                   ) : (

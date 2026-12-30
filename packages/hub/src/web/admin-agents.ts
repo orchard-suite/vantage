@@ -89,7 +89,7 @@ const fact = (c: Copy, k: keyof Facts): string => String(c.facts[k]) || 'None';
 /** The tools a copy holds, by name and level: one told before the shelf was says them in the runtime's own words. */
 const toolsLine = (c: Copy): string => c.facts.holds.map((h) => `${h.tool} at ${h.level}`).join(', ') || fact(c, 'tools');
 
-function reachOf(now: Copy, was: Copy | null): ReachRow[] {
+export function reachOf(now: Copy, was: Copy | null): ReachRow[] {
   const levels = now.facts.holds.length > 0 && (!was || was.facts.holds.length > 0);
   const said = (c: Copy, k: keyof Facts): string => (k === 'tools' && levels ? toolsLine(c) : fact(c, k));
   const rows = REACH.map(([label, k]) => ({ label, now: said(now, k), ...(was && said(was, k) !== said(now, k) ? { was: said(was, k) } : {}) }));
@@ -129,7 +129,7 @@ function otherAgent(t: AgentTemplate, d: AgentsData): OtherAgent {
     name: t.name,
     title: t.title,
     line: `${live ? (own ? "A person's own tools" : "A space's tools") : t.now!.facts.runs === 'personal' ? 'A job for one person' : 'A job for a space'} · ${own ? `Version ${t.now!.version}` : inUse(t)}`,
-    href: live ? sproutHref('tools') : jobsHref('add'),
+    href: live ? sproutHref('apps/all') : jobsHref('add'),
     where: live ? 'Turned on at Tools' : 'Installed at Jobs',
     holds: holdsOf(own ? t.now : (t.approved ?? t.now), d),
   };

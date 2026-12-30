@@ -80,6 +80,9 @@ function accessOf(t: ShelfTool): string {
 /** What a level allows, in its own words, or in what it says it does. */
 const does = (l: Level): string => l.description || (l.sends_out ? 'Makes changes, and sends things out.' : l.changes ? 'Makes changes.' : 'Only reads.');
 
+/** The most a level lets a session do, as a person reads it: read, change things, or reach other people. */
+export const mostOf = (l: Pick<Level, 'changes' | 'sends_out'>): 'read' | 'change' | 'reach' => (l.sends_out ? 'reach' : l.changes ? 'change' : 'read');
+
 /** One tool of the shelf, as a page shows it. */
 export interface ShelfRow {
   readonly tool: string;

@@ -104,6 +104,7 @@ export const GUIDE_PAGES: Names = {
   'admin-friction': 'friction',
   'admin-friction-person': 'friction',
   'admin-sprout': 'sprout-admin',
+  'sprout-console': 'sprout-admin',
 };
 
 /** The guide's page for what the reader is on. */

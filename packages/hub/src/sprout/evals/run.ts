@@ -177,7 +177,7 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     }
     const ada = await hub.as('ada', { admin: c.admin ?? false });
     if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
-    if (c.persona || c.called) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona ?? '', null, c.called);
+    if (c.persona || c.called) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona ?? '', null, { called: c.called });
     await c.seed(hub, ada);
     tighten(ctx);
     const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, served, ada, c, o.model));

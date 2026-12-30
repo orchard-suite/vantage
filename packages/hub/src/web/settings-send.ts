@@ -11,6 +11,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { View } from './views.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { sendPage, type Crumb, type PageAction } from './app-page.ts';
+import { openProblems } from '../sprout/watch/problems.ts';
+import type { SproutPage } from './sprout-paths.ts';
 import { can, ROLE_WORDS, ROOM_ROLES } from '../roles.ts';
 import { ADMIN_LINKS, type AdminPage, type SettingsNavModel, type SettingsOn, type SettingsSection } from './settings-model.ts';
 
@@ -30,9 +32,11 @@ export interface SettingsPlace {
   readonly wide?: boolean;
   /** An admin room the reader reads and acts in none of (VAN-2034): what the page says of it. */
   readonly reads?: string;
+  /** The page of the Sprout section on screen. */
+  readonly sprout?: SproutPage | 'home';
 }
 
-export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId'>, o: SettingsPlace): SettingsNavModel {
+export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: Pick<Principal, 'userId'>, o: SettingsPlace, failures = 0): SettingsNavModel {
   const owned = ownedTeamSpaces(workspaces, p.userId);
   const shown = owned.slice(0, NAV_SPACES).map((w) => ({ slug: w.slug, name: w.name }));
   const open = 'space' in o.on ? o.on.space : undefined;
@@ -40,7 +44,7 @@ export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: 
     const w = owned.find((x) => x.slug === open) ?? o.space;
     if (w) shown.push({ slug: w.slug, name: w.name });
   }
-  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), wide: o.wide ?? false, ...(o.reads ? { reads: o.reads } : {}) };
+  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), wide: o.wide ?? false, ...(o.reads ? { reads: o.reads } : {}), ...('admin' in o.on ? { sprout: { failures, ...(o.sprout ? { on: o.sprout } : {}) } } : {}) };
 }
 
 export interface SettingsPage extends SettingsPlace {
@@ -52,7 +56,9 @@ export interface SettingsPage extends SettingsPlace {
 }
 
 export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage, desk?: DeskCount): Promise<Response> {
-  const settings = settingsNavModel(await memberWorkspaces(ctx.db, p), p, o);
+  const admin = 'admin' in o.on;
+  const [spaces, open] = await Promise.all([memberWorkspaces(ctx.db, p), admin ? openProblems(ctx.dbRead, p.orgId) : []]);
+  const settings = settingsNavModel(spaces, p, o, open.length);
   const menu = 'account' in o.on && o.on.account === 'menu';
   // An admin page's trail starts at Admin (adminCrumbs); every other page's at Preferences.
   const crumbs: Crumb[] = menu ? [{ label: 'Preferences' }] : 'admin' in o.on ? [...(o.crumbs ?? [ADMIN_CRUMB, { label: o.title }])] : [{ label: 'Preferences', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
@@ -72,5 +78,5 @@ export function adminCrumbs(on: AdminPage, past: readonly Crumb[] = []): Crumb[]
 export const readsOnly = (on: AdminPage): string => `You read this room. A ${ROLE_WORDS[ROOM_ROLES[on].act]} changes it.`;
 
 /** Answers an admin page under its section, wide; a reader who does not act in the room gets it read only. */
-export const sendAdmin = (ctx: AppContext, c: Context<HubEnv>, p: Principal, on: AdminPage, title: string, view: View, past: readonly Crumb[] = []): Promise<Response> =>
-  sendSettings(ctx, c, p, { title, on: { admin: on }, crumbs: adminCrumbs(on, past), wide: true, view, ...(can(p, on, 'act') ? {} : { reads: readsOnly(on) }) });
+export const sendAdmin = (ctx: AppContext, c: Context<HubEnv>, p: Principal, on: AdminPage, title: string, view: View, past: readonly Crumb[] = [], sprout?: SproutPage | 'home'): Promise<Response> =>
+  sendSettings(ctx, c, p, { title, ...(sprout ? { sprout } : {}), on: { admin: on }, crumbs: adminCrumbs(on, past), wide: true, view, ...(can(p, on, 'act') ? {} : { reads: readsOnly(on) }) });

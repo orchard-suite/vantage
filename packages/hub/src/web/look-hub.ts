@@ -14,6 +14,13 @@ export const HUB_CSS = `
 .hb-say a.bad{color:var(--bad-ink)}
 .hb-say a.warn{color:var(--warn-ink)}
 .hb-say a:hover{border-bottom-style:dashed}
+.hb-sprout{display:grid;gap:12px;margin:0 0 22px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--leaf) 34%,var(--line));border-radius:var(--r-card);background:color-mix(in srgb,var(--leaf) 6%,var(--panel));color:var(--ink);text-decoration:none}
+.hb-sprout:hover{border-color:var(--leaf)}
+.hb-sprout>span:first-child{display:flex;gap:10px;align-items:center;font:var(--w-strong) var(--fs-l)/1.3 var(--font)}
+.hb-sprout>span:first-child>.ys-pill{margin-left:auto}
+.hb-sprout dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+.hb-sprout dt{color:var(--muted);font-size:var(--fs-s)}
+.hb-sprout dd{margin:0;font-size:19px;font-weight:560;line-height:1.35;font-variant-numeric:tabular-nums}
 .hb-page{container:hb/inline-size}
 .hb-room{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
 .hb-map{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 56px;padding-top:4px}
@@ -86,6 +93,7 @@ export const HUB_CSS = `
 /* The room the page itself has: Admin's nav and the rail take theirs first. */
 @container hb (max-width:1060px){.hb-room{grid-template-columns:1fr}.hb-drawer{position:static}}
 @media (max-width:900px){.cg-cols{grid-template-columns:1fr}.hb-map{gap:0 28px}.hb-band{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-below{grid-template-columns:1fr}}
+@container hb (max-width:480px){.hb-sprout dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){
 .cg-list li{grid-template-columns:56px minmax(0,1fr);gap:4px 10px}
 .cg-list li>.cg-undo{grid-column:2;justify-self:start}

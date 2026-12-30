@@ -9,7 +9,8 @@
  * of what records' people said (decisions/said-words.ts), the judge of
  * friction points counted by judgment (friction/point-reads.ts), each person's
  * conversation list kept to what they use (tidy.ts), the turns a person
- * asked to have resumed once their allowance resets (resume.ts), and, as hosts go
+ * asked to have resumed once their allowance resets (resume.ts), what admins
+ * see of how Sprout works (watch/), and, as hosts go
  * quiet, which conversations wait on one (hosted-away.ts). Each is safe
  * on every copy of the worker at once.
  */
@@ -25,6 +26,8 @@ import { resumeDue } from './resume.ts';
 import { advance } from './hosted.ts';
 import { forgetAttachments } from './attachments.ts';
 import { pointReads } from '../friction/point-reads.ts';
+import { describeAllPast } from './watch/backfill.ts';
+import { keepWatch } from './watch/keep.ts';
 import { correctionReads } from './corrections.ts';
 import { voiceStudies } from '../voice/study-run.ts';
 
@@ -32,6 +35,8 @@ import { voiceStudies } from '../voice/study-run.ts';
 const AWAY_MS = 15_000;
 /** How often a copy tidies its people's conversation lists: often enough that one whose step is over is put away soon after its last turn ends. */
 const TIDY_MS = 15_000;
+/** How often a copy keeps what admins watch: a trial that is due to end, a problem that is over, a goal that was missed. */
+const WATCH_MS = 60_000;
 /** How often a copy looks for turns to resume now that their person's allowance reset. */
 const RESUME_MS = 60_000;
 
@@ -64,6 +69,10 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
     every(ctx, 'sprout resume', RESUME_MS, async () => {
       for (const id of await resumeDue(ctx)) await advance(ctx, id);
+    }),
+    every(ctx, 'sprout watch', WATCH_MS, async () => {
+      await describeAllPast(ctx);
+      await keepWatch(ctx);
     }),
     every(ctx, 'sprout tidy', TIDY_MS, async () => {
       const done = await tidyConversations(ctx);

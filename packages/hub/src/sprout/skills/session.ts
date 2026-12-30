@@ -13,7 +13,7 @@ import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { memberWorkspaces } from '../../authz.ts';
 import { sproutSettings } from '../settings.ts';
-import { spacePlugin } from './names.ts';
+import { calledName, spacePlugin } from './names.ts';
 import { liveSkills, skillsById, type SkillRow } from './store.ts';
 
 /** A space's skill as the shared host loads it: the plugin it is in, its own name, and its SKILL.md. */
@@ -32,7 +32,7 @@ export function spaceSkills(held: readonly SkillRow[]): SpaceSkill[] {
 async function skillsFor(ctx: AppContext, p: Principal): Promise<SkillRow[]> {
   const [rows, settings, mine] = await Promise.all([liveSkills(ctx.db, p.orgId), sproutSettings(ctx.db, p.orgId), memberWorkspaces(ctx.db, p)]);
   const teams = new Set(mine.filter((w) => w.kind === 'team' && settings.workspaces.has(w.id)).map((w) => w.id));
-  return rows.filter((r) => r.workspace_id === null || teams.has(r.workspace_id));
+  return rows.filter((r) => !settings.skillsOff.has(calledName(r)) && (r.workspace_id === null || teams.has(r.workspace_id)));
 }
 
 /** The hub's skills a conversation holds: those it began with, or, at its first session, the newest, which it keeps. */
