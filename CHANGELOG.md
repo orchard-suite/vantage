@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.93.2](https://github.com/orchard-suite/vantage/compare/v11.93.1...v11.93.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep a parent open when its parts drop ([7c2c66a](https://github.com/orchard-suite/vantage/commit/7c2c66a04b446e85453150c8338a5bcd1876aaef))
+
 ## [11.93.1](https://github.com/orchard-suite/vantage/compare/v11.93.0...v11.93.1) (2026-12-30)
 
 ### Bug Fixes
