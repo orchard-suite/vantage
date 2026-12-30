@@ -9,6 +9,8 @@ export const cores = (x: number): string => (x < 1 ? String(Math.round(x * 100) 
 export const pct = (part: number, whole: number): number => (whole > 0 ? Math.min(100, (part / whole) * 100) : 0);
 export const share = (part: number, whole: number): string => `${Math.round(whole > 0 ? (part / whole) * 100 : 0)}%`;
 export const many = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`;
+/** Things in a sentence: a chat, a chat and a job, or a chat, a builder, and a job. */
+export const listed = (all: readonly string[]): string => (all.length > 2 ? `${all.slice(0, -1).join(', ')}, and ${all.at(-1)}` : all.join(' and '));
 /** How long since: 12 seconds, 6 minutes, 3 hours. */
 export function ago(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
