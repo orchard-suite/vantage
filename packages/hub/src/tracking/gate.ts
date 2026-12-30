@@ -19,11 +19,12 @@ import { agentWorker, type Claim, type EventData, type ItemState } from './state
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
-import { peopleByAddress } from '../auth/people.ts';
 import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
-import { normalAddress } from '../auth/address.ts';
 import { closeOnProof, isProofClose } from './proof-close.ts';
 import { isInbox, isTriageMove } from './triage-states.ts';
+import type { Members } from './role-members.ts';
+
+export { membersOf, type Members } from './role-members.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {
@@ -47,6 +48,8 @@ export interface Caller {
   readonly automation?: true;
   /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
   readonly job?: true;
+  /** A rule of a kind (VAN-3176): it holds the author role in its space, never approves, and never makes a move for people only or a review. */
+  readonly rule?: true;
   /** What the jobs installed and on in the item's space do (VAN-3134): a move or a state marked with one is open only where it is here. */
   readonly jobs?: readonly JobAct[];
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
@@ -85,6 +88,7 @@ const offAt = (move: LifecycleMove): string => (move.self_approve === false ? 't
  */
 export function approvalBar(move: ShapedMove, item: ItemState, caller: Caller): string | undefined {
   if (!move.approval) return undefined;
+  if (caller.rule) return `a rule never approves ${item.key}; a person in the role does`;
   if (caller.job) return `a job never approves ${item.key}; a person in the role does`;
   // The plan at the agent level: a run under a standing delegation approves it as the agent its person handed the work (VAN-3135).
   if (caller.background && !(move.byStanding && caller.standing)) return `a background run never approves ${item.key}; its person or someone else in the role does`;
@@ -103,6 +107,7 @@ export function approvalBar(move: ShapedMove, item: ItemState, caller: Caller): 
  * unless the move or the workspace turns self approval off.
  */
 export function reviewBar(move: ShapedMove, item: ItemState, caller: Caller): string | undefined {
+  if (caller.rule && (move.agentsOnly || move.independent)) return `${move.label ?? 'this move'} checks the work, and a rule never makes it`;
   // The check at the agent level (VAN-3135): an agent that never held the item, told apart by identity, even when it acts for the same person.
   if (move.agentsOnly) {
     if (!caller.agent) return `${move.label ?? 'this move'} is the check, and this space has a second agent check built work: an agent that never held ${item.key} makes it, never a person`;
@@ -138,9 +143,6 @@ export async function selfApprovalOffIn(db: Db, workspaceIds: readonly string[])
   // As the database reads `settings->'approvals'->>'self_approve'`: false, written as a word or as text.
   return new Set(rows.flatMap((w) => (w && String((w.settings['approvals'] as Record<string, unknown> | undefined)?.['self_approve']) === 'false' ? [w.id] : [])));
 }
-
-/** The people and teams each role the kind declares resolves to. */
-export type Members = ReadonlyMap<string, { readonly users: ReadonlySet<string>; readonly teams: ReadonlySet<string> }>;
 
 export interface MoveOption {
   readonly to: string;
@@ -183,27 +185,6 @@ export function peopleOnly(move: LifecycleMove, labels: Readonly<Record<string, 
   return Object.entries(move.people).some(([label, values]) => labels[label] !== undefined && values.includes(String(labels[label])));
 }
 
-/** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
-export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {
-  const out = new Map<string, { users: Set<string>; teams: Set<string> }>();
-  const emails = [...new Set(Object.values(def.roles).flat().filter((w) => !w.startsWith('team:')).map((w) => w.toLowerCase()))];
-  const slugs = [...new Set(Object.values(def.roles).flat().filter((w) => w.startsWith('team:')).map((w) => w.slice(5)))];
-  const people = await peopleByAddress(db, orgId, emails);
-  const teams = slugs.length ? await db.query<{ id: string; slug: string }>('select id, slug from teams where org_id = $1 and slug = any($2::text[])', [orgId, slugs]) : [];
-  for (const [role, who] of Object.entries(def.roles)) {
-    const m = { users: new Set<string>(), teams: new Set<string>() };
-    for (const w of who) {
-      if (w.startsWith('team:')) teams.filter((t) => t.slug === w.slice(5)).forEach((t) => m.teams.add(t.id));
-      else {
-        const id = people.get(normalAddress(w) ?? '');
-        if (id) m.users.add(id);
-      }
-    }
-    out.set(role, m);
-  }
-  return out;
-}
-
 function holds(who: string, item: ItemState, caller: Caller, members: Members): boolean {
   switch (who) {
     case 'author':
@@ -218,7 +199,8 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
       return caller.job === true;
     case 'lead':
       return caller.lead === true;
-    case 'rule': return false;
+    case 'rule':
+      return caller.rule === true;
   }
   const m = members.get(who);
   return !!m && (m.users.has(caller.userId) || caller.teamIds.some((t) => m.teams.has(t)));
@@ -290,7 +272,7 @@ export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly job
 export function mayMake(move: ShapedMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (!jobHere(move, caller)) return false;
   if (approvalBar(move, item, caller)) return false;
-  if (peopleOnly(move, item.labels) && caller.agent) return false;
+  if (peopleOnly(move, item.labels) && (caller.agent || caller.rule)) return false;
   if (move.agents && !caller.agent) return false;
   if (reviewBar(move, item, caller)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
@@ -360,6 +342,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
   const review = reviewBar(move, item, caller);
   if (review) return refuse(review, move.agentsOnly ? 'A second agent has to check this.' : caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
+  if (peopleOnly(move, item.labels) && caller.rule) return refuse(`${move.label ?? 'this move'} is for people only; a rule never makes it (VAN-3176)`, 'Only a person can do this.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
   if (move.agents && !caller.agent) return refuse(`${move.label ?? 'this move'} is for agents only; a person never makes it. An agent acting for someone who may make it does (VAN-3063)`, 'Only an agent can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");

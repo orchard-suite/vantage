@@ -12,7 +12,8 @@
  * it does not have. A parent is the item its ticket became. A person or a
  * parent the hub does not hold is left out of a list that names others,
  * and the answer says so. Anything else (NOT, a function but
- * currentUser(), a field the mirror does not map, an operator such as ~)
+ * currentUser(), a field the mirror does not map, an operator such as ~, a
+ * time finer than a day)
  * stops the translation, and the answer says what stopped it. The order a
  * filter asks for is the board's look, not its slice, and is left out.
  */
@@ -34,6 +35,10 @@ export interface JqlPlace {
   readonly parents?: ReadonlyMap<string, string>;
   /** A field the mapping fills as a label, by its name in lower case: the label, and its values to the label's where the mapping maps them. */
   readonly labels?: ReadonlyMap<string, { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined }>;
+  /** The ticket types the items this is asked of come from, in lower case; without them, a type is a field like any other. */
+  readonly types?: ReadonlySet<string>;
+  /** Asked of items as the hub keeps them once the tracker no longer does (a rule), so an item with no owner is one nobody holds. */
+  readonly live?: true;
 }
 
 export type JqlQuery =
@@ -66,7 +71,7 @@ function lex(text: string): Tok[] {
 /** A translated part: query text, alternatives, or always (true) or never (false) for this mirror's items. */
 type Part = string | boolean | { readonly or: readonly string[] };
 
-const OPS = ['=', '!=', 'in', 'not in', 'is', 'is not'] as const;
+const OPS = ['=', '!=', 'in', 'not in', 'is', 'is not', '<', '<=', '>', '>='] as const;
 type Op = (typeof OPS)[number];
 
 const CATEGORIES: Readonly<Record<string, string>> = { 'to do': 'not-started', new: 'not-started', 'in progress': 'in-progress', indeterminate: 'in-progress', done: 'done' };
@@ -192,7 +197,7 @@ class Reader {
     if (!f || (f.t !== 'word' && f.t !== 'str')) return stop(`it says ${f?.v ?? 'nothing'} where a field belongs`);
     this.i++;
     // An = written against its field (status=Done) is the field and the operator.
-    const glued = f.t === 'word' ? /^(.+?)(!=|=)(.*)$/.exec(f.v) : null;
+    const glued = f.t === 'word' ? /^(.+?)(!=|<=|>=|=|<|>)(.*)$/.exec(f.v) : null;
     const named = (glued ? glued[1]! : f.v).trim();
     // cf[11242] is a custom field by its id; Name[Dropdown] names a field with its type.
     const cf = /^cf\[(\d+)\]$/i.exec(named);
@@ -208,6 +213,16 @@ class Reader {
     }
     if (field !== 'project') this.clauses++;
     return this.translate(field, op, values);
+  }
+
+  /** A clause on a day: `updated <= -14d` is what nothing touched in the last 14 days. */
+  private day(field: string, op: Op, value: string, say: string): Part {
+    const back = /^-(\d{1,4})([dw])$/.exec(value);
+    if (back && ['<', '<=', '>', '>='].includes(op)) return `${op.startsWith('<') ? '-' : ''}${field}: -${Number(back[1]) * (back[2] === 'w' ? 7 : 1)}d`;
+    const at = /^startofday\(\)$/i.test(value) ? 'today' : /^(\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value)?.slice(1).join('-');
+    if (at === 'today' && (op === '>=' || op === '<')) return `${op === '<' ? '-' : ''}${field}: -0d`;
+    if (at && at !== 'today' && (op === '>=' || op === '<')) return `${field}: ${op}${at}`;
+    return stop(`its clause ${say} asks for a time this reading does not follow`);
   }
 
   private parent(parents: ReadonlyMap<string, string>, op: Op, values: readonly string[], say: string): Part {
@@ -238,18 +253,19 @@ class Reader {
         return not ? !mine : mine;
       }
       case 'assignee': {
-        if (values.some((v) => EMPTY.test(v))) return stop(`it asks who has no assignee (${say}), and an item here keeps the last person its ticket named`);
-        if (op === 'is' || op === 'is not') return stop(`its assignee clause says ${say}`);
+        const none = values.some((v) => EMPTY.test(v));
+        if (none && !this.at.live) return stop(`it asks who has no assignee (${say}), and an item here keeps the last person its ticket named`);
+        if ((op === 'is' || op === 'is not') && !(none && values.length === 1)) return stop(`its assignee clause says ${say}`);
         const me = (v: string): boolean => v.toLowerCase() === 'currentuser()';
         const group = values.find((v) => v.endsWith(')') && !me(v));
         if (group !== undefined) return stop(`it names people by ${group}, which this reading does not follow`);
-        const who = [...new Set(values.flatMap((v) => (me(v) ? 'me' : (this.at.people[v] ?? []))))];
-        const lost = values.filter((v) => !me(v) && !this.at.people[v]).length;
+        const who = [...new Set(values.flatMap((v) => (me(v) ? 'me' : EMPTY.test(v) ? 'none' : (this.at.people[v] ?? []))))];
+        const lost = values.filter((v) => !me(v) && !EMPTY.test(v) && !this.at.people[v]).length;
         if (!who.length) return stop(values.length === 1 ? `its assignee ${values[0]} is nobody the mirror maps` : `it names ${values.length} people, none of them anyone the mirror maps`);
         if (lost) this.partly.add(`${lost} of the ${values.length} people it names, whom the mirror does not map`);
-        if (!not && values.length === 1) this.persons++;
+        if (!not && !none && values.length === 1) this.persons++;
         // Jira's != leaves out a ticket whose field is empty.
-        return not ? [...who.map((w) => `-owner: ${w}`), '-owner: none'].join(' ') : anyOf(who.map((w) => `owner: ${w}`));
+        return not ? [...new Set([...who.map((w) => `-owner: ${w}`), '-owner: none'])].join(' ') : anyOf(who.map((w) => `owner: ${w}`));
       }
       case 'status': {
         if (op === 'is' || op === 'is not') return stop(`its status clause says ${say}`);
@@ -276,14 +292,29 @@ class Reader {
         if (values.length === 1 && ((op === '!=' && v === 'unresolved') || (op === 'is not' && v === 'empty'))) return '-state: open';
         return stop(`its resolution clause names a resolution (${say})`);
       }
+      case 'reporter': {
+        const who = values.map((v) => (v.toLowerCase() === 'currentuser()' ? 'me' : this.at.people[v]));
+        if (op === 'is' || op === 'is not' || who.some((w) => !w)) return stop(`its reporter clause names nobody the mirror maps (${say})`);
+        return not ? who.map((w) => `-asker: ${w!}`).join(' ') : anyOf(who.map((w) => `asker: ${w!}`));
+      }
+      case 'created':
+      case 'updated':
+        return this.day(field, op, values[0]!, say);
       default: {
         if (PARENT_FIELDS.includes(field) && this.at.parents) return this.parent(this.at.parents, op, values, say);
-        const l = this.at.labels?.get(field);
+        if (this.at.types && (field === 'issuetype' || field === 'type') && op !== 'is' && op !== 'is not') {
+          const named = new Set(values.map((v) => v.toLowerCase()));
+          const held = [...this.at.types].filter((t) => named.has(t)).length;
+          if (!held) return not;
+          if (held === this.at.types.size) return !not;
+        }
+        const l = this.at.labels?.get(field === 'issuetype' || field === 'type' ? 'issue type' : field);
         if (!l) return stop(`it filters on ${field}, which the mirror does not map (${say})`);
         if (op === 'is' || op === 'is not') {
           if (values[0]!.toLowerCase() !== 'empty') return stop(`its clause ${say} names no value this reading follows`);
           return `${op === 'is' ? '-' : ''}label: ${l.label}=*`;
         }
+        if (!['=', '!=', 'in', 'not in'].includes(op)) return stop(`its clause ${say} asks for more or less than a value, which this reading does not follow`);
         const each = values.map((v) => `label: ${quoted(`${l.label}=${l.values?.[v] ?? v}`)}`);
         return not ? [...each.map((x) => `-${x}`), `label: ${l.label}=*`].join(' ') : anyOf(each);
       }
@@ -291,7 +322,7 @@ class Reader {
   }
 }
 
-/** A board's filter as an item query, or what stops it. */
+/** A board's filter, or what a rule asks, as an item query, or what stops it. */
 export function jqlQuery(jql: string, at: JqlPlace): JqlQuery {
   const body = jql.replace(/\s+order\s+by\s+[^"]*$/i, '').replace(/^\s*order\s+by\s+[^"]*$/i, '').trim();
   try {

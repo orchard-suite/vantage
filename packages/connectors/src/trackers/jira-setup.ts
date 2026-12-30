@@ -13,6 +13,7 @@
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
+import { jiraAutomations } from './jira-rules.ts';
 import type { JiraSource } from './jira.ts';
 import type { ExtraFields } from './jira-fields.ts';
 import { fieldFacts, readCreates } from './jira-asks.ts';
@@ -101,7 +102,7 @@ async function versionsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Re
   }
 }
 
-/** The project's statuses, workflows, boards, versions, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
+/** The project's statuses, workflows, boards, versions, automation rules, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
 export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields, fresh = false): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
@@ -122,9 +123,10 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   const boards: SetupBoard[] = [];
   for (const b of listed.slice(0, SETUP_BOARDS_MAX)) boards.push(await boardOf(ctx, base, h, b));
   const versions = await versionsOf(ctx, base, h, project);
+  const automations = await jiraAutomations(ctx, base, h, statuses, new Map(types.flatMap((t) => (t.id ? [[t.id, t.name] as const] : []))));
   const dashboards = await jiraDashboards(given, fresh);
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
   const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300), ...(f.type === 'array' ? { several: true as const } : {}) }));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), ...(createsUnread ? { createsUnread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length });
-  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), ...(creates ? { creates } : {}), ...(createsUnread ? { creates_unread: createsUnread } : {}), boards, versions, dashboards, ...(fields.length ? { fields } : {}) };
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), ...(createsUnread ? { createsUnread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length, rules: automations.list.length, ...(automations.unread ? { rulesUnread: automations.unread } : {}) });
+  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), ...(creates ? { creates } : {}), ...(createsUnread ? { creates_unread: createsUnread } : {}), boards, versions, dashboards, automations, ...(fields.length ? { fields } : {}) };
 }

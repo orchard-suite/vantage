@@ -2,7 +2,8 @@
  * The menu at the end of an item's card (VAN-5084): every act the card does
  * not put on its bar. The moves the hub placed here, taking the work or
  * letting it go, watching it, snoozing it, pinning it, the reader's other
- * Sprout conversations on it, the lesser tools, what is wrong
+ * Sprout conversations on it, the buttons its kind's rules put here
+ * (VAN-3176), the lesser tools, what is wrong
  * with shipped work (VAN-3135), and on a phone Rename and Remove, which the
  * header holds on a wider screen. Start is here when the
  * card leads with another act, so a person's start is never out of reach
@@ -67,6 +68,7 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
             {m.chart ? item('Shape this', () => void w.run('POST', '/api/v1/items/batch', m.chart), 'Hand it to your agents to chart: where it ends, what it does not know yet, and what blocks what') : null}
             {m.findProof && !onBar('proof') ? item('Find proof in mail and Teams', () => open({ kind: 'proof' }), 'For work done outside the hub') : null}
             {m.showcaseAsk?.may && !m.locked ? (m.showcaseAsk.asked ? item('Stop asking for a showcase', () => void w.run('POST', `${m.api}/showcase`, { unask: true }), 'Its builder no longer makes or updates the page') : item('Ask for a showcase', () => open({ kind: 'showcase' }), 'Its builder makes one page that shows it off, when it is done')) : null}
+            {(m.presses ?? []).map((r) => item(r.words, () => void w.run('POST', `${m.api}/rule`, { rule: r.id }), r.name))}
             {m.stamp ? item('Start one like this', () => open({ kind: 'stamp' }), 'A copy of it and every part under it, as new work') : null}
             {c.hand.map((to) => {
               const o = m.state.moves.find((x) => x.to === to);

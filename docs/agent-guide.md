@@ -2543,8 +2543,9 @@ large space answers a part and names the call that checks on from
 where it stopped (`platform#documents:121`).
 
 A space with kinds also reads `<space>#unused`: its stages,
-board views, and shared saved queries nobody used in 90 days
-(guide#unused-setup).
+rules, board views, and shared saved queries nobody used in 90 days
+(guide#unused-setup); and `<space>#rules`: the rules its types run
+(guide#rules).
 
 Climb, and stop as soon as you can act:
 
@@ -4543,7 +4544,8 @@ views: []
   or whose swimlanes, cards, or query name it; a list default that groups
   or lays lanes by it; a saved query that names the kind and it, or one
   shared in the kind's space that names it with no kind when no other
-  kind there keeps it. The refusal names each piece, with its link and
+  kind there keeps it; a rule of the kind, or of another there, that
+  names it (guide#rules). The refusal names each piece, with its link and
   why it breaks, and `details.breaks` lists them. Change the piece first,
   or keep what it names. A base's save is refused the same way for each
   kind built on it.
@@ -4590,11 +4592,88 @@ views: []
   still follows. Nothing copies a type's lifecycle into another; write
   `base:`.
 
+### Rules a type runs {#rules}
+
+A type may hold rules (VAN-3176): what starts one, what must hold, and
+the plain acts that follow. The hub runs a rule itself, with no model
+call and no agent. A rule is data in the type's file, so it is versioned,
+copied, and put back with it, and a change to one is a save of the type,
+which the space's leads make. Reach for a rule before a job: a step that
+needs no judgment is a rule, and one that needs reading or writing with
+sense is a job (guide#jobs).
+
+```yaml
+kind:
+  name: Shop work
+  base: people-work
+  rules:
+    - id: close-parent
+      name: Close the parent when every part is done
+      when: { on: moved, to: done }
+      do:
+        - { on: parent, parts: "state: done", move: done, note: "{key} was the last part." }
+    - id: chase-quiet
+      name: Chase work that went quiet
+      when: { at: "0 9 * * 1", find: "state: doing -updated: -14d" }
+      do:
+        - { tell: { who: owner, say: "{key} has not moved in two weeks" } }
+    - id: second-look
+      name: Ask for a second look
+      when: { press: Ask for a second look }
+      if: "state: doing"
+      do:
+        - { file: { title: "Look at {title}", link: relates } }
+        - { set: { check_by: "{today+3}" } }
+```
+
+- **What starts it (`when`).** One of: an item event (`on: created`,
+  `moved` with `from` and `to`, `changed` with `fields`, `noted`, or
+  `linked` with `rel`); a time (`at`, five cron fields in the estate's
+  time zone, with `find`, the query that names its items, at most 50 a
+  run); or a person's press (`press`, the words on the button, which
+  shows in the item's menu).
+- **What must hold.** `if` is a query (guide#queries) the item must
+  match, and `parts` one that every part of it must. An act takes both
+  too, for the item it lands on.
+- **What it does (`do`).** Up to 20 acts, in order. Each is one a person
+  could make by hand: `move` (with a `note`), `set` labels, `title`,
+  `tag`, `owner`, `note`, `link`, `file` a new item, or `tell` people of
+  this hub. `on` says where it lands: `item` (the default), `parent`,
+  `parts`, `siblings`, `waits` (what waits on it), `waited-on`, or
+  `relates`. Steps of its own go in `do`, with `else` for an item that
+  does not hold what the act asks, at most 4 deep.
+- **Texts** may hold `{title}`, `{key}`, `{state}`, `{url}`, `{owner}`,
+  `{asker}`, `{actor}`, `{parent}`, `{today}`, `{today+3}`, and any label
+  by its name.
+- **It passes the same gate as anyone.** Each act is an event on the
+  item's history, made as the rule. A rule never approves, never checks
+  work, never makes a move for people only, and never reports done what
+  proof must show. A move with `who: [rule]` is one only a rule makes. A
+  rule works in its type's own space alone.
+- **It stops by itself.** An act the hub refuses stops the rest of that
+  run. Rules start one another at most 5 deep; `alone: true` keeps a rule
+  from being started by another. After 5 failed runs in a row the hub
+  stops the rule and tells the space's leads why; one of them presses
+  Turn on again on the type's flow page (`POST
+  /api/v1/kinds/<space>:<type>/rules/<id>/start`). `off: true` keeps a
+  rule and never runs it.
+- **It never calls out.** No email, no web request, no chat post. Someone
+  in the hub is told with `tell`. Anything outside is a listener the
+  estate builds on the hub's events (guide#events-on-the-broker).
+- `vantage_read <space>#rules` lists a space's rules, each in one
+  sentence, with how often it ran, when it last did, and why it stopped.
+  The type's flow page shows the same under Rules. `POST
+  /api/v1/items/<key>/rule` with `{"rule": "<id>"}` presses one.
+- A save that takes away a state or a label a rule names is refused, and
+  names the rule. A rule that did not run in 90 days is unused setup.
+- A rule starts on what happens after it is saved, never on what came
+  before, and rests while its space is a live mirror or read only.
+
 ### Unused setup
 
 A space's setup is what its people built to see and move their work:
-its kinds' stages, its board views, its list defaults, the saved
-queries shared in it, and the dashboards it shares. A space shows the pieces nobody used over a
+its kinds' stages and rules, its board views, its list defaults, the
+saved queries shared in it, and the dashboards it shares. A space shows the pieces nobody used over a
 window, 90 days unless it asks for another (VAN-3179 point 8):
 
 - a stage no item entered in the window and none stands in now, on a
@@ -4602,7 +4681,8 @@ window, 90 days unless it asks for another (VAN-3179 point 8):
   a stage a binding base keeps are never offered;
 - a board view nobody opened in the window;
 - a saved query shared in the space that nobody ran in the window;
-- a dashboard the space shares that nobody opened in the window.
+- a dashboard the space shares that nobody opened in the window;
+- a rule of a kind that did not run in the window (guide#rules).
 
 `vantage_read <space>#unused` lists them, each with when it was last
 used and where it opens; `<space>#unused:<days>` reads another window,
@@ -4616,9 +4696,9 @@ linked `came-from` the insight, and leave the insight to end itself. Each piece 
 (guide#delegations-and-proposals): a board view is `{ do: board, space, board, view,
 remove: true }`; a shared saved query is `{ do: query, space, query,
 unshare: true }`; a shared dashboard is `{ do: dashboard, space,
-dashboard, remove: true }`; stages are one `kind` change, the kind's document
+dashboard, remove: true }`; stages and rules are one `kind` change, the kind's document
 without them, written on its version now. A lead accepts or declines
-each change. Never take a piece away yourself: a stage, a view, a
+each change. Never take a piece away yourself: a stage, a rule, a view, a
 query, or a dashboard a team keeps for a season is theirs to keep, and the leads say
 so by declining. Once every piece is used or gone, the hub ends the
 card.
@@ -4793,7 +4873,8 @@ views:
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), `lead` (a lead of the item's space, VAN-3179), `job` (the agent
   of a job installed in the item's space; a person never holds it), `rule`
-  (a rule alone: no person or agent makes the move), or a role the type declares. It also names who
+  (a rule of the type, guide#rules; named alone, no person or agent makes
+  the move), or a role the type declares. It also names who
   among them makes it (VAN-3063): `people` (a person, never an agent
   acting for one), `agents` (an agent acting for someone in the role,
   never the person by hand), `proof` (the hub, on evidence), or a mix.
@@ -4915,8 +4996,8 @@ views:
   is asked whether to do it. Never move it out of the inbox yourself:
   it was never there. A request type, and a board whose cards go
   anywhere, start in their first state as before.
-- Nothing runs because an item moved. A system that acts on a move reads
-  the change feed.
+- What runs because an item moved is a rule of its type (guide#rules),
+  or a system outside the hub that reads the change feed.
 
 #### The base for agentic work
 
@@ -12339,7 +12420,7 @@ views: []
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
-  - `unused-setup`: a space has stages, board views, shared saved
+  - `unused-setup`: a space has stages, rules, board views, shared saved
     queries, or shared dashboards nobody used in 90 days; its act is a clean-up proposal to
     the space's leads (guide#unused-setup). It ends on its own once
     each piece is used or gone.
@@ -13482,6 +13563,17 @@ to that link.
   project's own); without it the setup says why, and the type keeps the
   moves of the last read, or stays free when there was none. A workflow
   that lets any member go anywhere is a free lifecycle.
+- **Automation rules.** Every run also reads the project's automation
+  rules that are on, and writes each as a rule of the mirror's type
+  (guide#rules), in its states, people, and labels. Jira keeps running
+  them while the mirror is live; the hub's rules start at the cutover.
+  Jira shows its rules to a Jira administrator alone, so the connector's
+  account must be one. A rule with a step that has no form here is not
+  written, and `setup.notCarried` names the step. A step that reaches
+  outside (a web request, a chat post, an email to someone not in the
+  hub) is named there too, for the estate to build as its own listener
+  (guide#events-on-the-broker); the rest of that rule is written. A rule
+  the team wrote here is never touched.
 - **Versions.** Every run also reads the project's versions, and each is a
   milestone in the mirror's space (VAN-3175), an item of the type the
   mirror makes there, `<space>/versions`. Its title is the version's name,
@@ -13523,7 +13615,8 @@ to that link.
   `dropped`, or `not used`, and a line that says what Vantage does in its
   place. The report is in the mirror's answer as `uses`, with the people
   who have no account here, the open items they hold, `notes` on a
-  workflow (each who and rule on its moves, and what became of it) and on a
+  workflow (each who and rule on its moves, and what became of it), on an
+  automation (each step no rule here does), and on a
   dashboard (each tile that did not come), and each part the
   sign-in could not read (`unread`) with the reach that opens it. Its
   number, `carried`, counts the things that come across whole of the things

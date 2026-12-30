@@ -4450,6 +4450,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ship in and `relates` to those it was found in, by the version's id; the
   milestones number in a series of their own until the cutover, so none takes a
   ticket's number; and a mirror that first learns of versions owes a full read.
+  The project's automation rules are rules of the mirror's kind (VAN-3176), run
+  by the hub from the cutover; one with a step that has no form here is not
+  written, and a step that reaches outside is named for the estate to build as
+  its own listener.
   Each dashboard shared with the connection that shows the project is a
   dashboard of the mirror's space (VAN-3175 point 7, VAN-5058 point 7): a tile
   that lists tickets is a panel over a saved query made from its Jira filter, a
@@ -5023,7 +5027,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
   event; a save that would leave items holding one is refused. A save
   that takes a stage or field away is refused while a board view, a
-  list default, or a saved query names it, and the refusal names each
+  list default, a saved query, or a rule names it, and the refusal names each
   (VAN-3179 point 6); each kind of setup is one reader in
   `packages/hub/src/setup/`, so a new kind of setup adds one file. The
   flow page previews the items a save moves or strands and the setup it
@@ -5032,7 +5036,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   copied (VAN-3179 point 3): its file holds, and its flow page shows, its
   difference from that base, and a new kind starts from a template or on any kind
   its maker can read. A space's unused setup (stages no
-  item entered, board views and shared dashboards nobody opened, shared
+  item entered, rules that never ran, board views and shared dashboards nobody opened, shared
   saved queries nobody ran, over a window of 90 days or one it reads) is
   read at `<space>#unused` and raises the `unused-setup` insight, whose
   act is a clean-up proposal to the space's leads, whose changes remove
@@ -5042,6 +5046,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
+- **Rules.** A kind holds rules (VAN-3176): what starts one (an item event, a
+  time, a person's press), what must hold (item queries), and its acts in
+  order. The hub runs them with no model call (`tracking/rule-pass.ts` finds
+  what starts one, `tracking/rule-run.ts` runs it). Each act is a verb a person
+  has, through the one gate, on the item's history as the rule; a rule never
+  approves, never checks, and never reaches outside the hub. A run is made once
+  for its cause, a chain stops 5 deep, and a rule that fails 5 times in a row
+  stops and tells the space's leads, who turn it on again. `<space>#rules` and
+  the kind's flow page show each with how often it ran.
 - **Who asked.** An item someone other than the reader filed names its
   asker in its header, before the owner (VAN-5039 point 2): name and
   face, standing in the space, when they filed it, and how it came in.

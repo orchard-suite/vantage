@@ -19,6 +19,7 @@ import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchem
 import { ObserveSchema } from './schema-observe.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
 import { KindChecksSchema } from './schema-evidence.ts';
+import { KindRulesSchema } from './schema-rules.ts';
 
 /** Agents write `reply: 201` and mean the text; accept numbers wherever a short label goes. */
 const text = z.union([z.string(), z.number()]).transform((v) => String(v));
@@ -435,6 +436,7 @@ export const KindSchema = z
     lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow. Only for a kind with no base: a kind with one names what it changes, in changes'),
     changes: KindChangesSchema.optional(),
     checks: KindChecksSchema.optional().describe('Named checks a stage\'s evidence may name as check: <name> (VAN-3063), each a call an http connector makes to the estate\'s own service, passed or failed on a value it reads; a kind adds them to its base\'s, and one it names again takes the base\'s place'),
+    rules: KindRulesSchema.optional().describe('What the hub does by itself for the kind\'s items (VAN-3176): each rule starts on an event, a time, or a press, runs with no model, and makes its acts through the gate. A kind adds them to its base\'s, and one it names again by id takes the base\'s place'),
     goals: GoalsSchema.optional().describe('For a kind built on goal (VAN-3108, VAN-3161): its review categories, whether personal goals may roll up into its goals, and its checkpoints'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),

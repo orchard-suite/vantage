@@ -18,6 +18,7 @@ import { people } from './item-turn.ts';
 import { onPeopleWork } from './kinds.ts';
 import { laneName } from './lanes.ts';
 import { isRequest } from './risk.ts';
+import { RULE_ACTOR, ruleLabels } from './rules.ts';
 import type { Actor, ActorKind } from './store.ts';
 import { isInbox } from './triage-states.ts';
 
@@ -45,6 +46,12 @@ interface Filed {
 
 const APP = 'app:';
 
+/** What filed an item for its asker, by name: a rule of a kind that they pressed or set off, or another product. */
+async function throughOf(ctx: AppContext, orgId: string, actorId: string): Promise<string | undefined> {
+  if (actorId.startsWith(RULE_ACTOR)) return `the rule "${(await ruleLabels(ctx.dbRead, [actorId])).get(actorId)}"`;
+  return actorId.startsWith(APP) ? (await appOf(ctx.dbRead, orgId, actorId.slice(APP.length)))?.name : undefined;
+}
+
 /** Who asked for an item and how it came in, for one the reader did not file and for any request; undefined for other work of the reader's own. */
 export async function filingOf(ctx: AppContext, f: Found): Promise<Filing | undefined> {
   const { item } = f;
@@ -56,7 +63,7 @@ export async function filingOf(ctx: AppContext, f: Found): Promise<Filing | unde
   const came = filed?.imported ? undefined : (filed?.came ?? (filed ? { way: WAY[filed.actor_kind] } : undefined));
   const [agent, product] = await Promise.all([
     came?.way === 'agent' && filed?.agent_id ? agentLabels(ctx.dbRead, [filed.agent_id]).then((m) => m.get(filed.agent_id!)) : undefined,
-    came?.way === 'product' && filed?.actor_id?.startsWith(APP) ? appOf(ctx.dbRead, item.orgId, filed.actor_id.slice(APP.length)).then((a) => a?.name) : undefined,
+    came?.way === 'product' && filed?.actor_id ? throughOf(ctx, item.orgId, filed.actor_id) : undefined,
   ]);
   const how = came && howText(came, { mine, agent, product });
   const undecided = item.class === 'not-started' && (request || isInbox(def, item.state));
