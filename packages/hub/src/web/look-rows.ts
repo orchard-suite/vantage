@@ -57,7 +57,7 @@ export const ROWS_CSS = `
 .ap-det{display:block;font-size:var(--fs-s);line-height:1.45;color:var(--faint);overflow-wrap:anywhere}
 .ap-row.edit{display:flex;align-items:center;gap:8px}
 div.ap-row.edit{cursor:default}
-.ap-row.edit>svg{flex:none;transition:transform .12s}
+.ap-row.edit>svg{flex:none}
 details[open]>.ap-row.edit>svg{transform:rotate(90deg)}
 .ap-under{margin:4px 0 0;font:var(--fs-s)/1.4 var(--mono);color:var(--faint);overflow-wrap:anywhere}
 .ap-bar-w{display:flex;flex-direction:column;gap:6px;max-width:420px}
