@@ -4,7 +4,8 @@
  * says to write one, with two of its lines met and an agent on it, and
  * three asks from outside that wait in the space's request queue, the
  * first of them weighed, a style, and a story to talk over. A finished item
- * carries a note and a script, to open and copy.
+ * carries a note and a script, to open and copy. A request Bob sent to a
+ * space he does not open shows what its asker reads.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -84,8 +85,8 @@ views:
       - { title: The store prints it, highlight: [printer] }
 `;
 
-export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person }, agent: (run: string) => Headers, bobs: (run: string) => Headers, space: string): Promise<void> {
-  const { ada, bob } = people;
+export async function seedPictures(t: TestApp, call: Call, people: { readonly ada: Person; readonly bob: Person; readonly sam: Person }, agent: (run: string) => Headers, bobs: (run: string) => Headers, space: string): Promise<void> {
+  const { ada, bob, sam } = people;
   const { key } = (await call(ada.headers, 'PUT', '/items', { kind: 'PRC', title: 'The label shows the new address when a customer moves', owner: ada.email, body: BODY, labels: { size: 'S' } })) as { key: string };
   await t.ctx.db.query("update item_rows set state = 'building', class = 'in-progress' where org_id = $1 and key = $2", [DEFAULT_ORG, key]);
   const run = agent('run-pictures');
@@ -107,4 +108,19 @@ export async function seedPictures(t: TestApp, call: Call, people: { readonly ad
   }
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Shop style', yaml: STYLE });
   await call(ada.headers, 'POST', `/workspaces/${space}/documents`, { name: 'Follow a label', yaml: TOUR });
+  await seedAsked(call, bob, sam);
+}
+
+/** Bob asks the stores team for something. He only files there, so his page is the request's public view, and Sam's is the whole of it. */
+async function seedAsked(call: Call, bob: Person, sam: Person): Promise<void> {
+  const { slug } = (await call(sam.headers, 'POST', '/workspaces', { name: 'Stores' })) as { slug: string };
+  for (const [name, base, prefix] of [['Stores requests', 'request', 'STO'], ['Stores work', 'work-item', 'STW']] as const) await call(sam.headers, 'POST', `/workspaces/${slug}/documents`, { name, yaml: `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: ${base} }\nviews: []\n` });
+  const { key } = (await call(bob.headers, 'PUT', '/items', { kind: 'STO', title: 'Shelf labels in a larger print', labels: { type: 'change' }, body: 'Shoppers over sixty ask our clerks to read the price for them. It happens many times a day, most of all in the evening.' })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${key}/notes`, { text: 'The old printers cannot do this. Check how many stores still have one.', audience: 'team' });
+  await call(sam.headers, 'POST', `/items/${key}/notes`, { text: 'We can do this. Do you need it on every shelf, or only on food?', audience: 'public' });
+  await call(bob.headers, 'POST', `/items/${key}/notes`, { text: 'Only on food, to start.' });
+  const work = (await call(sam.headers, 'PUT', '/items', { kind: 'STW', title: 'Food shelves get labels in a larger print' })) as { key: string };
+  await call(sam.headers, 'POST', `/items/${key}/links`, { rel: 'proof', target: work.key });
+  await call(sam.headers, 'POST', `/items/${key}/align`, { verdict: 'fits', brief: 'Clerks in two other stores say the same.' });
+  await call(sam.headers, 'POST', `/items/${key}/move`, { to: 'accepted' });
 }
