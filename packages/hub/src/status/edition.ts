@@ -110,8 +110,8 @@ export interface Head {
 
 const FACTS_NOTE = 'The hub filled these from proof since the last edition. The words cite them by id, like [shipped:SW-12]; a write sends only ## Words, or sends these back as they are: one that changes, adds, or drops one is refused.';
 
-/** An edition as text: its header, its facts, and its words. A draft not yet saved reads the same, with `state: new`. */
-export function editionText(e: StatusEdition, h: Head, saved: boolean): string {
+/** An edition as text: its header, its facts, and its words. A draft not yet saved reads the same, with `state: new`; `hidden` is how many facts its reader is not shown. */
+export function editionText(e: StatusEdition, h: Head, saved: boolean, hidden = 0): string {
   const header = {
     status: e.scope,
     edition: e.number,
@@ -124,7 +124,8 @@ export function editionText(e: StatusEdition, h: Head, saved: boolean): string {
     ...(h.writer ? { written_by: h.writer } : {}),
     ...(e.publishedAt ? { published: clockOf(e.publishedAt) } : {}),
   };
-  const facts = e.facts.length ? e.facts.map(factLine).join('\n') : '- none: nothing shipped, started, slipped, or waits in this scope since the last edition';
+  const more = hidden ? `${hidden} more ${hidden === 1 ? 'is' : 'are'} about restricted work that you may not open.` : '';
+  const facts = [e.facts.length ? e.facts.map(factLine).join('\n') : hidden ? '' : '- none: nothing shipped, started, slipped, or waits in this scope since the last edition', more].filter(Boolean).join('\n\n');
   return `---\n${stringify(header, { lineWidth: 0 })}---\n\n## Facts\n\n${FACTS_NOTE}\n\n${facts}\n\n## Words\n\n${e.words.trim() ? `${e.words.trim()}\n` : ''}`;
 }
 

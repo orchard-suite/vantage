@@ -32,7 +32,9 @@ describe('browser pages never answer with JSON', () => {
     const outsider = await t.app.request(path, { headers: { ...PAGE, 'x-forwarded-user': 'outsider@example.com' } });
     expect([outsider.status, outsider.headers.get('content-type')?.includes('text/html')]).toEqual([403, true]);
     expect((await t.app.request(path, { headers: { ...PAGE, 'x-forwarded-user': 'author' } })).status).toBe(200);
-    expect((await t.app.request('/nowhere/at/all/here', { headers: PAGE })).status).toBe(404);
+    expect((await t.app.request('/nowhere/at/all/here', { headers: { ...PAGE, 'x-forwarded-user': 'author' } })).status).toBe(404);
+    // A stranger is never told which addresses exist.
+    expect((await t.app.request('/nowhere/at/all/here', { headers: PAGE })).status).toBe(401);
     const signedOut = await t.app.request(path, { headers: PAGE });
     expect([signedOut.status, signedOut.headers.get('content-type')?.includes('text/html')]).toEqual([401, true]);
     const api = await t.app.request(path, { headers: { accept: 'application/json' } });

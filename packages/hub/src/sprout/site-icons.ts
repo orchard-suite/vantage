@@ -2,24 +2,17 @@
  * The icon of a site a chat read a page of (VANW-7618). The hub fetches it
  * once and keeps it, so a reader's browser never tells the site it was
  * read. Only a site that a turn of the conversation read is ever asked,
- * over https, at a public address: every name and every redirect is looked
- * up and held to that before it is fetched, and a name that changes its
- * address in between still has to prove itself with a certificate of its
- * own, which nothing inside a network holds.
+ * over https, at a public address (`guard/outbound.ts`): every name and
+ * every redirect is held to that before it is fetched.
  */
-import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
+import { HOST, mayFetch, resolved, type Resolve } from '../guard/outbound.ts';
 
 export interface SiteIcon {
   readonly type: string;
   readonly bytes: Uint8Array;
 }
-
-/** The addresses of a name. */
-export type Resolve = (host: string) => Promise<readonly string[]>;
-const resolved: Resolve = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
 
 const ICON_BYTES = 100_000;
 const PAGE_BYTES = 300_000;
@@ -27,29 +20,6 @@ const TAKES_MS = 5_000;
 const REDIRECTS = 4;
 /** A site that had no icon is asked again after this long. */
 const AGAIN = "interval '7 days'";
-const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/;
-const INSIDE = /\.(?:local|localhost|internal|intranet|lan|home|corp|test|invalid|example|arpa|svc)$/;
-
-const closed = new BlockList();
-for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3], ['168.63.129.16', 32]] as const) closed.addSubnet(net, bits, 'ipv4');
-const open6 = new BlockList();
-open6.addSubnet('2000::', 3, 'ipv6');
-const closed6 = new BlockList();
-// Addresses that carry an address of the other kind inside them, and those kept for documents.
-for (const [net, bits] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16]] as const) closed6.addSubnet(net, bits, 'ipv6');
-
-/** Whether an address is one anybody on the internet reaches. */
-export function isPublic(address: string): boolean {
-  if (isIP(address) === 4) return !closed.check(address, 'ipv4');
-  return isIP(address) === 6 && open6.check(address, 'ipv6') && !closed6.check(address, 'ipv6');
-}
-
-/** Whether a page may be fetched: https, its own port, a public name, and no address of it inside a network. */
-async function mayFetch(url: URL, resolve: Resolve): Promise<boolean> {
-  if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password || !HOST.test(url.hostname) || INSIDE.test(url.hostname)) return false;
-  const all = await resolve(url.hostname);
-  return all.length > 0 && all.every(isPublic);
-}
 
 interface Got {
   readonly url: URL;
@@ -61,7 +31,7 @@ interface Got {
 async function got(fetcher: typeof fetch, resolve: Resolve, from: URL, most: number, cut: boolean, signal: AbortSignal): Promise<Got | undefined> {
   let url = from;
   for (let i = 0; i <= REDIRECTS; i++) {
-    if (!(await mayFetch(url, resolve))) return undefined;
+    if (url.port !== '' || !(await mayFetch(url, resolve))) return undefined;
     const res = await fetcher(url.href, { redirect: 'manual', signal, headers: { 'user-agent': 'Mozilla/5.0 (compatible; site-icon)', accept: '*/*' } });
     const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (to) {

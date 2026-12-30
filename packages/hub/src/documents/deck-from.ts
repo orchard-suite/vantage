@@ -15,6 +15,7 @@ import type { AppContext } from '../context.ts';
 import { requireWorkspace } from '../authz.ts';
 import { badRequest, notFound } from '../http.ts';
 import { FACT_KINDS, type Fact, type FactKind } from '../status/facts.ts';
+import { factsFor } from '../status/seen.ts';
 import { currentOf, editionAt, statusAt, type StatusEdition } from '../status/edition.ts';
 import { connectorIn } from '../sources/repo.ts';
 import { orreryReader } from './deck-data.ts';
@@ -232,7 +233,7 @@ export async function makeDeck(ctx: AppContext, p: Principal, from: string, work
     const e = at.number !== undefined ? await editionAt(ctx.db, p.orgId, at.scope, at.number) : (await currentOf(ctx.db, p.orgId, at.scope)).published;
     if (!e) throw notFound(at.number !== undefined ? `status edition ${at.scope}@${at.number}` : `a published status edition of ${at.scope}`);
     const scope = (await ctx.db.query<{ title: string }>('select name as title from scopes where org_id = $1 and id = $2', [p.orgId, at.scope]))[0];
-    return deckFromStatus(e, scope?.title ?? at.scope);
+    return deckFromStatus({ ...e, facts: await factsFor(ctx, p, e.facts) }, scope?.title ?? at.scope);
   }
   const m = /^report:([a-z0-9][a-z0-9-]*)\/(.+)$/.exec(from);
   if (!m) throw badRequest(`a deck is made from status/<scope>, status/<scope>@<n>, report:<source>/<key>, or goals/<cut>; ${from} is none of them`);

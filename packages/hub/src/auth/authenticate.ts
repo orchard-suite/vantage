@@ -3,7 +3,8 @@
  * Authorization header (a pane, VAN-5030 point 3), bearer token (a Vantage
  * token, or an access token the OIDC issuer signed for this hub), session
  * cookie, trusted proxy headers (proxy mode), the local developer (none
- * mode). Every branch logs the decision at debug level. SIGN_IN_GROUPS is
+ * mode). A sign-in that is refused says why in its answer, which the
+ * request's end counts and logs (guard/watch.ts). SIGN_IN_GROUPS is
  * checked where a person signs in: here for the front door, at the OIDC
  * callback for an issuer.
  */
@@ -14,8 +15,9 @@ import type { Surface } from '../audit.ts';
 import { accountAddress, ensureUser, memberTeams, type Identity, type SignIn, type UserRow } from './identity.ts';
 import { carriedNumbers, fresh, numbersColumn, sharedAt } from '../shared/held.ts';
 import { carriedReader, readerColumn } from '../shared/tag.ts';
-import { carriedSession, openSession, readCookie, SESSION_COOKIE, type Session } from './session.ts';
-import { tokenSignIn } from './tokens.ts';
+import { carriedSession, openSession, readCookie, SESSION_COOKIE, sessionMark, type Session } from './session.ts';
+import { tokenFate, tokenSignIn } from './tokens.ts';
+import type { RefusedSignIn } from '../guard/watch.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
@@ -46,7 +48,12 @@ export interface Authenticated {
   readonly csrf?: string;
   /** The name of the photo the front door gave for the person, when it is not the one the hub keeps; empty when they keep none. */
   readonly doorPhoto?: string;
+  /** Why the sign-in the request carried was refused; absent when it carried none. */
+  readonly refused?: RefusedSignIn;
 }
+
+/** A sign-in the hub refused: it knows the key and will not take it, unless `tried` says nobody was ever given it. */
+const refuse = (outcome: RefusedSignIn['outcome'], reason: string, more: Pick<RefusedSignIn, 'tried' | 'known'> = {}): Authenticated => ({ refused: { outcome, reason, ...more } });
 
 /** `beside` is sent with the first read a browser's or a token's sign-in makes, so what a page needs before it reads anything costs no trip of its own (VAN-3123 point 6). */
 export async function authenticate(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens, beside?: () => void): Promise<Authenticated> {
@@ -78,14 +85,17 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
 
   const bearers = bearersOf(req);
   if (bearers.length) {
+    let refused: Authenticated = {};
     for (const bearer of bearers) {
       const signedIn = await bearerSignIn(db, config, log, req, surface, bearer, issuer, connectors, beside);
       if (signedIn.principal) return signedIn;
+      refused = signedIn;
     }
-    return {};
+    return refused;
   }
 
-  const session = await openSession(config.SESSION_SECRET, readCookie(req.headers.get('cookie') ?? undefined, SESSION_COOKIE));
+  const cookie = readCookie(req.headers.get('cookie') ?? undefined, SESSION_COOKIE);
+  const session = await openSession(config.SESSION_SECRET, cookie);
   if (session) return sessionSignIn(db, log, session, 'cookie', beside);
 
   beside?.();
@@ -97,14 +107,13 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
     }
     const groups = (req.headers.get('x-forwarded-groups') ?? '').split(',').map((g) => g.trim()).filter(Boolean);
     if (refusedSignIn(config, groups)) {
-      log.warn('auth.proxy.refused', { reason: 'not in SIGN_IN_GROUPS', groups: groups.length });
-      return {};
+      return refuse('refused', 'not in SIGN_IN_GROUPS', { known: { subject, groups: groups.length } });
     }
     const preferred = req.headers.get('x-forwarded-preferred-username') ?? undefined;
     const email = accountAddress((k) => (k === 'email' ? (req.headers.get('x-forwarded-email') ?? undefined) : k === 'preferred_username' ? preferred : undefined)) ?? (subject.includes('@') ? subject : undefined);
     const addresses = [email, req.headers.get('x-forwarded-email'), preferred, subject].filter((a): a is string => Boolean(a));
     const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject, email: email ?? undefined, addresses, groups });
-    if (user.disabled_at) return {};
+    if (user.disabled_at) return refuse('revoked', 'the account is turned off', { known: { userId: user.id } });
     log.debug('auth.proxy', { userId: user.id, groups: groups.length });
     const photo = config.PROXY_PHOTO_URL ? req.headers.get('x-forwarded-photo') : null;
     return { principal: { userId: user.id, orgId: user.org_id, subject, ...systemOf(user), teamIds, surface: 'browser', via: 'proxy', ...pick(user) }, ...(photo !== null && photo !== (user.photo ?? '') ? { doorPhoto: photo } : {}) };
@@ -117,13 +126,15 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
   }
 
   log.debug('auth.anonymous', { mode: config.AUTH_MODE });
-  return {};
+  return cookie ? refuse('expired', 'the session ended, or was not sealed by this hub') : {};
 }
 
-/** The person a session or a hub token names, with the request's shared numbers and the person's own read in the same statement (VAN-3123 point 4; shared/tag.ts). */
-async function signedInUser(db: Db, id: string): Promise<UserRow | undefined> {
-  const row = await maybe<UserRow & { shared_numbers: Record<string, number | string>; reader_numbers: Record<string, unknown> }>(db, `select u.*, ${numbersColumn('u.org_id')}, ${readerColumn('u.id')} from users u where u.id = $1`, [id]);
-  return row ? carried(db, row) : undefined;
+/** The person a session names and whether they signed out of it, with the request's shared numbers and the person's own read in the same statement (VAN-3123 point 4; shared/tag.ts). */
+async function signedInUser(db: Db, id: string, mark: string): Promise<{ readonly user: UserRow; readonly ended: boolean } | undefined> {
+  const row = await maybe<UserRow & { shared_numbers: Record<string, number | string>; reader_numbers: Record<string, unknown>; session_ended: boolean }>(db, `select u.*, ${numbersColumn('u.org_id')}, ${readerColumn('u.id')}, exists (select 1 from ended_sessions e where e.mark = $2) as session_ended from users u where u.id = $1`, [id, mark]);
+  if (!row) return undefined;
+  const { session_ended: ended, ...user } = row;
+  return { user: await carried(db, user), ended };
 }
 
 /** A person read with the organization's shared numbers and their own: the numbers become the request's own, and the person is answered without them. */
@@ -135,16 +146,15 @@ async function carried(db: Db, row: UserRow & { readonly shared_numbers: Record<
 
 /** The person a session names, signed in through the browser, from the cookie or a pane's header alike. */
 async function sessionSignIn(db: Db, log: Logger, session: Session | undefined, carrier: 'cookie' | 'pane', beside?: () => void): Promise<Authenticated> {
-  if (!session) {
-    log.debug('auth.session.rejected', { reason: 'sealed session did not open', carrier });
-    return {};
-  }
+  if (!session) return refuse('expired', 'the session ended, or was not sealed by this hub', { known: { carrier } });
+  // Worked out first, so the read beside this one goes to the database in the same trip.
+  const mark = await sessionMark(session.csrf);
   beside?.();
-  const user = await signedInUser(db, session.userId);
-  if (!user || user.disabled_at) {
-    log.debug('auth.session.rejected', { reason: 'user missing or disabled', carrier });
-    return {};
-  }
+  const found = await signedInUser(db, session.userId, mark);
+  const known = { userId: session.userId, carrier };
+  if (!found || found.user.disabled_at) return refuse('revoked', 'the account is gone or turned off', { known });
+  if (found.ended) return refuse('revoked', 'its person signed out of this session', { known });
+  const { user } = found;
   log.debug('auth.session', { userId: user.id, carrier });
   return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, ...systemOf(user), teamIds: await memberTeams(db, user.id, user.org_id), surface: 'browser', via: 'session', ...pick(user) } };
 }
@@ -159,13 +169,22 @@ function appToken(bearer: string): boolean {
   }
 }
 
+/** A JWT the hub would not take. One past its end was a true one once; any other is a key nobody was given for this hub. */
+function refusedJwt(bearer: string, why: string): Authenticated {
+  let ended = false;
+  try {
+    const { exp } = decodeJwt(bearer);
+    ended = exp !== undefined && exp * 1000 < Date.now();
+  } catch {
+    // Not a token at all: refused as one nobody was given.
+  }
+  return ended ? refuse('expired', why) : refuse('refused', why, { tried: bearer });
+}
+
 /** A connector's OAuth client, signed in by the issuer with its own credentials. It is no person and holds no workspace role. */
 async function connectorBearer(log: Logger, connectors: ConnectorTokens, bearer: string): Promise<Authenticated> {
   const verified = await connectors.verify(bearer);
-  if ('refused' in verified) {
-    log.info('auth.connector_token.refused', { reason: verified.refused });
-    return {};
-  }
+  if ('refused' in verified) return refusedJwt(bearer, verified.refused);
   log.debug('auth.connector_token', { clientId: verified.clientId, pool: verified.pool });
   if (verified.module && !verified.pool) return { principal: appPrincipal(DEFAULT_ORG, verified.clientId) };
   const id = `${verified.pool ? 'connector-pool' : 'connector-client'}:${verified.clientId}`;
@@ -175,19 +194,10 @@ async function connectorBearer(log: Logger, connectors: ConnectorTokens, bearer:
 /** A person signed in by the issuer itself, through an agent: the same user a browser sign-in makes, under the same SIGN_IN_GROUPS rule. */
 async function issuerBearer(db: Db, config: Config, log: Logger, issuer: IssuerTokens, bearer: string, surface: Surface): Promise<Authenticated> {
   const verified = await issuer.verify(bearer);
-  if ('refused' in verified) {
-    log.info('auth.issuer_token.refused', { reason: verified.refused });
-    return {};
-  }
-  if (refusedSignIn(config, verified.signIn.groups)) {
-    log.warn('auth.issuer_token.refused', { reason: 'not in SIGN_IN_GROUPS', groups: verified.signIn.groups?.length ?? 0 });
-    return {};
-  }
+  if ('refused' in verified) return refusedJwt(bearer, verified.refused);
+  if (refusedSignIn(config, verified.signIn.groups)) return refuse('refused', 'not in SIGN_IN_GROUPS', { known: { subject: verified.signIn.subject, groups: verified.signIn.groups?.length ?? 0 } });
   const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, verified.signIn);
-  if (user.disabled_at) {
-    log.info('auth.issuer_token.refused', { reason: 'user disabled', userId: user.id });
-    return {};
-  }
+  if (user.disabled_at) return refuse('revoked', 'the account is turned off', { known: { userId: user.id } });
   const agent = await clientAgent(db, config, user, verified.signIn);
   log.debug('auth.issuer_token', { userId: user.id, agentId: agent?.id ?? null });
   return {
@@ -249,31 +259,22 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
   if (isJwt(bearer)) {
     if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
     if (issuer) return withCallerHeaders(db, await issuerBearer(db, config, log, issuer, bearer, surface), req);
-    log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
-    return {};
+    return refusedJwt(bearer, 'a JWT, and no issuer is configured for it');
   }
   // The token, its person, and its agent, in one statement.
   const signed = await tokenSignIn(db, bearer, beside);
   if (!signed) {
-    log.debug('auth.bearer.rejected', { reason: 'unknown, revoked, or expired' });
-    return {};
+    const was = await tokenFate(db, bearer);
+    if (was.fate === 'unknown') return refuse('refused', 'nobody was given this token', { tried: bearer });
+    return refuse(was.fate, `the token is ${was.fate}`, { known: { tokenId: was.tokenId, userId: was.userId } });
   }
   const { token, agent } = signed;
   const user = signed.user ? await carried(db, signed.user) : undefined;
-  if (!user || user.disabled_at) {
-    log.debug('auth.bearer.rejected', { reason: 'user missing or disabled', tokenId: token.id });
-    return {};
-  }
-  if (agent?.revoked_at) {
-    log.debug('auth.bearer.rejected', { reason: 'agent disconnected', tokenId: token.id, agentId: agent.id });
-    return {};
-  }
+  if (!user || user.disabled_at) return refuse('revoked', 'the account is gone or turned off', { known: { tokenId: token.id, userId: token.user_id } });
+  if (agent?.revoked_at) return refuse('revoked', 'the agent was disconnected', { known: { tokenId: token.id, agentId: agent.id } });
   // A job template's agent reaches the workspaces its template is installed in now, while a Platform admin made its token (VAN-3106, VAN-2034).
   const installs = token.kind === 'automation' && token.scope.reach === 'installs';
-  if (installs && (!agent || user.system_role !== 'platform')) {
-    log.debug('auth.bearer.rejected', { reason: 'an installs token needs an agent and a maker who is a Platform admin', tokenId: token.id });
-    return {};
-  }
+  if (installs && (!agent || user.system_role !== 'platform')) return refuse('revoked', 'an installs token needs an agent and a maker who is a Platform admin', { known: { tokenId: token.id } });
   const named = req.headers.get(INSTALL_HEADER)?.trim();
   let scope = installs && agent ? { ...token.scope, workspaceIds: await installedWorkspaces(db, token.org_id, agent.name) } : token.scope;
   // A run in a proving space acts for the made-up person who installed its job there.
@@ -281,10 +282,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
   // A run that names its install reaches that install's workspace alone, so one fire never reaches another workspace its template is installed in.
   if (installs && agent && named) {
     const install = await servedInstall(db, token.org_id, named);
-    if (!install || install.removedAt || install.template !== agent.name) {
-      log.debug('auth.bearer.rejected', { reason: "the install it names is not its template's, or is removed", tokenId: token.id });
-      return {};
-    }
+    if (!install || install.removedAt || install.template !== agent.name) return refuse('revoked', "the install it names is not its template's, or is removed", { known: { tokenId: token.id } });
     scope = { ...scope, workspaceIds: [install.workspaceId] };
     if (install.orgId !== token.org_id) who = { orgId: install.orgId, user: (await maybe<UserRow>(db, 'select * from users where id = $1', [install.installedBy])) ?? user };
   }

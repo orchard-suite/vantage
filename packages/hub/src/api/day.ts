@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
-import { principal } from './common.ts';
+import { body, principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
@@ -89,7 +89,7 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   });
 
   reg.add({ method: 'post', path: '/day/call/who', summary: "Say who called: the customer, and the contact of theirs when it is known, or that it was none. Runs the catalog's own action in the caller's name, so the catalog says who may, and the number's other calls take the name too", tag: 'day', auth: 'user', body: { key: "the call's", customer: 'the key of who called', contact: 'the key of their contact, when known', none: 'true: it was none' }, responses: { '200': '{ state, message, link? }', '403': 'the catalog does not let the caller name one', '409': 'the action did not go through' } });
-  app.post('/day/call/who', async (c) => c.json(await nameCaller(ctx, principal(c), WhoSchema.parse(await c.req.json()))));
+  app.post('/day/call/who', async (c) => c.json(await nameCaller(ctx, principal(c), await body(c, WhoSchema))));
 
   reg.add({ method: 'get', path: '/day/last', summary: "The last time a repeating meeting met before this one: when, and its transcript when Teams kept one, read live as the caller and kept nowhere. series is the meeting's, as the day hands it out, and before the instant it starts", tag: 'day', query: ['series', 'before'], auth: 'user', responses: { '200': '{ last?: { at, title, href?, transcriptRef? } }', '400': 'no series, or a before that does not read', '403': 'not signed in for your tools' } });
   app.get('/day/last', async (c) => {

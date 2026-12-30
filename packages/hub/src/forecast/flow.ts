@@ -27,6 +27,7 @@ export interface FlowEvent {
 
 /** One item that finished in the window, with its events in order. */
 export interface ItemLog {
+  readonly id: string;
   readonly key: string;
   /** Its kind's prefix. */
   readonly kind: string;

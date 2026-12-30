@@ -8,6 +8,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { forecastOf } from '../forecast/plan.ts';
+import { holdOf, holdShort } from '../forecast/holds.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { find, FIND_LIMIT, proofLine, type Row } from './read.ts';
 import { linkText } from './links.ts';
@@ -82,7 +83,7 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
       else if (col === 'moved') c[col] = dayOf(i.state_since);
       else if (col === 'forecast') {
         const f = fc?.items[i.id];
-        c[col] = f ? `50% by ${f.p50}, 85% by ${f.p85}` : 'none';
+        c[col] = f ? [`50% by ${f.p50}, 85% by ${f.p85}`, ...(fc ? [holdShort(holdOf(fc, f))] : [])].filter(Boolean).join('; ') : 'none';
       }
     }
   }
@@ -113,10 +114,16 @@ export async function columnsFor(ctx: AppContext, p: Principal, keys: readonly s
   return columnsOf(ctx, p, await reachOf(ctx, p), keys, columns);
 }
 
-/** Each item's forecast finish by key, the median and the 85th percentile days, for the items the forecast holds. */
-export async function forecastsFor(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, { p50: string; p85: string }>> {
+/** Each item's forecast finish by key, the median and the 85th percentile days and how often such days held, for the items the forecast holds. */
+export async function forecastsFor(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, { p50: string; p85: string; held?: string }>> {
   if (!keys.length) return new Map();
   const ids = await ctx.dbRead.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [p.orgId, [...keys]]);
   const fc = await forecastOf(ctx.db, p.orgId);
-  return new Map(ids.flatMap((i) => (fc.items[i.id] ? [[i.key, { p50: fc.items[i.id]!.p50, p85: fc.items[i.id]!.p85 }] as const] : [])));
+  return new Map(
+    ids.flatMap((i) => {
+      const f = fc.items[i.id];
+      const held = holdShort(holdOf(fc, f));
+      return f ? [[i.key, { p50: f.p50, p85: f.p85, ...(held ? { held } : {}) }] as const] : [];
+    }),
+  );
 }

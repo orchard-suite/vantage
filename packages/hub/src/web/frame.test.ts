@@ -102,7 +102,8 @@ describe('the frame', () => {
       Object.assign(t.ctx, { db, dbRead });
     }
     // The numbers themselves; a head version, which never changes once written; and the views over versioned tables.
-    const covered = new Set<string>([...Object.values(VERSIONED).flat(), ...READER_TABLES, 'shared_versions', 'reader_versions', 'desk_wanted', 'versions', 'items', 'item_named', 'kind_counted']);
+    // Whether the sign-in still holds is asked before the version is, on every load, so its table needs no number.
+    const covered = new Set<string>([...Object.values(VERSIONED).flat(), ...READER_TABLES, 'ended_sessions', 'shared_versions', 'reader_versions', 'desk_wanted', 'versions', 'items', 'item_named', 'kind_counted']);
     expect([...read].filter((x) => !covered.has(x)).sort()).toEqual([]);
   });
 });

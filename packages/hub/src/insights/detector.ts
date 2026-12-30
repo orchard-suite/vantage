@@ -12,6 +12,7 @@ import type { Health } from './health.ts';
 import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
 import type { SpaceGaps } from './code-gaps.ts';
+import type { AgingWork } from './aging.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
@@ -253,6 +254,8 @@ export interface Facts {
   readonly corrections: readonly CorrectionKind[];
   /** Spaces whose items stand apart from their code, on kinds whose people move them (VAN-3170). */
   readonly codeGaps: readonly SpaceGaps[];
+  /** Open work older than most finished work of its scope and kind (VAN-3055). */
+  readonly aging: readonly AgingWork[];
 }
 
 export interface Detector {

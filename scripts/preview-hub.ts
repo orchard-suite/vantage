@@ -64,6 +64,7 @@ import { seedSpend } from './preview-seed-spend.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
+import { seedHolds } from './preview-seed-holds.ts';
 import { seedOrder } from './preview-seed-order.ts';
 import { seedReturns } from './preview-seed-returns.ts';
 import { approvalsEndpoint } from './preview-seed-approvals.ts';
@@ -475,6 +476,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPlaces(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
+  await seedHolds(t, (h, m, path, b) => call(t, h, m, path, b), ada, { done: sam.email, open: bob.email, late: cy.email }, ember.slug);
   // A rule Ada pressed, so an item's activity shows what it did.
   await call(t, ada.headers, 'POST', `/items/${keys[17]!}/rule`, { rule: 'second-look' });
   return stage;

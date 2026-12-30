@@ -108,12 +108,21 @@ function pill(approval: Approval, required: boolean, blocked: string | undefined
   return blocked ? { ...p, title: blocked } : p;
 }
 
-function acts(base: string, approval: Approval, again: string, off: boolean): readonly AdminCall[] | 'off' {
+function acts(base: string, approval: Approval, again: string, off: boolean, mark: string): readonly AdminCall[] | 'off' {
   if (off) return 'off';
-  return [...(approval !== 'approved' ? [{ label: approval === 'stopped' ? again : 'Approve', method: 'POST', url: `${base}/approve`, tone: 'primary' }] : []), ...(approval !== 'stopped' ? [{ label: 'Stop', method: 'POST', url: `${base}/stop` }] : [])];
+  return [...(approval !== 'approved' ? [{ label: approval === 'stopped' ? again : 'Approve', method: 'POST', url: `${base}/approve`, body: { mark }, tone: 'primary' }] : []), ...(approval !== 'stopped' ? [{ label: 'Stop', method: 'POST', url: `${base}/stop` }] : [])];
 }
 
 const adminWs = (slug: string): string => `/admin/w/${encodeURIComponent(slug)}`;
+
+/** Whether a connector in service waits for an admin's yes. */
+export const connectorWaits = (c: AdminConnector, policy: FlowPolicy): boolean => !c.workspaceOff && c.row.approval === 'pending' && (policy.CONNECTOR_APPROVAL || c.row.held);
+
+/** Whether a publication in service waits for an admin's yes. */
+export const publicationWaits = (p: AdminPublication, policy: FlowPolicy): boolean => !p.workspaceOff && p.row.approval === 'pending' && (policy.PUBLICATION_APPROVAL || p.row.held);
+
+export const publicationsNote = (policy: FlowPolicy): string =>
+  `Publications send a diagram's pictures to a place outside the hub. ${policy.PUBLICATION_APPROVAL ? 'A new or changed one runs only once you approve it.' : 'One that carries a key runs only once you approve it; the rest run without approval here.'}`;
 
 /** One connector; `where` names its workspace when the list spans several. */
 export function connectorLine(c: AdminConnector, policy: FlowPolicy, now: number, where = true): FlowLine {
@@ -130,8 +139,8 @@ export function connectorLine(c: AdminConnector, policy: FlowPolicy, now: number
     last: s.last_run ? { failed: s.last_run.status === 'failed', text: `${s.last_run.status === 'failed' ? 'Failed' : 'Sent'} ${when(new Date(s.last_run.at), now).toLowerCase()}${counts && s.last_run.status !== 'failed' ? `: ${plural(counts.entities, 'thing')}, ${plural(counts.relations, 'link')}` : ''}` } : { failed: false, text: 'Never sent' },
     tail: `Signs in as ${s.client_id}, ${c.createdByName ? `added by ${c.createdByName}` : 'added by someone no longer here'}.${s.enabled ? '' : ' Paused by its authors.'}`,
     settings: settingsOf(s.config),
-    pill: pill(s.approval, policy.CONNECTOR_APPROVAL, c.blocked, 'Sends freely'),
-    acts: acts(`/api/v1/admin/connectors/${encodeURIComponent(s.id)}`, s.approval, 'Let it send', c.workspaceOff),
+    pill: pill(s.approval, policy.CONNECTOR_APPROVAL || s.held, c.blocked, 'Sends freely'),
+    acts: acts(`/api/v1/admin/connectors/${encodeURIComponent(s.id)}`, s.approval, 'Let it send', c.workspaceOff, s.mark),
   };
 }
 
@@ -147,8 +156,8 @@ export function publicationLine(p: AdminPublication, policy: FlowPolicy, now: nu
     last: r.last_run ? { failed: r.last_run.status !== 'ok', text: `${r.last_run.status === 'ok' ? 'Ran' : 'Failed'} ${when(new Date(r.last_run.at), now).toLowerCase()}, ${plural(r.last_run.written, 'file')} written` } : { failed: false, text: 'Never ran' },
     tail: `${p.createdByName ? `Set up by ${p.createdByName}` : 'Set up before the hub kept who'}.${r.enabled ? '' : ' Paused by its authors.'}`,
     settings: settingsOf(r.config),
-    pill: pill(r.approval, policy.PUBLICATION_APPROVAL, p.blocked, 'Runs freely'),
-    acts: acts(`/api/v1/admin/publications/${encodeURIComponent(r.id)}`, r.approval, 'Let it run', p.workspaceOff),
+    pill: pill(r.approval, policy.PUBLICATION_APPROVAL || r.held, p.blocked, 'Runs freely'),
+    acts: acts(`/api/v1/admin/publications/${encodeURIComponent(r.id)}`, r.approval, 'Let it run', p.workspaceOff, r.mark),
   };
 }
 
@@ -157,14 +166,14 @@ export function flowsModel(conns: readonly AdminConnector[], pubs: readonly Admi
   return {
     in: {
       lines: conns.map((c) => connectorLine(c, policy, now, where)),
-      waiting: policy.CONNECTOR_APPROVAL ? conns.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0,
-      note: `Connectors read a system outside the hub and send what they find to one space. ${policy.CONNECTOR_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'They send without approval here; you can stop any of them.'}`,
+      waiting: conns.filter((c) => connectorWaits(c, policy)).length,
+      note: `Connectors read a system outside the hub and send what they find to one space. ${policy.CONNECTOR_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'One the hub runs itself sends only once you approve it; the rest send without approval here.'}`,
       none: empty.in,
     },
     out: {
       lines: pubs.map((p) => publicationLine(p, policy, now, where)),
-      waiting: policy.PUBLICATION_APPROVAL ? pubs.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length : 0,
-      note: `Publications send a diagram's pictures to a place outside the hub. ${policy.PUBLICATION_APPROVAL ? 'A new or changed one runs only once you approve it.' : 'They run without approval here; you can stop any of them.'}`,
+      waiting: pubs.filter((p) => publicationWaits(p, policy)).length,
+      note: publicationsNote(policy),
       none: empty.out,
     },
   };

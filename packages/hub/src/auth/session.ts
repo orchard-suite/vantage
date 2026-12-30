@@ -1,5 +1,6 @@
-/** Browser sessions: a sealed cookie (AES-GCM over SESSION_SECRET), nothing server side. */
-import { open, seal, randomId } from '../crypto.ts';
+/** Browser sessions: a sealed cookie (AES-GCM over SESSION_SECRET). The hub keeps none of them, only the mark of each one its person signed out of, until it would have ended by itself. */
+import type { Db } from '../db/db.ts';
+import { open, seal, randomId, sha256 } from '../crypto.ts';
 
 export const SESSION_COOKIE = 'vantage_session';
 export const FLOW_COOKIE = 'vantage_flow';
@@ -42,6 +43,19 @@ export async function openSession(secret: string, cookie: string | undefined): P
   if (!plain) return undefined;
   const s = JSON.parse(plain) as Session;
   return s.exp > Date.now() ? s : undefined;
+}
+
+/** What the hub keeps of a session that ended early: nothing it could be opened with. */
+export const sessionMark = (csrf: string): Promise<string> => sha256(`session:${csrf}`);
+
+/** Ends a session everywhere it was copied to, not only in the browser that signed out. */
+export async function endSession(db: Db, csrf: string): Promise<void> {
+  await db.query('insert into ended_sessions (mark) values ($1) on conflict do nothing', [await sessionMark(csrf)]);
+}
+
+/** Forgets the ended sessions that have ended by themselves since. */
+export async function pruneSessions(db: Db): Promise<number> {
+  return (await db.query("delete from ended_sessions where ended_at < now() - ($1 || ' days')::interval returning mark", [String(SESSION_DAYS)])).length;
 }
 
 /** With no maxAge the cookie lasts until the browser closes. */

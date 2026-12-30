@@ -1,5 +1,5 @@
 /** Sign-in, sign-out, and the device code flow for agents. */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { AuthorizationResponseError, ResponseBodyError } from 'openid-client';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -8,14 +8,16 @@ import { safeReturn } from '../auth/oidc.ts';
 import { ensureUser } from '../auth/identity.ts';
 import { savePhoto } from '../auth/photos.ts';
 import { DEFAULT_ORG, refusedSignIn } from '../auth/authenticate.ts';
-import { cookieHeader, FLOW_COOKIE, sealSession, readCookie, SESSION_COOKIE } from '../auth/session.ts';
+import { cookieHeader, endSession, FLOW_COOKIE, sealSession, readCookie, SESSION_COOKIE } from '../auth/session.ts';
 import { clearViewAs } from '../auth/view-as.ts';
 import { clearOpened } from '../areas/open.ts';
-import { approveDevice, pollDevice, startDevice } from '../auth/device.ts';
+import { approveDevice, pollDevice, startDevice, waitingDevice } from '../auth/device.ts';
 import { audit } from '../audit.ts';
 import { badRequest, HttpError, unauthorized } from '../http.ts';
 import { deviceApproveHtml, messageHtml, signInHtml } from './html.ts';
-import { createRateLimiter, clientAddress } from '../ratelimit.ts';
+import { createRateLimiter } from '../ratelimit.ts';
+import { addressKey } from '../guard/address.ts';
+import { guess, waitWords } from '../guard/guesses.ts';
 
 /** What the issuer said when it refused a step of the sign-in: its error, HTTP status, and description (Entra's carries the AADSTS code). */
 function issuerSaid(err: unknown): Record<string, unknown> {
@@ -83,6 +85,9 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
     refuseUnlessNavigation(c.req.header('sec-fetch-dest'));
     const p = c.get('principal');
     if (p) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'auth.signout', surface: 'browser', target: `user:${p.userId}` });
+    // The session ends for whoever holds a copy of it, not only in this browser.
+    const csrf = c.get('csrf');
+    if (csrf) await endSession(ctx.db, csrf);
     const headers = new Headers({ location: '/' });
     headers.append('set-cookie', cookieHeader(SESSION_COOKIE, '', { maxAge: 0, secure }));
     // Signing out ends a view as someone else too (VAN-2019).
@@ -93,7 +98,7 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
   });
 
   app.post('/auth/device', async (c) => {
-    if (!deviceLimiter.allow(clientAddress(c.req.raw))) throw new HttpError(429, 'too many device requests');
+    if (!deviceLimiter.allow(addressKey(c.get('address')))) throw new HttpError(429, 'too many device requests');
     const raw = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const text = (k: string): string | undefined => (typeof raw[k] === 'string' && (raw[k] as string).trim() ? (raw[k] as string).trim() : undefined);
     const name = text('name') ?? 'device';
@@ -103,30 +108,48 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
   });
 
   app.post('/auth/device/token', async (c) => {
-    if (!deviceLimiter.allow(clientAddress(c.req.raw))) throw new HttpError(429, 'too many device requests');
+    if (!deviceLimiter.allow(addressKey(c.get('address')))) throw new HttpError(429, 'too many device requests');
     const body = (await c.req.json().catch(() => ({}))) as { device_code?: string };
     if (!body.device_code) throw badRequest('device_code is required');
     const poll = await pollDevice(ctx.db, ctx.config.SECRETS_KEY, body.device_code);
     if (poll.status === 'approved') return c.json({ access_token: poll.token, token_type: 'bearer' });
+    // An app that asks on after its code lapsed sends the same one, so only many different ones are a guesser's.
+    if (poll.status === 'expired') c.set('refusal', { reason: 'sign_in_code', tried: body.device_code });
     return c.json({ error: poll.status === 'pending' ? 'authorization_pending' : 'expired_token' }, 400);
   });
 
-  app.get('/auth/device/approve', (c) => {
-    if (!c.get('principal')) {
-      if (oidc) return c.redirect(`/signin?return=${encodeURIComponent(c.req.path + (c.req.query('code') ? `?code=${c.req.query('code')}` : ''))}`);
+  /** Judges one try at a device's code. The code could be anyone's, so what is counted is who tries. */
+  const tryCode = async (c: Context<HubEnv>, userId: string, judge: () => Promise<boolean>): Promise<Response | undefined> => {
+    const g = await guess(ctx.db, 'device_code', userId, judge);
+    if (g.verdict === 'right') return undefined;
+    c.set('refusal', { reason: 'device_code' });
+    ctx.log.warn('device.code.wrong', { userId, address: c.get('address'), verdict: g.verdict, total: g.total });
+    if (g.verdict === 'wait') return c.html(deviceApproveHtml(c.get('nonce'), { state: 'wait', wait: waitWords(g.wait) }), 429, { 'retry-after': String(g.wait) });
+    return c.html(deviceApproveHtml(c.get('nonce'), { state: 'unknown' }), 404);
+  };
+
+  app.get('/auth/device/approve', async (c) => {
+    const code = c.req.query('code')?.trim();
+    const p = c.get('principal');
+    if (!p) {
+      if (oidc) return c.redirect(`/signin?return=${encodeURIComponent(c.req.path + (code ? `?code=${encodeURIComponent(code)}` : ''))}`);
       throw unauthorized();
     }
-    return c.html(deviceApproveHtml(c.get('nonce'), 'form', c.req.query('code') ?? ''));
+    if (!code) return c.html(deviceApproveHtml(c.get('nonce'), { state: 'form' }));
+    let device: Awaited<ReturnType<typeof waitingDevice>>;
+    const refused = await tryCode(c, p.userId, async () => (device = await waitingDevice(ctx.db, p.orgId, code)) !== undefined);
+    return refused ?? c.html(deviceApproveHtml(c.get('nonce'), { state: 'asks', code, device: device! }));
   });
 
   app.post('/auth/device/approve', async (c) => {
     const p = c.get('principal');
-    if (!p || p.via === 'token' || p.via === 'issuer') throw unauthorized('approve devices from a browser session');
+    if (!p || p.via === 'token' || p.via === 'issuer' || p.via === 'connector') throw unauthorized('approve devices from a browser session');
     const form = await c.req.parseBody();
     const code = typeof form['code'] === 'string' ? form['code'] : '';
-    const ok = await approveDevice(ctx.db, ctx.log, ctx.config.SECRETS_KEY, p.orgId, code, p.userId);
-    if (ok) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'token.create', surface: 'browser', target: `user:${p.userId}`, details: { via: 'device' } });
-    return c.html(deviceApproveHtml(c.get('nonce'), ok ? 'approved' : 'unknown', code), ok ? 200 : 404);
+    const refused = await tryCode(c, p.userId, () => approveDevice(ctx.db, ctx.log, ctx.config.SECRETS_KEY, p.orgId, code, p.userId));
+    if (refused) return refused;
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'token.create', surface: 'browser', target: `user:${p.userId}`, details: { via: 'device' } });
+    return c.html(deviceApproveHtml(c.get('nonce'), { state: 'approved' }));
   });
 
   return app;

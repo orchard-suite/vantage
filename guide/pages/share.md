@@ -14,7 +14,7 @@ Do it here first. Then do it in your own space.
 
 1. Open the document and press **Share**.
 2. Stay on **Guest link**. Leave the switch on to share only the picture you have open. Turn it off to share all of them.
-3. Type a passcode if you want one, and send it to the person separately.
+3. Type a passcode if you want one, six characters or more. Send it to the person separately.
 4. Pick how many days it should work.
 
    ![The box that makes a guest link](pictures/share-link.webp)
@@ -30,6 +30,10 @@ The person sees that one document and nothing else. They cannot comment or chang
 Open **Share** again. Every link to this document is listed, with the day it ends. Press **Revoke** beside one, and it stops at once.
 
 Every guest link has a last day. A space's owner can turn guest links off for the whole space, and things in a restricted space can never have one.
+
+### When someone guesses at the passcode
+
+A wrong passcode is counted. After five wrong ones, everyone who opens that link has to wait before the next try, a little longer each time. After 30, the link closes for good, and you and the admins get a message. If that was only somebody who forgot it, make a new link and send the passcode again.
 
 ## Put it on another web page
 
@@ -55,7 +59,7 @@ The list is in the space's **Settings**, under **Publications**.
 | Where | The place it goes, and when: on each change, at set times, or only when asked |
 | Last | When it last ran, and why it failed if it did |
 
-Press **Run** to send it now. To set up a new one, ask an agent: "Publish the store map to our wiki as a picture, each time it changes." An admin may have to approve it first.
+Press **Run** to send it now. To set up a new one, ask an agent: "Publish the store map to our wiki as a picture, each time it changes." If the place needs a key, an admin always approves it first. For the others, an admin may have to.
 
 Never edit the copy. The next run writes over it.
 

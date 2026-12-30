@@ -14,7 +14,7 @@ import { publishEdition } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
 import { standardRead } from '../standards/text.ts';
 import { writeStandardSettings } from '../standards/write.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, notFound } from '../http.ts';
 import { placedByRef } from '../decisions/repo.ts';
 import { EXCEPTION_STATES, type ExceptionState } from '../standards/exceptions.ts';
 import { exceptionsJson } from '../standards/exception-text.ts';
@@ -59,6 +59,7 @@ export function standardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   app.get('/exceptions/:number', async (c) => {
     const p = principal(c);
     const n = Number(c.req.param('number'));
+    if (!Number.isInteger(n) || n <= 0) throw notFound('exception');
     const thing = await readException(ctx, p, n);
     const json = (await exceptionsJson(ctx.db, p.orgId, await standardReader(ctx.db, p), {})).find((e) => e.number === n)!;
     return c.json({ exception: json, text: thing.text });

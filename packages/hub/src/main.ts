@@ -342,7 +342,7 @@ export async function main(argv: string[]): Promise<number> {
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) await runWorker(ctx, stops);
       // A request body may be as large as the largest file an item takes, streamed (FILE_MAX).
-      const server = Bun.serve({ port: config.PORT, fetch: app.fetch, idleTimeout: 0, maxRequestBodySize: FILE_MAX + 1024 ** 2 });
+      const server = Bun.serve({ port: config.PORT, fetch: (req, server) => app.fetch(req, { peer: server.requestIP(req)?.address }), idleTimeout: 0, maxRequestBodySize: FILE_MAX + 1024 ** 2 });
       // Drain: fail readiness so new requests go elsewhere, end the live streams so their
       // clients reconnect to another pod, let requests in flight finish, then close.
       stops.push(async () => {

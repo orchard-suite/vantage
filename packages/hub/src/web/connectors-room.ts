@@ -7,7 +7,7 @@
  * to the catalog; and the publications with their last send.
  */
 import type { AdminConnector, AdminPublication, FlowLine, FlowPolicy } from './admin-flows.ts';
-import { connectorLine, publicationLine } from './admin-flows.ts';
+import { connectorLine, connectorWaits, publicationLine, publicationsNote, publicationWaits } from './admin-flows.ts';
 import type { SourceRunRow } from '../sources/repo.ts';
 import type { CatalogLinks, DriftDoc } from './connectors-data.ts';
 import { CONNECTORS_TABS, connectorsHref, type ConnectorsTab } from './connectors-paths.ts';
@@ -77,7 +77,7 @@ const KEY: readonly [SquareTone, string][] = [
 function toneOf(c: AdminConnector, policy: FlowPolicy): SquareTone {
   const s = c.row;
   if (c.workspaceOff || s.approval === 'stopped' || !s.enabled) return 'off';
-  if (s.approval === 'pending' && policy.CONNECTOR_APPROVAL) return 'wait';
+  if (connectorWaits(c, policy)) return 'wait';
   if (!s.last_run) return 'idle';
   return s.last_run.status === 'failed' ? 'bad' : 'ok';
 }
@@ -152,7 +152,7 @@ export function openedConnector(connectors: readonly AdminConnector[], since: Re
 
 /** The publications that wait for an admin, said once above the list. */
 function publicationsWaiting(i: ConnectorsInput): { readonly waiting?: string } {
-  const n = i.policy.PUBLICATION_APPROVAL ? i.publications.filter((p) => !p.workspaceOff && p.row.approval === 'pending').length : 0;
+  const n = i.publications.filter((p) => publicationWaits(p, i.policy)).length;
   return n ? { waiting: `${plural(n, 'publication')} ${n === 1 ? 'waits' : 'wait'} for approval` } : {};
 }
 
@@ -187,7 +187,7 @@ export function connectorsModel(i: ConnectorsInput, now = Date.now()): Connector
       ? { drift: { docs: i.drift.drift.map((d) => ({ name: d.name, href: `/w/${d.workspace}/${d.slug}`, workspace: d.workspace, line: driftLine(d.counts), at: d.updatedAt.toISOString() })), catalog: catalogLines(i.drift.catalog, now) } }
       : {}),
     ...(i.tab === 'publications'
-      ? { publications: { ...publicationsWaiting(i), lines: i.publications.map((p) => publicationLine(p, i.policy, now)), note: `Publications send a diagram's pictures to a place outside the hub. ${i.policy.PUBLICATION_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'They send without approval here; you can stop any of them.'}` } }
+      ? { publications: { ...publicationsWaiting(i), lines: i.publications.map((p) => publicationLine(p, i.policy, now)), note: publicationsNote(i.policy) } }
       : {}),
   };
 }

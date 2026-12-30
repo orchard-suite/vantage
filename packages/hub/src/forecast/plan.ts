@@ -25,6 +25,8 @@ import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { enqueue } from '../worker/jobs.ts';
+import { withHolds } from './holds.ts';
+import { playForecasts } from './replay.ts';
 import { once } from '../load/loader.ts';
 import { horizonSql } from '../tracking/item-facts.ts';
 import { ownersOf, type Owners } from '../scopes/owning.ts';
@@ -32,7 +34,7 @@ import { entriesOf } from '../steering/rules.ts';
 import { ITEM_TIME_SQL, SIZE_DAYS, SIZE_SAMPLE } from '../tracking/sizes.ts';
 
 /** A wait on something outside the plan: a ticket in another tracker, a catalog run, or a record. */
-const OUTSIDE = /^(ticket|run|record):/;
+export const OUTSIDE = /^(ticket|run|record):/;
 
 
 const ROOT = "coalesce(k.root, '')";
@@ -42,7 +44,7 @@ const DAY = 86_400_000;
 const ownerKeyOf = (kind: string | null, id: string | null): string | null => (kind && id ? `${kind}:${id}` : null);
 
 /** The scope that owns a row's work, by id (VAN-3050). */
-const scopeOf = (owners: Owners, r: { readonly scope: string | null; readonly workspace_id: string; readonly owner_kind: string | null; readonly owner_id: string | null }): { scope?: string } => {
+export const scopeOf = (owners: Owners, r: { readonly scope: string | null; readonly workspace_id: string; readonly owner_kind: string | null; readonly owner_id: string | null }): { scope?: string } => {
   const s = owners.of({ scope: r.scope, workspaceId: r.workspace_id, team: r.owner_kind === 'team' ? r.owner_id : null });
   return s ? { scope: s.id } : {};
 };
@@ -62,7 +64,7 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
     let log = out.get(r.item_id);
     if (!log) {
       const weight = sizeWeight(r.labels, r.size);
-      out.set(r.item_id, (log = { key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...scopeOf(owners, r), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
+      out.set(r.item_id, (log = { id: r.item_id, key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...scopeOf(owners, r), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
     }
     log.events.push({ at: new Date(r.at).toISOString(), type: r.type, ...(r.class ? { class: r.class } : {}), ...(r.agent ? { agent: r.agent } : {}) });
   }
@@ -180,17 +182,18 @@ export async function statedCapacity(_db: Db, _orgId: string): Promise<Map<strin
  * What a team with no history counts on (VAN-3050): the hours a week each
  * scope states, and the agent hours each kind's finished items of a size
  * took, where enough were measured. With no scope stating hours the second
- * is never read.
+ * is never read. A forecast played again asks as of its own moment, and
+ * counts no work finished later.
  */
-async function statedHours(db: Db, orgId: string): Promise<{ hours: Map<string, number>; needs: Map<string, number> }> {
+export async function statedHours(db: Db, orgId: string, at = new Date()): Promise<{ hours: Map<string, number>; needs: Map<string, number> }> {
   const hours = new Map([...(await entriesOf(db, orgId))].flatMap(([id, s]) => (s.rules.hours ? [[id, s.rules.hours] as const] : [])));
   if (!hours.size) return { hours, needs: new Map() };
   const rows = await db.query<{ address: string; size: string; seconds: number }>(
     `select k.address, i.labels ->> 'size' as size, percentile_cont(0.5) within group (order by r.seconds) as seconds
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (${ITEM_TIME_SQL('i')}) r
-      where i.org_id = $1 and i.labels ? 'size' and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $2) and r.measured and r.seconds is not null
+      where i.org_id = $1 and i.labels ? 'size' and i.runs > 0 and i.class = 'done' and i.state_since > $4::timestamptz - make_interval(days => $2) and i.state_since <= $4 and r.measured and r.seconds is not null
       group by 1, 2 having count(*) >= $3`,
-    [orgId, SIZE_DAYS, SIZE_SAMPLE],
+    [orgId, SIZE_DAYS, SIZE_SAMPLE, at],
   );
   return { hours, needs: new Map(rows.map((r) => [needKey(r.address, r.size), Number(r.seconds) / 3600])) };
 }
@@ -201,24 +204,34 @@ interface Kept {
   readonly version: string;
 }
 
-const memo = new WeakMap<Db, Map<string, Kept & { readonly forecast: Forecast }>>();
+/** The forecast this process holds for each organization, and when it was made: the job makes one again at the same position once it judged more past ones. */
+const memo = new WeakMap<Db, Map<string, Kept & { readonly made: string; readonly forecast: Forecast }>>();
 /** The feed position each organization's refresh was last asked for, so a burst of reads asks once. */
 const asked = new WeakMap<Db, Map<string, string>>();
 
-/** Stores a forecast made at `at`; a slower run that started earlier never replaces a newer one. */
-async function store(db: Db, orgId: string, at: Kept, forecast: Forecast): Promise<void> {
-  await db.query(
+/** Stores a forecast made at `at`, and answers when; a slower run that started earlier never replaces a newer one. */
+async function store(db: Db, orgId: string, at: Kept, forecast: Forecast): Promise<string> {
+  const rows = await db.query<{ made: string }>(
     `insert into forecasts (org_id, position, day, version, body, computed_at) values ($1, $2, $3, $4, $5, now())
        on conflict (org_id) do update set position = excluded.position, day = excluded.day, version = excluded.version, body = excluded.body, computed_at = now()
-       where forecasts.version is distinct from excluded.version or excluded.position > forecasts.position or (excluded.position = forecasts.position and excluded.day > forecasts.day)`,
+       where forecasts.version is distinct from excluded.version or excluded.position > forecasts.position or (excluded.position = forecasts.position and excluded.day >= forecasts.day)
+       returning computed_at::text as made`,
     [orgId, at.position, at.day, at.version, JSON.stringify(forecast)],
   );
+  return rows[0]?.made ?? '';
 }
 
-/** Computes the organization's forecast at the feed's head and keeps it: the forecast job's whole work. */
+/**
+ * The forecast job's whole work: computes the organization's forecast at the
+ * feed's head and keeps it, then plays past forecasts not played yet
+ * (VAN-3055). It asks for itself again while more wait, or when one it
+ * played came due already, so the rate beside each forecast counts it.
+ */
 export async function keepForecast(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<{ position: number }> {
   const at = { position: await feedHead(db, orgId), day: dayOf(now), version };
-  await store(db, orgId, at, await computeForecast(db, orgId, now));
+  await store(db, orgId, at, await withHolds(db, orgId, await computeForecast(db, orgId, now), now));
+  const { more, came } = await playForecasts(db, orgId, now);
+  if (more || came) await enqueue(db, { orgId, kind: 'forecast', payload: {}, dedupeKey: `forecast:${orgId}` });
   return { position: at.position };
 }
 
@@ -242,24 +255,23 @@ async function readForecast(db: Db, orgId: string, now: Date, version: string): 
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
   // One read: the kept forecast's mark, its body only when this process holds another, and the feed's newest event, which says whether it is behind.
-  const kept = await maybe<{ position: string; day: string; version: string | null; body: Forecast | null; head: string | null }>(
+  const kept = await maybe<{ position: string; day: string; version: string | null; made: string; body: Forecast | null; head: string | null }>(
     db,
-    `select f.position, f.day, f.version, case when (f.position, f.day, f.version) is distinct from ($2::bigint, $3::text, $4::text) then f.body end as body,
+    `select f.position, f.day, f.version, f.computed_at::text as made, case when (f.position, f.day, f.version, f.computed_at::text) is distinct from ($2::bigint, $3::text, $4::text, $5::text) then f.body end as body,
             (select max(e.position) from item_events e where e.org_id = $1)::text as head
        from forecasts f where f.org_id = $1`,
-    [orgId, hit?.position ?? null, hit?.day ?? null, hit?.version ?? null],
+    [orgId, hit?.position ?? null, hit?.day ?? null, hit?.version ?? null, hit?.made ?? null],
   );
   if (kept?.version !== version) {
     const at = { position: await feedHead(db, orgId), day, version };
-    const forecast = await computeForecast(db, orgId, now);
-    await store(db, orgId, at, forecast);
-    mine.set(orgId, { ...at, forecast });
+    const forecast = await withHolds(db, orgId, await computeForecast(db, orgId, now), now);
+    mine.set(orgId, { ...at, made: await store(db, orgId, at, forecast), forecast });
     return forecast;
   }
   const at = { position: Number(kept.position), day: kept.day, version };
   // The body holds every open item, so it is read only when this process holds another.
   const forecast = kept.body ?? hit!.forecast;
-  mine.set(orgId, { ...at, forecast });
+  mine.set(orgId, { ...at, made: kept.made, forecast });
   const head = Number(kept.head ?? 0);
   if (at.position >= head && at.day === day) return forecast;
   await askRefresh(db, orgId, `${head}/${day}`);
@@ -286,7 +298,7 @@ async function withMilestonesNow(db: Db, orgId: string, forecast: Forecast): Pro
   for (const m of await openMilestones(db, orgId)) {
     const kept = forecast.milestones[m.id];
     const p85 = kept?.p85 ?? null;
-    milestones[m.id] = { key: m.key, date: m.date, p50: kept?.p50 ?? null, p85, atRisk: !!(p85 && m.date && p85 > m.date), unforecast: kept?.unforecast ?? [], path: kept?.path ?? [], slack: kept?.slack ?? [] };
+    milestones[m.id] = { key: m.key, date: m.date, p50: kept?.p50 ?? null, p85, atRisk: !!(p85 && m.date && p85 > m.date), unforecast: kept?.unforecast ?? [], path: kept?.path ?? [], slack: kept?.slack ?? [], ...(kept?.like === undefined ? {} : { like: kept.like }) };
   }
   return { ...forecast, milestones };
 }
@@ -305,5 +317,5 @@ export async function computeForecast(db: Db, orgId: string, now = new Date(), p
   const times = await stepTimes(db, lines, now);
   const keys = times.size ? new Map((await db.query<{ id: string; key: string }>('select id, key from items where id = any($1::text[])', [[...times.keys()]])).map((r) => [r.id, r.key])) : new Map<string, string>();
   const steps = new Map([...times].map(([id, samples]) => [id, { key: keys.get(id) ?? id, samples }]));
-  return simulate(plan ?? (await openPlan(db, orgId, dayOf(now), lines)), await flowNow(db, orgId, now), { capacity: await statedCapacity(db, orgId), ...(await statedHours(db, orgId)), steps });
+  return simulate(plan ?? (await openPlan(db, orgId, dayOf(now), lines)), await flowNow(db, orgId, now), { capacity: await statedCapacity(db, orgId), ...(await statedHours(db, orgId, now)), steps });
 }

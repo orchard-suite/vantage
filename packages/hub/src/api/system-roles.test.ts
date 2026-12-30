@@ -60,7 +60,7 @@ describe('System reader, System admin, and Platform admin (VAN-2034)', () => {
       expect([path, mine.status, theirs.status, (await at(plain)).status, (await at(orgReader)).status]).toEqual([path, 200, 200, 403, 403]);
       expect([path, (await theirs.text()).includes('You read this room. A System admin changes it.'), (await mine.text()).includes('You read this room')]).toEqual([path, true, false]);
     }
-    const writes = Object.entries((await t.json('/api/v1/openapi.json')).body['paths'] as Record<string, Record<string, unknown>>).filter(([path]) => path.includes('/admin/sprout/')).flatMap(([path, methods]) => Object.keys(methods).map((method) => [method.toUpperCase(), path.replace(/\{\w+\}/g, 'x')] as const));
+    const writes = Object.entries((await t.json('/api/v1/openapi.json', { headers: admin.headers })).body['paths'] as Record<string, Record<string, unknown>>).filter(([path]) => path.includes('/admin/sprout/')).flatMap(([path, methods]) => Object.keys(methods).map((method) => [method.toUpperCase(), path.replace(/\{\w+\}/g, 'x')] as const));
     expect(writes.length).toBeGreaterThan(25);
     for (const [method, path] of writes) {
       const url = path.startsWith('/api') ? path : `/api/v1${path}`;

@@ -16,6 +16,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { dayOf, timeZone } from '../day.ts';
 import { badRequest, notFound } from '../http.ts';
 import { forecastOf } from '../forecast/plan.ts';
+import { holdOf, holdShort } from '../forecast/holds.ts';
 import { forecastsWork } from '../forecast/read.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { kindNamed, type KindDef, type KindRow, linesUp } from './kinds.ts';
@@ -218,6 +219,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const items: RoadmapItem[] = shown.map((r) => {
     const def = defs.get(r.kind_id)!;
     const f = forecastsWork(def) && (r.class === 'not-started' || r.class === 'in-progress') ? fc.items[r.id] : undefined;
+    const held = holdShort(holdOf(fc, f));
     const list = parts.get(r.id) ?? [];
     const open = r.class === 'not-started' || r.class === 'in-progress';
     const note = noteOf(def, r.labels);
@@ -247,7 +249,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       ...(r.proof_at ? { proofAt: dayOf(r.proof_at) } : {}),
       ...(r.began ? { began: dayOf(r.began) } : {}),
       ...endedOf(r),
-      ...(f ? { forecast: { p50: f.p50, p85: f.p85, ...(by && f.start ? { start: f.start } : {}) } } : {}),
+      ...(f ? { forecast: { p50: f.p50, p85: f.p85, ...(by && f.start ? { start: f.start } : {}), ...(held ? { held } : {}) } } : {}),
       ...(start || end ? { planned: { ...(start ? { start } : {}), ...(end ? { end } : {}) } } : {}),
       ...(typeof promised === 'string' ? { promised } : {}),
       ...(r.claim_agent && agents.get(r.claim_agent) ? { run: agents.get(r.claim_agent)! } : {}),
@@ -398,12 +400,13 @@ async function milestonesOf(ctx: AppContext, reach: ReachOf, orgId: string, kind
   const towardRows = await ctx.dbRead.query<{ item_id: string; target: string }>(`select l.item_id, l.target from item_links l where l.rel = 'toward' and l.target = any($1::text[])`, [picks.map((x) => x.r.id)]);
   return picks.map((pick) => {
     const m = pick.m;
+    const held = holdShort(holdOf(fc, m));
     return {
       key: pick.r.key,
       title: pick.r.title,
       ...(m?.date ? { date: m.date } : {}),
       ...(m?.p50 ? { p50: m.p50 } : {}),
-      ...(m?.p85 ? { p85: m.p85 } : {}),
+      ...(m?.p85 ? { p85: m.p85, ...(held ? { held } : {}) } : {}),
       atRisk: m?.atRisk ?? false,
       path: (m?.path ?? []).map((s) => s.key).filter((k) => drawn.has(k)),
       slack: Object.fromEntries((m?.slack ?? []).filter((s) => drawn.has(s.key)).map((s) => [s.key, s.slack])),

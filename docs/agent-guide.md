@@ -12288,6 +12288,16 @@ anyone for an estimate.
   line says the range and where it came from; `vantage_read SW-12#forecast`
   says its lane and what it waits on. Every step before it, across
   programs, in the order they run, is its path (guide#the-path).
+- **How often a forecast holds** stands beside it (VAN-3055). The hub
+  plays each past forecast again, as of the moment work on the item or
+  toward the milestone began, from the events up to then, and judges it
+  once its 85 percent day has passed. `#forecast` says `forecasts like
+  this held their 85 percent day 17 of 20 times`, over the last 90 days,
+  for that scope and type; the card's line says it short. Under 70 in 100
+  it says `too rarely` and names why where the events show it: work added
+  after the forecast, or a wait that ended later than its own forecast
+  said. Before you promise a date that holds too rarely, say so. With
+  fewer than five judged, it says there are too few.
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its
@@ -12380,6 +12390,13 @@ views: []
     more than one run. A size promises one sitting; its act is to split
     items of that size, or change what the size means there. It ends
     on its own once the share falls back;
+  - `aging-work`: items under way longer than 85 percent of the items of
+    their scope and type that finished in the last 90 days took, ten or
+    more of them (VAN-3055). One insight names each item with the day it
+    began and the day it passed that number of days. Items with parts are
+    held against finished items with parts; one that waits only on its
+    proof is left out. Its act is to finish, split, unblock, or drop each.
+    It ends on its own once none is past the line;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
@@ -13551,7 +13568,8 @@ to that link.
   type; a ticket that comes without one stays as Jira has it. Only a
   field the mapping places on a label, the owner, or the scope comes
   across, so a field left out is listed with its name: map it, and the
-  next run carries it. A rule that names a person's account, copies
+  next run carries it. The move report names each field a new ticket must
+  have and a new item here need not. A rule that names a person's account, copies
   between tickets, or runs an app's own code is listed too. Where two
   moves become one, it needs and sets only what both do, asks for what
   either shows, and the rest is listed. What a space's lead adds to a

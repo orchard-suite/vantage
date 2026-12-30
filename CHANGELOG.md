@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.124.0](https://github.com/orchard-suite/vantage/compare/v11.123.0...v11.124.0) (2026-12-30)
+
+### Features
+
+* **vantage:** hold what sends a stored key for an admin ([62ccabf](https://github.com/orchard-suite/vantage/commit/62ccabf1b9bbfe1e6eb7bc2d04d4e0349963c147))
+* **vantage:** shut every door, count guesses, tell admins ([a4d77ed](https://github.com/orchard-suite/vantage/commit/a4d77ed725fb6b18f53518c61d9e92c0ddaebea5))
+* **vantage:** count suspected guesses from zero ([a823df5](https://github.com/orchard-suite/vantage/commit/a823df57132d57f9e25231bfa8588ce154a831c8))
+* **vantage:** read the edge's own address header ([dfaef6c](https://github.com/orchard-suite/vantage/commit/dfaef6c77947643e6ec0b58e6889c9726459ce70))
+
+### Bug Fixes
+
+* **vantage:** keep restricted work out of status ([9fbf86a](https://github.com/orchard-suite/vantage/commit/9fbf86a2cd7d77c74481ec4a83c8f9deebbb1060))
+* **vantage:** hold every check to shut doors ([16c3dcd](https://github.com/orchard-suite/vantage/commit/16c3dcda0ebd5c18e4a681310cf079a6ddbd10ca))
+* **vantage:** keep guide pages out of a search test ([2dd2755](https://github.com/orchard-suite/vantage/commit/2dd27552467d3d73f75111cec798d14f9b6bfdd8))
+* **vantage:** keep both new kinds of notice ([862ea26](https://github.com/orchard-suite/vantage/commit/862ea2631b853d18e627aaed6cdf6c28edb048d6))
+
+## [11.123.0](https://github.com/orchard-suite/vantage/compare/v11.122.1...v11.123.0) (2026-12-30)
+
+### Features
+
+* **vantage:** flag old work and rate forecasts ([1000cee](https://github.com/orchard-suite/vantage/commit/1000cee049376efb137d1e38d7a3b4f356626c23))
+
+### Bug Fixes
+
+* **vantage:** join the forecast's two days ([85fc0f9](https://github.com/orchard-suite/vantage/commit/85fc0f975d48620e8ef7ce166301228ce819974b))
+
+## [11.122.1](https://github.com/orchard-suite/vantage/compare/v11.122.0...v11.122.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** report fields a new item goes without ([bbb8573](https://github.com/orchard-suite/vantage/commit/bbb857311bb9584188d433910e7cb5cdf5d6a682))
+
 ## [11.122.0](https://github.com/orchard-suite/vantage/compare/v11.121.0...v11.122.0) (2026-12-30)
 
 ### Features

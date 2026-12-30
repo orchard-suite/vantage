@@ -151,8 +151,15 @@ These are built in the first phase they can apply to and never deferred.
     is deleted on departure. A team workspace's owner or an org admin hands
     it to another person who has signed in and is not disabled; the old
     owner keeps it as an author.
-14. **Rate limits.** Guest links and the push endpoint are rate limited per
-    token and per address.
+14. **Shut doors and counted guesses.** Every route asks for a sign-in
+    unless `guard/doors.ts` lists it, and a test walks every route. A
+    secret short enough to guess (a guest link's passcode, a device's code)
+    is counted in the database before it is judged, so many tries at once,
+    from many addresses or on many pods, get no more than one after
+    another. Guest links and the push endpoint are also rate limited per
+    token and per address, and the address is the one the hub's own proxy
+    saw, never one the caller wrote. Someone who seems to be guessing is
+    told to every admin.
 15. **Stateless pods.** No local disk that matters, sessions in signed
     cookies, live fan-out through Postgres LISTEN and NOTIFY.
 
@@ -692,7 +699,7 @@ export interface IndexTarget {
 - **Web**: the viewer across every set the reader may see, the picker across
   workspaces, search, the steer panel, comments, versions and diff,
   publications, connectors, mappings, workspace administration.
-- **API**: REST under `/api/v1`, OpenAPI published at `/api/v1/openapi.json` and readable at `/api`. Everything the web does. `GET /api/v1/guide` answers the authoring guide, so a writer over HTTP reads the same language agents get from `vantage_guide`.
+- **API**: REST under `/api/v1`, OpenAPI published at `/api/v1/openapi.json`, to people who are signed in, and readable at `/api`. Everything the web does. `GET /api/v1/guide` answers the authoring guide, so a writer over HTTP reads the same language agents get from `vantage_guide`.
 - **MCP**: `/mcp` streamable HTTP with OAuth. The local tools plus workspace
   tools: list, read, save, edit, render, explore, history, diff, comments,
   people to mention, mentions, reactions, publish, search, connectors
@@ -1767,15 +1774,19 @@ export interface IndexTarget {
   diagram's versions, comments, guest links, publications, and voice
   walkthroughs (their audio too) with it and cannot be undone; the audit log keeps it in the workspace's activity.
 - Guest links: signed URL to one set or one view, with expiry, optional
-  passcode, revocation, and an org policy that allows or forbids them:
+  passcode (six characters or more, typed on the page and never read from
+  an address; after 30 wrong ones the link closes), revocation, and an org policy that allows or forbids them:
   `GUEST_LINKS=false` makes none and opens none anywhere on the hub; a
   workspace may also turn them off for itself.
 - Sign-in: `SIGN_IN_GROUPS` admits only people in one of the named groups,
   for an issuer that also signs in outsiders (an organization's invited
   guests).
-- Publications: with approvals on (Hub settings, from `PUBLICATION_APPROVAL`) a publication runs only once an
+- Publications: with approvals on, as they are unless Hub settings or `PUBLICATION_APPROVAL` says no, a publication runs only once an
   admin approves it, and a change to what it sends or where takes the
-  approval back, unless an org admin made the change (VAN-2028). An admin may stop any publication; a stopped one never
+  approval back, unless an org admin made the change (VAN-2028). One that carries a stored key waits for an admin
+  whatever the setting says, and so does a connector the shared pool runs:
+  each makes the hub use its own keys on an address an author typed.
+  An admin may stop any publication; a stopped one never
   runs until an admin approves it again. Every run path (manual, MCP,
   on-save, schedule, and the job itself) asks the same rule. Exports by
   hand are not publications and need no approval.
@@ -1783,7 +1794,7 @@ export interface IndexTarget {
   remove it; its readers see it and what it observed; nobody else does. A
   second workspace that wants the same data adds its own connector, which
   may use the same name and the same OAuth app; the two never share an
-  observed model. With approvals on (Hub settings, from `CONNECTOR_APPROVAL`) a connector's pushes are
+  observed model. With approvals on, as they are unless Hub settings or `CONNECTOR_APPROVAL` says no, a connector's pushes are
   refused until an admin approves it, and a change to its kind, client, or
   settings takes the approval back, unless an org admin made the change
   (VAN-2028). One that waits is a row on every org admin's Desk, under
@@ -7149,7 +7160,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   same-kind `came-from` copies, three or more finished in the last 365
   days; `<key>#steps` and a starter's page show each step's runs; the
   proposal diff reads them before and after; the item page and the
-  timeline show the range (VAN-3030).
+  timeline show the range (VAN-3030). Every forecast shows how often its
+  85 percent day held (VAN-3055): the job plays the forecast of each item
+  and milestone again as of the moment work on it began, from the events
+  up to then (`forecast/replay.ts`), and judges it the day after its 85
+  percent day, per scope and kind, over 90 days (`forecast/holds.ts`).
+  One that holds under 70 times in 100 says so, and names how many misses
+  had work added after or waited on late work. The played rows
+  (`forecast_replays`) may be thrown away; the job makes them again.
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
   evidence by address, a scope, an owner (the scope's steward), a
   severity, and a fingerprint of its facts. Detectors are plugin files in
@@ -7157,7 +7175,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
   milestones, work under way, refused standard editions, what each
-  size of a kind took in run records, and roadmap health: each kind with a
+  size of a kind took in run records, work under way older than the 85th
+  percentile of its scope's finished cycle time for its kind (VAN-3055),
+  and roadmap health: each kind with a
   horizon and its open items, the records that owe work, and the records
   on no seam of the spine) with fixture tests. Roadmap health (VAN-3067)
   is nine detectors, each ending its own card once the roadmap no longer
@@ -7203,7 +7223,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner, the steward, and each serving workspace's notification `to`
   through the event desk, and every saved edition is an event on the
   estate's broker, a published one with its words and facts. A published
-  edition is fixed.
+  edition is fixed. A fact about a thing in a restricted space shows only
+  to a reader who may open it; anyone else reads how many are kept from
+  them, and none goes out with the event.
 - **The program read.** One scope's card at `program/<scope>`, read with
   outline and read and never written (VAN-0003, VAN-5002): its outcome
   and owner, the roadmap by horizon, milestones with forecasts, the

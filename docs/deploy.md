@@ -26,8 +26,10 @@ malformed value stops the process with the variable named.
 | `SIGN_IN_GROUPS` | Optional, comma separated; only people in one of these groups (the OIDC groups claim, or the front door's groups header) may sign in |
 | `PROXY_PHOTO_URL` | Optional, with `AUTH_MODE=proxy`: where the front door serves a person's photo by the name it sends in `X-Forwarded-Photo`. See "Behind a front door" |
 | `TEAM_WORKSPACES` | `everyone` (default) or `granted`: only admins and the people an admin lets make team workspaces |
-| `PUBLICATION_APPROVAL` | `true` runs a publication only once an admin approves it, and again after someone who is not an org admin changes where it sends; default `false`. An admin may set it in Hub settings, which then wins; this is the default |
-| `CONNECTOR_APPROVAL` | `true` takes a connector's pushes only once an admin approves it, and again after someone who is not an org admin changes its kind, app, or settings; default `false`. An admin may set it in Hub settings, which then wins; this is the default |
+| `PUBLICATION_APPROVAL` | `true`, the default, runs a publication only once an admin approves it, and again after someone who is not an org admin changes where it sends. `false` lets one run at once, except one that carries a stored key: that always waits (Keeping a hub inside the organization). An admin may set it in Hub settings, which then wins; this is the default |
+| `CONNECTOR_APPROVAL` | `true`, the default, takes a connector's pushes only once an admin approves it, and again after someone who is not an org admin changes its kind, app, or settings. `false` takes them at once, except from one the shared pool runs: that always waits. An admin may set it in Hub settings, which then wins; this is the default |
+| `TRUSTED_HOPS` | How many proxies you run between the internet and the hub, each adding the address it was called from to the end of `X-Forwarded-For`; default `1`. The hub reads a caller's address that many from the end and believes nothing before it, since a caller may write that part. `0` reads the connection itself, for a hub with no proxy. Every `request.end` line carries the `address` it read: when they are all the same, or all inside your network, the number is wrong |
+| `TRUSTED_ADDRESS_HEADER` | The header your edge sets to the caller's address, over anything the caller sent, such as `Cf-Connecting-Ip` behind Cloudflare. Read before `TRUSTED_HOPS`; use it when a proxy between the edge and the hub drops `X-Forwarded-For`. Name one only when callers from the internet can reach the hub no other way, since a caller who goes around the edge may write it |
 | `CONNECTOR_ISSUER` | Optional; the issuer that signs connectors' app-only tokens. Default `OIDC_ISSUER`. A hub in proxy mode sets it to let connectors sign in (see "Connectors") |
 | `CONNECTOR_AUDIENCE` | Optional; the audience a connector's token must name. Default `OIDC_API_AUDIENCE`, else `api://<OIDC_CLIENT_ID>` |
 | `CONNECTOR_ROLE` | The app role a connector's token must carry; default `Vantage.Connector` |
@@ -368,9 +370,31 @@ chart they are `auth.signInGroups` and the `governance` block.
 |---|---|---|
 | Only our people sign in | `SIGN_IN_GROUPS` | The issuer signs a person in; the hub then refuses anyone in none of the named groups, and makes no account for them |
 | Team workspaces stay few | `TEAM_WORKSPACES=granted` | Everyone still gets a personal workspace. Admins make team workspaces from the sidebar, and give the right to others on a person's page in the admin console |
-| Nothing leaves on its own | `PUBLICATION_APPROVAL=true` | Authors set publications up; each one runs only after an admin approves it on the Desk or the Admin page, and again after a non-admin changes its destination |
-| Nothing comes in on its own | `CONNECTOR_APPROVAL=true` | Authors add connectors to their workspace; each one's pushes are refused until an admin approves it on the Desk or the Admin page, and again after a non-admin changes its app or what it reads |
+| Nothing leaves on its own | `PUBLICATION_APPROVAL=true` (the default) | Authors set publications up; each one runs only after an admin approves it on the Desk or the Admin page, and again after a non-admin changes its destination |
+| Nothing comes in on its own | `CONNECTOR_APPROVAL=true` (the default) | Authors add connectors to their workspace; each one's pushes are refused until an admin approves it on the Desk or the Admin page, and again after a non-admin changes its app or what it reads |
+| A stored key goes only where an admin said | No setting: it always holds | A publication that carries a stored key, and a connector the shared pool runs, wait for an admin with the two settings above off too. Either one makes the hub use its own keys on an address an author typed |
 | No guest links | `GUEST_LINKS=false` | Nobody makes a link for people without an account. To show a diagram outside, a person exports a copy |
+
+## What stops a stranger
+
+Every route asks for a sign-in unless it is on one list
+(`packages/hub/src/guard/doors.ts`), and a test walks every route the hub
+has to hold that true. What can still be guessed is counted, in the
+database, so every pod shares one count:
+
+| What a stranger could guess | What stops it |
+|---|---|
+| A guest link's passcode | Five tries are free. Each wrong one after that makes everyone at that link wait, from a minute up to an hour. After 30 wrong ones the link closes for good, and its maker and the admins are told |
+| The short code a device shows | Eight letters, good for fifteen minutes, taken only from someone signed in, and counted for each person |
+| A token, or a session | Too long to guess. An address that tries many different ones reaches the admins |
+
+A wrong guess is counted before it is judged, so a thousand sent at once
+get no more tries than one after another. Nobody is locked out by address:
+an office shares one, and a guesser has many.
+
+When the hub believes someone is guessing it tells every admin, in the
+Inbox and by email, once for each kind in six hours. Admins find each one
+under **Admin**, then **Changes**.
 
 The first person to sign in becomes the admin; sign in first yourself.
 Admins see every publication across the organization on the admin
@@ -604,7 +628,7 @@ For each connector:
 2. An author adds the connector to the workspace:
    `POST /api/v1/workspaces/<ws>/connectors` with `name`, `connector` (the
    kind), `config`, `clientId` (the app's client id), and `every` (minutes
-   between runs in the pool). With `CONNECTOR_APPROVAL`, it waits on
+   between runs in the pool). It waits on
    every org admin's Desk until one approves it. That is all; the pool runs it.
 3. Only a connector with no interval (a `kubectl` one, or one you run from
    a pipeline) runs on a schedule of its own, with the same image:
@@ -1247,6 +1271,22 @@ sent, cancelled, failed) and `via` (hub, gate). The log keeps each as
 act would send; `sprout.act.retry` is a Send that could not be tried and
 left its card waiting, `sprout.act.send.failed` one that broke, and
 `live.act.answered` the runtime hearing a yes or a no.
+
+Three counters say who tries to get in, and who should not have:
+
+| Metric | By |
+| --- | --- |
+| `vantage.auth` | `outcome` (ok, refused, expired, revoked), `surface` (api, mcp, browser): one for each caller that showed a key or a session |
+| `vantage.refusals` | `reason` (unsigned, forbidden, limited, cross_site, passcode, guest_link, device_code, sign_in_code, refresh_reused): one for each request the hub turned away |
+| `vantage.abuse.suspected` | `kind` (keys, passcode, probing): one each time the hub believes someone is guessing |
+
+The log keeps each refused key as `auth.refused`, with the address, the
+surface, why, and whose key it was when it was a real one that had ended,
+never the key. It keeps each guesser as `abuse.suspected`, and so does the
+audit log. Alert on three things: any `vantage.abuse.suspected`; refused
+sign-ins at ten times the day's own rate for five minutes; and an
+`auth.refused` whose outcome is `revoked`, because somebody still holds a
+key that was taken away.
 
 A conversation on a host (a person's machine, or the shared host) times
 its start from the person's ask: `vantage.sprout.host.ready` until the

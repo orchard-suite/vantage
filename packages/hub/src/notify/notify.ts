@@ -45,7 +45,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', 'rule', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'token', 'tools', 'voice'] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', 'rule', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'token', 'tools', 'voice', 'security'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
@@ -74,6 +74,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   'bundle-ask': 'Someone asks to read a bundle you steward',
   token: 'An admin gives a token of yours an end date',
   tools: "A new version of a tool switched on for everyone waits for your yes",
+  security: 'Someone may be trying to get in',
   voice: 'Sprout studied how you write, or how your team does, and has something to show',
 };
 
@@ -84,8 +85,9 @@ export type Channel = (typeof CHANNELS)[number];
 /**
  * Each kind's channel until a person changes it (VAN-6003, VAN-6007). Email
  * is for what an admin must handle and has no other place a person looks:
- * a failed publication, a request to read a bundle they steward, and a new
- * version of a switched tool that waits for their yes. Every
+ * a failed publication, a request to read a bundle they steward, a new
+ * version of a switched tool that waits for their yes, and a sign that
+ * someone may be trying to get in. Every
  * other kind, an ask included, starts in the inbox, where the Desk already
  * shows what waits on the person. Drift is already on the diagram, so it
  * starts off. Any kind is one pick away from email.
@@ -115,6 +117,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   'bundle-ask': 'email',
   token: 'inbox',
   tools: 'email',
+  security: 'email',
   voice: 'inbox',
 };
 
@@ -203,7 +206,7 @@ async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): 
 
 /** Dispatch's event kind for a notification: vantage.drift, vantage.item.overdue. */
 const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readonly string[]).includes(k) && k !== 'mention' ? `vantage.item.${k.replace('-', '_')}` : `vantage.${k.replace('-', '_')}`);
-const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'lapsed', 'tools'];
+const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'lapsed', 'tools', 'security'];
 const DISPATCH_TIMEOUT_MS = 10_000;
 
 /** One event to Dispatch; a refusal or failure is the delivery's outcome, never thrown. */
