@@ -23,7 +23,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { classOf, kindNamed, rootOf, type KindDef, type KindRow } from './kinds.ts';
-import { filedByTeam, startOf } from './took-on.ts';
+import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
@@ -339,7 +339,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const members = await membersOf(ctx.db, p.orgId, def);
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
   const askerId = p.module ? (input.asker ?? null) : (brought ?? p.userId);
-  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
+  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.

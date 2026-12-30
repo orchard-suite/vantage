@@ -1,0 +1,217 @@
+/** Who reads what of a request (VAN-3155 points 10 to 12): its team reads it whole, and its asker, a watcher, and while it is open everyone who may file there read its public view, on every way out. */
+import { describe, expect, test } from 'bun:test';
+import { personCheck, world } from '../testing.ts';
+import type { Principal } from '../auth/principal.ts';
+import { HttpError } from '../http.ts';
+import { agent } from '../mcp/testing.ts';
+import { paletteSearch } from '../palette/search.ts';
+import { askedAt, openingAsked } from '../sprout/thing-chat.ts';
+import { PAGE_HEADER } from '../web/app-paths.ts';
+import { findItem, findReadable } from './access.ts';
+import { align } from './align.ts';
+import { editNote } from './note-fix.ts';
+import { answerQuestion, ask } from './questions.ts';
+import { find } from './read.ts';
+import { suggest } from './suggest.ts';
+import { claim, finish } from './work.ts';
+import { attach, link, move, note, put, watch } from './write.ts';
+
+/** In every word the team keeps to itself. */
+const TEAM = 'zebra';
+
+const KINDS = [
+  'title: Shop requests\nkind: { prefix: ASK, name: Shop requests, base: request }\nviews: []\n',
+  'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
+];
+
+const shop = world(async (t) => {
+  // ada runs the shop. bob, cy, and dan only file there.
+  const [ada, bob, cy, dan] = [await t.bearer('ada'), await t.bearer('bob'), await t.bearer('cy'), await t.bearer('dan')];
+  const make = async (name: string, kinds: readonly string[]) => {
+    const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name }) })).body as { slug: string };
+    for (const yaml of kinds) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    return ws.slug;
+  };
+  const slug = await make('Shop', KINDS);
+  const vault = await make('Vault', ['title: Vault work\nkind: { prefix: VLT, name: Vault work, base: work-item }\nviews: []\n']);
+  await t.ctx.db.query("update workspaces set level = 'restricted' where slug = $1", [vault]);
+  await personCheck(t.ctx.db, slug);
+  return { ada, bob, cy, dan, slug, vault };
+});
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+/** A request of bob's, worked by the shop: every part of it that is the team's says so. */
+async function worked(labels: Record<string, string> = { type: 'change' }) {
+  const t = await shop();
+  const { ada, bob } = t.made;
+  let n = 0;
+  const k = () => `k${n++}`;
+  const file = async (who: { principal: Principal }, name: string) => (await attach(t.ctx, who.principal, 'ASK-1', { name, contentType: 'text/plain', body: new TextEncoder().encode(name) }, k())).file!;
+  await put(t.ctx, bob.principal, { kind: 'ASK', title: 'A refund page', labels, body: 'Shoppers ask for one.' }, k());
+  await put(t.ctx, ada.principal, { item: 'ASK-1', body: `Shoppers ask for one.\n\n## For the agent\n\nThe ${TEAM} table holds refunds.` }, k());
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Build the refund page', body: `The ${TEAM} plan.` }, k());
+  await put(t.ctx, ada.principal, { kind: 'VLT', title: `The ${TEAM} ledger` }, k());
+  await put(t.ctx, ada.principal, { kind: 'SW', title: `A ${TEAM} neighbour` }, k());
+  return { t, ...t.made, k, file };
+}
+
+describe('the public view of a request', () => {
+  test('its asker finds no word of the team on any way out, and finds every public one', async () => {
+    const { t, ada, bob, slug, k, file } = await worked();
+    const { ctx } = t;
+    await align(ctx, ada.principal, 'ASK-1', { verdict: 'fits', brief: `It fits the ${TEAM} goal.` }, k());
+    await suggest(ctx, ada.principal, 'ASK-1', { move: 'accept', values: { work: 'ASK-2' }, why: { work: `The ${TEAM} desk plans it.` }, unsure: `The ${TEAM} budget.` }, k());
+    await note(ctx, ada.principal, 'ASK-1', `Check the ${TEAM} contract first.`, k(), { files: [await file(ada, `${TEAM}-contract.txt`)] });
+    await file(ada, `${TEAM}-loose.txt`);
+    await note(ctx, ada.principal, 'ASK-1', 'Card payments, or cash too?', k(), { audience: 'public', files: [await file(ada, 'choices.txt')] });
+    await note(ctx, bob.principal, 'ASK-1', 'Both, please.', k(), { files: [await file(bob, 'receipt.txt')] });
+    await link(ctx, ada.principal, 'ASK-1', { rel: 'waits-on', target: 'ASK-3', why: `Same ${TEAM} code.` }, k());
+    for (const target of ['ASK-2', 'VLT-1']) await link(ctx, ada.principal, 'ASK-1', { rel: 'proof', target }, k());
+    await put(ctx, ada.principal, { item: 'ASK-1', owner: 'me' }, k());
+    const hub = await agent(t, ada.headers);
+    // A ruling is asked of the owner, never of who asked for the work.
+    await hub.call('vantage_item', { actions: [{ item: 'ASK-1', ask: `Does ASK-3 replace the ${TEAM} vendor?`, asks: 'ruling', header: `The ${TEAM} vendor`, why: `The ${TEAM} work waits on it.`, choices: [{ label: 'Keep it', line: `Keeps the ${TEAM} vendor as it is.`, pick: true, because: `The ${TEAM} deal holds.` }, { label: 'Replace it', line: `Ends the ${TEAM} deal.` }] }] });
+    await hub.call('vantage_item', { actions: [{ item: 'ASK-1', claim: true }] });
+    await hub.call('vantage_item', { actions: [{ item: 'ASK-1', finish: { summary: `Read the ${TEAM} logs.`, proof: [`https://example.com/${TEAM}`], handoff: `Mind the ${TEAM} cache.` } }] });
+    await move(ctx, ada.principal, 'ASK-1', { to: 'accepted', note: `The ${TEAM} team took it.` }, k());
+
+    const files = (await ctx.db.query<{ id: string; name: string }>('select f.id, f.name from item_files f join items i on i.id = f.item_id where i.key = $1', ['ASK-1']));
+    const idOf = (name: string) => files.find((f) => f.name === name)!.id;
+    const said: Record<string, string> = {};
+    const read = async (name: string, path: string, headers: Record<string, string> = {}) => {
+      const r = await t.app.request(path, { headers: { ...bob.headers, ...headers } });
+      said[name] = await r.text();
+      return r.status;
+    };
+    const item = '/api/v1/items/ASK-1';
+    expect(await read('page', `/w/${slug}/work/ASK-1`)).toBe(200);
+    expect(await read('page model', `/w/${slug}/work/ASK-1`, { [PAGE_HEADER]: '1' })).toBe(200);
+    for (const [name, path] of [['item', ''], ['history', '/history'], ['notes', '/notes'], ['moves', '/moves']] as const) expect(await read(name, `${item}${path}`)).toBe(200);
+    expect(await read('list', '/api/v1/items?asker=me')).toBe(200);
+    expect(await read('feed', '/api/v1/changes?after=0&limit=500')).toBe(200);
+    expect(await read('its file', `${item}/files/${idOf('choices.txt')}`)).toBe(200);
+    for (const name of [`${TEAM}-contract.txt`, `${TEAM}-loose.txt`]) expect(await read(name, `${item}/files/${idOf(name)}`)).toBe(404);
+    for (const path of ['/measure', '/ended']) expect(await read(path, `${item}${path}`)).toBeGreaterThanOrEqual(400);
+
+    const his = await agent(t, bob.headers);
+    for (const part of ['', '#notes', '#history', '#links', '#files']) said[`text ${part}`] = await his.call('vantage_read', { addresses: [`ASK-1${part}`] });
+    for (const part of ['runs', 'alignment', 'footing', 'criteria', 'steps', 'path', 'parts', 'line', 'forecast', 'diff', 'frontier', 'templates', 'toward']) said[`part ${part}`] = (await his.attempt('vantage_read', { addresses: [`ASK-1#${part}`] })).text;
+    said['outline'] = (await his.attempt('vantage_outline', { addresses: ['ASK-1'] })).text;
+    said['found by its title'] = (await his.attempt('vantage_find', { query: 'refund page' })).text;
+    said['palette'] = JSON.stringify(await paletteSearch(ctx, bob.principal, 'refund'));
+    said['Sprout'] = JSON.stringify(await openingAsked(ctx, bob.principal, (await askedAt(ctx, bob.principal, 'ASK-1'))!));
+    said['notices'] = JSON.stringify(await ctx.db.query('select kind, title, body from notifications where user_id = $1', [bob.principal.userId]));
+
+    // Searching for the team's own word is how it would be guessed at.
+    expect((await find(ctx, bob.principal, { q: TEAM, publicly: true })).rows).toEqual([]);
+    expect(Object.keys(said).filter((way) => said[way]!.toLowerCase().includes(TEAM))).toEqual([]);
+
+    for (const way of ['page', 'page model', 'item', 'list', 'text ', 'found by its title', 'palette', 'Sprout']) expect([way, said[way]!.includes('A refund page')]).toEqual([way, true]);
+    for (const way of ['page model', 'notes', 'history', 'text #notes', 'feed']) expect([way, said[way]!.includes('Card payments, or cash too?'), said[way]!.includes('Both, please.')]).toEqual([way, true, true]);
+    expect(said['notices']).toContain('Card payments, or cash too?');
+    // The work it became: by its title, and in a restricted space by its state alone.
+    const view = JSON.parse(said['item']!) as { body: string; card: { became: { title?: string; key?: string }[]; owner: string } };
+    expect(view.card.became.map((w) => w.title)).toEqual(['Build the refund page', undefined]);
+    expect(view.card.became.some((w) => w.key)).toBe(false);
+    expect(view).toMatchObject({ body: 'Shoppers ask for one.', card: { owner: 'ada@example.com' } });
+
+    // The team reads it whole, each note marked with who it is for.
+    const whole = await hub.call('vantage_read', { addresses: ['ASK-1#notes'] });
+    expect(whole).toContain(`Check the ${TEAM} contract first.`);
+    expect(whole).toMatch(/public/);
+    const team = await (await t.app.request(`/w/${slug}/work/ASK-1`, { headers: { ...ada.headers, [PAGE_HEADER]: '1' } })).text();
+    expect(team).toContain('"notes":"asks"');
+    expect(team).toContain('"audience":"public"');
+    expect(team).toContain('"audience":"team"');
+  });
+
+  test('an open request is read by everyone who may file there, a private one by nobody else, and its asker alone moves it between the two', async () => {
+    const { t, ada, bob, cy, k } = await worked();
+    const { ctx } = t;
+    const reads = async (who: { principal: Principal }) => ({
+      page: (await findReadable(ctx, who.principal, 'ASK-1').catch(() => undefined))?.publicly,
+      list: (await find(ctx, who.principal, { kinds: ['ASK'], publicly: true })).rows.some((r) => r.key === 'ASK-1'),
+      search: JSON.stringify(await paletteSearch(ctx, who.principal, 'refund')).includes('ASK-1'),
+    });
+    const shown = { page: true as const, list: true, search: true };
+    const hidden = { page: undefined, list: false, search: false };
+    expect(await reads(cy)).toEqual(shown);
+    expect((await refusal(findItem(ctx, cy.principal, 'ASK-1'))).status).toBe(403);
+    expect((await refusal(put(ctx, cy.principal, { item: 'ASK-1', private: true }, k()))).status).toBe(403);
+    await put(ctx, bob.principal, { item: 'ASK-1', private: true }, k());
+    expect(await reads(cy)).toEqual(hidden);
+    expect(await reads(bob)).toEqual(shown);
+    // The team works it and still may not open what its asker keeps private.
+    expect((await refusal(put(ctx, ada.principal, { item: 'ASK-1', private: false }, k()))).status).toBeGreaterThanOrEqual(400);
+    expect(await reads(cy)).toEqual(hidden);
+    await put(ctx, bob.principal, { item: 'ASK-1', private: false }, k());
+    expect(await reads(cy)).toEqual(shown);
+    // A type that does not say it is open is private, and so is one filed private.
+    await put(ctx, bob.principal, { kind: 'ASK', title: 'Where is my refund', labels: { type: 'question' } }, k());
+    await put(ctx, bob.principal, { kind: 'ASK', title: 'A quiet refund', labels: { type: 'change' }, private: true }, k());
+    expect(JSON.stringify(await paletteSearch(ctx, cy.principal, 'refund'))).not.toMatch(/ASK-[45]/);
+    expect((await find(ctx, cy.principal, { kinds: ['ASK'], publicly: true })).rows.map((r) => r.key)).toEqual(['ASK-1']);
+    // It is found where a person looks for it, and never fills a list that did not ask for it.
+    expect((await find(ctx, cy.principal, { publicly: true })).rows).toEqual([]);
+    expect((await refusal(put(ctx, bob.principal, { item: 'ASK-4', private: false }, k()))).message).toContain('question');
+  });
+
+  test("a note is the team's unless its writer says public, and only an event its history shows changes that", async () => {
+    const { t, ada, bob, k, file } = await worked({ type: 'question' });
+    const { ctx } = t;
+    const his = async () => (await t.json('/api/v1/items/ASK-1/notes', { headers: bob.headers })).body as { lines: string[] };
+    const texts = async () => (await his()).lines.map((l) => l.split('\n\n')[1]!);
+    const noted = async (text: string) => Number((await ctx.db.query<{ position: string }>("select e.position from item_events e join items i on i.id = e.item_id where i.key = 'ASK-1' and e.data ->> 'text' = $1", [text]))[0]!.position);
+    const at = await file(ada, 'plan.txt');
+    const sees = async () => (await t.app.request(`/api/v1/items/ASK-1/files/${at}`, { headers: bob.headers })).status;
+    await note(ctx, ada.principal, 'ASK-1', 'We are on it.', k(), { files: [at] });
+    expect(await texts()).toEqual([]);
+    const id = await noted('We are on it.');
+    await editNote(ctx, ada.principal, 'ASK-1', { id, audience: 'public' }, k());
+    // A file follows its note.
+    expect([await texts(), await sees()]).toEqual([['We are on it.'], 200]);
+    await editNote(ctx, ada.principal, 'ASK-1', { id, audience: 'team' }, k());
+    expect([await texts(), await sees()]).toEqual([[], 404]);
+    expect((await ctx.db.query<{ data: { audience: string } }>("select e.data from item_events e join items i on i.id = e.item_id where i.key = 'ASK-1' and e.type = 'note-audience' order by e.position")).map((e) => e.data.audience)).toEqual(['public', 'team']);
+    // The asker's words, a question to them, and the answer they are given are public whoever says otherwise.
+    await note(ctx, bob.principal, 'ASK-1', 'Any news?', k());
+    const own = await noted('Any news?');
+    expect((await refusal(editNote(ctx, ada.principal, 'ASK-1', { id: own, audience: 'team' }, k()))).message).toContain('stays public');
+    await ask(ctx, ada.principal, 'ASK-1', 'Which order was it?', k(), { header: 'Which order', words: true, why: 'We look it up.' });
+    expect(JSON.stringify((await t.json('/api/v1/items/ASK-1', { headers: bob.headers })).body)).toContain('Which order was it?');
+    await answerQuestion(ctx, bob.principal, 'ASK-1', { text: 'Order 12.' }, k());
+    await move(ctx, ada.principal, 'ASK-1', { to: 'resolved', note: 'It was paid on Monday.' }, k());
+    expect(await texts()).toContain('Moved from new to resolved: It was paid on Monday.');
+    const told = async (who: { principal: Principal }) => JSON.stringify(await ctx.db.query('select title, body from notifications where user_id = $1', [who.principal.userId]));
+    expect(await told(ada)).toContain('Any news?');
+    expect(await told(bob)).toContain('It was paid on Monday.');
+  });
+
+  test('its asker changes its words and says it repeats one they can read; a watcher does neither', async () => {
+    const { t, ada, bob, cy, k } = await worked();
+    const { ctx } = t;
+    await put(ctx, bob.principal, { item: 'ASK-1', title: 'A page for refunds', body: 'Shoppers ask each week.' }, k());
+    const { item } = await findItem(ctx, ada.principal, 'ASK-1');
+    expect(item.title).toBe('A page for refunds');
+    // The part for the agent is the team's, so the asker's new words leave it standing.
+    const body = (await (await agent(t, ada.headers)).call('vantage_read', { addresses: ['ASK-1'] }));
+    expect(body).toContain('Shoppers ask each week.');
+    expect(body).toContain(`The ${TEAM} table holds refunds.`);
+    expect(JSON.stringify((await t.json('/api/v1/items/ASK-1/history', { headers: bob.headers })).body)).toContain('bob@example.com: changed its title, description');
+    await watch(ctx, cy.principal, 'ASK-1', true, k());
+    expect((await refusal(put(ctx, cy.principal, { item: 'ASK-1', title: 'Mine now' }, k()))).status).toBe(403);
+    expect((await refusal(note(ctx, cy.principal, 'ASK-1', 'Me too', k()))).status).toBe(403);
+    expect((await refusal(put(ctx, bob.principal, { item: 'ASK-1', owner: 'bob@example.com' }, k()))).status).toBeGreaterThanOrEqual(400);
+
+    await put(ctx, cy.principal, { kind: 'ASK', title: 'Refunds for shoppers', labels: { type: 'change' } }, k());
+    await put(ctx, cy.principal, { kind: 'ASK', title: 'A secret refund', labels: { type: 'change' }, private: true }, k());
+    // One they cannot read is not found, as if it were not there.
+    expect((await refusal(link(ctx, bob.principal, 'ASK-1', { rel: 'duplicates', target: 'ASK-5' }, k()))).status).toBe(404);
+    await link(ctx, bob.principal, 'ASK-1', { rel: 'duplicates', target: 'ASK-4' }, k());
+    await move(ctx, bob.principal, 'ASK-1', { to: 'duplicate' }, k());
+    const after = (await findItem(ctx, ada.principal, 'ASK-1')).item;
+    expect(after.state).toBe('duplicate');
+    expect((await t.json('/api/v1/items/ASK-1', { headers: bob.headers })).body).toMatchObject({ card: { repeats: { key: 'ASK-4', title: 'Refunds for shoppers' } } });
+  });
+});

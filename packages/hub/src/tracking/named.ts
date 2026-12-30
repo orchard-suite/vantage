@@ -2,8 +2,9 @@
  * Who an item names (VAN-2008), and what being named opens. On most items a
  * name opens it whole. On a request (VAN-3155) only its owner, its holders,
  * whom it is handed to, and the roles its moves name read it whole: its
- * asker, a person a question asks, and its watchers read its public view,
- * and so does everyone who may file in its space while it is open.
+ * asker, who owning it makes no more than its asker, a person a question
+ * asks, and its watchers read its public view, and so does everyone who may
+ * file in its space while it is open.
  */
 import { BUILT_IN_ROLES } from '@vantage/model';
 import type { Members } from './gate.ts';
@@ -18,7 +19,7 @@ export function namedBy(def: KindDef, item: ItemState, members: Members): Named[
   const seen = request ? { reads: 'public' as const } : {};
   const out: Named[] = [];
   if (item.askerId) out.push({ kind: 'user', id: item.askerId, why: 'asker', ...seen });
-  if (item.owner) out.push({ kind: item.owner.kind, id: item.owner.id, why: 'owner' });
+  if (item.owner) out.push({ kind: item.owner.kind, id: item.owner.id, why: 'owner', ...(item.owner.kind === 'user' && item.owner.id === item.askerId ? seen : {}) });
   if (item.delegate?.userId) out.push({ kind: 'user', id: item.delegate.userId, why: 'delegate' });
   for (const h of item.holders) out.push({ kind: 'user', id: h, why: 'holder' });
   for (const q of item.questions) for (const o of q.to) out.push({ kind: o.kind, id: o.id, why: 'asked', ...seen });

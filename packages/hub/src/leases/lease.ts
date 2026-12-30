@@ -17,7 +17,7 @@ import { clockOf } from '../day.ts';
 import { partOf, type Address } from '../text/address.ts';
 import { documentAt } from '../text/things.ts';
 import { requireDecision } from '../decisions/read.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
 import { documentLink, recordLink } from '../text/links.ts';
 import { CLAIM_MINUTES } from '../tracking/state.ts';
 
@@ -59,7 +59,7 @@ const workspaceOwner = async (db: Db, id: string): Promise<string | null> => (aw
 /** The thing a placed address names, or undefined for an address that names no single thing a lease can hold. */
 export async function thingAt(ctx: AppContext, p: Principal, a: Address): Promise<Thing | undefined> {
   if (a.kind === 'item') {
-    const f = await findItem(ctx, p, a.key);
+    const f = await findReadable(ctx, p, a.key);
     const key = `item:${f.item.id}`;
     return { key, versionKey: key, address: f.item.key, workspaceId: f.item.workspaceId, owner: f.item.owner?.kind === 'user' ? f.item.owner.id : null, item: f.item.key };
   }
