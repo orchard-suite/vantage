@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.107.0](https://github.com/orchard-suite/vantage/compare/v11.106.0...v11.107.0) (2026-12-30)
+
+### Features
+
+* **vantage:** keep a mirrored item's type and parent ([ebafac5](https://github.com/orchard-suite/vantage/commit/ebafac5bfc007dd47251df9ead26c5fd425effad))
+
 ## [11.106.0](https://github.com/orchard-suite/vantage/compare/v11.105.2...v11.106.0) (2026-12-30)
 
 ### Features
