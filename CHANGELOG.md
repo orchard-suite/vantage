@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.95.4](https://github.com/orchard-suite/vantage/compare/v11.95.3...v11.95.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** name what an approval's counts count ([b469357](https://github.com/orchard-suite/vantage/commit/b469357ead5d07009971f084eef32f7c6f4586c7))
+
 ## [11.95.3](https://github.com/orchard-suite/vantage/compare/v11.95.2...v11.95.3) (2026-12-30)
 
 ### Bug Fixes
