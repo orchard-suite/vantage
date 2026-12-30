@@ -68,7 +68,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'created':
       return `created it, ${stateWords(d.state)}${d.tookOn ? ', taken on by its filing' : ''}`;
     case 'changed':
-      return `changed its ${[d.title !== undefined ? 'title' : '', d.labels ? Object.keys(d.labels).join(', ') : '', d.revision !== undefined ? `version to ${d.revision}` : '', d.bodyId ? 'description' : ''].filter(Boolean).join(', ')}`;
+      return `changed its ${[d.title !== undefined ? 'title' : '', d.labels ? Object.keys(d.labels).join(', ') : '', d.revision !== undefined ? `version to ${d.revision}` : '', d.bodyId ? 'description' : ''].filter(Boolean).join(', ')}${d.onMove ? ', as its move does' : ''}`;
     case 'moved': {
       const note = d.note ? `: ${line(d.note)}` : '';
       if (d.question) return `asked${note}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
@@ -226,7 +226,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'restored':
       return `restored it${d.note ? `: ${line(d.note)}` : ''}`;
     case 'assigned':
-      return d.owner ? 'gave it an owner' : 'left it with no owner';
+      return `${d.owner ? 'gave it an owner' : 'left it with no owner'}${d.onMove ? ', as its move does' : ''}`;
     case 'delegated':
       return d.to ? (d.to.agentId ? 'gave it to one agent' : d.to.userId ? 'gave it to their own agents' : "gave it to the owner's agents") : d.held ? 'held it back from the agents' : 'took it back from the agents';
     case 'scoped':

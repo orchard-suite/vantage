@@ -10,7 +10,9 @@ import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
 import { HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type FilledTicket, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
-import { extraValue, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
+import { extraValue, JIRA_FIELD_IDS, JIRA_FIELDS, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
+
+export { JIRA_FIELDS } from './jira-fields.ts';
 
 /** The most fields a source names beyond the usual ones: room for a mapping that places every custom field a busy site has. */
 export const FIELDS_MAX = 500;
@@ -82,43 +84,6 @@ export const atlassianPerson = (u: AtlassianUser | null | undefined): TicketPers
   u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}), ...(u.accountType === 'app' ? { system: true as const } : {}) } : undefined;
 
 const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'fixVersions', 'versions', 'timeoriginalestimate', 'timeestimate', 'timespent'];
-
-/**
- * Each field a Jira ticket carries, by the name the mapping knows it by, and
- * the shape of its value. A field with several values (Labels, Components,
- * the versions) is a choice with every value, in Jira's order; a time field
- * is a period, read from Jira's seconds.
- */
-export const JIRA_FIELDS = {
-  Status: 'choice',
-  'Issue Type': 'choice',
-  Priority: 'choice',
-  Assignee: 'people',
-  Labels: 'choice',
-  Components: 'choice',
-  'Fix Versions': 'choice',
-  'Affects Versions': 'choice',
-  'Due Date': 'date',
-  'Original Estimate': 'period',
-  'Remaining Estimate': 'period',
-  'Time Spent': 'period',
-} as const satisfies Readonly<Record<string, TicketValue['type']>>;
-
-/** Jira's own id of each field it always carries, as a read that asks for only some of them names it. */
-const FIELD_IDS: Readonly<Record<keyof typeof JIRA_FIELDS, string>> = {
-  Status: 'status',
-  'Issue Type': 'issuetype',
-  Priority: 'priority',
-  Assignee: 'assignee',
-  Labels: 'labels',
-  Components: 'components',
-  'Fix Versions': 'fixVersions',
-  'Affects Versions': 'versions',
-  'Due Date': 'duedate',
-  'Original Estimate': 'timeoriginalestimate',
-  'Remaining Estimate': 'timeestimate',
-  'Time Spent': 'timespent',
-};
 
 /** The Jira field each time field reads, in seconds. */
 const SECONDS = { 'Original Estimate': 'timeoriginalestimate', 'Remaining Estimate': 'timeestimate', 'Time Spent': 'timespent' } as const;
@@ -360,7 +325,7 @@ export const FILL_PAGE = 100;
 export async function* readJiraFields(given: Ctx, names: readonly string[], extra: ExtraFields, after?: string): AsyncIterable<FilledTicket[]> {
   const ctx = jiraSite(given);
   const wanted = new Set(names);
-  const ids = [...names.flatMap((n) => (n in FIELD_IDS ? [FIELD_IDS[n as keyof typeof FIELD_IDS]] : [])), ...extra.read.filter((x) => wanted.has(x.as)).map((x) => x.id)];
+  const ids = [...names.flatMap((n) => (n in JIRA_FIELD_IDS ? [JIRA_FIELD_IDS[n as keyof typeof JIRA_FIELD_IDS]] : [])), ...extra.read.filter((x) => wanted.has(x.as)).map((x) => x.id)];
   if (!ids.length) return;
   const h = await jiraHeaders(ctx, ctx.config);
   const from = after ? ` AND key > "${after}"` : '';

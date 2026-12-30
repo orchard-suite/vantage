@@ -15,8 +15,8 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
+import { asksFields, asksNote, type MoveOption } from '../tracking/gate.ts';
 import type { Filing } from '../tracking/came-words.ts';
-import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { codeModel, type CodeModel } from './item-code.ts';
 import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
@@ -85,6 +85,8 @@ export interface MoveModel {
   readonly label: string;
   readonly button: string;
   readonly note: 'none' | 'optional' | 'required';
+  /** Its kind names fields for it: the page asks the hub what to fill in before it is made (VAN-3175). */
+  readonly asks?: true;
   /** Where it leads: on along the track, back along it, or aside out of it (declined, a repeat, parked). */
   readonly way: 'on' | 'back' | 'aside';
   /** It starts the work by hand, for a reader whose agents can start it: the last choice, in the menu (VANW-2145). */
@@ -359,7 +361,7 @@ function movesOf(m: ItemPageModel): MoveModel[] {
   const starts = (to: string): boolean => m.card.class === 'not-started' && m.lifecycle.states[at(to)]?.class === 'in-progress' && !m.task && agentsCan(m);
   return m.moves
     .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
-    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', ...(asksFields(o) ? { asks: true as const } : {}), way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
 }
 
 /**

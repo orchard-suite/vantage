@@ -10,7 +10,6 @@ import { rekind } from './rekind.ts';
 import { mint } from './codes.ts';
 import { tooLong } from '@vantage/model/too-long';
 import { queueGrant } from '../jobs/grant.ts';
-import { pinOf } from './footing-read.ts';
 import type { Marks } from './footing.ts';
 import { applyMarks, shakenWork } from './shaken.ts';
 import { bodyOf } from './read.ts';
@@ -22,22 +21,18 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { classOf, kindNamed, rootOf, type KindDef, type KindRow } from './kinds.ts';
+import { kindNamed, rootOf, type KindRow } from './kinds.ts';
 import { filedByTeam, startOf } from './took-on.ts';
 import { dayNames } from '../journal/goal-notes.ts';
-import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
-import { groundOf } from './ground.ts';
-import { gradeOfMove } from './grade.ts';
-import { isProofClose } from './proof-close.ts';
+import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
-import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
-import { planned, refuseOpenClose } from './plans.ts';
+import { planned } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
@@ -47,22 +42,17 @@ import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
-import { blockIn, isProposal, planOfProposal } from './proposal.ts';
-import { checkedEvent } from './plan-refresh.ts';
-import { landPictures } from './answer-pictures.ts';
-import { acceptProposal } from './proposal-accept.ts';
+import { isProposal, planOfProposal } from './proposal.ts';
 import { isRequest } from './risk.ts';
 import { holdApp, holdFiler, typeOwner } from './request-filing.ts';
 import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
-import { clockOf } from '../day.ts';
 import { holderLabel, releaseHow } from './liveness.ts';
-import { claimedBy, fence, refuseFenced } from './fence.ts';
+import { claimedBy, fence } from './fence.ts';
 import { taskEnds } from './task-drop.ts';
 import { refuseLockedWork } from './lock.ts';
-import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
@@ -70,13 +60,11 @@ import { keepTitles } from '../writing/title.ts';
 import { provable } from '../writing/prove-judge.ts';
 import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
-import { sending, sentWith } from './checkpoint-sent.ts';
-import type { MoveInput } from './move-shape.ts';
-import { meantState } from './move-word.ts';
+import type { LifecycleMove } from '@vantage/model';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
-import { refuseMovedOn, refuseOverSeen } from './seen.ts';
+import { refuseOverSeen } from './seen.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -115,6 +103,7 @@ export interface Commit {
   readonly quiet?: true;
   /** It brings an item from elsewhere as it stands there (an import, a door): what it already says is not weighed again. */ readonly brought?: true;
   /** It copies a plan a person already made (Start one like this, VAN-0007): an agent's copy passes the filing door (VAN-3201). */ readonly copy?: true;
+  /** It takes changes back (an undo): a move it makes sets nothing of its own. */ readonly takesBack?: true;
 }
 
 /** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
@@ -123,6 +112,7 @@ export interface Pending {
   readonly data: EventData;
   /** The proposal whose accepted change this is (VAN-3028). */
   readonly proposal?: string;
+  /** For a move: the one the gate let through. */ readonly move?: LifecycleMove;
   /** Who the item names after it, when it is not of the write's own kind. */
   readonly named?: (s: ItemState) => ReturnType<typeof namedBy>;
 }
@@ -183,9 +173,10 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       await taskEnds(c.ctx, tx, c.p, prior, e.data);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
-      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal, ...(c.copy ? { copy: true as const } : {}) }, pending);
+      const set: Appended[] = [];
+      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, move: e.move, takesBack: c.takesBack, heard: (x) => set.push(x), actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal, ...(c.copy ? { copy: true as const } : {}) }, pending);
       states.set(e.id, after);
-      appended.push({ before: prior, after, data: e.data });
+      appended.push({ before: prior, after, data: e.data }, ...set);
       touched.add(e.id);
       if ((e.data.type === 'linked' || e.data.type === 'unlinked') && (e.data.rel === 'part-of' || e.data.rel === 'toward')) touched.add(e.data.target);
     }
@@ -444,45 +435,7 @@ async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: 
 }
 
 export type { MoveInput } from './move-shape.ts';
-
-/** Moves an item to another state through the gate. A refusal names the moves open instead. */
-export async function move(ctx: AppContext, p: Principal, ref: string, input: MoveInput, key: string | undefined): Promise<WriteAnswer> {
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const f = await findItem(ctx, p, ref);
-  requireNotManaged(f);
-  if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(tooLong('note', input.note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
-  const def = f.kind.definition;
-  const members = await membersOf(ctx.db, p.orgId, def);
-  // A move named in the agent's own word (start, doing) is the one open move it fits.
-  input = { ...input, to: meantState(def, f.item, f.caller, members, input.to) };
-  // A proposal's move to a done state accepts it: its changes land with the move, in one act.
-  if (isProposal(def) && (input.accept !== undefined || (input.to && classOf(def, input.to) === 'done'))) {
-    if (input.on !== undefined) throw badRequest('accepting a proposal takes no day (on); only a report-done move says when the work was done');
-    return acceptProposal(ctx, p, f, input, key);
-  }
-  if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
-  const ground = await groundOf(ctx, f.item);
-  const sends = await sending(ctx, p, f, input.to);
-  const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
-  const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
-    const s = before!;
-    await refuseMovedOn(tx, p, actorOf(p), s, input.to);
-    if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
-    await refuseFenced(tx, p, s);
-    const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });
-    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
-    if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
-    const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
-    const takes = await takeOn(tx, p, def, s, input.to);
-    const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
-    const sent = await sentWith(tx, sends, s.id);
-    const shown = await landPictures(tx, s.id, input.pictures ?? []);
-    return { events: [{ id: s.id, data }, ...shown.map((x) => ({ id: s.id, data: x })), ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
-  });
-  return withFreed(ctx, p, f.item.id, moved);
-}
+export { move } from './move-write.ts';
 
 /** The owner `owner: steward` names: the steward of the scope the item serves (VAN-3024). */
 const STEWARD = 'steward';

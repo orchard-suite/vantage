@@ -69,8 +69,13 @@ export function pickOnSlide(o: PickInput): Picking {
   const tab = h('button', 'v-cite-whole', 'Whole slide');
   tab.type = 'button';
   tab.title = 'Comment on the whole slide  C';
-  Object.assign(tab.style, { left: `${rect.left - ground.left}px`, top: `${rect.top - ground.top}px` });
-  el.append(drawn, tab);
+  Object.assign(tab.style, { left: `${Math.max(0, rect.left - ground.left)}px`, top: `${Math.max(0, rect.top - ground.top)}px` });
+  // A slide looked at closely runs past the ground: its outlines stop at the ground's edge, and its tab stays in reach.
+  const sight = h('div');
+  const past = rect.width > ground.width + 1 || rect.height > ground.height + 1;
+  Object.assign(sight.style, { position: 'absolute', inset: '0', overflow: past ? 'hidden' : 'visible' });
+  sight.append(drawn);
+  el.append(sight, tab);
 
   const box = (r: Region, cls: string): HTMLElement => {
     const b = h('div', cls);

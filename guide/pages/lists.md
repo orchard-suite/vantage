@@ -42,6 +42,8 @@ Press **Board** at the top right. Each column is a stage. Drag a card to the nex
 
 ![The same work as a board](pictures/lists-board.webp)
 
+Some moves ask for something first, such as a client or a note. A small form opens when you drop the card. Fill it in and send it, and the card moves. Close it, and the card stays where it was. [Ask for fields on a move](view:kinds#ask-for-fields-on-a-move) shows one.
+
 If the item may not go there yet, the card goes back and tells you what is missing. A card can only reach Done with its [proof](view:proof).
 
 ---

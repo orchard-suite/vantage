@@ -150,7 +150,7 @@ describe('a tracker’s words', () => {
     const outline = await kindOutline(t.ctx, ada.principal, `${ws}/work`, undefined);
     expect(outline).toContain('any other state to any other, by anyone who writes the space, with no note (free, VAN-3154)');
     expect(outline).toContain('priority (choice: highest, high, medium, low, lowest)');
-    expect(outline).toContain('type (choice: story, bug, task)');
+    expect(outline).toContain('type (choice: story, bug, task; every new item needs it)');
   });
 });
 
