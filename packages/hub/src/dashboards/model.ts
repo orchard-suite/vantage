@@ -34,8 +34,10 @@ import { viewFor, WIDTHS, type Width } from '../widgets/panel/names.ts';
 
 export const DASHBOARDS = 'dashboards';
 export const DASHBOARD_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-/** The most widgets one dashboard holds: each is read when the tab opens. */
-export const MOST_WIDGETS = 40;
+/** The most widgets one dashboard reads as it opens. A heading reads nothing, so it does not count toward them. */
+const MOST_READ = 40;
+/** The most of both. */
+const MOST_WIDGETS = 80;
 
 export interface DashboardWidget {
   readonly kind: WidgetKind;
@@ -104,9 +106,14 @@ export const WidgetInSchema = z
   })
   .strict();
 export type WidgetIn = z.infer<typeof WidgetInSchema>;
+/** Every widget of one dashboard, in order. */
+export const WidgetsInSchema = z
+  .array(WidgetInSchema)
+  .max(MOST_WIDGETS)
+  .refine((ws) => ws.filter((w) => w.kind !== 'section').length <= MOST_READ, `a dashboard holds at most ${MOST_READ} widgets beside its section headings; move some to a second dashboard`);
 export const VarSchema = z.object({ id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/, 'a choice\'s id is lower case letters, digits, and _, starting with a letter'), title: z.string().trim().min(1).max(60), blueprint: z.string().trim().min(1).max(120) }).strict();
 export const FiltersSchema = z.object({ range: z.enum(RANGES).optional(), vars: z.array(VarSchema).max(6).optional() }).strict();
-const TextSchema = z.object({ name: z.string().trim().min(1).max(120), widgets: z.array(WidgetInSchema).max(MOST_WIDGETS).nullish() }).merge(FiltersSchema).strict();
+const TextSchema = z.object({ name: z.string().trim().min(1).max(120), widgets: WidgetsInSchema.nullish() }).merge(FiltersSchema).strict();
 
 /** One widget as a dashboard keeps it: a kind the catalog has, at a size it offers, pointing at one thing exactly when its kind takes one. */
 export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
@@ -121,7 +128,7 @@ export function checkWidget(w: WidgetIn, at = 'a widget'): DashboardWidget {
   if (!info.ref && ref) throw badRequest(`${at}: ${info.name} shows the reader's own, so it takes no ref`);
   if (ref.length > 200) throw badRequest(`${at}: its ref is longer than 200 characters`);
   const panel = w.kind === 'panel';
-  if (panel && !w.source) throw badRequest(`${at}: a panel names its source: list, trend, query, ask, dataset, vantage, or note`);
+  if (panel && !w.source) throw badRequest(`${at}: a panel names its source: list, trend, query, ask, dataset, vantage, spend, items, report, or note`);
   if (!panel && (w.source || w.view || w.width || w.range)) throw badRequest(`${at}: only a panel takes a source, a view, a width, or a range; ${info.name} shows what its kind shows, at its size`);
   if (w.kind === 'section' && !w.title) throw badRequest(`${at}: a section is its title`);
   const words = { ...(w.title ? { title: w.title } : {}), ...(w.subtitle ? { subtitle: w.subtitle } : {}) };
