@@ -155,6 +155,32 @@ export interface OwnerHours {
   readonly words: string;
 }
 
+/** One week of a team's load: the seven days from `from`, and the hours of its open work the forecast puts in them (VAN-3050). */
+export interface LoadWeek {
+  readonly from: string;
+  /** All the team's open work the reader may see. */
+  readonly need: number;
+  /** The part of it this timeline draws. */
+  readonly here: number;
+  /** More than the hours the team states. */
+  readonly over: boolean;
+}
+
+/** A team's load over time against the hours a week it states (VAN-3050), read from the forecasts of its open items. */
+export interface TeamLoad {
+  readonly scope: string;
+  readonly name: string;
+  /** The hours a week it states; absent when it states none, and then no week is over. */
+  readonly hours?: number;
+  readonly weeks: readonly LoadWeek[];
+  /** Its open items that add no hours: with no size, with a size not measured yet, and with no forecast. */
+  readonly unsized: number;
+  readonly unmeasured: number;
+  readonly undated: number;
+  /** All of it in the hub's own words. */
+  readonly words: string;
+}
+
 /** How fast a roadmap fills and empties (VAN-3186): items filed in each of the last four weeks, oldest first, and how long the items closed lately lived. */
 export interface RoadmapPulse {
   readonly weeks: readonly [number, number, number, number];

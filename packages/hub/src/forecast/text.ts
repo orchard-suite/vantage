@@ -8,8 +8,9 @@ import type { Db } from '../db/db.ts';
 import { ownerLabels } from '../tracking/owner.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Owner } from '../tracking/state.ts';
+import { scopeRows } from '../scopes/repo.ts';
 import { groupText, type Flow, type Group } from './flow.ts';
-import type { Basis, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
+import { MIN_SAMPLES, type Basis, type ItemForecast, type MilestoneForecast, type PathStep, type TeamPart } from './simulate.ts';
 
 /** Owners by their `user:<id>` or `team:<id>`, in the words people use. */
 export async function ownerNames(db: Db, keys: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -20,13 +21,36 @@ export async function ownerNames(db: Db, keys: readonly (string | null)[]): Prom
   return ownerLabels(db, owners);
 }
 
+const scopeKey = (id: string): string => `scope:${id}`;
+
+/** Every name an item's forecast says: its owner's, by `user:<id>` or `team:<id>`, and its teams', by `scope:<id>`. */
+export async function basisNames(db: Db, orgId: string, f: Pick<ItemForecast, 'basis' | 'teams' | 'scope'> | undefined): Promise<Map<string, string>> {
+  if (!f) return new Map();
+  const names = f.basis.group === 'owner' ? await ownerNames(db, [f.basis.name]) : new Map<string, string>();
+  if (f.scope || f.teams) for (const s of await scopeRows(db, orgId)) names.set(scopeKey(s.id), s.name);
+  return names;
+}
+
+const teamName = (scope: string, names: ReadonlyMap<string, string>): string => names.get(scopeKey(scope)) ?? 'its team';
+const times = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Why a team's own history is not used yet: how many finished items it has, of those a forecast needs. */
+const freshText = (n: number): string => (n ? `only ${n} of the ${MIN_SAMPLES} finished items a forecast needs` : 'no finished items');
+
 export function basisText(b: Basis, names: ReadonlyMap<string, string>): string {
+  return `${basisSource(b, names)}${b.fresh ? `, since ${teamName(b.fresh.scope, names)} has no history yet (${freshText(b.fresh.n)})` : ''}`;
+}
+
+function basisSource(b: Basis, names: ReadonlyMap<string, string>): string {
   const size = b.size ? ` of size ${b.size}` : b.scaled ? `, scaled to size ${b.scaled}` : '';
   switch (b.group) {
     case 'parts':
       return `the last of ${b.name}`;
     case 'step':
       return `${b.n} earlier runs of this step, from ${b.name}`;
+    case 'scope':
+      return `${b.n} cycle times of ${teamName(b.name, names)}${size}`;
+    case 'stated':
+      return `the ${b.hours} hours a week ${teamName(b.name, names)} states`;
     case 'owner':
       return `${b.n} cycle times of ${names.get(b.name) ?? 'its owner'}${size}`;
     case 'kind':
@@ -38,18 +62,31 @@ export function basisText(b: Basis, names: ReadonlyMap<string, string>): string 
 
 /** Where an item's forecast comes from, as one sentence a person reads on its page. */
 export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): string {
+  if (b.group === 'stated') return `${teamName(b.name, names)} has no history yet (${freshText(b.n)}), so this counts on the ${b.hours} hours a week it states.`;
+  const none = b.fresh ? `${teamName(b.fresh.scope, names)} has no history yet (${freshText(b.fresh.n)}). ` : '';
+  return `${none}${basisSourceSentence(b, names)}`;
+}
+
+function basisSourceSentence(b: Basis, names: ReadonlyMap<string, string>): string {
   if (b.group === 'parts') return `It finishes when its last part does, ${b.name}.`;
   if (b.group === 'step') return `Based on how long this step took the ${b.n} earlier times it ran, in copies of ${b.name}.`;
   const size = b.size ? ` of size ${b.size}` : b.scaled ? `, scaled to size ${b.scaled}` : '';
-  const whose = b.group === 'owner' ? ` by ${names.get(b.name) ?? 'its owner'}` : b.group === 'kind' ? ` of ${b.name}` : '';
+  const whose = b.group === 'scope' ? ` by ${teamName(b.name, names)}` : b.group === 'owner' ? ` by ${names.get(b.name) ?? 'its owner'}` : b.group === 'kind' ? ` of ${b.name}` : '';
   return `Based on how long ${b.n} past item${b.n === 1 ? '' : 's'}${whose}${size} took.`;
 }
 
+/** One team's work under a parent, and what its forecast rests on. */
+export function teamPartText(t: TeamPart, names: ReadonlyMap<string, string>): string {
+  const from = t.measured ? `from its ${t.n} finished items` : t.hours !== undefined ? `no history yet, so from the ${t.hours} hours a week it states` : `no history yet (${freshText(t.n)}), so from like work done elsewhere`;
+  return `${teamName(t.scope, names)}: ${times(t.parts, 'open part')}, ${from}`;
+}
+
 /** Where an item's lane comes from, in words: its owner's width, and whether anyone has handed its line out. */
-export function laneText(f: Pick<ItemForecast, 'lane' | 'line'>): string {
+export function laneText(f: Pick<ItemForecast, 'lane' | 'line' | 'laneBy' | 'scope'>, names: ReadonlyMap<string, string>): string {
   const n = `${f.lane} item${f.lane === 1 ? '' : 's'}`;
   const which = f.line?.key ? `its line, ${f.line.key},` : 'its line of work under no epic';
-  return `its owner works ${n} at once in its kind${f.line && !f.line.running ? `; ${which} runs nothing yet, so this counts as if it were handed out today` : ''}`;
+  const who = f.laneBy === 'hours' ? `${teamName(f.scope!, names)} works through its hours one item after another` : `${f.laneBy === 'team' ? teamName(f.scope!, names) : 'its owner'} works ${n} at once in its kind`;
+  return `${who}${f.line && !f.line.running ? `; ${which} runs nothing yet, so this counts as if it were handed out today` : ''}`;
 }
 
 /** An item's forecast in one line. */
@@ -73,7 +110,8 @@ export function itemForecastPart(key: string, f: ItemForecast | undefined, names
   return [
     `${key} forecast: 50% by ${f.p50}, 85% by ${f.p85}`,
     `from: ${basisText(f.basis, names)}`,
-    ...(f.basis.group === 'parts' ? [] : [`lane: ${laneText(f)}`]),
+    ...(f.basis.group === 'parts' ? [] : [`lane: ${laneText(f, names)}`]),
+    ...(f.teams ? ['by team, each from its own pace:', ...f.teams.map((t) => `  ${teamPartText(t, names)}`)] : []),
     `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.outside.length ? `; ${f.outside.join(', ')}, whose end is not known, so it is counted from today` : ''}`,
     `A forecast never sets ${key}'s own dates; set start and end from a person or stated capacity.`,
     path,

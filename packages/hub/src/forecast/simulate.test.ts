@@ -1,11 +1,11 @@
 /** Monte Carlo over measured flow (VAN-3030): waits shift a forecast, lanes queue an owner's work, a milestone goes at risk at its 85th percentile, and the critical path runs through waits with each item's slack. */
 import { describe, expect, test } from 'bun:test';
 import type { Flow, Group } from './flow.ts';
-import { criticalPath, simulate, type PlanItem } from './simulate.ts';
+import { criticalPath, needKey, simulate, type PlanItem } from './simulate.ts';
 
 const group = (samples: number[], done = samples.length): Group => ({ done, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b), sized: [...samples].sort((a, b) => a - b).map((cycle) => ({ cycle })) });
 const sizedGroup = (sized: { cycle: number; size: string; weight: number }[]): Group => ({ ...group(sized.map((s) => s.cycle)), sized: [...sized].sort((a, b) => a.cycle - b.cycle) });
-const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), agent: new Map() });
+const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), scope: new Map(), agent: new Map() });
 const item = (id: string, x: Partial<PlanItem> = {}): PlanItem => ({ id, key: id.toUpperCase(), kind: 'SW', owner: null, class: 'not-started', waits: [], outside: [], parts: [], ...x });
 const TODAY = '2026-12-01';
 // Five days every time, and a lane per owner wide enough that nothing queues unless a test says so.
@@ -41,6 +41,19 @@ describe('forecasts', () => {
     // Measured: 90 done in 90 days at a mean of 5 days is five at once.
     const measured = simulate({ today: TODAY, items, milestones: [] }, flowOf([5, 5, 5, 5, 5], { 'user:ada': [5, 5, 5, 5, 5] }));
     expect(measured.items['c']).toMatchObject({ p50: '2026-12-06', lane: 5, basis: { group: 'owner', name: 'user:ada', n: 5 } });
+  });
+
+  test('each team works at its own pace, and one with no history counts on the hours it states (VAN-3050)', () => {
+    const flow: Flow = { ...FIVE, scope: new Map([['payments', { ...group([2, 2, 2, 2, 2]), done: 45 }], ['orders', group([1])]]) };
+    const part = (id: string, scope: string, x: Partial<PlanItem> = {}): PlanItem => item(id, { scope, size: 'M', weight: 30, ...x });
+    const items = [item('e', { parts: ['a', 'b', 'c', 'd'] }), part('a', 'payments', { owner: 'user:ada' }), part('b', 'payments', { owner: 'user:bob' }), part('c', 'orders'), part('d', 'orders')];
+    const f = simulate({ today: TODAY, items, milestones: [] }, flow, { hours: new Map([['orders', 14]]), needs: new Map([[needKey('SW', 'M'), 6]]) });
+    // One team is one lane, whoever owns the items; 6 hours at 14 a week is 3 days, one after another.
+    expect(['a', 'b', 'c', 'd'].map((id) => f.items[id]!.p50)).toEqual(['2026-12-03', '2026-12-05', '2026-12-04', '2026-12-07']);
+    expect(f.items['d']).toMatchObject({ start: '2026-12-04', laneBy: 'hours', basis: { group: 'stated', name: 'orders', n: 1, hours: 14 } });
+    expect(f.items['e']).toMatchObject({ p50: '2026-12-07', teams: [{ scope: 'orders', parts: 2, n: 1, measured: false, hours: 14 }, { scope: 'payments', parts: 2, n: 5, measured: true }] });
+    // With no hours stated it draws from all work, and says its own team is new.
+    expect(simulate({ today: TODAY, items, milestones: [] }, flow).items['c']!.basis).toMatchObject({ group: 'all', fresh: { scope: 'orders', n: 1 } });
   });
 
   test("a line of the lineup holds no work back: one owner's lines share the owner's lane, so no epic runs faster than its owner works (VAN-3211)", () => {
