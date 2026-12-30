@@ -47,7 +47,7 @@ import type { ConnectorsModel } from './connectors-room.ts';
 import type { PeopleModel } from './people-room.ts';
 import type { KeysModel } from './keys-room.ts';
 import type { LifecycleModel } from './lifecycle-room.ts';
-import type { HubMapModel } from './hub-map-shape.ts';
+import type { PaneModel } from './admin-pane/shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminAreaModel, AreaLine, FoldOffer } from './admin-areas.ts';
 import type { AdminPersonModel } from './admin-person.ts';
@@ -134,7 +134,7 @@ export type View =
   | ({ readonly kind: 'sprout-engine' } & SproutEngineModel)
   | ({ readonly kind: 'sprout-reads' } & SproutReadsModel)
   | ({ readonly kind: 'team-voice' } & TeamVoiceModel)
-  | ({ readonly kind: 'hub' } & HubMapModel)
+  | ({ readonly kind: 'hub' } & PaneModel)
   | ({ readonly kind: 'admin-workspaces'; readonly areas?: readonly AreaLine[] } & AdminWorkspacesModel)
   | ({ readonly kind: 'admin-people' } & PeopleModel)
   | ({ readonly kind: 'admin-keys' } & KeysModel)

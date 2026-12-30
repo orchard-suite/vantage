@@ -133,10 +133,63 @@ export async function foldBatch(ctx: AppContext): Promise<number> {
   return n;
 }
 
+interface PersonRow {
+  readonly id: string;
+  readonly org_id: string;
+  readonly user_id: string;
+  readonly created_at: Date;
+  readonly place: 'shared' | 'own';
+  readonly model: string;
+  readonly cost_usd: string;
+  readonly chief: boolean;
+  readonly acts: Record<string, { calls: number; errors: number }>;
+}
+
+/**
+ * Adds each counted answer to its person's day, once: the apps it called,
+ * the model it ran on, whether the daily chief gave it, and whether the hub
+ * ran it. An answer on the person's own computer adds no dollars: its cost is
+ * counted where that computer's work is. A mark of its own, so what was counted before these
+ * counts were kept comes in the same way.
+ */
+export async function foldPeople(ctx: AppContext): Promise<number> {
+  return ctx.db.transaction(async (tx) => {
+    const turns = await tx.query<PersonRow>(
+      `select id, org_id, user_id, created_at, place, model, cost_usd, chief, acts from sprout_turn_rows where counted and not person_counted and run is null order by created_at limit ${BATCH} for update skip locked`,
+    );
+    if (!turns.length) return 0;
+    const counts = new Map<string, Tally>();
+    const add = (t: PersonRow, what: 'app' | 'model' | 'chief' | 'hub', key: string, n: number, total: number): void => {
+      const k = JSON.stringify([t.org_id, dayOf(new Date(t.created_at)), t.user_id, what, key]);
+      const c = counts.get(k) ?? { n: 0, total: 0 };
+      counts.set(k, { n: c.n + n, total: c.total + total });
+    };
+    for (const t of turns) {
+      for (const [act, c] of Object.entries(t.acts)) add(t, 'app', act.split('/')[0]!, c.calls, c.errors);
+      const usd = t.place === 'own' ? 0 : Number(t.cost_usd);
+      if (t.place !== 'own') add(t, 'hub', 'hub', 1, usd);
+      if (t.model) add(t, 'model', t.model, 1, usd);
+      if (t.chief) add(t, 'chief', 'chief', 1, usd);
+    }
+    await tx.query(
+      `insert into sprout_person_counts (org_id, day, user_id, what, key, n, total)
+       select org, day::date, person, what, key, n, total from jsonb_to_recordset($1::jsonb) as c(org text, day text, person text, what text, key text, n int, total float8) order by org, day, person, what, key
+       on conflict (org_id, day, user_id, what, key) do update set n = sprout_person_counts.n + excluded.n, total = sprout_person_counts.total + excluded.total`,
+      [JSON.stringify([...counts].map(([k, c]) => {
+        const [org, day, person, what, key] = JSON.parse(k) as [string, string, string, string, string];
+        return { org, day, person, what, key, ...c };
+      }))],
+    );
+    await tx.query('update sprout_turn_rows set person_counted = true where id = any($1::text[])', [turns.map((t) => t.id)]);
+    return turns.length;
+  });
+}
+
 /** Folds until nothing waits. Counting is no part of the answer: a fold that fails is told and left to the next. */
 export async function foldTurns(ctx: AppContext): Promise<void> {
   try {
     while ((await foldBatch(ctx)) === BATCH);
+    while ((await foldPeople(ctx)) === BATCH);
   } catch (err) {
     ctx.log.error('sprout.watch.fold.failed', { error: err });
   }

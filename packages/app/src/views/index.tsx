@@ -56,7 +56,7 @@ import { PersonView } from './person.tsx';
 import { AdminKeys } from './admin-keys.tsx';
 import { AdminConnectors } from './admin-connectors.tsx';
 import { AdminData } from './admin-lifecycle.tsx';
-import { HubView } from './hub.tsx';
+import { ControlRoomView } from './control-room/index.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
 import { AdminArea } from './admin-areas.tsx';
 import { AdminMoney } from './admin-money.tsx';
@@ -143,7 +143,7 @@ const VIEWS: Views = {
   notify: NotifyView,
   tokens: TokensView,
   'space-settings': SpaceSettingsView,
-  hub: HubView,
+  hub: ControlRoomView,
   'admin-workspaces': AdminWorkspaces,
   'admin-people': AdminPeople,
   'admin-badges': AdminBadgesView,
@@ -195,7 +195,7 @@ const VIEWS: Views = {
 export const VIEW_KINDS = Object.keys(VIEWS) as readonly ViewKind[];
 
 /** Kinds whose view reads the address itself, and stays mounted as the reader moves between its pages. */
-const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout']);
+const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout', 'hub']);
 
 /** Kinds that hold the one work list: another view or filter of it is the same page, so its menus, its place, and an item open beside it stay. */
 const LISTS: ReadonlySet<ViewKind> = new Set<ViewKind>(['map', 'space-work']);

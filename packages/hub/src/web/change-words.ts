@@ -2,8 +2,8 @@
  * How an audit act reads in a sentence (VAN-5048 point 4): the verb for
  * each act the hub records, and a word for each kind of act a reader
  * filters by. An act with no verb here reads as its own name, spaced. A
- * verb that says `someone` names, in its place, the person the act was
- * about, when the act kept them.
+ * verb that says `someone` or `something` names, in its place, the person
+ * the act was about or the things it moved, when the act kept them.
  */
 
 const VERBS: Readonly<Record<string, string>> = {
@@ -41,6 +41,8 @@ const VERBS: Readonly<Record<string, string>> = {
   'standard.exception.ask': 'asked for an exception in',
   'standard.ruling': 'ruled on',
   'scopes.write': 'changed the tree of areas',
+  'tool.give': 'gave something to',
+  'tool.take': 'took something back from',
   'secret.put': 'set a secret',
   'secret.delete': 'removed a secret',
   'token.create': 'made a token',
@@ -116,6 +118,13 @@ const VERBS: Readonly<Record<string, string>> = {
 
 /** The verb an act reads as. */
 export const verbOf = (what: string): string => VERBS[what] ?? what.replace(/[._]/g, ' ');
+
+/** An act's verb with the person and the things it kept named in it. */
+export const saidOf = (a: { readonly what: string; readonly things?: string }, whom?: string): string => {
+  const verb = verbOf(a.what);
+  const named = whom ? verb.replace('someone', whom) : verb;
+  return a.things ? named.replace('something', a.things) : named;
+};
 
 const KINDS: Readonly<Record<string, string>> = {
   workspace: 'Workspaces',

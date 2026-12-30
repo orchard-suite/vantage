@@ -32,6 +32,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-pagepick>.field{width:100%;height:40px}
 .st-body{min-width:0;width:100%;max-width:1040px;padding:28px 40px 72px;display:flex;flex-direction:column;gap:24px}
 .st-body.wide{max-width:1320px}
+.sett.alone{grid-template-columns:minmax(0,1fr);background:none}
 .st-reads{display:contents}
 .st-body>.phead{margin-bottom:4px}
 .st-anchor{scroll-margin-top:16px}
@@ -293,4 +294,6 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 @container main (max-width:860px){.st-body{padding:24px 24px 64px}.st-ex{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container main (max-width:760px){.sett{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;background:none}.st-pick,.st-pick>.vt-seg{width:100%}.st-pick>.vt-seg>button{flex:1}.st-nav{display:none}.st-pagepick{display:block}.st-body{padding:20px 16px 40px}.st-row{grid-template-columns:minmax(0,1fr)}.st-ctl{justify-content:flex-start}.st-themes{grid-template-columns:minmax(0,1fr)}.st-homes{grid-template-columns:repeat(2,minmax(0,1fr))}.st-radios{width:100%}.st-radios label{padding:10px 0}.st-order .grip{width:44px;height:44px}.st-theme{flex-direction:row;align-items:center}.st-theme .st-mini{width:96px;flex:none}.st-theme .lbl{flex:1;flex-direction:column;align-items:flex-start}.st-tr{grid-template-columns:minmax(0,1fr) auto}.st-tr.h{display:none}.st-td[data-l]{grid-column:1;color:var(--muted);font-size:var(--fs-s)}.st-td[data-l]::before{content:attr(data-l) ": ";flex:none;color:var(--faint)}.st-td.end{grid-column:2;grid-row:1}.st-tr:has(.spr-give){grid-template-columns:minmax(0,1fr)}.st-tr:has(.spr-give) .st-td.end{grid-column:1;grid-row:auto}.st-make{grid-template-columns:minmax(0,1fr)}.st-form{grid-template-columns:28px minmax(0,1fr)}.st-form .go{grid-column:1/-1;justify-content:flex-start}}
 @media (max-width:640px){.st-hint,.st-keys{display:none!important}.st-ex{grid-template-columns:minmax(0,1fr)}.st-mi{min-height:56px}}
+.sett.alone>.st-body{max-width:none;padding:24px 24px 0}
+@media (max-width:640px){.sett.alone>.st-body{padding:20px 16px 0}}
 `;

@@ -122,7 +122,7 @@ export const machOf = (l: Line): number => sum(l.mach);
 export const coveredOf = (l: Line): number => [...l.used].reduce((s, [d, v]) => s + ((l.rep.get(d) ?? 0) > 0 ? v : 0), 0);
 
 /** Every person and app with use, machine work, reports, or runs in the month, people first, each by what they used. */
-export function linesOf(f: MoneyFacts, keys: readonly GatewayKey[], machines: readonly MachinePerson[] = []): Line[] {
+export function linesOf(f: Pick<MoneyFacts, 'members' | 'gateway' | 'days'>, keys: readonly GatewayKey[], machines: readonly MachinePerson[] = []): Line[] {
   const byEmail = new Map(f.members.flatMap((m) => (m.email ? [[m.email, m] as const] : [])));
   const byName = new Map(f.members.map((m) => [m.name.toLowerCase(), m]));
   const byId = new Map(f.members.map((m) => [m.id, m]));

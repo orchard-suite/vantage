@@ -1,0 +1,315 @@
+/**
+ * The Control room, whole (VAN-5048): every person with what they hold, how
+ * they use it, what they cost, and what they may open, beside what waits on
+ * an admin, what runs, and what people changed this week. The page narrows
+ * it by itself. Each person's use is there only for a reader who may see
+ * it (VAN-3094); everybody else gets the hub's counts together.
+ */
+import type { AppContext } from '../../context.ts';
+import type { Principal } from '../../auth/principal.ts';
+import { addMonths, dayOf, monthKey, monthStart } from '../../day.ts';
+import { clockText, type PersonAct } from '../changes-data.ts';
+import { saidOf } from '../change-words.ts';
+import { can, overrides, ROLE_WORDS, type SystemRole } from '../../roles.ts';
+import { orgLimits, personLimits } from '../../revise/limits.ts';
+import { grants, people, spaces, teams, type HeldPerson, type HeldTeam, type Teams } from '../../shared/facts.ts';
+import { lastUsedSql } from '../../auth/agents.ts';
+import { sproutSettings } from '../../sprout/settings.ts';
+import { thumbsIn } from '../../sprout/corrections-read.ts';
+import { checksOf } from '../../sprout/watch/checks.ts';
+import { openProblems } from '../../sprout/watch/problems.ts';
+import { computersNow } from '../../sprout/room/computers.ts';
+import { roomNow } from '../../sprout/room/keep.ts';
+import { hubFacts } from '../hub-map-data.ts';
+import { hubMapModel } from '../hub-map.ts';
+import { readsPeople } from '../friction-room-data.ts';
+import { dayName, fullMonth } from '../money-days.ts';
+import { sproutHref } from '../sprout-paths.ts';
+import { appTitles, countsIn, lastDays } from '../sprout-console/facts.ts';
+import { timeOf } from '../sprout-console/trouble.ts';
+import { USE_DAYS } from '../../money/uses.ts';
+import { forAPerson } from '../../toolshed/holdings.ts';
+import { gapsOf, heldBy, type Held } from './held.ts';
+import { needsOf } from './needs.ts';
+import { NO_TEAM } from './paths.ts';
+import { computersPart, partsOf } from './parts.ts';
+import { seatsOf } from './seats.ts';
+import type { About, Everybody, PaneChange, PaneModel, PanePerson, PaneTool, SpaceRole } from './shape.ts';
+import { spentIn, sum, type PersonMoney } from './spent.ts';
+
+const MONTHS = 12;
+const TEAMLESS = { id: NO_TEAM, name: 'No team' } as const;
+const NO_MONEY: PersonMoney = { spend: [], rep: [], asked: [], counted: 0, cuts: { space: {}, model: {}, job: {} } };
+
+const SETUP: PaneModel['setup'] = [
+  {
+    title: 'For everyone',
+    links: [
+      { label: 'Hub settings', href: '/admin/settings' },
+      { label: 'Records and standards', href: '/admin/records' },
+      { label: 'Organization and rules', href: '/admin/organization' },
+      { label: 'What is kept', href: '/admin/data' },
+      { label: 'Badges', href: '/admin/badges' },
+    ],
+  },
+  {
+    title: 'Sprout',
+    links: [
+      { label: 'Voice and rules', href: sproutHref('voice') },
+      { label: 'Models and computers', href: sproutHref('models') },
+      { label: 'Agents and skills', href: sproutHref('agents') },
+      { label: 'Rollout waves', href: sproutHref('people') },
+      { label: 'Limits for everyone', href: sproutHref('limits') },
+      { label: 'Safety', href: sproutHref('safety') },
+      { label: 'Versions', href: sproutHref('versions') },
+    ],
+  },
+];
+
+/** The month an address asks for, this one where it names none or one to come. */
+export function monthAsked(key: string | undefined, now = new Date()): Date {
+  const this_ = monthStart(now);
+  return Array.from({ length: MONTHS }, (_, i) => addMonths(this_, -i)).find((m) => monthKey(m) === key) ?? this_;
+}
+
+/** Their one row in the grid: the team their record names, else the smallest they are in, so a team's rows add up to the whole. */
+export function homeTeam(u: Pick<HeldPerson, 'id'>, named: string | null | undefined, t: Teams, size: ReadonlyMap<string, number>): HeldTeam | undefined {
+  const words = named?.trim().toLowerCase();
+  const all = [...t.byId.values()];
+  const own = words ? all.find((x) => x.name.trim().toLowerCase() === words || x.slug === words) : undefined;
+  if (own) return own;
+  return (t.ofPerson.get(u.id) ?? []).flatMap((id) => t.byId.get(id) ?? []).sort((a, b) => (size.get(a.id) ?? 0) - (size.get(b.id) ?? 0) || a.name.localeCompare(b.name))[0];
+}
+
+const RANK: Readonly<Record<SpaceRole, number>> = { owner: 2, edit: 1, read: 0 };
+
+/** Every open team space, and what each person may do there. */
+async function reach(ctx: AppContext, orgId: string, folk: readonly HeldPerson[]): Promise<{ readonly spaces: PaneModel['spaces']; readonly of: ReadonlyMap<string, Record<string, SpaceRole>> }> {
+  const [all, held, groups] = await Promise.all([spaces(ctx.dbRead, orgId), grants(ctx.dbRead, orgId), teams(ctx.dbRead, orgId)]);
+  const of = new Map<string, Record<string, SpaceRole>>();
+  const give = (user: string, space: string, role: SpaceRole): void => {
+    const mine = of.get(user) ?? {};
+    if (!mine[space] || RANK[role] > RANK[mine[space]]) mine[space] = role;
+    of.set(user, mine);
+  };
+  const inTeam = new Map<string, string[]>();
+  for (const [user, ids] of groups.ofPerson) for (const id of ids) inTeam.set(id, [...(inTeam.get(id) ?? []), user]);
+  const open = all.rows.filter((w) => w.kind === 'team' && !w.disabled_at);
+  for (const w of open) {
+    if (w.owner_user_id) give(w.owner_user_id, w.id, 'owner');
+    for (const g of held.get(w.id) ?? []) for (const user of g.subject_kind === 'user' ? [g.subject_id] : g.subject_kind === 'team' ? (inTeam.get(g.subject_id) ?? []) : folk.map((u) => u.id)) give(user, w.id, g.role === 'author' ? 'edit' : 'read');
+  }
+  return { spaces: open.map((w) => ({ id: w.id, slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name)), of };
+}
+
+/** Days since each person's agents, chats, or gateway key last did anything. */
+async function lastSeen(ctx: AppContext, orgId: string): Promise<ReadonlyMap<string, string>> {
+  const db = ctx.dbRead;
+  const [asked, agents] = await Promise.all([
+    db.query<{ id: string; day: string }>("select user_id as id, to_char(max(day), 'YYYY-MM-DD') as day from sprout_person_days where org_id = $1 group by 1", [orgId]),
+    db.query<{ id: string; at: Date | null }>(`select a.user_id as id, max(${lastUsedSql('a')}) as at from agents a where a.org_id = $1 and a.revoked_at is null group by 1`, [orgId]),
+  ]);
+  const out = new Map(asked.map((r) => [r.id, r.day]));
+  for (const a of agents) if (a.at && dayOf(new Date(a.at)) > (out.get(a.id) ?? '')) out.set(a.id, dayOf(new Date(a.at)));
+  return out;
+}
+
+const daysBetween = (from: string, to: string): number => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
+
+/** What an act was about, by the names it kept, so a scope keeps it. */
+function aboutOf(a: PersonAct, m: Pick<PaneModel, 'teams' | 'tools' | 'spaces'>, folk: ReadonlyMap<string, PanePerson>): About {
+  const names = [a.target, a.whom].flatMap((x) => (x ? [x.toLowerCase()] : []));
+  const at = <T extends { readonly id: string; readonly name: string }>(list: readonly T[]): T | undefined => list.find((x) => x.id && names.includes(x.name.toLowerCase()));
+  const person = names.map((n) => folk.get(n)).find(Boolean);
+  const [team, tool, space] = [at(m.teams), at(m.tools), at(m.spaces)];
+  return { ...(person ? { person: person.id } : {}), ...(team ? { team: team.id } : person?.team ? { team: person.team } : {}), ...(tool ? { tool: tool.id } : {}), ...(space ? { spaces: [space.id] } : {}) };
+}
+
+function whenSaid(at: Date, today: string): string {
+  const day = dayOf(at);
+  const n = daysBetween(day, today);
+  return `${n === 0 ? 'Today' : n === 1 ? 'Yesterday' : dayName(day)}, ${clockText(at)}`;
+}
+
+/** The hub's counts for everybody together. */
+async function everybody(ctx: AppContext, orgId: string, days: readonly string[], held: Held): Promise<Everybody> {
+  const db = ctx.dbRead;
+  const [used, month] = await Promise.all([
+    countsIn(db, orgId, lastDays(USE_DAYS)),
+    db.query<{ day: string; turns: number }>("select to_char(day, 'YYYY-MM-DD') as day, sum(turns)::int as turns from sprout_person_days where org_id = $1 and day between $2::date and $3::date group by 1", [orgId, days[0]!, days.at(-1)!]),
+  ]);
+  const tools: Record<string, [number, number]> = {};
+  for (const t of used.acts()) {
+    const id = t.key.split('/')[0]!.toLowerCase();
+    const at = (tools[id] ??= [0, 0]);
+    at[0] += t.n;
+    at[1] += t.total;
+  }
+  const by = new Map(month.map((r) => [r.day, r.turns]));
+  const mine = held.sprout.filter((u) => u.has);
+  return { asked: days.map((d) => by.get(d) ?? 0), active: mine.filter((u) => u.last && u.last >= days[0]!).length, week: mine.filter((u) => u.days > 0).length, tools };
+}
+
+/** How good the answers of the last 30 days were, as shares. */
+async function answersOf(ctx: AppContext, orgId: string): Promise<PaneModel['answers']> {
+  const db = ctx.dbRead;
+  const span = lastDays(USE_DAYS);
+  const [thumbs, counts, checks] = await Promise.all([thumbsIn(db, orgId, timeOf(span)), countsIn(db, orgId, span), checksOf(db, orgId)]);
+  const rated = thumbs.reduce((t, x) => t + x.n, 0);
+  const ran = checks.filter((c) => c.last?.state === 'passed' || c.last?.state === 'failed');
+  const finished = counts.finished();
+  return [
+    ...(rated ? [{ name: 'Thumbs up', share: thumbs.reduce((t, x) => t + (x.rating === 'up' ? x.n : 0), 0) / rated }] : []),
+    ...(finished === undefined ? [] : [{ name: 'Finished', share: finished }]),
+    ...(ran.length ? [{ name: 'Your checks passed', share: ran.filter((c) => c.last!.state === 'passed').length / ran.length }] : []),
+  ];
+}
+
+export async function paneModel(ctx: AppContext, p: Principal, asked?: string, now = new Date()): Promise<PaneModel> {
+  const db = ctx.dbRead;
+  const { orgId } = p;
+  const month = monthAsked(asked, now);
+  const key = monthKey(month);
+  const today = dayOf(now);
+  const seesUse = readsPeople(p);
+  const s = await sproutSettings(db, orgId);
+  const folk = await people(db, orgId);
+  const everyone = [...folk.byId.values()];
+  const [spent, held, access, groups, places, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles] = await Promise.all([
+    spentIn(ctx, orgId, month, now),
+    heldBy(ctx, orgId, s, seesUse),
+    reach(ctx, orgId, everyone.filter((u) => !u.disabled)),
+    teams(db, orgId),
+    db.query<{ id: string; role: string | null; team: string | null }>('select user_id as id, role, team from person_roles where org_id = $1', [orgId]).then((r) => new Map(r.map((x) => [x.id, x]))),
+    lastSeen(ctx, orgId),
+    orgLimits(db, ctx.config, orgId),
+    personLimits(db, orgId).then((l) => new Map(l.map((x) => [x.userId, x]))),
+    hubFacts(ctx, orgId, p.userId, overrides(p), now),
+    appTitles(db, orgId),
+    openProblems(db, orgId),
+    db.query<{ id: string; person: string }>("select id, user_id as person from sprout_limit_asks where org_id = $1 and state = 'open' order by at", [orgId]),
+    roomNow(db, orgId),
+    computersNow(db, orgId),
+    answersOf(ctx, orgId),
+    db.query<{ id: string; system: SystemRole | null; reader: boolean }>('select id, system_role as system, is_reader as reader from users where org_id = $1 and (system_role is not null or is_reader)', [orgId]).then((r) => new Map(r.map((x) => [x.id, x]))),
+  ]);
+  const size = new Map<string, number>();
+  for (const ids of groups.ofPerson.values()) for (const id of ids) size.set(id, (size.get(id) ?? 0) + 1);
+  const all = await spaces(db, orgId);
+  const stranded = new Set(all.rows.filter((w) => w.kind === 'personal' && !w.disabled_at && w.owner_user_id && folk.byId.get(w.owner_user_id)?.disabled).map((w) => w.owner_user_id!));
+  // Someone who left and left nothing behind is found by a search alone.
+  const away = new Set(everyone.filter((u) => u.disabled && !held.people.has(u.id) && !stranded.has(u.id) && sum(spent.people.get(u.id)?.spend ?? []) < 0.005).map((u) => u.id));
+  const home = new Map(everyone.map((u) => [u.id, homeTeam(u, places.get(u.id)?.team, groups, size)]));
+  const gaps = new Map<string, readonly string[]>();
+  if (held.shed.state === 'read') {
+    const by = new Map<string, { id: string; tools: ReadonlySet<string> }[]>();
+    for (const u of everyone) if (!u.disabled && home.get(u.id)) by.set(home.get(u.id)!.id, [...(by.get(home.get(u.id)!.id) ?? []), { id: u.id, tools: new Set(held.people.get(u.id)?.keys() ?? []) }]);
+    for (const team of by.values()) for (const [id, g] of gapsOf(team)) if (g.length) gaps.set(id, g);
+  }
+  const rows = everyone.map((u): PanePerson => {
+    const m = spent.people.get(u.id) ?? NO_MONEY;
+    const at = home.get(u.id);
+    const role = roles.get(u.id);
+    const also = (groups.ofPerson.get(u.id) ?? []).flatMap((id) => (id === at?.id ? [] : (groups.byId.get(id)?.name ?? [])));
+    const used = [seen.get(u.id), spent.days[lastDay(m.spend)]].filter((d): d is string => !!d).sort().at(-1);
+    const work = places.get(u.id)?.role;
+    const cap = own.get(u.id)?.monthlyUsd;
+    return {
+      id: u.id,
+      name: u.displayName ?? u.email ?? u.subject,
+      ...(work ? { title: work } : {}),
+      team: at?.id ?? NO_TEAM,
+      ...(also.length ? { also } : {}),
+      role: role?.system ? ROLE_WORDS[role.system] : role?.reader ? 'Org reader' : 'Member',
+      ...(u.disabled ? { left: true as const, ...(away.has(u.id) ? { away: true as const } : {}) } : u.pending ? { invited: true as const } : {}),
+      last: used && seesUse ? daysBetween(used, today) : null,
+      hold: Object.fromEntries(held.people.get(u.id) ?? []),
+      gaps: gaps.get(u.id) ?? [],
+      spend: m.spend,
+      rep: m.rep,
+      asked: seesUse ? m.asked : [],
+      spaces: access.of.get(u.id) ?? {},
+      limit: cap === undefined ? limits.monthlyUsd : cap,
+      counted: seesUse ? m.counted : 0,
+      cuts: m.cuts,
+    };
+  });
+  // What each person cost Sprout is theirs to be seen by few: without that right it stands as one line for everybody.
+  const cost = seesUse ? { rows, apart: spent.apart } : await withoutSprout(ctx, orgId, spent.days, rows, spent.apart);
+  const n = new Map<string, number>();
+  for (const r of rows) for (const id of Object.keys(r.hold)) n.set(id, (n.get(id) ?? 0) + 1);
+  const gives = overrides(p) && held.shed.state === 'read' && held.shed.holds.changes;
+  const tools: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives ? givable(held, id) : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
+  const present = rows.filter((r) => !r.away);
+  const used = new Set(present.map((r) => r.team));
+  const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name, ...(t.externalGroup ? { group: true as const } : {}) })).sort((a, b) => a.name.localeCompare(b.name));
+  const base = { teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
+  const map = hubMapModel(facts, can(p, 'changes', 'act'));
+  const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
+  const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(folk.byId.get(r.id)?.email ? [[folk.byId.get(r.id)!.email!.toLowerCase(), r] as const] : [])]));
+  const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? x) : '');
+  const changes = facts.changes.people.map((a): PaneChange => {
+    const u = a.undo && can(p, 'changes', 'act') && (!a.undo.platform || gives) ? a.undo : undefined;
+    return { id: a.id, when: whenSaid(a.at, today), who: named(a.who), what: `${saidOf(a, named(a.whom))}${a.target ? ` ${named(a.target)}` : ''}`, ...aboutOf(a, base, byName), ...(u ? { undo: u } : {}) };
+  });
+  return {
+    month: key,
+    monthName: fullMonth(key),
+    months: Array.from({ length: MONTHS }, (_, i) => monthKey(addMonths(monthStart(now), -i))).map((k) => ({ key: k, label: fullMonth(k, k.slice(0, 4) !== today.slice(0, 4)) })),
+    days: spent.days.map(dayName),
+    ...base,
+    people: cost.rows,
+    apart: cost.apart,
+    needs: needsOf({ hub: map.needs, facts, problems, people: present, held, spent, gives, asks: seesUse ? asks : [], stranded, spaceId: (slug) => bySlug.get(slug) }),
+    parts: partsOf(map, computersPart(room, computers)),
+    changes,
+    seats: seatsOf(s.seat, can(p, 'sprout', 'act')),
+    answers,
+    ...(seesUse ? {} : { everybody: await everybody(ctx, orgId, spent.days, held) }),
+    gives,
+    says: saysOf(held, seesUse),
+    setup: SETUP,
+  };
+}
+
+/** Whom the Toolshed can give a tool to, where it can. */
+function givable(held: Held, id: string): Pick<PaneTool, 'to'> {
+  const t = held.shed.state === 'read' ? held.shed.holds.tools.get(id) : undefined;
+  return !t ? {} : t.shelf || t.parts.some(forAPerson) ? { to: 'anyone' } : t.parts.length ? { to: 'group' } : {};
+}
+
+const lastDay = (spend: readonly number[]): number => spend.reduce((last, v, i) => (v > 0 ? i : last), -1);
+const runs = (on: { readonly sprout: boolean; readonly computer: boolean } | undefined): PaneTool['on'] => (on?.sprout && on.computer ? 'both' : on?.computer ? 'computer' : 'sprout');
+
+function saysOf(held: Held, seesUse: boolean): string[] {
+  return [
+    ...(held.shed.state === 'off' ? ['This hub reads no Toolshed, so the tools here are the ones Sprout itself opens.'] : held.shed.state === 'failed' ? [held.shed.coming ? 'Who holds which tool is still being read. Look again in a minute.' : 'The Toolshed does not answer, so who holds which tool is not all here.'] : held.shed.error ? ['The Toolshed did not answer just now, so this is what it said before.'] : []),
+    ...(held.computers ? ['What people used on their own computers could not be read.'] : []),
+    ...(seesUse ? [] : ['Who used what, and how much, shows to a Platform admin or an organization reader.']),
+  ];
+}
+
+/** Each person without what they cost Sprout, which stands as one line for everybody. */
+async function withoutSprout(ctx: AppContext, orgId: string, days: readonly string[], rows: readonly PanePerson[], apart: PaneModel['apart']): Promise<Pick<PaneModel, 'apart'> & { readonly rows: readonly PanePerson[] }> {
+  const paid = await ctx.dbRead.query<{ id: string; day: string; usd: number }>("select user_id as id, to_char(day, 'YYYY-MM-DD') as day, total as usd from sprout_person_counts where org_id = $1 and what = 'hub' and day between $2::date and $3::date", [orgId, days[0]!, days.at(-1)!]);
+  const at = new Map(days.map((d, i) => [d, i]));
+  const total = days.map(() => 0);
+  const of = new Map<string, number[]>();
+  for (const x of paid) {
+    const i = at.get(x.day)!;
+    total[i]! += x.usd;
+    of.set(x.id, (of.get(x.id) ?? days.map(() => 0)).map((v, k) => (k === i ? v + x.usd : v)));
+  }
+  const cents = (v: number): number => Math.round(v * 100) / 100;
+  const less = (v: readonly number[], by: readonly number[]): readonly number[] => {
+    const left = v.map((n, i) => Math.max(0, cents(n - by[i]!)));
+    return left.some(Boolean) ? left : [];
+  };
+  const quiet = { space: {}, model: {}, job: {} };
+  const theirs = rows.map((r): PanePerson => {
+    const by = of.get(r.id);
+    return { ...r, ...(by ? { spend: less(r.spend, by), rep: less(r.rep, by) } : {}), cuts: quiet };
+  });
+  const row = total.map(cents);
+  return { rows: theirs, apart: [...(row.some(Boolean) ? [{ name: 'Sprout, for everyone', spend: row, rep: row }] : []), ...apart] };
+}

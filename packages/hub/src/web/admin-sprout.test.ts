@@ -71,6 +71,9 @@ describe("Sprout's admin page", () => {
     const { admin, owner, conversation } = t.made;
     for (let i = 0; i < 6; i++) await recordTurn(t.ctx.db, { ...owner, conversationId: conversation, model: 'claude-test', outcome: 'done', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, did: { acts: { 'mail/search': { calls: 2, errors: 1 } }, fails: [{ at: new Date(), app: 'mail', act: 'search', kind: 'refused', code: '400', fields: [], past: false }], parts: {}, again: false } });
     await foldTurns(t.ctx);
+    // Each answer is in its person's own counts once, however often the fold runs: the admins' one page adds these up.
+    await foldTurns(t.ctx);
+    expect(await t.ctx.db.query('select what, key, n, round(total::numeric, 3)::float8 as total from sprout_person_counts order by what, key')).toEqual([{ what: 'app', key: 'mail', n: 12, total: 6 }, { what: 'hub', key: 'hub', n: 9, total: 0.095 }, { what: 'model', key: 'claude-other', n: 1, total: 0.005 }, { what: 'model', key: 'claude-test', n: 8, total: 0.09 }]);
     const reader = await t.bearer('rae', { system: 'reader' });
     const id = (await t.ctx.db.query<{ id: string }>('select id from sprout_problems'))[0]!.id;
     const paths = ['', ...SPROUT_PAGES.map((x) => `/${x}`), ...Object.keys(SPROUT_UNDER).map((x) => `/${x}`), `/failures/${id}`, `/help/${owner.userId}`, '/voice/card/rules'];

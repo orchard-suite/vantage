@@ -207,6 +207,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   sprout_tool_fails: none('history'),
   sprout_day_counts: none('history'),
   sprout_person_days: none('history'),
+  sprout_person_counts: none('history'),
   sprout_problems: none('history'),
   sprout_trials: none('history'),
   sprout_undescribed: none('machinery'),

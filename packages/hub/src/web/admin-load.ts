@@ -139,6 +139,11 @@ function budgetLine(v: LoadView, kind: BudgetKind, name: string, warn: number | 
   };
 }
 
+/** Each budget that is set, whatever it is for, with where it stands now: one past its number first. */
+export function budgetsNow(v: LoadView): readonly (BudgetLine & { readonly kind: string })[] {
+  return BUDGET_KINDS.flatMap((kind) => Object.entries(v.budgets[kind]).map(([name, b]) => ({ ...budgetLine(v, kind, name, b.warn ?? null, 'limit' in b ? (b.limit ?? null) : null), kind: BUDGET_TITLES[kind] }))).sort((a, b) => Number(!!b.state) - Number(!!a.state));
+}
+
 /** Names a new budget could hold: callers and sources seen in the window, spaces, and each kind of work. */
 function names(v: LoadView, kind: BudgetKind): string[] {
   if (kind === 'items') return (v.census?.spaces ?? []).map((s) => s.slug);

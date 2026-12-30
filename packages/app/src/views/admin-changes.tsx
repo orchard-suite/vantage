@@ -114,14 +114,14 @@ export function AdminChanges({ view: m }: { readonly view: Changes }) {
       <div className="cg-cols">
         <section aria-labelledby="cg-people">
           <h2 id="cg-people">By people</h2>
-          <p className="hb-sub">
+          <p className="cg-sub">
             {m.window}: {n === 1 ? '1 act' : `${n}${m.more ? '+' : ''} acts`}.{m.more ? ' Narrow the filters to see the rest.' : ''}
           </p>
           <Days days={m.people} row={(a) => <ActRow key={a.id} a={a} />} none="No act by a person matches." />
         </section>
         <section aria-labelledby="cg-machines">
           <h2 id="cg-machines">By machines</h2>
-          <p className="hb-sub">Connectors, publications, jobs, and the hub, one line per source and hour.</p>
+          <p className="cg-sub">Connectors, publications, jobs, and the hub, one line per source and hour.</p>
           <Days days={m.machines} row={(x, i) => <FoldRow key={`${x.at}${x.source}${i}`} x={x} />} none="No machine act matches." />
         </section>
       </div>

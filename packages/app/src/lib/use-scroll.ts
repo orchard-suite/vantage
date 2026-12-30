@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, type RefObject } from 'react';
 import { anchored } from './anchor.ts';
+import { pageOf } from './api.ts';
 import { here } from './router.ts';
 
 /**
@@ -36,7 +37,7 @@ export function useScroll(box: RefObject<HTMLElement | null>, href: string, draw
   useEffect(() => {
     // Back to another part of the same page is no arrival.
     const pop = (): void => {
-      popped.current = here() !== last.current;
+      popped.current = pageOf(here()) !== last.current;
     };
     // A link to a part of the page shown, or Back to one, moves the hash alone.
     const part = (): void => anchored(location.hash)?.scrollIntoView();

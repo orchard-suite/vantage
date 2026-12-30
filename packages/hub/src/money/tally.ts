@@ -35,18 +35,20 @@ interface Held<T> {
 const held = new WeakMap<AppContext, Map<string, Held<unknown>>>();
 
 /**
- * What Tally answers at `path` for a month (YYYY-MM). `parse` turns its
+ * What Tally answers at `path` for a month (YYYY-MM), or for what `query`
+ * asks in its place. `parse` turns its
  * answer into the value and when Tally read its source, and throws when it
  * cannot.
  */
-export async function tallyRead<T>(ctx: AppContext, path: string, month: string, parse: (body: unknown, now: number) => { readonly read: Date; readonly value: T }, now = Date.now()): Promise<TallyRead<T>> {
+export async function tallyRead<T>(ctx: AppContext, path: string, month: string | { readonly days: number }, parse: (body: unknown, now: number) => { readonly read: Date; readonly value: T }, now = Date.now()): Promise<TallyRead<T>> {
   const { TALLY_URL: base, TALLY_TOKEN: token } = ctx.config;
   if (!base) return { state: 'off' };
   // A token kept in a secret that has not reached the hub yet: Tally is there, and the room says why it cannot read it.
   if (!token) return { state: 'failed', error: 'The hub has TALLY_URL but no TALLY_TOKEN.' };
   let reads = held.get(ctx);
   if (!reads) held.set(ctx, (reads = new Map()));
-  const key = `${path} ${month}`;
+  const query = typeof month === 'string' ? `month=${encodeURIComponent(month)}` : `days=${month.days}`;
+  const key = `${path} ${query}`;
   const h = (reads.get(key) ?? {}) as Held<T>;
   reads.set(key, h);
   if (h.absent !== undefined && now - h.absent < FRESH_MS) return { state: 'off' };
@@ -54,7 +56,7 @@ export async function tallyRead<T>(ctx: AppContext, path: string, month: string,
   const waiting = h.error && now - h.error.at < RETRY_MS;
   if (!fresh && !waiting) {
     try {
-      const res = await ctx.fetch(`${base}${path}?month=${encodeURIComponent(month)}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const res = await ctx.fetch(`${base}${path}?${query}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (res.status === 404) {
         reads.set(key, { absent: now });
         return { state: 'off' };
@@ -66,7 +68,7 @@ export async function tallyRead<T>(ctx: AppContext, path: string, month: string,
     } catch (err) {
       const message = err instanceof z.ZodError ? 'Tally answered in a shape the hub does not read' : err instanceof Error ? err.message : String(err);
       h.error = { message, at: now };
-      ctx.log.warn('money.tally.failed', { path, month, error: message });
+      ctx.log.warn('money.tally.failed', { path, query, error: message });
     }
   }
   if (h.good) return { state: 'read', read: h.good.read, value: h.good.value, ...(h.error ? { error: h.error.message } : {}) };

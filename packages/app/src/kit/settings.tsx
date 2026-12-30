@@ -204,9 +204,11 @@ export const ReadsOnly = createContext(false);
  */
 export function SettingsShell({ nav, asks = false, children }: { readonly nav: SettingsNavModel; readonly asks?: boolean; readonly children: ReactNode }) {
   const menu = 'account' in nav.on && nav.on.account === 'menu';
+  // The Control room is the one page of Admin's own work, so it takes the whole width (VAN-5048).
+  const alone = sameOn({ admin: 'control' }, nav.on);
   return (
-    <div className={`sett${menu ? ' st-menu-page' : ''}`}>
-      <SettingsNav nav={nav} />
+    <div className={`sett${menu ? ' st-menu-page' : ''}${alone ? ' alone' : ''}`}>
+      {alone ? null : <SettingsNav nav={nav} />}
       <div className={`st-body${nav.wide ? ' wide' : ''}`}>
         {nav.reads ? (
           <>

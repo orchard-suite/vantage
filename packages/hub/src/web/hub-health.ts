@@ -61,7 +61,7 @@ export async function health(db: Db): Promise<Health> {
 }
 
 /** The audit acts an admin answers for: access, people, policy, limits, and workspaces coming and going. */
-export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'workspace.starters', 'agent.approve', 'agent.access', 'team.create', 'team.member.add', 'team.member.remove', 'user.update', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
+export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'workspace.starters', 'agent.approve', 'agent.access', 'team.create', 'team.member.add', 'team.member.remove', 'tool.give', 'tool.take', 'user.update', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
 
 /** Every day of the window, oldest first, with the acts on work items that day by people, agents, and tokens (a quiet day counts zero); the other kinds as totals; and where the log starts. */
 export async function actsByDay(db: Db, orgId: string, now = new Date()): Promise<Acts> {

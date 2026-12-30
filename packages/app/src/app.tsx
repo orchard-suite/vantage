@@ -14,7 +14,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import type { Crumb, PageModel } from '../../hub/src/web/app-page.ts';
 import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
-import { pageKey, readPage, send, type Fetched } from './lib/api.ts';
+import { pageKey, pageOf, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { reloadPage } from './lib/page-reload.ts';
 import { navigate, settle, takeAsk, useHere } from './lib/router.ts';
@@ -157,7 +157,8 @@ function useLive(): void {
 export function App() {
   const frame = useFrame();
   const client = useQueryClient();
-  const href = useHere();
+  const bar = useHere();
+  const href = pageOf(bar);
   const { fetched, settled, loading } = usePage(href);
   const first = useRef(true);
   /** The page last reported, so a live refresh of the same page is no route change. */
@@ -182,13 +183,13 @@ export function App() {
   useEffect(() => {
     if (!settled) return;
     if (settled.kind === 'elsewhere' || settled.kind === 'release') location.assign(settled.href);
-    else if (settled.kind === 'error' && settled.status === 401) location.assign(signInUrl(href));
+    else if (settled.kind === 'error' && settled.status === 401) location.assign(signInUrl(bar));
     else if (settled.kind === 'error') pageRefused(settled.status);
     else if (settled.kind === 'page' && settled.href !== href) {
       client.setQueryData(pageKey(settled.href), settled);
       settle(settled.href);
     }
-  }, [settled, href, client]);
+  }, [settled, href, bar, client]);
 
   const model: PageModel | undefined = fetched?.kind === 'page' ? fetched.model : undefined;
   const drawn = fetched?.kind === 'page' ? fetched.href : fetched?.href;

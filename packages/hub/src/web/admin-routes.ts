@@ -15,8 +15,6 @@ import type { AdminConnector, AdminPublication } from './admin-flows.ts';
 import { can, opensHub, overrides, requirePlatform, requireRoom, type Room } from '../roles.ts';
 import { adminArea, foldOffer, restrictedAreas } from './admin-areas.ts';
 import { openArea, openedCookie, opensAreas } from '../areas/open.ts';
-import { blockedReason, orgPublications } from '../publishing/repo.ts';
-import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
 import { adminWorkspacesModel } from './admin.ts';
@@ -35,7 +33,7 @@ import { keysModel } from './keys-room.ts';
 import { lifecycleFacts } from './lifecycle-data.ts';
 import { lifecycleModel } from './lifecycle-room.ts';
 import { KEYS_TABS } from './keys-paths.ts';
-import { HUB } from './hub-routes.ts';
+import { HUB } from './admin-pane/paths.ts';
 import { moneyFacts } from './money-data.ts';
 import { moneyCsv, moneyHead, moneyModel } from './money.ts';
 import { moneyJobsCsv, moneyJobsFacts, moneyJobsModel } from './money-jobs.ts';
@@ -55,7 +53,7 @@ import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
 import { changesFilter, changesModel } from './changes.ts';
-import { deploymentsBySource } from './admin-work.ts';
+import { edges } from './admin-edges.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { reachOf } from '../governance/access.ts';
 import { adminAccessModel } from './admin-access.ts';
@@ -86,15 +84,6 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   /** The caller, when they read the room. */
   const reads = (c: Context<HubEnv>, room: Room): Principal => requireRoom(c.get('principal'), room, 'read');
-
-  /** Every connector and publication; `off` holds the ids of disabled workspaces. */
-  const edges = async (orgId: string, off: ReadonlySet<string>): Promise<{ connectors: AdminConnector[]; publications: AdminPublication[] }> => {
-    const [pubs, conns, read, pol] = await Promise.all([orgPublications(ctx.db, orgId), orgConnectors(ctx.db, orgId), deploymentsBySource(ctx.db, orgId), hubPolicy(ctx, orgId)]);
-    return {
-      publications: pubs.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, sourceName: r.source_name, createdByName: r.created_by_name, blocked: blockedReason(r, pol.PUBLICATION_APPROVAL), workspaceOff: off.has(r.workspace_id) })),
-      connectors: conns.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, blocked: connectorBlocked(r, pol.CONNECTOR_APPROVAL), workspaceOff: off.has(r.workspace_id), deployments: read.get(r.id) })),
-    };
-  };
 
   const disabled = (fp: Footprint): Set<string> => new Set(fp.workspaces.filter((w) => w.disabledAt).map((w) => w.id));
 
@@ -167,7 +156,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const tab = CONNECTORS_TABS.find((t) => t === c.req.query('tab')) ?? 'connectors';
     const open = c.req.query('open');
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
-    const [e, since] = await Promise.all([edges(p.orgId, disabled(footprint)), failingSince(ctx.dbRead, p.orgId)]);
+    const [e, since] = await Promise.all([edges(ctx, p.orgId, disabled(footprint)), failingSince(ctx.dbRead, p.orgId)]);
     const opened = tab === 'connectors' ? openedConnector(e.connectors, since, open) : undefined;
     const [runs, drift] = await Promise.all([opened ? openRuns(ctx.dbRead, opened.row.id) : Promise.resolve(undefined), tab === 'drift' ? driftFacts(ctx.dbRead, p.orgId, ctx.config) : Promise.resolve(undefined)]);
     const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: await hubPolicy(ctx, p.orgId), ...(runs ? { reads: runs } : {}), ...(drift ? { drift } : {}) });
@@ -300,7 +289,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
     const detail = await adminWorkspaceDetail(ctx.dbRead, footprint, c.req.param('workspace'));
     if (!detail) throw notFound('workspace');
-    const e = await edges(p.orgId, disabled(footprint));
+    const e = await edges(ctx, p.orgId, disabled(footprint));
     const id = detail.workspace.id;
     const model = adminWorkspaceModel({
       policy: { ...ctx.config, ...(await hubPolicy(ctx, p.orgId)) },

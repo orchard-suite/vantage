@@ -11,6 +11,7 @@ import { collabRoutes } from './collab.ts';
 import { viewerRoutes } from './viewer.ts';
 import { styleRoutes } from './styles.ts';
 import { tokenRoutes } from './tokens.ts';
+import { adminPaneRoutes } from './admin-pane.ts';
 import { adminRoutes } from './admin.ts';
 import { sourceRoutes } from './sources.ts';
 import { mappingRoutes } from './mappings.ts';
@@ -129,6 +130,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', aiAdminRoutes(ctx, reg));
   app.route('/', sproutAdminRoutes(ctx, reg));
   app.route('/', sproutWatchRoutes(ctx, reg));
+  app.route('/', adminPaneRoutes(ctx, reg));
   app.route('/', editorRoutes(ctx, reg));
   app.route('/', flowRoutes(ctx, reg));
   app.route('/', generateRoutes(ctx, reg));
