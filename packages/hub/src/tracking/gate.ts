@@ -47,6 +47,8 @@ export interface Caller {
   readonly jobs?: readonly JobAct[];
   /** For an agent: a delegation in force that gives it the item was granted by the item's owner, so it holds the owner's role there (VAN-2010, VAN-3071). */
   readonly forOwner?: true;
+  /** The caller leads the item's space (VAN-3179); looked up only where the kind has a move for its leads. */
+  readonly lead?: true;
   /** The live claim that keeps the caller from moving the item (tracking/fence.ts): no move is open to them until it ends. */
   readonly fenced?: Claim | undefined;
   /** Who does each step in the item's space (`steps` in its settings, VAN-3135): a move marked with a step takes the gates its level asks for. */
@@ -265,6 +267,9 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
       return isOwner(item.owner, caller) || caller.forOwner === true;
     case 'job':
       return caller.job === true;
+    case 'lead':
+      return caller.lead === true;
+    case 'rule': return false;
   }
   const m = members.get(who);
   return !!m && (m.users.has(caller.userId) || caller.teamIds.some((t) => m.teams.has(t)));
@@ -382,6 +387,8 @@ export function moveText(o: MoveOption): string {
 
 export type GateAnswer = { readonly ok: true; readonly move: LifecycleMove } | { readonly ok: false; readonly why: string; readonly open: readonly MoveOption[]; /** The refusal in one short line for a person; `why` keeps the detail an agent needs. */ readonly say: string; /** The rule that closed the move, without the moves open instead. */ readonly reason: string };
 
+const makers = (m: LifecycleMove): string => (m.who?.join() === 'rule' ? 'a rule alone: no person or agent makes it' : (m.who ?? ['author']).join(' or '));
+
 /** Lets a move through, or refuses it naming the moves this caller may make instead. */
 export function checkMove(def: KindDef, item: ItemState, to: string, caller: Caller, members: Members, given: Given): GateAnswer {
   const open = openMoves(def, item, caller, members);
@@ -402,7 +409,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (review) return refuse(review, move.agentsOnly ? 'A second agent has to check this.' : caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
   if (move.agents && !caller.agent) return refuse(`${move.label ?? 'this move'} is for agents only; a person never makes it. An agent acting for someone who may make it does (VAN-3063)`, 'Only an agent can do this.');
-  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
+  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${makers(move)}`, move.who?.includes('lead') ? 'Only a lead of this space can make this move.' : "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.
   const lacks = weighed(def, move).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
