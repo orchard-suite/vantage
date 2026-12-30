@@ -5,7 +5,8 @@
  * person's own stream (VAN-3080): it says `items` when an item they own,
  * hold, claim, or watch moves, or a run of theirs starts or ends, `files`
  * when something of their own files moves (VAN-5028), and `pulse` with the
- * minutes their agents just worked in (VANW-1378). Both resolve the
+ * minutes their agents just worked in (VANW-1378). They say in turn when an
+ * item's card is in front of them. The document's routes resolve the
  * document the way the bundle does, so a guest link works on them too.
  */
 import { Hono, type Context } from 'hono';
@@ -21,7 +22,8 @@ import { BeatSchema, forReader, PRESENCE_CHANNEL_PREFIX, publishBeat, speakerNam
 import { GUEST_LIMIT } from './pages.ts';
 import { reachOf } from '../tracking/access.ts';
 import { kindNamed } from '../tracking/kinds.ts';
-import { PERSON_EVENTS_PATH } from './app-paths.ts';
+import { ON_PAGE_PATH, PERSON_EVENTS_PATH } from './app-paths.ts';
+import { OnPageSchema, sayOnPage } from '../notify/on-page.ts';
 
 /** Beats per session per minute: a presenter sends at most five a second, with room for bursts. */
 export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };
@@ -128,6 +130,16 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
       cancel: stop,
     });
     return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
+  });
+
+  // The reader has an item's card up, or looked away: a notice of its run is not sent to whoever watches it.
+  app.post(ON_PAGE_PATH, async (c) => {
+    const p = c.get('principal');
+    if (!p) throw new HttpError(401, 'sign in to say what you have open');
+    const said = await body(c, OnPageSchema);
+    // Viewing as someone never says they are there.
+    if (!p.viewAs) await sayOnPage(ctx.db, p, said);
+    return c.body(null, 204);
   });
 
   const beat = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {

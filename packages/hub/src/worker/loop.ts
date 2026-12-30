@@ -21,6 +21,7 @@ import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
+import { runNotice } from '../tracking/run-notices.ts';
 import { goNet, goPass, lookAgain, nudgeRanOut, startFailed } from '../tracking/go-check.ts';
 import { liftEnded } from '../steering/lift.ts';
 import { stalePass } from '../jobs/stale.ts';
@@ -247,6 +248,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
       if (typeof job.payload['goal'] === 'string') return nudgeRanOut(ctx, job.org_id, job.payload['goal']);
       return goPass(ctx, job.org_id).then(() => undefined);
     }
+    // What a started run asks its person, told where they are (ORC-0069 point 9).
+    if (job.kind === 'run-notice') return runNotice(ctx, job.org_id, job.payload);
     // A cap that names what ends it lifts once that ends (VAN-3173).
     if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);
     if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);

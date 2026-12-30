@@ -13,6 +13,7 @@ import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/start-places.ts';
 import { send } from '../lib/api.ts';
+import { useOnPage } from '../lib/on-page.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -176,6 +177,7 @@ function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: 
 /** The card, on the item's page and in the chat that started its run (chat/timeline/run-panel.tsx), where no title is changed. */
 export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?: Title }) {
   const c = m.card;
+  useOnPage('item', m.key);
   const w = useWrite();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());

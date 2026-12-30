@@ -10,6 +10,7 @@ import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { QuestionField } from '../../../mcp/src/ask-fields.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
+import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { CardTop } from './item-card-top.tsx';
@@ -37,7 +38,7 @@ export function FieldsQuestion({ card, fields, onDone, act }: { readonly card: A
   };
   const set = (name: string, v: string): void => setValues((old) => ({ ...old, [name]: v }));
   return (
-    <div className={`iq ${pics.over}`} {...pics.target}>
+    <div className={`iq ${pics.over}`} {...askAt(card.id)} {...pics.target}>
       <div className="iq-head">
         <CardTop act={act}>
           <h2 className="iq-h">{card.header}</h2>

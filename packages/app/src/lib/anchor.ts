@@ -9,3 +9,6 @@ export function anchored(hash: string): HTMLElement | null {
   if (!id) return null;
   return document.getElementById(id) ?? document.querySelector<HTMLElement>(`#main [data-anchor="${CSS.escape(id)}"]`);
 }
+
+/** Marks where a question or a held act is drawn, so a notice of it opens the page there (hub: notify/ask.ts). */
+export const askAt = (id: string | null | undefined): { readonly 'data-anchor'?: string } => (id ? { 'data-anchor': `ask-${id}` } : {});

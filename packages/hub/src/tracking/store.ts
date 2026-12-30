@@ -10,6 +10,7 @@ import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import { queueGoPass } from './go-queue.ts';
+import { queueRunNotice } from './run-notice-queue.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { queueReleasedPass } from '../jobs/released-queue.ts';
@@ -151,6 +152,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position, input.data.type === 'ran');
   // A question is counted against whoever wrote its card (VAN-0014 point 9).
   if (data.type === 'asked') await keepAsked(tx, input.orgId, input.itemId, { agentId: input.actor.agentId, run: input.actor.run ?? null, person: input.actor.userId !== null, header: data.header, words: askWords(data) });
+  // The hub's own question has no caller to tell its people, so it is told once this commits (run-notices.ts); an agent's or a person's is told by its write.
+  if (data.type === 'asked' && input.actor.kind === 'system') await queueRunNotice(tx, input.orgId, { item: input.itemId, question: data.id });
   wroteAt(Number(row.position), input.itemId);
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
