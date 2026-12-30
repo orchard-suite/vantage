@@ -7,7 +7,7 @@
 import { RULES } from '../style.ts';
 import { textWidth } from '../text/measure.ts';
 import { dayNumber, fit, isOpen, shortDay } from './common.ts';
-import type { RoadmapData, RoadmapItem, SpanKind } from './types.ts';
+import type { RoadmapData, RoadmapItem, SpanKind, TeamLoad } from './types.ts';
 
 const O = RULES.roadmap.outcomes;
 const T = RULES.roadmap.text;
@@ -49,7 +49,7 @@ export function spanOf(i: RoadmapItem, today: number): Span | undefined {
   const p50 = i.forecast ? dayNumber(i.forecast.p50) + 1 : undefined;
   const p85 = i.forecast ? dayNumber(i.forecast.p85) + 1 : undefined;
   const began = i.began ? dayNumber(i.began) : undefined;
-  const start = began ?? Math.max(today, (p50 ?? today + 1) - O.leadDays);
+  const start = began ?? Math.max(today, i.forecast?.start ? Math.min(dayNumber(i.forecast.start), (p50 ?? today + 1) - 1) : (p50 ?? today + 1) - O.leadDays);
   const end = Math.max(p85 ?? today + 1, start + 1);
   return {
     start,
@@ -66,6 +66,8 @@ export interface OutcomeBar {
   readonly span: Span;
   /** It waits on open work. */
   readonly blocked: boolean;
+  /** The bars it waits on: what it waits on itself, or in lanes by a field what stands for a parent not drawn. */
+  readonly waits: readonly string[];
   /** It is an initiative with a lane of its own. */
   readonly opens: boolean;
   /** The row of its lane it sits on, from 0. */
@@ -79,6 +81,8 @@ export interface OutcomeLane {
   readonly place?: string;
   /** A place's open items of any kind, drawn or not. */
   readonly work?: number;
+  /** In lanes by team, the team's load over time against its hours. */
+  readonly load?: TeamLoad;
   readonly name: string;
   readonly depth: number;
   readonly done: number;
@@ -109,7 +113,7 @@ const shows = (i: RoadmapItem, start: number, today: number): boolean => {
  * the kind's order with an initiative's own initiatives after it. Bars pack into
  * rows, each bar's name kept clear of the next, at `perDay` pixels a day.
  * Work under no initiative is one lane; with no initiative at all, a lane per
- * horizon.
+ * horizon. In lanes by a field, a lane per value of it.
  */
 export function outcomeLanes(data: RoadmapData, start: number, perDay: number): OutcomeLane[] {
   const today = dayNumber(data.today);
@@ -118,6 +122,7 @@ export function outcomeLanes(data: RoadmapData, start: number, perDay: number): 
   for (const i of data.items) if (i.parent && drawn.has(i.parent)) kids.set(i.parent, [...(kids.get(i.parent) ?? []), i]);
   const isLane = (i: RoadmapItem): boolean => (kids.get(i.key) ?? []).some((k) => shows(k, start, today));
   if (data.byPlace) return data.lanes.map((l) => placeLane(l, data.items.filter((i) => i.lane === l.id && (!i.parent || !drawn.has(i.parent))), start, today, perDay, isLane));
+  if (data.lanesBy) return fieldLanes(data, kids, start, today, perDay);
   const lanes: OutcomeLane[] = [];
   const walk = (i: RoadmapItem, depth: number): void => {
     if (!isLane(i)) return;
@@ -148,6 +153,50 @@ function placeLane(l: RoadmapData['lanes'][number], items: readonly RoadmapItem[
   return { place: l.id, ...(l.work !== undefined ? { work: l.work } : {}), name: l.text, depth: 0, done: items.filter((i) => i.class === 'done').length, total: items.length, ...(lands ? { lands } : {}), landed: false, hue: hueOf(l.id), bars, tracks: tracksOf(bars), earlier: items.filter((i) => i.class === 'done' && !shows(i, start, today)).length };
 }
 
+/** A lane per value of a field (VAN-3050): the work itself as bars, so a parent whose parts are drawn is left to them, each in its own lane. */
+function fieldLanes(data: RoadmapData, kids: ReadonlyMap<string, readonly RoadmapItem[]>, start: number, today: number, perDay: number): OutcomeLane[] {
+  const loads = new Map((data.load ?? []).map((l) => [l.scope, l]));
+  const work = data.items.filter((i) => !kids.has(i.key));
+  const waits = liftedWaits(data, kids);
+  const hues = apart(data.lanes.map((l) => l.id));
+  return data.lanes.flatMap((l) => {
+    const items = work.filter((i) => i.lane === l.id);
+    const load = loads.get(l.id);
+    // A lane with nothing on the scale and nothing open says nothing.
+    if (!items.some((i) => isOpen(i) || shows(i, start, today)) && !load?.weeks.length) return [];
+    const { place: _, ...lane } = placeLane(l, items, start, today, perDay, () => false);
+    return [{ ...lane, hue: hues.get(l.id)!, bars: lane.bars.map((b) => ({ ...b, waits: waits(b.item) })), ...(load ? { load } : {}) }];
+  });
+}
+
+/**
+ * What each bar waits on when parents are not bars themselves: a wait on a
+ * parent is a wait on its part that lands last, and a parent's own wait
+ * holds its part that starts first.
+ */
+function liftedWaits(data: RoadmapData, kids: ReadonlyMap<string, readonly RoadmapItem[]>): (i: RoadmapItem) => readonly string[] {
+  const byKey = new Map(data.items.map((i) => [i.key, i]));
+  const openWork = (key: string, seen = new Set<string>()): RoadmapItem[] => {
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const parts = kids.get(key);
+    return parts ? parts.flatMap((k) => openWork(k.key, seen)) : [byKey.get(key)!].filter((i) => i && isOpen(i));
+  };
+  const first = (xs: readonly RoadmapItem[], by: (i: RoadmapItem) => string): RoadmapItem | undefined => [...xs].sort((a, b) => by(a).localeCompare(by(b)) || a.key.localeCompare(b.key))[0];
+  const last = (key: string): string | undefined => {
+    const open = openWork(key);
+    return open.length ? [...open].sort((a, b) => (b.forecast?.p85 ?? '').localeCompare(a.forecast?.p85 ?? '') || a.key.localeCompare(b.key))[0]!.key : undefined;
+  };
+  const held = new Map<string, string[]>();
+  for (const [parent] of kids) {
+    const waits = byKey.get(parent)?.waitsOn ?? [];
+    if (!waits.length) continue;
+    const starts = first(openWork(parent).filter((i) => !i.began), (i) => i.forecast?.start ?? i.forecast?.p50 ?? '9999');
+    if (starts) held.set(starts.key, [...(held.get(starts.key) ?? []), ...waits]);
+  }
+  return (i) => [...new Set([...i.waitsOn, ...(held.get(i.key) ?? [])].map((k) => (kids.has(k) ? last(k) : k)).filter((k): k is string => k !== undefined && k !== i.key))];
+}
+
 /** Words for when an initiative lands: the day it did, or its 85% day. */
 export const landsWords = (l: { readonly lands?: string; readonly landed: boolean }): string => (l.lands ? `${l.landed ? 'landed' : 'lands'} ${shortDay(l.lands)}` : 'no forecast yet');
 
@@ -176,6 +225,18 @@ export function hueOf(key: string): number {
   return n % OUTCOME_HUES.length;
 }
 
+/** A hue for each lane that stands beside the others: its own, or the next one no lane above it took. */
+function apart(ids: readonly string[]): ReadonlyMap<string, number> {
+  const taken: number[] = [];
+  for (const id of ids) {
+    const round = taken.slice(taken.length - (taken.length % OUTCOME_HUES.length));
+    let hue = hueOf(id);
+    while (round.includes(hue)) hue = (hue + 1) % OUTCOME_HUES.length;
+    taken.push(hue);
+  }
+  return new Map(ids.map((id, i) => [id, taken[i]!]));
+}
+
 /**
  * Bars in start order, each on the first row where it fits after what is
  * there. An open bar keeps room for its whole name after it; a finished one
@@ -196,7 +257,7 @@ function pack(items: readonly RoadmapItem[], today: number, perDay: number, open
     let track = rows.findIndex((r) => r <= span.start);
     if (track < 0) track = rows.push(until) - 1;
     else rows[track] = until;
-    out.push({ item, name, span, blocked, opens: opens(item), track });
+    out.push({ item, name, span, blocked, waits: item.waitsOn, opens: opens(item), track });
   }
   return out;
 }

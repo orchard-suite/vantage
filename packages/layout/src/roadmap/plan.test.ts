@@ -36,3 +36,18 @@ const d: RoadmapData = { ...DATA, milestones: [second, DATA.milestone!] };
 // Oil fields planned to start before the wells it waits on are likely done.
 const SOON: RoadmapData = { ...DATA, items: DATA.items.map((i) => (i.key === 'CMT-24' ? { ...i, planned: { start: '2026-03-11', end: '2026-03-18' } } : i)) };
 
+
+test('in lanes by a field a parent leaves its lane to its parts, a wait on it is on the part that lands last, and a wait is late past the day the work is needed by', () => {
+  const lane = (key: string): string => (['CMT-9', 'CMT-23', 'CMT-24', 'CMT-26'].includes(key) ? 'wells' : 'map');
+  const by = (over: Partial<Record<string, Partial<RoadmapData['items'][number]>>>): RoadmapData => ({ ...DATA, lanesBy: { id: 'scope', text: 'Team' }, lanes: [{ id: 'map', text: 'Map' }, { id: 'wells', text: 'Wells' }], items: DATA.items.map((i) => ({ ...i, lane: lane(i.key), ...over[i.key] })) });
+  const late = (data: RoadmapData) => waitLines(lanesOf(data)).filter((l) => l.to.item.key === 'CMT-22').map((l) => [l.from.item.key, l.late]);
+  const lanes = lanesOf(by({}));
+  expect(lanes.map((l) => l.name)).toEqual(['Map', 'Wells']);
+  const drawn = lanes.flatMap((l) => l.bars.map((b) => b.item.key));
+  expect(drawn).toContain('CMT-24');
+  expect(drawn).not.toContain('CMT-40');
+  // The early game lands with Oil fields, by Mar 20. The crews take four days, so to end by Mar 24 they start on the 21st.
+  const crews = { waitsOn: ['CMT-40'], forecast: { p50: '2026-03-15', p85: '2026-03-19', start: '2026-03-12' } };
+  expect(late(by({ 'CMT-22': { ...crews, promised: '2026-03-24' } }))).toEqual([['CMT-24', false]]);
+  expect(late(by({ 'CMT-22': { ...crews, promised: '2026-03-23' } }))).toEqual([['CMT-24', true]]);
+});
