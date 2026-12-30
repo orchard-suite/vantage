@@ -5,6 +5,7 @@
  * kind's prefix; patch and write change its title, labels, parent, plan, owner, scope, and body
  * through the same put every other door calls.
  */
+import { typeLine } from '../tracking/request-types.ts';
 import { hasHorizon, HORIZONS } from '../tracking/horizon.ts';
 import { pulseOf, pulseWords } from '../tracking/pulse.ts';
 import { codeRow } from '../tracking/codes.ts';
@@ -264,6 +265,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ...(def.moves.some((m) => m.step === 'check') ? [stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))] : []),
         ...(gatesLine(def) ? [gatesLine(def)] : []),
         ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
+        ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request); someone who only files here sets the type and the labels it asks:', ...def.types.map(typeLine)] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
         ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
         ...(within.length ? [`part of: ${within.join(', ')}`] : []),

@@ -8,6 +8,7 @@
  * drop what one of them relies on. A save is refused too when it would
  * break setup that names what it takes away (`../setup/`).
  */
+import { checkTypeOwners } from './request-filing.ts';
 import { BASE_KINDS, parseDocumentText, type BaseKind as BaseKindName, type Document } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -340,6 +341,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   const id = existing?.id ?? randomId();
   const def = await resolved(tx, input.orgId, { id, address }, laid, block?.parts ?? [], built);
   await checkTiers(tx, input.orgId, def);
+  if (block?.types) await checkTypeOwners(tx, input.orgId, def);
   const held = await maybe<{ name: string }>(tx, 'select name from item_kinds where org_id = $1 and address = $2 and document_id is distinct from $3', [input.orgId, address, input.documentId]);
   if (held) throw badRequest(`this space's ${held.name} list is at ${address} already; save this kind under another name`);
   // An unknown is kept in the normal work or to-do of whoever must answer it, never a list of its own (VAN-0007, VAN-3201).

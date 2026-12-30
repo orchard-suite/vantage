@@ -1,0 +1,78 @@
+/**
+ * The types of request a kind takes (VAN-3155), as the hub enforces them:
+ * data on the one request kind, never a kind for each. A kind that lists
+ * its own types takes exactly those, and one that lists none takes its
+ * base's. The `type` label holds the one a request is, so its values are
+ * the list's names.
+ */
+import { REQUEST_NATURES, type Document, type KindLabel, type RequestNature } from '@vantage/model';
+import { badRequest } from '../http.ts';
+import type { KindDef } from './kinds.ts';
+
+export interface RequestType {
+  readonly name: string;
+  readonly title?: string;
+  readonly hint?: string;
+  readonly nature: RequestNature;
+  /** The labels its form asks, in order: what a filer sets, and nothing else. */
+  readonly asks: readonly string[];
+  /** Who owns a new one: a person by email, or `team:<slug>`. */
+  readonly owner?: string;
+  /** Its requests are open; private when absent. */
+  readonly open?: true;
+}
+
+type Block = NonNullable<Document['kind']>;
+
+/** The types a kind takes: the list it names, its base's, or its base's under the values of a `type` label it wrote itself. */
+export function layTypes(k: Block, root: string | undefined, base: readonly RequestType[] | undefined): readonly RequestType[] | undefined {
+  const own = k.labels?.find((l) => l.name === 'type');
+  if (k.types) {
+    if (root !== 'request') throw badRequest(`kind ${k.name} lists types, which only a kind built on request takes (guide#types-of-request)`);
+    if (own) throw badRequest(`kind ${k.name} lists its types and a label named type; leave the label out, its values are the types' names`);
+    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.open ? { open: true as const } : {}) }));
+  }
+  if (!own || !base) return base;
+  // A type label written before types were a list: a value its base knows is that type, and any other is weighed, as a change is.
+  return (own.choices ?? []).map((name) => base.find((t) => t.name === name) ?? { name, ...(own.hints?.[name] ? { hint: own.hints[name] } : {}), nature: 'change', asks: [] });
+}
+
+/** A kind's labels with `type` taking its values, and when each applies, from the kind's types. */
+export function typeLabel(labels: readonly KindLabel[], types: readonly RequestType[]): KindLabel[] {
+  const { hints: _was, ...held } = labels.find((l) => l.name === 'type') ?? { name: 'type', type: 'choice' as const, title: 'Type' };
+  const hints = Object.fromEntries(types.flatMap((t) => (t.hint ? [[t.name, t.hint]] : [])));
+  const label: KindLabel = { ...held, choices: types.map((t) => t.name), ...(Object.keys(hints).length ? { hints } : {}) };
+  return labels.some((l) => l.name === 'type') ? labels.map((l) => (l.name === 'type' ? label : l)) : [...labels, label];
+}
+
+/** What a kind's own list must hold to: each type named once, and each asking labels the kind has, with every label a new item must carry among them. */
+export function checkTypes(def: KindDef): void {
+  const types = def.types ?? [];
+  if (new Set(types.map((t) => t.name)).size !== types.length) throw badRequest(`kind ${def.name} names a type twice`);
+  const may = def.labels.map((l) => l.name).filter((n) => n !== 'type');
+  for (const t of types) {
+    const stray = t.asks.filter((n) => !may.includes(n));
+    if (stray.length) throw badRequest(`type ${t.name} asks ${stray.join(', ')}, which kind ${def.name} does not have as a label; its labels: ${may.join(', ')}`);
+    if (new Set(t.asks).size !== t.asks.length) throw badRequest(`type ${t.name} asks a label twice`);
+    const owed = def.labels.filter((l) => l.required && l.name !== 'type' && !t.asks.includes(l.name)).map((l) => l.name);
+    if (owed.length) throw badRequest(`every new ${def.name} names ${owed.join(', ')}, and type ${t.name} does not ask ${owed.length === 1 ? 'it' : 'them'}, so nobody could file one; add ${owed.length === 1 ? 'it' : 'them'} to its asks`);
+  }
+}
+
+/** The type a request is, by its `type` label; undefined while it has none. */
+export const typeNamed = (def: Pick<KindDef, 'types'>, name: unknown): RequestType | undefined => def.types?.find((t) => t.name === name);
+
+/** A type as people read it. */
+export function typeTitle(t: Pick<RequestType, 'name' | 'title'>): string {
+  if (t.title) return t.title;
+  const words = t.name.replace(/[-_]+/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** What sort of ask an item is, by its kind's list. One of a kind with no list is what its type label says, and anything else is a change. */
+export function natureOf(def: Pick<KindDef, 'types'> | undefined, type: unknown): RequestNature {
+  return (def && typeNamed(def, type)?.nature) ?? (def?.types ? undefined : REQUEST_NATURES.find((n) => n === type)) ?? 'change';
+}
+
+/** A type on one line of its kind's outline: what it is, what it asks, who owns it, and whether it is open. */
+export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.hint ? `. ${t.hint}` : ''}`;
