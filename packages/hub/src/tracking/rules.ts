@@ -3,7 +3,8 @@
  * checked when the kind is saved, the names each one relies on, and each
  * one in words. A rule is data in the kind's file; `rule-run.ts` runs it.
  */
-import { everyAct, RULE_TARGETS, STATE_CLASSES, type KindRule, type RuleAct, type RuleTarget } from '@vantage/model';
+import { everyAct, RULE_RELS, RULE_TARGETS, STATE_CLASSES, type KindRule, type RuleAct, type RuleTarget } from '@vantage/model';
+import { cronWhen } from '../guide/subject-words.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { wakeWorkers } from '../worker/jobs.ts';
@@ -154,6 +155,10 @@ export const rulesKey = (orgId: string): string => `rules:${orgId}`;
 const TARGET_WORDS: Readonly<Record<RuleTarget, string>> = { item: 'it', parent: 'its parent', parts: 'each of its parts', siblings: 'each other part of its parent', waits: 'each item that waits on it', 'waited-on': 'each item it waits on', relates: 'each item it relates to' };
 if (Object.keys(TARGET_WORDS).length !== RULE_TARGETS.length) throw new Error('a rule target has no words');
 
+/** How an item hangs on another, and whom a rule names, in words. */
+const REL_WORDS: Readonly<Record<'parts' | (typeof RULE_RELS)[number], string>> = { parts: 'as a part of', 'part-of': 'as a part of', 'waits-on': 'that waits on', relates: 'related to', duplicates: 'as a duplicate of', 'came-from': 'that came from' };
+const WHO_WORDS: Readonly<Record<string, string>> = { owner: 'its owner', asker: 'whoever asked for it', holders: 'whoever works on it', watchers: 'its watchers', actor: 'whoever set it off', leads: "the space's leads" };
+
 const cut = (t: string, max = 80): string => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
 const join = (xs: readonly string[], word = 'or'): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`);
 
@@ -161,7 +166,10 @@ const join = (xs: readonly string[], word = 'or'): string => (xs.length < 2 ? (x
 function whenWords(r: KindRule, state: (id: string) => string): string {
   const w = r.when;
   if ('press' in w) return `When someone presses "${w.press}"`;
-  if ('at' in w) return `At the time ${w.at}${w.find ? `, on each item that matches ${w.find}` : ''}`;
+  if ('at' in w) {
+    const says = cronWhen(w.at);
+    return `${says === 'On a schedule' ? `On the schedule ${w.at}` : says}${w.find ? `, for each item that matches "${w.find}"` : ''}`;
+  }
   if (w.on === 'created') return 'When an item is made';
   if (w.on === 'noted') return 'When someone writes a note';
   if (w.on === 'linked') return `When it is linked${w.rel ? ` by ${join(w.rel)}` : ''}`;
@@ -172,7 +180,7 @@ function whenWords(r: KindRule, state: (id: string) => string): string {
 /** One act in words. */
 function actWords(a: RuleAct, state: (id: string) => string): string {
   const it = TARGET_WORDS[a.on ?? 'item'];
-  const only = [...(a.if ? [`it matches ${a.if}`] : []), ...(a.parts ? [`every part matches ${a.parts}`] : [])];
+  const only = [...(a.if ? [`it matches "${a.if}"`] : []), ...(a.parts ? [`every part matches "${a.parts}"`] : [])];
   const tail = only.length ? ` when ${only.join(' and ')}` : '';
   if (a.do) {
     const each = (acts: readonly RuleAct[]): string => acts.map((x) => actWords(x, state)).join(', then ');
@@ -187,13 +195,13 @@ function actWords(a: RuleAct, state: (id: string) => string): string {
         : a.tag
           ? `tag ${it} ${a.tag}`
           : a.owner
-            ? `give ${it} to ${a.owner === 'none' ? 'nobody' : a.owner}`
+            ? `give ${it} to ${a.owner === 'none' ? 'nobody' : (WHO_WORDS[a.owner] ?? a.owner)}`
             : a.link
-              ? `link ${it} to ${a.link.to} (${a.link.rel})`
+              ? `link ${it} ${REL_WORDS[a.link.rel]} ${a.link.to === 'parent' ? 'its parent' : a.link.to}`
               : a.file
-                ? `file "${cut(a.file.title, 60)}"${a.file.link ? ` ${a.file.link === 'parts' ? 'as a part of' : `(${a.file.link})`} ${it}` : ''}`
+                ? `file "${cut(a.file.title, 60)}"${a.file.link ? ` ${REL_WORDS[a.file.link]} ${it}` : ''}`
                 : a.tell
-                  ? `tell ${join(a.tell.who, 'and')} "${cut(a.tell.say, 60)}"`
+                  ? `tell ${join(a.tell.who.map((w) => WHO_WORDS[w] ?? w), 'and')} "${cut(a.tell.say, 60)}"`
                   : `write "${cut(a.note ?? '', 60)}" on ${it}`;
   return `${act}${tail}`;
 }
@@ -201,6 +209,6 @@ function actWords(a: RuleAct, state: (id: string) => string): string {
 /** A rule in one sentence, for a person: what starts it, what must hold, and what it does. */
 export function ruleSentence(r: KindRule, def: Pick<KindDef, 'states'>): string {
   const state = (id: string): string => def.states.find((s) => s.id === id)?.text ?? id;
-  const must = [...(r.if ? [`it matches ${r.if}`] : []), ...(r.parts ? [`every part matches ${r.parts}`] : [])];
+  const must = [...(r.if ? [`it matches "${r.if}"`] : []), ...(r.parts ? [`every part matches "${r.parts}"`] : [])];
   return `${whenWords(r, state)}${must.length ? `, and ${must.join(' and ')}` : ''}: ${r.do.map((a) => actWords(a, state)).join('; then ')}.`;
 }
