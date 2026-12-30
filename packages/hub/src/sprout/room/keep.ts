@@ -20,13 +20,16 @@ export const GB = 1024 ** 3;
 /** What a box takes of its node's memory: what it keeps, or what it uses once that is more. */
 export const takes = (b: Pick<RoomBox, 'keepMemory' | 'usedMemory'>): number => Math.max(b.keepMemory, b.usedMemory ?? 0);
 
+/** Whether the host could read its nodes. Where it could not, a box with no node is one whose place is not told, never one that waits. */
+export const sawNodes = (room: Pick<Room, 'unread'>): boolean => !room.unread?.includes('nodes');
+
 /** The boxes of people that wait for a node, as the room was told. */
-export const waiting = (room: Room): readonly RoomBox[] => room.boxes.filter((b) => b.kind === 'conversation' && b.node === undefined && Date.parse(room.at) - Date.parse(b.since) >= WAITS_MS);
+export const waiting = (room: Room): readonly RoomBox[] => (sawNodes(room) ? room.boxes : []).filter((b) => b.kind === 'conversation' && b.node === undefined && Date.parse(room.at) - Date.parse(b.since) >= WAITS_MS);
 
 export interface Slot {
   readonly at: Date;
   readonly nodes: number;
-  /** Cores on the nodes for boxes, and what each kind keeps of them. */
+  /** Cores on the nodes for boxes, 0 where what else keeps some of them was not told, and what each kind keeps of them. */
   readonly room: number;
   readonly builders: number;
   readonly chats: number;
@@ -47,6 +50,7 @@ export function lookAt(room: Room, kinds: ReadonlyMap<string, BoxKind>, shapes: 
     out.nodes++;
     out.room += Math.max(0, n.cpu - (n.otherCpu ?? 0));
   }
+  if (room.nodes.some((n) => n.ready && n.otherCpu === undefined)) out.room = 0;
   for (const b of room.boxes) {
     if (b.node === undefined) continue;
     if (b.kind === 'spare') {
@@ -83,6 +87,8 @@ export async function keepRoom(db: Db, orgId: string, room: Room): Promise<void>
        on conflict (org_id) do update set said = excluded.said, tops = excluded.tops, kills = excluded.kills, heard_at = excluded.heard_at`,
       [orgId, JSON.stringify(room), JSON.stringify(tops), JSON.stringify([...kills.values()])],
     );
+    // The day is of the nodes: a look that saw none of them says nothing of it.
+    if (!sawNodes(room)) return;
     // The stretch keeps its fullest look; who waited and what builders used are of every look.
     const fuller = 'excluded.builder_cpu + excluded.chat_cpu + excluded.warm_cpu >= s.builder_cpu + s.chat_cpu + s.warm_cpu';
     await tx.query(

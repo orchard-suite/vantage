@@ -6,11 +6,12 @@
  * kind, and never a chat's title or words. A builder's item is named only to
  * an admin who may open it.
  */
+import type { RoomBox } from '@vantage/host/contract';
 import { accessibleWorkspaces } from '../../authz.ts';
 import { dayOf, dayStart, minuteText, atText } from '../../day.ts';
 import { computersNow, type OwnComputer } from '../../sprout/room/computers.ts';
 import { freeOn, fits, leaner } from '../../sprout/room/fit.ts';
-import { roomNow, slotsSince, waiting, type KeptRoom, type Slot } from '../../sprout/room/keep.ts';
+import { roomNow, sawNodes, slotsSince, waiting, type KeptRoom, type Slot } from '../../sprout/room/keep.ts';
 import { ownersOf, shapeKinds, type BoxOwner } from '../../sprout/room/who.ts';
 import { itemHref } from '../item-href.ts';
 import { sproutHref } from '../sprout-paths.ts';
@@ -46,19 +47,22 @@ const itemOf = (o: BoxOwner | undefined, open: ReadonlySet<string>): { readonly 
 
 function stats(f: Facts, state: State): Stat[] {
   const { room } = f;
-  const people = room.boxes.filter((b) => b.kind !== 'spare' && b.node !== undefined);
-  const warm = room.boxes.filter((b) => b.kind === 'spare' && b.node !== undefined);
+  const saw = sawNodes(room);
+  const stands = (b: RoomBox): boolean => !saw || b.node !== undefined;
+  const people = room.boxes.filter((b) => b.kind !== 'spare' && stands(b));
+  const warm = room.boxes.filter((b) => b.kind === 'spare' && stands(b));
   const count = (k: BoxFill): number => people.filter((b) => fillOf(f, b) === k).length;
   const t = totals(room);
   const cpuFirst = t.keptCpu / (t.cpu || 1) >= t.keptMemory / (t.memory || 1);
+  const known = t.cpu > 0 && !room.unread?.includes('others');
   const max = room.scale?.max;
   const forWhom = [...new Set(warm.map((b) => readyFor(f, b)))];
   const noBuilder = f.builder !== undefined && !warm.some((b) => f.shapes(b.shape).has('builder'));
   return [
-    { label: 'Nodes', value: String(room.nodes.length), says: max === undefined ? (room.unread?.includes('scale') ? 'If it can grow is not told' : 'A fixed number') : room.nodes.length >= max ? 'The most you allow' : `Can grow to ${max}`, ...(max !== undefined && room.nodes.length >= max ? { tone: 'bad' as const } : {}) },
-    { label: 'Running for people', value: String(people.length), says: KINDS.flatMap((k) => (count(k) ? [many(count(k), NOUN[k])] : [])).join(', ') || 'Nobody has a box now' },
-    { label: 'Warm boxes', value: String(warm.length), says: warm.length ? `Ready for ${forWhom.join(' and ')}${noBuilder ? ', none for a builder' : ''}` : room.spares ? 'None is ready' : 'None are kept', ...(noBuilder && room.spares && state.id !== 'adding' ? { tone: 'bad' as const } : {}) },
-    { label: 'Runs out first', value: !t.cpu ? 'Not told' : cpuFirst ? 'CPU' : 'Memory', says: !t.cpu ? '' : cpuFirst ? `${share(t.keptCpu, t.cpu)} kept${t.usedCpu === undefined ? '' : `, ${share(t.usedCpu, t.cpu)} used`}` : `${share(t.keptMemory, t.memory)} kept${t.usedMemory === undefined ? '' : `, ${share(t.usedMemory, t.memory)} used`}` },
+    !saw ? { label: 'Nodes', value: 'Not told', says: 'Graft may not read them' } : { label: 'Nodes', value: String(room.nodes.length), says: max === undefined ? (room.unread?.includes('scale') ? 'If it can grow is not told' : 'A fixed number') : room.nodes.length >= max ? 'The most you allow' : `Can grow to ${max}`, ...(max !== undefined && room.nodes.length >= max ? { tone: 'bad' as const } : {}) },
+    { label: saw ? 'Running for people' : 'Boxes for people', value: String(people.length), says: KINDS.flatMap((k) => (count(k) ? [many(count(k), NOUN[k])] : [])).join(', ') || 'Nobody has a box now' },
+    { label: 'Warm boxes', value: String(warm.length), says: warm.length ? `${saw ? 'Ready for' : 'For'} ${forWhom.join(' and ')}${noBuilder ? ', none for a builder' : ''}` : room.spares ? 'None is ready' : 'None are kept', ...(noBuilder && room.spares && state.id !== 'adding' ? { tone: 'bad' as const } : {}) },
+    { label: 'Runs out first', value: !known ? 'Not told' : cpuFirst ? 'CPU' : 'Memory', says: !known ? (saw ? 'What other apps keep is not known' : '')  : cpuFirst ? `${share(t.keptCpu, t.cpu)} kept${t.usedCpu === undefined ? '' : `, ${share(t.usedCpu, t.cpu)} used`}` : `${share(t.keptMemory, t.memory)} kept${t.usedMemory === undefined ? '' : `, ${share(t.usedMemory, t.memory)} used`}` },
   ];
 }
 
@@ -79,7 +83,7 @@ function stateOf(f: Facts): State {
   if (scale.state === 'adding') return { id: 'adding', text: 'Adding a node', tone: 'warn', lead: `${run} and ${Math.max(1, scale.target - n)} ${scale.target - n > 1 ? 'are' : 'is'} on ${scale.target - n > 1 ? 'their' : 'its'} way.` };
   if (scale.state === 'refused') return { id: 'refused', text: 'A node was refused', tone: 'bad', lead: `${run}. The cloud gave no new one, and the cluster tries again by itself.` };
   if (n >= scale.max) {
-    const room = nodes.some((x) => ((free) => free !== undefined && f.builder !== undefined && fits(free, f.builder) > 0)(freeOn(f.room, x))) || boxes.some((b) => b.kind === 'spare' && b.node !== undefined && f.shapes(b.shape).has('builder'));
+    const room = nodes.some((x) => ((free) => free === undefined || (f.builder !== undefined && fits(free, f.builder) > 0))(freeOn(f.room, x))) || boxes.some((b) => b.kind === 'spare' && b.node !== undefined && f.shapes(b.shape).has('builder'));
     const all = n === 1 ? 'The one node runs' : `All ${n} run`;
     return room || !f.builder ? { ...steady, lead: `${all}, the most you allow.` } : { id: 'full', text: 'No more nodes allowed', tone: 'bad', lead: `${all}. A new builder waits until one ends.` };
   }
@@ -132,7 +136,7 @@ function boxRows(f: Facts, kept: KeptRoom, open: ReadonlySet<string>, now: numbe
         who: whoIn(f, b),
         what: b.kind === 'other' ? 'A test of an agent' : o?.job ? `${KIND[fill]}: ${o.job}` : KIND[fill],
         ...(item ? { item } : {}),
-        node: b.node === undefined ? 'Waits for one' : (f.names.get(b.node) ?? b.node),
+        node: b.node === undefined ? (sawNodes(f.room) ? 'Waits for one' : 'Not told') : (f.names.get(b.node) ?? b.node),
         ran: ran(now - Date.parse(b.since)),
         memory,
         ...(near ? { pill: { text: 'Near its limit', tone: 'warn' as const } } : {}),
@@ -181,6 +185,7 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
   if (!found) return { ...page, acts: [], blocks: [{ kind: 'note', text: s.sharedHost ? 'Graft has not told what it runs yet. A Graft that can tells every 30 seconds.' : 'No chat runs on a server here, so there are no nodes to show.' }, ...own] };
   const { kept, facts: f } = found;
   const open = new Set(spaces.map((w) => w.id));
+  const saw = sawNodes(f.room);
   const age = now - kept.heardAt.getTime();
   const quiet = age > QUIET_MS;
   const state = stateOf(f);
@@ -190,10 +195,11 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
   const rows = boxRows(f, kept, open, now);
   const blocks: Block[] = [
     ...when(quiet, { kind: 'note' as const, tone: 'warn' as const, text: `Graft has said nothing for ${ago(age)}. This is the last it told.` }),
-    ...(f.room.unread ?? []).map((u) => ({ kind: 'note' as const, text: UNREAD[u] })),
+    // With no node read, the rest of what is not known of them goes without saying.
+    ...(f.room.unread ?? []).filter((u) => saw || (u !== 'scale' && u !== 'others')).map((u) => ({ kind: 'note' as const, text: UNREAD[u] })),
     { kind: 'stats', stats: stats(f, state) },
     ...when(look.length, section('look', 'Needs a look', look)),
-    section('nodes', 'Nodes', [{ kind: 'racks', racks: [...f.room.nodes.map((n) => rack(f, n)), ...(next ? [next] : [])] }], { says: state.lead, acts: [pill(state.text, state.tone)] }),
+    ...when(saw, section('nodes', 'Nodes', [{ kind: 'racks', racks: [...f.room.nodes.map((n) => rack(f, n)), ...(next ? [next] : [])] }], { says: state.lead, acts: [pill(state.text, state.tone)] })),
     section('boxes', 'Who is in each box', [rows.length ? { kind: 'boxes', rows } : { kind: 'words', text: 'Nobody has a box now.', quiet: true }]),
     ...(day ? [section('today', 'Today', [day], { says: dayWords(today, f.room.scale?.max) })] : []),
     ...own,
@@ -205,7 +211,9 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
 export async function nodesLine(a: Pick<At, 'ctx' | 'p'>): Promise<{ readonly part: Part; readonly act: ReturnType<typeof link> } | undefined> {
   const kept = await roomNow(a.ctx.dbRead, a.p.orgId);
   if (!kept) return undefined;
+  const act = link('See each one', sproutHref('service/running'));
+  if (!sawNodes(kept.room)) return { part: row('Nodes ready', 'Graft may not read them.', { kind: 'words', text: 'Not told' }), act };
   const { nodes } = kept.room;
   const t = totals(kept.room);
-  return { part: row('Nodes ready', t.usedMemory === undefined ? undefined : `${share(t.usedMemory, t.memory)} of memory in use`, { kind: 'words', text: `${nodes.filter((n) => n.ready).length} of ${nodes.length}`, strong: true }), act: link('See each one', sproutHref('service/running')) };
+  return { part: row('Nodes ready', t.usedMemory === undefined ? undefined : `${share(t.usedMemory, t.memory)} of memory in use`, { kind: 'words', text: `${nodes.filter((n) => n.ready).length} of ${nodes.length}`, strong: true }), act };
 }
