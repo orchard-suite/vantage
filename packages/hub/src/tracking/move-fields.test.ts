@@ -10,7 +10,7 @@ import { put } from './write.ts';
 const refusal = (p: Promise<unknown>): Promise<string> => p.then(() => 'taken', (e: Error) => e.message);
 const MOVES = `
       - { from: backlog, to: in-progress, owner: actor }
-      - { from: in-progress, to: todo, needs: [label:refund, owner], form: [label:reason, label:refund], set: { blocked: null, priority: high }, owner: asker }
+      - { from: in-progress, to: todo, needs: [label:refund, owner], form: [label:reason, label:refund, label:order], set: { blocked: null, priority: high }, owner: asker }
       - { from: todo, to: backlog, owner: none }`;
 const RETURNS = (moves = MOVES): string => `title: Returns
 kind:
@@ -68,7 +68,7 @@ describe('a move asks for and sets the fields its kind names', () => {
     // A refused move leaves nothing behind.
     expect([(await row(key)).state, (await row(key)).labels['reason']]).toEqual(['in-progress', 'late']);
     const { body } = await call(bob, 'GET', `/${key}/moves?to=todo`);
-    expect(((body['ask'] as { inputs: { need: string; value?: unknown; optional?: true }[] }).inputs).map((i) => [i.need, i.value ?? null, !!i.optional])).toEqual([['label:reason', 'late', true], ['label:refund', null, false]]);
+    expect(((body['ask'] as { inputs: { need: string; value?: unknown; optional?: true }[] }).inputs).map((i) => [i.need, i.value ?? null, !!i.optional])).toEqual([['label:reason', 'late', true], ['label:refund', null, false], ['label:order', '1001', false]]);
     expect((await call(bob, 'POST', `/${key}/move`, { to: 'todo', labels: { reason: 'damaged', refund: 12, blocked: 'still' } })).status).toBe(200);
     const after = await row(key);
     // What the move sets stands over a value sent with it, and the item goes back to who asked.

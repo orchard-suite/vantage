@@ -4,9 +4,10 @@ import type { TrackerSetup } from '@vantage/connectors';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { parseMapping } from '../tracking/import-map.ts';
-import { f, MAPPING, seeded, SHOP, ticket } from './mirror-kit.ts';
+import { workPage } from '../testing.ts';
+import { f, MAPPING, seeded, SHOP, ticket, who } from './mirror-kit.ts';
 import { joined, laidOver } from './mirror-asks.ts';
-import { mirrorOfWorkspace } from './mirror.ts';
+import { mirrorOfWorkspace, mirrorTickets } from './mirror.ts';
 import { applyTrackerSetup, movesUnread } from './mirror-setup.ts';
 import { sourceById } from './repo.ts';
 
@@ -47,6 +48,18 @@ async function mirrored(mapping?: string) {
   const states = async () => Object.fromEntries((await m.t.ctx.db.query<{ key: string; state: string }>('select key, state from items where workspace_id = $1 order by key', [m.workspaceId])).map((r) => [r.key, r.state]));
   const views = async () => boardViewsAt((await m.t.ctx.db.query<{ settings: Record<string, unknown> }>('select settings from workspaces where id = $1', [m.workspaceId]))[0]!.settings, `${m.mirror}/shop`);
   return { ...m, source, states, views };
+}
+
+/** A second project of the same site, BCN, mirrored into a space of its own. */
+async function beaconToo(m: Awaited<ReturnType<typeof mirrored>>) {
+  const r = await m.t.json('/api/v1/workspaces', { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ name: 'Beacon Jira' }) });
+  const beacon = String(r.body['slug']);
+  expect((await m.t.json(`/api/v1/workspaces/${beacon}/documents`, { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ yaml: SHOP }) })).status).toBe(201);
+  const w = (await m.t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [beacon]))[0]!;
+  await m.t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm2', $1, 'Jira BCN', 'jira-mirror', $2, 'jira', 'jm2-client', $3)", [m.source.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'BCN', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
+  expect((await m.t.json(`/api/v1/workspaces/${beacon}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(200);
+  const second = (await sourceById(m.t.ctx.db, 'jm2'))!;
+  return { beacon, second };
 }
 
 describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
@@ -147,13 +160,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
   test('a workflow two projects share becomes one base, and each kind builds on it', async () => {
     const m = await mirrored();
     await applyTrackerSetup(m.t.ctx, m.source, SETUP);
-    const r = await m.t.json('/api/v1/workspaces', { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ name: 'Beacon Jira' }) });
-    const beacon = String(r.body['slug']);
-    expect((await m.t.json(`/api/v1/workspaces/${beacon}/documents`, { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ yaml: SHOP }) })).status).toBe(201);
-    const w = (await m.t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [beacon]))[0]!;
-    await m.t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm2', $1, 'Jira BCN', 'jira-mirror', $2, 'jira', 'jm2-client', $3)", [m.source.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'BCN', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
-    expect((await m.t.json(`/api/v1/workspaces/${beacon}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(200);
-    const second = (await sourceById(m.t.ctx.db, 'jm2'))!;
+    const { beacon, second } = await beaconToo(m);
     const made = await applyTrackerSetup(m.t.ctx, second, SETUP);
     const base = (await kindNamed(m.t.ctx.db, m.source.org_id, `${beacon}/shop`))!.definition.base!;
     expect(base).toMatch(new RegExp(`^${beacon}/tracker-flow-`));
@@ -194,7 +201,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     // Jira's Done category holds Canceled, though the mapping made it parked: a canceled High ticket stays off the view.
     await m.push([ticket('SHOP-5', { fields: { ...ticket('SHOP-5').fields, Status: f('Canceled') } })]);
     const answer = await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { headers: m.ada.headers });
-    expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toContain("board High or QA: its view shows SHOP's part; its filter also shows BCN, which this mirror does not hold");
+    expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toContain("board High or QA: its filter also shows BCN, which no space here mirrors");
     // A custom field the mapping names by its id comes across when a filter names it by its name, or as cf[id].
     const custom = `${parked}  customfield_10050: { label: program }\n`;
     expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: custom }) })).status).toBe(200);
@@ -204,6 +211,53 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     // The issue type every mirror carries is a filter's clause by the name Jira writes it with.
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [{ ...SETUP.boards[0]!, name: 'Epics', filter: 'project = SHOP AND issuetype in (Epic, "New Feature")' }] });
     expect((await m.views())[0]!.query).toBe('(label: type=Epic or label: "type=New Feature")');
+  });
+
+  test('a board that spans projects shows the cards of each one mirrored, by person and by parent, and says on itself what it leaves out', async () => {
+    const m = await mirrored();
+    const { beacon, second } = await beaconToo(m);
+    const at = (key: string, state: string, who_: string, parent?: string) => ticket(key, { fields: { ...ticket(key).fields, Status: f(state), Assignee: who(who_) }, ...(parent ? { links: [{ type: 'subtask-of', key: parent }] } : {}) });
+    // Beacon's workflow has a status of its own, Rollout, and no QA.
+    const theirs: TrackerSetup = { ...SETUP, statuses: [...SETUP.statuses.filter((s) => s.id !== '12'), status('21', 'Rollout', 'in-progress')], boards: [] };
+    const across = [col('To Do', ['10', '11']), col('Doing', ['3', '12'], 2), col('Rollout', ['21']), col('Done', ['14'])];
+    const board = (id: string, name: string, filter: string) => ({ id, name, type: 'kanban', columns: across, filter });
+    const boards = [
+      board('1', 'Delivery', 'project in (SHOP, BCN, GAM) AND assignee in (acct-ada, acct-cy) AND status not in (Canceled, Rollback)'),
+      board('2', 'Under the epic', 'project in (SHOP, BCN) AND "Epic Link" = BCN-1'),
+      board('3', 'Clients', 'project in (SHOP, BCN) AND labels = client'),
+    ];
+    const open = async (bv: string) => {
+      const w = await workPage(m.t, `/w/${m.mirror}?tab=work&kind=${encodeURIComponent(`${m.mirror}/shop`)}&view=board&bv=${bv}`, m.ada.headers);
+      const src = w.list!.source;
+      const cols = src.groupings.find((g) => g.id === 'state')!.groups;
+      return { note: w.board?.note, error: w.filter.error, total: src.total, cols, cards: Object.fromEntries(cols.map((c) => [c.text, src.rows.filter((r) => r.groups['state'] === c.id).map((r) => r.key).sort()])) };
+    };
+    // Before the other mirror has read its workflow, the board says its cards are missing, and why.
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards });
+    expect((await open('delivery')).note).toBe('The Jira board also shows 1 of the 2 people it names, whom the mirror does not map; BCN, whose workflow its mirror has not read yet; GAM, which no space here mirrors.');
+    await applyTrackerSetup(m.t.ctx, second, theirs);
+    await mirrorTickets(m.t.ctx, second, [at('BCN-1', 'In Progress', 'acct-ada'), at('BCN-2', 'Rollout', 'acct-cy', 'BCN-1'), at('BCN-3', 'To Do', 'acct-bob'), at('BCN-4', 'Canceled', 'acct-ada')]);
+    await m.push([at('SHOP-1', 'To Do', 'acct-ada'), at('SHOP-2', 'QA', 'acct-ada', 'BCN-1'), at('SHOP-3', 'To Do', 'acct-bob')]);
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards });
+    const delivery = await open('delivery');
+    expect(delivery.error).toBeUndefined();
+    // Cy is no one the mapping names: the ticket that named them made them a person here.
+    expect(delivery.cards).toEqual({ 'To Do': ['SHOP-1'], Doing: ['BCN-1', 'SHOP-2'], Rollout: ['BCN-2'], Done: [], 'Not on the board': [] });
+    expect([delivery.total, delivery.note]).toEqual([4, 'The Jira board also shows GAM, which no space here mirrors.']);
+    expect(delivery.cols.find((c) => c.text === 'Doing')).toMatchObject({ limit: { most: 2, now: 2 }, drop: [{ move: 'in-progress', kind: `${m.mirror}/shop` }, { move: 'in-progress', kind: `${beacon}/shop` }] });
+    expect(await open('under-the-epic')).toMatchObject({ note: undefined, cards: { 'To Do': [], Doing: ['SHOP-2'], Rollout: ['BCN-2'] } });
+    // A filter that does not translate shows this project's every item, never the others', and says why.
+    const clients = await open('clients');
+    expect([clients.total, clients.note]).toEqual([3, "This view shows every item, as the board's Jira filter did not come across: it filters on labels, which the mirror does not map (labels = client)."]);
+    // The reader's own query narrows the whole board, and one that does not run never widens it.
+    const narrowed = await workPage(m.t, `/w/${m.mirror}?tab=work&view=board&bv=delivery&query=${encodeURIComponent(`kind: ${m.mirror}/shop state: qa`)}`, m.ada.headers);
+    expect(narrowed.list!.source.rows.map((r) => r.key)).toEqual(['SHOP-2']);
+    const broken = await workPage(m.t, `/w/${m.mirror}?tab=work&view=board&bv=delivery&query=${encodeURIComponent(`kind: ${m.mirror}/shop nonsense: x`)}`, m.ada.headers);
+    expect([broken.list!.source.rows.length, broken.filter.error]).toEqual([4, expect.stringContaining('nonsense')]);
+    // Someone who may not open the other space sees only this one's cards.
+    await m.t.json(`/api/v1/workspaces/${m.mirror}/grants`, { method: 'POST', headers: m.ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: m.bob.principal.userId }) });
+    const bobs = await workPage(m.t, `/w/${m.mirror}?tab=work&kind=${encodeURIComponent(`${m.mirror}/shop`)}&view=board&bv=delivery`, m.bob.headers);
+    expect(bobs.list!.source.rows.map((r) => r.key).sort()).toEqual(['SHOP-1', 'SHOP-2']);
   });
 
   test("a kind mirrored before takes the workflow's moves on its next run, each for the nearest role, and says each who and each rule it does not carry (VAN-3175)", async () => {

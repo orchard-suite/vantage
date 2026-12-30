@@ -4432,8 +4432,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
-  OR, and parentheses over the fields the mapping maps, a filter over other
-  projects keeping this project's part); a
+  OR, and parentheses over the fields the mapping maps, a filter over several
+  projects showing the items of each one a mirror here holds, and what it leaves
+  out said on the board itself); a
   board of only one person's items that folds like another brings nothing. Each
   of the project's versions is a milestone in the mirror's space (VAN-3175 point
   1), with its name, dates, description, and archived state, shipped only when
