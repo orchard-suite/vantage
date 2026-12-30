@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.127.0](https://github.com/orchard-suite/vantage/compare/v11.126.0...v11.127.0) (2026-12-30)
+
+### Features
+
+* **vantage:** forecast each part from its team's flow ([85343fc](https://github.com/orchard-suite/vantage/commit/85343fc9c2f549f649b026de57fdb4b0c0e5cf2a))
+* **vantage:** a roadmap view names its lanes ([726fc4a](https://github.com/orchard-suite/vantage/commit/726fc4a8700504cac256ff0161d0c1d41df38b05))
+* **vantage:** lanes by a field, with team load ([b9a538a](https://github.com/orchard-suite/vantage/commit/b9a538a8f4fd6309ab68ac9177b0b85ccd8bbe0e))
+* **vantage:** draw a team's load in its lane ([9b2660a](https://github.com/orchard-suite/vantage/commit/9b2660a93bcbab5953a297b80cabf9550d7befdb))
+* **vantage:** read a roadmap in lanes by team ([341260d](https://github.com/orchard-suite/vantage/commit/341260d9a336400a3a4c17840f3a2ce81e27519e))
+* **vantage:** pick a timeline's lanes ([f9d546e](https://github.com/orchard-suite/vantage/commit/f9d546e0b35edbefeeb9402e4becd4e9d24a535c))
+* **vantage:** seed a department's three teams ([7ac1100](https://github.com/orchard-suite/vantage/commit/7ac1100b2619b176a6d86584bf594e96c1ecbec6))
+* **vantage:** hold a share per team on a parent ([5c67d0b](https://github.com/orchard-suite/vantage/commit/5c67d0b38f19cb2dfc20965dbec0dc0da78962e5))
+* **vantage:** show each team's share and spend ([54dc15b](https://github.com/orchard-suite/vantage/commit/54dc15bc9ea70ff2e00b2121455a10d16ed71815))
+* **vantage:** split the seeded epic by team ([0b77cbe](https://github.com/orchard-suite/vantage/commit/0b77cbe1a0960aee69a0a0732d1fdbc3919eca72))
+
+### Bug Fixes
+
+* **vantage:** break an import loop through sizes ([f7271c6](https://github.com/orchard-suite/vantage/commit/f7271c668128c49e3e95f9d77651ee9613702bce))
+
 ## [11.126.0](https://github.com/orchard-suite/vantage/compare/v11.125.0...v11.126.0) (2026-12-30)
 
 ### Features
