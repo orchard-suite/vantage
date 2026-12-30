@@ -16,6 +16,7 @@ import { Icon } from '../kit/icon.tsx';
 import { Seal, SpaceTile } from '../kit/marks.tsx';
 import { MenuButton } from '../kit/controls.tsx';
 import { send } from '../lib/api.ts';
+import { Field } from '../views/desk-stage-needs.tsx';
 import { navigate } from '../lib/router.ts';
 
 export type CreateAs = 'item' | 'record' | 'page' | 'diagram' | 'project';
@@ -113,6 +114,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const [cat, setCat] = useState('');
   const [what, setWhat] = useState('');
   const [type, setType] = useState('');
+  const [must, setMust] = useState<Readonly<Record<string, string>>>({});
   const [who, setWho] = useState<'self' | 'agent'>('self');
   const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
   const [title, setTitle] = useState('');
@@ -132,6 +134,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
       if (open.desc !== undefined) setDesc(open.desc);
       if (open.kind) setKind(open.kind);
       setType(open.labels?.['type'] ?? '');
+      setMust({ ...open.labels });
       if (open.space && spaces.some((s) => s.slug === open.space)) setSpace(open.space);
       else if (f === 'project' && !open.space) setSpace(makesSpaces ? '' : (spaces[0]?.slug ?? ''));
       else if (f !== 'project' && !space) setSpace(spaces[0]?.slug ?? '');
@@ -146,6 +149,8 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   // Work says what it is before it is made (VAN-3211): the person picks, and nothing is picked for them.
   const types = form === 'item' ? kindRow?.types : undefined;
   const typed = types?.find((t) => t.name === type);
+  // The fields its kind says a new one is never made without (VAN-3175 point 5).
+  const fields = (form === 'item' && kindRow?.must) || [];
   // Hand to an agent shows only where a delegation covers the kind, so an agent will start (VAN-5043).
   const starts = kindRow?.starts;
   const handing = who === 'agent' && !!starts;
@@ -175,15 +180,22 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
       formAt.current?.querySelector<HTMLButtonElement>('#create-type button')?.focus();
       return;
     }
+    const left = fields.find((f) => !must[f.name]?.trim());
+    if (left) {
+      setSay(`Fill in ${left.title} first.`);
+      formAt.current?.querySelector<HTMLElement>(`[data-must="${left.name}"] .field`)?.focus();
+      return;
+    }
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}) }, made: open?.made, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, asks, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed.name } : {}), ...Object.fromEntries(fields.map((f) => [f.name, must[f.name]!.trim()])) }, made: open?.made, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
         setBusy(false);
         setType('');
+        setMust({});
         onClose();
         if (href !== null) navigate(href);
       })
@@ -264,6 +276,16 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
           {holds ? <Pick label="kinds it holds" list={holds.map((x) => ({ value: x.kind, name: x.kind }))} cur={held?.kind ?? ''} space={s.name} onPick={setWhat} /> : null}
         </div>
+        {fields.length ? (
+          <div className="sg-needs">
+            {fields.map((f) => (
+              <label key={f.name} className="sg-need" data-must={f.name}>
+                <span className="sg-nl">{f.title}</span>
+                <Field i={{ ...f, need: `label:${f.name}`, kind: 'label' }} value={must[f.name] ?? ''} set={(v) => setMust((o) => ({ ...o, [f.name]: v }))} />
+              </label>
+            ))}
+          </div>
+        ) : null}
         {held ? <p className="f-hint">{`It is ${held.means}. Keep it in the space unless it must be hidden.`}</p> : null}
         {form === 'item' && starts ? (
           <div className="who">

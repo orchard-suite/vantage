@@ -58,7 +58,11 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - The space's settings list tickets that could not be placed, and why.
 - The kind takes the moves Jira allows. If Jira does not let work go from **To Do** to **Done**, neither does Vantage once you leave Jira.
 - Each move says who may make it: any member, the space's leads, a team, the person on the item, or only a rule. If a Jira role such as **QA leads** has no team here, the space's leads get its moves. Make a team with the same name, give it the space, and the next read hands the moves to that team.
-- The settings also list each Jira rule that did not come across, such as a form that opens on a move.
+- A move asks for the same fields it asks for in Jira. If Jira opens a form when a ticket goes to **Done**, so does Vantage. If Jira fills in or clears a field on the way, Vantage does too.
+- A field Jira wants on every new ticket is one Vantage wants on every new item.
+- The settings also list each Jira rule that did not come across, such as one that names a person, or one about a field your copy leaves out.
+- The project's automation rules come along as [rules](view:kinds#let-a-rule-do-the-next-step). Jira runs them until you end the mirror, and Vantage runs them after. The connection to Jira must belong to a Jira administrator.
+- A rule that sends an email, posts to a chat, or calls another system cannot do that part here. The settings list it, so an admin can build it.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
 
 ## See what comes across before you switch
@@ -72,11 +76,11 @@ Click a part, such as **Fields** or **Automations**, to see every thing in it. E
 | **Comes across** | It works here already. |
 | **Comes across in part** | Some of it works here. The line under it says what is missing. |
 | **No answer yet** | Nothing here does this job yet. Plan for it before you switch. |
-| **The estate rebuilds it** | An add-on ties Jira to another system. Your own admins build that link again. |
+| **The estate rebuilds it** | An add-on or an automation ties Jira to another system. Your own admins build that link again. |
 | **Vantage takes it on** | An add-on does a job inside Jira. Vantage does that job itself. |
 | **Dropped** or **Not used** | Nobody seems to use it, or your team left it out. It does not count. |
 
-Under a workflow, you see who makes each move here, and each Jira rule that does not come across.
+Under a workflow, you see who makes each move here, and each Jira rule that does not come across. Under an automation, you see each step that does not come across.
 
 The report also lists people who have no account here and how much open work they hold. Ask them to sign in before you switch.
 

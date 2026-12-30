@@ -65,13 +65,19 @@ export function renderNavigator(host: NavigatorHost): HTMLElement {
   strip.addEventListener('pointerdown', (e) => {
     strip.setPointerCapture(e.pointerId);
     go(e.clientX);
+    // Held until the drag ends: a timeline drawn again under it would take the strip away.
+    host.scroller.dataset['drag'] = '1';
     const move = (m: PointerEvent): void => go(m.clientX);
     const up = (): void => {
       strip.removeEventListener('pointermove', move);
       strip.removeEventListener('pointerup', up);
+      strip.removeEventListener('pointercancel', up);
+      delete host.scroller.dataset['drag'];
+      host.scroller.dispatchEvent(new Event('scroll'));
     };
     strip.addEventListener('pointermove', move);
     strip.addEventListener('pointerup', up);
+    strip.addEventListener('pointercancel', up);
   });
   const zoom = (label: string, text: string, step: -1 | 1, on: boolean): HTMLButtonElement => {
     const b = h('button', 'rm-nav-zoom', text);

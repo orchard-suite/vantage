@@ -41,6 +41,7 @@ import { aiAdminRoutes } from './ai-admin.ts';
 import { sproutAdminRoutes } from './sprout-admin.ts';
 import { sproutWatchRoutes } from './sprout-watch.ts';
 import { editorRoutes } from './editor.ts';
+import { ruleRoutes } from './rules.ts';
 import { flowRoutes } from './flow.ts';
 import { generateRoutes } from './generate.ts';
 import { askRoutes } from './ask.ts';
@@ -133,6 +134,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', adminPaneRoutes(ctx, reg));
   app.route('/', editorRoutes(ctx, reg));
   app.route('/', flowRoutes(ctx, reg));
+  app.route('/', ruleRoutes(ctx, reg));
   app.route('/', generateRoutes(ctx, reg));
   app.route('/', askRoutes(ctx, reg));
   app.route('/', recordingRoutes(ctx, reg));

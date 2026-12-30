@@ -7,6 +7,8 @@
  * the person's own token.
  */
 import { kindIds } from './kinds.ts';
+import { ruleActor, RULE_SURFACE } from './rules.ts';
+import type { Actor } from './store.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -39,8 +41,17 @@ export async function requireApp(ctx: AppContext, p: Principal): Promise<AppRow>
   return app;
 }
 
+/** Who acts when nobody in person does: a tracker mirror's connector, a kind's rule, or a module's own app; undefined for a person or an agent. */
+export function appActor(p: Principal): Actor | undefined {
+  if (p.mirror) return { userId: `connector:${p.mirror.sourceId}`, kind: 'app', agentId: null, surface: `app:connector:${p.mirror.sourceId}` };
+  if (p.rule) return { userId: ruleActor(p.rule.kindId, p.rule.id), kind: 'app', agentId: null, surface: `${RULE_SURFACE}${p.rule.run}` };
+  if (p.module) return { userId: `app:${p.module.clientId}`, kind: 'app', agentId: null, surface: `app:${p.module.clientId}` };
+  return undefined;
+}
+
 /** Throws unless the principal is a person or an agent: an app holds nothing and makes no person's move. */
 export function requirePerson(p: Principal, what: string): void {
+  if (p.rule) throw forbidden(`${what} is for a person or an agent; a rule holds nothing`);
   if (p.module) throw forbidden(`${what} is for a person or an agent; a module makes a person's act with the person's own token, and its own work with its app`);
 }
 

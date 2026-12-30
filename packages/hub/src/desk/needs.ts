@@ -13,6 +13,7 @@ import type { Found } from '../tracking/access.ts';
 import type { LabelType } from '../../../model/src/schema-labels.ts';
 import type { Ground } from '../tracking/ground.ts';
 import { moveNeeds, unmetNeeds, type Members } from '../tracking/gate.ts';
+import { asked, setsWords } from '../tracking/move-form.ts';
 import { bodyOf } from '../tracking/item-turn.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
@@ -29,7 +30,13 @@ export type NeedInput = (
   | { readonly need: 'work'; readonly kind: 'work'; readonly title: string; readonly kinds: readonly Option[] }
   /** Its Done when list, one line each; `base` is the body the lines join, so a body changed since is refused, never overwritten. */
   | { readonly need: 'criteria'; readonly kind: 'criteria'; readonly title: string; readonly base: string }
-) & { readonly suggested?: Suggested };
+) & {
+  readonly suggested?: Suggested;
+  /** What the item holds for it now, as the input's value. */
+  readonly value?: string;
+  /** The move's form shows it, and the move goes without it (VAN-3175 point 5). */
+  readonly optional?: true;
+};
 
 /** The needs only the item's own page meets. Each names its fix, so a card never shows one without the step that meets it. */
 export type PageNeedName = 'ticked' | 'answered' | 'revision' | 'aligned' | 'cited';
@@ -60,6 +67,10 @@ export interface Option {
 export interface ActNeeds {
   readonly inputs: readonly NeedInput[];
   readonly note: boolean;
+  /** Its form asks for a note, which the move goes without. */
+  readonly says?: true;
+  /** What the move itself sets on the item, in words. */
+  readonly sets?: string;
   /** Needs the card cannot meet, each with its fix; while any is here, the act waits. */
   readonly elsewhere: readonly PageNeed[];
   /** The move's needs the item meets already, in a few words each. */
@@ -157,7 +168,26 @@ function shortOf(f: Found, n: string): string | undefined {
   return pageNeed(x).short;
 }
 
-/** What the move to `to` needs that the item does not meet, as the card asks for it. */
+/** What the item holds for a field now, as its input's value: a label as text, a scope by its id, an owner as the choices name one. */
+async function heldIn(ctx: AppContext, f: Found, i: NeedInput): Promise<string | undefined> {
+  if (i.kind === 'label') return f.item.labels[i.name] === undefined ? undefined : String(f.item.labels[i.name]);
+  if (i.kind === 'scope') return f.item.scope ?? undefined;
+  const o = i.kind === 'owner' ? f.item.owner : null;
+  if (!o) return undefined;
+  if (o.kind === 'user' && o.id === f.caller.userId) return 'me';
+  const rows = await ctx.dbRead.query<{ value: string | null }>(o.kind === 'user' ? 'select email as value from users where id = $1' : "select 'team:' || slug as value from teams where id = $1", [o.id]);
+  return rows[0]?.value ?? undefined;
+}
+
+/** An input filled in with what the item holds, which is always among its choices, so a form never changes a value by leaving it out. */
+async function withHeld(ctx: AppContext, f: Found, i: NeedInput): Promise<NeedInput> {
+  const value = await heldIn(ctx, f, i);
+  if (value === undefined) return i;
+  if ((i.kind === 'owner' || i.kind === 'scope') && !i.options.some((o) => o.value === value)) return { ...i, value, options: [...i.options, { value, name: value }] };
+  return { ...i, value };
+}
+
+/** What the move to `to` asks for, as a card or a form shows it: the fields the move's form shows and each need the item does not meet, filled in with what the item holds. Nothing to ask, no answer. */
 export async function needsOf(ctx: AppContext, f: Found, to: string, members: Members, ground: Ground): Promise<ActNeeds | undefined> {
   const def = f.kind.definition;
   // A pair proof and a person both draw is the person's move here: proof makes its own.
@@ -167,12 +197,26 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   const unmet = unmetNeeds(def, move, f.item, f.caller, members, ground);
   const g = await suggestionOn(ctx.dbRead, f.item);
   const mine = g?.to === to ? g : undefined;
-  if (!unmet.length && !mine) return undefined;
+  // The fields of its form the item's needs do not name: shown, and the move goes without them where it does not need them.
+  const shown = asked(move, []).filter((n) => !unmet.some((u) => u.split('|').includes(n)));
+  if (!unmet.length && !shown.length && !mine) return undefined;
   const inputs: NeedInput[] = [];
   const elsewhere: PageNeed[] = [];
   let note = false;
-  for (const n of unmet) {
-    const i = await inputOf(ctx, f, n);
+  const must = moveNeeds(def, move, f.item, f.caller, members);
+  // A form's own fields stand in the order the kind names them, each other need after.
+  const named = asked(move, []);
+  const at = (n: string): number => {
+    const i = named.findIndex((x) => n.split('|').includes(x));
+    return i < 0 ? named.length : i;
+  };
+  // A label every new item names is never cleared, so a form that shows its value keeps one there.
+  const kept = (n: string): boolean => def.labels.some((l) => l.required && n === `label:${l.name}` && f.item.labels[l.name] !== undefined);
+  const all = [...unmet, ...shown.filter((x) => x !== 'note')].sort((a, b) => at(a) - at(b));
+  for (const n of all) {
+    const need = unmet.includes(n);
+    const got = await inputOf(ctx, f, n);
+    const i = typeof got === 'object' && 'kind' in got ? { ...(await withHeld(ctx, f, got)), ...(need || must.includes(n) || kept(n) ? {} : { optional: true as const }) } : got;
     const v = mine && typeof i === 'object' ? mine.values[i.need] : undefined;
     if (i === 'note') note = true;
     else if (!('kind' in i)) elsewhere.push(i);
@@ -181,6 +225,7 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   // Every move takes a note, so the agent's analysis rides along on one that needs none too.
   const said = mine?.values['note'];
   const suggestion = mine ? { by: mine.by, ...(typeof said === 'string' ? { note: said } : {}), ...(mine.duplicate ? { duplicate: mine.duplicate } : {}), ...(mine.unsure ? { unsure: mine.unsure } : {}) } : undefined;
-  const met = moveNeeds(def, move, f.item, f.caller, members).filter((n) => !unmet.includes(n)).flatMap((n) => shortOf(f, n) ?? []);
-  return { inputs, note, elsewhere, met, ...(suggestion ? { suggestion } : {}) };
+  const met = must.filter((n) => !unmet.includes(n)).flatMap((n) => shortOf(f, n) ?? []);
+  const sets = setsWords(move);
+  return { inputs, note, ...(shown.includes('note') ? { says: true as const } : {}), ...(sets ? { sets } : {}), elsewhere, met, ...(suggestion ? { suggestion } : {}) };
 }

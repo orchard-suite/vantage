@@ -122,6 +122,10 @@ export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
 /** Adds labels to a kind's own document as the mirror's writer, for a kind no mapping places tickets into. */
 export const declareLabels = async (ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> => void (await declare(ctx, p, kind, { labels, types: [], parts: [], staleDays: undefined, shows: false }));
 
+/** Makes every new item of a kind name these labels, or no longer (VAN-3175 point 5). */
+export const requireLabels = async (ctx: AppContext, p: Principal, kind: KindRow, on: readonly string[], off: readonly string[]): Promise<void> =>
+  void (await declare(ctx, p, kind, { labels: [], types: [], parts: [], staleDays: undefined, shows: false, must: { on: kind.definition.labels.filter((l) => on.includes(l.name)).map((l) => ({ ...l, required: true })), off } }));
+
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
 export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
   const out = new Map([[home.address, home]]);
@@ -141,6 +145,8 @@ interface Lacks {
   /** The kinds whose items it does not take as parts, by their slugs in its space. */
   readonly parts: readonly string[];
   readonly staleDays: number | undefined;
+  /** The labels every new item must name now, and those it no longer must. */
+  readonly must?: { readonly on: readonly KindLabel[]; readonly off: readonly string[] };
   /** Whether it is to say its proof only shows beside its tickets (VAN-3170); what its owner wrote for its proof stands. */
   readonly shows: boolean;
 }
@@ -178,10 +184,14 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   const own = labelNodes(block);
   const { added: types, label: typed } = offerTypes(text, own.get(TYPE_LABEL), lacks.types);
-  const labels = [...lacks.labels.filter((l) => !own.has(l.name)), ...(typed ? [typed] : [])];
+  const labels = [...[...lacks.labels, ...(lacks.must?.on ?? [])].filter((l) => !own.has(l.name)), ...(typed ? [typed] : [])];
   const days = lacks.staleDays !== undefined && block.get('stale_days') !== lacks.staleDays ? lacks.staleDays : undefined;
+  const off = (lacks.must?.off ?? []).filter((l) => own.get(l)?.has('required'));
+  const on = lacks.must?.on ?? [];
   const shows = lacks.shows && !block.has('proof');
-  if (!labels.length && !types.length && !lacks.parts.length && days === undefined && !shows) return [];
+  if (!labels.length && !types.length && !lacks.parts.length && days === undefined && !shows && !on.length && !off.length) return [];
+  for (const l of off) own.get(l)!.delete('required');
+  for (const l of on) own.get(l.name)?.set('required', true);
   if (labels.length && !isSeq(block.get('labels'))) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   if (lacks.parts.length && !isSeq(block.get('parts'))) block.set('parts', text.createNode([], { flow: true }));
@@ -199,6 +209,8 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
       ...(types.length ? [`types its tickets have: ${types.join(', ')}`] : []),
       ...(lacks.parts.length ? [`takes ${lacks.parts.join(', ')} as parts, as its tracker does`] : []),
       ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : []),
+      ...(on.length ? [`a new item needs ${on.map((l) => l.name).join(', ')}, as its tracker asks`] : []),
+      ...(off.length ? [`a new item no longer needs ${off.join(', ')}, as its tracker stopped asking`] : []),
       ...(shows ? ['code that lands shows beside its cards, and its people move them'] : []),
     ].join('; '),
     authorUserId: p.userId.startsWith('connector:') ? null : p.userId,

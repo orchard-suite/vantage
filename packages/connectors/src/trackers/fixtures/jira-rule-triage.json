@@ -1,0 +1,24 @@
+{
+  "rule": {
+    "name": "Sort new work",
+    "state": "ENABLED",
+    "canOtherRuleTrigger": false,
+    "trigger": { "component": "TRIGGER", "type": "jira.issue.event.trigger:created", "value": { "eventKey": "jira:issue_created", "issueEvent": "issue_created" } },
+    "components": [
+      { "component": "CONDITION", "type": "jira.condition.container.block", "value": null, "conditions": [], "children": [
+        { "component": "CONDITION_BLOCK", "type": "jira.condition.if.block", "value": { "conditionMatchType": "ALL" }, "conditions": [
+          { "component": "CONDITION", "type": "jira.issue.condition", "value": { "selectedField": { "type": "ID", "value": "priority" }, "selectedFieldType": "priority", "comparison": "ONE_OF", "compareValue": { "type": "ID", "modifier": null, "value": "[\"1\",\"2\"]", "multiValue": true } } },
+          { "component": "CONDITION", "type": "jira.issue.condition", "value": { "selectedField": { "type": "ID", "value": "customfield_10050" }, "selectedFieldType": "select", "comparison": "EQUALS", "compareValue": { "type": "ID", "value": "20001", "multiValue": false } } }
+        ], "children": [
+          { "component": "ACTION", "type": "jira.issue.assign", "value": { "assignType": "SPECIFY_USER", "assignee": { "type": "ID", "value": "acct-ada" } } },
+          { "component": "ACTION", "type": "jira.issue.outgoing.email", "value": { "to": [{ "type": "ID", "value": "acct-ada" }], "cc": [], "bcc": [], "subject": "{{issue.key}} is urgent", "body": "<p>Look at {{issue.summary}}&nbsp;now.</p>" } }
+        ] },
+        { "component": "CONDITION_BLOCK", "type": "jira.condition.if.block", "value": { "conditionMatchType": "ALL" }, "conditions": [], "children": [
+          { "component": "ACTION", "type": "jira.issue.comment", "value": { "comment": "Thanks, {{issue.reporter.displayName}}." } }
+        ] }
+      ] },
+      { "component": "ACTION", "type": "jira.issue.outgoing.webhook", "value": { "url": "https://hooks.example.com/services/not-a-real-secret", "headers": [{ "name": "Authorization", "value": "Bearer not-a-real-secret" }], "method": "POST" } }
+    ]
+  },
+  "connections": []
+}

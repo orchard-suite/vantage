@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { EvidenceEntrySchema } from './schema-evidence.ts';
+import { MOVE_FIELDS } from './schema-move-fields.ts';
 import { JOB_ACTS, STATE_REST, STEP_WORK, STEPS } from './schema-steps.ts';
 
 const text = z.union([z.string(), z.number()]).transform((v) => String(v));
@@ -62,6 +63,7 @@ export const LifecycleMoveSchema = z
     job: z.enum(JOB_ACTS).optional().describe('Offered only where the item\'s space has a job installed and on that does this (VAN-3134): triage. Elsewhere the move is left out of every list of moves, and the hub refuses it'),
     step: z.enum(STEPS).optional().describe('A step whose doer the space sets (VAN-3135): plan or check. Who makes the move follows the level the space and the kind set for it, never this move\'s own rules alone: the check at proof is made by the hub alone, at agent by an agent that never held the item, at person by a person who did not work it; the plan at agent by its owner or an agent for them, at person by a person'),
     free: z.literal(true).optional().describe('Leave it out: the hub marks each move a free lifecycle gives (VAN-3154)'),
+    ...MOVE_FIELDS,
   })
   .strict();
 
@@ -108,6 +110,9 @@ export const MoveChangeSchema = z
     independent: MoveShape.independent.nullable(),
     job: MoveShape.job.nullable(),
     step: MoveShape.step.nullable(),
+    form: MoveShape.form.nullable(),
+    set: MoveShape.set.nullable(),
+    owner: MoveShape.owner.nullable(),
   })
   .strict();
 

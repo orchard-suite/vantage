@@ -1,6 +1,6 @@
 /**
  * A space's setup, read for what it names (VAN-3179 points 6 and 8): the
- * stages of its kinds, its boards' shared views, its lists' defaults, and
+ * stages of its kinds, the rules they hold, its boards' shared views, its lists' defaults, and
  * the saved queries about its work. Each reader knows one kind of setup:
  * what a kind's new definition would break in it, and what of it nobody
  * used in a window. A save of a kind asks every reader before it saves,
@@ -32,8 +32,8 @@ export interface Unused extends SetupThing {
   readonly remove: Removal;
 }
 
-/** How a clean-up takes one piece away: a stage leaves its kind's flow, a view or a query is deleted. */
-export type Removal = { readonly stage: string; readonly kind: string } | { readonly boardView: string; readonly place: string } | { readonly savedQuery: string } | { readonly listDefault: string } | { readonly dashboard: string };
+/** How a clean-up takes one piece away: a stage leaves its kind's flow, a rule leaves its kind's file, a view or a query is deleted. */
+export type Removal = { readonly stage: string; readonly kind: string } | { readonly boardView: string; readonly place: string } | { readonly savedQuery: string } | { readonly listDefault: string } | { readonly dashboard: string } | { readonly rule: string; readonly kind: string };
 
 /** The space a reader looks in. */
 export interface SetupSpace {

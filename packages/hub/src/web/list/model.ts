@@ -213,8 +213,11 @@ export interface SayPart {
   readonly ask?: string;
 }
 
-/** What a drop asks the hub for: a move to a state, for rows of one kind where the board shows several, or a label set to a value (empty clears it). */
-export type Drop = { readonly move: string; readonly kind?: string } | { readonly label: string; readonly value: string };
+/** What a drop asks the hub for: a move to a state, for rows of one kind where the board shows several, or a label set to a value (empty clears it). `asks` marks a state some move into asks for values, so the page reads what to ask before it moves a row there. */
+export type Drop = { readonly move: string; readonly kind?: string; readonly asks?: true } | { readonly label: string; readonly value: string };
+
+/** A drop on a state of a kind, marked where a move into that state asks for values. */
+export const moveDrop = (def: { readonly moves: readonly { readonly to: string; readonly form?: readonly string[] | undefined; readonly needs?: readonly string[] | undefined }[] }, to: string, kind?: string): Drop => ({ move: to, ...(kind ? { kind } : {}), ...(def.moves.some((m) => m.to === to && (m.form || m.needs?.length)) ? { asks: true as const } : {}) });
 
 /** A grouping: its groups in order, every one the source can name, empty ones too. */
 export interface Grouping extends Choice {

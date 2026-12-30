@@ -17,7 +17,7 @@ import type { Row } from '../tracking/read.ts';
 import { nameOf } from './people.ts';
 import { itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
-import { hueOf, type Cell, type Group, type Grouping, type ListRow, type Mark, type Prop, type RowSub } from './list/model.ts';
+import { hueOf, moveDrop, type Cell, type Group, type Grouping, type ListRow, type Mark, type Prop, type RowSub } from './list/model.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { dayOf } from '../day.ts';
 import { kindWords } from './work-day.ts';
@@ -173,7 +173,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
       const done = s.class === 'done';
       // A limit counts every item of the kind in the state, whatever the list narrows to (VAN-3043).
       const limit = s.limit !== undefined && opts.stateTotals ? { most: s.limit, now: opts.stateTotals[s.id] ?? 0 } : undefined;
-      return { id: s.id, text: s.text, mark: ring(s.class), drop: { move: s.id }, ...(count !== undefined ? { count } : {}), ...(limit ? { limit } : {}), ...(s.class === 'parked' ? { folded: true } : {}), ...(done && opts.weekNote ? { note: opts.weekNote } : {}), ...(opts.stateMore ? { more: { text: done ? `All ${s.text.toLowerCase()}` : `All ${count ?? ''} ${s.text.toLowerCase()}`.replace(/\s+/g, ' '), href: opts.stateMore(s.id) } } : {}) };
+      return { id: s.id, text: s.text, mark: ring(s.class), drop: moveDrop(k, s.id), ...(count !== undefined ? { count } : {}), ...(limit ? { limit } : {}), ...(s.class === 'parked' ? { folded: true } : {}), ...(done && opts.weekNote ? { note: opts.weekNote } : {}), ...(opts.stateMore ? { more: { text: done ? `All ${s.text.toLowerCase()}` : `All ${count ?? ''} ${s.text.toLowerCase()}`.replace(/\s+/g, ' '), href: opts.stateMore(s.id) } } : {}) };
     }),
   };
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };

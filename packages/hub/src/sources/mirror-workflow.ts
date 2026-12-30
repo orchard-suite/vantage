@@ -28,11 +28,15 @@ import { drawnMoves } from '../tracking/proof-shows.ts';
 import type { Lifecycle } from '../tracking/kind-changes.ts';
 import { writeSteps } from '../tracking/kind-whole.ts';
 import type { Mapping } from '../tracking/import-map.ts';
+import { ruleNames } from '../tracking/rules.ts';
 import { stateIdOf } from './mirror-ids.ts';
 import { mirrorRoles, moveMarks, type KindRoles } from './mirror-moves.ts';
 
 /** The id of the lifecycle view a mirror drew in its kind's document before a kind named only what it changes (VAN-3179 point 3). */
 export const WORKFLOW_VIEW = 'tracker-workflow';
+
+/** What `from` starts with on a kind's rule the mirror wrote from its tracker's own (`mirror-rules.ts`). */
+export const RULE_FROM = 'jira:';
 
 /** Whether a ticket type's tickets are of the kind: as the mapping places the type, or always when the mapping picks kinds by another field. */
 export function typeIsOf(mapping: Mapping, kind: KindRow, home: KindRow): (type: string) => boolean {
@@ -171,6 +175,11 @@ export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow,
   const block = text.get('kind');
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   setRoles(text, block, kind, target.own ? (w.roles ?? {}) : {});
+  // A rule the mirror wrote follows its tracker's workflow: one that names a state no longer drawn is taken off, and the same run writes it again.
+  const drawn = new Set(w.states.map((s) => s.id));
+  const rules = block.get('rules');
+  const stale = new Set((kind.definition.rules ?? []).filter((r) => r.from?.startsWith(RULE_FROM) && [...ruleNames(r).own.states].some((s) => !drawn.has(s))).map((r) => r.id));
+  if (isSeq(rules) && stale.size) rules.items = rules.items.filter((r) => !(isMap(r) && stale.has(String(r.get('id')))));
   block.set('base', target.base);
   // Its people move its cards, before and after its cutover, until its owner turns moving on (VAN-3170).
   if (!block.has('proof')) block.set('proof', 'shows');

@@ -15,8 +15,8 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
+import { asksFields, asksNote, type MoveOption } from '../tracking/gate.ts';
 import type { Filing } from '../tracking/came-words.ts';
-import { asksNote, type MoveOption } from '../tracking/gate.ts';
 import { codeModel, type CodeModel } from './item-code.ts';
 import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
@@ -85,6 +85,8 @@ export interface MoveModel {
   readonly label: string;
   readonly button: string;
   readonly note: 'none' | 'optional' | 'required';
+  /** Its kind names fields for it: the page asks the hub what to fill in before it is made (VAN-3175). */
+  readonly asks?: true;
   /** Where it leads: on along the track, back along it, or aside out of it (declined, a repeat, parked). */
   readonly way: 'on' | 'back' | 'aside';
   /** It starts the work by hand, for a reader whose agents can start it: the last choice, in the menu (VANW-2145). */
@@ -239,6 +241,8 @@ export interface ItemModel {
   /** Its owner may say what is wrong with it now that it shipped (VAN-3135). */
   readonly feedback?: true;
   readonly stamp?: { readonly starter: boolean; readonly open: string };
+  /** The buttons its kind's rules put on it (VAN-3176): each runs that rule on this item. */
+  readonly presses?: readonly { readonly id: string; readonly words: string; readonly name: string }[];
   /** Find proof: the route that reads the reader's mail and Teams for a message that proves the item (VAN-3207). */
   readonly findProof?: string;
   /** Whether a person asked for a showcase of it, and whether the reader may. */
@@ -359,7 +363,7 @@ function movesOf(m: ItemPageModel): MoveModel[] {
   const starts = (to: string): boolean => m.card.class === 'not-started' && m.lifecycle.states[at(to)]?.class === 'in-progress' && !m.task && agentsCan(m);
   return m.moves
     .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
-    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', ...(asksFields(o) ? { asks: true as const } : {}), way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}), ...(m.lifecycle.states[at(o.to)]?.class === 'done' ? { done: true as const } : {}) }));
 }
 
 /**
@@ -544,7 +548,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
-    ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}),
+    ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}), ...(m.presses?.length ? { presses: m.presses } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
     ...(m.run ? { run: m.run } : {}),

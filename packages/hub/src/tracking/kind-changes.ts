@@ -140,7 +140,7 @@ const whoOf = (m: LifecycleMove): string[] => {
 };
 
 const STATE_PROPS = ['text', 'class', 'page', 'job', 'sprout', 'guide', 'evidence', 'optional', 'limit', 'rest', 'aside', 'description'] as const;
-const MOVE_PROPS = ['label', 'who', 'needs', 'approval', 'self_approve', 'people', 'independent', 'job', 'step'] as const;
+const MOVE_PROPS = ['label', 'who', 'needs', 'approval', 'self_approve', 'people', 'independent', 'job', 'step', 'form', 'set', 'owner'] as const;
 /** Flags where false says what leaving it out says. */
 const FLAGS: ReadonlySet<string> = new Set(['optional', 'rest', 'aside', 'approval', 'independent']);
 

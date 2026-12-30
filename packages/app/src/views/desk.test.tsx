@@ -196,9 +196,8 @@ describe('the stage', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ url: '/api/v1/items/batch', method: 'POST' });
     const actions = (sent[0]!.body as { actions: Record<string, unknown>[] }).actions;
-    expect(actions.map((a) => [a['verb'], a['item']])).toEqual([['put', 'REQ-1'], ['move', 'REQ-1']]);
-    expect(actions[0]!['labels']).toEqual({ size: 'medium' });
-    expect(actions[1]!['to']).toBe('triaged');
+    expect(actions.map((a) => [a['verb'], a['item']])).toEqual([['move', 'REQ-1']]);
+    expect(actions[0]).toMatchObject({ to: 'triaged', labels: { size: 'medium' } });
   });
 
   test('a refusal shows on the card and the answer may be sent again', async () => {
