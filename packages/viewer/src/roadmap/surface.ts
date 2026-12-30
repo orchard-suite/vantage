@@ -35,7 +35,7 @@ import { SC_CSS } from './schedule-styles.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
 import { renderCapacity, renderFlight, renderPulse } from './flight.ts';
-import { renderPath } from './path.ts';
+import { placeBar, renderPath } from './path.ts';
 import { keepFocus } from './focus.ts';
 import { seg } from './seg.ts';
 import { fillSheet, type SheetMoves } from './sheet.ts';
@@ -96,6 +96,8 @@ export class RoadmapSurface {
   /** The level bar, and the kind it narrows this to. */
   private readonly levels: LevelBar;
   private level: string | undefined;
+  /** The field its lanes are read by; none for a lane per epic. */
+  private lanes: string | undefined;
   /** The finished work read, and how far back the timeline goes. */
   private readonly history: History;
   private readonly earlier: Earlier;
@@ -127,6 +129,7 @@ export class RoadmapSurface {
     this.sheet.setAttribute('role', 'dialog');
     this.sheet.setAttribute('aria-label', 'Item');
     this.level = opts.level;
+    this.lanes = opts.lanes;
     this.look = opts.level && opts.look !== 'flow' ? 'timeline' : opts.look;
     this.levels = new LevelBar(source, { level: opts.level, flow: this.look === 'flow', pick: (level) => this.at(level) });
     const nudge = async (run: string, key: string): Promise<string | undefined> => (source.steer ? source.steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.');
@@ -247,7 +250,16 @@ export class RoadmapSurface {
   }
 
   private narrowed(): Narrowed {
-    return { ...(this.opened ? { place: this.opened } : {}), ...(this.level ? { level: this.level } : {}) };
+    return { ...(this.opened ? { place: this.opened } : {}), ...(this.level ? { level: this.level } : {}), ...(this.lanes && this.look === 'timeline' ? { lanes: this.lanes } : {}) };
+  }
+
+  /** Reads the lanes by a field, or by epic with none. */
+  private laneBy(field: string | undefined): void {
+    this.lanes = field;
+    this.opts.onLanes?.(field);
+    this.history.reset();
+    this.earlier.reset();
+    void this.load();
   }
 
   /** Reads the finished parts an epic's path misses, when the past held stops short of them. */
@@ -314,7 +326,7 @@ export class RoadmapSurface {
     }
     const shown = this.outcome ?? (this.look === 'path' ? this.opts.outcome : undefined);
     if (shown) void this.fill(shown);
-    const as = `${this.outcome}\n${this.opened}\n${this.scale}`;
+    const as = [this.outcome, this.opened, this.scale, this.lanes].join('\n');
     const keep = as === this.drawnAs || !timeline ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
     // The day at the left edge stays there when days come in before it.
     const first = keep && timeline && this.placed ? this.placed.start + keep.left / this.placed.day - back : undefined;
@@ -329,12 +341,12 @@ export class RoadmapSurface {
         : this.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, ...this.pickOf(), place: (k, place) => void this.place(k, place), redraw: () => this.draw(), ...(data.past && this.source.past ? { earlier: { show: () => void this.earlier.page(), busy: this.earlier.busy } } : {}) })
         : timeline
-          ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(this.earlier.since !== undefined ? { since: this.earlier.since } : {}), kept: keep !== undefined, placed: (at) => (this.placed = at), earlier: { has: (start) => this.earlier.has(data, start), show: () => void this.earlier.near(true), busy: this.earlier.busy }, open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
+          ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(this.earlier.since !== undefined ? { since: this.earlier.since } : {}), kept: keep !== undefined, placed: (at) => (this.placed = at), earlier: { has: (start) => this.earlier.has(data, start), show: () => void this.earlier.near(true), busy: this.earlier.busy }, open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), ...(this.source.laned && data.laneFields ? { lanes: { fields: data.laneFields, on: this.lanes, pick: (f: string | undefined) => this.laneBy(f) } } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.look !== 'path' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its initiatives.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     // What is in flight comes first, in every look (VAN-3164).
-    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.capacity ? [renderCapacity(data.capacity)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
+    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [placeBar(lane?.text ?? this.opened, () => void this.openPlace(undefined))] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), ...(data.capacity ? [renderCapacity(data.capacity)] : []), ...(data.pulse ? [renderPulse(data.pulse)] : []), content);
     const now = this.placed as Placed | undefined;
     if (keep) Object.assign(this.body, { scrollLeft: first !== undefined && now ? Math.max(0, Math.round((first - now.start) * now.day)) : keep.left, scrollTop: keep.top });
     focus?.();
@@ -538,17 +550,6 @@ export class RoadmapSurface {
     await this.load();
   }
 
-  private placeBar(name: string): HTMLElement {
-    const bar = h('div', 'rm-path-head rm-place');
-    const back = h('button', 'rm-back', '← Whole map');
-    back.type = 'button';
-    back.addEventListener('click', () => void this.openPlace(undefined));
-    const title = h('div', 'rm-path-title');
-    title.appendChild(h('b', undefined, name));
-    bar.append(back, title);
-    return bar;
-  }
-
   private item(key: string): void {
     const i = this.data?.items.find((x) => x.key === key);
     if (!i || !this.data) return this.closeSheet();
@@ -570,7 +571,8 @@ export class RoadmapSurface {
   /** For a person who writes the workspace: up and down among the open items of its lane. Its lane is its horizon, which only a plan changes (VAN-3211). */
   private movesOf(i: RoadmapItem): SheetMoves | undefined {
     const data = this.data;
-    if (!data?.author || !isOpen(i)) return undefined;
+    // In lanes by a field a place in the lane is no place in the order.
+    if (!data?.author || data.lanesBy || !isOpen(i)) return undefined;
     const lane = data.items.filter((x) => x.lane === i.lane && isOpen(x));
     const n = lane.findIndex((x) => x.key === i.key);
     const before = lane[n - 1];
