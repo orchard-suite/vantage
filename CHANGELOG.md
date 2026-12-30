@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.89.0](https://github.com/orchard-suite/vantage/compare/v11.88.0...v11.89.0) (2026-12-30)
+
+### Features
+
+* **vantage:** copy a text file from its preview ([c03669f](https://github.com/orchard-suite/vantage/commit/c03669f83dc63e8fcb3c8d3da9567a9c3df8be05))
+
 ## [11.88.0](https://github.com/orchard-suite/vantage/compare/v11.87.5...v11.88.0) (2026-12-30)
 
 ### Features
