@@ -4,6 +4,7 @@ import { world } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
 import { erase } from '../tracking/admin.ts';
 import { fileStep } from '../tracking/step-ask.ts';
+import { answerQuestion, ask } from '../tracking/questions.ts';
 import { link, put } from '../tracking/write.ts';
 import { summaryFacts } from './summary-facts.ts';
 import { summaryPass } from './summary.ts';
@@ -27,14 +28,14 @@ const shop = world(async (t) => {
   return { ada, bo };
 }, { env: SPROUT_ENV });
 
-const SAID: Written = { lead: 'Clerks stop guessing prices.', stands: '0 of 2 checks are met.', way: '' };
+const SAID: Written = { lead: 'Clerks stop guessing prices.', pick: '', stands: '0 of 2 checks are met.', way: '' };
 
 async function open() {
   const t = await shop();
   const made = t.made;
   const prompts: string[] = [];
   const says: Written[] = [];
-  const summary = async (who: 'ada' | 'bo', method = 'POST') => (await t.json('/api/v1/items/SHP-1/summary', { method, headers: made[who].headers })).body as { said?: { lead: unknown; stands: unknown }; at?: string; ask?: string };
+  const summary = async (who: 'ada' | 'bo', method = 'POST') => (await t.json('/api/v1/items/SHP-1/summary', { method, headers: made[who].headers })).body as { said?: { lead: unknown; pick?: unknown; stands: unknown }; at?: string; ask?: string };
   const write = () => summaryPass(t.ctx, { model: 'claude-test', ask: async (r) => (prompts.push(r.prompt), { text: JSON.stringify(says.shift() ?? SAID), model: r.model, usage: { input: 9, output: 9, cacheRead: 0, cacheWrite: 0 } }) });
   return { t, ada: made.ada.principal, prompts, says, summary, write };
 }
@@ -79,6 +80,39 @@ test('a number the facts do not give is never shown, and the words leave with th
   expect((await summary('ada')).said!.stands).toEqual(['0 of 2 checks are met.']);
   await erase(t.ctx, ada, 'SHP-1', 'It held a secret.', 'e1');
   expect(await t.ctx.db.query('select id from item_summaries')).toEqual([]);
+});
+
+test('Sprout reads where the work came from and what the asker would pick, and never says a pick nobody made', async () => {
+  const { t, ada, prompts, says, summary, write } = await open();
+  const post = async (path: string, body: unknown) => expect((await t.json(`/api/v1${path}`, { method: 'POST', headers: t.made.ada.headers, body: JSON.stringify(body) })).body['error']).toBeUndefined();
+  await post('/workspaces/vault/registries', { prefix: 'SEC', name: 'Vault decisions' });
+  await post('/registries/SEC/decisions', { category: 1, decidedOn: '2026-11-01', updatedOn: '2026-11-01', deciders: ['ada@example.com'], consequences: '### Benefits\n\nOne list.\n\n### Costs\n\nOne more door.', alternatives: [{ option: 'A sign', rejected: 'It fades.' }], title: 'Prices are kept in the safe', context: 'A clerk once changed every price at night.', decision: 'The safe holds the price list.' });
+  await put(t.ctx, ada, { kind: 'SHP', title: 'Open the shop', body: 'Shoppers walk past a shut door.' }, 'e1');
+  await put(t.ctx, ada, { item: 'SHP-1', parent: 'SHP-2', body: 'It follows SEC-1001.\n\n## Done when\n- A clerk reads the price.\n- A shopper reads the price.' }, 'e2');
+  // With no question open, a recommendation is nobody's.
+  says.push({ ...SAID, pick: 'The agent recommends a small sign.' });
+  await summary('ada');
+  await write();
+  expect(prompts[1]).toContain('nobody recommends anything in the facts');
+  expect((await summary('ada')).said!.pick).toBeUndefined();
+  for (const told of ['Open the shop. 0 of the 1 parts', 'Shoppers walk past a shut door.', 'A clerk once changed every price at night.', 'The safe holds the price list.']) expect(prompts[0]).toContain(told);
+  // One who may not open the record reads none of it.
+  const bo = (await summaryFacts(t.ctx, t.made.bo.principal, await findItem(t.ctx, t.made.bo.principal, 'SHP-1'))).text;
+  expect(bo).toContain('Shoppers walk past a shut door.');
+  expect(bo).not.toMatch(/safe|at night/);
+
+  await ask(t.ctx, ada, 'SHP-1', 'Big sign or small sign?', 'q1', { header: 'Sign size', why: 'The sign is made next.', choices: [{ label: 'Big', line: 'Seen from the street.' }, { label: 'Small', line: 'Fits the shelf.', pick: true, because: 'The shelf is where clerks look.' }] });
+  says.push(SAID, { ...SAID, pick: 'Whoever asked recommends a small sign, since clerks look at the shelf.' });
+  await summary('ada');
+  await write();
+  expect(prompts.at(-2)).toContain('Small. Why: The shelf is where clerks look.');
+  expect(prompts.at(-1)).toContain('the facts say what whoever asked recommends');
+  expect((await summary('ada')).said!.pick).toEqual(['Whoever asked recommends a small sign, since clerks look at the shelf.']);
+  // Once a person answers, what they chose is part of the story, and nobody recommends any more.
+  await answerQuestion(t.ctx, ada, 'SHP-1', { option: 'Big' }, 'a1');
+  const told = (await summaryFacts(t.ctx, ada, await findItem(t.ctx, ada, 'SHP-1'))).text;
+  expect(told).toContain('The answer, which now holds: Big: Seen from the street.');
+  expect(told).not.toContain('recommends');
 });
 
 test('what the reader does names their own steps once, and never a step that is someone else\'s', () => {
