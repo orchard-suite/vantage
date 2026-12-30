@@ -16,7 +16,6 @@ export const DOOR_DEEDS = [
   'in-word',
   'in-excel',
   'in-powerpoint',
-  'in-teams',
   'mail-to-work',
   'one-stop',
   'whole-handful',

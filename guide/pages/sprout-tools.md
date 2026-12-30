@@ -48,7 +48,7 @@ If your organization added it, there is a **Vantage** button in Outlook. It is o
 | **Draft a reply from our work** | A reply with real dates and status. It says where each one came from |
 | **Who should handle this?** | The person who owns this work, and a note to send them |
 
-A link or an **Open** button in the panel opens in your browser, so your chat stays where it is. This is the same in Word, Excel, PowerPoint, and Teams.
+A link or an **Open** button in the panel opens in your browser, so your chat stays where it is. This is the same in Word, Excel, and PowerPoint.
 
 The panel is about the email you have open, or the one you picked in the list. When you pick another, the panel follows. With no email picked, the ideas are about your day, such as **What waits on me?** and **Get me ready for my next meeting**.
 
@@ -69,10 +69,6 @@ On the **Home** tab, find **Vantage** and press **Sprout**. The panel knows whic
 If you do not like a change, press **Undo** on the card that shows it. This works until somebody else has changed the file.
 
 It cannot do everything in these apps. You still add a new table, sheet, or picture yourself.
-
-## Use Sprout in Teams
-
-Open the **Sprout** app in Teams. It is the same Sprout, with the same conversations.
 
 ## Work with your own files {#your-files}
 

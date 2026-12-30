@@ -3244,7 +3244,7 @@ export interface IndexTarget {
   keeps the manifest it was installed with, so a change to a name, a
   button, or what the add-in asks for reaches people only when an admin
   updates it; the pages behind the buttons change with the hub.
-- Sprout in Outlook (VAN-5030 point 4, the third door) is the same pane,
+- Sprout in Outlook (VAN-5030 point 4, the second door) is the same pane,
   from a button on a mail being read or written, and from the message
   list with the Reading Pane hidden or nothing selected. The hub serves its mail
   add-in's manifest at `/office/outlook.xml`, with an id of its own; it
@@ -3259,12 +3259,6 @@ export interface IndexTarget {
   another conversation shows that one in the pane. In the hub's
   full-screen chat, a link to any other page opens it with the chat in
   the dock beside it.
-- Sprout in Teams (VAN-5030 point 4, the second door) is the same page as
-  a personal tab, at `/teams/tab`. The hub serves the Teams app's package
-  at `/teams/sprout.zip`, for a person or an admin to upload: a manifest
-  made for that hub, with an id of its own, and its two icons. The tab
-  signs the person in through Teams' own window, whose last page,
-  `/teams/signed-in`, hands the session back to Teams the same way.
 - Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
   (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,

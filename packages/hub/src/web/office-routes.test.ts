@@ -1,4 +1,4 @@
-/** Sprout's doors in Word, PowerPoint, and Teams sign the person in through the hub's own sign-in, and carry their session (VAN-5030 point 3). */
+/** Sprout's doors in Word, PowerPoint, and Outlook sign the person in through the hub's own sign-in, and carry their session (VAN-5030 point 3). */
 import { describe, expect, test } from 'bun:test';
 import { bare } from '../testing.ts';
 
@@ -23,11 +23,5 @@ describe("the Office pane's routes", () => {
     expect((await t.app.request('/api/app/frame', { headers: asPane })).status).toBe(200);
     expect((await t.app.request('/api/v1/workspaces', { method: 'POST', headers: { ...asPane, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Harbor' }) })).status).toBe(403);
     expect((await t.app.request('/api/v1/workspaces', { method: 'POST', headers: { ...asPane, 'content-type': 'application/json', 'x-csrf-token': handed.csrf }, body: JSON.stringify({ name: 'Harbor' }) })).status).toBeLessThan(300);
-
-    // Teams' sign-in hands the session back the same way.
-    expect((await t.app.request('/teams/signed-in')).status).toBe(401);
-    const teams = await (await t.app.request('/teams/signed-in', { headers: { 'x-forwarded-user': 'ada@example.com' } })).text();
-    const fromTeams = JSON.parse(/id="vt-pane">([^<]*)</.exec(teams)?.[1] ?? '{}') as { session: string };
-    expect((await t.app.request('/api/app/frame', { headers: { authorization: `Session ${fromTeams.session}` } })).status).toBe(200);
   });
 });
