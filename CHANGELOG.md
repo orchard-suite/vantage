@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.98.3](https://github.com/orchard-suite/vantage/compare/v11.98.2...v11.98.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** open a chat from full-screen Sprout ([9fdcf8a](https://github.com/orchard-suite/vantage/commit/9fdcf8a3457a315f0d5611d9a55c1f49140fbca4))
+
 ## [11.98.2](https://github.com/orchard-suite/vantage/compare/v11.98.1...v11.98.2) (2026-12-30)
 
 ### Bug Fixes
