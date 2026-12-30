@@ -124,6 +124,8 @@ export const ConfigSchema = z
      * directly.
      */
     TRUSTED_HOPS: int(0, 1),
+    /** A header the edge in front of the hub sets to the caller's address, over anything the caller sent; read before the hops. */
+    TRUSTED_ADDRESS_HEADER: z.string().regex(/^[A-Za-z0-9-]+$/, 'must be the name of one header').optional(),
     /** Who may make team workspaces: everyone, or only admins and the people an admin lets. */
     TEAM_WORKSPACES: z.enum(['everyone', 'granted']).default('everyone'),
     /** Publications run only once an admin approves them, and again after their destination changes. One that carries a key always does. */

@@ -72,7 +72,7 @@ export function requestLog(ctx: AppContext, watch: Watch): MiddlewareHandler<Hub
     const requestId = said && REQUEST_ID.test(said) ? said : randomId(8);
     c.set('requestId', requestId);
     c.set('watch', watch);
-    const address = callerAddress(c.req.raw, ctx.config.TRUSTED_HOPS, c.env?.peer);
+    const address = callerAddress(c.req.raw, ctx.config.TRUSTED_HOPS, c.env?.peer, ctx.config.TRUSTED_ADDRESS_HEADER);
     c.set('address', address);
     const path = quietPath(c.req.path);
     c.set('nonce', randomId(12));

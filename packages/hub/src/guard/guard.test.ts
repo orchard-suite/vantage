@@ -94,6 +94,9 @@ describe('who is calling', () => {
     expect(from('203.0.113.9', 2, '10.0.0.7')).toBe('10.0.0.7');
     expect(from('203.0.113.9:4711', 1)).toBe('203.0.113.9');
     expect(from('<script>', 1)).toBe('unknown');
+    // An edge's own header is read only when the hub is told to trust it.
+    const edged = (header?: string) => callerAddress(new Request('http://hub.test/', { headers: { 'x-forwarded-for': '10.0.0.1', 'cf-connecting-ip': '203.0.113.9' } }), 1, undefined, header);
+    expect([edged(), edged('Cf-Connecting-Ip'), edged('X-Other')]).toEqual(['10.0.0.1', '203.0.113.9', '10.0.0.1']);
     expect([addressKey('2001:db8:0:1::5'), addressKey('2001:db8::1:2:3:4:5')]).toEqual(['2001:db8:0:1::/64', '2001:db8:0:1::/64']);
   });
 

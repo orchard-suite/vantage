@@ -3,7 +3,9 @@
  * likes; each proxy in front of the hub adds the address it saw on the
  * right. So the address is read from the right, past as many proxies as the
  * hub is told stand in front of it (TRUSTED_HOPS), and what a caller wrote
- * itself is never read.
+ * itself is never read. An edge that sets the caller's address in a header
+ * of its own, over anything the caller sent, may be named instead
+ * (TRUSTED_ADDRESS_HEADER): a proxy between it and the hub may drop the list.
  */
 import { isIP } from 'node:net';
 
@@ -17,8 +19,10 @@ function bare(raw: string | undefined): string | undefined {
   return isIP(v4) ? v4.toLowerCase() : undefined;
 }
 
-/** The caller's address: what the farthest trusted proxy saw, or the connection's own when no proxy is trusted or the header is short. */
-export function callerAddress(req: Request, hops: number, peer?: string): string {
+/** The caller's address: what the edge's own header says when the hub trusts one, else what the farthest trusted proxy saw, or the connection's own when no proxy is trusted or the header is short. */
+export function callerAddress(req: Request, hops: number, peer?: string, header?: string): string {
+  const named = header ? bare(req.headers.get(header) ?? undefined) : undefined;
+  if (named) return named;
   const seen = (req.headers.get('x-forwarded-for') ?? '').split(',');
   return (hops > 0 && seen.length >= hops ? bare(seen[seen.length - hops]) : undefined) ?? bare(peer) ?? NO_ADDRESS;
 }
