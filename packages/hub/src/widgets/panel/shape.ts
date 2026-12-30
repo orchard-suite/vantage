@@ -11,6 +11,7 @@ import { RANGE_MS, type Range } from '../../dashboards/range.ts';
 import { cellText, isTrend, lightColumn, lightOf, moneyOf, numberOf, numberText, type Bound, type Frame, type FrameColumn, type PanelData, type PanelStat } from './frame.ts';
 import { type PanelView } from './spec.ts';
 import { ysOf, type Total } from './names.ts';
+import { metersOf, shareOf } from './meters.ts';
 import { deltaText, painted, targetLine, toldOf, toneOf, tonesOf, without, type Told } from './tells.ts';
 import { badRequest } from '../../http.ts';
 
@@ -181,7 +182,9 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
       (at.get(h.name) ?? at.set(h.name, []).get(h.name)!).push(b);
     }
   }
-  const names = [...seriesTotal.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  // A source that names its series draws every one, in its order and colors.
+  const own = si >= 0 ? f.series : undefined;
+  const names = own ? own.map((x) => x.name) : [...seriesTotal.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
   const kept = names.slice(0, names.length > MOST_SERIES ? MOST_SERIES - 1 : MOST_SERIES);
   const other = names.length > kept.length;
   const sumAt = (x: string): number => [...(bucket.get(x)?.values() ?? [])].flat().reduce((a, b) => a + b, 0);
@@ -206,7 +209,7 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
     ...held.map((h) => ({ name: held.length > 1 ? `${h.name} budget` : 'Budget', values: stops.map((x) => (typeof h.bound === 'number' ? h.bound : add(bounds.get(x)?.get(h.name) ?? [], total))) })),
     ...(ti >= 0 ? [targetLine(f.columns[ti]!.title, stops, targets)] : []),
   ];
-  const series: ChartSeries[] = painted([...kept.map((n) => ({ name: n, values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v);
+  const series: ChartSeries[] = painted([...kept.map((n, k) => ({ name: n, ...(own ? { paint: own[k]!.paint } : {}), values: stops.map((x) => valueAt(x, n)) })), ...(other ? [{ name: 'Other', values: stops.map((x) => valueAt(x, names.slice(kept.length))) }] : [])], v);
   if (round && rest.length) {
     series.forEach((s, k) => ((s.values as (number | null)[]).push(valueAt(rest, k < kept.length ? kept[k]! : names.slice(kept.length)))));
     stops.push('Other');
@@ -218,7 +221,7 @@ function rowsChart(f: Frame, v: PanelView, o: ShapeOptions, told: Told): { reado
   if (money) {
     const { scale, symbol } = moneyOf(money);
     const scaled = (s: ChartSeries): ChartSeries => ({ ...s, values: s.values.map((n) => (n === null ? null : n / scale)) });
-    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
+    return { chart: { labels, series: series.map(scaled), ...(limits.length ? { limits: limits.map(scaled) } : {}), prefix: symbol, ...(money.whole ? { exact: true } : {}), ...(f.said ? { tips: stops.map((x) => f.said![x] ?? x) } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
   }
   return { chart: { labels, series, ...(limits.length ? { limits } : {}), ...(v.unit ? { unit: v.unit } : {}) }, along: timeX };
 }
@@ -252,7 +255,7 @@ function statOf(f: Frame, v: PanelView, o: ShapeOptions, skip: ReadonlySet<numbe
   const value = v.total ? add(v.total === 'count' ? rows.map(() => 1) : values, v.total) : yi < 0 ? (xi >= 0 ? rows.length : f.kept) : (values[0] ?? null);
   const text = value === null ? 'None' : col?.money ? numberText(value, col.money) : `${compact(value)}${unit}`;
   // A count reads by what it counts when the view names `rows`, as every other column reads by its name.
-  const caption = !col || v.total === 'count' ? (v.names?.['rows'] ?? `${rows.length === 1 ? 'row' : 'rows'}`) : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
+  const caption = col?.quiet && !v.total ? '' : !col || v.total === 'count' ? (v.names?.['rows'] ?? `${rows.length === 1 ? 'row' : 'rows'}`) : v.total ? `${col.title} ${TOTAL_CAPTION[v.total]}` : col.title;
   return { value, text, caption, ...(light ? { light } : {}), ...(v.max ? { max: v.max } : {}) };
 }
 
@@ -286,7 +289,7 @@ function withWords(f: Frame, words: Readonly<Record<string, string>>): Frame {
 }
 
 /** What a frame shows by the panel's view, and whether the range cut it: a chart or a number along time, or a trend. */
-export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'headline' | 'ranged' | 'caption'> {
+export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<PanelData, 'frame' | 'chart' | 'stat' | 'headline' | 'meters' | 'share' | 'ranged' | 'caption'> {
   // A column the view names reads by that name: its header, its series, and its stat's caption.
   const named = v.names ? { ...given, columns: given.columns.map((c) => (v.names?.[c.id] ? { ...c, title: v.names[c.id]! } : c)) } : given;
   const f = v.values ? withWords(named, v.values) : named;
@@ -301,6 +304,8 @@ export function shapeFrame(given: Frame, v: PanelView, o: ShapeOptions): Pick<Pa
     const stat = toldStat(f, v, told, statOf(f, v, o, skip));
     return { stat, ...(stat.spark !== undefined || (v.x !== undefined && alongTime(f, index(f, v.x))) ? { ranged: true } : {}) };
   }
+  if (v.show === 'meters') return { meters: metersOf(f, v, told.target) };
+  if (v.show === 'share') return { share: shareOf(f, v) };
   if (isChartKind(v.show)) {
     const ti = ysOf(v).length ? index(f, ysOf(v)[0]) : f.columns.findIndex((c) => c.kind === 'trend');
     const trends = ti >= 0 && f.rows.some((r) => isTrend(r.values[ti]));

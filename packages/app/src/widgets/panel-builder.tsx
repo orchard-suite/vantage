@@ -58,6 +58,12 @@ const fromWidget = (w: WidgetIn): Draft => ({ kind: w.kind === 'section' ? 'sect
 /** The views a source can draw: a note draws as itself, and only a list draws Orrery's grid. */
 const showsFor = (s: PanelSource | undefined): readonly Show[] => (!s || 'note' in s ? [] : SHOWS.filter((v) => v !== 'grid' || 'list' in s || 'query' in s || 'ask' in s));
 
+/** Whether a view chosen for one source still fits the next: the same kind of source, reading the same thing. */
+const keepsView = (was: PanelSource, s: PanelSource): boolean => sourceKind(was) === sourceKind(s) && !('spend' in was && 'spend' in s && was.spend.what !== s.spend.what);
+
+/** The views that draw a name and a number for each row. */
+const named = (show: Show): boolean => show === 'meters' || show === 'share';
+
 function ViewStep({ view, set, columns, shows }: { readonly view: PanelView; readonly set: (v: PanelView) => void; readonly columns: readonly { readonly id: string; readonly title: string }[]; readonly shows: readonly Show[] }) {
   const put = (next: Partial<PanelView>): void => {
     const merged: Record<string, unknown> = { ...view, ...next };
@@ -88,8 +94,9 @@ function ViewStep({ view, set, columns, shows }: { readonly view: PanelView; rea
           </button>
         ))}
       </div>
-      {chart || view.show === 'stat' || view.show === 'gauge' ? (
+      {chart || named(view.show) || view.show === 'stat' || view.show === 'gauge' ? (
         <>
+          {named(view.show) ? col(view.show === 'meters' ? 'Each row is' : 'Each part is', 'x', 'Its first column') : null}
           {chart ? col(view.show === 'pie' || view.show === 'donut' ? 'Each slice is' : 'Along the bottom', 'x', 'Its first column') : null}
           <div className="pb-f">
             <span>Numbers it draws</span>
@@ -109,17 +116,19 @@ function ViewStep({ view, set, columns, shows }: { readonly view: PanelView; rea
           </div>
           {chart ? col('A series for each', 'split', 'Each number its own series') : null}
           <div className="pb-row">
-            <label className="pb-f">
-              Where values share a stop
-              <select className="field" value={view.total ?? ''} onChange={(e) => put({ total: (e.target.value || undefined) as PanelView['total'] })}>
-                <option value="">Add them up</option>
-                {TOTALS.filter((t) => t !== 'sum').map((t) => (
-                  <option key={t} value={t}>
-                    {TOTAL_WORD[t]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {named(view.show) ? null : (
+              <label className="pb-f">
+                Where values share a stop
+                <select className="field" value={view.total ?? ''} onChange={(e) => put({ total: (e.target.value || undefined) as PanelView['total'] })}>
+                  <option value="">Add them up</option>
+                  {TOTALS.filter((t) => t !== 'sum').map((t) => (
+                    <option key={t} value={t}>
+                      {TOTAL_WORD[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="pb-f">
               Unit
               <input className="field" maxLength={12} value={view.unit ?? ''} onChange={(e) => put({ unit: e.target.value || undefined })} placeholder="ms, %, req" />
@@ -248,7 +257,7 @@ export function PanelBuilder({ start, here, range, picks, vars, save, close }: {
       </header>
       <div className="pb-body">
         <div className="pb-form">
-          {step === 'Source' ? <SourceStep source={d.source} set={(s) => setD({ ...d, source: s, view: d.source && sourceKind(d.source) === sourceKind(s) ? d.view : undefined })} vars={vars} /> : null}
+          {step === 'Source' ? <SourceStep source={d.source} set={(s) => setD({ ...d, source: s, view: d.source && keepsView(d.source, s) ? d.view : undefined })} vars={vars} /> : null}
           {step === 'View' && d.source ? <ViewStep view={view} set={(v) => setD({ ...d, view: v })} columns={columns} shows={showsFor(d.source)} /> : null}
           {step === 'Words' ? <WordsStep d={d} set={setD} /> : null}
           {step === 'Text' ? (

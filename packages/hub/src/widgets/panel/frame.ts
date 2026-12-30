@@ -7,6 +7,7 @@
  */
 import type { ChartData, Light } from '@vantage/render/chart';
 import type { Range } from '../../dashboards/range.ts';
+import type { Meters, Share } from './meters.ts';
 import type { Show } from './names.ts';
 
 /** How a column of money reads: its currency, and whether it keeps the smallest unit. */
@@ -14,6 +15,8 @@ export interface Money {
   readonly kind: 'currency';
   readonly currency: string;
   readonly minor?: boolean | undefined;
+  /** It reads in whole units, a little under one as less than one. */
+  readonly whole?: boolean | undefined;
 }
 
 export interface FrameColumn {
@@ -22,6 +25,8 @@ export interface FrameColumn {
   /** What its cells hold, as Orrery names it: number, datetime, trend, light, and the rest. */
   readonly kind?: string | undefined;
   readonly money?: Money | undefined;
+  /** Its title is not said under its number: the panel's own title says it. */
+  readonly quiet?: boolean | undefined;
   /** On a light: the id of the number column whose budget it judges, as Orrery names it (ORC-1015); absent when the frame leaves that number out. */
   readonly lights?: string | undefined;
   /** On a number held to a budget: each bound, one amount for every row or the column that holds each row's own, as Orrery names it (ORC-1015). */
@@ -50,6 +55,16 @@ export interface FrameRow {
   /** Where the row opens: its entity in Orrery. */
   readonly href?: string;
   readonly values: readonly unknown[];
+  /** The row it sits under, opened from it, where bars are drawn (`meters`). */
+  readonly under?: string;
+  /** Why it has no limit where the rows beside it do, said in place of its bar (`meters`). */
+  readonly says?: string;
+}
+
+/** A series a source names itself, in its order and its own color. */
+export interface FrameSeries {
+  readonly name: string;
+  readonly paint: string;
 }
 
 export interface Frame {
@@ -59,6 +74,12 @@ export interface Frame {
   readonly kept: number;
   /** The x stops a chart draws, in this order and every one, where the source orders them itself (a team's members first). */
   readonly order?: readonly string[];
+  /** The series, or the parts of one bar, in the source's own order and colors, each drawn even with nothing in it. */
+  readonly series?: readonly FrameSeries[];
+  /** What a stop's tip is titled, by the stop, where that is more than its label. */
+  readonly said?: Readonly<Record<string, string>>;
+  /** What the rows add up to is called, where the source says they are all of it (`meters`). */
+  readonly total?: string;
 }
 
 /** One number as a panel shows it: as text, its light where its source gives one, and its recent shape. */
@@ -104,6 +125,10 @@ export interface PanelData {
   readonly stat?: PanelStat;
   /** The first row's numbers, each large with its light (VAN-5064 point 2). */
   readonly headline?: readonly PanelStat[];
+  /** A bar for each row, beside its limit or as its part of all. */
+  readonly meters?: Meters;
+  /** One bar split in its parts. */
+  readonly share?: Share;
   /** A note's Markdown, or a report section's. */
   readonly note?: string;
   /** What its head says in place of the range: the edition a report section is read from. */
@@ -135,6 +160,7 @@ export function moneyOf(money: Money): { readonly scale: number; readonly symbol
 export function numberText(n: number, money?: Money, whole = false): string {
   if (!money) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
   const amount = n / moneyOf(money).scale;
+  if (money.whole) return amount > 0 && amount < 1 ? `<${moneyOf(money).symbol}1` : new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency, maximumFractionDigits: 0 }).format(amount);
   // A large amount read at a glance drops its cents.
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency, ...(whole && Math.abs(amount) >= 100 ? { maximumFractionDigits: 0 } : {}) }).format(amount);
 }

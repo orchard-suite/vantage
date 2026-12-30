@@ -10,11 +10,11 @@ import { useEffect, useState } from 'react';
 import type { DashboardVar } from '../../../hub/src/dashboards/range.ts';
 import type { Choice, ChoiceList } from '../../../hub/src/widgets/panel/choices.ts';
 import { type PanelSource } from '../../../hub/src/widgets/panel/spec.ts';
-import { sourceKind, type SourceKind } from '../../../hub/src/widgets/panel/names.ts';
+import { SPEND_WHAT, SPEND_WORD, sourceKind, type SourceKind, type SpendWhat } from '../../../hub/src/widgets/panel/names.ts';
 import { SOURCE_WORD } from '../../../hub/src/widgets/panel/words.ts';
 import { get } from '../lib/api.ts';
 
-const KINDS: readonly SourceKind[] = ['items', 'list', 'trend', 'query', 'dataset', 'report', 'vantage', 'ask', 'note'];
+const KINDS: readonly SourceKind[] = ['items', 'list', 'trend', 'query', 'dataset', 'report', 'vantage', 'spend', 'ask', 'note'];
 
 /** One list the builder offers, read again when what it asks changes; a string when it did not load. */
 export function useChoices(list: ChoiceList, ask: Readonly<Record<string, string>> = {}, skip = false): readonly Choice[] | string | undefined {
@@ -217,6 +217,7 @@ const START: Readonly<Record<SourceKind, PanelSource>> = {
   query: { query: '' },
   dataset: { dataset: '' },
   vantage: { vantage: 'agent-runs' },
+  spend: { spend: { scope: '', what: 'month' } },
   ask: { ask: { sources: [{ blueprint: '', clauses: [] }], columns: ['title'] } },
   note: { note: '' },
   items: { items: { query: '' } },
@@ -255,6 +256,7 @@ export function SourceStep({ source, set, vars }: { readonly source: PanelSource
   const queries = useChoices('queries', {}, kind !== 'query');
   const datasets = useChoices('datasets', {}, kind !== 'dataset');
   const metrics = useChoices('metrics', {}, kind !== 'vantage');
+  const scopes = useChoices('scopes', {}, kind !== 'spend');
   const reports = useChoices('reports', {}, kind !== 'report');
   return (
     <div className="pb-step">
@@ -271,6 +273,21 @@ export function SourceStep({ source, set, vars }: { readonly source: PanelSource
       {source && 'query' in source ? <Pick label="Saved query" list={queries} value={source.query} set={(q) => set({ query: q })} none="You have no saved queries in Orrery yet." /> : null}
       {source && 'dataset' in source ? <Pick label="Dataset" list={datasets} value={source.dataset} set={(d) => set({ dataset: d })} none="Orrery publishes no datasets you may read." /> : null}
       {source && 'vantage' in source ? <Pick label="Number" list={metrics} value={source.vantage} set={(m) => set({ vantage: m as typeof source.vantage })} none="" /> : null}
+      {source && 'spend' in source ? (
+        <>
+          <Pick label="Whose spend, with all under it" list={scopes} value={source.spend.scope} set={(scope) => set({ spend: { ...source.spend, scope } })} none="This hub's organization has no departments yet." />
+          <label className="pb-f">
+            What it shows
+            <select className="field" value={source.spend.what} onChange={(e) => set({ spend: { ...source.spend, what: e.target.value as SpendWhat } })}>
+              {SPEND_WHAT.map((w) => (
+                <option key={w} value={w}>
+                  {SPEND_WORD[w]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ) : null}
       {source && 'ask' in source ? <AskSource s={source.ask} set={set} /> : null}
       {source && 'items' in source ? <ItemsSource s={source.items} set={set} /> : null}
       {source && 'report' in source ? (

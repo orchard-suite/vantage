@@ -14,11 +14,11 @@ const num = (v: number | null | undefined): number => (v === null || v === undef
 /** A series' paint: its own, else the next in the chart's order; a limit's own, else the budget's. */
 const paintOf = (s: ChartSeries, k: number): Paint => s.paint ?? seriesPaint(k);
 const limitPaint = (s: ChartSeries): Paint => s.paint ?? LIMIT;
-const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : valueText(d, v));
+const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : d.exact ? (v > 0 && v < 1 ? `<${d.prefix ?? ''}1${d.unit ?? ''}` : `${d.prefix ?? ''}${Math.round(v).toLocaleString('en-US')}${d.unit ?? ''}`) : valueText(d, v));
 
 /** The hover tip at x stop `i`: its label and every series' value there. */
 function tipAt(d: ChartData, i: number): Tip {
-  return { title: d.labels[i] ?? '', rows: [...d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k), value: say(d, s.values[i]) })), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
+  return { title: d.tips?.[i] ?? d.labels[i] ?? '', rows: [...d.series.flatMap((s, k) => (d.exact && !num(s.values[i]) ? [] : [{ name: s.name, paint: paintOf(s, k), value: say(d, s.values[i]) }])), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
 }
 
 /** The highest a limit reaches at stop `i`, so the axis holds it. */
