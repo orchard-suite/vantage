@@ -60,7 +60,8 @@ function StackChart({ c }: { readonly c: JobsChart }) {
             Today
           </span>
         ) : null}
-        <span>{c.end}</span>
+        {/* Today stands for the last day once it is beside it. */}
+        <span>{c.today !== undefined && c.today > 88 ? '' : c.end}</span>
       </div>
       <div className="mn-legend">
         {c.legend.map((l) => (

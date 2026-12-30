@@ -11,7 +11,7 @@ export const KEYS_CSS = `
 
 .ky-list{list-style:none;margin:0;padding:0;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
 .ky-token,.ky-secret{display:grid;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
-.ky-token{grid-template-columns:minmax(180px,1.2fr) minmax(180px,1.3fr) 120px minmax(200px,1fr) auto}
+.ky-token{grid-template-columns:minmax(150px,1.2fr) minmax(150px,1.2fr) 110px minmax(194px,1fr) auto}
 .ky-secret{grid-template-columns:minmax(180px,1fr) minmax(200px,1.6fr) auto}
 .ky-token:last-child,.ky-secret:last-child{border-bottom:0}
 .ky-who{display:flex;flex-direction:column;min-width:0}
@@ -22,7 +22,7 @@ export const KEYS_CSS = `
 .ky-end{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ky-model{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);padding:12px 16px;font-size:var(--fs-s);color:var(--ink2)}
 .ky-faults{margin:0;padding:10px 14px 10px 30px;border-radius:var(--r-m);background:var(--bad-bg);color:var(--bad-ink);font-size:var(--fs-s)}
-@container main (max-width:900px){
+@container main (max-width:1060px){
   .ky-token,.ky-secret{grid-template-columns:minmax(0,1fr) auto}
   .ky-token .ky-facts,.ky-token .ky-seen,.ky-token .ky-end,.ky-secret .ky-facts{grid-column:1 / -1}
 }
