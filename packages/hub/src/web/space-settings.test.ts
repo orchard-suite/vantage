@@ -55,6 +55,17 @@ describe('where a space sits', () => {
     expect((await t.json('/api/v1/workspaces/shop', { headers: ada })).body).toMatchObject({ level: 'internal', workKind: 'ORD' });
     expect((await put({})).status).toBe(400);
   });
+
+  test("a person's own space is never restricted, so what it holds can always be exported", async () => {
+    const { t, ada } = await seeded();
+    const own = (await t.ctx.db.query<{ slug: string }>("select w.slug from workspaces w join users u on u.id = w.owner_user_id where w.kind = 'personal' and u.email = 'ada@example.com'"))[0]!.slug;
+    const put = (level: string) => t.json(`/api/v1/workspaces/${own}/scope`, { method: 'PUT', headers: ada, body: JSON.stringify({ level }) });
+    const refused = await put('restricted');
+    expect(refused.status).toBe(400);
+    expect(String(refused.body['error'])).toContain('restricted area inside it');
+    expect((await put('general')).body['status']).toBe('saved');
+    expect((await t.app.request(`/api/v1/workspaces/${own}/export`, { headers: ada })).status).toBe(200);
+  });
 });
 
 describe("a space's instructions for Sprout", () => {

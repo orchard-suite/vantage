@@ -1,7 +1,7 @@
 /** A workspace's profile as an agent reads it in the workspace's outline (VAN-2015). */
 import type { Db } from '../db/db.ts';
 import { audienceLines } from './access.ts';
-import { LEVEL_MEANS, LEVELS, levelOf } from './level.ts';
+import { holdsAt, LEVELS, levelOf } from './level.ts';
 import { areaDefinition, definitionText } from '../areas/definitions.ts';
 
 /** At most this many grants are named; the rest are counted. */
@@ -15,7 +15,7 @@ const AUDIENCE_MAX = 12;
 export async function profileLines(db: Db, ws: { readonly id: string; readonly org_id: string; readonly kind: string; readonly level: string | null; readonly work_kind: string | null; readonly area_name: string | null; readonly owner_user_id: string | null }): Promise<string[]> {
   const level = levelOf(ws.level);
   const fits = LEVELS.slice(0, LEVELS.indexOf(level) + 1).join(' or ');
-  const out = [`level: ${level}${ws.level === null ? ' (states none)' : ''}, ${LEVEL_MEANS[level]}; a thing goes here only when it is ${fits} (VAN-2015)`];
+  const out = [`level: ${level}${ws.level === null ? ' (states none)' : ''}, ${holdsAt(ws, level)}; a thing goes here only when it is ${fits} (VAN-2015)`];
   if (ws.work_kind) out.push(`work kind: ${ws.work_kind}; its work is filed there (outline ${ws.work_kind})`);
   const audience = ws.kind !== 'team' ? ['its owner alone'] : await audienceLines(db, ws.id);
   const shown = audience.slice(0, AUDIENCE_MAX);
