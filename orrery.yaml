@@ -1033,7 +1033,7 @@ features:
     - POST /api/v1/templates/:name/approve
     - GET /tender/v1/readers/vantage
     - POST /tender/v1/readers/vantage
-    pages: [/admin/sprout]
+    pages: [/admin/sprout, /admin/sprout/service/running/live]
     jobs: [job-templates]
 # Journals
 - id: journal

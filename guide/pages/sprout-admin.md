@@ -250,7 +250,7 @@ The line under a node says what still fits. The top row says which runs out firs
 
 **On people's own computers** shows the computers that run chats for the person who owns them. They take no room on the nodes. Where Tender is on the computer, you see its CPU, memory, and disk too.
 
-The page reads itself again every 15 seconds. When the mark at the top turns yellow and says how old the page is, the servers have stopped telling Vantage how they do.
+The page is live while you have it open, so you can leave it up on a screen. A box or a node that comes or goes shows in a few seconds, and what each uses is read again every 10 seconds. When the page is closed, the servers are read once a minute, to keep the day's picture. When the mark at the top turns yellow and says how old the page is, the servers have stopped telling Vantage how they do.
 
 ## Help one person {#help}
 

@@ -6,6 +6,7 @@
  */
 import type { Room, RoomBox, RoomKill } from '@vantage/host/contract';
 import { maybe, type Db } from '../../db/db.ts';
+import { roomTold } from './watch.ts';
 import { kindsOf, shapeKinds, type BoxKind, type ShapeKinds } from './who.ts';
 
 /** How long the day's stretches are kept. */
@@ -14,6 +15,11 @@ const SLOT_DAYS = 7;
 const KILL_MS = 86_400_000;
 /** How long a person's box may look for a node before it counts as waiting: one that fits is placed at once. */
 export const WAITS_MS = 45_000;
+
+/** The time one look counts as: what builders use is added up in these, however often the host tells. */
+const LOOK_MS = 30_000;
+/** The longest one look stands for: past it the host was away, and nobody knows. */
+const STANDS_MS = 120_000;
 
 export const GB = 1024 ** 3;
 
@@ -77,7 +83,7 @@ export async function keepRoom(db: Db, orgId: string, room: Room): Promise<void>
   const [kinds, shapes] = await Promise.all([kindsOf(db, orgId, room.boxes.flatMap((b) => (b.conversation ? [b.conversation] : []))), shapeKinds(db, orgId, room)]);
   const s = lookAt(room, kinds, shapes);
   await db.transaction(async (tx) => {
-    const was = await maybe<{ said: Room; tops: Record<string, number>; kills: RoomKill[] }>(tx, 'select said, tops, kills from sprout_rooms where org_id = $1 for update', [orgId]);
+    const was = await maybe<{ said: Room; tops: Record<string, number>; kills: RoomKill[]; ms: number }>(tx, 'select said, tops, kills, (extract(epoch from now() - heard_at) * 1000)::double precision as ms from sprout_rooms where org_id = $1 for update', [orgId]);
     // A line that opened again may carry an older word after a newer one.
     if (was && Date.parse(was.said.at) > Date.parse(room.at)) return;
     const tops = Object.fromEntries(room.boxes.filter((b) => b.kind !== 'spare').map((b) => [b.id, Math.max(b.agentMemory ?? b.usedMemory ?? 0, was?.tops[b.id] ?? 0)]));
@@ -87,14 +93,16 @@ export async function keepRoom(db: Db, orgId: string, room: Room): Promise<void>
        on conflict (org_id) do update set said = excluded.said, tops = excluded.tops, kills = excluded.kills, heard_at = excluded.heard_at`,
       [orgId, JSON.stringify(room), JSON.stringify(tops), JSON.stringify([...kills.values()])],
     );
+    await tx.notify(roomTold(orgId), '');
     // The day is of the nodes: a look that saw none of them says nothing of it.
     if (!sawNodes(room)) return;
+    const weighs = was ? Math.min(was.ms, STANDS_MS) / LOOK_MS : 1;
     // The stretch keeps its fullest look; who waited and what builders used are of every look.
     const fuller = 'excluded.builder_cpu + excluded.chat_cpu + excluded.warm_cpu >= s.builder_cpu + s.chat_cpu + s.warm_cpu';
     await tx.query(
       `insert into sprout_room_slots as s (org_id, at, ${COLUMNS.join(', ')}, waited, used, looks) values ($1, date_bin('5 minutes', now(), timestamptz '2000-01-01'), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        on conflict (org_id, at) do update set ${COLUMNS.map((c) => `${c} = case when ${fuller} then excluded.${c} else s.${c} end`).join(', ')}, waited = greatest(s.waited, excluded.waited), used = s.used + excluded.used, looks = s.looks + excluded.looks`,
-      [orgId, s.nodes, s.room, s.builders, s.chats, s.builderCpu, s.chatCpu, s.warmCpu, s.warmBuilders, s.waited, s.used, s.looks],
+      [orgId, s.nodes, s.room, s.builders, s.chats, s.builderCpu, s.chatCpu, s.warmCpu, s.warmBuilders, s.waited, s.used * weighs, s.looks * weighs],
     );
   });
 }

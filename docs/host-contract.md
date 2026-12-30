@@ -509,7 +509,7 @@ it took. The shared host sends a person's conversations ahead of a job's.
 
 ## The room the conversations run in
 
-To a hub that takes `room`, the shared host says about every 30 seconds
+To a hub that takes `room`, the shared host says about once a minute
 what it runs on, in one frame of its own:
 
 ```json
@@ -537,7 +537,21 @@ names the conversations whose agent was killed at its memory ceiling, and
 when. What the host may not read it leaves out and lists in `unread`
 (`nodes`, `others`, `use`, `scale`), so the page says so. The hub keeps
 the last word, and the day in stretches of five minutes for a week, for
-the admin page **Running now**. It takes the frame from the shared host
+the admin page **Running now**.
+
+While an admin has that page open, the hub says so down the line to a host
+whose hello names `watched` in `can`, in a frame that is no command and
+gets no answer:
+
+```json
+{"watched": {"room": 60}}
+```
+
+Someone looks at the room for that many seconds more. The hub says it again
+while they do, so it wears off by itself. Until it does, the host tells its
+room every few seconds and as soon as something in it moves.
+
+The hub takes the frame from the shared host
 alone and passes it over from a person's machine.
 
 ## No bytes on the line
