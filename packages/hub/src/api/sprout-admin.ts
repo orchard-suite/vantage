@@ -17,6 +17,7 @@ import { badRequest, conflict, notFound } from '../http.ts';
 import { setSwitch } from '../live/switches.ts';
 import { requireRoom } from '../roles.ts';
 import { answerAsk } from '../sprout/admin/asks.ts';
+import { giveOwnLimit, takeOwnLimit } from '../sprout/admin/own-limits.ts';
 import { helped, setUpFor, startFresh } from '../sprout/admin/person.ts';
 import { sendReady, sendSignIn } from '../sprout/admin/tell.ts';
 import { AppRuleSchema, DAY } from '../sprout/rollout-settings.ts';
@@ -45,6 +46,7 @@ const AppBody = z.object({ on: z.boolean().optional(), version: z.number().int()
 const ModelForBody = z.object({ was: Refs.default([]), who: Refs.nullable(), model: z.string().trim().min(1).max(100).optional(), lock: z.boolean().default(false) }).strict();
 const Dollars = z.number().positive().nullable().optional();
 const AskBody = z.object({ give: z.boolean(), daily: Dollars, monthly: Dollars }).strict();
+const OwnLimitBody = z.object({ who: z.string({ error: 'Pick a person.' }).trim().min(1, 'Pick a person.').max(320), daily: Dollars, monthly: Dollars }).strict();
 
 /** What a form's lines hold once the blank ones are gone. */
 const kept = (v: unknown): unknown => (Array.isArray(v) ? v.filter((x) => typeof x !== 'string' || x.trim()) : v);
@@ -224,6 +226,20 @@ export function sproutAdminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   app.put('/admin/sprout/asks/:id', async (c) => {
     const p = acts(c);
     await answerAsk(ctx, p, c.req.param('id'), await body(c, AskBody));
+    return c.json({ ok: true });
+  });
+
+  doc('put', '/limits/people', 'Give a person a limit of their own, by their address or their id; a part left out or null stays as everyone has it', { body: { who: 'their address or their id', daily: 'US dollars or null', monthly: 'US dollars or null' } });
+  app.put('/admin/sprout/limits/people', async (c) => {
+    const p = acts(c);
+    await giveOwnLimit(ctx, p, await body(c, OwnLimitBody));
+    return c.json({ ok: true });
+  });
+
+  doc('delete', '/limits/people/:user', 'Put a person back on the limit everyone has', { params: ['user'] });
+  app.delete('/admin/sprout/limits/people/:user', async (c) => {
+    const p = acts(c);
+    await takeOwnLimit(ctx, p, c.req.param('user'));
     return c.json({ ok: true });
   });
 

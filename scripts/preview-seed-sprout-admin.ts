@@ -6,6 +6,7 @@
  * from answers as they end, so what is written here is what it would have
  * counted, by the same names.
  */
+import { setPersonLimits } from '../packages/hub/src/revise/limits.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { dayOf, dayStart } from '../packages/hub/src/day.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -244,4 +245,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     await db.query("insert into sprout_corrections (conversation_id, turn, org_id, user_id, at, rating, rated_at) select $1, 'turn-' || i, $2, $3, now() - interval '1 day', case when i % $4 = 0 then 'down' else 'up' end, now() from generate_series(0, 41) i", [c.id, orgId, user, tried ? 6 : 9]);
   }
   await db.query("insert into sprout_limit_asks (id, org_id, user_id) values ('ask_preview', $1, $2)", [orgId, who.get('Web')![1]]);
+  // Two people with a limit of their own: one part of it, and both.
+  await setPersonLimits(db, orgId, who.get('Pilot')![0]!, ada.id, { dailyUsd: 25, blocked: false });
+  await setPersonLimits(db, orgId, who.get('Pilot')![1]!, ada.id, { dailyUsd: 20, monthlyUsd: 250, blocked: false });
 }

@@ -13,6 +13,7 @@ function start(f: Field): Value {
     case 'lines': return f.value.join('\n');
     case 'text':
     case 'date': return f.value ?? '';
+    case 'person': return '';
     default: return f.value;
   }
 }
@@ -67,8 +68,37 @@ function WhoField({ f, value, roster, onChange }: { readonly f: Extract<Field, {
   );
 }
 
+/** What tells two of one name apart: their address. */
+const named = (all: readonly Who[], w: Who): string => (all.some((x) => x.ref !== w.ref && x.name === w.name) ? `${w.name} (${w.ref})` : w.name);
+
+/** One person, typed or picked by name; the box says so while the name is nobody's. */
+function PersonField({ f, roster, onChange }: { readonly f: Extract<Field, { kind: 'person' }>; readonly roster: Roster; readonly onChange: (v: string) => void }) {
+  const id = useId();
+  const [typed, setTyped] = useState('');
+  const all = roster.person ?? [];
+  const pick = (box: HTMLInputElement): void => {
+    const t = box.value.trim().toLowerCase();
+    const hit = all.find((w) => named(all, w).toLowerCase() === t || w.ref === t);
+    box.setCustomValidity(hit || !t ? '' : 'Pick a name from the list.');
+    setTyped(box.value);
+    onChange(hit?.ref ?? '');
+  };
+  return (
+    <label className="scn-field">
+      <span>{f.label}</span>
+      <input className="field" list={id} placeholder={f.hint} autoComplete="off" required value={typed} onChange={(e) => pick(e.target)} />
+      <datalist id={id}>
+        {all.map((w) => (
+          <option key={w.ref} value={named(all, w)} />
+        ))}
+      </datalist>
+    </label>
+  );
+}
+
 function FieldRow({ f, value, roster, onChange }: { readonly f: Field; readonly value: Value; readonly roster: Roster; readonly onChange: (v: Value) => void }) {
   if (f.kind === 'who') return <WhoField f={f} value={value as readonly Who[]} roster={roster} onChange={onChange} />;
+  if (f.kind === 'person') return <PersonField f={f} roster={roster} onChange={onChange} />;
   if (f.kind === 'switch')
     return (
       <div className="scn-switch">
@@ -93,7 +123,7 @@ function FieldRow({ f, value, roster, onChange }: { readonly f: Field; readonly 
         </select>
       ) : f.kind === 'number' ? (
         <span className="scn-num">
-          <input className="field" type="number" inputMode="decimal" min={f.min} max={f.max} step={f.step ?? 'any'} required={!f.none} value={text} placeholder={f.none ? 'No limit' : undefined} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
+          <input className="field" type="number" inputMode="decimal" min={f.min} max={f.max} step={f.step ?? 'any'} required={!f.none} value={text} placeholder={f.hint ?? (f.none ? 'No limit' : undefined)} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
           {f.unit ? <span>{f.unit}</span> : null}
         </span>
       ) : f.kind === 'date' ? (

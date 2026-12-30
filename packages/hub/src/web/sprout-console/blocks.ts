@@ -13,12 +13,14 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'quiet' | 'info';
 
 export type Field =
   | { readonly kind: 'text'; readonly id: string; readonly label: string; readonly value?: string; readonly rows?: number; readonly hint?: string; readonly max?: number; readonly needed?: true }
-  | { readonly kind: 'number'; readonly id: string; readonly label: string; readonly value?: number; readonly min?: number; readonly max?: number; readonly step?: number; readonly unit?: string; /** Left empty is no limit, kept as null. */ readonly none?: true }
+  | { readonly kind: 'number'; readonly id: string; readonly label: string; readonly value?: number; readonly min?: number; readonly max?: number; readonly step?: number; readonly unit?: string; /** Left empty is no limit, kept as null. */ readonly none?: true; /** What an empty box says, in place of No limit. */ readonly hint?: string }
   | { readonly kind: 'date'; readonly id: string; readonly label: string; readonly value?: string }
   | { readonly kind: 'choice'; readonly id: string; readonly label: string; readonly value: string; readonly options: readonly (readonly [string, string])[] }
   | { readonly kind: 'switch'; readonly id: string; readonly label: string; readonly value: boolean; readonly says?: string }
   /** Lines of text, one to a line, kept as a list. */
   | { readonly kind: 'lines'; readonly id: string; readonly label: string; readonly value: readonly string[]; readonly rows?: number; readonly hint?: string }
+  /** One person, found by name in the page's own list. */
+  | { readonly kind: 'person'; readonly id: string; readonly label: string; readonly hint: string }
   /** Teams, people, and waves, picked from the page's own list of them. */
   | { readonly kind: 'who'; readonly id: string; readonly label: string; readonly value: readonly Who[]; readonly from: readonly WhoKind[]; /** What it says while nobody is picked. */ readonly none: string };
 

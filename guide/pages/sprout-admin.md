@@ -133,6 +133,19 @@ A person who gets to the limit sees when it starts again. When **Let them ask yo
 
 The limit is for the person, not for a computer. Every chat counts, on any computer. Small helpers count too, such as **Explain**.
 
+### Give one person their own limit {#own-limit}
+
+Some people need more than everyone else. You can raise the limit for them alone, before they ask.
+
+1. Open **Admin**, then **Limits** under **Sprout**.
+2. Find **People with their own limit**, and press **Add a person**.
+3. Pick the person, and type how much they may use a day, a month, or both. A box you leave empty stays the same as everyone's.
+4. Press **Save**. It counts from their next message.
+
+To change it later, press **Change** beside their name. **Use everyone's** takes it away, and they go back to the limit everyone has.
+
+![One person's own limit, open to change](pictures/sa-own-limit.webp)
+
 Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![The limits on the Money page](pictures/money-limits.webp)
