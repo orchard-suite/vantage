@@ -9,6 +9,13 @@ export const RELEASE_HEADER = 'x-vantage-release';
 /** The header a move in the Inbox sends with the page header, to read only the card it opens. */
 export const CARD_HEADER = 'x-vantage-card';
 
+/**
+ * The header a page answers with, and each write the app sends says back:
+ * the place in the item feed the page was read at. The hub refuses a write
+ * that rests on something changed after it (tracking/seen.ts).
+ */
+export const SEEN_HEADER = 'x-vantage-seen';
+
 /** Where the app reads the frame again, when something of the reader's moves. */
 export const FRAME_PATH = '/api/app/frame';
 

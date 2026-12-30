@@ -83,14 +83,16 @@ const AGENT_COLUMNS = ['id', 'org_id', 'user_id', 'name', 'client', 'host', 'cre
  * minute, and most requests write nothing. Undefined when the token is
  * unknown, revoked, or expired.
  */
-export async function tokenSignIn(db: Db, plaintext: string): Promise<TokenSignIn | undefined> {
+export async function tokenSignIn(db: Db, plaintext: string, beside?: () => void): Promise<TokenSignIn | undefined> {
+  const hash = await sha256(plaintext);
+  beside?.();
   const row = await maybe<Record<string, unknown>>(
     db,
     `with used as (update tokens set last_used_at = now() where hash = $1 and revoked_at is null and (expires_at is null or expires_at > now()) and (last_used_at is null or last_used_at < now() - interval '1 minute') returning id)
      select u.*, ${numbersColumn('u.org_id')}, ${readerColumn('u.id')}, ${TOKEN_COLUMNS.map((c) => `t.${c} as tok_${c}`).join(', ')}, ${AGENT_COLUMNS.map((c) => `a.${c} as agt_${c}`).join(', ')}
        from tokens t left join users u on u.id = t.user_id left join agents a on a.id = t.agent_id
       where t.hash = $1 and t.revoked_at is null and (t.expires_at is null or t.expires_at > now())`,
-    [await sha256(plaintext)],
+    [hash],
   );
   if (!row) return undefined;
   const token: Record<string, unknown> = {};

@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import type { BaseKind, LifecycleMove, LifecycleState } from '@vantage/model';
 import { kindDiff, type KindDiff } from '../setup/kind-diff.ts';
 import { shippedDef, type KindDef } from '../tracking/kinds.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
 import { stateIdOf } from './mirror-ids.ts';
 import { moveMarks } from './mirror-moves.ts';
 import type { Workflow } from './mirror-workflow.ts';
@@ -63,7 +64,7 @@ function landOn(base: BaseKind, def: KindDef, w: Workflow, chose: ReadonlySet<st
   }
   const moves = w.moves?.map((m) => ({ ...m, from: idOf.get(m.from) ?? m.from, to: idOf.get(m.to) ?? m.to }));
   // A kind that draws every move free narrows none of the base's.
-  return { base, states, moves, idOf, matched, diff: kindDiff(def, { states, moves: moves ?? def.moves, labels: def.labels }) };
+  return { base, states, moves, idOf, matched, diff: kindDiff(def, { states, moves: moves ?? drawnMoves(def), labels: def.labels }) };
 }
 
 /**
@@ -88,13 +89,13 @@ export function nearestBase(w: Workflow, chose: ReadonlySet<string>): Landing {
  * what an owner added to one of its states (a limit, a page) or its moves (an
  * approval, a need) stays.
  */
-export function onBase(w: Workflow, l: Landing, had?: Pick<KindDef, 'states' | 'moves'>): Workflow {
+export function onBase(w: Workflow, l: Landing, had?: Pick<KindDef, 'states' | 'moves' | 'drawn'>): Workflow {
   const to = (id: string): string => l.idOf.get(id) ?? id;
   const kept = new Map((had?.states ?? []).map((s) => [s.id, s]));
   const states = l.states.map((s) => ({ ...(kept.get(s.id) ?? {}), ...s }));
   const stateOf = new Map([...w.stateOf].map(([status, id]) => [status, to(id)]));
   const mapped = Object.fromEntries(Object.entries(w.mapped).map(([name, id]) => [name, id === null ? null : to(id)]));
-  const drawn = new Map((had?.moves ?? []).filter((m) => !m.free).map((m) => [`${m.from}>${m.to}`, m]));
+  const drawn = new Map((had ? drawnMoves(had) : []).filter((m) => !m.free).map((m) => [`${m.from}>${m.to}`, m]));
   const moves = l.moves?.map((m) => ({ ...(drawn.get(`${m.from}>${m.to}`) ?? {}), ...m }));
   return { states, stateOf, mapped, chosen: new Set([...w.chosen].map(to)), ...(moves ? { moves, roles: w.roles ?? {} } : {}) };
 }

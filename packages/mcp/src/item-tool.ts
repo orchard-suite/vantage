@@ -318,6 +318,16 @@ const action = {
       why: z.record(z.string(), z.string()).optional().describe('One line of why for each value, by the same names'),
       duplicate: z.string().optional().describe('An item in the same space this one looks like a repeat of'),
       unsure: z.string().optional().describe('For a need you could not fill: what you would need to know'),
+      set: z
+        .object({
+          need: z.string().optional().describe('On the first request: the need they share, in one or two sentences'),
+          work: z.string().optional().describe('The item that serves them all, by key'),
+          new: z.object({ title: z.string(), kind: z.string().describe('Its type, such as shop/shop-work') }).strict().optional().describe('Or the item they would become, filed when the set is sent'),
+          with: z.string().optional().describe("On each other request: the first one's key, whose need and work it takes"),
+        })
+        .strict()
+        .optional()
+        .describe('Requests that share one need: their picks reach the owner as one card, sent in one press, and each asker still gets their own answer'),
     })
     .strict()
     .optional()

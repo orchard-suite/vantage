@@ -4,7 +4,9 @@
  * a menu moves with the arrow keys. Never a native select.
  */
 import { Alert } from './alert.tsx';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useStopped } from '../lib/release.ts';
+import { isMovedOn, MovedFoot } from '../lib/seen.ts';
 import { Icon, type IconName } from './icon.tsx';
 
 /** Closes an open popover on a click outside it or Escape. */
@@ -202,12 +204,41 @@ export function CopyButton({ text, label, className = 'ib', children }: { readon
 }
 
 /** Where a write's refusal shows, in the hub's own words; hidden while there is none. */
-export const WriteError = ({ text }: { readonly text: string | null }) =>
-  text ? (
+export function WriteError({ text }: { readonly text: string | null }) {
+  const foot = use(MovedFoot);
+  const moved = isMovedOn(text);
+  useEffect(() => {
+    if (moved) foot?.(text);
+  }, [foot, moved, text]);
+  if (!text || (moved && foot)) return null;
+  return moved ? (
+    <MovedLine text={text} />
+  ) : (
     <Alert tone="bad" live>
       {text}
     </Alert>
-  ) : null;
+  );
+}
+
+/** A press refused because the thing moved on since its page was read. A page that no longer updates offers its Reload; one that does has read itself again. */
+export function MovedLine({ text }: { readonly text: string }) {
+  const stopped = useStopped();
+  const act = stopped ? (
+    <button type="button" className="btn sm" onClick={() => location.reload()}>
+      Reload
+    </button>
+  ) : undefined;
+  return (
+    <Alert tone="warn" icon="refresh" live closable={!stopped} act={act}>
+      {text}
+    </Alert>
+  );
+}
+
+/** Says a note typed beside a refused press is safe across the reload the page asks for. */
+export function KeptNote({ error, text }: { readonly error: string | null; readonly text: string }) {
+  return useStopped() && isMovedOn(error) && text.trim() ? <p className="kept-note">Your note is kept, and is still here after you reload.</p> : null;
+}
 
 /** An on and off switch: a button with role=switch, drawn by its state. */
 export const Switch = ({ on, label, disabled, onFlip }: { readonly on: boolean; readonly label: string; readonly disabled?: boolean; readonly onFlip: (on: boolean) => void }) => (

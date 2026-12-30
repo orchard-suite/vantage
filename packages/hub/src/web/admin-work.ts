@@ -7,7 +7,7 @@
 import type { Db } from '../db/db.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { plural, when } from './library.ts';
-import { flowHref, flowSummaryText } from './flow-page.ts';
+import { flowHref, kindSummary } from './flow-page.ts';
 import { gateText } from '../flow/svg.ts';
 
 /** What a connector read of a catalog's deployments. */
@@ -53,7 +53,7 @@ export interface KindLine {
 export function kindLines(slug: string, kinds: readonly KindRow[], selfApprove: boolean): KindLine[] {
   return kinds.map((k) => {
     const d = k.definition;
-    const s = flowSummaryText(d.states, d.moves, d.roles);
+    const s = kindSummary(d);
     return {
       address: k.address,
       name: k.name,

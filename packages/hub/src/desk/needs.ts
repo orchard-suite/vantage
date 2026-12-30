@@ -17,6 +17,7 @@ import { bodyOf } from '../tracking/item-turn.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { suggestionOn } from '../tracking/suggest.ts';
+import { WORK_ROOTS } from '../tracking/request-set.ts';
 
 /** One value the card asks for, named by the need it meets. */
 export type NeedInput = (
@@ -116,8 +117,6 @@ async function scopes(ctx: AppContext, f: Found): Promise<Option[]> {
 }
 
 /** The kinds of work in a request's space that its work may be filed as (VAN-3155). */
-const WORK_ROOTS = ['agentic-work', 'people-work', 'hybrid-work', 'work-item', 'roadmap-item'];
-
 async function workKinds(ctx: AppContext, f: Found): Promise<Option[]> {
   const rows = await ctx.dbRead.query<{ address: string; name: string }>('select address, name from item_kinds where workspace_id = $1 and root = any($2::text[]) order by address', [f.item.workspaceId, WORK_ROOTS]);
   return rows.map((r) => ({ value: r.address, name: r.name }));

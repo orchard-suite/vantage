@@ -44,7 +44,7 @@ import { isOpen } from './request-types.ts';
 import { sitedOf, type Sited } from '../catalog/features.ts';
 import { isWork } from './proof-close.ts';
 import { STAGE_WORDS } from './work-behind.ts';
-import { askerStanding, type AskerStanding } from '../filers.ts';
+import { filingOf } from './came-in.ts'; import type { Filing } from './came-words.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { moneyOf, type MoneyView } from '../money/outcome.ts';
 import { isInsight } from '../insights/insight.ts';
@@ -65,6 +65,7 @@ import { alignedLine, alignmentOn } from './align.ts';
 import type { Criterion } from './criteria.ts';
 import { planOfItem, type PlanReady } from './plan-ready.ts';
 import { planPlace, type PlanPlace } from './plans.ts';
+import { codeAt, namesProof, type CodeAt } from './proof-reach.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
 import { workspaceById } from '../workspace-by-id.ts';
@@ -73,8 +74,7 @@ export interface Card {
   readonly key: string;
   readonly kind: string; readonly kindName: string;
   readonly title: string;
-  readonly state: string;
-  readonly stateText: string;
+  readonly state: string; readonly stateText: string;
   readonly class: ItemState['class'];
   readonly since: string;
   /** The day it was filed. */
@@ -82,8 +82,8 @@ export interface Card {
   readonly asker: string | null;
   /** On the base for people's work, its owner is its assignee and its asker its reporter, in those words on every surface (VAN-3154). */
   readonly trackerWords?: true;
-  /** For a request: how its asker stands in its space now, a member, a filer, or neither (VAN-2027). */
-  readonly askerStands?: AskerStanding;
+  /** For a request, or an item someone other than the reader filed: how it came in, and how its asker stands in its space now (VAN-5039). */
+  readonly filing?: Filing;
   /** The lane of its space's askers a request is in, worked out now, and the one work took from the request it came from (VAN-3155). */
   readonly lane?: string;
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
@@ -91,8 +91,7 @@ export interface Card {
   /** Where it sits in the product: the features and the domain its labels name, by name where the catalog answers (VAN-3211). */
   readonly sited?: Sited;
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
-  readonly owner: string | null;
-  /** The scope it serves; its workspace's when it names none. */
+  readonly owner: string | null; /** The scope it serves; its workspace's when it names none. */
   readonly scope: string | null;
   /** Who it is delegated to, and by whom. */
   readonly delegated?: string;
@@ -123,6 +122,7 @@ export interface Card {
   readonly hasBody: boolean;
   /** For a kind the hub moves from its proof: what the proof says, and how old it is. */
   readonly proof?: string;
+  /** Where its proof only shows (VAN-3170): how far its code got. */ readonly code?: CodeAt;
   /** The day a person attested the work was done, on the move into its state (VAN-3038); never proof. */
   readonly attested?: string;
   /** For a done item: how sure it is, proven, approved, or attested (VAN-3079). */
@@ -218,7 +218,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
-  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, askerStands, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, filing, lane, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
     people(ctx, item.watchers),
     membersOf(ctx.db, item.orgId, def),
     daysUnder(ctx.db, item.id),
@@ -235,10 +235,10 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     requestStage(ctx, p, def, item),
     isWork(def) ? askedFor(ctx, p, item) : [],
     sitedOf(ctx, p, item.labels),
-    isRequest(def) && item.askerId ? askerStanding(ctx.db, item.workspaceId, item.askerId) : undefined,
+    filingOf(ctx, f),
     isRequest(def) || item.links.some((l) => l.rel === 'came-from') ? laneName(ctx.db, item.id) : undefined,
     parentId ? linkText(ctx, 'part-of', parentId) : null,
-    isWorked(def) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
+    (isWorked(def) || namesProof(def, item)) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
     item.class === 'done' ? releaseField(ctx.db, item.id, isRequest(def)) : {},
     item.grade && item.grade !== 'proven' ? hasFact(ctx.db, item.id, 'unproven') : false,
     staleOfItem(ctx, p, item),
@@ -270,7 +270,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     filed: dayOf(item.createdAt),
     asker,
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
-    ...(askerStands ? { askerStands } : {}),
+    ...(filing ? { filing } : {}),
     ...(lane ? { lane } : {}),
     ...(isRequest(def) ? { private: !isOpen(def, item) } : {}),
     owner,
@@ -292,7 +292,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     version: item.position,
     hasBody: !def.owner,
     ...(proof !== undefined ? { proof: `${proof}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
-    ...(item.attested ? { attested: item.attested } : {}),
+    ...(item.attested ? { attested: item.attested } : {}), ...codeAt(def, item),
     ...(item.grade ? { grade: item.grade } : {}),
     ...release,
     ...(awaitsProof ? { awaitsProof: true } : {}),

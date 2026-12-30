@@ -4446,6 +4446,21 @@ views: []
   label one of their moves needs, is refused, naming the types and the
   items it would strand. A base keeps its type block while a type builds
   on it.
+- `proof` says what a commit, a branch, a release, and a deployment do to
+  the type's items (VAN-3170). `moves`, what a type does that says
+  nothing, lets them make each move the lifecycle gives to proof.
+  `shows` links them to the items and moves nothing: people make every
+  move, a commit's closing word included. The item then says how far its
+  code got beside its own state (`code: Released since 2026-11-01; the
+  item is behind it`): the furthest stage of the lifecycle whose evidence
+  every commit meets, or landed and released where the lifecycle names
+  no evidence. An item that stands apart from its code is a `code-gap`
+  insight (guide#insights), and blocks nothing. `people-work` shows, and
+  so does every type a tracker's mirror fills. The leads of the space set
+  it on the type's flow page, or with `PUT /api/v1/kinds/<kind>/proof`
+  and `{"proof": "moves", "expectedVersion": "<version>"}` (no version
+  for a list the hub ships). Turned on, proof moves an item from where it
+  stands when new proof lands; what landed before moves nothing.
 - Every type has two days the hub reads (VAN-3140), whether or not its
   file names them: `start`, the day work on it may begin, and `due`, the
   day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
@@ -5039,13 +5054,16 @@ no repository, moved onto this base when it shipped.
 | `todo` | not started | planned, and nobody has started it (To do) |
 | `in-progress` | in progress | someone said they are on it; it stays when nobody holds it, since the base draws no `work stops` |
 | `review` | in progress | shown only where the space has an agent or a person check: `approve`, the check step, takes it to `done`; `send back` returns it |
-| `done` | done | at proof, a person moves a card here on their word, graded attested; with a Done when, the hub moves it once every line is met |
+| `done` | done | at proof, a person moves a card here on their word, graded attested; the hub moves none, unless a lead lets proof move the list's cards |
 | `canceled` | parked | not doing it; a duplicate is canceled with a `duplicates` link |
 
 - Its lifecycle is `free`: anyone who writes the space moves a card from
   any state to any other with no note, by drag, by key, or through the
   API. At `agent` or `person`, `done` is reached only by `approve` from
   `review`, by someone who did not work it where self approval is off.
+- Its proof only shows (`proof: shows`, VAN-3170): code that lands is
+  linked and shown beside the card, and people move the card. A lead of
+  the space turns moving on for the list.
 - Its fields are a ticket's: `tags` (text), `estimate` (a number), and
   the root's `type` (story, bug, task), `size`, `priority` (highest,
   high, medium, low, lowest), `start`, and `due`. A subtask is a part; an
@@ -9402,6 +9420,16 @@ kind: { name: Payments risks, base: risk }
 - An asker adds a note, and attaches a file, to their own request, even
   when they cannot write its space (VAN-3155 point 12). Nothing else on
   it is theirs to change but the moves its lifecycle gives them.
+- A request, and any item someone other than the reader filed, names who
+  asked before its owner (VAN-5039): on its page their name, their face,
+  how they stand in the space, when they filed it, and how it came in.
+  The filing event keeps the way in, so nobody sends it: the app, an
+  agent and the tool it called, mail, another app, or a script. Its text
+  says the same: `came in: through their agent <name>, with
+  vantage_write, on <day>; the body is the asker's own words`. Read "I"
+  in that body as the asker, never as the person you act for. A request
+  nobody has decided reads as routed to its owner to decide. An Inbox
+  row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). That says who may file. What a request
@@ -10901,6 +10929,13 @@ The triage job works each request sent to the space: duplicates, a question for 
   itself, it is sent the requests already in `new`, and again those the
   hub gave back when it was turned off. One it handed back itself stays
   with people.
+- **Requests that share a need are read together.** Before it works one,
+  the agent reads every request that waits on it and the same askers'
+  other open requests. Where several come from one need, they are a set
+  (guide#requests-that-share-a-need).
+- **A habit is an insight.** Where people ask again and again for what
+  the hub already does another way, the agent raises one insight on the
+  space that names the requests and the help page to write.
 - **A refused write is fixed and sent again.** When the hub refuses one
   of the agent's writes, the agent reads why, fixes it, and sends it
   again in the same run.
@@ -10911,6 +10946,38 @@ The triage job works each request sent to the space: duplicates, a question for 
   it and neither sorted it, it goes back to `new` with a note. When a
   run is held back, as at the job's budget, what waits goes back to
   `new` at once, with why.
+
+### Requests that share a need
+
+Several people often ask for different fixes to one need. A set says the
+need once, and the owner answers every request in it with one press. A
+set is a fact on the suggestions, never an item: each request keeps its
+own page, its own pick, and its own answer.
+
+```json
+{"actions": [
+  {"item": "REQ-6", "suggest": {"move": "accept", "values": {"note": "Yes. You will see it on the order. REQ-7 needs the same."}, "set": {"need": "Nobody outside the packing room can see when an order is packed.", "new": {"title": "Tell everyone when an order is packed", "kind": "shop/shop-work"}}}},
+  {"item": "REQ-7", "suggest": {"move": "accept", "values": {"note": "Yes. The desk will see it on the order. REQ-6 needs the same."}, "set": {"with": "REQ-6"}}}
+]}
+```
+
+- The first suggestion says the `need` and one piece of work: `item`, the
+  open item the set widens, or `new`, the title and type of an item to
+  file. Each other one says `with`, the key of a request in the set, and
+  takes the need and the work from it.
+- Each `note` is that asker's own answer. It says the need, and it names
+  the other requests.
+- The requests are of one space. Any mix of picks works: accept one,
+  decline another.
+- The owner's Inbox shows one card: the need, the work, and each request
+  with its pick. They may change a pick or take a request out before they
+  press. The press files the new item once, links each accepted request
+  to the work, and moves each request by the gate, as itself. A pick the
+  hub refuses stays on the card with why, and the rest go.
+- A new suggestion with no `set` takes a request out of its set. A set of
+  one is a plain card.
+- Make a set only where one piece of work meets the need of every
+  request in it. A shared word, screen, or asker is not a shared need.
 
 ### The program job
 
@@ -11077,7 +11144,8 @@ document.
   `later`, worked out from plans, never written (guide#plans).
   `promised` is a date, set only for a real promise. `start` and `end` are
   the plan: when the work starts and ends, set from a person or from
-  capacity the estate's rules state, never invented. An end before its
+  the hours an owner states at `steering` (guide#steering-a-department),
+  never invented. An end before its
   start is refused. Who owes it holds it.
 - A parent with parts has a span worked out from them, the earliest
   start to the latest end of every item under it. Its card and outline
@@ -12199,6 +12267,13 @@ views: []
   - `wait-rise`: asks and approvals on a scope waited, at the median,
     twice as long in the week under way as over the four weeks before,
     with at least three waits this week;
+  - `code-gap`: items of a type whose proof only shows stand apart from
+    their code (VAN-3170): the code got further than the item, the item
+    says more than its code, or it is done and names no code where most
+    of the type's finished work does. An item gets a week to be moved, or
+    two days once a commit said it is done. One card for each space, low
+    severity; it blocks nothing, files nothing, and ends on its own once
+    they agree;
   - `card-misses`: names the writer with the most missed cards in the
     last seven days, two or more (VAN-0014). A miss is a card its reader
     could not act on as written: they pressed Explain, they left it for
@@ -12801,6 +12876,7 @@ scopes:
     builders: 4        # optional: at most 4 builders at work at once under the scope, across all its programs
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
+    hours: 120         # optional: its committed hours a week, which a roadmap holds its work in now against
     programs:          # a program under it, at any depth, by its scope id, over the defaults
       billing: { cap: 3, share: 30, why: two builders on the ledger move }   # share: its target, in percent of this month's claims
       ledger: { share: 10 }
@@ -12850,6 +12926,22 @@ scopes:
   `held`, its line names the items at work, and it starts by itself when
   one finishes. A walk-in counts, and is never held by it; `walkins`
   bounds walk-ins.
+- `hours` states what a scope can carry: its committed hours a week, to
+  the half hour, on its own entry, whether it is a department, a team, or
+  a program (VAN-3050). An entry that holds only `hours` steers nothing,
+  so the queue's order and its limits stay as they were. A roadmap then
+  says how each such owner stands in its now: the type's outline and its
+  `#now` part (`hours in now: Checkout (checkout) 52 of 40 hours a week,
+  over by 12 h`), the roadmap page, and the Lineup panel of a space's
+  Overview. An owner is named where it holds work of that roadmap's now,
+  and its total is all the now work it holds in every space you may read:
+  the work in its scope and every scope under it, and for a team, the
+  work the team owns elsewhere. An item with parts adds nothing, since
+  its parts do, and work that waits only on proof or an approval is
+  finished. Hours come from the measured agent time of each item's size
+  (`<type>#sizes`); an item with no size, or a size with too few timed
+  runs, adds no hours and is counted apart (`3 not sized, 2 not measured
+  yet`), so read such a total as the least it can be.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,
@@ -12908,9 +13000,11 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
-  person of the hub by email, `kind` is needed only when the app works more
-  than one request list, and `labels` hold the request's `type` and the
+  `data` is `{ title, body, scope, asker, by, kind, labels }`: the asker is
+  a person of the hub by email, `by` is `mail` when they sent it as mail
+  and is left out otherwise, so the page says how it came in, `kind` is
+  needed only when the app works more than one request list, and `labels`
+  hold the request's `type` and the
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,
@@ -13254,11 +13348,24 @@ to that link.
   its columns folding states as Jira folds them, with each column's limit;
   a state no column holds sits in a last column, `Not on the board`. Its
   filter is the view's query when it translates: the project, `assignee`
-  (`currentUser()` is `owner: me`), `status`, `statusCategory`, and
-  `resolution`, and each field the mapping fills as a label (a client
+  (`currentUser()` is `owner: me`, and several people are an `or`; one
+  with no email here is known by their account,
+  `owner: tracker:<site host>/<account id>`), `parent` and `Epic Link`
+  (the item the ticket became, in any space that mirrors the site),
+  `status`, `statusCategory`, and `resolution`, and each field the mapping fills as a label (a client
   program, a project number), each value as the mapping maps it, joined
   by AND and OR with parentheses, as Jira reads them. A filter over
-  other projects keeps this project's part and names the rest. A board whose filter is only one person's
+  several projects shows the items of each one a mirror here holds: the
+  view keeps them as its `span`, each kind with its own query and the
+  states it puts in each column, read by that mirror's own mapping. A
+  card dropped on a column takes its own kind's state there, and a reader
+  sees only the items they may. What a board leaves out is said on the
+  board itself, in one line above its columns (the view's `note`): a
+  project no space mirrors, one whose workflow its mirror has not read
+  yet, a person the mapping leaves out, or a filter that does not
+  translate, whose view shows every item. The next run after the cause is
+  gone takes the line away. A board whose filter holds none of a type's
+  items makes no view of it. A board whose filter is only one person's
   items brings nothing when another board folds the same way, since Mine
   shows each person their own; when every such board folds the same way,
   one view named `<PROJECT> board` stands for them. The mirror's views are
@@ -13355,6 +13462,10 @@ to that link.
 - **Sister.** A mirror sits under one native space, where the team
   works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
   the sister lists its mirrors.
+- **Code.** The mirror writes `proof: shows` in the types it fills that
+  name no `proof` (VAN-3170): a commit that names a ticket is linked and
+  shown beside it, and moves nothing, while the tracker holds the tickets
+  and after the cutover. From then a lead of the space may turn moving on.
 - **Cutover.** `"action": "cutover"` stops the connector. Every item
   keeps its Jira key and link, and the space takes writes at once.
   A cut-over space is armed again with the same `"action": "mirror"`

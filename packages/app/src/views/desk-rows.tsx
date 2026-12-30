@@ -6,11 +6,11 @@
  */
 import type { MouseEvent } from 'react';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
-import { lineId, linesOf, lineSize, stackLine, type Line } from '../../../hub/src/desk/stack.ts';
+import { lineId, linesOf, lineSize, stackCount, stackLine, type Line } from '../../../hub/src/desk/stack.ts';
 import { LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
 import { HINT, deskHref, foldAt, leadOf, lookOf, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip } from '../kit/marks.tsx';
+import { KeyChip, PersonName } from '../kit/marks.tsx';
 import { Ago, DeskGlyph } from './desk-marks.tsx';
 import { useCardMove } from './desk-move.ts';
 
@@ -64,6 +64,11 @@ function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; read
           </>
         ) : null}{' '}
         {sub}
+        {r.from ? (
+          <>
+            , from <PersonName who={r.from} />
+          </>
+        ) : null}
       </span>
       {r.started ? <span className="dq-about">{r.started}</span> : null}
       {r.holdsUp ? <span className="dq-hold">Holds up: {r.holdsUp}</span> : null}
@@ -82,7 +87,7 @@ function StackRow({ s, here, open }: { readonly s: NonNullable<Line['stack']>; r
       <DeskGlyph g={first.glyph} tone={first.tone} />
       <a className="dq-open" href={href} onClick={go}>
         {s.head}
-        <span className="dq-cnt">{s.rows.length} items</span>
+        <span className="dq-cnt">{stackCount(s)}</span>
       </a>
       <Meta frees={s.rows.reduce((n, r) => n + r.weight.frees, 0)} at={at} />
       <span className="dq-about">{stackLine(s)}</span>

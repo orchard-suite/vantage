@@ -56,6 +56,7 @@ import { runHref } from '../floor/words.ts';
 import { namedKeys } from './work-features.ts';
 import { factsOf } from '../catalog/features.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
+import { boardSpan, foldSpan, type SpanCounts } from './work-board-span.ts';
 import { DONE_WINDOW } from '../prefs/board-views.ts';
 
 /** How many rows a page reads at most, and how many each column of a board or section of a list by state. */
@@ -151,6 +152,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const settled = resolveDisplay(shapes, { view: asked, mine, shared });
   // A board opens on a shared view, or the whole board, and the reader's own slice when they ask (VAN-3101).
   const boardViews = ws && settled.view === 'board' ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
+  // A view of a tracker's board that spans projects shows other kinds beside this one.
+  const span = await boardSpan(ctx, p, current, boardViews?.active);
   const display = placeShaped(withView(settled, options, boardViews?.active, mine.views?.board?.density), Boolean(mine.views?.list?.props ?? shared?.views?.list?.props), options.props);
   // A space's list reads its top items, each with its parts; grouped by a place, hierarchy is the grouping (VAN-3211), so it reads the work, and an epic is a group, never a row.
   const baseOf = (work: boolean): string => `${dept ? `scope: ${dept}` : `workspace: ${ws?.slug}`} ${work ? '(epic: * or epic: none)' : 'parent: none'}`;
@@ -166,24 +169,30 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   // Across kinds, the list reads only a space's work (VAN-3116, VAN-3201).
   const notWork: FindQuery = { not: [{ bases: [...OFF_THE_LIST] }] };
   // A saved query reads what it names, off the list or on it.
-  const within: FindQuery = current ? { kinds: [current.address] } : sq ? {} : notWork;
+  const within: FindQuery = span ? span.find : current ? { kinds: [current.address] } : sq ? {} : notWork;
   // A list by the day filed reads newest first, so every day it shows is whole and its sentence counts all of it.
   const byDay = display.view === 'list' && display.group === 'created';
   const sort = byDay ? { by: 'created' as Sort, desc: false } : sortOf(display.order);
-  let error: string | undefined;
+  let error: string | undefined = span?.problem;
+  // What the open view and the reader narrow the list to; a span's parts hold the view's own query already, and its kinds stand in place of the bar's.
+  const mineOnly = boardViews?.mine ? MINE_QUERY : undefined;
+  const listText = span ? allOf(mineOnly, withClause(filters.query, ['kind'])) : allOf(base, boardViews?.active?.query, mineOnly, filters.query);
   const read = async (extra: FindQuery, limit: number, more?: string): Promise<{ rows: readonly Row[]; total: number; counts?: Readonly<Record<string, number>> }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort ? { sort } : {}) };
-    const text = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query, more);
+    const text = allOf(listText, more);
     if (!text) return find(ctx, p, { ...q2, publicly: true, limit });
     return runQuery(ctx, p, text, { within: q2, publicly: true, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
-      return pool ? runQuery(ctx, p, pool, { within: q2, publicly: true, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, publicly: true, limit });
+      // A view is never shown wider than its own query, whatever clause would not run.
+      const safe = !span && boardViews?.active?.query ? allOf(base, boardViews.active.query) : pool;
+      return safe ? runQuery(ctx, p, safe, { within: q2, publicly: true, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, publicly: true, limit });
     });
   };
   // How many of the space's items each value of a field holds, before the query narrows them: every field from one read.
   const stated = current ? 'state' : 'class';
   const fields: NonNullable<FindQuery['countBy']>[] = [stated, ...(current ? [] : ['kind' as const]), 'asker', 'type', 'plan', 'epic', 'owner'];
-  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...within, countsBy: fields }, publicly: true }).catch(() => undefined) : await find(ctx, p, { ...within, countsBy: fields, publicly: true }))?.facets ?? {};
+  const ofKind: FindQuery = span ? { kinds: [current!.address] } : within;
+  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...ofKind, countsBy: fields }, publicly: true }).catch(() => undefined) : await find(ctx, p, { ...ofKind, countsBy: fields, publicly: true }))?.facets ?? {};
   const countOf = (by: NonNullable<FindQuery['countBy']>): Readonly<Record<string, number>> => facets[by]?.counts ?? {};
   const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = [countOf(stated), countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')];
   // The places every piece of work stands in (VAN-3211), each plan and epic by its title.
@@ -192,8 +201,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const narrowed = Boolean(filters.query && filters.query !== `kind: ${current?.address}` && filters.query !== sq?.text);
   // Every view opens with the shape of what it holds, by state: the whole list as much as a narrowed one.
   // When the list reads just what the facets count, its tally is theirs.
-  const listText = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query);
-  const tallied = listText === pool && facets[stated] && !sq ? { total: facets[stated].total, counts: facets[stated].counts } : await read({ countBy: stated }, 1);
+  const tallied = !span && listText === pool && facets[stated] && !sq ? { total: facets[stated].total, counts: facets[stated].counts } : await read({ countBy: span ? 'class' : stated }, 1);
   const matched = tallied.total;
   // How many each view the hub keeps holds, across the space's work: counted by class, so no row is read or ordered.
   const viewCounts: Record<string, number> = {};
@@ -206,12 +214,22 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const byState = current && display.group === 'state' && PER_STATE[display.view] !== undefined;
   let rows: Row[] = [];
   const stateCounts: Record<string, number> = {};
+  const spanCounts: Record<string, SpanCounts[string]> = {};
   // A list by what can start reads each group by itself, so every group shows its first rows and counts all it holds.
   const byStand = display.view === 'list' && display.group === 'start';
   let startCounts: Readonly<Record<string, number>> | undefined;
   let earlier: string | undefined;
   if (isMounted(display.view)) rows = [];
-  else if (byState && current) {
+  else if (byState && span) {
+    const each = await Promise.all(span.columns.map(async (c) => {
+      const got = await read(c.find, PER_STATE.board!);
+      // A limit counts every card of the column, whatever the reader narrows it to.
+      const all = c.limit !== undefined && listText ? (await find(ctx, p, { ...c.find, limit: 1 })).total : got.total;
+      spanCounts[c.id] = { shown: got.total, all };
+      return got.rows;
+    }));
+    rows = each.flat();
+  } else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
       const recent = display.view === 'board' && s.class === 'done';
       const got = await read({ state: s.id }, PER_STATE[display.view]!, recent ? doneQuery : undefined);
@@ -262,7 +280,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
 
   // A department's list reads the spaces under it, so its Kind facet names their kinds too.
   const others = (await Promise.all(Object.keys(kindCounts).filter((a) => !kinds.some((k) => k.address === a)).map((a) => kindNamed(ctx.dbRead, p.orgId, a)))).filter((k): k is KindRow => k !== undefined);
-  const every = [...kinds, ...others];
+  const every = [...new Map([...kinds, ...others, ...(span?.kinds ?? [])].map((k) => [k.address, k])).values()];
   const listed = sq ? every : every.filter((k) => isWorkKind(k.definition));
   const at = (query: string | undefined, view?: ViewId): string => (ws ? viewHref(ws, undefined, view ?? display.view, { query }) : queryHref(sq.slug, view ?? display.view, query === sq.text ? undefined : (query ?? '')));
   const who = await whoOf(ctx, p, current ? [current.address] : listed.map((k) => k.address));
@@ -274,11 +292,12 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const oneDay = /^(today|yesterday|\d{4}-\d{2}-\d{2})$/.test(valueOf(filters.query, 'created') ?? '');
   const days = sq ? withWorkSay(dayGroups, items) : dayGroups;
   const folded = byDay && !oneDay ? foldDays(items, days, (day) => at(withClause(filters.query, ['created'], `created: ${day}`))) : { rows: items, grouping: days };
+  const weekNote = doneQuery === DONE_WINDOW ? 'Finished this week' : `Holds ${doneQuery}`;
   const groupings = itemGroupings(def, folded.rows, {
     ...(byState ? { stateCounts } : {}),
     ...(current ? { stateTotals: counts } : {}),
     ...(current ? { stateMore: (s: string) => at(withClause(filters.query, ['state', 'class'], `state: ${s}`), 'list') } : {}),
-    ...(byState && display.view === 'board' ? { weekNote: doneQuery === DONE_WINDOW ? 'Finished this week' : `Holds ${doneQuery}` } : {}),
+    ...(byState && display.view === 'board' ? { weekNote } : {}),
     days: folded.grouping,
     ...(startCounts ? { startCounts, startMore: (s: string) => at(withClause(filters.query, ['start'], `start: ${s}`), 'list') } : {}),
     titles,
@@ -293,7 +312,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const drawn: ListSource = {
     label: current ? `Views of ${current.address}` : sq ? `Views of ${sq.name}` : 'Views of the work',
     rows: folded.rows.map((r) => {
-      const row = withFacts(itemRowOf(def, r, listed, today, facts), rowFlags.get(r.key));
+      const row = withFacts(itemRowOf(span ? every.find((k) => k.address === r.kind)?.definition : def, r, every, today, facts), rowFlags.get(r.key));
       const by = row.cells['asker'];
       return by?.kind === 'person' ? { ...row, cells: { ...row.cells, asker: { ...by, href: askerHref(by.who), ...(by.who === me ? { you: true as const } : {}) } } } : row;
     }),
@@ -311,9 +330,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     empty: { html: sq && !narrowed ? 'No item you may see matches it.' : allItems ? (narrowed ? 'Nothing matches. Take a filter out of the bar.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
     ...(byState || byStand ? {} : earlier ? { more: 'Show earlier days', moreHref: at(withClause(filters.query, ['created'], `created: <${earlier}`)) } : matched > items.length ? { more: `${matched - items.length} more. Narrow the list with the bar.` } : {}),
   };
-  const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
+  const source = span && byState ? foldSpan(drawn, span, spanCounts, weekNote) : current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
   // Hand to agents shows only where a delegation covers the kind, and names the agent that starts (VAN-5043): for each kind the rows hold.
-  const held = current ? [current] : listed.filter((k) => items.some((r) => r.kind === k.address));
+  const held = span ? span.kinds : current ? [current] : listed.filter((k) => items.some((r) => r.kind === k.address));
   const starters = author ? await startersOf(ctx.dbRead, p.orgId, held) : new Map<string, string>();
   const names = starters.size ? await agentLabels(ctx.dbRead, [...new Set(starters.values())]) : new Map<string, string>();
   const starts = Object.fromEntries(held.flatMap((k) => (starters.has(k.id) ? [[k.address, { agent: starters.get(k.id)!, name: names.get(starters.get(k.id)!) ?? 'an agent' }]] : [])));
@@ -326,6 +345,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     source,
     display,
     ...(boardViews ? { boardViews } : {}),
+    ...(span ? { across: span.kinds } : {}),
     place,
     sharedWords,
     ...(author && ws && !byStart ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current ? kindSlug(current) : 'all')}` } : {}),

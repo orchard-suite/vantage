@@ -55,6 +55,27 @@ You cannot remove a stage that still has work in it. Move the work first.
 
 A move can also ask for something first, such as a note, a size, or a **Done when** list.
 
+## Choose what code does to a card {#when-code-lands}
+
+A team that codes names its cards in its commits. Vantage always links the code to the card. You choose what else happens, for each kind.
+
+1. Press **Open the flow editor** beside the kind, and scroll to **When code lands**.
+
+   ![The two choices for what code does to a card](pictures/kinds-code.webp)
+
+2. Pick one. It is saved at once.
+
+| Choice | What happens |
+|---|---|
+| Show it beside the card | People move the cards. Each card says how far its code got, such as "Code: Released". |
+| Move the card | Cards move by themselves as their code lands and ships. |
+
+The Work list of a space and boards that came from Jira start on **Show it beside the card**. So a card stays where your team put it, also after you stop using Jira.
+
+A card may fall behind its code, or run ahead of it. The card says so, and after a few days Vantage names all such cards in one [insight](view:insights). Nothing is blocked.
+
+When you turn on **Move the card**, nothing moves for code that landed before. Cards move from where they are when new code lands.
+
 ## Choose who does each step
 
 Under **Who does each step** in the space's settings, three choices hold for all kinds in it.

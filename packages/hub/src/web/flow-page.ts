@@ -12,7 +12,8 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindDef, KindRow } from '../tracking/kinds.ts';
 import { planMove, stepJob } from '../tracking/plan-ready.ts';
-import type { LifecycleMove, LifecycleState, StepLevel } from '@vantage/model';
+import { asEntered, drawnMoves, showsProof } from '../tracking/proof-shows.ts';
+import type { LifecycleMove, LifecycleState, ProofAct, StepLevel } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
@@ -113,6 +114,30 @@ export function flowSummaryText(states: readonly LifecycleState[], moves: readon
   return { text: `Work is ${done.text.toLowerCase()} when ${join(ships)} carries every commit${who.length ? `, after ${join(who)}` : ''}.`, nobody: Object.entries(roles).some(([, v]) => !v.length) && gates.length > 0 };
 }
 
+/** The five-second answer for one kind: on one whose proof only shows, people move its items and code moves none (VAN-3170). */
+export function kindSummary(def: KindDef): ReturnType<typeof flowSummaryText> {
+  const at = asEntered(def, { states: def.states, moves: drawnMoves(def) });
+  const s = flowSummaryText(at.states, at.moves, def.roles);
+  return showsProof(def) ? { ...s, text: `${s.text} Code that lands shows beside them.` } : s;
+}
+
+/** Where an item's code is, for each stage whose evidence says it, on a kind whose proof only shows. */
+export function codeSentences(def: KindDef): string[] {
+  return def.states.filter((s) => s.evidence?.length).map((s) => `Its code reaches <b>${escapeHtml(s.text)}</b> when ${escapeHtml(join(chipsFor(s, []).map((c) => c.text)))}${s.evidence!.some((e) => !e.check) ? ' carries every commit that names it' : ''}.`);
+}
+
+/** What code does when it lands on a kind's items: the one setting its space's leads change (VAN-3170 point 6). */
+export interface ProofSetting {
+  readonly address: string;
+  readonly act: ProofAct;
+  /** The kind document's head version a save starts from; null for a list the hub ships, whose setting is kept on the list. */
+  readonly version: string | null;
+  /** The reader leads the space, so they may change it. */
+  readonly edits: boolean;
+  /** Where the kind draws a delivery path and only shows: the stage each piece of evidence says its code reached. */
+  readonly reaches: readonly Prose[];
+}
+
 /** How a kind's work flows, as the app draws it: its head, the five-second answer, where its steps come from, the picture, each stage in words, and the editor for a lead of the space. */
 export interface FlowView {
   readonly head: WorkHeadModel;
@@ -124,6 +149,7 @@ export interface FlowView {
   readonly picture: string;
   /** Each stage after the first as the rule the hub keeps; the stage names are bold. */
   readonly rules: readonly Prose[];
+  readonly proof: ProofSetting;
   readonly editor?: FlowEditorModel;
   /** For an author who does not lead the space: who changes these steps, and that a change they save is kept as a proposal (VAN-3179). */
   readonly leads?: string;
@@ -188,15 +214,17 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
   const def = k.definition;
   const kind = headKind(k);
   const steps = sproutSteps(def, m.plan);
+  const entered = asEntered(def, { states: def.states, moves: drawnMoves(def) });
   const origin: FlowView['origin'] = m.base ?? (m.documentUrl ? { document: m.documentUrl } : {});
   return {
     // The lifecycle wears the head every view of the kind wears (VAN-5017).
     head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(k), 'lifecycle') }),
-    summary: flowSummaryText(def.states, def.moves, def.roles),
+    summary: kindSummary(def),
     origin,
     self: m.workspaceSelf ? 'Here, people can approve their own work unless a check turns it off.' : 'Here, nobody approves their own work at any check.',
-    picture: railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf }),
-    rules: stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((html) => ({ html })),
+    picture: railSvg({ ...entered, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf }),
+    rules: stageSentences(entered.states, entered.moves, def.roles, m.workspaceSelf).map((html) => ({ html })),
+    proof: { address: k.address, act: showsProof(def) ? 'shows' : 'moves', version: k.document_id ? (m.version ?? null) : null, edits: m.lead, reaches: showsProof(def) ? codeSentences(def).map((html) => ({ html })) : [] },
     ...(m.author && !m.lead ? { leads: `Only the leads of this space change these steps: ${m.leads}. A change you save to its document is kept as a proposal for them.` } : {}),
     ...(m.lead
       ? {
@@ -207,7 +235,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
             templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') },
             tiers: m.tiers,
             intro: m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Change its states, what each one means, and the moves between them. Nothing changes until you save.',
-            lifecycle: editOf(def.states, def.moves),
+            lifecycle: editOf(def.states, drawnMoves(def)),
             roles: Object.keys(def.roles),
             checks: Object.keys(def.checks ?? {}),
             ...(m.actions ? { actions: m.actions } : {}),
@@ -257,6 +285,9 @@ export const FLOW_CSS = `
 .fl-versions ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-width:820px}
 .fl-versions li{display:grid;grid-template-columns:minmax(120px,160px) minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
 .fl-versions li span{color:var(--muted);font-size:var(--fs-s)}
+.fl-proof{margin-bottom:16px}
+.fl-proof>:is(.fl-picks,.fl-rules){margin:4px 16px 16px}
+.fl-proof .fl-pick{align-items:flex-start}
 .fl-new{display:flex;flex-direction:column;gap:12px;max-width:640px}
 .fl-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .fl-pick{display:flex;gap:10px;border:1px solid var(--line);border-radius:var(--r-m);padding:12px;background:var(--panel);cursor:pointer}

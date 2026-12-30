@@ -25,7 +25,8 @@ import { filedByTeam, startOf } from './took-on.ts';
 import { withRequired } from './labels.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { WRITTEN_TITLE_MAX } from './state.ts';
-import { commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
+import { cameNow } from './came-in.ts';
+import { actorOf, commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
 /** The most items one copy makes. */
 export const STAMP_MAX = 200;
@@ -145,7 +146,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, given: S
       const title = parent === null && input.title ? input.title.trim() : s.title;
       const m = members.get(f.kind.id)!;
       const data: EventData[] = [
-        { type: 'created', key: itemKey, number, series, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
+        { type: 'created', key: itemKey, number, series, kindId: f.kind.id, workspaceId: f.kind.workspace_id, ref: null, title, state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, ...(p.agent ? { askerAgent: p.agent.id } : {}), came: cameNow(actorOf(p)), labels, revision: null, bodyId, owner: s.owner, scope: s.scope },
         // Each item links back to the one it copies, so a part sits on a line of copies: the same step run again, which forecasts from its own past.
         { type: 'linked', rel: 'came-from', target: s.id },
         ...(parent === null ? [] : [{ type: 'linked', rel: 'part-of', target: ids.get(parent)! } as const]),

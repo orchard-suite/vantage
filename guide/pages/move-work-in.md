@@ -50,6 +50,8 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 - Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
 - A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
+- Each Jira board becomes a view of the space's board. Open the board and press **View** to pick it. It shows the same cards, in the same columns. If the board shows several Jira projects, you see the cards of each project that has a copy here, as long as you may open that copy.
+- A Jira board may show something Vantage does not have, such as a project with no copy here. Then the board says so in one line above its columns, and gives the reason.
 - Each Jira dashboard your team shares becomes a [dashboard](view:dashboards) of the space. A list stays a list, and a chart stays a chart. While the copy follows Jira, change the dashboard there.
 - A few Jira tiles have no match here. The space's settings name each one, and why. Nobody can read a dashboard that a person keeps private in Jira, so ask that person to share it first.
 - The space's settings list tickets that could not be placed, and why.
@@ -61,6 +63,8 @@ To get one, an admin connects Jira first. See [Connect your systems](view:connec
 ## Stop using Jira later
 
 When the team is ready, open the settings of the mirrored space and end the mirror. The space becomes an ordinary one, and you can change everything in it. This cannot be taken back, so tell the team first.
+
+The cards stay where your people put them, also when their code ships. To let code move them, [choose it for the kind](view:kinds).
 
 ## What to leave behind
 

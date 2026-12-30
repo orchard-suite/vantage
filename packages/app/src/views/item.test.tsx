@@ -2,10 +2,12 @@ import { withDom } from '../testing/dom.ts';
 import { dock } from '../frame/dock-store.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
-import { ON_PAGE_PATH } from '../../../hub/src/web/app-paths.ts';
+import { ON_PAGE_PATH, SEEN_HEADER } from '../../../hub/src/web/app-paths.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
+import { builtFor, forgetRelease, heard, updated } from '../lib/release.ts';
+import { SeenContext } from '../lib/seen.ts';
 import { ItemView } from './item.tsx';
 import { api, item } from './item-fixture.ts';
 
@@ -14,14 +16,16 @@ withDom();
 const real = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = real;
+  forgetRelease();
+  sessionStorage.clear();
 });
 
-function wire(answer: (url: string) => { status: number; body: unknown } = () => ({ status: 200, body: {} })): { url: string; method: string; body: unknown; key: string | null }[] {
-  const sent: { url: string; method: string; body: unknown; key: string | null }[] = [];
+function wire(answer: (url: string) => { status: number; body: unknown } = () => ({ status: 200, body: {} })): { url: string; method: string; body: unknown; key: string | null; seen: string | null }[] {
+  const sent: { url: string; method: string; body: unknown; key: string | null; seen: string | null }[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     // The page says it is being read by itself; these tests hold what a press sends.
     if (url === ON_PAGE_PATH) return new Response('{}', { headers: { 'content-type': 'application/json' } });
-    sent.push({ url, method: String(init.method), body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('idempotency-key') });
+    sent.push({ url, method: String(init.method), body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('idempotency-key'), seen: new Headers(init.headers).get(SEEN_HEADER) });
     const a = answer(url);
     return new Response(JSON.stringify(a.body), { status: a.status, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
@@ -35,7 +39,9 @@ function drawWith(m: ItemModel) {
   const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
   const r = drawIn(
     <ActsContext.Provider value={acts}>
-      <ItemView view={{ kind: 'item', item: m }} />
+      <SeenContext value={7}>
+        <ItemView view={{ kind: 'item', item: m }} />
+      </SeenContext>
     </ActsContext.Provider>,
   );
   return { ...r, refreshed: () => refreshed };
@@ -85,6 +91,30 @@ describe('an item', () => {
     expect(container.querySelector('form.it-note')).toBeNull();
   });
 
+  test('a press refused because the item moved on is one line in the place of the bar on a stopped page, and the note typed is there after the reload it offers', async () => {
+    const say = 'The plan changed since you opened this page, so your approval was not sent.';
+    const sent = wire(() => ({ status: 409, body: { error: say, details: { say, moved: true } } }));
+    const drop = (root: HTMLElement) => fireEvent.click([...root.querySelectorAll('.nw-menu [role=menuitem]')].find((b) => b.textContent === 'Drop')!);
+    const { container, unmount } = drawWith(item());
+    drop(container);
+    fireEvent.change(container.querySelector('input[name=note]')!, { target: { value: 'Not needed after all' } });
+    fireEvent.submit(container.querySelector('form.it-note')!);
+    await settle();
+    // A page that updates reads itself again, so it asks for no reload and keeps its bar.
+    expect(sent[0]!.seen).toBe('7');
+    expect(container.querySelector('.nw-moved .alert.warn')?.textContent).toBe(say);
+    expect(container.querySelector('.nw.behind')).toBeNull();
+    act(() => {
+      builtFor('1.0.0', { pages: {}, frame: 'f1' });
+      heard('1.1.0');
+      updated('page', false);
+    });
+    expect(container.querySelector('.nw.behind .nw-moved .alert-act')?.textContent).toBe('Reload');
+    expect(container.querySelectorAll('.alert')).toHaveLength(1);
+    expect(container.querySelector('.kept-note')?.textContent).toBe('Your note is kept, and is still here after you reload.');
+    unmount();
+    expect(drawWith(item()).container.querySelector<HTMLInputElement>('input[name=note]')?.value).toBe('Not needed after all');
+  });
 });
 
 describe("an item's sections", () => {

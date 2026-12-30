@@ -3,6 +3,7 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { cameNow } from './came-in.ts';
 import { intakeAsker } from './intake-asker.ts';
 import { kindToFile } from './projects.ts';
 import { rekind } from './rekind.ts';
@@ -39,7 +40,7 @@ import { planned, refuseOpenClose } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
-import { checkLabels, goalLabels, needsLabels, withRequired } from './labels.ts';
+import { checkLabels, goalLabels, mergeLabels, needsLabels, withRequired } from './labels.ts';
 import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -76,6 +77,7 @@ import { meantState } from './move-word.ts';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
+import { refuseMovedOn, refuseOverSeen } from './seen.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -167,6 +169,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
     const out = await act(tx, before);
     await fence(tx, c.p, before, out.events);
+    // A press on a page that is behind is refused when what it rests on changed since that page was read.
+    await refuseOverSeen(tx, c.p, actorOf(c.p), before, out.events);
     await refuseLockedWork(tx, c.p, before, out.events);
     // Any call the claiming run makes on its item renews the claim in its row once half of it has run, so no model spends a turn on a heartbeat (VAN-3121).
     if (before?.claim && claimedBy(before.claim, c.p)) await beatClaims(tx, { orgId: c.p.orgId, userId: c.p.userId, run: runOf(c.p), minutes: CLAIM_MINUTES, item: before.id, within: CLAIM_MINUTES / 2 });
@@ -212,8 +216,7 @@ export interface PutInput {
   readonly kind?: string | undefined;
   /** With another kind alone: why the item leaves an area of its space (VAN-2033). */
   readonly why?: string | undefined;
-  /** An item to change, by its key (VAN-12) or owner's key (VAN:forms/1842). */
-  readonly item?: string | undefined;
+  /** An item to change, by its key (VAN-12) or owner's key (VAN:forms/1842). */ readonly item?: string | undefined;
   /** The owner's own key for an item another system keeps: put by it is safe to send twice. */
   readonly ref?: string | undefined;
   readonly title?: string | undefined;
@@ -236,8 +239,8 @@ export interface PutInput {
   readonly delegate?: boolean | string | undefined;
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
-  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */
-  readonly copied?: boolean | undefined;
+  /** With `asker`: they asked by mail, and the module filed it from there (VAN-5039). */ readonly mailed?: boolean | undefined;
+  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */ readonly copied?: boolean | undefined;
   /** The hub wrote the title for the caller, from its own words or a person's (an order, a proposal it files): never refused as an agent's (VAN-0023). */
   readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
@@ -350,7 +353,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (await filedByTeam(tx, kind.workspace_id, askerId)));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(tagged ? [{ id, data: tagged }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
@@ -431,16 +434,6 @@ export async function against(tx: Db, ids: readonly string[]): Promise<EventData
   return { type: 'against', items };
 }
 
-/** Labels as they stand once a change lands: a null takes one away. */
-function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Readonly<Record<string, LabelValue | null>>): Record<string, LabelValue> {
-  const out: Record<string, LabelValue> = { ...before };
-  for (const [k, v] of Object.entries(change)) {
-    if (v === null) delete out[k];
-    else out[k] = v;
-  }
-  return out;
-}
-
 /** The events a placement makes: a rank for each unranked item shown before it, then the item's own. */
 export function placedEvents(id: string, p: Placement): { id: string; data: EventData }[] {
   return [...p.peers.map((x) => ({ id: x.id, data: { type: 'placed' as const, rank: x.rank } })), { id, data: { type: 'placed', rank: p.rank } }];
@@ -488,6 +481,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   if (input.audience && !input.note?.trim()) throw badRequest('audience says who the note on the move is for; send it with a note');
   const moved = await commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
+    await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });

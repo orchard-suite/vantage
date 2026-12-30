@@ -31,6 +31,7 @@ import { itemTransaction } from '../tracking/feed.ts';
 import { MACHINE } from '../tracking/go.ts';
 import { giveGo, markStarted } from '../tracking/go-give.ts';
 import { requireFree } from '../tracking/lock.ts';
+import { refuseStart } from '../tracking/seen.ts';
 import { planOfStart } from '../tracking/start.ts';
 import { mayStart, noStart, whoStarts } from '../starters.ts';
 import { asksWho, startOf } from '../tracking/start-asks.ts';
@@ -117,6 +118,7 @@ export interface ItemStarted {
  */
 export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined; readonly checked?: true; readonly press?: true }): Promise<ItemStarted> {
   const f = await findItem(ctx, p, ref);
+  await refuseStart(ctx.db, p, actorOf(p), f.item);
   const why = await barred(ctx, p, f);
   if (why) throw why;
   await requireFree(ctx.db, p, f.item);

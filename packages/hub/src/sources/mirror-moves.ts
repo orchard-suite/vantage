@@ -12,6 +12,7 @@
 import type { SetupRule, SetupTransition, SetupWorkflow, TrackerSetup } from '@vantage/connectors';
 import type { LifecycleMove, LifecycleState } from '@vantage/model';
 import type { KindDef } from '../tracking/kinds.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
 import { hubWho, mappedWho, teamOfRole, trackerWho, type SpaceTeam } from './mirror-who.ts';
 
 export type KindRoles = Readonly<Record<string, readonly string[]>>;
@@ -108,11 +109,11 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
  * none. A state new since then is joined to every other, so no item is stuck
  * in it.
  */
-export function keptMoves(def: Pick<KindDef, 'free' | 'states' | 'moves' | 'roles'>, drawsWorkflow: boolean, states: readonly LifecycleState[]): Pick<ReadMoves, 'moves' | 'roles'> | undefined {
+export function keptMoves(def: Pick<KindDef, 'free' | 'states' | 'moves' | 'drawn' | 'roles'>, drawsWorkflow: boolean, states: readonly LifecycleState[]): Pick<ReadMoves, 'moves' | 'roles'> | undefined {
   if (!drawsWorkflow || def.free) return undefined;
   const now = new Set(states.map((s) => s.id));
   const had = new Set(def.states.map((s) => s.id));
-  const kept = def.moves.filter((m) => now.has(m.from) && now.has(m.to));
+  const kept = drawnMoves(def).filter((m) => now.has(m.from) && now.has(m.to));
   const joined = states.flatMap((a) => states.filter((b) => a.id !== b.id && !(had.has(a.id) && had.has(b.id))).map((b): LifecycleMove => ({ from: a.id, to: b.id, label: PLAIN, who: ['author'] })));
   return { moves: [...kept, ...joined], roles: mirrorRoles(def.roles) };
 }

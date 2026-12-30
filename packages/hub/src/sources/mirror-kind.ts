@@ -37,6 +37,7 @@ import { HttpError } from '../http.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { kindNamed, kindSlug, takesPart, type KindRow } from '../tracking/kinds.ts';
+import { showsProof } from '../tracking/proof-shows.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 
 /** What each field holds, by the name the mapping knows it by. */
@@ -119,7 +120,7 @@ export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
 }
 
 /** Adds labels to a kind's own document as the mirror's writer, for a kind no mapping places tickets into. */
-export const declareLabels = async (ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> => void (await declare(ctx, p, kind, { labels, types: [], parts: [], staleDays: undefined }));
+export const declareLabels = async (ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> => void (await declare(ctx, p, kind, { labels, types: [], parts: [], staleDays: undefined, shows: false }));
 
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
 export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
@@ -140,6 +141,8 @@ interface Lacks {
   /** The kinds whose items it does not take as parts, by their slugs in its space. */
   readonly parts: readonly string[];
   readonly staleDays: number | undefined;
+  /** Whether it is to say its proof only shows beside its tickets (VAN-3170); what its owner wrote for its proof stands. */
+  readonly shows: boolean;
 }
 
 /** The labels a kind's document names itself, by name. */
@@ -177,12 +180,14 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
   const { added: types, label: typed } = offerTypes(text, own.get(TYPE_LABEL), lacks.types);
   const labels = [...lacks.labels.filter((l) => !own.has(l.name)), ...(typed ? [typed] : [])];
   const days = lacks.staleDays !== undefined && block.get('stale_days') !== lacks.staleDays ? lacks.staleDays : undefined;
-  if (!labels.length && !types.length && !lacks.parts.length && days === undefined) return [];
+  const shows = lacks.shows && !block.has('proof');
+  if (!labels.length && !types.length && !lacks.parts.length && days === undefined && !shows) return [];
   if (labels.length && !isSeq(block.get('labels'))) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   if (lacks.parts.length && !isSeq(block.get('parts'))) block.set('parts', text.createNode([], { flow: true }));
   for (const k of lacks.parts) text.addIn(['kind', 'parts'], k);
   if (days !== undefined) block.set('stale_days', days);
+  if (shows) block.set('proof', 'shows');
   const r = await saveDocument(ctx, {
     orgId: kind.org_id,
     workspaceId: kind.workspace_id,
@@ -194,6 +199,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
       ...(types.length ? [`types its tickets have: ${types.join(', ')}`] : []),
       ...(lacks.parts.length ? [`takes ${lacks.parts.join(', ')} as parts, as its tracker does`] : []),
       ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : []),
+      ...(shows ? ['code that lands shows beside its cards, and its people move them'] : []),
     ].join('; '),
     authorUserId: p.userId.startsWith('connector:') ? null : p.userId,
     writer: p,
@@ -206,6 +212,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, lacks: Lack
     ...(types.length && !typed ? [`${TYPE_LABEL} (${types.join(', ')})`] : []),
     ...(lacks.parts.length ? [`parts (${lacks.parts.join(', ')})`] : []),
     ...(days !== undefined ? [`stale_days ${days}`] : []),
+    ...(shows ? ['proof shows'] : []),
   ];
 }
 
@@ -237,8 +244,10 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
       types: keepsTypes(m) ? typesFor(m, kind, home, tickets).filter((t) => !has(TYPE_LABEL)?.choices?.includes(t)) : [],
       parts: nests ? placed.filter((k) => !takesPart(kind, k)).map(kindSlug) : [],
       staleDays: days === kind.definition.staleDays ? undefined : days,
+      // A tracker's kind is moved by its people, while it is mirrored and after its cutover.
+      shows: !showsProof(kind.definition),
     };
-    if (!lacks.labels.length && !lacks.types.length && !lacks.parts.length && lacks.staleDays === undefined) continue;
+    if (!lacks.labels.length && !lacks.types.length && !lacks.parts.length && lacks.staleDays === undefined && !lacks.shows) continue;
     const got = await declare(ctx, p, kind, lacks);
     if (got.length) lines.push(`${kind.address}: ${got.join(', ')}`);
   }

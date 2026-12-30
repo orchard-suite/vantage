@@ -36,26 +36,29 @@ export async function openWrite(tx: Db): Promise<void> {
   marked.add(tx);
 }
 
+const DRAWN = `select (case when is_called then last_value else last_value - 1 end) as n from ${SEQUENCE}`;
+
 /**
  * The last position a feed reader may read: before the oldest write still
  * open, and no further than any position drawn so far. Read it from the
- * primary, before the events, in its own statements.
+ * primary, before the events, in a statement of its own. The marks are
+ * read against the position drawn, so Postgres reads the sequence first.
  */
 export async function feedBound(db: Db, drawnAlready?: number): Promise<number> {
-  const last = drawnAlready ?? (await lastDrawn(db));
-  const open = await db.query<{ n: string | null }>(
-    `select (min(((classid::text::bigint << 32) | objid::text::bigint) - $1::bigint) - 1)::text as n from pg_locks
-       where locktype = 'advisory' and objsubid = 1 and database = (select oid from pg_database where datname = current_database())
-         and classid::text::bigint >= $2 and classid::text::bigint < $3`,
-    [TAG.toString(), TAG_HIGH, MARK_HIGH_END],
+  const drawn = drawnAlready === undefined ? DRAWN : 'select $4::bigint as n';
+  const rows = await db.query<{ n: string }>(
+    `with drawn as materialized (${drawn})
+     select least(d.n, (select min(((classid::text::bigint << 32) | objid::text::bigint) - $1::bigint) - 1 from pg_locks
+       where d.n is not null and locktype = 'advisory' and objsubid = 1 and database = (select oid from pg_database where datname = current_database())
+         and classid::text::bigint >= $2 and classid::text::bigint < $3))::text as n from drawn d`,
+    [TAG.toString(), TAG_HIGH, MARK_HIGH_END, ...(drawnAlready === undefined ? [] : [drawnAlready])],
   );
-  const before = open[0]?.n;
-  return before === null || before === undefined ? last : Math.min(last, Number(before));
+  return Number(rows[0]?.n ?? 0);
 }
 
 /** The last feed position drawn, committed or not: it moves with every event written, so a reader that saw it stand still knows nothing new was written. */
 export async function lastDrawn(db: Db): Promise<number> {
-  const drawn = await db.query<{ n: string }>(`select (case when is_called then last_value else last_value - 1 end)::text as n from ${SEQUENCE}`);
+  const drawn = await db.query<{ n: string }>(`select n::text from (${DRAWN}) d`);
   return Number(drawn[0]?.n ?? 0);
 }
 

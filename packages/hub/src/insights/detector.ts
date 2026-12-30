@@ -11,6 +11,7 @@ import { sha256 } from '../crypto.ts';
 import type { Health } from './health.ts';
 import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
+import type { SpaceGaps } from './code-gaps.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
@@ -250,6 +251,8 @@ export interface Facts {
   readonly frictionWorse: readonly PointWorse[];
   /** What people turned Sprout back on in the last 30 days, the heaviest kind first (ORC-4024). */
   readonly corrections: readonly CorrectionKind[];
+  /** Spaces whose items stand apart from their code, on kinds whose people move them (VAN-3170). */
+  readonly codeGaps: readonly SpaceGaps[];
 }
 
 export interface Detector {

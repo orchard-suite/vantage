@@ -5,7 +5,7 @@
  * running initiative, from the lineup every reader asks, with what it
  * skipped and why.
  */
-import type { FlightStream, NextStream, RoadmapPulse } from '@vantage/layout/core';
+import type { FlightStream, NextStream, OwnerHours, RoadmapPulse } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 
 export function renderFlight(streams: readonly FlightStream[], next: readonly NextStream[], item: (key: string) => void): HTMLElement {
@@ -45,5 +45,14 @@ export function renderPulse(pulse: RoadmapPulse & { readonly words: string }): H
   const el = h('section', 'rm-flight');
   el.appendChild(h('h3', undefined, 'Filed and closed'));
   el.appendChild(h('div', 'rm-flight-stream')).appendChild(h('span', 'rm-flight-why', pulse.words));
+  return el;
+}
+
+/** What each owner holds in now against the hours a week it stated (VAN-3050): one line, the owners that are over marked. */
+export function renderCapacity(owners: readonly OwnerHours[]): HTMLElement {
+  const el = h('section', 'rm-flight');
+  el.appendChild(h('h3', undefined, 'Hours in now'));
+  const row = el.appendChild(h('div', 'rm-flight-stream'));
+  for (const o of owners) row.appendChild(h('span', `rm-flight-why${o.over ? ' over' : ''}`, `${o.name}: ${o.words}`));
   return el;
 }

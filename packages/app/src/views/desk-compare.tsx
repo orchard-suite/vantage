@@ -9,7 +9,9 @@ import { useRef, useState } from 'react';
 import type { Repeat } from '../../../hub/src/web/desk-stage-model.ts';
 import type { Twin, TwinAct } from '../../../hub/src/desk/repeats.ts';
 import { wordDiff, type Word } from '../../../hub/src/web/word-diff.ts';
+import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
+import { isMovedOn, useSeen } from '../lib/seen.ts';
 import { KeyChip } from '../kit/marks.tsx';
 import { Icon } from '../kit/icon.tsx';
 
@@ -57,6 +59,8 @@ function Side({ t, words, first }: { readonly t: Twin; readonly words: readonly 
 export function Compare({ r, onDone, onBack }: { readonly r: Repeat; readonly onDone: (text: string) => void; readonly onBack: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const seen = useSeen();
+  const { refresh } = useActs();
   const keys = useRef(new Map<TwinAct, string>());
   const [a, b] = r.first === 'other' ? [r.other, r.self] : [r.self, r.other];
   const d = wordDiff(`${a.title} ${a.text}`, `${b.title} ${b.text}`);
@@ -67,12 +71,13 @@ export function Compare({ r, onDone, onBack }: { readonly r: Repeat; readonly on
     keys.current.set(act, key);
     setBusy(true);
     setErr(null);
-    send('POST', act.api, act.body, { 'idempotency-key': key })
+    send('POST', act.api, act.body, { 'idempotency-key': key, ...seen })
       .then(() => onDone(said))
       .catch((e: Error) => {
         keys.current.delete(act);
         setBusy(false);
         setErr(e.message);
+        if (isMovedOn(e.message)) void refresh().catch(() => undefined);
       });
   };
   return (

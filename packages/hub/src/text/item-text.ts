@@ -27,6 +27,7 @@ import { planPlaceLine, carriedText } from '../tracking/plans.ts';
 import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
 import { moneyLine } from '../money/outcome.ts';
+import { codeLine } from '../tracking/proof-reach.ts';
 
 export interface ItemFields {
   readonly title: string | undefined;
@@ -55,6 +56,7 @@ const HORIZON_WHY: Readonly<Record<string, string>> = { now: 'in a running plan'
 const EDIT_AT = 'edit at';
 const CAME_FROM = 'came from';
 const ASKER_STANDS = 'asker stands';
+const CAME_IN = 'came in';
 const LANE = 'lane';
 const ASKED_FOR = 'asked for by';
 
@@ -68,6 +70,7 @@ const FIXED: Readonly<Record<string, string>> = {
   reporter: 'the reporter is who made the item',
   [ASKED_FOR]: 'read from the requests this work answers (VAN-3211): a request joins it when its accept names this item as its work',
   [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
+  [CAME_IN]: 'how it was filed is kept on its filing event (VAN-5039), and nothing changes it',
   [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
@@ -109,6 +112,7 @@ const FIXED: Readonly<Record<string, string>> = {
   mover: "who moves next is the hub's, folded from its next turn and what it holds (ORC-4026): a run, a person's machine, a person, or a queue, since when; nobody is a fault the check that carries orders mends or raises. Act on the item to change it",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, {"ask":"who it is for"} marks an item for one, and false takes a page away',
+  code: "how far an item's code got is the hub's, read from its commits, releases, and deployments; name the item in a commit to link it. On this kind people move the items (VAN-3170)",
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
 };
 
@@ -122,7 +126,8 @@ export function itemText(c: Card, body: string, url?: string): string {
     state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}${c.grade ? `, ${c.grade}` : ''}${c.awaitsProof ? ', awaits proof' : ''}, since ${c.since})`,
     // On the base for people's work, a tracker's words (VAN-3154): its asker is its reporter, its owner its assignee.
     [c.trackerWords ? 'reporter' : 'asker']: c.asker ?? 'nobody',
-    ...(c.askerStands ? { [ASKER_STANDS]: c.askerStands } : {}),
+    ...(c.filing?.stands ? { [ASKER_STANDS]: c.filing.stands } : {}),
+    ...(c.filing?.how ? { [CAME_IN]: `${c.filing.how}, on ${c.filed}${c.filing.words === 'theirs' ? "; the body is the asker's own words" : ''}` } : {}),
     ...(c.lane ? { [LANE]: c.lane } : {}),
     ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy] } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
@@ -152,6 +157,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
     ...(c.masked ? { secrets: `flagged: masked ${c.masked} ${c.masked === 1 ? 'value' : 'values'} shaped like a secret that its source brought in; rotate ${c.masked === 1 ? 'it' : 'them'} where ${c.masked === 1 ? 'it' : 'they'} came from` } : {}),
     ...(c.proof ? { proof: c.proof } : {}),
+    ...(c.code ? { code: codeLine(c.code) } : {}),
     ...(c.showcase ? { showcase: c.showcase } : {}),
     ...(c.span ? { span: spanText(c.span) } : {}),
     ...(c.due ? { due: dueText(c.due) } : {}),
@@ -241,7 +247,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

@@ -12,6 +12,7 @@ import type { StartFirst } from '../../../hub/src/tracking/start-first.ts';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useActs } from '../lib/acts.tsx';
 import { readStart, useStarted } from '../lib/started.ts';
+import { isMovedOn, seenOnScreen, useSeen } from '../lib/seen.ts';
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -107,6 +108,12 @@ function About({ x }: { readonly x: StartWarning }) {
   return x.about.href ? <a href={x.about.href}>{text}</a> : <>{text}</>;
 }
 
+/** Where the page a start is pressed on was read: its control's own, or the oldest on screen. */
+function useStartSeen(): () => Readonly<Record<string, string>> {
+  const own = useSeen();
+  return () => ({ ...seenOnScreen(), ...own });
+}
+
 /**
  * A start from a row. A press reads the start answer: with nothing to know
  * first it starts, and with anything it opens the ask; a press while the
@@ -117,19 +124,22 @@ function About({ x }: { readonly x: StartWarning }) {
 export function useStart(item: string, plain?: () => void, cancel?: boolean, asks: (a: StartAhead) => boolean = asksFirst): { readonly press: () => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly open: boolean; readonly ask: ReactNode } {
   const w = useWrite();
   const started = useStarted();
+  const { refresh } = useActs();
+  const seen = useStartSeen();
   const [asked, setAsked] = useState<StartAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const press = async (): Promise<void> => {
     setError(null);
     if (asked) return setAsked(null);
     try {
-      const a = await readStart(item);
+      const a = await readStart(item, seen());
       if (!a) return plain?.();
       if (!a.can) return setError(cannot(a));
       if (asks(a)) return setAsked(a);
       await runFix(w, a.go, () => started(item));
     } catch (e) {
       setError(why(e));
+      if (isMovedOn(why(e))) void refresh().catch(() => undefined);
     }
   };
   return { press, busy: w.busy, error: error ?? w.error, open: !!asked, ask: asked ? <StartAsk a={asked} close={() => setAsked(null)} {...(cancel ? { cancel } : {})} /> : null };
@@ -149,13 +159,14 @@ export function useCardStart(item: string, said: StartAhead | undefined, plain?:
   const w = useWrite();
   const started = useStarted();
   const { refresh } = useActs();
+  const seen = useStartSeen();
   const [asked, setAsked] = useState<StartAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const press = async (later = false): Promise<void> => {
     setError(null);
     if (asked) return setAsked(null);
     try {
-      const a = await readStart(item);
+      const a = await readStart(item, seen());
       if (!a) return plain?.();
       if (!a.can) return setError(cannot(a));
       const news = unsaid(a, said);
@@ -167,6 +178,7 @@ export function useCardStart(item: string, said: StartAhead | undefined, plain?:
       await runFix(w, later && a.after ? a.after : a.go, () => started(item));
     } catch (e) {
       setError(why(e));
+      if (isMovedOn(why(e))) void refresh().catch(() => undefined);
     }
   };
   return { press, busy: w.busy, error: error ?? w.error, ask: asked ? <StartAsk a={asked} close={() => setAsked(null)} cancel /> : null };

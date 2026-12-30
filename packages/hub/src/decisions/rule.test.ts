@@ -4,10 +4,12 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
 import { ASK, RECORD, grant, seeded } from './test-kit.ts';
-import { createDecision } from './write.ts';
+import { createDecision, updateDecision } from './write.ts';
 import { ruleDecision } from './rule.ts';
 import { createConversation } from '../sprout/store.ts';
 import type { Decision } from './types.ts';
+import { SEEN_HEADER } from '../web/app-paths.ts';
+import { feedBound } from '../tracking/feed.ts';
 
 async function hub() {
   const s = await seeded();
@@ -81,6 +83,17 @@ describe('proposed records in the Inbox', () => {
     await ruleDecision(s.t.ctx, s.bob.principal, two.ref, { accept: true });
     expect(await heard(machine)).toHaveLength(1);
     expect(await heard(shared)).toHaveLength(1);
+  });
+
+  test('a ruling pressed on a page read before the record was rewritten is not sent, and one read since is', async () => {
+    const s = await hub();
+    const one = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
+    const rule = (seen: number) => s.t.json(`/api/v1/decisions/${one.ref}/rule`, { method: 'POST', headers: { ...s.bob.headers, [SEEN_HEADER]: String(seen) }, body: JSON.stringify({ accept: true }) });
+    const seen = await feedBound(s.t.ctx.db);
+    await updateDecision(s.t.ctx, s.me.principal, one.ref, { decision: 'Three services write orders.' });
+    const old = await rule(seen);
+    expect([old.status, old.body['details']]).toEqual([409, { say: 'This decision changed since you opened this page, so your ruling was not sent.', moved: true }]);
+    expect((await rule(await feedBound(s.t.ctx.db))).status).toBe(200);
   });
 
   test('a choice of its ask rules it: the deciding one accepts and keeps the question and answer as said, another declines with it as the reason; an agent may not propose without an ask, or ask in words that stop its person', async () => {

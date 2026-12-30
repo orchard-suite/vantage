@@ -48,8 +48,9 @@ export interface Authenticated {
   readonly doorPhoto?: string;
 }
 
-export async function authenticate(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
-  return withRestricted(await signIn(db, config, log, req, surface, issuer, connectors), req, log);
+/** `beside` is sent with the first read a browser's or a token's sign-in makes, so what a page needs before it reads anything costs no trip of its own (VAN-3123 point 6). */
+export async function authenticate(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens, beside?: () => void): Promise<Authenticated> {
+  return withRestricted(await signIn(db, config, log, req, surface, issuer, connectors, beside), req, log);
 }
 
 /**
@@ -70,23 +71,24 @@ function withRestricted(a: Authenticated, req: Request, log: Logger): Authentica
   return { ...a, principal: { ...a.principal, restrictedRead: true } };
 }
 
-async function signIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
+async function signIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens, beside?: () => void): Promise<Authenticated> {
   // A pane's session is the person's own sign-in; one that does not open is no sign-in at all, never a fall to another way in.
   const carried = carriedSession(req.headers.get('authorization'));
-  if (carried) return sessionSignIn(db, log, await openSession(config.SESSION_SECRET, carried), 'pane');
+  if (carried) return sessionSignIn(db, log, await openSession(config.SESSION_SECRET, carried), 'pane', beside);
 
   const bearers = bearersOf(req);
   if (bearers.length) {
     for (const bearer of bearers) {
-      const signedIn = await bearerSignIn(db, config, log, req, surface, bearer, issuer, connectors);
+      const signedIn = await bearerSignIn(db, config, log, req, surface, bearer, issuer, connectors, beside);
       if (signedIn.principal) return signedIn;
     }
     return {};
   }
 
   const session = await openSession(config.SESSION_SECRET, readCookie(req.headers.get('cookie') ?? undefined, SESSION_COOKIE));
-  if (session) return sessionSignIn(db, log, session, 'cookie');
+  if (session) return sessionSignIn(db, log, session, 'cookie', beside);
 
+  beside?.();
   if (config.AUTH_MODE === 'proxy') {
     const subject = req.headers.get('x-forwarded-user');
     if (!subject) {
@@ -132,11 +134,12 @@ async function carried(db: Db, row: UserRow & { readonly shared_numbers: Record<
 }
 
 /** The person a session names, signed in through the browser, from the cookie or a pane's header alike. */
-async function sessionSignIn(db: Db, log: Logger, session: Session | undefined, carrier: 'cookie' | 'pane'): Promise<Authenticated> {
+async function sessionSignIn(db: Db, log: Logger, session: Session | undefined, carrier: 'cookie' | 'pane', beside?: () => void): Promise<Authenticated> {
   if (!session) {
     log.debug('auth.session.rejected', { reason: 'sealed session did not open', carrier });
     return {};
   }
+  beside?.();
   const user = await signedInUser(db, session.userId);
   if (!user || user.disabled_at) {
     log.debug('auth.session.rejected', { reason: 'user missing or disabled', carrier });
@@ -245,7 +248,7 @@ async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Pr
 
 /** The run a bearer names: a short id of letters, digits, and dashes, or none. */
 /** Signs in with one bearer token: a connector's or the issuer's JWT, or a Vantage token. */
-async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, bearer: string, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
+async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, bearer: string, issuer?: IssuerTokens, connectors?: ConnectorTokens, beside?: () => void): Promise<Authenticated> {
   if (isJwt(bearer)) {
     if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
     if (issuer) return withCallerHeaders(db, await issuerBearer(db, config, log, issuer, bearer, surface), req);
@@ -253,7 +256,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     return {};
   }
   // The token, its person, and its agent, in one statement.
-  const signed = await tokenSignIn(db, bearer);
+  const signed = await tokenSignIn(db, bearer, beside);
   if (!signed) {
     log.debug('auth.bearer.rejected', { reason: 'unknown, revoked, or expired' });
     return {};

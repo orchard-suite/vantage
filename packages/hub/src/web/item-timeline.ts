@@ -16,7 +16,7 @@ import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { DONE, RELEASED, RUN_ACTED, RUN_ENDED, maskedWords, openedText, taggedText } from '../tracking/event-text.ts';
+import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, maskedWords, openedText, taggedText } from '../tracking/event-text.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
@@ -253,6 +253,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'graded':
         push(DONE[d.grade], [], d.note ? { text: d.note } : {});
+        break;
+      case 'reached':
+        push(d.reach ? `code reached ${stateWords(d.reach.stage ?? (d.reach.class === 'done' ? 'released' : 'landed'))}` : 'code is no longer there');
         break;
       case 'claimed':
         push(d.back ? 'picked it back up' : 'started working on it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));

@@ -14,6 +14,8 @@ import { badRequest } from '../http.ts';
 export interface Lifecycle {
   readonly states: readonly LifecycleState[];
   readonly moves: readonly LifecycleMove[];
+  /** The moves as drawn, where a kind whose proof only shows has opened them to people (VAN-3170): what a difference is laid over and worked out from. */
+  readonly drawn?: readonly LifecycleMove[] | undefined;
   readonly free?: boolean | undefined;
   readonly binding?: boolean | undefined;
 }
@@ -47,7 +49,7 @@ export function withFree(states: readonly LifecycleState[], drawn: readonly Life
 }
 
 const pairOf = (m: { readonly from: string; readonly to: string }): string => `${m.from}>${m.to}`;
-const drawnOf = (l: Pick<Lifecycle, 'moves'>): LifecycleMove[] => l.moves.filter((m) => !m.free);
+const drawnOf = (l: Pick<Lifecycle, 'moves' | 'drawn'>): LifecycleMove[] => (l.drawn ?? l.moves).filter((m) => !m.free);
 
 /** The names a difference leaves out that the base does not draw: a typo when the kind is saved, and nothing at all once the base itself drops one. */
 export function unknownLeftOut(changes: KindChanges, base: Lifecycle): string[] {

@@ -19,6 +19,8 @@ export const ITEM_CARD_CSS = `
 .nw-in>form,.nw-in>.alert{margin:12px 0 0}
 .nw-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .nw-pill{flex:none;display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--sunken);color:var(--ink2);font:600 12.5px/1 var(--font);letter-spacing:.01em;white-space:nowrap}
+.nw-code{display:inline-flex;align-items:center;gap:5px;color:var(--ink2);font:600 12.5px/1 var(--font);white-space:nowrap}
+.nw-code.gap{color:var(--warn-ink)}
 .nw-flame{display:inline-flex;align-items:center;gap:5px;color:var(--warn-ink);font:600 12.5px/1 var(--font);white-space:nowrap}
 .nw-pill>i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .nw-pill.blocked{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn-ink)}
@@ -97,6 +99,11 @@ export const ITEM_CARD_CSS = `
 .nw-in>.ip-cards{margin-top:12px}
 .nw-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:11px 20px;border-top:1px solid var(--line);border-radius:0 0 calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px);background:var(--sunken)}
 .nw-note{color:var(--muted);font-size:12.5px}
+/* A press refused because the item moved on: one line, edge to edge at the card's foot, in the bar's place on a page that no longer updates. */
+.nw-moved>.alert{margin:0;padding:5px 18px 5px 10px;border-width:1px 0 0;border-radius:0}
+.nw.behind .nw-moved>.alert{border-radius:0 0 calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px)}
+.nw.behind>.nw-acts:not(.bare),.nw.behind :is(.it-note .btn,.iq-foot,.iq-go){display:none}
+.kept-note{flex-basis:100%;margin:0;color:var(--muted);font-size:12.5px}
 .nw-ends{display:flex;align-items:center;gap:8px;margin-left:auto}
 .nw-acts .item-more{margin-left:0}
 /* A card whose acts are all inside it (a question, an approval) has no footer: its menu sits in the card's top corner. */
@@ -132,6 +139,9 @@ export const ITEM_CARD_CSS = `
 /* A part of the page with its heading open: Parts, Done when. */
 .oi-lead{margin-top:26px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}
+/* Whose words the body holds, over them, when someone else wrote it. */
+.item-case .oi-whose{margin:0 0 8px;font:var(--w-medium) var(--fs-s)/1.4 var(--font);letter-spacing:0;color:var(--muted)}
+.oi-from{display:inline-flex;align-items:center;gap:6px}
 .oi-lead>.rec-body{max-width:none;font-size:15px;line-height:1.5;color:var(--ink2)}
 .oi-lead>.rec-body>:first-child{margin-top:0}
 .oi-lead>.rec-body>:last-child{margin-bottom:0}

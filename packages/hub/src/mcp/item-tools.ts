@@ -150,7 +150,7 @@ async function onRecord(ctx: AppContext, p: Principal, item: string, verb: strin
   if (verb === 'suggest') {
     const g = a.suggest!;
     const other = Object.keys(g.values ?? {}).filter((k) => k !== 'note');
-    if (other.length || g.duplicate !== undefined || g.unsure !== undefined) throw badRequest(`a suggested ruling of ${item} is move (accept or declined) and values.note, the analysis and the pick; it takes no ${[...other, ...(g.duplicate !== undefined ? ['duplicate'] : []), ...(g.unsure !== undefined ? ['unsure'] : [])].join(', ')}`);
+    if (other.length || g.duplicate !== undefined || g.unsure !== undefined || g.set !== undefined) throw badRequest(`a suggested ruling of ${item} is move (accept or declined) and values.note, the analysis and the pick; it takes no ${[...other, ...(g.duplicate !== undefined ? ['duplicate'] : []), ...(g.unsure !== undefined ? ['unsure'] : []), ...(g.set !== undefined ? ['set'] : [])].join(', ')}`);
     return { status: 'done', line: await suggestRuling(ctx, p, item, { ruling: rulingOf(g.move), note: g.values?.['note'] ?? '' }), key: '' };
   }
   if (verb !== 'accept' && !decline) throw badRequest(`${item} is a decision record, not an item: vantage_item takes accept: true, move declined with a note, suggest (accept or declined, with values.note) for its rulers, or a note alone, which lands as a comment on it; change its text with vantage_patch`);
