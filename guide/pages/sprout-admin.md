@@ -236,15 +236,16 @@ Chats, builders, and jobs each run in a box of their own, on servers called node
 
 ![Each node, and the boxes on it](pictures/sa-running.webp)
 
-A node is drawn as a tall case. The left side is its memory and the right side is its CPU, which is how much work it can do at once. Each band is one box, as big as the room it keeps. The strong part is what it uses now. The light part is kept for it, and nobody else can take it.
+A node is drawn as a tall case. The left side is its memory and the right side is its CPU, which is how much work it can do at once. Each band is one box, as big as the room it keeps. The strong part is what it uses now. The light part is kept for it, and no other box can be promised it.
 
 - A chat is green, a builder is blue, and a job is pink.
 - A dashed box is warm: it is ready, and nobody is in it yet. The next person who starts takes it and waits for nothing.
+- A striped part above a box is CPU it borrows. The box needs more than it keeps, so it uses CPU that is idle. The dashed line under the stripes is where what it keeps ends. This is fine: when the node gets busy, each box still gets what it keeps first.
 - A dashed node is not there yet. The words above it say what brings it.
 
 The line under a node says what still fits. The top row says which runs out first, memory or CPU.
 
-**Who is in each box** names the person, how long the box has run, and how close its agent is to its memory limit. An agent that passes the limit is stopped. You never see what a chat is about.
+**Who is in each box** names the person, how long the box has run, and how close its agent is to its memory limit. An agent that passes the limit is stopped. The last column says how much CPU the whole box uses, how much is kept for it, and the most its agent may use. You never see what a chat is about.
 
 **Today** shows how full the nodes were, when one came or left, and if anybody waited.
 
