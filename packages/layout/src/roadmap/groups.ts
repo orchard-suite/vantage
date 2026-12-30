@@ -11,6 +11,7 @@
  * counted here.
  */
 import { runOf, standingOf, workLeft, type Standing } from './initiatives.ts';
+import { minutesText } from './run-lane.ts';
 import { startingWords, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream, type Starting } from './schedule.ts';
 
 export { manned, minutesText, startingWords } from './schedule.ts';
