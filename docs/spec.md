@@ -1893,17 +1893,24 @@ export interface IndexTarget {
 - Admin's Control room (`/hub`, VAN-5048, VAN-5075;
   `packages/hub/src/web/admin-pane/`): the one page an admin reads. A
   sentence names the people, the tools, the month's money, and what is
-  wrong. Under it, Who has what is a grid of every person, by team, with
-  the tools they hold (or the spaces they open, or their money by day)
-  beside when they last used AI, what they spent, what was never reported,
-  and their failed calls. A square says one of five things: held and used
-  in 30 days, held and not used, held with nothing that counts its use,
-  failing for them, or missing where most of their team has it. Below it
+  wrong. Under it, Who has what is the suite's data grid (ORC-5013): each
+  person once, on a row of their own (`rows.ts`), with their department,
+  when they last used AI, what they spent, what was never reported, and
+  their failed calls, then a column for each tool they hold (or space they
+  open, or day of the month's money). A tool's cell says one of five
+  things: used in 30 days and how many times, held and not used, held with
+  nothing that counts its use, failing for them and how often, or missing
+  where most of their department has it. A column's name sorts, the
+  toolbar's Group puts the rows under departments as the organization's
+  tree has them or under every team a person is in, and Columns hides what
+  its person does not follow (`control.columns`). A department is where
+  the organization's tree puts a person (`departments.ts`); a hub that
+  knows none has no such column and judges a missing tool by team. Below it
   stand Needs you, Money (by day, person, space, model, job, and seats),
   Use, What fails, What runs (each part of the hub with one number and a
   tone), and Changed by people with an undo where one stands.
   - The hub answers one model (`model.ts`) and the page narrows it by
-    itself (`facts.ts`, which both read): a press on a team, a person, a
+    itself (`facts.ts`, which both read): a department, a team, a person, a
     tool, a space, or a ready list (`paths.ts`, `LISTS`) narrows every
     panel, and the address says what is shown. Only another month reads
     again. A person, a tool, and a part of the hub each open a sheet, read

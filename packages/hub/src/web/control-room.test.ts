@@ -7,6 +7,7 @@ import type { HubFacts } from './hub-facts.ts';
 import { hubNeeds } from './hub-parts.ts';
 import { cutOf, failing, shownOf, used } from './admin-pane/facts.ts';
 import type { Scope } from './admin-pane/paths.ts';
+import { linesOf, sortOf } from './admin-pane/rows.ts';
 import { ADMIN_MENU, CONTROL_ROOM } from './settings-model.ts';
 import { SPROUT_TABS, sproutHref } from './sprout-paths.ts';
 import type { PaneModel, PaneNeed, PanePerson } from './admin-pane/shape.ts';
@@ -133,21 +134,30 @@ describe('the Control room (VAN-5048)', () => {
     expect([(await act(admin, one)).status, await holds(), (await t.ctx.db.query("select id from audit where what like 'tool.%'")).length]).toEqual([409, false, 3]);
   });
 
-  test('a number the page narrows is about somebody else, or its cuts lose money; and an old address leads nowhere', async () => {
-    const person = (id: string, team: string, spend: number[], more: Partial<PanePerson> = {}): PanePerson => ({ id, name: id, team, title: '', role: '', hold: {}, gaps: [], spaces: {}, last: 0, spend, rep: spend.map(() => 0), seen: [], asked: [], counted: 0, limit: null, cuts: { space: {}, model: {}, job: {} }, ...more });
-    const people = [person('ann', 'a', [3, 4], { hold: { mail: [10, 5] }, cuts: { space: { Shop: 6 }, model: {}, job: {} } }), person('ben', 'a', [1, 0], { hold: { mail: [4, 0] }, spaces: { shop: 'read' } }), person('cat', 'b', [2, 2], { gaps: ['mail'], spaces: { shop: 'edit' } })];
+  test('a number the page narrows is about somebody else, a person stands twice or under a department that is not theirs, or its cuts lose money; and an old address leads nowhere', async () => {
+    const person = (id: string, team: string, spend: number[], more: Partial<PanePerson> = {}): PanePerson => ({ id, name: id, teams: [team], depts: [], title: '', role: '', hold: {}, gaps: [], spaces: {}, last: 0, spend, rep: spend.map(() => 0), seen: [], asked: [], counted: 0, limit: null, cuts: { space: {}, model: {}, job: {} }, ...more });
+    const people = [person('ann', 'a', [3, 4], { depts: ['web', 'tech'], teams: ['a', 'b'], hold: { mail: [10, 5] }, cuts: { space: { Shop: 6 }, model: {}, job: {} } }), person('ben', 'a', [1, 0], { depts: ['tech'], hold: { mail: [4, 0] }, spaces: { shop: 'read' } }), person('cat', 'b', [2, 2], { gaps: ['mail'], spaces: { shop: 'edit' } })];
     const need = (id: string, x: Partial<PaneNeed>): PaneNeed => ({ id, tone: 'warn', title: id, detail: '', ...x });
-    const m = { people, teams: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], tools: [{ id: 'mail', name: 'Mail', on: 'both' }], spaces: [{ id: 'shop', slug: 'shop', name: 'Shop' }], apart: [{ id: 'app', name: 'An app', spend: [5, 5], rep: [0, 0] }], needs: [need('hub', {}), need('mail', { tool: 'mail', tone: 'bad' }), need('cat', { person: 'cat' }), need('shop', { spaces: ['shop'] })], changes: [], days: ['1', '2'], months: [], month: '', monthName: 'May' } as unknown as PaneModel;
+    const m = { people, teams: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], departments: [{ id: 'tech', name: 'Technology' }, { id: 'web', name: 'Web', parent: 'tech' }], tools: [{ id: 'mail', name: 'Mail', on: 'both' }], spaces: [{ id: 'shop', slug: 'shop', name: 'Shop' }], apart: [{ id: 'app', name: 'An app', spend: [5, 5], rep: [0, 0] }], needs: [need('hub', {}), need('mail', { tool: 'mail', tone: 'bad' }), need('cat', { person: 'cat' }), need('shop', { spaces: ['shop'] })], changes: [], days: ['1', '2'], months: [], month: '', monthName: 'May' } as unknown as PaneModel;
     const at = (s: Scope) => {
       const x = shownOf(m, s);
       return [x.people.map((p) => p.id), x.needs.map((n) => n.id), [...x.people, ...x.apart].reduce((t, p) => t + used(p), 0), failing(x).fails];
     };
-    expect([at({}), at({ team: 'a' }), at({ list: 'gap' }), at({ tool: 'mail' })]).toEqual([
+    expect([at({}), at({ team: 'a' }), at({ list: 'gap' }), at({ tool: 'mail' }), at({ dept: 'tech' }), at({ dept: 'web' }), at({ list: 'none' })]).toEqual([
       [['ann', 'ben', 'cat'], ['hub', 'mail', 'cat', 'shop'], 22, 5],
       [['ann', 'ben'], ['mail'], 8, 5],
       [['cat'], ['cat', 'shop'], 4, 0],
       [['ann', 'ben'], ['mail'], 8, 5],
+      [['ann', 'ben'], ['mail'], 8, 5],
+      [['ann'], ['mail'], 7, 5],
+      [['cat'], ['cat', 'shop'], 4, 0],
     ]);
+    const lines = (by?: 'department' | 'team', sort?: string, folded: string[] = []) => linesOf(shownOf(m, {}), by, sortOf(sort), new Set(folded)).map((l) => '  '.repeat(l.depth) + (l.kind === 'group' ? `${l.group.name} ${l.group.people.length}` : 'person' in l.row ? l.row.person.name : l.row.app.name));
+    expect(lines()).toEqual(['ann', 'cat', 'ben', 'An app']);
+    expect([lines(undefined, 'name'), lines(undefined, '-tool:mail'), lines(undefined, '-space:shop')].map((l) => l.slice(0, 3).join())).toEqual(['ann,ben,cat', 'ann,ben,cat', 'cat,ben,ann']);
+    expect(lines('department')).toEqual(['Technology 2', '  ben', '  Web 1', '    ann', 'No department 1', '  cat', 'An app']);
+    expect(lines('department', undefined, ['tech'])).toEqual(['Technology 2', 'No department 1', '  cat', 'An app']);
+    expect(lines('team')).toEqual(['A 2', '  ann', '  ben', 'B 2', '  ann', '  cat', 'An app']);
     const cut = cutOf(people, 'space');
     expect([cut.map((r) => [r.name, r.usd]), cut.reduce((t, r) => t + r.usd, 0)]).toEqual([[['Shop', 6], ['Not known', 6]], 12]);
 

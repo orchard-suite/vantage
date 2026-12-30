@@ -12,7 +12,7 @@ import { clockText, type PersonAct } from '../changes-data.ts';
 import { saidOf } from '../change-words.ts';
 import { can, overrides, ROLE_WORDS, type SystemRole } from '../../roles.ts';
 import { orgLimits, personLimits } from '../../revise/limits.ts';
-import { grants, people, spaces, teams, type HeldPerson, type HeldTeam, type Teams } from '../../shared/facts.ts';
+import { grants, people, spaces, teams, type HeldPerson } from '../../shared/facts.ts';
 import { lastUsedSql } from '../../auth/agents.ts';
 import { sproutSettings } from '../../sprout/settings.ts';
 import { thumbsIn } from '../../sprout/corrections-read.ts';
@@ -29,6 +29,7 @@ import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/fact
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
 import { forAPerson } from '../../toolshed/holdings.ts';
+import { departmentsOf } from './departments.ts';
 import { gapsOf, heldBy, type Held } from './held.ts';
 import { needsOf } from './needs.ts';
 import { NO_TEAM } from './paths.ts';
@@ -46,15 +47,6 @@ const NO_MONEY: PersonMoney = { spend: [], rep: [], seen: [], asked: [], counted
 export function monthAsked(key: string | undefined, now = new Date()): Date {
   const this_ = monthStart(now);
   return Array.from({ length: MONTHS }, (_, i) => addMonths(this_, -i)).find((m) => monthKey(m) === key) ?? this_;
-}
-
-/** Their one row in the grid: the team their record names, else the smallest they are in, so a team's rows add up to the whole. */
-export function homeTeam(u: Pick<HeldPerson, 'id'>, named: string | null | undefined, t: Teams, size: ReadonlyMap<string, number>): HeldTeam | undefined {
-  const words = named?.trim().toLowerCase();
-  const all = [...t.byId.values()];
-  const own = words ? all.find((x) => x.name.trim().toLowerCase() === words || x.slug === words) : undefined;
-  if (own) return own;
-  return (t.ofPerson.get(u.id) ?? []).flatMap((id) => t.byId.get(id) ?? []).sort((a, b) => (size.get(a.id) ?? 0) - (size.get(b.id) ?? 0) || a.name.localeCompare(b.name))[0];
 }
 
 const RANK: Readonly<Record<SpaceRole, number>> = { owner: 2, edit: 1, read: 0 };
@@ -93,12 +85,12 @@ async function lastSeen(ctx: AppContext, orgId: string): Promise<ReadonlyMap<str
 const daysBetween = (from: string, to: string): number => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
 
 /** What an act was about, by the names it kept, so a scope keeps it. */
-function aboutOf(a: PersonAct, m: Pick<PaneModel, 'teams' | 'tools' | 'spaces'>, folk: ReadonlyMap<string, PanePerson>): About {
+function aboutOf(a: PersonAct, m: Pick<PaneModel, 'departments' | 'teams' | 'tools' | 'spaces'>, folk: ReadonlyMap<string, PanePerson>): About {
   const names = [a.target, a.whom].flatMap((x) => (x ? [x.toLowerCase()] : []));
   const at = <T extends { readonly id: string; readonly name: string }>(list: readonly T[]): T | undefined => list.find((x) => x.id && names.includes(x.name.toLowerCase()));
   const person = names.map((n) => folk.get(n)).find(Boolean);
-  const [team, tool, space] = [at(m.teams), at(m.tools), at(m.spaces)];
-  return { ...(person ? { person: person.id } : {}), ...(team ? { team: team.id } : person?.team ? { team: person.team } : {}), ...(tool ? { tool: tool.id } : {}), ...(space ? { spaces: [space.id] } : {}) };
+  const [dept, team, tool, space] = [at(m.departments), at(m.teams), at(m.tools), at(m.spaces)];
+  return { ...(person ? { person: person.id } : {}), ...(dept ? { dept: dept.id } : {}), ...(team ? { team: team.id } : {}), ...(tool ? { tool: tool.id } : {}), ...(space ? { spaces: [space.id] } : {}) };
 }
 
 function whenSaid(at: Date, today: string): string {
@@ -151,12 +143,13 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const s = await sproutSettings(db, orgId);
   const folk = await people(db, orgId);
   const everyone = folk.everyone;
-  const [spent, held, access, groups, places, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
+  const [spent, held, access, groups, depts, titles, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
     spentIn(ctx, orgId, month, now),
     heldBy(ctx, orgId, s, seesUse),
     reach(ctx, orgId, everyone.filter((u) => !u.disabled)),
     teams(db, orgId),
-    db.query<{ id: string; role: string | null; team: string | null }>('select user_id as id, role, team from person_roles where org_id = $1', [orgId]).then((r) => new Map(r.map((x) => [x.id, x]))),
+    departmentsOf(ctx, orgId, folk),
+    db.query<{ id: string; role: string }>('select user_id as id, role from person_roles where org_id = $1 and role is not null', [orgId]).then((r) => new Map(r.map((x) => [x.id, x.role]))),
     lastSeen(ctx, orgId),
     orgLimits(db, ctx.config, orgId),
     personLimits(db, orgId).then((l) => new Map(l.map((x) => [x.userId, x]))),
@@ -170,34 +163,31 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     db.query<{ id: string; system: SystemRole | null; reader: boolean }>('select id, system_role as system, is_reader as reader from users where org_id = $1 and (system_role is not null or is_reader)', [orgId]).then((r) => new Map(r.map((x) => [x.id, x]))),
     setupNeed(ctx, p, s),
   ]);
-  const size = new Map<string, number>();
-  for (const ids of groups.ofPerson.values()) for (const id of ids) size.set(id, (size.get(id) ?? 0) + 1);
   const all = await spaces(db, orgId);
   const stranded = new Set(all.rows.filter((w) => w.kind === 'personal' && !w.disabled_at && w.owner_user_id && folk.byId.get(w.owner_user_id)?.disabled).map((w) => w.owner_user_id!));
   // Someone who left and left nothing behind is found by a search alone.
   const away = new Set(everyone.filter((u) => u.disabled && !held.people.has(u.id) && !stranded.has(u.id) && sum(spent.people.get(u.id)?.spend ?? []) < 0.005).map((u) => u.id));
-  const home = new Map(everyone.map((u) => [u.id, homeTeam(u, places.get(u.id)?.team, groups, size)]));
+  const inTeams = (id: string): readonly string[] => (groups.ofPerson.get(id) ?? []).filter((t) => groups.byId.has(t));
   const gaps = new Map<string, readonly string[]>();
   if (held.shed.state === 'read') {
     const by = new Map<string, { id: string; tools: ReadonlySet<string> }[]>();
-    for (const u of everyone) if (!u.disabled && home.get(u.id)) by.set(home.get(u.id)!.id, [...(by.get(home.get(u.id)!.id) ?? []), { id: u.id, tools: new Set(held.people.get(u.id)?.keys() ?? []) }]);
-    for (const team of by.values()) for (const [id, g] of gapsOf(team)) if (g.length) gaps.set(id, g);
+    // Whom each person is held against: their own department, or their teams on a hub that knows no departments.
+    for (const u of everyone) if (!u.disabled) for (const g of depts.list.length ? (depts.of.get(u.id) ?? []).slice(0, 1) : inTeams(u.id)) by.set(g, [...(by.get(g) ?? []), { id: u.id, tools: new Set(held.people.get(u.id)?.keys() ?? []) }]);
+    for (const some of by.values()) for (const [id, g] of gapsOf(some)) if (g.length) gaps.set(id, [...new Set([...(gaps.get(id) ?? []), ...g])]);
   }
   const quiet = new Set(seesUse ? quietOnes(held.sprout, today).map((u) => u.id) : []);
   const rows = everyone.map((u): PanePerson => {
     const m = spent.people.get(u.id) ?? NO_MONEY;
-    const at = home.get(u.id);
     const role = roles.get(u.id);
-    const also = (groups.ofPerson.get(u.id) ?? []).flatMap((id) => (id === at?.id ? [] : (groups.byId.get(id)?.name ?? [])));
     const used = [seen.get(u.id), held.seen.get(u.id), spent.days[lastDay(m.spend)]].filter((d): d is string => !!d).sort().at(-1);
-    const work = places.get(u.id)?.role;
+    const work = titles.get(u.id);
     const cap = own.get(u.id)?.monthlyUsd;
     return {
       id: u.id,
       name: u.displayName ?? u.email ?? u.subject,
       ...(work ? { title: work } : {}),
-      team: at?.id ?? NO_TEAM,
-      ...(also.length ? { also } : {}),
+      depts: depts.of.get(u.id) ?? [],
+      teams: inTeams(u.id),
       role: role?.system ? ROLE_WORDS[role.system] : role?.reader ? 'Org reader' : 'Member',
       ...(u.disabled ? { left: true as const, ...(away.has(u.id) ? { away: true as const } : {}) } : u.pending ? { invited: true as const } : {}),
       last: used && seesUse ? daysBetween(used, today) : null,
@@ -222,9 +212,9 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const gives = overrides(p) && held.shed.state === 'read' && held.shed.holds.changes;
   const tools: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives ? givable(held, id) : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
   const present = rows.filter((r) => !r.away);
-  const used = new Set(present.map((r) => r.team));
+  const used = new Set(present.flatMap((r) => (r.teams.length ? r.teams : [NO_TEAM])));
   const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name, ...(t.externalGroup ? { group: true as const } : {}) })).sort((a, b) => a.name.localeCompare(b.name));
-  const base = { teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
+  const base = { departments: depts.list.filter((d) => present.some((r) => r.depts.includes(d.id))), teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
   const boxes = hubBoxes(facts);
   const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
   const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(folk.byId.get(r.id)?.email ? [[folk.byId.get(r.id)!.email!.toLowerCase(), r] as const] : [])]));

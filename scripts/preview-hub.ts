@@ -55,7 +55,7 @@ import { seedHandbook } from './preview-seed-handbook.ts';
 import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 import { panelsEndpoint, seedPanels } from './preview-seed-panels.ts';
 import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
-import { SHED_ENV, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
+import { SHED_ENV, seedPlaces, seedToolUses, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
 import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
 import { seedBadges } from './preview-seed-badges.ts';
@@ -457,6 +457,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedStepChats(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutAdmin(t, (h, m, path, b) => call(t, h, m, path, b), press, ada, dee);
   await seedToolUses(t.ctx.db, DEFAULT_ORG);
+  await seedPlaces(t.ctx.db, DEFAULT_ORG);
   await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   return stage;

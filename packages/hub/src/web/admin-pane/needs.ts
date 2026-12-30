@@ -54,7 +54,7 @@ export interface NeedsAsk {
 
 export function needsOf(o: NeedsAsk): PaneNeed[] {
   const out: PaneNeed[] = o.hub.filter((n) => !EACH.has(n.id)).map((n) => hubNeed(n, o.facts, o.problems, o.spaceId));
-  const about = (p: PanePerson): Pick<PaneNeed, 'person' | 'team'> => ({ person: p.id, ...(p.team ? { team: p.team } : {}) });
+  const about = (p: PanePerson): Pick<PaneNeed, 'person'> => ({ person: p.id });
   const open = (p: PanePerson, label: string): NonNullable<PaneNeed['act']> => ({ label, open: `person:${p.id}` });
   const holds = (p: PanePerson): number => Object.keys(p.hold).length;
   const left = o.people.filter((p) => p.left && holds(p));

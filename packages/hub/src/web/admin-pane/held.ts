@@ -35,7 +35,7 @@ export interface Held {
 const SHARED = 0.6;
 const TEAM = 3;
 
-/** Tools at least six in ten of a team hold, and this person does not, in a team of three or more. */
+/** Tools at least six in ten of a department or a team hold, and this person does not, where it is three or more. */
 export function gapsOf(team: readonly { readonly id: string; readonly tools: ReadonlySet<string> }[]): ReadonlyMap<string, readonly string[]> {
   if (team.length < TEAM) return new Map();
   const n = new Map<string, number>();

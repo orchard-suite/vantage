@@ -19,7 +19,8 @@ pictures:
   - {name: org-guide-admin, at: /admin/organization/guide, crop: {x: 218, y: 60, height: 560}}
   # The hub
   - {name: one-page, at: /hub, size: {width: 1700, height: 1240}, of: 'css .op', pad: 14, crop: {height: 1150}}
-  - {name: one-team, at: /hub, size: {width: 1700, height: 1100}, of: 'css .op', pad: 14, crop: {height: 900}, steps: [{press: 'css .g .who:has-text("Web")'}, {see: 'button "Show everyone"'}]}
+  - {name: one-department, at: /hub, size: {width: 1700, height: 1100}, of: 'css .op', pad: 14, crop: {height: 900}, steps: [{press: 'css .wg .dp:has-text("Platform") >> nth=0'}, {see: 'button "Show everyone"'}]}
+  - {name: one-grouped, at: '/hub?by=department', size: {width: 1700, height: 1100}, of: 'css .gridbox', pad: 10, steps: [{press: 'css .wg .gn >> nth=0'}]}
   - {name: one-needs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("Needs you"))', pad: 10}
   - {name: one-runs, at: /hub, size: {width: 1300, height: 2300}, of: 'css .bpan:has(h2:text-is("What runs"))', pad: 10}
   - {name: admin-menu, at: /hub, size: {width: 1300, height: 960}, of: 'css .st-nav'}

@@ -1,12 +1,13 @@
 /**
  * The preview hub's Toolshed and what people's computers sent Tally, so the
  * Control room (VAN-5048) draws every mark it has: a tool held and used,
- * held and not used, one that fails, one the team has and a person does not,
+ * held and not used, one that fails, one the department has and a person does not,
  * and one whose use nobody counted. A give or a take is kept in memory, as
  * an estate's shed would keep it. PREVIEW_SHED=off leaves the Toolshed out.
  */
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { Db } from '../packages/hub/src/db/db.ts';
+import { replacePlaces } from '../packages/hub/src/people/managers.ts';
 import { MONEY_ENV } from './preview-seed-money.ts';
 
 const SHED = 'https://toolshed.example.com';
@@ -126,6 +127,13 @@ export function shedEndpoint(next: typeof fetch): typeof fetch {
     },
     { preconnect: () => undefined },
   );
+}
+
+/** Who works in which part of Acme, as a catalog's fill would say it: the teams by their names, and nobody for the warehouse. */
+export async function seedPlaces(db: Db, orgId: string): Promise<void> {
+  const works: readonly (readonly [string, string])[] = [['ada@', 'platform'], ['bob@', 'platform'], ['cy@', 'platform'], ['web-team-', 'platform'], ['sam@', 'payments'], ['dee@', 'payments'], ['payments-team-', 'payments'], ['eve@', 'technology'], ['finance-team-', 'acme']];
+  const known = await db.query<{ address: string }>('select lower(email) as address from users where org_id = $1 and email is not null', [orgId]);
+  await replacePlaces(db, orgId, known.flatMap(({ address }) => works.flatMap(([starts, scope]) => (address.startsWith(starts) ? [{ person: [address], scope }] : []))));
 }
 
 /** What each person's Sprout used, from the answers and the failures the preview already counts, as the hourly fold would add them. */

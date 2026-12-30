@@ -195,7 +195,7 @@ export function Use({ x, go }: PanelProps) {
             <button type="button" className="lnk" onClick={() => go({ sheet: `person:${p.id}` })}>
               {p.name}
             </button>
-            <span className="mut">{nameOf(m, 'team', p.team)}</span>
+            <span className="mut">{nameOf(m, 'dept', p.depts[0])}</span>
           </div>
         ))}
         {quiet.length > NAMED ? <None>And {pl(quiet.length - NAMED, 'more person', 'more people')}.</None> : null}
