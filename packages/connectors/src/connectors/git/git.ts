@@ -122,8 +122,8 @@ export const GitConfigSchema = z
 
 export type GitConfig = z.output<typeof GitConfigSchema>;
 
-/** How kept commits are read: a commit kept by an older reader is read again once. 3 reads the author (VAN-3098). */
-const READ = 3;
+/** How kept commits are read: a commit kept by an older reader is read again once. 3 reads the author (VAN-3098), and 4 takes no key from a Handoff line. */
+const READ = 4;
 
 /** A commit as the connector keeps it: `work` is always set, and `read` says which reader read it. */
 type KeptCommit = Changes['commits'][number] & { work: string[]; read: number };

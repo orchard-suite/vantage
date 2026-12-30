@@ -42,11 +42,14 @@ export function useListClock(conversations: readonly ConversationSummary[]): str
   return now;
 }
 
+/** When work the conversation started last finished. */
+const workEnded = (c: ConversationSummary | undefined): string | undefined => c?.work?.flatMap((w) => (w.stand === 'done' ? [w.at] : [])).sort().at(-1);
+
 /** Whether the person has not seen what moved in the conversation since they last looked. */
 export function needsVisit(c: ConversationSummary): boolean {
   if (!c.visitedAt) return true;
   const seen = Date.parse(c.visitedAt);
-  return [c.endedAt, c.stateAt].some((t) => t !== undefined && Date.parse(t) > seen);
+  return [c.endedAt, c.stateAt, workEnded(c)].some((t) => t !== undefined && Date.parse(t) > seen);
 }
 
 export function useVisitTracking(open: ConversationSummary | undefined): void {
@@ -54,8 +57,8 @@ export function useVisitTracking(open: ConversationSummary | undefined): void {
   const held = useRef(open);
   held.current = open;
   const id = open?.id;
-  // Only opening it, a turn's end, or a new state is a look; a person who marks it unread keeps it so.
-  const moved = `${open?.endedAt ?? ''}|${open?.stateAt ?? ''}`;
+  // Only opening it, a turn's end, the end of work it started, or a new state is a look; a person who marks it unread keeps it so.
+  const moved = `${open?.endedAt ?? ''}|${open?.stateAt ?? ''}|${workEnded(open) ?? ''}`;
   useEffect(() => {
     if (!id) return;
     const mark = () => {

@@ -31,6 +31,7 @@ import { displayNames } from '../auth/people.ts';
 import { namesIn } from '../auth/address.ts';
 import { currentCaller } from '../audit.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { asEvent, type NoticeAsk } from './ask.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -66,6 +67,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   refused: 'An agent tried something it needs your OK for',
   insight: 'Vantage noticed something in your area',
   proof: 'An item you follow shipped or reopened',
+  ended: 'Work you started ended',
   request: 'A request you filed is accepted, declined, or marked a duplicate',
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
@@ -105,6 +107,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   refused: 'inbox',
   insight: 'inbox',
   proof: 'inbox',
+  ended: 'inbox',
   request: 'inbox',
   bundle: 'inbox',
   'bundle-ask': 'email',
@@ -154,6 +157,8 @@ export interface Notification {
   readonly link?: string;
   /** The item a notice is about, by key, as a label Dispatch can route on. */
   readonly item?: string;
+  /** The question it asks its person, drawn in full and answered from it where a channel can. */
+  readonly ask?: NoticeAsk;
   /** The bundle a notice is about, by slug, as a label Dispatch can route on. */
   readonly bundle?: string;
 }
@@ -209,7 +214,7 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
     return new Map<string, string>();
   });
   const said = (text: string): string => namesIn(text, (a) => known.get(a.toLowerCase()) ?? a);
-  const event = {
+  const plain = {
     kind: eventKind(n.kind),
     key: id,
     title: said(n.title),
@@ -219,8 +224,14 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
     labels: { ...(workspace ? { workspace } : {}), ...(n.item ? { item: n.item } : {}), ...(n.bundle ? { bundle: n.bundle } : {}) },
     ...(to.length > 0 ? { to } : {}),
   };
+  const post = (event: Record<string, unknown>): Promise<Response> => ctx.fetch(`${base}/v1/events`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS) });
   try {
-    const res = await ctx.fetch(`${base}/v1/events`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS) });
+    let res = await post(n.ask ? { ...plain, ...asEvent(n.title, n.ask, said) } : plain);
+    // A Dispatch that cannot draw the question still brings its news: the link opens its card.
+    if (n.ask && res.status === 400) {
+      log.warn('notify.dispatch.undrawn', { id, status: res.status });
+      res = await post(plain);
+    }
     const answer = (await res.json().catch(() => ({}))) as DispatchAnswer & { error?: string };
     if (!res.ok) {
       log.warn('notify.dispatch.refused', { id, status: res.status });

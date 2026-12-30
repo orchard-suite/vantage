@@ -61,7 +61,7 @@ Everything a builder does for one item is called a run. Press **Open the convers
 | **Results** | What is finished |
 | **Details** | Which agent, on which computer, and for whom |
 
-**See the agent's work** opens everything it said and read. You need this only when a result surprises you.
+**See the agent's work**, on a card in your Inbox or on a row of the day's runs, opens this same page.
 
 ## When a builder stops early
 

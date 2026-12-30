@@ -11,7 +11,6 @@ import type { Db } from '../db/db.ts';
 import type { Surface } from '../audit.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { audit } from '../audit.ts';
-import { randomId } from '../crypto.ts';
 import { documentById } from '../documents/repo.ts';
 import { folderIn, folderPaths, foldersOf } from '../documents/folders.ts';
 import { moveDocument } from '../documents/move.ts';
@@ -47,15 +46,4 @@ export async function carryRegistry(ctx: AppContext, by: Carrier, registryId: st
     await audit(tx, ctx.log, { orgId: by.orgId, who: by.who, what: 'registry.move', surface: by.surface, target: `workspace:${area.id}`, details: { registryId, prefix: row!.prefix, from: row!.workspace_id, to: area.id, why: by.why } });
     await rebuildStandards(ctx, tx, by.orgId, by.who);
   });
-}
-
-/** Clears for an area everyone a workspace's grants name, at the role each holds there, never lowering one the area gives already. */
-export async function clearLike(tx: Db, from: string, area: Pick<WorkspaceRow, 'id' | 'org_id'>): Promise<void> {
-  const grants = await tx.query<{ role: string; subject_kind: string; subject_id: string }>('select role, subject_kind, subject_id from grants where workspace_id = $1', [from]);
-  for (const g of grants) {
-    await tx.query(
-      "insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = case when grants.role = 'author' then grants.role else excluded.role end, origin = 'hand', via = null",
-      [randomId(), area.org_id, area.id, g.role, g.subject_kind, g.subject_id],
-    );
-  }
 }

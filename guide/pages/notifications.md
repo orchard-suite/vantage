@@ -43,13 +43,22 @@ They are in three groups:
 
 ## Which ones to send by email
 
-Most people turn on email for these three and leave the rest:
+Most people turn on email for these four and leave the rest:
 
 - **Someone asks you a question**
 - **An item needs you**
 - **An agent stopped before it finished**
+- **Work you started ended**
 
 A [job](view:agents-alone) of yours never emails you until you turn on **A job of yours finished, with its report**.
+
+## News about work you started
+
+When you press **Start** on an item, you hear two things: that the work needs you, and that it ended. The link in the message opens the question itself.
+
+A question in Teams can have a button for each choice, if your company set that up. Press one and you are done. The item shows your answer.
+
+You get no message while the item is open in front of you. You can already see it.
 
 ## If you turn everything off
 

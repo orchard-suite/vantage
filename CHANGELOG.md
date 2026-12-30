@@ -2,6 +2,97 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.94.2](https://github.com/orchard-suite/vantage/compare/v11.94.1...v11.94.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** hold done until code is merged ([9897474](https://github.com/orchard-suite/vantage/commit/989747437f8d561e29854b2b56dd708b699b682f))
+* **vantage:** item tests skip the page beat ([0412876](https://github.com/orchard-suite/vantage/commit/0412876fb462be2cabcd4e7d66f1cfb953b835c1))
+
+## [11.94.1](https://github.com/orchard-suite/vantage/compare/v11.94.0...v11.94.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say who an approval lets in, and why ([32ba50a](https://github.com/orchard-suite/vantage/commit/32ba50a710ec0abf3ac2035ec574f2cfb2afb384))
+* **vantage:** open an approval's edit with no motion ([e37b35f](https://github.com/orchard-suite/vantage/commit/e37b35f01b31c6e08fba376219df578ae6af64b5))
+
+## [11.94.0](https://github.com/orchard-suite/vantage/compare/v11.93.2...v11.94.0) (2026-12-30)
+
+### Features
+
+* **vantage:** tell a person of the run they started ([ac4d4f9](https://github.com/orchard-suite/vantage/commit/ac4d4f9488fc1ed16a5ffef362248c1734fd9f2b))
+* **vantage:** leave who watches out of the catalog ([42c5574](https://github.com/orchard-suite/vantage/commit/42c5574b75984a4a6c108af5d77f4998d8ce9390))
+
+## [11.93.2](https://github.com/orchard-suite/vantage/compare/v11.93.1...v11.93.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep a parent open when its parts drop ([7c2c66a](https://github.com/orchard-suite/vantage/commit/7c2c66a04b446e85453150c8338a5bcd1876aaef))
+
+## [11.93.1](https://github.com/orchard-suite/vantage/compare/v11.93.0...v11.93.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let the load test cross an hour ([16b97a0](https://github.com/orchard-suite/vantage/commit/16b97a0a0b97cb92543398cadea051416248a4c3))
+
+## [11.93.0](https://github.com/orchard-suite/vantage/compare/v11.92.3...v11.93.0) (2026-12-30)
+
+### Features
+
+* **vantage:** end filed work when it ended ([9db61b7](https://github.com/orchard-suite/vantage/commit/9db61b798a787d2497f7a9c03c05e94fc1a689ab))
+
+## [11.92.3](https://github.com/orchard-suite/vantage/compare/v11.92.2...v11.92.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep the tree's teams out of areas ([f88fde8](https://github.com/orchard-suite/vantage/commit/f88fde848bbd248adce55d325608ba82ed4182e8))
+
+## [11.92.2](https://github.com/orchard-suite/vantage/compare/v11.92.1...v11.92.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep inside talk out of a summary ([a968a3a](https://github.com/orchard-suite/vantage/commit/a968a3a78413e74ee68a2bdaac54dc604342a795))
+
+## [11.92.1](https://github.com/orchard-suite/vantage/compare/v11.92.0...v11.92.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** end a browser with its own process ([584dcd0](https://github.com/orchard-suite/vantage/commit/584dcd0e2bcf2b3dda27e5c47a29868da689858e))
+
+## [11.92.0](https://github.com/orchard-suite/vantage/compare/v11.91.0...v11.92.0) (2026-12-30)
+
+### Features
+
+* **vantage:** draw graft's agents by its logo ([f22d739](https://github.com/orchard-suite/vantage/commit/f22d7392c0189232f4dfd14d98588e95052cc9b7))
+
+## [11.91.0](https://github.com/orchard-suite/vantage/compare/v11.90.0...v11.91.0) (2026-12-30)
+
+### Features
+
+* **vantage:** a chat's line speaks of its work ([c831fdc](https://github.com/orchard-suite/vantage/commit/c831fdc941470b238c84083bcfd8dac46169f6fe))
+
+## [11.90.0](https://github.com/orchard-suite/vantage/compare/v11.89.5...v11.90.0) (2026-12-30)
+
+### Features
+
+* **vantage:** tell a work item's story in its summary ([567a5cf](https://github.com/orchard-suite/vantage/commit/567a5cfaff1551dec0f4a21c5e31cc8a2596e313))
+
+### Bug Fixes
+
+* **vantage:** take no item from a handoff note ([bbf26fd](https://github.com/orchard-suite/vantage/commit/bbf26fd833518a8c04da22732d4eb12bd28817cf))
+
+## [11.89.5](https://github.com/orchard-suite/vantage/compare/v11.89.4...v11.89.5) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep all a machine says it can do ([1b4be8f](https://github.com/orchard-suite/vantage/commit/1b4be8faffb7208bb43007a07d6ac45780f0b59a))
+
+## [11.89.4](https://github.com/orchard-suite/vantage/compare/v11.89.3...v11.89.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** drop a run page's link to itself ([d7fee41](https://github.com/orchard-suite/vantage/commit/d7fee41c0e1866d78a33ec3adf2eaf271f080182))
+
 ## [11.89.3](https://github.com/orchard-suite/vantage/compare/v11.89.2...v11.89.3) (2026-12-30)
 
 ### Bug Fixes

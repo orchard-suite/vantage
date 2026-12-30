@@ -51,6 +51,8 @@ export const nextStands = (n: Pick<NextWork, 'class'>): string => STANDS[n.class
 
 /** The header the hub asks what becomes of a request with, once its work was all dropped. */
 export const DROPPED_HEAD = 'Its work was dropped';
+/** The header the hub asks whether to drop work with, once every part of it was dropped. */
+export const PARTS_DROPPED_HEAD = 'Every part was dropped';
 
 /** A piece of a request's work that was dropped: what the hub knows of it and how it ended. */
 export interface DroppedWork extends Partial<Omit<Ended, 'next'>> {
@@ -73,6 +75,36 @@ const thing = (w: { readonly key: string; readonly title?: string | undefined; r
   return w.url ? `[${name}](${w.url})` : name;
 };
 
+/** Each dropped piece as a question tells it: how it ended and why, and what took its place; with the keys of all that did. */
+function piecesTold(work: readonly DroppedWork[]): { readonly told: string[]; readonly instead: string } {
+  const told = work.slice(0, PIECES_MAX).map((w) => {
+    const end = w.state ? `${w.state}${w.on ? ` on ${calendarDay(w.on, w.on)}` : ''}` : 'Dropped';
+    const next = w.next.map((n) => `${thing(n)}, ${nextStands(n)}`).join('; ');
+    return `- ${thing(w)}. ${end}${w.why ? `: "${oneLine(w.why, REASON_MAX)}"` : '.'}${next ? ` Work that carries it on: ${next}.` : ''}`;
+  });
+  return { told: [told.join('\n'), ...(work.length > PIECES_MAX ? [`And ${work.length - PIECES_MAX} more.`] : [])], instead: [...new Set(work.flatMap((w) => w.next).map((n) => n.key))].slice(0, PIECES_MAX).join(', ') };
+}
+
+/** Whether to drop open work once every part of it was dropped: nothing under it shipped, so the hub never calls it done itself. */
+export function droppedPartsQuestion(key: string, work: readonly DroppedWork[]): HubQuestion {
+  const one = work.length === 1;
+  const { told, instead } = piecesTold(work);
+  return {
+    text: [`**Should ${key} be dropped too?** ${one ? 'Its only part was' : work.length === 2 ? 'Both of its parts were' : `All ${work.length} of its parts were`} dropped, and nothing made for it has shipped.`, one ? 'The part that was dropped:' : 'The parts that were dropped:', ...told].join('\n\n'),
+    shape: {
+      header: PARTS_DROPPED_HEAD,
+      why: `${key} still reads as open work, and no part of it is left to do.`,
+      before: `${key} was split into ${one ? 'one part' : `${work.length} parts`}. ${one ? 'It was' : work.length === 2 ? 'Both were' : 'All of them were'} dropped, so nothing is left that would finish ${key}.`,
+      silent: `With no answer, ${key} stays open and nobody works on it.`,
+      choices: [
+        { label: 'Drop it', line: 'It will not be done.', then: `Your agents read your answer the next time one starts, and drop ${key}.` },
+        { label: 'Keep it open', line: instead ? `${instead} carries it on, or say what is left in the box below.` : 'It is still wanted. Say what is left in the box below.', then: `Your agents read your answer the next time one starts, and give ${key} the parts it still needs.` },
+        { label: DONE, line: 'It was finished without its parts. Say how in the box below.', then: `Your agents read your answer the next time one starts, and close ${key} as done with your words.` },
+      ],
+    },
+  };
+}
+
 /**
  * What becomes of a request under way whose work was all dropped
  * (VAN-3155): the asker still waits, and nothing is left to ship. It names
@@ -81,22 +113,16 @@ const thing = (w: { readonly key: string; readonly title?: string | undefined; r
  */
 export function droppedWorkQuestion(key: string, work: readonly DroppedWork[]): HubQuestion {
   const one = work.length === 1;
-  const told = work.slice(0, PIECES_MAX).map((w) => {
-    const end = w.state ? `${w.state}${w.on ? ` on ${calendarDay(w.on, w.on)}` : ''}` : 'Dropped';
-    const next = w.next.map((n) => `${thing(n)}, ${nextStands(n)}`).join('; ');
-    return `- ${thing(w)}. ${end}${w.why ? `: "${oneLine(w.why, REASON_MAX)}"` : '.'}${next ? ` Work that carries it on: ${next}.` : ''}`;
-  });
-  const next = [...new Map(work.flatMap((w) => w.next).map((n) => [n.key, n])).values()];
-  const instead = next.map((n) => n.key).slice(0, PIECES_MAX).join(', ');
+  const { told, instead } = piecesTold(work);
   return {
-    text: [`**What happens to ${key} now?** You took it on, but its work was dropped. Nobody is building it, and whoever asked for it has not been told.`, one ? 'The work that was dropped:' : `The ${work.length} pieces of work that were dropped:`, told.join('\n'), ...(work.length > PIECES_MAX ? [`And ${work.length - PIECES_MAX} more.`] : [])].join('\n\n'),
+    text: [`**What happens to ${key} now?** You took it on, but its work was dropped. Nobody is building it, and whoever asked for it has not been told.`, one ? 'The work that was dropped:' : `The ${work.length} pieces of work that were dropped:`, ...told].join('\n\n'),
     shape: {
       header: DROPPED_HEAD,
       why: `${key} reads Under way to whoever asked for it, and nothing will finish it.`,
       before: `${key} was taken on, and ${one ? 'one piece of work was' : `${work.length} pieces of work were`} to finish it. ${one ? 'It was' : 'All of them were'} dropped, so nobody is working on it.`,
       silent: `With no answer, ${key} stays Under way and whoever asked for it is never told.`,
       choices: [
-        next.length
+        instead
           ? { label: 'Wait for the new work', line: `Keep ${key} open until ${instead} is done.`, then: `Your agents link ${instead} as the work of ${key}. It reads Under way until that is done.` }
           : { label: 'Start the work again', line: `Keep ${key} open, and have the work done after all.`, then: `Your agents reopen the dropped work, or file new work that links came-from ${key}.` },
         { label: 'Decline it', line: 'Tell them it will not be done. Say why in the box below.', then: `Your agents decline ${key} with your words, and whoever asked may answer back.` },

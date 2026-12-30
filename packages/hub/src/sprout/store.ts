@@ -18,6 +18,7 @@ import type { GoPoints } from '../go/acts.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
 import { queueGoPass } from '../tracking/go-queue.ts';
+import { queueRunNotice } from '../tracking/run-notice-queue.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';
@@ -81,7 +82,7 @@ export interface ConversationRow {
 const iso = (d: Date | null | undefined): string | undefined => (d ? d.toISOString() : undefined);
 
 /** A conversation as its list holds it, with the mark of the item it was opened on and the space it belongs to, for its person (marks.ts). */
-export function summaryOf(r: ConversationRow, mark?: ChatMark, space?: ConversationSummary['space']): ConversationSummary {
+export function summaryOf(r: ConversationRow, mark?: ChatMark, space?: ConversationSummary['space'], work?: ConversationSummary['work']): ConversationSummary {
   const list: Record<string, string | undefined> = {
     pinnedAt: iso(r.pinned_at),
     pinKey: r.pin_key ?? undefined,
@@ -99,7 +100,7 @@ export function summaryOf(r: ConversationRow, mark?: ChatMark, space?: Conversat
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.ran ? { ran: r.ran } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.ran ? { ran: r.ran } : {}), ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}), ...(mark ? { mark } : {}), ...(space ? { space } : {}), ...(work ? { work } : {}) };
 }
 
 export interface Owner {
@@ -228,6 +229,9 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   if (change.sql || (row.works && bodies.some((b) => ON_ITEM.has(b.kind)))) await tellItemPeople(tx, [conversationId]);
   // A start that failed is its order's to say, so its person may press it again (VAN-3211).
   if (row.works === 'start' && bodies.some((b) => b.kind === 'state' && b.state === 'failed')) await enqueueJob(tx, { orgId: row.org_id, kind: 'go-pass', payload: { failed: conversationId }, dedupeKey: `start-failed:${conversationId}` });
+  // What a started run holds for its person reaches them where they are (ORC-0069 point 9).
+  if (row.works === 'start' && !row.job_run)
+    for (const b of bodies) if (b.kind === 'ask' || b.kind === 'act.held') await queueRunNotice(tx, row.org_id, b.kind === 'ask' ? { conversation: conversationId, ask: b.ask } : { conversation: conversationId, act: b.act });
   // The work an agent of the hub's held is free once it stops, so a start its lock held goes on (tracking/lock.ts).
   if ((row.works === 'refresh' || row.job_run) && bodies.some((b) => b.kind === 'state' && b.state !== 'working')) await queueGoPass(tx, row.org_id);
   return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));

@@ -9,6 +9,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { AskCard, StartCard } from '../../../hub/src/tracking/questions.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
+import { askAt } from '../lib/anchor.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { CardTop } from './item-card-top.tsx';
@@ -35,7 +36,7 @@ export function ItemStartCard({ card, start, onDone, act }: { readonly card: Ask
   };
   const later = (): void => void w.run('POST', card.api, { ...(card.id ? { question: card.id } : {}), option: NOT_NOW }, onDone ? () => onDone('Not now. Nothing was filed.') : undefined);
   return (
-    <div className="iq">
+    <div className="iq" {...askAt(card.id)}>
       <div className="iq-text">
         <CardTop act={act}>
           <b>{card.header}</b>

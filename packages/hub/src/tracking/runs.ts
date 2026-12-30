@@ -286,6 +286,8 @@ export interface RunItem {
   readonly size: string | null;
   readonly claimed: string;
   readonly shipped: string | null;
+  /** How long it took, from when its work began to when it shipped, or to when the run said the work was over (VAN-3169); null until it ships. */
+  readonly tookMs: number | null;
   readonly releases: readonly string[];
   readonly proof: readonly string[];
   readonly summary: string | null;
@@ -403,6 +405,7 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
         size: w.size,
         claimed: iso(w.claimed ?? w.first),
         shipped: done ? iso(done.at) : null,
+        tookMs: done ? Math.max(0, Math.min(done.at.getTime(), w.ran?.ended ? Date.parse(w.ran.ended) : Infinity) - (w.claimed ?? w.first).getTime()) : null,
         releases: (releases.get(w.key) ?? []).map((r) => r.tag),
         proof: w.ran?.proof ?? [],
         summary: w.ran?.summary ?? null,

@@ -116,7 +116,7 @@ function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boole
     setPanel({ at: 'shut' });
   };
   const copy = (): void => {
-    const rows = [...(words.current?.querySelectorAll('.sz-lead,dt,dd') ?? [])];
+    const rows = [...(words.current?.querySelectorAll('.sz-lead,.sz-pick,dt,dd') ?? [])];
     const text = rows.map((x) => (x.tagName === 'DT' ? `${x.textContent}: ` : `${x.textContent}\n`)).join('').trim();
     void navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
@@ -154,6 +154,11 @@ function SummaryPanel({ m, asks }: { readonly m: ItemModel; readonly asks: boole
               <p className="sz-lead">
                 <Words said={panel.said.lead} />
               </p>
+              {panel.said.pick ? (
+                <p className="sz-pick">
+                  <Words said={panel.said.pick} />
+                </p>
+              ) : null}
               <dl>
                 <dt>Where it stands</dt>
                 <dd>

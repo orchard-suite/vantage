@@ -6,7 +6,7 @@
  * to an agent, and never to the person who made the event (VAN-6003). An
  * agent acts for its person, so its events are theirs too: they reach that
  * person only when the agent asks them to act, by a move that waits on them
- * or a question (VAN-3137).
+ * or a question (VAN-3137), or when the work they started ends.
  */
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
@@ -20,6 +20,7 @@ import { STEP_FOUND } from './question-shape.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
 import { asks } from './questions.ts';
 import type { CitedLine } from './align-shape.ts';
+import { itemAsk, type NoticeAsk } from '../notify/ask.ts';
 
 
 export interface Notice {
@@ -31,6 +32,10 @@ export interface Notice {
   readonly text: string;
   /** Set on a notice sent once per thing it is about: the second one with the same key is not stored. */
   readonly once?: string;
+  /** The question it asks each of its people, which it carries to where they are. */
+  readonly ask?: NoticeAsk;
+  /** The part of the item's page it opens, by the id of the act that waits there; a question's own opens its card. */
+  readonly at?: string;
   /** The item it links to, when that is another than the event's: a request, for the work it became. */
   readonly about?: { readonly key: string; readonly workspaceId: string };
 }
@@ -212,6 +217,19 @@ function finished({ before, after, data, asked }: NoticeInput): Notice[] {
   return asked.map((r) => ({ kind: 'request' as const, to: [r.askerId], title: `${r.key} is done: ${clip(r.title, 120)}`, text: clip(`${after.key}, the work your request became, is done: ${after.title}.`), once: `asked-done:${r.key}:${after.key}`, about: { key: r.key, workspaceId: r.workspaceId } }));
 }
 
+/**
+ * Whoever started the work hears it end (ORC-0069 point 9), whether its run
+ * finished it, parked it, or its proof closed it. One notice, in place of the
+ * news that it shipped. A session that walked in works for a person who is
+ * there, and a person's own move is no news to them.
+ */
+function ended({ def, before, after, data, actor }: NoticeInput): Notice[] {
+  if (data.type !== 'moved' || !after.go || after.go.walkIn || actor.person || before?.class === after.class) return [];
+  if (after.class !== 'done' && after.class !== 'parked') return [];
+  const into = stateOf(def, data.to)?.text ?? data.to;
+  return [{ kind: 'ended', to: [after.go.by], title: `${after.key} ${after.class === 'done' ? 'is done' : 'stopped'}: ${clip(after.title, 120)}`, text: clip(`The work you started ended in ${into}.${data.note ? ` ${data.note}` : ''}`) }];
+}
+
 function eventNotices(input: NoticeInput): Notice[] {
   const { def, before, after, data, teams, actor } = input;
   const k = after.key;
@@ -266,9 +284,9 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'asked':
       // A question tells the people it asks, and those who watch the item (VAN-3137).
       const asked = data.to.flatMap((o) => ownerPeople(o, teams));
-      out.push({ kind: 'question', to: asked, title: `${by} asks you on ${k}: ${title}`, text: clip(data.text) });
+      out.push({ kind: 'question', to: asked, title: `${by} asks you on ${k}: ${title}`, text: clip(data.text), once: `asked:${data.id}`, ask: itemAsk(after, { ...data, agent: data.agent ?? null, run: data.run ?? null }) });
       // A watcher is told a question is open, never that it is theirs to answer.
-      out.push({ kind: 'question', to: after.watchers.filter((u) => !asked.includes(u)), title: `${by} asked a question on ${k}: ${title}`, text: clip(data.text) });
+      out.push({ kind: 'question', to: after.watchers.filter((u) => !asked.includes(u)), title: `${by} asked a question on ${k}: ${title}`, text: clip(data.text), once: `asked:${data.id}` });
       break;
     case 'answered': {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
@@ -303,6 +321,10 @@ function eventNotices(input: NoticeInput): Notice[] {
       const heard = new Set(out.filter((n) => n.kind === 'waiting').flatMap((n) => n.to));
       out.push(...decided(input).flatMap((n) => (n.kind === 'waiting' ? (n.to.some((u) => !heard.has(u)) ? [{ ...n, to: n.to.filter((u) => !heard.has(u)) }] : []) : [n])));
       out.push(...finished(input));
+      // The end of their own start stands for the news that it shipped; a move that waits on them stands for the end.
+      const over = ended(input).filter((n) => !n.to.some((u) => heard.has(u)));
+      const by = new Set(over.flatMap((n) => n.to));
+      if (over.length) out.splice(0, out.length, ...out.map((n) => (n.kind === 'proof' ? { ...n, to: n.to.filter((u) => !by.has(u)) } : n)), ...over);
       if (data.note && !actor.hub) mention(data.note);
       break;
     }
@@ -310,19 +332,20 @@ function eventNotices(input: NoticeInput): Notice[] {
   return out;
 }
 
-/** The kinds by which an agent asks its own person to act; every other event of its own is news its person already has. */
-const ASKS_ITS_PERSON: readonly ItemNoticeKind[] = ['waiting', 'question'];
+/** The kinds by which an agent reaches its own person: it asks them to act, or the work they started ended. Every other event of its own is news its person already has. */
+const TELLS_ITS_PERSON: readonly ItemNoticeKind[] = ['waiting', 'question', 'ended'];
 
 /**
  * The notices one event makes. Each goes to its people once, never to the
  * person who made the event, whether they made it themselves or an agent
- * made it for them, unless that agent asks them to act.
+ * made it for them, unless that agent asks them to act or ends what they
+ * started.
  */
 export function noticesOf(input: NoticeInput): Notice[] {
   const { actor } = input;
   return eventNotices(input)
     .map((n) => {
-      const self = actor.person || !ASKS_ITS_PERSON.includes(n.kind) ? actor.userId : null;
+      const self = actor.person || !TELLS_ITS_PERSON.includes(n.kind) ? actor.userId : null;
       return { ...n, to: [...new Set(n.to)].filter((u) => u !== self && !u.startsWith('app:')) };
     })
     .filter((n) => n.to.length > 0);

@@ -22,6 +22,7 @@ import { spaceName } from '../web/library.ts';
 import { ASKED, NO_TURN, OVER, OVER_AT, STEP_OPEN } from './chat-step.ts';
 import type { ChatMark, ChatStand } from './mark-shape.ts';
 import { SPACES, type SpaceRow } from './space.ts';
+import { startedWork } from './started-work.ts';
 import { summaryOf, type ConversationRow } from './store.ts';
 import type { ConversationSummary } from './contract.ts';
 import { GOES_AT, READY } from './tidy.ts';
@@ -123,10 +124,10 @@ export async function spacesOf(ctx: AppContext, p: Principal, conversations: rea
   );
 }
 
-/** These conversations as the reader's list holds them, each with its mark and its space. */
+/** These conversations as the reader's list holds them, each with its mark, its space, and how the work it started stands. */
 export async function markedSummaries(ctx: AppContext, p: Principal, rows: readonly ConversationRow[]): Promise<ConversationSummary[]> {
-  const [marks, spaces] = await Promise.all([marksOf(ctx, p, rows), spacesOf(ctx, p, rows)]);
-  return rows.map((r) => summaryOf(r, marks.get(r.id), spaces.get(r.id)));
+  const [marks, spaces, work] = await Promise.all([marksOf(ctx, p, rows), spacesOf(ctx, p, rows), startedWork(ctx, p, rows)]);
+  return rows.map((r) => summaryOf(r, marks.get(r.id), spaces.get(r.id), work.get(r.id)));
 }
 
 /** One conversation as its reader's list holds it, with its mark and its space. */

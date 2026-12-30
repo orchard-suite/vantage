@@ -4841,7 +4841,7 @@ on:
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
-| `shipping` | in progress | proof: a release tag (`v1.2.0`, or a component's `api-v1.2.0`) carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
+| `shipping` | in progress | proof: a release tag (`v1.2.0`, or a component's `api-v1.2.0`) carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153); one whose every part was dropped goes back to where it came from instead, and its owner is asked whether to drop it |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
 | `done` | done | reached by proof, or closed on its proof from any open state (below); a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
@@ -5505,6 +5505,13 @@ the item that replaced it.
   that asks for the check. The check itself it makes only where proof
   makes it (guide#who-does-each-step). An item with no Done when is never
   finished this way, and none is while it waits on a run or a ruling.
+  Nor is one before its code is merged, whatever ticked its lines: the
+  hub waits while a commit a session made for it is not merged, and its
+  next turn names that commit. A commit made after it that names the
+  item, and is merged, stands for one that was amended or squashed. And
+  while an agent's run holds an item no commit names yet, the hub waits
+  for the run to let go, since it may still land one. A run whose work
+  has no code finishes it itself, with `finish`.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
     criterion a part: a new item under SW-12, the line's words its title,
@@ -6901,7 +6908,9 @@ note you may change has Edit or retract under it.
   Where the hub's estate runs a meter, the hub asks it as the run
   finishes: the record's `seconds` are the minutes the run used tokens
   since its work on the item began, and a finish with no `cost` carries
-  what the meter says the run cost. Send `cost` only when your runtime
+  what the meter says the run cost. A finish of work you did before it had
+  an item says when that work was over in `ended`
+  (guide#what-work-needs-an-item). Send `cost` only when your runtime
   reported one. The skill `vantage-work` walks through it.
 <!-- bridge -->- `vantage_checkout` of a type's list writes its items as files under
   `work/<space>/<kind>/`; a new file there is a new item of that type on
@@ -7373,7 +7382,14 @@ A session's own person may still ask for work already done to be filed
 ("file what you did"). Then write the item for what was done, claim it
 with when the work began (`{"item": "SW-12", "claim": true, "began":
 "turn"}`, or `"session"`, or the instant), tick each line with its
-evidence, and finish it. Only an agent's run says `began`.
+evidence, and finish it with when the work ended (`"finish": {"summary":
+"...", "ended": "turn"}`). `turn` in `ended` is when your person last
+wrote: say it when the work was over before they asked you to file it,
+and give the instant when it ended earlier. Work done yesterday and filed
+today then reads as the hour it took, not as a day. The hub takes an end
+after the work began and no later than now, and only for a claim that
+said `began`: work you claim before you start ends with its finish. Only
+an agent's run says `began` or `ended`.
 
 ### Analytics
 
@@ -10904,6 +10920,14 @@ document.
   Move an epic's open parts in before its done ones: an epic whose
   every part is done the moment it has one ships at once, and proof never
   takes it back.
+- An item whose every part was dropped or declined shipped nothing, so
+  the hub never marks it done, even with every line of its Done when
+  ticked. It stays open, and the hub asks its owner whether to drop it,
+  keep it open, or call it done, once for each time its last part is
+  dropped; it takes the question back when a part opens. One that waited
+  only on proof (`shipping`, `delivery`) goes back to the state it came
+  from, since only from there can it be dropped. One part that shipped,
+  or a commit that names the item itself, and it finishes as any other.
 - An epic and every part under it are one line of work; work under
   no epic is one line of its own, per type (VAN-3165). A line orders
   the work and holds none back: an epic starts as many parts as a
@@ -10948,7 +10972,9 @@ document.
   The hub keeps them on each item the commit names, as a note for the
   next run, when it first links the commit. Write one in the commit that
   says `Fixes`: the builder of each item that waited on yours starts
-  from it (`built on:`), and reads nothing else of yours.
+  from it (`built on:`), and reads nothing else of yours. A key inside
+  the handoff names no item: the commit is no proof for work it only
+  talks about.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases, `false` for none, or
@@ -11837,7 +11863,8 @@ anyone for an estimate.
   meter, the hub fills `seconds` from it as the run finishes: the
   minutes the run used tokens since its work on the item began (its
   last finish, its start, or the `began` its claim gave, whichever is
-  latest), so a test suite or a person awaited is not counted. Read it before you size new work.
+  latest), so a test suite or a person awaited is not counted. Work filed
+  after it was done counts from its `began` to its `ended`. Read it before you size new work.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its
   size, in agent clock time. With no measure for a size, say so and
@@ -13641,8 +13668,12 @@ team's own scope (VAN-3075).
   into another area (`[{"thing": "contracts", "area": "Security"}]`, a
   document by its slug or a registry by its prefix). Run it with
   `dryRun: true` and show your person what it says: a Platform admin
-  applies it. Every key and link stays, the twin's readers are cleared,
-  and its old address opens the area. What was never secret, the
+  applies it. Every key and link stays, and its old address opens the
+  area. Each area clears the people the twin cleared by hand. A team that
+  read the twin through the scope tree is never cleared. To name who an
+  area clears instead, give `clears` (`[{"area": "Security", "members":
+  [{"who": "user@example.com", "role": "viewer"}]}]`). The dry run lists
+  who each area would clear, and who would not carry. What was never secret, the
   steward moves out after.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the

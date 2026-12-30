@@ -16,6 +16,7 @@
  * Nobody is never a mover. It is a fault with a name, counted by space,
  * and the check that carries started work mends or raises it.
  */
+import type { Principal } from '../auth/principal.ts';
 import type { ItemState, Owner } from './state.ts';
 import { working } from './run-shape.ts';
 import { questionMoving } from './question-shape.ts';
@@ -108,6 +109,12 @@ export function moverOf(m: MoverInput): Mover {
     case 'orphan':
       return { kind: 'nobody', fault: 'orphan', since };
   }
+}
+
+/** Whether the mover is the reader: them by name, or a team of theirs as its queue. */
+export function movesReader(m: Mover, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
+  if (m.kind === 'person') return m.who === p.userId;
+  return m.kind === 'queue' && m.who.startsWith('team:') && p.teamIds.includes(m.who.slice('team:'.length));
 }
 
 /** A mover in a few words, for a card or a log. */

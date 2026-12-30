@@ -53,6 +53,12 @@ export const ROWS_CSS = `
 .ap-where.live{color:var(--warn-ink);background:var(--warn-bg);box-shadow:inset 0 0 0 1px var(--warn-line)}
 .ap-planned{display:flex;flex-direction:column;gap:16px;padding:18px 18px 0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);min-width:0}
 .ap-say-all{margin:0;font:400 26px/1.15 var(--display);letter-spacing:-.005em;color:var(--ink);text-wrap:pretty;overflow-wrap:anywhere}
+.ap-whyfor{margin:6px 0 0;font:var(--fs-m)/1.45 var(--font);color:var(--ink);overflow-wrap:anywhere}
+.ap-det{display:block;font-size:var(--fs-s);line-height:1.45;color:var(--faint);overflow-wrap:anywhere}
+.ap-row.edit{display:flex;align-items:center;gap:8px}
+div.ap-row.edit{cursor:default}
+.ap-row.edit>svg{flex:none}
+details[open]>.ap-row.edit>svg{transform:rotate(90deg)}
 .ap-under{margin:4px 0 0;font:var(--fs-s)/1.4 var(--mono);color:var(--faint);overflow-wrap:anywhere}
 .ap-bar-w{display:flex;flex-direction:column;gap:6px;max-width:420px}
 .ap-bar{display:flex;gap:3px;height:8px;overflow:hidden;border-radius:var(--r-pill)}

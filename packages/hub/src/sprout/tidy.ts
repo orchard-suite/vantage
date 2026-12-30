@@ -26,7 +26,8 @@
  *   is at work or waits on its person stays until the turn ends, and one
  *   brought back after its day is left to the quiet rule.
  * - Any other conversation nobody wrote to, read, or brought back for
- *   `SETTLE_AFTER_DAYS` is settled. A new message brings it back.
+ *   `SETTLE_AFTER_DAYS` is settled, unless work its person started from it
+ *   is still open. A new message brings it back.
  *
  * Each settle says why (`settled_why`), so the person's list can tell them
  * which conversations the hub put away and offer them back.
@@ -65,6 +66,12 @@ export const READY = `(c.works is not null and ${FINISHED} and exists (select 1 
 
 /** Its step still stands open: its person finds it in their list however long it takes. */
 const UNFINISHED = `exists (select 1 from item_rows i where i.id = c.item_id and ${STEP_OPEN})`;
+
+/** Work its person started from it is still open: its line says when that needs them, so it stays as long as the work does. */
+const WORK_OPEN = `exists (select 1 from sprout_offers o join item_rows i on i.id = o.item_id where o.conversation_id = c.id and i.discarded is null and i.class in ('not-started', 'in-progress'))`;
+
+/** When the last work its person started from it ended: they find it done there for as long as any chat stays. */
+const WORK_ENDED = `(select max(i.state_since) from sprout_offers o join item_rows i on i.id = o.item_id where o.conversation_id = c.id and i.class = 'done')`;
 
 /** When a settled conversation whose work (`i`) is over is deleted: a day after the last of its last word, its settling, and the work's end. */
 export const GOES_AT = `greatest(c.updated_at, c.settled_at, ${OVER_AT}) + make_interval(hours => ${FINISHED_KEPT_HOURS})`;
@@ -132,8 +139,8 @@ export async function tidyConversations(ctx: AppContext, at: Date = new Date()):
     const finished = await settleFinished(tx);
     const quiet = await tx.query<Settled>(
       `update sprout_conversations c set settled_at = now(), settled_why = 'quiet', brought_back_at = null
-        where c.settled_at is null and ${AT_REST} and not ${UNFINISHED}
-          and greatest(c.updated_at, c.visited_at, c.unsettled_at) < now() - make_interval(days => $1)
+        where c.settled_at is null and ${AT_REST} and not ${UNFINISHED} and not ${WORK_OPEN}
+          and greatest(c.updated_at, c.visited_at, c.unsettled_at, ${WORK_ENDED}) < now() - make_interval(days => $1)
         returning c.id, c.user_id, c.works`,
       [SETTLE_AFTER_DAYS],
     );

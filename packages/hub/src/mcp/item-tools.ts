@@ -84,7 +84,7 @@ interface Action {
   readonly began?: string | undefined;
   readonly renew?: boolean | undefined;
   readonly handout?: HandOutInput | undefined;
-  readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
+  readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; ended?: string | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
   readonly ask?: string | undefined;
   readonly header?: string | undefined;
   readonly why?: string | undefined;
@@ -249,7 +249,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'finish': {
       const f = a.finish!;
       const cost = f.cost ? { amount: f.cost.amount, currency: f.cost.currency, ...(f.cost.tokens !== undefined ? { tokens: f.cost.tokens } : {}) } : undefined;
-      return finish(ctx, p, a.item, { move: f.move, run: { summary: f.summary, proof: f.proof ?? [], ...(f.handoff !== undefined ? { handoff: f.handoff } : {}), ...(f.seconds !== undefined ? { seconds: f.seconds } : {}), ...(cost ? { cost } : {}) } }, key);
+      return finish(ctx, p, a.item, { move: f.move, ended: f.ended, run: { summary: f.summary, proof: f.proof ?? [], ...(f.handoff !== undefined ? { handoff: f.handoff } : {}), ...(f.seconds !== undefined ? { seconds: f.seconds } : {}), ...(cost ? { cost } : {}) } }, key);
     }
     case 'ask':
       return ask(ctx, p, a.item, a.ask!, key, { header: a.header, why: a.why, choices: a.choices, multi: a.multi, words: a.words, fields: a.fields, send: a.send, asks: a.asks, reword: a.reword, explain: a.explain, work: a.work });

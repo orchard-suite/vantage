@@ -322,7 +322,9 @@ In each space, what needs you is at the top. The word at the end of the line say
 | **Working** or **Waiting** | Nothing. It goes on without you |
 | A time, such as **3h** | Nothing. That is how long ago it last moved |
 
-Point at a conversation to get two buttons, and a card with its whole name and the model that answers, such as **Opus 5.6**. If it runs on your own computer, the card names that computer. On a phone, hold your finger on it to read the name.
+Work you started from a conversation speaks on that conversation's line too. The line says **Answer** or **Approve** when the work needs you, **Working** while it runs, and **Done** when it is finished. Open the conversation, and it goes to the card of that work. An answer you give there or in your [Inbox](view:inbox) clears the line in both places. Work that no conversation started shows only in your Inbox and on the **Orchestrate** page.
+
+Point at a conversation to get two buttons, and a card with its whole name and the model that answers, such as **Opus 5.6**. If it runs on your own computer, the card names that computer. The card also names each piece of work you started there, and how it stands. On a phone, hold your finger on it to read the name.
 
 ![The two buttons on a conversation](pictures/sprout-row.webp)
 
@@ -335,7 +337,7 @@ To keep a conversation at the top of the list, right-click it and press **Pin**.
 
 To move a conversation to another space, right-click it and press **Move to space**. A conversation about an item, a page, or a file stays in the space of that thing.
 
-Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back.
+Put-away conversations are under **Settled**, at the bottom. If you do not touch a conversation for three days, Sprout puts it away for you and tells you. Press **Undo** to get it back. A conversation stays while work you started from it is still open.
 
 A builder's conversation puts itself away. It goes when the item is done, when it has to wait, and when it asks you something, since the question is in your [Inbox](view:inbox). It comes back by itself when the builder goes on. One that failed stays in the list, so you see it.
 

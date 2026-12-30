@@ -213,7 +213,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'renewed':
       return `kept working on it, until ${clockOf(d.until)}`;
     case 'ran':
-      return `reported: ${line(d.run.summary)}`;
+      return `reported${d.run.ended ? ` work that ended ${clockOf(d.run.ended)}` : ''}: ${line(d.run.summary)}`;
     case 'erased':
       return `erased part of its history: ${line(d.reason)}`;
     case 'masked':

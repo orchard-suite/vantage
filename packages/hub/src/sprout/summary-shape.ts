@@ -3,7 +3,7 @@
  * it there. The list and the conversation's header read the same one.
  */
 import type { ConversationState, Effort } from './contract.ts';
-import type { ChatMark } from './mark-shape.ts';
+import type { ChatMark, ChatWork } from './mark-shape.ts';
 
 /** Days a conversation nobody touched stays in its person's list before the hub settles it (VAN-5087). */
 export const SETTLE_AFTER_DAYS = 3;
@@ -60,6 +60,8 @@ export interface ConversationSummary {
   readonly template?: string;
   /** The item it was opened on and the job it was opened for (VAN-5087); none for one its person started. */
   readonly mark?: ChatMark;
+  /** The work its person started from it that is open, or finished since they looked, the most pressing first (ORC-0069 point 8); none for a settled one. */
+  readonly work?: readonly ChatWork[];
   /** The space of what it was opened on, or the one its person keeps it in (`kept`), once its reader may open that space; the list groups by it. Only a kept one moves. */
   readonly space?: { readonly slug: string; readonly name: string; readonly kept?: true };
 }

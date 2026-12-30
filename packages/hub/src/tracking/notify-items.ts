@@ -14,6 +14,9 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { notifyPerson } from '../notify/notify.ts';
+import { askAnchor } from '../notify/ask.ts';
+import { onPageNow } from '../notify/on-page.ts';
+import { RUN_NOTICE_KINDS } from './notice-kinds.ts';
 import { wake } from '../desk/snooze.ts';
 import { documentReaders } from '../mentions.ts';
 import { MENTION_TOKEN } from '../comments.ts';
@@ -70,16 +73,20 @@ async function actorLabel(db: Db, actor: Actor): Promise<string> {
   return agent ? `${agent} for ${person}` : person;
 }
 
-/** Stores and sends each notice to each of its people, with the item's link. Answers the deliveries, which never reject. */
+/** Stores and sends each notice to each of its people, with the item's link, which opens a question at its card. One of a run skips whoever has the item in front of them. Answers the deliveries, which never reject. */
 export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId' | 'workspaceId' | 'key'>, notices: readonly Notice[]): Promise<Promise<void>[]> {
   if (!notices.length) return [];
   const deliveries: Promise<void>[] = [];
   for (const n of notices) {
     const at = n.about ?? item;
     const link = itemLink(ctx, await workspaceSlug(ctx, at.workspaceId), at.key);
+    const part = n.ask?.id ?? n.at;
+    const there = RUN_NOTICE_KINDS.includes(n.kind) ? await onPageNow(ctx.db, item.orgId, at.key, n.to) : new Set<string>();
+    if (there.size) ctx.log.info('item.notices.seen', { item: at.key, kind: n.kind, people: there.size });
     await wake(ctx.db, item.orgId, at.key, n.kind, n.to);
     for (const userId of n.to) {
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link, item: at.key, ...(n.once ? { once: n.once } : {}) });
+      if (there.has(userId)) continue;
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link: part ? `${link}#${askAnchor(part)}` : link, item: at.key, ...(n.ask ? { ask: n.ask } : {}), ...(n.once ? { once: n.once } : {}) });
       deliveries.push(sent.delivery);
     }
   }

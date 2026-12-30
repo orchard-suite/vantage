@@ -265,12 +265,12 @@ describe('a host of another release (ORC-0077, "How the contract grows")', () =>
     expect([await n(), JSON.stringify(await h.events(c.id)).includes('call_1')]).toEqual([at + 2, false]);
     await post([{ conversation: c.id, n: at + 3, event: { kind: 'tool.ended', call: 'call_1', output: '', error: false, pictures: [picture] } }]);
     expect(await n()).toBe(at + 3);
-    // A hello of another number, with names this hub does not know, is taken: the hub keeps what it knows of them.
+    // A hello of another number, with names this hub does not know, is taken: the hub reads what it knows of them, and keeps the rest for a newer one.
     await line.close();
     const hello = { hello: 2, agent: 'newer', person: 'ana@example.com', can: ['model', 'persona', 'files', 'dreams'], cannot: ['steer', 'fly'] };
     expect((await post([hello])).status).toBe(200);
     expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, agent: 'newer', can: ['files', 'model', 'persona'], here: true }]);
-    expect(await h.t.ctx.db.query('select can, cannot from sprout_hosts')).toEqual([{ can: ['files', 'model', 'persona'], cannot: ['steer'] }]);
+    expect(await h.t.ctx.db.query('select can, cannot from sprout_hosts')).toEqual([{ can: hello.can, cannot: hello.cannot }]);
     // The hub sends a host only what it named: files go to a host that named them, and to no other.
     const send: Omit<Extract<Command, { do: 'send' }>, 'id'> = { do: 'send', conversation: c.id, turn: 'trn_1', message: 'msg_1', words: 'Hi', files: [picture] };
     expect(fitTo(send, [])).toEqual({ do: 'send', conversation: c.id, turn: 'trn_1', message: 'msg_1', words: 'Hi' });

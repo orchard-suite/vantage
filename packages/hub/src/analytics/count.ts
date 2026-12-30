@@ -35,7 +35,7 @@ import { dayOf, timeZone } from '../day.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { countTime, holdDays, TIMED_DAYS } from '../time/count.ts';
 import { feedBound } from '../tracking/feed.ts';
-import { CLAIM_BEGAN } from '../tracking/began.ts';
+import { CLAIM_BEGAN, RUN_ENDED } from '../tracking/began.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { eventOf, hourKeys, keyed, RUN_OF } from '../models/event-keys.ts';
 
@@ -74,10 +74,11 @@ const COUNTS: Readonly<Record<Exclude<Fact, 'time'>, string>> = {
     ${ITEM} join runs r on r.org_id = e.org_id and r.id = ${RUN_OF('e')}
     where ${IN_DAYS} and e.run is not null and e.type <> 'created' and e.actor_id is not distinct from r.user_id and ${WORK}`,
   shipped: `${COLS} select $1, ${DAY}, 'shipped', i.workspace_id, ${SCOPE}, i.id, coalesce(c.actor_id, case when e.actor_kind in ('person', 'token') then e.actor_id end), c.agent_id, i.labels ->> 'size', e.id,
-      case when c.at is null then null else ${MS("coalesce(least((e.data ->> 'proven')::timestamptz, e.at), e.at)", 'c.at')} end, 'ms', i.kind_id
+      case when c.at is null then null else ${MS("least(w.ended, (e.data ->> 'proven')::timestamptz, e.at)", 'c.at')} end, 'ms', i.kind_id
     ${ITEM} ${PREV_CLASS}
     left join lateral (select max(d.position) as pos from item_events d where d.item_id = e.item_id and d.position < e.position and d.type in ('created', 'moved', 'restated', 'mirrored') and d.data ->> 'class' = 'done') ld on true
     left join lateral (select ${CLAIM_BEGAN('c')} as at, c.actor_id, coalesce(c.data ->> 'agentId', c.agent_id) as agent_id from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position and c.position > coalesce(ld.pos, 0) order by c.position limit 1) c on true
+    left join lateral (select ${RUN_ENDED('x')} as ended from item_events x where x.item_id = e.item_id and x.type = 'ran' and x.position < e.position and x.position > coalesce(ld.pos, 0) order by x.position desc limit 1) w on true
     where ${IN_DAYS} and e.type = 'moved' and e.data ->> 'class' = 'done' and coalesce(prev.class, '') <> 'done' and ${WORK}`,
   release: `${COLS} select $1, ${DAY}, 'release', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', regexp_replace(e.data ->> 'target', '^release:([^@]+)@(.+)@[^@]+@[0-9a-f]+$', '\\1@\\2'), null::double precision, null::text, i.kind_id
     ${ITEM} ${LAST_CLAIM}

@@ -86,14 +86,27 @@ export function Face({ who }: { readonly who: Who }) {
   );
 }
 
+/** The program word of an agent's name: "vantage on a laptop" is vantage. */
+const programWord = (label: string): string => label.trim().split(/[\s·@/:-]+/)[0] ?? '';
+
 /** An agent's two lowercase letters: the first two of its program word, "vantage on a laptop" is va, and "?" stays the mark of one with no name. */
 export function agentLetters(label: string): string {
-  const word = label.trim().split(/[\s·@/:-]+/)[0] ?? '';
+  const word = programWord(label);
   return (word.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || (word ? '?' : 'ag')).toLowerCase();
 }
 
-/** An agent's square face with its two lowercase letters; a dot while it works. */
+/** The agents that have a logo, by program word. */
+const AGENT_MARKS: ReadonlyMap<string, string> = new Map([['graft', '/assets/brand/graft-mark.svg']]);
+
+/** An agent's face: its program's logo, whole and with nothing behind it, else a square with its two lowercase letters; a dot while it works. */
 export function AgentFace({ label, live = false, size = 'md' }: { readonly label: string; readonly live?: boolean; readonly size?: FaceSize }) {
+  const mark = AGENT_MARKS.get(programWord(label).toLowerCase());
+  if (mark)
+    return (
+      <span className={`ag-face mark${sized(size)}${live ? ' live' : ''}`} title={label} role="img" aria-label={label}>
+        <img src={mark} alt="" decoding="async" />
+      </span>
+    );
   return (
     <span className={`ag-face fam-${familyFor(agentLetters(label))}${sized(size)}${live ? ' live' : ''}`} title={label} role="img" aria-label={label}>
       <span aria-hidden="true">{agentLetters(label)}</span>

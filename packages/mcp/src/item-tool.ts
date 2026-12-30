@@ -126,6 +126,7 @@ const action = {
       proof: z.array(z.string()).optional().describe('Where the work can be checked: commits, releases, links, items'),
       handoff: z.string().max(RUN_TEXT_MAX, tooLongError('handoff note', RUN_TEXT_RULE)).optional().describe('What the next run must know, at most 400 characters'),
       seconds: z.number().optional(),
+      ended: z.string().min(1).max(40).optional().describe('For work your claim said began before it (VAN-3169): when the work was over. turn: when your person last wrote; or an instant, 2026-11-29T16:30:00Z. Leave it out for work that ends now'),
       cost: z.object({ amount: z.number(), currency: z.string(), tokens: z.number().optional() }).optional().describe('What the run cost, as its runtime reported it'),
     })
     .optional()

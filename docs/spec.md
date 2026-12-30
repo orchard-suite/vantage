@@ -984,9 +984,14 @@ export interface IndexTarget {
   `dryRun`). The twin's row becomes the area named `area`, so its id, its
   address, and every key, history, and link stay; the documents and
   registries `split` names go into another area of the space first, made
-  when there is none, each document under its folder's path. Everyone the
-  twin's grants name is cleared for each area it fills, its owner
-  stewards them, and it leaves the scope tree. The old address answers
+  when there is none, each document under its folder's path. Each area it fills clears
+  the people and teams the twin cleared by hand, waiting invites with
+  them; a grant the scope tree made, or one to the whole organization,
+  never carries into an area. `clears` (`[{ area, members }]`) names who
+  an area clears instead. The twin's owner stewards each area the fold
+  makes, an area that is there already keeps everyone it cleared, and
+  `dryRun` lists who each area would clear and who would not carry. The
+  twin leaves the scope tree. The old address answers
   with the area for the cleared and with nothing for anyone else. An
   agent folds only with `dryRun`.
 - Roles: org admin (everything), org reader, workspace author, workspace
@@ -3061,7 +3066,17 @@ export interface IndexTarget {
   where Sprout is their chief of staff, is settled once that day ends where
   they are, unless its turn is at work or waits on them; any other
   conversation untouched for three days is settled, and a new message or
-  bringing it back by hand keeps it. A conversation opened on an item
+  bringing it back by hand keeps it. One whose person started work from it
+  stays while that work is open, and its three days count from when the
+  work ended. There is one list, a person's chats, and none of agents' work
+  (ORC-0069 point 8): the line of a chat that started work says when that
+  work needs the person, runs, or is done
+  (`packages/hub/src/sprout/started-work.ts`). It is worked out with the
+  list from the fold the Inbox reads and kept nowhere, so an answer in
+  either place clears both at once. The more pressing of the chat's own
+  turn and its work is the word on the line, the hover card names each
+  piece of work, and opening the chat goes to the card of the work its
+  line spoke of. A conversation opened on an item
   shows its kind as an emoji on its row (a builder, a shaping chat, or a
   Sprout chat) and whose move it is as a sign and a word. Its job, which
   is the step's own name or Building, the item's key, what a paused step
@@ -4745,7 +4760,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   check that no commit names, with no open part or proof item, no proof
   box, and no live claim, goes to done, attested, with the note "nothing
   to ship: no commit names it"; a commit that lands later links as proof
-  and never reopens it (VAN-3153).
+  and never reopens it (VAN-3153). An item whose every part was dropped,
+  and that nothing else proves, is never made done by the hub
+  (`tracking/request-work.ts`): one that waits only on proof goes back to
+  the state it came from, and its owner is asked whether to drop it.
 - **The base for hybrid work.** The hub ships `hybrid-work`, built on the
   work item, for work agents and people share (VAN-3063): triage, ready,
   building, in review, shipping, in test, accepted, done, declined, and
@@ -4879,8 +4897,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Sprout (`desk/summary.ts`, VAN-5021 point 12, VAN-5084). Opening it is
   the press: `POST /items/<item>/summary` answers with words that still
   hold, or with an ask the page waits on (`GET ...?ask=`), written by the
-  same writer in one metered call. Sprout writes what the work is for,
-  where it stands, and what is in its way; what the reader does is the
+  same writer in one metered call. Sprout writes the work's story in one
+  paragraph (the bigger work it is part of, why someone wanted it, what
+  changed since, and how far it has got), then what whoever asked its
+  open question recommends and what each answer leads to, then where it
+  stands and what is in its way. It never says a recommendation nobody
+  made: with none in the facts, that part is left out. The facts carry
+  the backstory (`desk/summary-story.ts`): the day it was written down,
+  the parent with what it is for and its parts done, the decision records
+  it rests on with their Context and Decision, the last two questions a
+  person answered on it with what each answer chose, and the open
+  question's choices with the pick and its reason. What the reader does is the
   hub's own row, worked out for each reader with no model
   (`web/item-todo.ts`). The words are kept beside the item in
   `item_summaries`, never in its history, with the print of the facts
@@ -5806,7 +5833,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   moved it commits, from a write, a commit, a connector run, a drift
   report, or the nightly review alike. None goes to the person who made the event, whether
   they made it or an agent made it for them, unless that agent asks them
-  to act: a move that waits on them, or a question (VAN-6003). A watch is an event like a hold: `watched` and
+  to act: a move that waits on them, or a question (VAN-6003), or ends the
+  work they started. Whoever pressed Start hears once that it ended, done
+  or parked (`ended`, ORC-0069 point 9), in place of the news that it
+  shipped; a session that walked in tells no one. What a run asks, or
+  holds for its person's Send, inside its own conversation is a `question`
+  to that person, and so is a question the hub asks on an item by itself;
+  each is queued by the write that made it (`run-notice`) and dropped when
+  it was answered first. A notice of a question links to its card
+  (`#ask-<id>`), and carries the question in full for Dispatch to draw
+  (`notify/ask.ts`), with a button for each choice where one press answers
+  it: at most five choices, one pick, no values, and no secret. A button
+  makes the card's own call as the person who presses it, so the hub keeps
+  one answer. While a person has the item's page, its panel, or its run's
+  conversation in front of them, no notice of its run is made for them:
+  the app says so every 30 seconds while the page shows and holds the
+  keyboard, and once when they look away (`POST /api/me/on-page`,
+  `item_viewers`). A watch is an event like a hold: `watched` and
   `unwatched`, through hold and release. Due soon and overdue are found
   by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time
   zone, from the day it last ran, and on any change to `due`; a run that
@@ -5819,7 +5862,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   publication and a request to read a bundle they steward. Every other
   kind starts in the inbox: a move that waits on them, a question, a
   mention, overdue work, being given an item, a delegation, an answer, due
-  soon, a lapsed run, an insight, a move by proof, a status update, a
+  soon, a lapsed run, the end of work they started, an insight, a move by proof, a status update, a
   review, and an act refused under a standing delegation; a run's refusals under one delegation are told once, since the
   agent is told to propose and the proposal is what waits. Drift starts
   off: a reader who turns it on hears it alone, only when a document's
@@ -6051,7 +6094,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the hub keeps its run and its own page still opens for its person. A
   bar starts where its claim says the work began (`began`), when that was
   before the claim: work a session did before it had an item is filed
-  after, and reads at its real length. An act that is
+  after, and reads at its real length. It ends where the run's record says
+  the work was over (`ended`), when that was before the finish: the hub
+  takes one only for a claim that said `began`, after it and no later than
+  now, and the time the item took ends there too, on the run's page, in
+  its size's times, and in the counted facts. An act that is
   no hold (a note, a link, a move, a tick, a question) is a mark on the
   lane at its time; acts within two minutes are one mark, which names the
   first three. A read narrowed to a program, a space, or an item lists a
@@ -7153,7 +7200,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   While an item waits on a run or on a record's ruling, the hub never
   finishes it, whatever landed or was released (VAN-3128): a closing
   commit is linked as proof and meets no line. A wait that ended well
-  works the item out again from its proof.
+  works the item out again from its proof. Nor does it finish one while a
+  commit a session made for it is not merged, or while an agent's run
+  holds it and no commit names it yet, whatever ticked its lines.
 - **One work list** (VAN-5073). A space's Work tab is one
   list of all its work, every kind but the agents' watchlist,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a

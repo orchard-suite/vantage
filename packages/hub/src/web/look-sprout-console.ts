@@ -112,6 +112,7 @@ button.scn-value:hover{background:var(--hover)}
 .scn-stats dd.says.bad{color:var(--bad-ink)}
 .scn-find>.field{width:100%;height:36px}
 .scn-note{margin:0;padding:10px 13px;border-radius:var(--r-ml);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
+.scn-note.by{display:flex;align-items:center;gap:10px}
 .scn-note.warn{background:var(--warn-bg);box-shadow:none;color:var(--warn-ink)}
 .scn-note.bad{background:var(--bad-bg);box-shadow:none;color:var(--bad-ink)}
 .scn-note.ok{background:var(--ok-bg);box-shadow:none;color:var(--ok-ink)}

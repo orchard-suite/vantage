@@ -7,10 +7,15 @@
 import { wordFaults } from '../tracking/explain-words.ts';
 import type { Said, SummaryText } from './summary-shape.ts';
 
-/** The most words each part holds, and the most in a sentence. A name counts as one word. */
-export const LEAD_WORDS = 28;
+/** The most words each part holds, and the most in a sentence of the story and of the rest. A name counts as one word. */
+export const LEAD_WORDS = 170;
+export const PICK_WORDS = 60;
 export const SAY_WORDS = 40;
+export const STORY_LINE_WORDS = 28;
 export const LINE_WORDS = 20;
+
+/** What opens the facts' line that says which choice whoever asked would make. With no such line, nobody recommends anything. */
+export const PICKED = 'The choice whoever asked recommends:';
 
 /** Something the facts name, by its number there: the first is [1]. */
 export interface Named {
@@ -20,6 +25,7 @@ export interface Named {
 
 export interface Written {
   readonly lead: string;
+  readonly pick: string;
   readonly stands: string;
   readonly way: string;
 }
@@ -34,25 +40,29 @@ function numbersIn(text: string): string[] {
   return [...(bare.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, '')))), ...(bare.match(COUNT) ?? []).map((w) => String(COUNTS.indexOf(w.toLowerCase()) + 2))];
 }
 
-/** What in a summary the facts do not hold: a number, or a name. One of these is never shown. */
+/** What in a summary the facts do not hold: a number, a name, or a recommendation nobody made. One of these is never shown. */
 export function untrue(w: Written, facts: string, names: number): string[] {
   const held = new Set(numbersIn(facts));
-  const all = [w.lead, w.stands, w.way].join('\n');
+  const all = [w.lead, w.pick, w.stands, w.way].join('\n');
   return [
     ...[...new Set(numbersIn(all))].filter((n) => !held.has(n)).map((n) => `the number ${n} is not in the facts; use only a number the facts give, as they give it`),
     ...[...all.matchAll(NAME)].filter((m) => Number(m[1]) < 1 || Number(m[1]) > names).map((m) => `${m[0]} names nothing in the facts`),
+    ...(w.pick.trim() && !facts.includes(PICKED) ? ['nobody recommends anything in the facts, so "pick" is an empty string'] : []),
   ];
 }
 
-/** What keeps a summary from being plain, or from reading true for everyone who opens it. */
-export function summaryFaults(w: Written): string[] {
-  const parts = [['lead', w.lead, LEAD_WORDS], ['stands', w.stands, SAY_WORDS], ['way', w.way, SAY_WORDS]] as const;
-  return parts.flatMap(([name, text, most]) => [
-    ...wordFaults(name, text, most, LINE_WORDS),
+/** What keeps a summary from saying what whoever asked recommends, from being plain, or from reading true for everyone who opens it. */
+export function summaryFaults(w: Written, facts: string): string[] {
+  const parts = [['lead', w.lead, LEAD_WORDS, STORY_LINE_WORDS], ['pick', w.pick, PICK_WORDS, STORY_LINE_WORDS], ['stands', w.stands, SAY_WORDS, LINE_WORDS], ['way', w.way, SAY_WORDS, LINE_WORDS]] as const;
+  const quiet = !w.pick.trim() && facts.includes(PICKED) ? ['"pick" is empty, and the facts say what whoever asked recommends'] : [];
+  const named = [['lead', w.lead], ['pick', w.pick]].flatMap(([name, text]) => (/\[\d+\]/.test(text!) ? [`"${name}" names work by its number, which draws its whole title; say what it is in a few plain words`] : []));
+  return [...quiet, ...named, ...parts.flatMap(([name, text, most, line]) => [
+    ...wordFaults(name, text, most, line),
     ...(/\b(you|your|yours)\b/i.test(text) ? [`"${name}" says "you"; more than one person reads it, so say who`] : []),
     ...(/\b(today|yesterday|tomorrow|just now|right now|this morning)\b/i.test(text) ? [`"${name}" names a day by when it was written; it is read later too`] : []),
+    ...(/\bthe facts\b/i.test(text) ? [`"${name}" speaks of "the facts", which the reader never sees; say the thing itself, or leave it out`] : []),
     ...(/[\u2013\u2014]/.test(text) ? [`"${name}" holds a dash; use a comma or a full stop`] : []),
-  ]);
+  ])];
 }
 
 /** Words with each number that names work drawn as a link by its title. */
@@ -69,4 +79,4 @@ function linked(text: string, names: readonly Named[]): Said {
     });
 }
 
-export const summaryText = (w: Written, names: readonly Named[]): SummaryText => ({ lead: linked(w.lead, names), stands: linked(w.stands, names), ...(w.way.trim() ? { way: linked(w.way, names) } : {}) });
+export const summaryText = (w: Written, names: readonly Named[]): SummaryText => ({ lead: linked(w.lead, names), ...(w.pick.trim() ? { pick: linked(w.pick, names) } : {}), stands: linked(w.stands, names), ...(w.way.trim() ? { way: linked(w.way, names) } : {}) });

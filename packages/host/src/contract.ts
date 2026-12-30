@@ -297,8 +297,6 @@ export const HUB_TAKES: readonly string[] = ['merged', 'room'];
 /** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, to put a question to its person, or to send events again. Every host does the other four. A host that cannot answer never asks. */
 export type Optional = 'interrupt' | 'steer' | 'answer' | 'stream';
 
-export const OPTIONAL: readonly Optional[] = ['interrupt', 'steer', 'answer', 'stream'];
-
 /**
  * A host's first frame: the contract it speaks, the agent it runs, the
  * person it runs for, what it can do beyond every host's verbs, the verbs it
@@ -311,9 +309,9 @@ export interface Hello {
   readonly agent: string;
   /** The person it runs for; empty for a shared host, which runs each conversation for the person its start names. */
   readonly person: string;
-  /** What it can do; none is a host that does the contract's verbs alone, and still runs a conversation. */
-  readonly can?: readonly Ability[];
-  readonly cannot?: readonly Optional[];
+  /** What it can do, each name as the host said it, one this side does not know yet included; none is a host that does the contract's verbs alone, and still runs a conversation. */
+  readonly can?: readonly string[];
+  readonly cannot?: readonly string[];
   /** The conversations a host that started again still holds open, their turns and commands with them: Graft picks up those its last copy left going (GRF-1005). Every other one is closed. */
   readonly holds?: readonly string[];
 }
@@ -459,13 +457,14 @@ function replyFits(o: Fields): boolean {
 
 const names = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string' && x !== ''));
 
-/** The names of a list this side knows, each once. */
-const known = <T extends string>(v: unknown, of: readonly T[]): T[] => (Array.isArray(v) ? of.filter((x) => v.includes(x)) : []);
+
+/** The names of a list, each once. One shaped like no name is left out, for the hub keeps the rest in its database. */
+const named = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[a-z][a-z-]{0,39}$/.test(x)))] : []);
 
 function helloOf(o: Fields): Hello | undefined {
   if (!count(o, 'hello') || !filled(o, 'agent') || !str(o, 'person') || !names(o['can']) || !names(o['cannot']) || !names(o['holds'])) return undefined;
-  const [can, cannot] = [known(o['can'], ABILITIES), known(o['cannot'], OPTIONAL)];
   const { can: _can, cannot: _cannot, ...rest } = o;
+  const [can, cannot] = [named(o['can']), named(o['cannot'])];
   return { ...(rest as unknown as Hello), ...(can.length ? { can } : {}), ...(cannot.length ? { cannot } : {}) };
 }
 

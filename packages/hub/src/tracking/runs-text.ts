@@ -86,7 +86,7 @@ export function runsText(a: RunsAnswer, jobs: readonly DeskRun[] = []): string {
 
 /** One item a run worked, in a line: size, time taken, release, and how it was checked. */
 function itemLine(i: RunWhole['items'][number]): string {
-  const took = i.shipped ? `took ${tookText(Date.parse(i.shipped) - Date.parse(i.claimed))}, shipped ${clockOf(i.shipped)}` : `not shipped (now ${i.state})`;
+  const took = i.shipped && i.tookMs !== null ? `took ${tookText(i.tookMs)}, shipped ${clockOf(i.shipped)}` : `not shipped (now ${i.state})`;
   const rel = i.releases.length ? ` in ${i.releases.join(', ')}` : '';
   const checked = i.proof.length ? `; checked: ${i.proof.join('; ')}` : i.summary ? '; its run record names no proof' : '; no run record yet';
   return `- ${i.key} ${i.title} (size ${i.size ?? 'none'}): ${took}${rel}${checked}`;

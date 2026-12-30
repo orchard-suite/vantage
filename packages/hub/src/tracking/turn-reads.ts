@@ -24,6 +24,7 @@ import { factWhere, openPartsOf } from './facts.ts';
 import { ownerLabels } from './owner.ts';
 import { bodyOf, people } from './item-turn.ts';
 import type { ItemState, Owner } from './state.ts';
+import { unmergedIn } from './unmerged.ts';
 import { onItem, onItems, type OnItem } from '../sprout/on-item.ts';
 
 type RunWait = { target: string; run: KeptRun | undefined };
@@ -43,6 +44,8 @@ export interface TurnReads {
   orphan(item: ItemState): Promise<boolean>;
   /** Its parts still open, by key: what is left of it is in them. */
   openParts(item: ItemState): Promise<string[]>;
+  /** The commits made for it that are not merged yet (VANW-1456). */
+  unmerged(item: ItemState): Promise<string[]>;
   /** Owners' labels, by `kind:id`. */
   labels(owners: readonly (Owner | null)[]): Promise<Map<string, string>>;
   people(ids: readonly (string | null)[]): Promise<Map<string, string>>;
@@ -98,6 +101,7 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
     covered: (item) => anyCovering(ctx.dbRead, item),
     orphan: async (item) => (await byId('orphan', item.id, PART_READS, (ids) => orphansIn(ctx.dbRead, ids))) === true,
     openParts: async (item) => (await byId('open-parts', item.id, PART_READS, (ids) => openPartsIn(ctx.dbRead, ids))) ?? [],
+    unmerged: async (item) => (await unmergedIn(ctx.dbRead, [item])).get(item.id) ?? [],
     // Names and the body read the primary, as the card always has: a read straight after a write sees it.
     labels: (owners) => ownerLabels(ctx.db, owners),
     people: (ids) => people(ctx, ids),
@@ -129,7 +133,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   // The fold asks when a claim was made only of a claimed item, and when its check moved it only of a started item with a move; nothing else is read.
   const asked = { claim: items.filter((i) => i.claim).map((i) => i.id), move: items.filter((i) => i.go?.move).map((i) => i.id) };
   const newest = (which: 'claim' | 'move') => (asked[which].length ? db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [asked[which]]) : Promise.resolve([]));
-  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing, parts] = await Promise.all([
+  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing, parts, unmerged] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
@@ -145,6 +149,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     shipsWaitedOn(db, ids, links),
     anyInForce(db, orgId),
     openPartsIn(db, ids),
+    unmergedIn(db, items.filter((i) => i.ticks.length && i.class !== 'done')),
   ]);
   const openKey = new Map(open.map((r) => [r.id, r.key]));
   const runBy = new Map(runs.map((r) => [r.target, r]));
@@ -170,6 +175,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     },
     orphan: async (item) => orphans.has(item.id),
     openParts: async (item) => parts.get(item.id) ?? [],
+    unmerged: async (item) => unmerged.get(item.id) ?? [],
     labels: async (owners) => (owners.every((o) => !o || labels.has(`${o.kind}:${o.id}`)) ? labels : one.labels(owners)),
     people: async (want) => (known(names, want) ? names : one.people(want)),
     newest: async (item, which) => newestBy[which].get(item.id),

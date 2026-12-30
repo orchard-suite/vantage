@@ -35,8 +35,8 @@ const STRANGER = 'stranger@example.invalid';
 class Run {
   bench!: Bench;
   private made = 0;
-  private lacks: readonly Optional[] = [];
-  private named: readonly Ability[] = [];
+  private lacks: readonly string[] = [];
+  private named: readonly string[] = [];
   private readonly opened = new Set<string>();
   private readonly stamp = Date.now().toString(36);
 

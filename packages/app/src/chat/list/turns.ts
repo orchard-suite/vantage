@@ -12,7 +12,7 @@
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { isWokeUnseen, wokeAt } from './snooze.ts';
 import { resolveActivityTimestamp } from './sort.ts';
-import { resolveStatusPill } from './status.ts';
+import { resolveStatusPill, workSaid } from './status.ts';
 
 /** How a conversation stands, when that is anything but quiet. */
 export type Turn = 'answer' | 'approve' | 'failed' | 'woke' | 'paused' | 'done' | 'waiting' | 'working';
@@ -29,7 +29,8 @@ export function chatTurn(c: ConversationSummary, now: string): Turn | null {
   if (pill === 'failed') return 'failed';
   if (isWokeUnseen({ wokeAt: wokeAt(c, { now }), settled: c.settledAt !== undefined, visitedAt: c.visitedAt, endedAt: c.endedAt })) return 'woke';
   if (c.mark?.stand?.kind === 'paused') return c.mark.stand.theirs ? 'waiting' : 'paused';
-  return pill === 'completed' ? 'done' : null;
+  if (pill === 'completed') return 'done';
+  return workSaid(c)?.stand === 'waiting' ? 'waiting' : null;
 }
 
 export const needsYou = (turn: Turn | null): boolean => turn !== null && TIER[turn] === 0;

@@ -20,6 +20,7 @@ test('fonts and brand files are served by known name only, never a path', () => 
   expect(fontAsset('Inter-Regular.ttf')).toBeUndefined();
   expect(fontAsset('../fonts.ts')).toBeUndefined();
   expect(new TextDecoder().decode(brandAsset('vantage-mark-color.svg'))).toContain('<svg');
+  expect(new TextDecoder().decode(brandAsset('graft-mark.svg'))).toContain('<svg');
   expect(brandAsset('../../package.json')).toBeUndefined();
   expect(chromeFontCss('/assets/fonts/')).toContain('url(/assets/fonts/InstrumentSerif-Regular.woff2)');
 });

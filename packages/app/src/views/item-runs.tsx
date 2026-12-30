@@ -24,7 +24,6 @@ import { dock, type DockStore } from '../frame/dock-store.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, PersonName } from '../kit/marks.tsx';
-import { FloorCard } from './floor-card.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { GuideMark } from '../frame/guide-dock.tsx';
 

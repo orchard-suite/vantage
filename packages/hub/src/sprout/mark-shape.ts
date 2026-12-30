@@ -13,6 +13,17 @@ export type ChatStand =
   /** It stopped before the step was over: what the item still needs, where the hub can say it, and whether that is someone else's to give. */
   | { readonly kind: 'paused'; readonly needs?: string; readonly theirs?: true };
 
+/** One piece of work a chat started, an item, as its person's list says it (started-work.ts). */
+export interface ChatWork {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  /** It waits on the reader's answer or step, or on their yes; it is worked now; it goes on without them; or it finished since they last looked. */
+  readonly stand: 'answer' | 'approval' | 'working' | 'waiting' | 'done';
+  /** Since when. */
+  readonly at: string;
+}
+
 export interface ChatMark {
   /** The item, by its key, title, and page. */
   readonly key: string;

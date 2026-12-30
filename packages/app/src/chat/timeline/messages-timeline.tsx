@@ -48,6 +48,7 @@ import { ChatMessageRow } from './chat-message-row.tsx';
 import { CheckedInRow, UpdateFootRow, UpdateRow } from './update-rows.tsx';
 import { updateFold, type Asked } from './news-rows.ts';
 import { useQuoteReveal } from './use-quote-reveal.ts';
+import { useWorkReveal } from './use-work-reveal.ts';
 import { timelineRun, TIMELINE_END_PADDING, useTimelineFollow, type TimelineDisclosures, type TimelineFollower } from './use-timeline-follow.ts';
 import { UserMessageRow } from './user-message-row.tsx';
 import { TimelineMinimap } from './minimap.tsx';
@@ -284,7 +285,9 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
   });
   // A quote's link opens the turn its answer folds in, and the line a wake's words fold behind, then shows the quoted words.
   const openTurn = useStableCallback((turn: string): void => reopen((was) => ({ turns: new Set([...was.turns, turn, updateFold(turn)]), groups: was.groups })));
-  useQuoteReveal({ request: useQuoteRequest(), conversationId, conversation, loading, scroller, openTurn, releaseFollow: follower.releaseFollow });
+  const request = useQuoteRequest();
+  useQuoteReveal({ request, conversationId, conversation, loading, scroller, openTurn, releaseFollow: follower.releaseFollow });
+  useWorkReveal({ conversationId, loading: loading || conversation === undefined, rows, quoted: request !== null, jumpToRow: (id) => follower.jumpToRow(id, TIMELINE_MINIMAP_TARGET_OFFSET) });
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setViewport(scroller.current), [scroller]);
   useTimelineFind(viewport, find, endInset, follower.releaseFollow);

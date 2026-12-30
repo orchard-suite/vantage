@@ -11,7 +11,8 @@ import { beat, reportCommits } from './liveness.ts';
 import { bodyOf } from './read.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
-import { move, put } from './write.ts';
+import { move, put, release } from './write.ts';
+import { itemThing } from '../text/items.ts';
 import { retirePersonLines } from './person-lines.ts';
 
 const KINDS = `title: Platform roadmap
@@ -45,7 +46,7 @@ async function seeded() {
   const t = await shop();
   const { p, checker, sourceId, agentId } = t.made;
   const push = async (commits: { sha: string }[]): Promise<void> => {
-    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: REPO, branch: 'main', head: commits.at(-1)!.sha, commits }] }) });
+    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: REPO, branch: 'main', counted: true, head: commits.at(-1)!.sha, commits }] }) });
     expect(res.status).toBe(202);
     await createWorker(t.ctx).drain();
   };
@@ -123,6 +124,34 @@ describe('commits meet lines, and the hub finishes', () => {
     await push([commit('c', ['AUTH-3'], [], V1, ['AUTH-3'])]);
     expect((await lines(t, p, 'AUTH-3')).map((c) => !!c.tick)).toEqual([true, true]);
     expect((await findItem(t.ctx, p, 'AUTH-3')).item.state).toBe('done');
+  });
+
+  test('checks on every line do not finish work whose code is not merged: a live run with no commit, and a commit it made, each hold it (VANW-1456)', async () => {
+    const { t, p, agent, push } = await seeded();
+    const body = '## Done when\n\n- Prices answer from the cache.\n';
+    const state = async (key: string) => (await findItem(t.ctx, p, key)).item.state;
+    for (const [i, title] of ['Prices answer from a cache', 'Prices empty on a change', 'The shop turned caching on'].entries()) await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', body }, `r${i}`);
+    const run = { ...agent, run: 'run-a' };
+    // A repository whose landings the hub reads, with nothing for these items yet.
+    await push([commit('e', [], [])]);
+    await beat(t.ctx, run, { repository: REPO, branch: 'main', commit: sha('e') });
+    const made = (c: string, key: string) => reportCommits(t.ctx, run, [sha(c).slice(0, 9)], [{ sha: sha(c).slice(0, 9), message: `feat(shop): cache\n\nWork: ${key}`, files: [], repository: REPO }]);
+    for (const key of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await claim(t.ctx, run, key, undefined, `c-${key}`);
+    await made('a', 'AUTH-1');
+    await made('b', 'AUTH-2');
+    for (const key of ['AUTH-1', 'AUTH-2', 'AUTH-3']) {
+      await tick(t.ctx, run, key, { criterion: 1, check: 'the tests pass here' }, `t-${key}`);
+      expect(await state(key)).toBe('building');
+    }
+    for (const key of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await release(t.ctx, run, key, undefined, `l-${key}`);
+    // Work with no code is done once its run lets go; work with a commit waits for the merge, and says so.
+    expect(await state('AUTH-3')).toBe('reported');
+    expect(await state('AUTH-1')).toBe('resting');
+    expect((await itemThing(t.ctx, p, 'AUTH-1')).text).toContain(`to merge commit ${sha('a').slice(0, 9)}`);
+    // It lands with its release; the second landed amended, under another hash and after.
+    await push([commit('a', ['AUTH-1'], [], V1), { ...commit('c', ['AUTH-2'], [], V1), at: new Date(Date.now() + 60_000).toISOString() }]);
+    expect(await state('AUTH-1')).toBe('shipped');
+    expect(await state('AUTH-2')).toBe('shipped');
   });
 
   test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line', async () => {

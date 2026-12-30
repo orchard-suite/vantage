@@ -1,7 +1,7 @@
 /**
  * What an approval's run plans to change, drawn: the sentence that says it,
  * a bar of how it splits with its key, and its changes in groups, riskiest
- * first. A plan said in plain words reads as sentences, each naming who,
+ * first, then the edits that bring them about. A plan said in plain words reads as sentences, each naming who,
  * what they may do, and on what, with each thing's picture; any other reads
  * by its names. A line opens to its full name and the backend's own text of
  * it. Each group shows its first few and folds the rest. Each act is a sign
@@ -65,7 +65,7 @@ function sentence(i: PlannedItem, plain: boolean): string {
   const a = i.access;
   if (a) {
     const gone = i.act === 'remove';
-    return `${thing(a.who)} <span class="${gone ? 'ap-t-gone' : 'ap-v'}">${gone ? 'can no longer' : 'can'} ${escapeHtml(a.can)}</span> ${thing(a.on)}${a.wide ? ` <span class="ap-wide">⚠ ${escapeHtml(a.wide)}</span>` : ''}`;
+    return `${thing(a.who)} <span class="${gone ? 'ap-t-gone' : 'ap-v'}">${gone ? 'can no longer' : 'can'} ${escapeHtml(a.can)}</span> ${thing(a.on)}${a.in ? ` in ${escapeHtml(a.in)}` : ''}${a.wide ? ` <span class="ap-wide">⚠ ${escapeHtml(a.wide)}</span>` : ''}`;
   }
   const t = thing(thingOf(i));
   if (i.act === 'replace') {
@@ -104,7 +104,7 @@ function codeHtml(text: string): string {
 function line(i: PlannedItem, plain: boolean): string {
   const a = ACT[i.act];
   const tag = tagOf(i, plain);
-  const head = `<span class="ap-sign ${a.tone}" aria-label="${a.word}"><span aria-hidden="true">${a.sign}</span></span><span class="ap-say">${sentence(i, plain)}</span>${tag ? `<span class="ap-tag">${escapeHtml(tag)}</span>` : ''}`;
+  const head = `<span class="ap-sign ${a.tone}" aria-label="${a.word}"><span aria-hidden="true">${a.sign}</span></span><span class="ap-say">${sentence(i, plain)}${i.detail ? `<span class="ap-det">${escapeHtml(i.detail)}</span>` : ''}</span>${tag ? `<span class="ap-tag">${escapeHtml(tag)}</span>` : ''}`;
   const parts = i.parts?.length ? `<ul class="ap-parts" aria-label="Parts that move">${i.parts.map((p) => `<li${p.how === 'replaces' ? ' class="gone"' : ''}>${escapeHtml(p.name)}${p.how ? ` <small>${HOW[p.how]}</small>` : ''}</li>`).join('')}</ul>` : '';
   const body = i.code ? `<pre class="ap-code">${codeHtml(i.code)}</pre>` : parts;
   return `<li><details><summary class="ap-row">${head}</summary><div class="ap-open"><p class="ap-addr">${escapeHtml(i.kind ? `${i.kind}.${i.name}` : i.name)}</p>${body}</div></details></li>`;
@@ -122,6 +122,23 @@ function bar(counts: readonly [PlannedAct, number][]): string {
   return `<div class="ap-bar-w"><div class="ap-bar" aria-hidden="true">${spans}</div><p class="ap-key">${key}</p></div>`;
 }
 
+/** The edits that bring a plan about: its cause, apart from what it changes and never counted with it. Each opens to its own diff. */
+function behind(edits: NonNullable<Planned['edits']>): string {
+  const title = edits.length === 1 ? 'The edit behind it' : 'The edits behind it';
+  const rows = edits.map((e) => {
+    const says = `<span class="ap-say"><b>${escapeHtml(e.title)}</b>${e.says ? `: ${escapeHtml(e.says)}` : ''}</span>`;
+    return e.code ? `<li><details><summary class="ap-row edit">${ico('right', 14)}${says}</summary><div class="ap-open"><pre class="ap-code">${diffHtml(e.code)}</pre></div></details></li>` : `<li><div class="ap-row edit">${says}</div></li>`;
+  });
+  return `<section class="ap-group" aria-label="${title}"><h4>${title}</h4><ul class="ap-lines">${rows.join('')}</ul></section>`;
+}
+
+/** A diff's lines, coloured by the first character alone: a list in a YAML file starts its own lines with a dash. */
+const diffHtml = (text: string): string =>
+  stripAnsi(text)
+    .split('\n')
+    .map((l) => (l.startsWith('+') ? `<span class="add">${escapeHtml(l)}</span>` : l.startsWith('-') ? `<span class="gone">${escapeHtml(l)}</span>` : escapeHtml(l)))
+    .join('\n');
+
 /** The record a plan folds: what proves it, one click away. */
 export function recordHtml(inner: string): string {
   return `<details class="ap-record"><summary>${ico('right', 14)}<b>The record</b><span>Whole plan, statement, inputs, digests</span></summary><div class="ap-record-b">${inner}</div></details>`;
@@ -132,8 +149,8 @@ export function plannedHtml(p: Planned, record = ''): string {
   const plain = plainWords(p);
   const who = plain ? plannedWho(p) : undefined;
   const under = who && underTitle(who);
-  const head = `<div><p class="ap-say-all">${escapeHtml(plannedText(p))}</p>${under ? `<p class="ap-under">${escapeHtml(under)}</p>` : ''}</div>`;
+  const head = `<div><p class="ap-say-all">${escapeHtml(plannedText(p))}</p>${under ? `<p class="ap-under">${escapeHtml(under)}</p>` : ''}${p.why ? `<p class="ap-whyfor">Why: ${escapeHtml(p.why)}</p>` : ''}</div>`;
   const counts = plannedCounts(p);
   const groups = plain ? plannedGroups(p).map(([g, items]) => group(GROUP[g], items, true)) : counts.map(([act]) => group(ACT_GROUP[act], p.items.filter((i) => i.act === act), false));
-  return `<section class="ap-planned" aria-label="What it plans to change">${head}${counts.length ? bar(counts) : ''}${groups.join('')}${record}</section>`;
+  return `<section class="ap-planned" aria-label="What it plans to change">${head}${p.items.length > 1 ? bar(counts) : ''}${groups.join('')}${p.edits?.length ? behind(p.edits) : ''}${record}</section>`;
 }
