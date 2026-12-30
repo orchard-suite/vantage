@@ -20,6 +20,7 @@ pictures:
   - {name: plan-more, at: '/orchestrate?tab=plans&at=BCN-85', crop: {x: 220, height: 470}, steps: [{press: 'css .oz-work button[aria-label="More"]'}]}
   - {name: plan-stop, at: '/orchestrate?tab=plans&at=BCN-78', crop: {x: 220, height: 320}, steps: [{press: 'css .oz-work button:has-text("Stop") >> nth=0'}]}
   - {name: plan-review, at: '/orchestrate?tab=plans&at=BCN-66', crop: {x: 220, height: 780}}
+  - {name: plan-burndown, at: '/orchestrate?tab=plans&at=BCN-66', of: css .sc, pad: 14, steps: [{press: 'css .rq-fold summary:has-text("How the sprint went")'}]}
   # The work list
   - {name: work-page, at: '/orchestrate?tab=work', crop: {height: 640}}
   - {name: work-start, at: '/orchestrate?tab=work', of: css section.strip, pad: 6}
