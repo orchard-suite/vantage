@@ -70,8 +70,8 @@ export interface RoadmapItem {
   readonly endedBy?: EndedBy;
   /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
   readonly awaitsProof?: boolean;
-  /** Its forecast finish: the median and the 85th percentile days, and in words how often such days held. */
-  readonly forecast?: { readonly p50: string; readonly p85: string; readonly held?: string };
+  /** Its forecast finish: the median and the 85th percentile days, and in words how often such days held; in lanes by a field, with the day it began or starts at the median, which its team's load is counted from. */
+  readonly forecast?: { readonly p50: string; readonly p85: string; readonly held?: string; readonly start?: string };
   /** The plan a person set, its start and end, drawn apart from what proof and forecast say. */
   readonly planned?: { readonly start?: string; readonly end?: string };
   /** The day it was promised, when it was. */
@@ -119,6 +119,12 @@ export interface RoadmapData {
   readonly lanes: readonly { readonly id: string; readonly text: string; /** Open items of any kind in a place, drawn or not. */ readonly work?: number }[];
   /** The lanes are places (VAN-3126): a program or a space each, every item's lane names its place, and the timeline draws a lane per place with its top items as bars. */
   readonly byPlace?: boolean;
+  /** The lanes are the values of one field (VAN-3050), the team that owns the work or any other: every item's lane names its value, and the timeline draws a lane per value with the work itself as bars. */
+  readonly lanesBy?: LaneField;
+  /** The fields its lanes may be read by. */
+  readonly laneFields?: readonly LaneField[];
+  /** In lanes by team, each team's load over time against the hours it states. */
+  readonly load?: readonly TeamLoad[];
   /** Every item the reader may see, in the kind's order: lane, then place, then newest. */
   readonly items: readonly RoadmapItem[];
   /** Today in the estate's time zone. */
@@ -140,6 +146,12 @@ export interface RoadmapData {
   readonly past?: RoadmapPast;
   /** Each owner with stated hours that holds work in its now, the furthest over first (VAN-3050). */
   readonly capacity?: readonly OwnerHours[];
+}
+
+/** A field a timeline's lanes may be read by, as `lanes` names it, and its word. */
+export interface LaneField {
+  readonly id: string;
+  readonly text: string;
 }
 
 /** Where the finished work an answer carries stops (VAN-3051): every item finished after `from` is here, and `next` reads the page before it. */
@@ -183,6 +195,32 @@ export interface OwnerHours {
   /** Its now items with no size, and with a size not measured yet: they add no hours. */
   readonly unsized: number;
   readonly unmeasured: number;
+  /** All of it in the hub's own words. */
+  readonly words: string;
+}
+
+/** One week of a team's load: the seven days from `from`, and the hours of its open work the forecast puts in them (VAN-3050). */
+export interface LoadWeek {
+  readonly from: string;
+  /** All the team's open work the reader may see. */
+  readonly need: number;
+  /** The part of it this timeline draws. */
+  readonly here: number;
+  /** More than the hours the team states. */
+  readonly over: boolean;
+}
+
+/** A team's load over time against the hours a week it states (VAN-3050), read from the forecasts of its open items. */
+export interface TeamLoad {
+  readonly scope: string;
+  readonly name: string;
+  /** The hours a week it states; absent when it states none, and then no week is over. */
+  readonly hours?: number;
+  readonly weeks: readonly LoadWeek[];
+  /** Its open items that add no hours: with no size, with a size not measured yet, and with no forecast. */
+  readonly unsized: number;
+  readonly unmeasured: number;
+  readonly undated: number;
   /** All of it in the hub's own words. */
   readonly words: string;
 }
@@ -240,7 +278,7 @@ interface Linked {
 
 export type Mark =
   /** An initiative's lane: its band across the scale, and at the left its name, its parts done, when it lands, and a meter. Hue -1 is the lane of work under no initiative. */
-  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number }; /** The initiative's own plan and its forecast band, shaded behind its parts (VAN-3053). */ readonly plan?: { readonly x: number; readonly w: number }; readonly band?: { readonly x: number; readonly w: number } } & Rect)
+  | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; /** Its load against its hours, in words; over them reads as a warning. */ readonly load?: { readonly label: Label; readonly over: boolean }; readonly meter?: Rect & { readonly share: number }; /** The initiative's own plan and its forecast band, shaded behind its parts (VAN-3053). */ readonly plan?: { readonly x: number; readonly w: number }; readonly band?: { readonly x: number; readonly w: number } } & Rect)
   /** One part on the scale: solid to `solid`, its landing window striped, dashed when not started, and its name on it. */
   | ({ readonly t: 'span'; readonly hue: number; readonly kind: SpanKind; readonly solid?: number; readonly window?: { readonly x: number; readonly w: number }; readonly blocked: boolean; readonly opens: boolean; readonly label: Label } & Linked & Rect)
   /** One item in the flow of waits: its title, the work, on up to two lines, and its key under it in its initiative's color. */
@@ -253,8 +291,10 @@ export type Mark =
   | { readonly t: 'terminus'; readonly hue: number; readonly x: number; readonly y: number; readonly r: number; readonly landed: boolean; readonly label: Label; readonly date: Label }
   | { readonly t: 'tick'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
   | { readonly t: 'today'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
-  /** A waits-on link, from the end of the work waited on to the start of the work that waits; late when the first's forecast passes the second's planned start (VAN-3053). */
+  /** A waits-on link, from the end of the work waited on to the start of the work that waits; late when the first's forecast passes the day the second needs it by (VAN-3053). */
   | { readonly t: 'wait'; readonly from: string; readonly to: string; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly late: boolean }
+  /** A team's load along the foot of its lane (VAN-3050): a column a week, the part this timeline draws inside it, and a line at the hours the team states. */
+  | ({ readonly t: 'load'; readonly hue: number; readonly weeks: readonly { readonly x: number; readonly w: number; readonly top: number; readonly here: number; readonly over: boolean; readonly label?: Label }[]; readonly line?: number } & Rect)
   | { readonly t: 'milestone'; readonly x: number; readonly y: number; readonly size: number; readonly atRisk: boolean; readonly label: Label; readonly line?: { readonly y1: number; readonly y2: number } }
   | { readonly t: 'note'; readonly label: Label; readonly tone: Tone | 'muted' };
 

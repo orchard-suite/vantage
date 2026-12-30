@@ -13,7 +13,7 @@ import type { LabelValue, Owner } from './state.ts';
 import { typeNamed, type RequestType } from './request-types.ts';
 
 /** What triage sets, and an asker never does. */
-const TRIAGED = ['tags', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const satisfies readonly (keyof PutInput)[];
+const TRIAGED = ['tags', 'shares', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const satisfies readonly (keyof PutInput)[];
 
 const listed = (names: readonly string[]): string => names.join(', ');
 

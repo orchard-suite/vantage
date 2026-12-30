@@ -6091,7 +6091,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   date to set its plan, every open milestone red when its path passes
   it, live `waits-on` lines red when the upstream's forecast passes the
   downstream's planned start, and a navigator that moves and zooms it.
-  An export draws the same.
+  An export draws the same. Its lanes read by any field instead
+  (VAN-3050): by scope, one lane per team that owns the work, over the
+  items a query names, with each team's hours by week from its items'
+  forecasts against the hours a week it states, marked where they pass
+  it, and `waits-on` lines from lane to lane. A parent holds a share per
+  team, a plan and never a state, shown on its page against the agent
+  time each team spent, read from events.
   Every look has a level bar (VAN-3051): the parents above through
   `part-of`, the types below at any depth, and the items one step down
   with parts of their own. A type narrows the roadmap to its items under
@@ -7175,7 +7181,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   over 90 days, or since the organization first tracked work when that
   is sooner, with the 50th and 85th percentiles. Each open work item
   and milestone gets a forecast range by Monte Carlo over those cycle
-  times, with `waits-on` chains, parts, and each owner's lane (stated
+  times, its own team's first (VAN-3050): each part of a parent draws
+  from the scope that owns it, a team with too little history counts on
+  the hours a week it states, and the parent says which teams have none.
+  It weighs `waits-on` chains, parts, and each lane (stated
   capacity where the estate gives it, else measured; a measured lane
   finishes no faster than its measured pace). A milestone whose
   85th percentile passes its date is at risk. The critical path to each

@@ -140,6 +140,8 @@ export interface ItemPageModel {
   readonly placed?: { readonly edit: boolean } | undefined;
   /** Its kind's choice labels, in the kind's order, for a reader who may set them from the page (priority, size, horizon). */
   readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[]; readonly hints?: Readonly<Record<string, string>> }[] | undefined;
+  /** The teams the reader may split it between (VAN-3050); absent where it takes no parts or the reader may not write it. */
+  readonly sharers?: readonly { readonly id: string; readonly name: string }[] | undefined;
   /** The tags its space keeps, each with when it applies (VAN-3219). */
   readonly tags?: readonly { readonly name: string; readonly hint: string }[] | undefined;
   /** The reader's address, so the page names them as you. */

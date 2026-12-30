@@ -4,10 +4,12 @@
  * and its parts as bars on one scale of days. A bar is solid to the day it
  * finished, or to today while it is under way; its landing window, the
  * median to the 85th percentile forecast, is striped; a bar not yet started
- * is dashed. A milestone stands as a line. No date on it was typed as a plan.
+ * is dashed. In lanes by team each lane ends in the team's load, a column
+ * a week against the hours it states (VAN-3050). A milestone stands as a line. No date on it was typed as a plan.
  */
 import { RULES } from '../style.ts';
-import { dayNumber, dayText, fit, isOpen, shortDay } from './common.ts';
+import { dayNumber, dayText, fit, isOpen, shortDay, WEEK } from './common.ts';
+import { loadBand, loadFacts, loadWordsAt } from './load.ts';
 import { laneFacts, outcomeLanes, spanOf, type Span } from './outcomes.ts';
 import { milestonesOf, undatedOf, waitLines } from './plan.ts';
 import type { Mark, RoadmapData, RoadmapLayout } from './types.ts';
@@ -15,7 +17,6 @@ import type { Mark, RoadmapData, RoadmapLayout } from './types.ts';
 const R = RULES.roadmap;
 const TL = R.timeline;
 const T = R.text;
-const WEEK = 7;
 /** A span longer than this many days ticks by month, not by week. */
 const WEEKLY_MAX_DAYS = 120;
 
@@ -71,7 +72,10 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
   const shade = (s: { from: number; to: number }): { x: number; w: number } => ({ x: clamp(X(s.from)), w: Math.max(0, clamp(X(s.to)) - clamp(X(s.from))) });
   const at = new Map<string, { x: number; y: number; w: number }>();
   for (const lane of lanes) {
-    const h = Math.max(TL.laneMin, lane.tracks * TL.row + 2 * TL.lanePad);
+    const band = lane.load ? loadBand(lane.load, start, end) : undefined;
+    const foot = band?.columns.length ? TL.loadHead + TL.load : 0;
+    const words = lane.load ? { text: loadFacts(lane.load), over: lane.load.weeks.some((w) => w.over) } : undefined;
+    const h = Math.max(TL.laneMin + (words ? T.small + R.gap : 0), lane.tracks * TL.row + 2 * TL.lanePad + foot);
     const inset = R.pad + TL.stripe + lane.depth * TL.indent;
     const room = TL.head - TL.stripe - lane.depth * TL.indent - R.gap * 2;
     const facts = laneFacts(lane);
@@ -86,6 +90,7 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
       h,
       name: { x: inset, y: y + TL.lanePad + T.head, text: fit(lane.name, T.head, 'semibold', room) },
       facts: { x: inset, y: y + TL.lanePad + T.head + R.gap + T.small - 2, text: fit(facts, T.small, 'regular', room) },
+      ...(words ? { load: { label: { x: inset, y: meterY + TL.meter + R.gap + T.small - 2, text: fit(words.text, T.small, 'regular', room) }, over: words.over } } : {}),
       ...(lane.total ? { meter: { x: inset, y: meterY, w: room, h: TL.meter, share: lane.done / lane.total } } : {}),
       ...(lane.plan ? { plan: shade(lane.plan) } : {}),
       ...(lane.band ? { band: shade(lane.band) } : {}),
@@ -113,6 +118,23 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
       });
       boxes.push({ id: b.item.key, name: `${b.item.key} ${b.item.title}`, x: a, y: by, w, h: TL.bar });
       at.set(b.item.key, { x: a, y: by + TL.bar / 2, w });
+    }
+    if (band && foot) {
+      const floor = y + h - R.nudge;
+      const tall = (share: number): number => share * TL.load;
+      marks.push({
+        t: 'load',
+        hue: lane.hue,
+        x: x0,
+        y: floor - TL.load,
+        w: xEnd - x0,
+        h: TL.load,
+        weeks: band.columns.map((c) => {
+          const [a, w] = [X(c.from) + 1, (c.to - c.from) * perDay - 2];
+          return { x: a, w, top: tall(c.need), here: tall(c.here), over: c.over, ...(w >= TL.loadLabel && c.need > 0 ? { label: { x: a + w / 2, y: floor - tall(loadWordsAt(c, band.line, TL.loadHead / TL.load)) - R.nudge, text: c.text, anchor: 'middle' as const } } : {}) };
+        }),
+        ...(band.line !== undefined ? { line: floor - tall(band.line) } : {}),
+      });
     }
     y += h + TL.laneGap;
   }

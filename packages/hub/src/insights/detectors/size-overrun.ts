@@ -6,7 +6,7 @@
  */
 import { listAddress } from '../../text/address.ts';
 import type { Detector, Finding } from '../detector.ts';
-import { overruns, SIZE_DAYS } from '../../tracking/sizes.ts';
+import { overruns, SIZE_DAYS } from '../../tracking/size-scale.ts';
 
 export const sizeOverrun: Detector = {
   id: 'size-overrun',

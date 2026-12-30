@@ -29,7 +29,7 @@ function mark(m: Mark, theme: Theme): string {
       // The initiative's own plan, and its forecast band hatched, behind its parts.
       const plan = m.plan && m.plan.w > 0 ? `<rect x="${n(m.plan.x)}" y="${n(m.y + 2)}" width="${n(m.plan.w)}" height="${n(m.h - 4)}" fill="${f.soft}" opacity="0.7"/>` : '';
       const band = m.band && m.band.w > 0 ? `<rect x="${n(m.band.x)}" y="${n(m.y + 2)}" width="${n(m.band.w)}" height="${n(m.h - 4)}" fill="url(#v-rm-hatch-${m.hue < 0 ? 's' : m.hue % OUTCOME_HUES.length})" opacity="0.5"/>` : '';
-      return `<g class="v-rm-outcome"${m.key ? ` data-id="${esc(m.key)}"` : ''}><rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="8" fill="${theme.lane}"/>${plan}${band}<rect x="${n(m.x)}" y="${n(m.y + 8)}" width="3" height="${n(m.h - 16)}" rx="1.5" fill="${f.stroke}"/>${link(m.url, text(m.name, T.head, theme.ink, 650))}${text(m.facts, T.small, theme.muted)}${meter}</g>`;
+      return `<g class="v-rm-outcome"${m.key ? ` data-id="${esc(m.key)}"` : ''}><rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="8" fill="${theme.lane}"/>${plan}${band}<rect x="${n(m.x)}" y="${n(m.y + 8)}" width="3" height="${n(m.h - 16)}" rx="1.5" fill="${f.stroke}"/>${link(m.url, text(m.name, T.head, theme.ink, 650))}${text(m.facts, T.small, theme.muted)}${m.load ? text(m.load.label, T.small, m.load.over ? theme.families.red.stroke : theme.muted, m.load.over ? 600 : 400) : ''}${meter}</g>`;
     }
     case 'span': {
       const f = hueOf(theme, m.hue);
@@ -75,6 +75,19 @@ function mark(m: Mark, theme: Theme): string {
     case 'today': {
       const w = T.small * 4;
       return `<g class="v-rm-today"><line x1="${n(m.x)}" x2="${n(m.x)}" y1="${n(m.y1)}" y2="${n(m.y2)}" stroke="${theme.accent}" stroke-width="1.5"/><rect x="${n(m.x - w / 2)}" y="${n(m.label.y - T.small)}" width="${n(w)}" height="${n(T.small + 6)}" rx="${n((T.small + 6) / 2)}" fill="${theme.accent}"/>${text(m.label, T.small - 1, theme.canvas, 600)}</g>`;
+    }
+    case 'load': {
+      // Each week's hours, the part drawn here inside them, and red from the stated hours up where the week is over.
+      const f = hueOf(theme, m.hue);
+      const floor = m.y + m.h;
+      const red = theme.families.red;
+      const weeks = m.weeks.map((w) => {
+        const column = (top: number, fill: string): string => (top > 0 ? `<rect x="${n(w.x)}" y="${n(floor - top)}" width="${n(w.w)}" height="${n(top)}" rx="2" fill="${fill}"/>` : '');
+        const past = w.over && m.line !== undefined ? `<rect x="${n(w.x)}" y="${n(floor - w.top)}" width="${n(w.w)}" height="${n(m.line - (floor - w.top))}" rx="2" fill="${red.stroke}"/>` : '';
+        return `${column(w.top, f.softStroke)}${column(w.here, f.stroke)}${past}${w.label ? text(w.label, T.small - 1, w.over ? red.stroke : theme.muted, w.over ? 650 : 400) : ''}`;
+      });
+      const line = m.line !== undefined ? `<line x1="${n(m.weeks[0]!.x)}" x2="${n(m.weeks.at(-1)!.x + m.weeks.at(-1)!.w)}" y1="${n(m.line)}" y2="${n(m.line)}" stroke="${theme.ink}" stroke-width="1.2"/>` : '';
+      return `<g class="v-rm-load">${weeks.join('')}${line}</g>`;
     }
     case 'milestone': {
       const c = m.atRisk ? theme.families.red.stroke : theme.ink;

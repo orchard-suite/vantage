@@ -27,6 +27,7 @@ import { ItemSummary } from './item-summary.tsx';
 import { Fold } from './item-fold.tsx';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
+import { ItemTeams } from './item-teams.tsx';
 import { EpicAbout, EpicMark } from './item-epic.tsx';
 import { Runs } from './item-runs.tsx';
 import { MyChats } from './item-chats.tsx';
@@ -167,6 +168,7 @@ export function ItemCase({ m, ask }: { readonly m: ItemModel; readonly ask?: Req
             {m.parts || m.got ? null : unwritten}
             {m.goal ? <GoalSection g={m.goal} /> : null}
             <Parts m={m} />
+            <ItemTeams m={m} />
             {epic && (work?.lead || holds.length) ? (
               <EpicAbout lead={work?.lead?.html} whose={<Whose m={m} />} holds={holds}>
                 {written}

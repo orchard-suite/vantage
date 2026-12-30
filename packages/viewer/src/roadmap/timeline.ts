@@ -7,9 +7,11 @@
  * says it waits on open work; finished work is faded, and goes back as far
  * as the reader does (VAN-3051). A lane opens its initiative as a path; a bar
  * opens its item. The lanes and bars are placed by the same code an export
- * uses, so the page and the picture agree.
+ * uses, so the page and the picture agree. Lanes read by a field draw the
+ * work itself, and in lanes by team each ends in its load over time
+ * (VAN-3050).
  */
-import { dayIn, dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type ItemFact, type ItemGap, type OutcomeLane, type PlanGap, type RoadmapData } from '@vantage/layout/core';
+import { dayIn, dayNumber, dayText, hueName, laneFacts, loadBand, loadFacts, loadWordsAt, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type ItemFact, type ItemGap, type LaneField, type OutcomeLane, type PlanGap, type RoadmapData, type TeamLoad } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import type { Placed } from './earlier.ts';
 import { renderLayers } from './layers.ts';
@@ -30,6 +32,10 @@ const ROW = 34;
 const PAD = 10;
 /** How far in from a bar's start and top its pick box sits. */
 const PICK_IN = 5;
+/** A team's load along the foot of its lane: the columns' height, the room above them for their hours, and the narrowest column that shows them. */
+const LOAD = 32;
+const LOAD_HEAD = 18;
+const LOAD_LABEL = 34;
 /** Room the Today flag takes on the axis: a day this close gives up its words. */
 const FLAG = 44;
 
@@ -59,6 +65,8 @@ export interface TimelineHost {
   open(key: string): void;
   /** Opens a map's place to its initiatives. */
   openPlace?(id: string): void;
+  /** The fields the lanes may be read by, the one they are, and what a pick does; none for a lane per epic. */
+  readonly lanes?: { readonly fields: readonly LaneField[]; readonly on: string | undefined; pick(field: string | undefined): void };
   /** The scale's switch, set in the corner above the lane names. */
   readonly scales: HTMLElement;
   /** Steps the scale from the navigator: -1 shows more days, 1 fewer. */
@@ -120,7 +128,8 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   for (const lane of lanes) grid.append(head(lane, host), track(lane));
   function track(lane: OutcomeLane): HTMLElement {
     const el = hued(h('div', 'rm-tl-track'), lane.hue);
-    el.style.height = `${Math.max(lane.tracks, 1) * ROW + 2 * PAD}px`;
+    const foot = lane.load ? loadEl(lane.load, start, end, x) : undefined;
+    el.style.height = `${Math.max(lane.tracks, 1) * ROW + 2 * PAD + (foot ? LOAD + LOAD_HEAD : 0)}px`;
     for (const t of ticks) el.appendChild(at(h('span', 'rm-tl-line'), t.at));
     // The initiative's own plan, and its forecast band, behind its parts (VAN-3053).
     if (lane.plan) el.appendChild(at(h('span', 'rm-tl-plan'), x(lane.plan.from), x(lane.plan.to) - x(lane.plan.from)));
@@ -158,6 +167,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
         box.style.top = `${PAD + b.track * ROW + PICK_IN}px`;
       }
     }
+    if (foot) el.appendChild(foot);
     return el;
   }
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
@@ -184,6 +194,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   }
   if (undated.length) nav.appendChild(renderTray(undated, { item: (k) => host.item(k), ...(host.date && data.author ? { date: host.date } : {}) }, dayAt));
   if (data.gaps?.length) nav.appendChild(planGapsMenu(data.gaps));
+  if (host.lanes) nav.appendChild(lanesMenu(host.lanes));
   nav.appendChild(renderLayers(wrap));
   wrap.append(grid, nav);
   // Open on today, a little in from the left, so the recent past and what comes next both show.
@@ -192,6 +203,42 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
     drawWaits(grid, lanes);
   });
   return wrap;
+}
+
+/** A team's load (VAN-3050): a column a week as tall as its hours, the part this timeline draws filled in, red above the line of the hours it states. */
+function loadEl(load: TeamLoad, start: number, end: number, x: (d: number) => number): HTMLElement | undefined {
+  const band = loadBand(load, start, end);
+  if (!band.columns.length) return undefined;
+  const el = h('div', 'rm-load');
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', `${load.name}, load: ${load.words}`);
+  el.style.height = `${LOAD}px`;
+  for (const c of band.columns) {
+    const w = x(c.to) - x(c.from) - 2;
+    const col = at(el.appendChild(h('span', `rm-load-week${c.over ? ' over' : ''}`)), x(c.from) + 1, w);
+    col.style.height = `${c.need * LOAD}px`;
+    col.title = c.title;
+    col.appendChild(h('i')).style.height = `${c.here * LOAD}px`;
+    if (c.over && band.line !== undefined) col.appendChild(h('b')).style.height = `${(c.need - band.line) * LOAD}px`;
+    if (w >= LOAD_LABEL && c.need > 0) col.appendChild(h('em', undefined, c.text)).style.bottom = `${loadWordsAt(c, band.line, LOAD_HEAD / LOAD) * LOAD}px`;
+  }
+  if (band.line !== undefined) {
+    const [first, last] = [band.columns[0]!, band.columns.at(-1)!];
+    at(el.appendChild(h('span', 'rm-load-line')), x(first.from), x(last.to) - x(first.from)).style.bottom = `${band.line * LOAD}px`;
+  }
+  return el;
+}
+
+/** The Lanes menu: a lane per epic, or per value of a field. */
+function lanesMenu({ fields, on, pick }: NonNullable<TimelineHost['lanes']>): HTMLElement {
+  const m = menu('rm-lanes-by', `Lanes: ${fields.find((f) => f.id === on)?.text ?? (on ? on : 'Epic')}`);
+  for (const f of [{ id: '', text: 'Epic' }, ...fields]) {
+    const b = m.list.appendChild(h('button', 'rm-chip', f.text));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String((on ?? '') === f.id));
+    b.addEventListener('click', () => pick(f.id || undefined));
+  }
+  return m.el;
 }
 
 /** An item's own gaps and facts (VAN-3126), in words. */
@@ -237,7 +284,7 @@ function drawWaits(grid: HTMLElement, lanes: readonly OutcomeLane[]): void {
     p.setAttribute('d', `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`);
     p.setAttribute('class', l.late ? 'late' : '');
     const t = document.createElementNS(SVG, 'title');
-    t.textContent = `${l.to.item.key} waits on ${l.from.item.key}${l.late ? `, which lands after ${l.to.item.key} is planned to start` : ''}`;
+    t.textContent = `${l.to.item.key} waits on ${l.from.item.key}${l.late ? `, which lands after ${l.to.item.key} needs it, ${shortDay(dayText(l.by!))}` : ''}`;
     p.appendChild(t);
     svg.appendChild(p);
   }
@@ -255,6 +302,10 @@ function head(lane: OutcomeLane, host: TimelineHost): HTMLElement {
   const facts = h('span');
   for (const [n, f] of laneFacts(lane).split(' · ').entries()) facts.append(...(n ? [' · '] : []), h('em', undefined, f));
   el.append(h('b', undefined, lane.name), facts, meter);
+  if (lane.load) {
+    const load = el.appendChild(h('span', `rm-load-facts${lane.load.weeks.some((w) => w.over) ? ' over' : ''}`, loadFacts(lane.load)));
+    load.title = `${lane.name}: ${lane.load.words}`;
+  }
   const item = lane.item;
   if (place !== undefined) {
     (el as HTMLButtonElement).type = 'button';

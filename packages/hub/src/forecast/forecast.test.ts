@@ -8,7 +8,9 @@ import { addDays } from '../tracking/due.ts';
 import { findItem } from '../tracking/access.ts';
 import { get } from '../tracking/read.ts';
 import { hold, link, move, put } from '../tracking/write.ts';
-import { itemPart } from '../text/items.ts';
+import { commitItem, itemPart, itemThing } from '../text/items.ts';
+import { finish } from '../tracking/work.ts';
+import { followMoved } from '../scopes/moved.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 import { forecastOf, keepForecast } from './plan.ts';
@@ -32,8 +34,6 @@ const flowing = world(async (t) => {
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
-  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
-  await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   await t.bearer('bob');
   await t.bearer('carol');
   const a = ada.principal;
@@ -48,7 +48,7 @@ const flowing = world(async (t) => {
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and type = 'moved' and data ->> 'to' = 'done'", [id, new Date(done)]);
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and (type <> 'moved' or data ->> 'to' <> 'done')", [id, new Date(done - 4 * DAY)]);
   }
-  return { ada, ws };
+  return { ada, ws, wsId };
 });
 
 async function seeded() {
@@ -107,6 +107,56 @@ describe('forecasts in the hub', () => {
     expect((await findItem(t.ctx, a, 'ADA-9')).item.labels).toEqual({ start: today, end: addDays(today, 6) });
   });
 
+  test("a parent folds each part from its own team's pace, and says when a team has no history yet (VAN-3050)", async () => {
+    const { t, a } = await seeded();
+    const team = (id: string, name: string) => ({ id, name, kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} });
+    await replaceScopes(t.ctx.db, a.orgId, 'hub', [team('payments', 'Payments'), team('orders', 'Orders')]);
+    // The six finished items name no scope, so they are Payments' by their space's.
+    await setWorkspaceScope(t.ctx.db, a.orgId, t.made.wsId, 'payments');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'New checkout' }, 'e');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Take the card', parent: 'ADA-7' }, 'e1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Ship the order', parent: 'ADA-7', scope: 'orders' }, 'e2');
+    await kept(t, a.orgId);
+    const parent = await itemPart(t.ctx, a, 'ADA-7', 'forecast');
+    expect(parent).toContain('by team, each from its own pace:');
+    expect(parent).toContain('Payments: 1 open part, from its 6 finished items');
+    expect(parent).toContain("Orders: 1 open part, no history yet (no finished items), so from like work done elsewhere");
+    expect(await itemPart(t.ctx, a, 'ADA-8', 'forecast')).toContain('from: 6 cycle times of Payments\nlane: Payments works 1 item at once');
+    expect(await itemPart(t.ctx, a, 'ADA-9', 'forecast')).toContain('from: 6 cycle times of ada@example.com, since Orders has no history yet');
+  });
+
+  test("a parent holds a share per team against what each spent, and work that changes hands leaves its hours with the team that ran it (VAN-3050)", async () => {
+    const { t, a, ada, ws } = await seeded();
+    const team = (id: string, name: string) => ({ id, name, kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} });
+    await replaceScopes(t.ctx.db, a.orgId, 'hub', [team('payments', 'Payments'), team('orders', 'Orders')]);
+    await setWorkspaceScope(t.ctx.db, a.orgId, t.made.wsId, 'payments');
+    const teamsOf = async () => (await itemPage(t, `/w/${ws.slug}/work/ADA-7`, ada.headers)).teams?.rows.map((r) => [r.scope, r.plan, r.used, r.over]);
+    await put(t.ctx, a, { kind: 'PLAN', title: 'New checkout', shares: { payments: 40, orders: 60 } }, 'e');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Take the card', parent: 'ADA-7' }, 'e1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Ship the order', parent: 'ADA-7', scope: 'orders' }, 'e2');
+    const ran = async (key: string, hours: number) => {
+      await hold(t.ctx, a, key, undefined, `h-${key}`);
+      await finish(t.ctx, a, key, { run: { summary: 'Built it.', proof: [], seconds: hours * 3600 } }, `r-${key}`);
+    };
+    await ran('ADA-8', 3);
+    await ran('ADA-9', 1);
+    // Payments' three hours stay its own once Orders takes the part over.
+    await put(t.ctx, a, { item: 'ADA-8', scope: 'orders' }, 'over');
+    expect(await teamsOf()).toEqual([['orders', '60% planned', '25% spent, 1 h', false], ['payments', '40% planned', '75% spent, 3 h', true]]);
+    // The item's text holds the shares, takes a change to them, and a copy read before a run still writes.
+    const text = (await itemThing(t.ctx, a, 'ADA-7')).text;
+    expect(text).toContain('shares:\n  orders: 60\n  payments: 40\nspent:\n  - "Orders: 25%, 1 h, of a 60% share"');
+    await commitItem(t.ctx, a, { create: false, key: 'ADA-7' }, text.replace('orders: 60', 'orders: 50'), undefined);
+    expect((await findItem(t.ctx, a, 'ADA-7')).item.shares).toEqual({ orders: 50, payments: 40 });
+    // More than the whole, a team that is not there, and an item no part goes under are refused.
+    await expect(put(t.ctx, a, { item: 'ADA-7', shares: { payments: 70, orders: 60 } }, 'x1')).rejects.toThrow('add up to 130 percent');
+    await expect(put(t.ctx, a, { item: 'ADA-7', shares: { returns: 10 } }, 'x2')).rejects.toThrow('no scope returns');
+    await expect(put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', shares: { orders: 10 } }, 'x3')).rejects.toThrow('has no parts');
+    // A scope that moved in the catalog keeps its share under its new id.
+    await followMoved(t.ctx.db, a.orgId, [{ id: 'fulfilment', formerly: ['orders'] }], new Set(['payments', 'fulfilment']));
+    expect((await findItem(t.ctx, a, 'ADA-7')).item.shares).toEqual({ payments: 40, fulfilment: 50 });
+  });
+
   test('a forecast is kept at the feed position; after an event a read serves the kept one and asks the worker once; another release computes it again', async () => {
     const { t, a } = await seeded();
     await put(t.ctx, a, { kind: 'SW', title: 'Open work' }, 'o1');
@@ -138,6 +188,8 @@ describe('forecasts in the hub', () => {
   test('past forecasts are played again from what the events said then and judged once their line passes; the rate and why it misses stand beside each forecast, and work past its pace is aging', async () => {
     const { t, a } = await seeded();
     const db = t.ctx.db;
+    await replaceScopes(db, a.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+    await setWorkspaceScope(db, a.orgId, t.made.wsId, 'payments');
     const ago = (days: number) => new Date(Date.now() - days * DAY);
     const idOf = async (key: string) => (await findItem(t.ctx, a, key)).item.id;
     const at = async (key: string, where: string, when: Date) => void (await db.query(`update item_events set at = $2 where item_id = $1 and ${where}`, [await idOf(key), when]));

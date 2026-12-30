@@ -12,16 +12,16 @@
  * the items the reader may see are read. With no scope stating hours,
  * nothing is read.
  */
-import type { OwnerHours } from '@vantage/layout';
+import { hoursText, type OwnerHours } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
 import { scopeRows } from '../scopes/repo.ts';
-import { kinds as heldKinds } from '../shared/facts.ts';
+import { kinds as heldKinds, type Kinds } from '../shared/facts.ts';
 import { visibleWhere, reachOf } from '../tracking/access.ts';
 import { horizonSql } from '../tracking/item-facts.ts';
 import { teamsNamed } from '../tracking/owner.ts';
-import { hoursText, needsOf } from '../tracking/plan-fit.ts';
+import { needsOf } from '../tracking/plan-fit.ts';
 import { scopeSet, topsOf } from '../tracking/scope-set.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import { entriesOf } from './rules.ts';
@@ -56,6 +56,12 @@ async function heldNow(ctx: AppContext, p: Principal): Promise<readonly HeldRow[
   );
 }
 
+/** Whether a lane has finished an open item: it waits only on its proof or an approval, and holds no hours. */
+export const laneDone = (held: Kinds, r: { readonly kind_id: string; readonly state: string }): boolean => {
+  const def = held.byId.get(r.kind_id)?.definition;
+  return def !== undefined && (waitsOnProof(def, r.state) || waitsOnPerson(def, r.state));
+};
+
 /** Each owner with stated hours that holds work in this now, the furthest over first; empty when no scope states hours. */
 export async function capacityOf(ctx: AppContext, p: Principal, of: NowOf): Promise<OwnerHours[]> {
   const stated = [...(await entriesOf(ctx.dbRead, p.orgId)).values()].filter((s) => s.rules.hours !== undefined);
@@ -67,10 +73,6 @@ export async function capacityOf(ctx: AppContext, p: Principal, of: NowOf): Prom
   for (const s of stated)
     if (byId.get(s.scope)?.kind === 'team') for (const t of await teamsNamed(ctx.dbRead, p.orgId, s.scope.split(':')[1] ?? s.scope)) ownersOf.set(t, [...(ownersOf.get(t) ?? []), s.scope]);
   const drawn = (r: HeldRow): boolean => ('space' in of ? r.workspace_id === of.space : of.kinds.includes(r.kind_id));
-  const finished = (r: HeldRow): boolean => {
-    const def = held.byId.get(r.kind_id)?.definition;
-    return def !== undefined && (waitsOnProof(def, r.state) || waitsOnPerson(def, r.state));
-  };
   const needs = await needsOf(ctx, p, rows.map((r) => ({ kindId: r.kind_id, root: null, size: r.size, ownerUser: null })));
   const sums = new Map<string, { need: number; unsized: number; unmeasured: number; here: boolean }>();
   rows.forEach((r, i) => {
@@ -79,7 +81,7 @@ export async function capacityOf(ctx: AppContext, p: Principal, of: NowOf): Prom
       const s = sums.get(top) ?? { need: 0, unsized: 0, unmeasured: 0, here: false };
       sums.set(top, s);
       if (drawn(r)) s.here = true;
-      if (r.split || finished(r)) continue;
+      if (r.split || laneDone(held, r)) continue;
       if (need === null) s.unsized += r.n;
       else if (need === undefined) s.unmeasured += r.n;
       else s.need += need * r.n;

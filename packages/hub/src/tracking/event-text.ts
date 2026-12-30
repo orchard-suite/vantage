@@ -3,6 +3,7 @@
  * run's events, the Desk, and the Floor: one wording wherever an event is
  * told. The item's timeline shares the words here.
  */
+import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
 import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
@@ -161,6 +162,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.rank === null ? 'took it out of the list order' : 'moved it in the list';
     case 'tagged':
       return taggedText(d);
+    case 'allocated':
+      return sharesText(d.shares);
     case 'planned':
       return d.moved ? `moved it in ${d.named}` : d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`;
     case 'linked':

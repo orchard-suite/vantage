@@ -59,7 +59,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   watchers: [],
   watching: false,
   labels: { from: 'SHOP-5004', horizon: 'next' },
-  tags: [],
+  tags: [], shares: {},
   ref: null,
   revision: null,
   parent: null,

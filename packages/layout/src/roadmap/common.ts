@@ -4,6 +4,8 @@ import { textWidth, type FontWeight } from '../text/measure.ts';
 import type { RoadmapData, RoadmapItem, Tone } from './types.ts';
 
 const MS_PER_DAY = 86_400_000;
+/** The days of a week. */
+export const WEEK = 7;
 
 /** Days since 1970 of an ISO day or time, in UTC. */
 export function dayNumber(day: string): number {
