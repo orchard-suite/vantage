@@ -19,9 +19,9 @@ import { budgetsNow } from '../admin-load.ts';
 import { bytes } from '../admin-view.ts';
 import { failingSince } from '../connectors-data.ts';
 import { CONNECTORS_ROOM } from '../connectors-paths.ts';
-import { hubFacts, type HubFacts } from '../hub-map-data.ts';
-import { hubMapModel } from '../hub-map.ts';
-import type { MapBox } from '../hub-map-shape.ts';
+import { hubFacts, type HubFacts } from '../hub-facts.ts';
+import { hubBoxes } from '../hub-parts.ts';
+import type { HubBox } from '../hub-parts-shape.ts';
 import { adminJobsPage } from '../jobs.ts';
 import { adminJobsData } from '../jobs-data.ts';
 import type { JobRow } from '../job-card.ts';
@@ -31,7 +31,7 @@ import { keysModel } from '../keys-room.ts';
 import { plural, when as ago } from '../library.ts';
 import { dayName } from '../money-days.ts';
 import { peopleFacts } from '../people-data.ts';
-import { peopleModel } from '../people-room.ts';
+import { agentLines } from '../people-room.ts';
 import { RECORDS_ROOM } from '../records-paths.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { link, when, type Act } from '../sprout-console/blocks.ts';
@@ -51,7 +51,7 @@ function flowRow(l: FlowLine, acts: boolean, again?: Act): SheetRow {
 const ORDER: Readonly<Record<SheetRow['mark'], number>> = { fail: 0, gap: 1, idle: 2, none: 3, use: 4, '': 5 };
 const worstFirst = (rows: readonly SheetRow[]): SheetRow[] => [...rows].sort((a, b) => ORDER[a.mark] - ORDER[b.mark] || a.name.localeCompare(b.name));
 
-type Build = (ctx: AppContext, p: Principal, box: MapBox | undefined, f: HubFacts) => Promise<Pick<Sheet, 'groups'> & Partial<Sheet> & { readonly rooms?: readonly Act[] }>;
+type Build = (ctx: AppContext, p: Principal, box: HubBox | undefined, f: HubFacts) => Promise<Pick<Sheet, 'groups'> & Partial<Sheet> & { readonly rooms?: readonly Act[] }>;
 
 const offSpaces = async (ctx: AppContext, orgId: string): Promise<ReadonlySet<string>> => new Set((await spaces(ctx.dbRead, orgId)).rows.filter((w) => w.disabled_at).map((w) => w.id));
 
@@ -105,9 +105,9 @@ const jobs: Build = async (ctx, p) => {
 };
 
 const agents: Build = async (ctx, p) => {
-  const m = peopleModel(await peopleFacts(ctx.dbRead, p.orgId), { tab: 'agents', show: 'all' }).agents!;
+  const m = agentLines(await peopleFacts(ctx.dbRead, p.orgId));
   const acts = can(p, 'people', 'act');
-  const alone = m.rows.flatMap((g) => g.delegations.map((d): SheetRow => ({ mark: 'use', name: g.name, line: `Over ${d.over}, until ${dayName(d.ends)}${d.routines.length ? `. Runs ${d.routines.join(', ')}` : ''}`, ...(acts ? { act: { kind: 'call' as const, label: 'Take it back', method: 'DELETE' as const, url: `/api/v1/delegations/${d.number}`, confirm: `Take back what ${g.name} may do alone over ${d.over}?` } } : {}) })));
+  const alone = m.rows.flatMap((g) => g.delegations.map((d): SheetRow => ({ mark: 'use', name: g.name, line: `For ${g.person}, over ${d.over}, until ${dayName(d.ends)}${d.routines.length ? `. Runs ${d.routines.join(', ')}` : ''}`, ...(acts ? { act: { kind: 'call' as const, label: 'Take it back', method: 'DELETE' as const, url: `/api/v1/delegations/${d.number}`, confirm: `Take back what ${g.name} may do alone over ${d.over}?` } } : {}) })));
   return {
     ...(m.unnamed ? { says: m.unnamed } : {}),
     groups: [
@@ -157,7 +157,7 @@ const records: Build = async (_ctx, _p, _box, f) => ({
   rooms: [link('Rulers, findings, and standards', RECORDS_ROOM)],
 });
 
-const lines = (box: MapBox | undefined): readonly SheetRow[] => (box?.lines ?? []).map((l) => ({ mark: l.tone === 'bad' ? 'fail' : l.tone === 'warn' ? 'gap' : 'use', name: l.text, line: l.note ?? '', ...(l.tone === 'bad' || l.tone === 'warn' ? { tone: l.tone } : {}) }));
+const lines = (box: HubBox | undefined): readonly SheetRow[] => (box?.lines ?? []).map((l) => ({ mark: l.tone === 'bad' ? 'fail' : l.tone === 'warn' ? 'gap' : 'use', name: l.text, line: l.note ?? '', ...(l.tone === 'bad' || l.tone === 'warn' ? { tone: l.tone } : {}) }));
 
 const database: Build = async (_ctx, _p, box, f) => {
   const budgets = budgetsNow(f.load);
@@ -189,7 +189,7 @@ const BUILD: Readonly<Record<PartId, Build>> = {
 
 export async function partSheet(ctx: AppContext, p: Principal, id: PartId): Promise<Sheet> {
   const f = await hubFacts(ctx, p.orgId, p.userId, overrides(p));
-  const box = boxOf(hubMapModel(f, false), id);
+  const box = boxOf(hubBoxes(f), id);
   if (!box && id !== 'computers') throw notFound('that part');
   const { rooms, ...s } = await BUILD[id](ctx, p, box, f);
   return { ...(box ? { says: box.lead } : {}), ...s, acts: [...(s.acts ?? []), ...(rooms ?? [])] };

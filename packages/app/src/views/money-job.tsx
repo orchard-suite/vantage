@@ -179,7 +179,7 @@ export function AdminMoneyJob({ view: v }: { readonly view: ViewOf<'admin-money-
         tile={{ form: 'icon', icon: 'play' }}
         above={
           <a className="link" href={j.back}>
-            ‹ Money · Jobs
+            ‹ What jobs cost
           </a>
         }
         title={j.name}

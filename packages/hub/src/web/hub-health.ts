@@ -1,38 +1,12 @@
 /**
- * What the Control room reads of the hub's health and acts (hub-map-data.ts):
- * how the hub answers now, who acted on work each day (from the items'
- * event log, by what each credential proves: VAN-3102), and which audit
- * acts are an admin's.
- * Days are the estate's, in TIME_ZONE.
+ * What the Control room reads of the hub's health and acts (hub-facts.ts):
+ * how the hub answers now, what agents did today (from the items' event
+ * log, by what each credential proves: VAN-3102), and which audit acts are
+ * an admin's.
  */
 import type { Db } from '../db/db.ts';
-import { timeZone } from '../day.ts';
-import type { ActorKind } from '../tracking/store.ts';
-import { firstAt, tallies } from '../models/event-tallies.ts';
-
-/** How many days the acts chart spans. */
-export const ACT_DAYS = 30;
-
-export interface DayActs {
-  /** YYYY-MM-DD in the estate's zone. */
-  readonly day: string;
-  /** A person's own sign-in. */
-  readonly people: number;
-  readonly agents: number;
-  /** A key with no agent behind it: a script, a service, or anyone holding one. */
-  readonly tokens: number;
-}
-
-/** Who acted on work in the window: by day for people, agents, and tokens; the rest as totals; and where the log starts. */
-export interface Acts {
-  readonly days: readonly DayActs[];
-  /** Imports, connectors and modules, and the hub itself: work did not happen by these hands, so they are counted apart. */
-  readonly imports: number;
-  readonly apps: number;
-  readonly hub: number;
-  /** The first event the hub holds, when it falls inside the window: the days before it hold no log, not no work. */
-  readonly since: string | null;
-}
+import { dayOf, timeZone } from '../day.ts';
+import { tallies } from '../models/event-tallies.ts';
 
 /**
  * How the hub answers now, as this process can measure it: a database
@@ -63,27 +37,8 @@ export async function health(db: Db): Promise<Health> {
 /** The audit acts an admin answers for: access, people, policy, limits, and workspaces coming and going. */
 export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'workspace.starters', 'agent.approve', 'agent.access', 'team.create', 'team.member.add', 'team.member.remove', 'tool.give', 'tool.take', 'user.update', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
 
-/** Every day of the window, oldest first, with the acts on work items that day by people, agents, and tokens (a quiet day counts zero); the other kinds as totals; and where the log starts. */
-export async function actsByDay(db: Db, orgId: string, now = new Date()): Promise<Acts> {
-  const tz = timeZone();
-  const from = new Date(now.getTime() - ACT_DAYS * 86_400_000);
-  const dayOf = (at: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
-  const [rows, first] = await Promise.all([
-    db.query<{ day: string; kind: ActorKind; n: number }>(
-      // Summed by the hour first, so each hour's day is worked out once and not for every tally in it.
-      `select to_char((h.hour at time zone $2)::date, 'YYYY-MM-DD') as day, h.kind, sum(h.n)::int as n
-         from (select t.hour, t.actor_kind as kind, sum(t.n) as n from ${tallies('$1')} t where t.hour >= date_trunc('hour', $3::timestamptz, 'UTC') group by 1, 2) h group by 1, 2`,
-      [orgId, tz, from],
-    ),
-    db.query<{ at: Date | null }>(`select ${firstAt('$1')} as at`, [orgId]),
-  ]);
-  const days: DayActs[] = [];
-  for (let i = ACT_DAYS - 1; i >= 0; i--) {
-    const day = dayOf(new Date(now.getTime() - i * 86_400_000));
-    const of = (kind: ActorKind): number => rows.find((r) => r.day === day && r.kind === kind)?.n ?? 0;
-    days.push({ day, people: of('person'), agents: of('agent'), tokens: of('token') });
-  }
-  const total = (kind: ActorKind): number => rows.filter((r) => r.kind === kind).reduce((s, r) => s + r.n, 0);
-  const start = first[0]?.at ? new Date(first[0].at) : undefined;
-  return { days, imports: total('import'), apps: total('app'), hub: total('system'), since: start && start > from ? dayOf(start) : null };
+/** What agents did to work items today, on the estate's own day. */
+export async function agentActs(db: Db, orgId: string, now = new Date()): Promise<number> {
+  const rows = await db.query<{ n: number }>(`select coalesce(sum(t.n), 0)::int as n from ${tallies('$1')} t where t.actor_kind = 'agent' and t.hour >= $2::date::timestamp at time zone $3`, [orgId, dayOf(now), timeZone()]);
+  return rows[0]!.n;
 }

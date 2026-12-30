@@ -5,6 +5,8 @@ import { pageModel, world } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
 import { recordTurn } from '../sprout/usage.ts';
 import { problemName } from './sprout-console/trouble.ts';
+import { monthStart } from '../day.ts';
+import { spentIn } from './admin-pane/spent.ts';
 import { SPROUT_PAGES, SPROUT_UNDER } from './sprout-paths.ts';
 import { actOf } from '../sprout/watch/act-name.ts';
 import { foldTurns } from '../sprout/watch/fold.ts';
@@ -76,7 +78,7 @@ describe("Sprout's admin page", () => {
     expect(await t.ctx.db.query('select what, key, n, round(total::numeric, 3)::float8 as total from sprout_person_counts order by what, key')).toEqual([{ what: 'app', key: 'mail', n: 12, total: 6 }, { what: 'hub', key: 'hub', n: 9, total: 0.095 }, { what: 'model', key: 'claude-other', n: 1, total: 0.005 }, { what: 'model', key: 'claude-test', n: 8, total: 0.09 }]);
     const reader = await t.bearer('rae', { system: 'reader' });
     const id = (await t.ctx.db.query<{ id: string }>('select id from sprout_problems'))[0]!.id;
-    const paths = ['', ...SPROUT_PAGES.map((x) => `/${x}`), ...Object.keys(SPROUT_UNDER).map((x) => `/${x}`), `/failures/${id}`, `/help/${owner.userId}`, '/voice/card/rules'];
+    const paths = [...SPROUT_PAGES.map((x) => `/${x}`), ...Object.keys(SPROUT_UNDER).map((x) => `/${x}`), `/failures/${id}`, `/help/${owner.userId}`, '/voice/card/rules'];
     for (const path of paths) for (const headers of [admin, reader.headers]) expect([path, (await t.app.request(`/admin/sprout${path}`, { headers })).status]).toEqual([path, 200]);
     expect((await t.app.request('/api/v1/admin/sprout-use.csv', { headers: reader.headers })).status).toBe(200);
     expect((await t.json('/api/v1/admin/sprout/settings', { method: 'PATCH', headers: reader.headers, body: JSON.stringify({ set: { 'web.on': true } }) })).status).toBe(403);
@@ -97,7 +99,8 @@ describe("Sprout's admin page", () => {
     await foldTurns(t.ctx);
     const open = await t.ctx.db.query<{ app: string; kind: string; acts: string[] }>('select app, kind, acts from sprout_problems');
     expect(open.map((p) => [p.app, p.kind, [...p.acts].sort()])).toEqual([['vantage', 'refused', [...acts].sort()]]);
-    const home = JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view);
+    const needs = async () => JSON.stringify((await pageModel(t, '/hub', admin, 'hub')).view.needs);
+    const home = await needs();
     expect(home.match(/1 time in 2/g)).toHaveLength(1);
     expect(home).toContain('Only background jobs hit it this week, 18 times.');
     // Fails read later may be older: the problem is dated from the first of them, back to when one like it last closed.
@@ -110,7 +113,7 @@ describe("Sprout's admin page", () => {
     // A second way it fails adds a problem, and still no second line for the app.
     await recordTurn(t.ctx.db, { ...turn, did: { acts: { 'vantage/vantage_find': { calls: 9, errors: 9 } }, fails: Array.from({ length: 9 }, () => ({ ...fail('vantage_find'), kind: 'down' as const })), parts: {}, again: false } });
     await foldTurns(t.ctx);
-    expect(JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view)).toContain('Vantage fails in 2 ways');
+    expect(await needs()).toContain('Vantage fails in 2 ways');
   });
 
   test("the migration folds each cause's many problems into its oldest, with its calls and their counts under one name", async () => {
@@ -153,22 +156,24 @@ describe("Sprout's admin page", () => {
       await recordTurn(t.ctx.db, { ...turn, conversationId: (await createConversation(t.ctx.db, who, 'claude-test', SHARED_HOST)).id, costUsd: 1 });
       await deleteConversations(t.ctx.db, who, [chief]);
     }
-    const page = JSON.stringify((await pageModel(t, '/admin/sprout/cost', admin, 'sprout-console')).view);
-    expect(page).toContain('The chief gave 5 of the 13 answers.');
-    expect(page).toContain('$10.00');
+    await foldTurns(t.ctx);
+    const view = (await pageModel(t, '/hub', admin, 'hub')).view;
+    expect(view.people.reduce((n, p) => n + (p.cuts.job['Daily chief'] ?? 0), 0)).toBe(10);
     expect(await (await t.app.request('/api/v1/admin/sprout-use.csv', { headers: admin })).text()).toMatch(/,chief,1,/);
-    // Those who used it and have it no more are not among "used it" of the people who have it.
-    await t.json('/api/v1/admin/sprout/everyone-else', { method: 'PUT', headers: admin, body: JSON.stringify({ when: 'never' }) });
-    expect(JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view)).toContain('"0 of 0"');
   });
 
   test('reads no conversation: the numbers outlive the conversations they came from', async () => {
     const t = await hub();
     const { admin, owner, conversation } = t.made;
-    const numbers = async () => JSON.stringify([(await pageModel(t, '/admin/sprout/cost', admin, 'sprout-console')).view, (await pageModel(t, '/admin/sprout/service', admin, 'sprout-console')).view]);
-    const before = await numbers();
-    expect(before).toContain('3 this month');
+    const numbers = async (at: number) => {
+      const spent = await spentIn(t.ctx, owner.orgId, monthStart(new Date()), new Date(at));
+      return JSON.stringify([[...spent.people], (await pageModel(t, '/admin/sprout/service', admin, 'sprout-console')).view]);
+    };
+    const now = Date.now();
+    const before = await numbers(now);
+    expect(before).toContain('"claude-test":0.03'.replace('claude-test', 'Claude-test'));
     await deleteConversations(t.ctx.db, owner, [conversation]);
-    expect(await numbers()).toBe(before);
+    // Past the minute the counts are kept for, so they are counted again.
+    expect(await numbers(now + 120_000)).toBe(before);
   });
 });

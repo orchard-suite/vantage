@@ -1,11 +1,11 @@
 /**
  * What the Control room counts, from the one model the hub sends (VAN-5048):
  * who is in the scope, what they hold, use, and cost, and which needs and
- * changes are about them. Plain functions, so every part of the page says
- * the same number for the same people.
+ * changes are about them. Plain functions, so every part of the page, and
+ * its text, say the same number for the same people.
  */
-import { LISTS, type ListId, type Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
-import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson, PaneTeam } from '../../../../hub/src/web/admin-pane/shape.ts';
+import { LISTS, type ListId, type Scope } from './paths.ts';
+import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson, PaneTeam } from './shape.ts';
 
 export const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
 export const pl = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -107,6 +107,12 @@ export const byTeam = (x: Shown): readonly { readonly team: PaneTeam; readonly p
 
 /** Each day of the month, added up over the rows given. */
 export const perDay = (m: PaneModel, rows: readonly (readonly number[])[]): number[] => m.days.map((_, i) => sum(rows.map((r) => r[i] ?? 0)));
+
+/** What the month comes to at the pace of its whole days so far; none on its first day, or once it ended. */
+export function paceOf(m: PaneModel, days: readonly number[]): number | undefined {
+  const whole = days.slice(0, -1);
+  return m.runs && m.runs > days.length && whole.length ? (sum(whole) / whole.length) * m.runs : undefined;
+}
 
 /** The most a cut of the money lists. */
 const CUT = 6;

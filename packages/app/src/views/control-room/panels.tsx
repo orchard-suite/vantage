@@ -1,10 +1,11 @@
 /** The rest of the page, each about whoever the page shows: what waits, the money, the use, what fails, what runs, and what people changed. */
 import { useState, type ReactNode } from 'react';
-import type { PaneChange } from '../../../../hub/src/web/admin-pane/shape.ts';
+import type { PaneChange, WholeLink } from '../../../../hub/src/web/admin-pane/shape.ts';
+import type { Act } from '../../../../hub/src/web/sprout-console/blocks.ts';
 import { useDo, useReads } from '../sprout-console/do.ts';
 import { ConsoleForm } from '../sprout-console/form.tsx';
 import { Bar, Days, Mk, Quiet } from './bits.tsx';
-import { active, asks, changesOf, cutOf, failing, lately, money, nameOf, pct, perDay, pl, scoped, sum, told, used, type Shown } from './facts.ts';
+import { active, asks, changesOf, cutOf, failing, lately, money, nameOf, paceOf, pct, perDay, pl, scoped, sum, told, used, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
 
 interface PanelProps {
@@ -12,7 +13,7 @@ interface PanelProps {
   readonly go: Go;
 }
 
-function Panel({ title, side, full, children }: { readonly title: string; readonly side: ReactNode; readonly full?: true; readonly children: ReactNode }) {
+function Panel({ title, side, full, whole = [], children }: { readonly title: string; readonly side: ReactNode; readonly full?: true; readonly whole?: readonly WholeLink[]; readonly children: ReactNode }) {
   return (
     <section className={`bpan${full ? ' full' : ''}`} aria-label={title}>
       <div className="ph">
@@ -20,6 +21,15 @@ function Panel({ title, side, full, children }: { readonly title: string; readon
         {side}
       </div>
       {children}
+      {whole.length ? (
+        <p className="whole">
+          {whole.map((l) => (
+            <a key={l.href} href={l.href} {...(l.file ? { download: true, 'data-full': true } : {})}>
+              {l.label}
+            </a>
+          ))}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -101,15 +111,25 @@ export function Money({ x }: { readonly x: Shown }) {
   const { m } = x;
   const rows = [...x.people, ...x.apart];
   const [u, r] = [sum(rows.map(used)), sum(rows.map(told))];
+  const days = perDay(m, rows.map((p) => p.spend));
+  const pace = paceOf(m, days);
+  const dark = m.computers ? x.people.filter((p) => used(p) >= 0.005 && !p.sent) : [];
+  const says = [
+    ...(pace === undefined ? [] : [`About ${money(pace)} by the end of ${m.monthName} at this pace.`]),
+    ...(dark.length ? [`${money(sum(dark.map(used)))} was used by ${pl(dark.length, 'person', 'people')} whose computers send Tally nothing.`] : []),
+    ...(m.computers?.over && !scoped(x.s) ? [m.computers.over] : []),
+  ];
   const body = (): ReactNode => {
     if (cut === 'Day')
       return (
         <>
-          <Days days={m.days} values={perDay(m, rows.map((p) => p.spend))} told={perDay(m, rows.map((p) => p.rep))} says="Money used and reported each day" />
+          <Days days={m.days} values={days} told={perDay(m, rows.map((p) => p.rep))} seen={perDay(m, rows.map((p) => p.seen ?? []))} says="Money used and reported each day" />
           <div className="bkey">
             <span><i className="told" />reported to the hub</span>
+            {m.computers ? <span><i className="seen" />only their computer reported it</span> : null}
             <span><i className="lost" />used, not reported</span>
           </div>
+          {says.length ? <None>{says.join(' ')}</None> : null}
         </>
       );
     if (cut === 'Seats') return <Seats x={x} />;
@@ -121,7 +141,7 @@ export function Money({ x }: { readonly x: Shown }) {
     return lines.length ? lines.map((l) => <Bar key={l.name} name={l.name} v={l.usd} most={Math.max(...lines.map((o) => o.usd))} says={money(l.usd)} />) : <None>Nothing was used.</None>;
   };
   return (
-    <Panel title="Money" side={<Cuts of={MONEY} on={cut} label="How the money is cut" onPick={setCut} />}>
+    <Panel title="Money" whole={m.whole.money} side={<Cuts of={MONEY} on={cut} label="How the money is cut" onPick={setCut} />}>
       <p className="lead">
         {money(u)} <Quiet>used in {m.monthName}, {u - r >= 1 ? <span className="bad">{money(u - r)} never reported</span> : 'all of it reported'}</Quiet>
       </p>
@@ -133,6 +153,23 @@ export function Money({ x }: { readonly x: Shown }) {
 const USE = ['Day', 'Rollout', 'Went quiet', 'Answers'] as const;
 type UseCut = (typeof USE)[number];
 
+/** The short form that writes to everyone who went quiet. */
+function Tip({ act }: { readonly act: Act }) {
+  const [open, setOpen] = useState(false);
+  const reads = useReads();
+  if (act.kind !== 'form' || reads) return null;
+  return (
+    <>
+      <None>
+        <button type="button" className="lnk" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {act.label}
+        </button>
+      </None>
+      {open ? <ConsoleForm form={act.form} roster={{}} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
 export function Use({ x, go }: PanelProps) {
   const [cut, setCut] = useState<UseCut>('Day');
   const { m, people } = x;
@@ -140,7 +177,7 @@ export function Use({ x, go }: PanelProps) {
   const asked = all ? all.asked : perDay(m, people.map((p) => p.asked));
   const n = all ? m.people.filter((p) => !p.away).length : people.length;
   const once = all ? all.active : people.filter(asks).length;
-  const quiet = people.filter((p) => asks(p) && !lately(p) && !p.left);
+  const quiet = people.filter((p) => p.quiet);
   const body = (): ReactNode => {
     if (cut === 'Day') return <Days days={m.days} values={asked} says="Questions asked each day" />;
     if (cut === 'Rollout') {
@@ -151,7 +188,8 @@ export function Use({ x, go }: PanelProps) {
     if (cut === 'Went quiet') {
       if (all) return <None>Who went quiet shows to a Platform admin or an organization reader.</None>;
       return quiet.length ? (
-        quiet.slice(0, NAMED).map((p) => (
+        <>
+        {quiet.slice(0, NAMED).map((p) => (
           <div key={p.id} className="li">
             <i />
             <button type="button" className="lnk" onClick={() => go({ sheet: `person:${p.id}` })}>
@@ -159,7 +197,10 @@ export function Use({ x, go }: PanelProps) {
             </button>
             <span className="mut">{nameOf(m, 'team', p.team)}</span>
           </div>
-        ))
+        ))}
+        {quiet.length > NAMED ? <None>And {pl(quiet.length - NAMED, 'more person', 'more people')}.</None> : null}
+        {m.tip && !scoped(x.s) ? <Tip act={m.tip} /> : null}
+        </>
       ) : (
         <None>Everyone who started still asks.</None>
       );
@@ -176,7 +217,7 @@ export function Use({ x, go }: PanelProps) {
     );
   };
   return (
-    <Panel title="Use" side={<Cuts of={USE} on={cut} label="How use is cut" onPick={setCut} />}>
+    <Panel title="Use" whole={m.whole.use} side={<Cuts of={USE} on={cut} label="How use is cut" onPick={setCut} />}>
       <p className="lead">
         {once} of {n} <Quiet>people asked something, {pl(sum(asked), 'question')}{all && scoped(x.s) ? ', everyone together' : ''}</Quiet>
       </p>
@@ -189,7 +230,7 @@ export function Fails({ x, go }: PanelProps) {
   const f = failing(x);
   const top = f.tools.slice(0, NAMED);
   return (
-    <Panel title="What fails" side={<Cap>{x.m.everybody ? 'by tool, everyone together' : 'people hit, by tool'}</Cap>}>
+    <Panel title="What fails" whole={x.m.whole.fails} side={<Cap>{x.m.everybody ? 'by tool, everyone together' : 'people hit, by tool'}</Cap>}>
       <p className="lead">
         {pct(f.n ? f.fails / f.n : 0)} <Quiet>of {f.n.toLocaleString('en-US')} calls failed</Quiet>
       </p>
@@ -205,7 +246,7 @@ export function Fails({ x, go }: PanelProps) {
 
 export function Runs({ x, go }: PanelProps) {
   return (
-    <Panel title="What runs" side={<Cap>{scoped(x.s) ? 'the hub is shared, so this does not narrow' : 'press one to open and change it'}</Cap>} full>
+    <Panel title="What runs" whole={x.m.whole.runs} side={<Cap>{scoped(x.s) ? 'the hub is shared, so this does not narrow' : 'press one to open and change it'}</Cap>} full>
       <div className="runs">
         {x.m.parts.map((q) => (
           <button key={q.id} type="button" onClick={() => go({ sheet: `part:${q.id}` })}>
@@ -235,7 +276,7 @@ function Undo({ c }: { readonly c: PaneChange }) {
 export function Changed({ x }: { readonly x: Shown }) {
   const list = changesOf(x);
   return (
-    <Panel title="Changed by people" side={<Cap>this week</Cap>} full>
+    <Panel title="Changed by people" whole={x.m.whole.changed} side={<Cap>this week</Cap>} full>
       {list.map((c) => (
         <div key={c.id} className="chg">
           <span className="mut">{c.when}</span>

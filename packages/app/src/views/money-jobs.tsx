@@ -5,7 +5,7 @@
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Bit, JobRowModel, JobsChart, MoveModel, Spark } from '../../../hub/src/web/money-jobs.ts';
-import { Bad, MoneyHeader } from './admin-money.tsx';
+import { Bad, JobsHeader } from './admin-money.tsx';
 
 const LETTER = { version: 'V', runs: 'R', costlier: 'C' } as const;
 const CAUSE_WORDS = { version: 'a new version', runs: 'more runs', costlier: 'costlier runs' } as const;
@@ -200,7 +200,7 @@ export function AdminMoneyJobs({ view: v }: { readonly view: ViewOf<'admin-money
   const j = v.jobs;
   return (
     <div className="adm mn">
-      <MoneyHeader m={v.money} tab="jobs" />
+      <JobsHeader m={v.money} />
       {j.notice ? <Bad n={j.notice} /> : null}
       <section className="mn-hero">
         <p className="mn-big">{j.hero.big}</p>

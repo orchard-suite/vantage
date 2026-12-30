@@ -195,3 +195,13 @@ export const people = (n: number): string => (n > 0 && n < FEW ? `Under ${FEW}` 
 export const versus = (now: string, was: string, up: boolean | undefined): string => (now === was || up === undefined ? 'No change' : `${up ? 'Up' : 'Down'} from ${was}`);
 /** Dollars on these pages: whole ones past ten, cents under. */
 export const dollars = (n: number): string => (n >= 100 ? `$${Math.round(n).toLocaleString('en-US')}` : `$${n.toFixed(2)}`);
+
+/** Two weeks without it, after using it, is quiet. */
+const QUIET_DAYS = 14;
+export const quietOnes = (folk: readonly PersonUse[], today = dayOf()): readonly PersonUse[] => folk.filter((u) => u.has && u.signed && u.last !== null && u.last < dayFrom(today, -QUIET_DAYS + 1));
+
+/** A model by the name people know it: claude-opus-5 is Opus. */
+export function modelWord(model: string): string {
+  const word = /(opus|sonnet|haiku|fable)/i.exec(model)?.[1] ?? model;
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}

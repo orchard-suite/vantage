@@ -96,7 +96,7 @@ describe('governance', () => {
     const b = (await reachOf(t.ctx.db, ada.principal.orgId, a, bob.principal.userId))!;
     expect(b.workspaces.map((w) => w.slug)).toContain('shop');
     expect(b.rules).toEqual([]);
-    expect((await t.app.request('/admin/access', { headers: bob.headers, redirect: 'manual' })).status).toBe(403);
+    expect((await t.app.request('/hub', { headers: bob.headers, redirect: 'manual' })).status).toBe(403);
   });
 
   test('a page form previews, then saves, through the same service', async () => {

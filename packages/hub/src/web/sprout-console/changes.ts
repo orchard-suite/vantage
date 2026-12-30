@@ -17,7 +17,7 @@ import { RETENTION_KEY, retentionDays } from '../../sprout/retention.ts';
 import { dayWords, type Wave } from '../../sprout/rollout.ts';
 import { restoreSettings } from '../../sprout/settings.ts';
 import { setOrgSetting } from '../../org-settings.ts';
-import { modelWord } from './cost.ts';
+import { modelWord } from './facts.ts';
 
 type Bag = Readonly<Record<string, unknown>>;
 const bag = (v: unknown): Bag => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Bag) : {});

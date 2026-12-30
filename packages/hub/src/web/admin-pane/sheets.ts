@@ -6,22 +6,26 @@
  */
 import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
+import { maybe } from '../../db/db.ts';
 import { notFound } from '../../http.ts';
 import { can, overrides } from '../../roles.ts';
 import { orgLimits, personLimits } from '../../revise/limits.ts';
+import { reachOf } from '../../governance/access.ts';
 import { people } from '../../shared/facts.ts';
 import { WEB_APP } from '../../sprout/watch/act-name.ts';
 import { holdingsOf } from '../../toolshed/holdings.ts';
-import { adminFootprint } from '../admin-data.ts';
+import { adminFootprint, EVERYONE } from '../admin-data.ts';
 import type { AdminCall } from '../admin-flows.ts';
 import { adminPersonModel } from '../admin-person.ts';
 import { wsAdminHref } from '../admin-view.ts';
 import { peopleFacts } from '../people-data.ts';
-import { peopleModel } from '../people-room.ts';
+import { holdsOf, personFacts } from '../people-room.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { appRows } from '../sprout-console/apps.ts';
 import { link, when, type Act, type Field } from '../sprout-console/blocks.ts';
+import { askActs } from '../sprout-console/limits.ts';
 import { API, at, roster, toggle } from '../sprout-console/page-kit.ts';
+import { CONNECT } from './needs.ts';
 import type { Sheet, SheetAct } from './shape.ts';
 
 /** Gives and takes tools. */
@@ -55,11 +59,23 @@ export async function personSheet(ctx: AppContext, p: Principal, id: string): Pr
   const db = ctx.dbRead;
   const [footprint, facts] = await Promise.all([adminFootprint(db, p.orgId), peopleFacts(db, p.orgId)]);
   const person = footprint.people.find((x) => x.id === id);
-  const line = peopleModel(facts, { tab: 'people', show: 'all' }).people?.rows.find((x) => x.id === id);
-  if (!person || !line) throw notFound('user');
+  const reach = await reachOf(db, p.orgId, facts.access, id);
+  if (!person || !reach) throw notFound('user');
+  const line = personFacts(facts, reach.person);
+  const holds = holdsOf(reach);
+  const starts = new Set(reach.workspaces.filter((w) => w.starts).map((w) => w.slug));
+  const through = new Map((footprint.memberships.get(id) ?? []).map((w) => [w.workspace.id, w.via]));
   const m = adminPersonModel({ me: p.userId, caller: p.viewAs ? undefined : p.system, granted: ctx.config.TEAM_WORKSPACES === 'granted', person, owned: footprint.workspaces.filter((w) => w.ownerId === id), memberships: footprint.memberships.get(id) ?? [] });
+  const ways = Object.fromEntries(
+    footprint.workspaces.flatMap((w): [string, string][] => {
+      const via = through.get(w.id);
+      const says = [!via ? '' : via === m.name ? 'by their own grant' : via === EVERYONE ? 'as everyone can' : `through ${via}`, starts.has(w.slug) ? 'starts builders' : ''].filter(Boolean).join(', ');
+      return says ? [[w.id, says]] : [];
+    }),
+  );
   const sprout = can(p, 'sprout', 'act') && !person.disabled;
   const url = `${API}/people/${encodeURIComponent(id)}`;
+  const ask = sprout ? await maybe<{ id: string }>(db, "select id from sprout_limit_asks where org_id = $1 and user_id = $2 and state = 'open' order by at limit 1", [p.orgId, id]) : undefined;
   const first = m.name.split(' ')[0] ?? m.name;
   // The hub keeps who may open a space with its authors; past them, only a Platform admin changes it.
   const own = overrides(p) && !person.disabled ? new Map((await db.query<{ id: string; space: string; role: string }>("select id, workspace_id as space, role from grants where org_id = $1 and subject_kind = 'user' and subject_id = $2", [p.orgId, id])).map((g) => [g.space, g])) : undefined;
@@ -76,20 +92,25 @@ export async function personSheet(ctx: AppContext, p: Principal, id: string): Pr
       )
     : undefined;
   return {
-    says: [line.addresses.length ? `Also known as ${line.addresses.join(', ')}.` : '', line.deputy ? `${line.deputy}.` : '', line.status.text !== 'Signed in' ? '' : `${line.runtime.text}.`, m.sum].filter(Boolean).join(' '),
+    says: [ask ? 'They reached their limit, and ask for more.' : '', line.addresses.length ? `Also known as ${line.addresses.join(', ')}.` : '', line.deputy ? `${line.deputy}.` : '', line.runtime ? `${line.runtime}.` : '', m.sum].filter(Boolean).join(' '),
     acts: [
-      ...when<SheetAct>(sprout, await limitForm(ctx, p, id)),
+      ...(ask ? askActs(ask.id, m.name, { raise: 'Raise their limit', no: 'Say no for now' }) : when<SheetAct>(sprout, await limitForm(ctx, p, id))),
       ...menu('Change role', m.calls.map(call)),
       ...when<SheetAct>(m.viewAs && overrides(p) && !p.viewAs, { kind: 'as', label: 'See Vantage as them', person: id }),
       ...(sprout
         ? menu('Send help', [
             { kind: 'call', label: 'Send them the sign-in', method: 'POST', url: `${url}/signin`, done: `Sent to ${first}.` },
             { kind: 'call', label: 'Start their Sprout fresh', method: 'POST', url: `${url}/fresh`, confirm: `End what ${first}'s Sprout is doing now? Every chat stays, and the next message starts clean.`, done: 'Done. The next message starts clean.' },
+            link('How their agents report what they cost', CONNECT),
             link('See what works for them', `${sproutHref('help')}/${encodeURIComponent(id)}`),
           ])
         : []),
     ],
-    groups: [],
+    groups: [
+      ...when(holds.rules.length, { title: 'Records they rule', rows: holds.rules.map((x) => ({ mark: '' as const, name: x.name, line: x.what, act: link('Open', `/settings/spaces/${encodeURIComponent(x.slug)}#sp-authority`) })) }),
+      ...when(holds.held.length, { title: 'What acts in their name', rows: holds.held.map((x) => ({ mark: '' as const, ...x })) }),
+    ],
+    ways,
     ...(spaces ? { spaces } : {}),
   };
 }

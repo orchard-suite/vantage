@@ -17,9 +17,8 @@ import { addCheck, askAgain, changeCheck, CheckSchema, dropCheck } from '../spro
 import { backFrom, sayState, sendToOwner, turnOff } from '../sprout/watch/problem-acts.ts';
 import { problemOf } from '../sprout/watch/problems.ts';
 import { giveAgent, giveTrial, goBack, goBackRules, tryAgent, tryTools } from '../sprout/watch/trials-act.ts';
-import { quietOnes } from '../web/sprout-console/adoption.ts';
 import { undoChange } from '../web/sprout-console/changes.ts';
-import { appTitles, people, peopleUse } from '../web/sprout-console/facts.ts';
+import { appTitles, people, peopleUse, quietOnes } from '../web/sprout-console/facts.ts';
 import { problemName, verb } from '../web/sprout-console/trouble.ts';
 import { sproutHref } from '../web/sprout-paths.ts';
 import { body, principal } from './common.ts';

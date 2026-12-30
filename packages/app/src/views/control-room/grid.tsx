@@ -3,7 +3,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Apart, PaneModel, PanePerson, PaneTeam } from '../../../../hub/src/web/admin-pane/shape.ts';
 import type { Across, Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
 import { Mk, MARK_SAYS } from './bits.tsx';
-import { active, byTeam, fails, lastSaid, markOf, money, ordered, scoped, sum, untold, used, type Mark, type Shown } from './facts.ts';
+import { active, byTeam, fails, lastSaid, markOf, money, ordered, scoped, sum, untold, used, type Mark, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 
 export type Go = (to: { readonly [K in keyof Scope]?: Scope[K] | undefined }) => void;
 
@@ -17,11 +17,15 @@ const APART = '~apart';
 
 const mix = (v: number, most: number): string => `color-mix(in srgb,var(--accent) ${Math.min(100, Math.round(22 + 78 * Math.sqrt(v / most)))}%,var(--panel))`;
 const STRIPES = 'repeating-linear-gradient(135deg,var(--bad-fill) 0 2px,var(--panel) 2px 5px)';
-/** Blue from the bottom up is the part that was told to the hub; stripes are the part that was not. */
-function Day({ v, r, most }: { readonly v: number; readonly r: number; readonly most: number }) {
+const SEEN = 'var(--path-violet)';
+/** Blue from the bottom up is the part that was told to the hub, violet the part only their computer reported, stripes what nobody did. */
+function Day({ rows, day, most }: { readonly rows: readonly Pick<Apart, 'spend' | 'rep' | 'seen'>[]; readonly day: number; readonly most: number }) {
+  const at = (of: (r: (typeof rows)[number]) => readonly number[] | undefined): number => sum(rows.map((r) => of(r)?.[day] ?? 0));
+  const [v, r, c] = [at((x) => x.spend), at((x) => x.rep), at((x) => x.seen)];
   if (!v) return <span className="dy" title="Nothing used" />;
   const k = Math.round(Math.min(1, r / v) * 100);
-  return <span className="dy" title={`${money(v)}, ${money(r)} reported`} style={{ background: `linear-gradient(to top,${mix(v, most)} ${k}%,transparent ${k}%),${STRIPES}` }} />;
+  const n = Math.round(Math.min(1, (r + c) / v) * 100);
+  return <span className="dy" title={`${money(v)}, ${money(r)} reported${c ? `, ${money(c)} by their computer alone` : ''}`} style={{ background: `linear-gradient(to top,${mix(v, most)} ${k}%,${n > k ? `${SEEN} ${k}% ${n}%,` : ''}transparent ${n}%),${STRIPES}` }} />;
 }
 
 interface Col {
@@ -48,7 +52,7 @@ function Count({ n, of, solid, bad }: { readonly n: number; readonly of: number;
 }
 
 function TeamCell({ people, col, across }: { readonly people: readonly PanePerson[]; readonly col: Col; readonly across: Across }) {
-  if (col.day !== undefined) return <Day v={sum(people.map((p) => p.spend[col.day!] ?? 0))} r={sum(people.map((p) => p.rep[col.day!] ?? 0))} most={FULL.team} />;
+  if (col.day !== undefined) return <Day rows={people} day={col.day} most={FULL.team} />;
   if (across === 'spaces') {
     const open = people.filter((p) => p.spaces[col.id]);
     return <Count n={open.length} of={people.length} solid={open.filter((p) => p.spaces[col.id] !== 'read').length} />;
@@ -59,7 +63,7 @@ function TeamCell({ people, col, across }: { readonly people: readonly PanePerso
 }
 
 function PersonCell({ p, col, across }: { readonly p: PanePerson; readonly col: Col; readonly across: Across }) {
-  if (col.day !== undefined) return <Day v={p.spend[col.day] ?? 0} r={p.rep[col.day] ?? 0} most={FULL.person} />;
+  if (col.day !== undefined) return <Day rows={[p]} day={col.day} most={FULL.person} />;
   if (across === 'spaces') {
     const r = p.spaces[col.id];
     return r ? <span className={`rl ${r}`}>{ROLE[r]}</span> : <Mk is="none" />;
@@ -93,6 +97,7 @@ function Legend({ x, across }: { readonly x: Shown; readonly across: Across }) {
     return (
       <div className="legend">
         <span><i className="dy" style={{ background: 'var(--accent)' }} />used and reported</span>
+        {x.m.computers ? <span><i className="dy" style={{ background: SEEN }} />only their computer reported it</span> : null}
         <span><i className="dy" style={{ background: STRIPES }} />used, not reported</span>
       </div>
     );
@@ -205,7 +210,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
   const apart = (): ReactNode[] => {
     if (!x.apart.length) return [];
     const shows = open.has(APART);
-    const day = (list: readonly Apart[], most: number, c: Col): ReactNode => (c.day === undefined ? <Mk is="none" /> : <Day v={sum(list.map((a) => a.spend[c.day!] ?? 0))} r={sum(list.map((a) => a.rep[c.day!] ?? 0))} most={most} />);
+    const day = (list: readonly Apart[], most: number, c: Col): ReactNode => (c.day === undefined ? <Mk is="none" /> : <Day rows={list} day={c.day} most={most} />);
     return [
       <tr key={APART}>
         <th scope="row" className="nm">

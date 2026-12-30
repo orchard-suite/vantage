@@ -6,8 +6,7 @@ import { trialsOn } from '../../sprout/watch/trials.ts';
 import { agentTemplates } from '../../templates/store.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { link, pill, row, section, when, type Act, type Block, type Call, type Cell, type Field, type Form, type Part, type Who } from './blocks.ts';
-import { modelWord } from './cost.ts';
-import { count, countsIn, dollars, lastDays, seconds, share, type Counts } from './facts.ts';
+import { count, countsIn, dollars, lastDays, seconds, share, type Counts, modelWord } from './facts.ts';
 import { API, roster, setting, SETTINGS, toggle, type At, type Page } from './page-kit.ts';
 import { timeOf } from './trouble.ts';
 
@@ -124,5 +123,5 @@ export const modelsPage: Page = async (a) => {
     ]),
     section('extras', 'Extras', [row("Read each person's Inbox in the morning", `At most ${read} a person. Each person turns it on for themselves.`, readMax, toggle("Read each person's Inbox in the morning", 'desk_read.on', s.deskRead.on, { fixed: !a.acts }))]),
   ];
-  return { title: 'Models and machines', says: 'What does the thinking, and where it runs.', acts: [...when<Act>(!chatsOn(s), pill('Off', 'quiet')), link('Settings as text', sproutHref('models/text'))], blocks, ...(await roster(a, 'team', 'person')) };
+  return { title: 'Models and computers', says: 'What does the thinking, and where it runs.', acts: [...when<Act>(!chatsOn(s), pill('Off', 'quiet')), link('Settings as text', sproutHref('models/text'))], blocks, ...(await roster(a, 'team', 'person')) };
 };

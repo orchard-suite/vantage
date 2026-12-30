@@ -12,6 +12,17 @@ const limit = (n: number | null): string => (n === null ? 'No limit' : Number.is
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** An answer to somebody who pressed Ask for more: a limit of their own, or no for now. */
+export const askActs = (ask: string, name: string, words = { raise: 'Raise', no: 'Not now' }): readonly Act[] => [
+  {
+    kind: 'form',
+    label: words.raise,
+    main: true,
+    form: { says: 'Their own limit, in place of the one everyone has. Left empty, that part stays as it is for everyone.', method: 'PUT', url: `${API}/asks/${ask}`, base: { give: true }, fields: [{ kind: 'number', id: 'daily', label: 'A day', unit: 'dollars', min: 0, none: true }, { kind: 'number', id: 'monthly', label: 'A month', unit: 'dollars', min: 0, none: true }], save: 'Raise it' },
+  },
+  { kind: 'call', label: words.no, method: 'PUT', url: `${API}/asks/${ask}`, body: { give: false }, confirm: `Tell ${name} no for now?` },
+];
+
 export const limitsPage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
@@ -65,12 +76,7 @@ export const limitsPage: Page = async (a) => {
   const blocks: Block[] = [
     ...when(
       asks.length,
-      section('asks', 'They ask for more', asks.map((x) => row(x.name, 'Reached a limit, and pressed Ask for more.', ...when<Act>(a.acts, {
-        kind: 'form',
-        label: 'Raise',
-        main: true,
-        form: { says: 'Their own limit, in place of the one everyone has. Left empty, that part stays as it is for everyone.', method: 'PUT', url: `${API}/asks/${x.id}`, base: { give: true }, fields: [{ kind: 'number', id: 'daily', label: 'A day', unit: 'dollars', min: 0, none: true }, { kind: 'number', id: 'monthly', label: 'A month', unit: 'dollars', min: 0, none: true }], save: 'Raise it' },
-      }, { kind: 'call', label: 'Not now', method: 'PUT', url: `${API}/asks/${x.id}`, body: { give: false }, confirm: `Tell ${x.name} no for now?` })))),
+      section('asks', 'They ask for more', asks.map((x) => row(x.name, 'Reached a limit, and pressed Ask for more.', ...when<Act>(a.acts, ...askActs(x.id, x.name))))),
     ),
     section('month', 'This month', month1),
     section('person', 'For each person', [row('A day', anyone(most.day), box('limits.daily_usd', 'Each person, a day', limits.dailyUsd, { none: true })), row('A month', anyone(most.month), box('limits.monthly_usd', 'Each person, a month', limits.monthlyUsd, { none: true, step: 5 }))], { says: 'Counts Sprout chats on any computer, and small helpers like Explain. Builders count on their space.' }),
@@ -88,5 +94,5 @@ export const limitsPage: Page = async (a) => {
       row('Tell admins at 80%', undefined, toggle('Tell admins at 80%', 'tell_admins.budget', s.tellAdmins.budget, { fixed: !a.acts })),
     ]),
   ];
-  return { title: 'Limits', says: 'What Sprout may spend, and what happens at the edge.', acts: [], blocks, ...people };
+  return { title: 'Limits for everyone', says: 'What Sprout may spend, and what happens at the edge.', acts: [], blocks, ...people };
 };

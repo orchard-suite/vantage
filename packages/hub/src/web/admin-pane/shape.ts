@@ -58,7 +58,14 @@ export interface PanePerson {
   /** Each day of the month: dollars used, dollars the hub was told of, and questions asked. Empty for a month with none. */
   readonly spend: readonly number[];
   readonly rep: readonly number[];
+  /** Of what was not reported, the dollars of the days their own computer sent Tally (VAN-5074). */
+  readonly seen: readonly number[];
+  /** What their computers sent Tally in the month, and what their agents reported here; none where this hub does not read it. */
+  readonly sent?: number;
+  readonly said?: number;
   readonly asked: readonly number[];
+  /** They used Sprout, and not in two weeks. */
+  readonly quiet?: true;
   readonly spaces: Readonly<Record<string, SpaceRole>>;
   /** What the hub's own model may cost them a month, null for no limit, and what counts against it now. */
   readonly limit: number | null;
@@ -71,6 +78,7 @@ export interface Apart {
   readonly name: string;
   readonly spend: readonly number[];
   readonly rep: readonly number[];
+  readonly seen?: readonly number[];
   readonly cuts?: Partial<Readonly<Record<CutId, Cut>>>;
 }
 
@@ -120,6 +128,14 @@ export interface Everybody {
   readonly tools: Readonly<Record<string, readonly [number, number]>>;
 }
 
+/** The panels of the page that have more behind them. */
+export type Panel = 'money' | 'use' | 'fails' | 'runs' | 'changed';
+export interface WholeLink {
+  readonly label: string;
+  readonly href: string;
+  readonly file?: true;
+}
+
 export interface PaneModel {
   /** YYYY-MM. */
   readonly month: string;
@@ -133,11 +149,19 @@ export interface PaneModel {
   readonly spaces: readonly PaneSpace[];
   readonly people: readonly PanePerson[];
   readonly apart: readonly Apart[];
+  /** Set where the hub reads what computers sent Tally, with the day they sent the most past the gateway's own count. */
+  readonly computers?: { readonly over?: string };
+  /** How many days the month has, while it still runs: what the pace is worked out from. */
+  readonly runs?: number;
   readonly needs: readonly PaneNeed[];
   readonly parts: readonly PanePart[];
   readonly changes: readonly PaneChange[];
   /** The bought assistant Sprout stands in for, as an admin wrote it. */
   readonly seats: { readonly name?: string; readonly price?: number; readonly held?: number; readonly form?: Act };
+  /** Sends a tip to everyone who went quiet, for a reader who acts on Sprout. */
+  readonly tip?: Act;
+  /** The whole page behind each panel, for the rooms the reader may open. */
+  readonly whole: Readonly<Record<Panel, readonly WholeLink[]>>;
   /** How good the answers are, each a share of 1, and none where nothing was counted. */
   readonly answers: readonly { readonly name: string; readonly share: number }[];
   /** Set when each person's use is not shown: the counts are everybody's together. */
@@ -175,6 +199,8 @@ export interface Sheet {
   readonly says?: string;
   readonly acts: readonly SheetAct[];
   readonly groups: readonly SheetGroup[];
+  /** How a person comes into each space, and whether they start builders there (VAN-2045). */
+  readonly ways?: Readonly<Record<string, string>>;
   /** Each space's own act, for a person's sheet. */
   readonly spaces?: Readonly<Record<string, Act>>;
   readonly days?: { readonly says: string; readonly days: readonly { readonly label: string; readonly value: number }[] };

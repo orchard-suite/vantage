@@ -1,7 +1,7 @@
 /** The hub's own parts, each as one line of What runs: what the hub's facts say of each, and the computers Sprout runs on (VAN-5048). */
 import type { OwnComputer } from '../../sprout/room/computers.ts';
 import type { KeptRoom } from '../../sprout/room/keep.ts';
-import type { BoxId, HubMapModel, MapBox } from '../hub-map-shape.ts';
+import type { BoxId, HubBox } from '../hub-parts-shape.ts';
 import { PARTS, type PaneNeed, type PanePart, type PartId } from './shape.ts';
 
 /** Each part, the box of the hub's facts it reads, and its name here. */
@@ -23,12 +23,12 @@ const BOX: Readonly<Partial<Record<PartId, { readonly box: BoxId; readonly name:
 export const partOf = (box: string): PartId | undefined => PARTS.find((k) => BOX[k]?.box === box);
 
 /** The box of the hub's facts a part reads. */
-export const boxOf = (m: Pick<HubMapModel, 'boxes'>, id: PartId): MapBox | undefined => m.boxes.find((b) => b.id === BOX[id]?.box);
+export const boxOf = (boxes: readonly HubBox[], id: PartId): HubBox | undefined => boxes.find((b) => b.id === BOX[id]?.box);
 
-const tone = (b: Pick<MapBox, 'tone'>): PanePart['tone'] => (b.tone === 'bad' || b.tone === 'warn' ? b.tone : '');
+const tone = (b: Pick<HubBox, 'tone'>): PanePart['tone'] => (b.tone === 'bad' || b.tone === 'warn' ? b.tone : '');
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** What a box says once its name and its number stand beside it. */
-const LINE: Readonly<Partial<Record<PartId, (b: MapBox) => string>>> = {
+const LINE: Readonly<Partial<Record<PartId, (b: HubBox) => string>>> = {
   door: () => 'of tool calls fail',
   database: (b) => b.small,
   files: (b) => (b.tone === 'warn' ? b.status : b.small),
@@ -49,8 +49,8 @@ export function computersPart(room: KeptRoom | undefined, own: readonly OwnCompu
   return { id: 'computers', name: 'Computers', n: String(nodes.length || own.length), line, tone: full.length ? 'warn' : '' };
 }
 
-export function partsOf(m: Pick<HubMapModel, 'boxes'>, computers: PanePart): PanePart[] {
-  const by = new Map(m.boxes.map((b) => [b.id, b]));
+export function partsOf(boxes: readonly HubBox[], computers: PanePart): PanePart[] {
+  const by = new Map(boxes.map((b) => [b.id, b]));
   return PARTS.flatMap((id): PanePart[] => {
     const at = BOX[id];
     if (!at) return [computers];

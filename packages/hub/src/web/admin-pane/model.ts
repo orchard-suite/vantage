@@ -20,12 +20,13 @@ import { checksOf } from '../../sprout/watch/checks.ts';
 import { openProblems } from '../../sprout/watch/problems.ts';
 import { computersNow } from '../../sprout/room/computers.ts';
 import { roomNow } from '../../sprout/room/keep.ts';
-import { hubFacts } from '../hub-map-data.ts';
-import { hubMapModel } from '../hub-map.ts';
+import { hubFacts } from '../hub-facts.ts';
+import { hubBoxes, hubNeeds } from '../hub-parts.ts';
 import { readsPeople } from '../friction-room-data.ts';
-import { dayName, fullMonth } from '../money-days.ts';
-import { sproutHref } from '../sprout-paths.ts';
-import { appTitles, countsIn, lastDays } from '../sprout-console/facts.ts';
+import { dayName, fullMonth, monthDays, whole } from '../money-days.ts';
+import { ADMIN_SETUP } from '../settings-model.ts';
+import { setupNeed } from '../sprout-console/setup.ts';
+import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
 import { forAPerson } from '../../toolshed/holdings.ts';
@@ -34,37 +35,13 @@ import { needsOf } from './needs.ts';
 import { NO_TEAM } from './paths.ts';
 import { computersPart, partsOf } from './parts.ts';
 import { seatsOf } from './seats.ts';
+import { tipAct, wholeOf } from './whole.ts';
 import type { About, Everybody, PaneChange, PaneModel, PanePerson, PaneTool, SpaceRole } from './shape.ts';
-import { spentIn, sum, type PersonMoney } from './spent.ts';
+import { spentIn, sum, type PersonMoney, type Spent } from './spent.ts';
 
 const MONTHS = 12;
 const TEAMLESS = { id: NO_TEAM, name: 'No team' } as const;
-const NO_MONEY: PersonMoney = { spend: [], rep: [], asked: [], counted: 0, cuts: { space: {}, model: {}, job: {} } };
-
-const SETUP: PaneModel['setup'] = [
-  {
-    title: 'For everyone',
-    links: [
-      { label: 'Hub settings', href: '/admin/settings' },
-      { label: 'Records and standards', href: '/admin/records' },
-      { label: 'Organization and rules', href: '/admin/organization' },
-      { label: 'What is kept', href: '/admin/data' },
-      { label: 'Badges', href: '/admin/badges' },
-    ],
-  },
-  {
-    title: 'Sprout',
-    links: [
-      { label: 'Voice and rules', href: sproutHref('voice') },
-      { label: 'Models and computers', href: sproutHref('models') },
-      { label: 'Agents and skills', href: sproutHref('agents') },
-      { label: 'Rollout waves', href: sproutHref('people') },
-      { label: 'Limits for everyone', href: sproutHref('limits') },
-      { label: 'Safety', href: sproutHref('safety') },
-      { label: 'Versions', href: sproutHref('versions') },
-    ],
-  },
-];
+const NO_MONEY: PersonMoney = { spend: [], rep: [], seen: [], asked: [], counted: 0, cuts: { space: {}, model: {}, job: {} } };
 
 /** The month an address asks for, this one where it names none or one to come. */
 export function monthAsked(key: string | undefined, now = new Date()): Date {
@@ -175,7 +152,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const s = await sproutSettings(db, orgId);
   const folk = await people(db, orgId);
   const everyone = [...folk.byId.values()];
-  const [spent, held, access, groups, places, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles] = await Promise.all([
+  const [spent, held, access, groups, places, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
     spentIn(ctx, orgId, month, now),
     heldBy(ctx, orgId, s, seesUse),
     reach(ctx, orgId, everyone.filter((u) => !u.disabled)),
@@ -192,6 +169,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     computersNow(db, orgId),
     answersOf(ctx, orgId),
     db.query<{ id: string; system: SystemRole | null; reader: boolean }>('select id, system_role as system, is_reader as reader from users where org_id = $1 and (system_role is not null or is_reader)', [orgId]).then((r) => new Map(r.map((x) => [x.id, x]))),
+    setupNeed(ctx, p, s),
   ]);
   const size = new Map<string, number>();
   for (const ids of groups.ofPerson.values()) for (const id of ids) size.set(id, (size.get(id) ?? 0) + 1);
@@ -206,6 +184,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     for (const u of everyone) if (!u.disabled && home.get(u.id)) by.set(home.get(u.id)!.id, [...(by.get(home.get(u.id)!.id) ?? []), { id: u.id, tools: new Set(held.people.get(u.id)?.keys() ?? []) }]);
     for (const team of by.values()) for (const [id, g] of gapsOf(team)) if (g.length) gaps.set(id, g);
   }
+  const quiet = new Set(seesUse ? quietOnes(held.sprout, today).map((u) => u.id) : []);
   const rows = everyone.map((u): PanePerson => {
     const m = spent.people.get(u.id) ?? NO_MONEY;
     const at = home.get(u.id);
@@ -227,7 +206,10 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
       gaps: gaps.get(u.id) ?? [],
       spend: m.spend,
       rep: m.rep,
+      seen: m.seen,
+      ...(m.sent === undefined ? {} : { sent: m.sent, said: m.said ?? 0 }),
       asked: seesUse ? m.asked : [],
+      ...(quiet.has(u.id) ? { quiet: true as const } : {}),
       spaces: access.of.get(u.id) ?? {},
       limit: cap === undefined ? limits.monthlyUsd : cap,
       counted: seesUse ? m.counted : 0,
@@ -244,11 +226,11 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const used = new Set(present.map((r) => r.team));
   const listed = [...groups.byId.values()].filter((t) => used.has(t.id)).map((t) => ({ id: t.id, name: t.name, ...(t.externalGroup ? { group: true as const } : {}) })).sort((a, b) => a.name.localeCompare(b.name));
   const base = { teams: [...listed, ...(used.has(NO_TEAM) ? [TEAMLESS] : [])], tools, spaces: access.spaces };
-  const map = hubMapModel(facts, can(p, 'changes', 'act'));
+  const boxes = hubBoxes(facts);
   const bySlug = new Map(access.spaces.map((w) => [w.slug, w.id]));
   const byName = new Map(rows.flatMap((r) => [[r.name.toLowerCase(), r] as const, ...(folk.byId.get(r.id)?.email ? [[folk.byId.get(r.id)!.email!.toLowerCase(), r] as const] : [])]));
   const named = (x: string | undefined): string => (x ? (byName.get(x.toLowerCase())?.name ?? x) : '');
-  const changes = facts.changes.people.map((a): PaneChange => {
+  const changes = facts.changes.map((a): PaneChange => {
     const u = a.undo && can(p, 'changes', 'act') && (!a.undo.platform || gives) ? a.undo : undefined;
     return { id: a.id, when: whenSaid(a.at, today), who: named(a.who), what: `${saidOf(a, named(a.whom))}${a.target ? ` ${named(a.target)}` : ''}`, ...aboutOf(a, base, byName), ...(u ? { undo: u } : {}) };
   });
@@ -260,15 +242,19 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     ...base,
     people: cost.rows,
     apart: cost.apart,
-    needs: needsOf({ hub: map.needs, facts, problems, people: present, held, spent, gives, asks: seesUse ? asks : [], stranded, spaceId: (slug) => bySlug.get(slug) }),
-    parts: partsOf(map, computersPart(room, computers)),
+    ...(spent.computers.state === 'read' && spent.gateway.state === 'read' ? { computers: overSaid(spent.computers.over) } : {}),
+    ...(today.startsWith(key) ? { runs: monthDays(key, today).all.length } : {}),
+    needs: needsOf({ hub: hubNeeds(facts, boxes), facts, problems, people: present, held, spent, gives, asks: seesUse ? asks : [], stranded, ...(setup ? { setup } : {}), spaceId: (slug) => bySlug.get(slug) }),
+    parts: partsOf(boxes, computersPart(room, computers)),
     changes,
     seats: seatsOf(s.seat, can(p, 'sprout', 'act')),
+    ...(quiet.size && can(p, 'sprout', 'act') ? { tip: tipAct } : {}),
+    whole: wholeOf(p, key),
     answers,
     ...(seesUse ? {} : { everybody: await everybody(ctx, orgId, spent.days, held) }),
     gives,
-    says: saysOf(held, seesUse),
-    setup: SETUP,
+    says: saysOf(held, spent, seesUse),
+    setup: ADMIN_SETUP.map((g) => ({ title: g.title, links: g.links.map(({ label, href }) => ({ label, href })) })),
   };
 }
 
@@ -281,9 +267,15 @@ function givable(held: Held, id: string): Pick<PaneTool, 'to'> {
 const lastDay = (spend: readonly number[]): number => spend.reduce((last, v, i) => (v > 0 ? i : last), -1);
 const runs = (on: { readonly sprout: boolean; readonly computer: boolean } | undefined): PaneTool['on'] => (on?.sprout && on.computer ? 'both' : on?.computer ? 'computer' : 'sprout');
 
-function saysOf(held: Held, seesUse: boolean): string[] {
+function overSaid(o: { readonly day: string; readonly sent: number; readonly used: number } | undefined): NonNullable<PaneModel['computers']> {
+  return o ? { over: `${dayName(o.day)}: computers sent ${whole(o.sent)}, and the gateway counted ${whole(o.used)}. The two counts disagree.` } : {};
+}
+
+function saysOf(held: Held, spent: Spent, seesUse: boolean): string[] {
   return [
     ...(held.shed.state === 'off' ? ['This hub reads no Toolshed, so the tools here are the ones Sprout itself opens.'] : held.shed.state === 'failed' ? [held.shed.coming ? 'Who holds which tool is still being read. Look again in a minute.' : 'The Toolshed does not answer, so who holds which tool is not all here.'] : held.shed.error ? ['The Toolshed did not answer just now, so this is what it said before.'] : []),
+    ...(spent.gateway.state === 'off' ? ['This hub reads no AI gateway, so its money is only what agents reported.'] : []),
+    ...(spent.computers.state === 'failed' ? ['What people’s computers sent Tally could not be read, so the money leaves it out.'] : []),
     ...(held.computers ? ['What people used on their own computers could not be read.'] : []),
     ...(seesUse ? [] : ['Who used what, and how much, shows to a Platform admin or an organization reader.']),
   ];

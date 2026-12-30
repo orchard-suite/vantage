@@ -56,10 +56,10 @@ describe('the Organization room', () => {
     ]);
   });
 
-  test('a steward opens the room narrowed to their own scope, with no access tab and no View as; anyone else is refused', async () => {
+  test('a steward opens the room narrowed to their own scope, with no teams tab and no View as; anyone else is refused', async () => {
     const t = await organization();
     const { steward, stranger } = t.made;
-    const m = (await pageModel(t, '/admin/organization?tab=access', steward, 'admin-organization')).view.org;
+    const m = (await pageModel(t, '/admin/organization?tab=teams', steward, 'admin-organization')).view.org;
     expect(m.tree.map((r) => r.name)).toEqual(['Payments']);
     expect(m.tab).toBe('scope');
     expect(m.tabs.map((x) => x.id)).toEqual(['scope', 'rules', 'move']);

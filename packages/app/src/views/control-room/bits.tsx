@@ -1,6 +1,6 @@
 /** The small parts every piece of the Control room draws with: a mark, a bar, and the days of a month. */
 import type { ReactNode } from 'react';
-import type { Mark } from './facts.ts';
+import type { Mark } from '../../../../hub/src/web/admin-pane/facts.ts';
 
 export const Mk = ({ is }: { readonly is: Mark | '' }) => (is ? <i className={`mk ${is}`} /> : <i />);
 
@@ -28,16 +28,18 @@ export function Bar({ name, v, most, says, told, bad }: { readonly name: string;
   );
 }
 
-/** A bar for each day, the part of it that was told in blue. */
-export function Days({ days, values, told, says, small }: { readonly days: readonly string[]; readonly values: readonly number[]; readonly told?: readonly number[]; readonly says: string; readonly small?: true }) {
+/** A bar for each day: the part that was told in blue, and over it the part only the person's computer reported. */
+export function Days({ days, values, told, seen, says, small }: { readonly days: readonly string[]; readonly values: readonly number[]; readonly told?: readonly number[]; readonly seen?: readonly number[]; readonly says: string; readonly small?: true }) {
   const most = Math.max(...values, 0.01);
   const [first, last] = [days[0], days.at(-1)];
+  const share = (of: readonly number[] | undefined, i: number, v: number): number => (v ? Math.min(100, ((of?.[i] ?? 0) / v) * 100) : 0);
   return (
     <>
       <div className={small ? 'dayb' : 'chart'} role="img" aria-label={says}>
         {values.map((v, i) => (
           <i key={i} title={days[i]} style={{ height: `${(v / most) * 100}%` }}>
-            {told ? <u style={{ height: `${v ? Math.min(100, ((told[i] ?? 0) / v) * 100) : 0}%` }} /> : null}
+            {told ? <u style={{ height: `${share(told, i, v)}%` }} /> : null}
+            {share(seen, i, v) ? <s style={{ bottom: `${share(told, i, v)}%`, height: `${share(seen, i, v)}%` }} /> : null}
           </i>
         ))}
       </div>

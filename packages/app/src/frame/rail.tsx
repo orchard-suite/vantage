@@ -23,11 +23,9 @@ import { named } from '../lib/people.ts';
 import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_NAME, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
-import { SPROUT_ROOM } from '../../../hub/src/web/sprout-paths.ts';
 import { SproutFace } from './sprout-face.tsx';
-import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 import { RAIL_NEEDS } from '../../../hub/src/widgets/needs.ts';
-import { ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
+import { ADMIN_SETUP, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
 import type { RecentThing } from '../../../hub/src/web/recent-model.ts';
 import { RailTip, RailTips } from './rail-tip.tsx';
 import { Recent, useMoreBelow } from './recent.tsx';
@@ -128,9 +126,7 @@ export function ThemePick({ theme, onChange }: { readonly theme: ReaderTheme; re
   );
 }
 
-const ROOMS = new Map(ADMIN_LINKS.map(([page, label, icon, href]) => [page, { label, icon, href }]));
-
-/** Admin from the reader's menu: a press opens the Control room, and the list beside it opens any room (VAN-5075 point 6). */
+/** Admin from the reader's menu: a press opens the Control room, and the list beside it what is set for everyone (VAN-5075 point 6). */
 function AdminItem({ go }: { readonly go: () => void }) {
   return (
     <div className="me-sub">
@@ -144,24 +140,15 @@ function AdminItem({ go }: { readonly go: () => void }) {
           <Icon name={CONTROL_ROOM.icon} size={15} />
           {CONTROL_ROOM.label}
         </a>
-        <a role="menuitem" href={SPROUT_ROOM} onClick={go}>
-          <span className="ys-leaf">
-            <SproutFace state="resting" size={16} />
-          </span>
-          {SPROUT_NAME}
-        </a>
-        {ADMIN_GROUPS.map(([group, pages]) => (
-          <div key={group} role="group" aria-label={group}>
-            <div className="group caps">{group}</div>
-            {pages.map((page) => {
-              const room = ROOMS.get(page)!;
-              return (
-                <a key={page} role="menuitem" href={room.href} onClick={go}>
-                  <Icon name={room.icon} size={15} />
-                  {room.label}
-                </a>
-              );
-            })}
+        {ADMIN_SETUP.map((g) => (
+          <div key={g.title} role="group" aria-label={g.title}>
+            <div className="group caps">{g.title}</div>
+            {g.links.map((l) => (
+              <a key={l.href} role="menuitem" href={l.href} onClick={go}>
+                <Icon name={l.icon} size={15} />
+                {l.label}
+              </a>
+            ))}
           </div>
         ))}
       </div>
@@ -214,7 +201,7 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
             Vantage guide
           </a>
           {u.admin ? (
-            <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
+            <a role="menuitem" href={CONTROL_ROOM.href} title="See the hub as someone else sees it, read-only" onClick={go}>
               <Icon name="users" size={15} />
               View as someone
             </a>

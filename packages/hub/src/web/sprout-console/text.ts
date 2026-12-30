@@ -1,6 +1,6 @@
 /**
- * The Sprout section as text (VAN-5002): `admin/sprout` is its first page
- * and `admin/sprout/<page>` each other one, as Markdown an agent reads a
+ * Sprout's admin pages as text (VAN-5002): `admin/sprout/<page>` is each
+ * one, and `admin/sprout` answers what `hub` does, as Markdown an agent reads a
  * section at a time. It is the same model the app draws, so the two never
  * say different things, and it opens to every system role, as the page
  * does (VAN-2034). It changes nothing: each act names the call it makes.
@@ -10,6 +10,7 @@ import type { Principal } from '../../auth/principal.ts';
 import { sha256 } from '../../crypto.ts';
 import { requireRoom } from '../../roles.ts';
 import { notFound } from '../../http.ts';
+import { hubThing } from '../hub-text.ts';
 import { SPROUT_NAV } from '../sprout-paths.ts';
 import type { Act, Block, Cell, ConsolePage, Part, Section } from './blocks.ts';
 import type { Rack } from './blocks-room.ts';
@@ -76,11 +77,12 @@ function blockText(b: Block): string[] {
 
 export const consoleText = (m: ConsolePage): string => `${[`# ${m.title}`, ...(m.says ? ['', m.says] : []), ...(acts(m.acts) ? [acts(m.acts).trim()] : []), ...m.blocks.flatMap(blockText)].join('\n').replace(/\n{3,}/g, '\n\n')}\n`;
 
-/** One page of the section at `admin/sprout[/<page>]`. */
+/** One page of the section at `admin/sprout/<page>`. */
 export async function consoleThing(ctx: AppContext, p: Principal, address: string): Promise<{ address: string; version: string; text: string }> {
   requireRoom(p, 'sprout', 'read');
   const [path = '', ...more] = address.slice(CONSOLE_ADDRESS.length).replace(/^\//, '').split('?');
   if (more.length) throw notFound('an address with a question mark; name the page alone');
+  if (!path) return { ...(await hubThing(ctx, p)), address };
   const text = consoleText((await consolePage(await at(ctx, p), path)).page);
   return { address, version: (await sha256(text)).slice(0, 16), text };
 }
@@ -88,7 +90,7 @@ export async function consoleThing(ctx: AppContext, p: Principal, address: strin
 export function consoleOutline(p: Principal): string[] {
   requireRoom(p, 'sprout', 'read');
   return [
-    `${CONSOLE_ADDRESS}  how Sprout is doing here, what waits on an admin, and what is left of its setup; it counts what happened and never shows what was said`,
+    `hub  how Sprout is doing here is in the Control room: who uses it, what it costs, what fails, and what waits on an admin`,
     ...SPROUT_NAV.flatMap(([group, pages]) => pages.map(([id, label, says]) => `${CONSOLE_ADDRESS}/${id}  ${group}: ${label}. ${says}`)),
     `${CONSOLE_ADDRESS}/service/running  what runs on each node now: who is in each box, what it uses and keeps, the room left, and people's own computers`,
     `${CONSOLE_ADDRESS}/failures/<id>  one problem up close`,

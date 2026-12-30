@@ -1,7 +1,7 @@
 /**
- * What waits on an admin of Sprout (VAN-5021 point 19): the section's first
- * page lists it all, and the Inbox and the Control room take from it what
- * the settings say to tell the admins of. Each line clears itself when its
+ * What waits on an admin of Sprout (VAN-5021 point 19): the Control room
+ * lists it all, and the Inbox takes from it what the settings say to tell
+ * the admins of. Each line clears itself when its
  * cause is gone.
  */
 import type { AppContext } from '../../context.ts';
@@ -9,7 +9,7 @@ import { dayOf, monthStart } from '../../day.ts';
 import { orgLimits, WARN_AT } from '../../revise/limits.ts';
 import { spentSince } from '../../revise/usage.ts';
 import { dayWords } from '../../sprout/rollout.ts';
-import type { SproutConfig } from '../../sprout/settings.ts';
+import { chatsOn, sproutSettings, type SproutConfig } from '../../sprout/settings.ts';
 import type { FailKind } from '../../sprout/watch/fail-kind.ts';
 import { sidesOf, type Side } from '../../sprout/watch/compare.ts';
 import { checksOf } from '../../sprout/watch/checks.ts';
@@ -72,7 +72,7 @@ function appNeed(of: readonly Trouble[], title: (app: string) => string): Sprout
   return { ...base, id: `sprout:app:${t.app}`, title: `${title(t.app)} fails in ${of.length} ways`, says: `The worst: ${problemTitle(t, title)}. ${whoHit(t)}`, href: sproutHref('failures'), result: 'Failures lists each problem, the worst first' };
 }
 
-export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfig): Promise<SproutNeed[]> {
+async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfig): Promise<SproutNeed[]> {
   const db = ctx.dbRead;
   const today = dayOf();
   const week = lastDays(7);
@@ -112,4 +112,11 @@ export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfi
     out.push({ id: `sprout:trial:${t.id}`, tone: 'warn', ...w, label: 'Look and decide', href: sproutHref('versions'), result: 'Both versions stand side by side, to give or take back' });
   }
   return out;
+}
+
+/** What the settings say to tell the admins of, nothing while Sprout is off; or all of it, for the page that shows what waits. */
+export async function tellAdmins(ctx: AppContext, orgId: string, all: boolean): Promise<readonly SproutNeed[]> {
+  const s = await sproutSettings(ctx.dbRead, orgId);
+  if (all) return sproutNeeds(ctx, orgId, s);
+  return chatsOn(s) ? (await sproutNeeds(ctx, orgId, s)).filter((n) => n.told === undefined || s.tellAdmins[n.told]) : [];
 }

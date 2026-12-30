@@ -5,14 +5,15 @@
  * carries it in its model, and the app draws the page's body beside it, so
  * the nav is the same on each. Where the hub runs Sprout, Your Sprout comes
  * first, with its own pages under it (VAN-5096). An admin page carries Admin's nav in its
- * place (VAN-5075 point 6): the Control room first, then Sprout with its own
- * pages, then every room in its group. On a phone the preferences nav gives
- * way to the page, and /settings lists it instead; Admin's becomes one list
- * to pick a page from.
+ * place (VAN-5075 point 6): the Control room, where an admin's answers all
+ * are, then what is set for everyone (VAN-5048). On a phone the preferences
+ * nav gives way to the page, and /settings lists it instead; Admin's becomes
+ * one list to pick a page from.
  */
 import type { IconName } from './icons.ts';
 import type { Room } from '../roles.ts';
-import type { SproutPage } from './sprout-paths.ts';
+import { MONEY_JOBS, MONEY_LIMITS } from './money-paths.ts';
+import { SPROUT_NAV, sproutHref } from './sprout-paths.ts';
 
 export type AccountPage = 'menu' | 'sprout' | 'preferences' | 'notifications' | 'tokens' | 'agents' | 'jobs';
 /** An admin room is a row of the roles table (VAN-2034). */
@@ -31,16 +32,13 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu' | 's
   ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
 
-/** Admin's rooms, each a page an admin opens from Admin's nav, the reader's menu, or the Control room's boxes. */
+/** The admin pages that hold one kind of thing whole, each opened from the Control room and by name in the palette. */
 export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, string])[] = [
-  ['people', 'People and agents', 'users', '/admin/people-and-agents'],
   ['keys', 'Keys and secrets', 'key', '/admin/keys'],
   ['workspaces', 'Workspaces', 'spaces', '/admin/workspaces'],
   ['organization', 'Organization', 'org', '/admin/organization'],
   ['records', 'Records and standards', 'book', '/admin/records'],
-  ['money', 'Money', 'coin', '/admin/money'],
   ['jobs', 'Jobs', 'play', '/admin/jobs'],
-  ['sprout', 'Sprout', 'bot', '/admin/sprout'],
   ['health', 'Health', 'monitor', '/admin/health'],
   ['friction', 'Friction', 'wrench', '/admin/friction'],
   ['data', 'Data lifecycle', 'layers', '/admin/data'],
@@ -49,12 +47,52 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
 ];
 
-/** Admin's rooms in the groups its nav and the reader's menu draw them in (VAN-5075 point 6), under Sprout, which stands right under the Control room with its own pages (VAN-5048). */
-export const ADMIN_GROUPS: readonly (readonly [string, readonly AdminPage[]])[] = [
-  ['People and access', ['people', 'organization', 'keys', 'workspaces']],
-  ['Running', ['health', 'friction', 'jobs', 'connectors']],
-  ['Rules and money', ['records', 'money', 'data', 'changes', 'hub']],
+export interface SetupLink {
+  readonly label: string;
+  readonly icon: IconName;
+  readonly href: string;
+}
+
+/** What is set once for everyone (VAN-5048): the foot of the Control room and Admin's nav both list it. */
+export const ADMIN_SETUP: readonly { readonly title: string; readonly links: readonly SetupLink[] }[] = [
+  {
+    title: 'For everyone',
+    links: [
+      { label: 'Hub settings', icon: 'sliders', href: '/admin/settings' },
+      { label: 'Records and standards', icon: 'book', href: '/admin/records' },
+      { label: 'Organization and rules', icon: 'org', href: '/admin/organization' },
+      { label: 'What is kept', icon: 'layers', href: '/admin/data' },
+      { label: 'Badges', icon: 'star', href: '/admin/badges' },
+    ],
+  },
+  {
+    title: 'Sprout',
+    links: [
+      { label: 'Voice and rules', icon: 'quote', href: sproutHref('voice') },
+      { label: 'Models and computers', icon: 'brain', href: sproutHref('models') },
+      { label: 'Agents and skills', icon: 'bot', href: sproutHref('agents') },
+      { label: 'Rollout waves', icon: 'users', href: sproutHref('people') },
+      { label: 'Limits for everyone', icon: 'coin', href: sproutHref('limits') },
+      { label: 'Safety', icon: 'shield', href: sproutHref('safety') },
+      { label: 'Versions', icon: 'stack', href: sproutHref('versions') },
+    ],
+  },
 ];
+
+/** Every admin page past the Control room, once each, for the palette. */
+export const ADMIN_PAGES: readonly SetupLink[] = [
+  ...new Map(
+    [
+      ...ADMIN_LINKS.map(([, label, icon, href]): SetupLink => ({ label, icon, href })),
+      ...ADMIN_SETUP.flatMap((g) => g.links),
+      { label: 'What jobs cost', icon: 'coin' as const, href: MONEY_JOBS },
+      { label: 'Every limit', icon: 'coin' as const, href: MONEY_LIMITS },
+      ...SPROUT_NAV.flatMap(([, pages]) => pages.map(([page, label]): SetupLink => ({ label: `Sprout, ${label.charAt(0).toLowerCase()}${label.slice(1)}`, icon: 'chat', href: sproutHref(page) }))),
+    ]
+      .reverse()
+      .map((l) => [l.href, l] as const),
+  ).values(),
+].reverse();
 
 /** The Control room, the first page of Admin. */
 export const CONTROL_ROOM = { label: 'Control room', icon: 'overview', href: '/hub' } as const satisfies { readonly label: string; readonly icon: IconName; readonly href: string };
@@ -99,8 +137,8 @@ export interface SettingsNavModel {
   readonly wide: boolean;
   /** An admin room the reader only reads (VAN-2034): what the page says of it. Its acts are off. */
   readonly reads?: string;
-  /** On an admin page: the Sprout section's page on screen, and how many of its problems are open. */
-  readonly sprout?: { readonly on?: SproutPage | 'home'; readonly failures: number };
+  /** On an admin page: its path, so the nav marks the line it is, or is under. */
+  readonly at?: string;
 }
 
 /** Whether two places in the nav are the same. */

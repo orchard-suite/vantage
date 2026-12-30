@@ -7,8 +7,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { LISTS, NARROWS, paneHref, scopeOf, type Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
 import type { PaneModel } from '../../../../hub/src/web/admin-pane/shape.ts';
+import { PageTitle } from '../../kit/marks.tsx';
 import { navigate, useHere } from '../../lib/router.ts';
-import { findIn, inList, LIST_IDS, nameOf, scoped, sentence, shownOf, type Shown } from './facts.ts';
+import { findIn, inList, LIST_IDS, nameOf, scoped, sentence, shownOf, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
 import { Grid, type Go } from './grid.tsx';
 import { Changed, Fails, Money, Needs, Runs, Use } from './panels.tsx';
 import { PopButton, under } from './pop.tsx';
@@ -120,7 +121,9 @@ export function ControlRoomView({ view: m }: { readonly view: PaneModel }) {
   return (
     <div className="op">
       <div className="hd">
-        <h1 className="say">{sentence(x)}</h1>
+        <div className="say">
+          <PageTitle>{sentence(x)}</PageTitle>
+        </div>
         <div className="rt">
           <PopButton label={m.months.find((o) => o.key === m.month)?.label ?? m.monthName}>
             {m.months.map((o) => (

@@ -12,7 +12,7 @@ import { get } from '../../lib/api.ts';
 import { useReads } from '../sprout-console/do.ts';
 import { CallText, giving, HeadActs, SheetLine } from './acts.tsx';
 import { Days, Mk } from './bits.tsx';
-import { calls, fails, lastWords, markOf, money, nameOf, pl, sum, told, untold, used } from './facts.ts';
+import { calls, fails, lastWords, markOf, money, nameOf, pl, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
 import type { Go } from './grid.tsx';
 
 const ROLE = { owner: 'Owns', edit: 'Can edit', read: 'Can read' } as const;
@@ -84,7 +84,8 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
         </p>
       ) : null}
       <Big of={[[money(used(p)), limit], [money(untold(p)), 'not reported'], ...(use ? [[fails(p).toLocaleString('en-US'), `of ${pl(calls(p), 'call')} failed`] as const] : [])]} />
-      {used(p) ? <Days small days={m.days} values={p.spend} told={p.rep} says={`${money(used(p))} used, ${money(told(p))} reported`} /> : null}
+      {used(p) ? <Days small days={m.days} values={p.spend} told={p.rep} seen={p.seen} says={`${money(used(p))} used, ${money(told(p))} reported`} /> : null}
+      {p.sent ? <p className="mut">Their computers sent Tally {money(p.sent)} of agent work. Their agents reported {money(p.said ?? 0)} here.</p> : null}
       {sheet ? <HeadActs acts={sheet.acts} roster={sheet.roster ?? {}} /> : null}
       <H3 note={`${have.length} of ${m.tools.length} held${counted ? `, ${have.filter((t) => p.hold[t.id]![0]).length} used in 30 days` : ''}`}>Tools</H3>
       {[...have, ...not].map((t) => {
@@ -96,10 +97,11 @@ function Person({ m, p, sheet }: { readonly m: PaneModel; readonly p: PanePerson
         <>
           <H3 note={open.length}>Spaces</H3>
           {open.map((w) => (
-            <SheetLine key={w.id} mark={<i />} name={w.name} line={ROLE[p.spaces[w.id]!]} act={sheet?.spaces?.[w.id]} />
+            <SheetLine key={w.id} mark={<i />} name={w.name} line={[ROLE[p.spaces[w.id]!], sheet?.ways?.[w.id]].filter(Boolean).join(', ')} act={sheet?.spaces?.[w.id]} />
           ))}
         </>
       )}
+      {sheet?.groups.map((g) => <Group key={g.title} g={g} sheet={sheet} />)}
     </>
   );
 }

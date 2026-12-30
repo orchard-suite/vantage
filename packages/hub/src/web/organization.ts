@@ -7,14 +7,14 @@
  * Its tabs hold the rest of what Access and Governance held: who sets the
  * rules, with a preview and Undo (VAN-3091); moving things between spaces
  * and registries, with a preview of what it reaches and Undo (VAN-3045);
- * and access. Who rules records lives in Records and standards. A steward reads the scopes they may change.
+ * and the teams. Who rules records lives in Records and standards. A steward reads the scopes they may change.
  */
 import type { Scope } from '../scopes/repo.ts';
 import { depthFirst } from '../scopes/repo.ts';
 import { subtree } from '../scopes/homes.ts';
 import type { OrgFacts } from './organization-data.ts';
 import type { GovModel } from './governance-page.ts';
-import type { AdminAccessModel } from './admin-access.ts';
+import type { OrgTeams } from './org-teams.ts';
 import { usd } from '../revise/prices.ts';
 import { plural } from './library.ts';
 import { orgHref, ORG_GUIDE_ROOM, ORG_TABS, type OrgShow, type OrgTab } from './organization-paths.ts';
@@ -80,7 +80,7 @@ const findingSpace = (href: string): string | undefined => /\/(?:settings\/space
 
 const money = (n: number): string => (n >= 1 ? `$${Math.round(n).toLocaleString('en-US')}` : n > 0 ? usd(n) : '');
 
-export function orgCore(f: OrgFacts, o: { readonly tab: OrgTab; readonly show: OrgShow; readonly scope?: string | undefined; readonly me: string; readonly admin: boolean }): OrgCore {
+export function orgCore(f: OrgFacts, o: { readonly tab: OrgTab; readonly show: OrgShow; readonly scope?: string | undefined; readonly me: string; readonly admin: boolean; readonly room: boolean }): OrgCore {
   const tree = depthFirst(f.view.scopes.filter((s) => f.visible.has(s.id)));
   const byId = new Map(f.view.scopes.map((s) => [s.id, s]));
   const depth = new Map<string, number>();
@@ -123,8 +123,8 @@ export function orgCore(f: OrgFacts, o: { readonly tab: OrgTab; readonly show: O
     { id: 'nospace', label: 'Programs with no space', n: rows.filter((r) => r.noSpace).length, href: orgHref({ ...(pick ? { scope: pick } : {}), tab: o.tab, show: 'nospace' }), on: o.show === 'nospace' },
     { id: 'nosteward', label: 'No steward', n: rows.filter((r) => !r.steward).length, href: orgHref({ ...(pick ? { scope: pick } : {}), tab: o.tab, show: 'nosteward' }), on: o.show === 'nosteward' },
   ];
-  const TAB_WORDS: Readonly<Record<OrgTab, string>> = { scope: 'This area', rules: 'Who sets the rules', move: 'Move things', access: 'Access' };
-  const tabs = ORG_TABS.filter((t) => o.admin || t !== 'access').map((t) => ({ id: t, label: TAB_WORDS[t], href: orgHref({ ...(pick ? { scope: pick } : {}), tab: t, show: o.show }), current: t === o.tab }));
+  const TAB_WORDS: Readonly<Record<OrgTab, string>> = { scope: 'This area', rules: 'Who sets the rules', move: 'Move things', teams: 'Teams' };
+  const tabs = ORG_TABS.filter((t) => o.room || t !== 'teams').map((t) => ({ id: t, label: TAB_WORDS[t], href: orgHref({ ...(pick ? { scope: pick } : {}), tab: t, show: o.show }), current: t === o.tab }));
   const guide = o.admin ? [{ id: 'guide' as const, label: 'Guide', href: ORG_GUIDE_ROOM, current: false }] : [];
   return {
     tab: o.tab,
@@ -245,5 +245,5 @@ export interface OrgModel {
   readonly org: OrgCore;
   readonly rules?: GovModel;
   readonly move?: OrgMove;
-  readonly access?: AdminAccessModel;
+  readonly teams?: OrgTeams;
 }

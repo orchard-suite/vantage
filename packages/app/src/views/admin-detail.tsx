@@ -1,18 +1,16 @@
 /**
- * One workspace and one person in the admin console. A workspace shows
+ * One workspace in the admin console. It shows
  * what it holds, its diagrams as a map sized by bytes, who can do what in
  * it, every diagram with its numbers (move or delete each), how its work
  * flows, what comes in and goes out, its settings, and its latest
- * versions. A person shows what they own, every other workspace they can
- * open, and the rights an admin changes here.
+ * versions.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { CAPS } from '../../../hub/src/web/admin-caps.ts';
-import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 import { PageHeader, PersonFace, PersonName } from '../kit/marks.tsx';
 import { CallForm } from '../kit/settings.tsx';
 import { AreasSection, FoldSection } from './admin-areas.tsx';
-import { AdminAct, AdmSec, DiskBar, DiskWhole, Flows, Named, Pill, Pills, Treemap, ViewAs, WsList } from '../kit/admin.tsx';
+import { AdminAct, AdmSec, DiskBar, DiskWhole, Flows, Named, Pill, Treemap } from '../kit/admin.tsx';
 
 type Ws = ViewOf<'admin-workspace'>;
 
@@ -230,65 +228,6 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
           </ol>
         ) : (
           <p className="none-line">No versions yet.</p>
-        )}
-      </AdmSec>
-    </div>
-  );
-}
-
-export function AdminPerson({ view: m }: { readonly view: ViewOf<'admin-person'> }) {
-  return (
-    <div className="adm">
-      <PageHeader
-        tile={{ form: 'person', who: m.who }}
-        title={m.name}
-        sub={[
-          m.email ?? 'No email',
-          m.since,
-          <a key="r" className="link" href={orgHref({ tab: 'access', person: m.id })}>
-            Everything they reach and rule
-          </a>,
-          m.pills.length ? <Pills key="p" list={m.pills} /> : null,
-        ]}
-        actions={
-          <>
-            {m.self ? <span className="pill">You</span> : null}
-            {m.viewAs ? <ViewAs id={m.id} name={m.name} /> : null}
-            {m.calls.map((c) => (
-              <AdminAct key={c.label} {...c} />
-            ))}
-          </>
-        }
-      />
-      <p className="adm-sum">{m.sum}</p>
-      {m.disk ? <DiskWhole d={m.disk} /> : null}
-      <AdmSec id="s-owns" title="Owns" count={m.owned.length}>
-        <WsList rows={m.owned} />
-      </AdmSec>
-      <AdmSec id="s-member" title="Can also open" count={m.memberships.length} note="Spaces they do not own, with the best role a grant gives them and the grant it comes from.">
-        {m.memberships.length ? (
-          <ul className="a-rows a-table">
-            {m.memberships.map((w) => (
-              <li key={w.slug}>
-                <a className="a-row m-cols" href={w.href}>
-                  <span className="l-name">
-                    <b>
-                      <i className={`a-dot tone-${w.tone}`} aria-hidden="true" />
-                      {w.name}
-                    </b>
-                    <span className="l-sub">{w.sub}</span>
-                  </span>
-                  <span>
-                    <span className={`pill${w.role === 'author' ? ' info' : ''}`}>{w.role === 'author' ? 'Author' : 'Viewer'}</span>
-                  </span>
-                  <span className="l-sub">through {w.via}</span>
-                  <span className="a-num">{w.diagrams}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="none-line">No space beyond their own.</p>
         )}
       </AdmSec>
     </div>

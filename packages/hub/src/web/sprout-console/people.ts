@@ -1,10 +1,10 @@
 /** Who may use Sprout, a wave at a time; what the next wave still lacks; and a person's first day with it. */
-import { dayOf } from '../../day.ts';
+import { calendarDay, dayOf } from '../../day.ts';
 import { memberNames } from '../../sprout/members.ts';
 import { TRY_DEFAULT } from '../../sprout/rollout-settings.ts';
 import { begun, dayWords, type Wave } from '../../sprout/rollout.ts';
 import { bar, pill, row, section, when, type Act, type Block, type Call, type Field, type Form, type Part, type Who } from './blocks.ts';
-import { appTitles, count, lastDays, people, peopleUse, usedIn, type PersonUse } from './facts.ts';
+import { appTitles, count, lastDays, people, peopleUse, usedIn, type PersonUse, type Span } from './facts.ts';
 import { API, roster, SETTINGS, toggle, type Page } from './page-kit.ts';
 import { OWN_TOOLS, readiness, wantSignIn } from './ready.ts';
 
@@ -18,19 +18,47 @@ const waveFields = (w: Wave | undefined, who: readonly Who[]): Field[] => [
 const waveUrl = (name: string): string => `${API}/waves/${encodeURIComponent(name)}`;
 const waveForm = (w: Wave, who: readonly Who[]): Form => ({ method: 'PUT', url: waveUrl(w.name), fields: waveFields(w, who), save: 'Save', remove: { label: 'Take the wave away', method: 'DELETE', url: waveUrl(w.name), confirm: `Take ${w.name} away? Its people start when everyone else does.` } });
 
+/** Weeks the bars go back, and how many waves they tell apart; the rest stand together. */
+const WEEKS = 8;
+const TOLD = 3;
+
+/** Of the people who have Sprout now, who used it each week, by wave; and how many made a habit of it. */
+function usedEachWeek(folk: readonly PersonUse[], waves: readonly Wave[], spans: readonly Span[], used: readonly ReadonlySet<string>[], today: string): Block {
+  const has = folk.filter((u) => u.has);
+  const shown = waves.filter((w) => begun(w.starts, today)).slice(0, TOLD).map((w) => w.name);
+  const rest = has.filter((u) => !shown.includes(u.wave)).length;
+  const names = [...shown.map((n) => ({ name: n, size: has.filter((u) => u.wave === n).length })), ...(rest || !shown.length ? [{ name: shown.length ? 'Everyone else' : 'Everyone', size: rest }] : [])];
+  const at = new Map(has.map((u) => [u.id, shown.includes(u.wave) ? shown.indexOf(u.wave) : names.length - 1]));
+  const habit = has.filter((u) => u.days >= 3).length;
+  return section('used', 'Used it each week', [
+    {
+      kind: 'stack',
+      says: 'Of the people who have Sprout now, who used it each week, by wave',
+      names: names.map((n) => `${n.name}, ${count(n.size)} people`),
+      bars: spans.map((span, i) => {
+        const by = names.map(() => 0);
+        for (const id of used[i]!) if (at.has(id)) by[at.get(id)!]!++;
+        return { label: calendarDay(span.to, span.to), values: by };
+      }),
+    },
+  ], { says: `${count(habit)} of ${count(has.length)} use it three days a week or more.` });
+}
+
 const plural = (n: number): string => `${count(n)} ${n === 1 ? 'person' : 'people'}`;
 
 export const peoplePage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
   const today = dayOf();
-  const [folk, used, want, title, members] = await Promise.all([
+  const spans = Array.from({ length: WEEKS }, (_, i) => lastDays(7, WEEKS - 1 - i, today));
+  const [folk, weeks, want, title, members] = await Promise.all([
     peopleUse(db, p.orgId, s, today),
-    usedIn(db, p.orgId, [lastDays(7, 0, today)]).then((u) => u[0]!),
+    usedIn(db, p.orgId, spans),
     wantSignIn(db, p.orgId, today),
     appTitles(db, p.orgId),
     Promise.all(s.waves.map((w) => memberNames(db, p.orgId, w.who))),
   ]);
+  const used = weeks.at(-1)!;
   const inWave = (name: string): PersonUse[] => folk.filter((u) => u.wave === name);
   const usedBy = (who: readonly PersonUse[]): Act => {
     const n = who.filter((u) => used.has(u.id)).length;
@@ -93,6 +121,7 @@ export const peoplePage: Page = async (a) => {
   const others = s.rollout.others_see || (starts ? `Sprout starts for you on ${dayWords(starts)}.` : 'Sprout has not started for you yet.');
   const blocks: Block[] = [
     section('waves', 'Waves', waves),
+    usedEachWeek(folk, s.waves, spans, weeks, today),
     ...when(target.length, section('ready', next ? `Getting ${next.name} ready` : 'Getting everyone ready', missing)),
     section('first', 'Their first day', [
       row('Welcome note', `${s.rollout.welcome ? `"${s.rollout.welcome}"` : 'Not written yet.'} From you, in the chat, the first time they open it.`, ...edit(text('rollout.welcome', 'The note they read first', s.rollout.welcome, { rows: 4, max: 600, hint: 'Like: Hello. Sprout can find a file, draft a reply, or look up a number. Nobody else reads your chats.' }))),
@@ -106,5 +135,5 @@ export const peoplePage: Page = async (a) => {
     ]),
   ];
   const add: Act = { kind: 'form', label: 'Add a wave', main: true, form: { says: s.waves.length || s.rest !== 'now' ? 'Whoever you put in it leaves the wave they were in.' : `Everyone has Sprout now, and keeps it. Set "${restWord}" to "Not yet" to start it a wave at a time.`, method: 'POST', url: `${API}/waves`, fields: waveFields(undefined, []), save: 'Add the wave' } };
-  return { title: 'People and rollout', says: 'Who may use Sprout, and who gets it next.', acts: [...when(a.acts, add)], blocks, ...(await roster(a, 'team', 'person')) };
+  return { title: 'Rollout waves', says: 'Who may use Sprout, and who gets it next.', acts: [...when(a.acts, add)], blocks, ...(await roster(a, 'team', 'person')) };
 };

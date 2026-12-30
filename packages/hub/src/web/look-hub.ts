@@ -18,9 +18,9 @@ export const HUB_CSS = `
 .op .lnk{color:var(--accent-ink);font-weight:510;background:none;border:0;cursor:pointer;font-size:inherit}
 .op .lnk:hover{text-decoration:underline}
 .op .cap{font:500 12px/1.2 var(--font);color:var(--muted)}
-.op :focus-visible,.osheet :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.op :focus-visible,.osheet :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-xs)}
 /* the marks: what a square says about a person and a tool */
-:is(.op,.osheet) .mk{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;flex:none}
+:is(.op,.osheet) .mk{display:inline-block;width:14px;height:14px;border-radius:var(--r-xs);vertical-align:-2px;flex:none}
 :is(.op,.osheet) .mk.use{background:var(--ink2)}
 :is(.op,.osheet) .mk.idle{box-shadow:inset 0 0 0 1.5px var(--faint)}
 :is(.op,.osheet) .mk.fail{background:var(--bad-fill)}
@@ -30,8 +30,8 @@ export const HUB_CSS = `
 .op .legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:12px;align-items:center}
 .op .legend span{display:inline-flex;align-items:center;gap:7px}
 /* the sheet: everything about one thing, over the page */
-.osheet{position:fixed;inset:0 0 0 auto;width:min(520px,100vw);height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--panel);box-shadow:var(--shadow3);overflow-y:auto;overscroll-behavior:contain;color:var(--ink);font:400 var(--fs-m)/1.45 var(--font);transition:transform .2s var(--ease)}
-.osheet::backdrop{background:var(--scrim);opacity:.55;transition:opacity .16s}
+.osheet{position:fixed;inset:0 0 0 auto;width:min(520px,100vw);height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--panel);box-shadow:var(--shadow3);overflow-y:auto;overscroll-behavior:contain;color:var(--ink);font:400 var(--fs-m)/1.45 var(--font);transition:transform var(--d-2) var(--ease)}
+.osheet::backdrop{background:var(--scrim);opacity:.55;transition:opacity var(--d-2)}
 @starting-style{.osheet[open]{transform:translateX(100%)}.osheet[open]::backdrop{opacity:0}}
 .osheet>.in{position:relative;min-height:100%;padding:22px 26px 40px}
 .osheet *{box-sizing:border-box}
@@ -42,7 +42,7 @@ export const HUB_CSS = `
 .osheet .mut{color:var(--muted)}
 .osheet .bad{color:var(--bad-ink)}
 .osheet .warn{color:var(--lane-approve)}
-.osheet .x{position:absolute;top:18px;right:18px;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:20px;text-align:center;cursor:pointer}
+.osheet .x{position:absolute;top:18px;right:18px;width:36px;height:36px;border:0;border-radius:var(--r-m);background:none;color:var(--muted);font-size:20px;text-align:center;cursor:pointer}
 .osheet .x:hover{background:var(--hover);color:var(--ink)}
 .osheet .r{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:36px;border-top:1px solid var(--line);padding:5px 0}
 .osheet .r .nm{overflow-wrap:anywhere}
@@ -55,14 +55,15 @@ export const HUB_CSS = `
 .osheet .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .osheet .big{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 34px;margin-top:18px}
 .osheet .big b{font:400 30px/1 var(--display);display:block}
-.osheet .flag{margin-top:14px;padding:9px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink)}
+.osheet .flag{margin-top:14px;padding:9px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
 .osheet .flag.b{background:var(--bad-bg);color:var(--bad-ink)}
 :is(.op,.osheet) .dayb{display:flex;align-items:flex-end;gap:2px;height:52px;margin-top:8px;border-bottom:1px solid var(--line2)}
-:is(.op,.osheet) .dayb i{flex:1;background:var(--bar);position:relative;min-height:0;border-radius:2px 2px 0 0}
-:is(.op,.osheet) .dayb i u{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:2px 2px 0 0}
+:is(.op,.osheet) .dayb i{flex:1;background:var(--bar);position:relative;min-height:0;border-radius:var(--r-2xs) var(--r-2xs) 0 0}
+:is(.op,.osheet) .dayb i u{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:var(--r-2xs) var(--r-2xs) 0 0}
+:is(.op,.osheet) :is(.dayb,.chart) i s{position:absolute;left:0;right:0;background:var(--path-violet)}
 :is(.op,.osheet) .ax{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:5px}
-.op-pop{position:fixed;inset:auto;margin:0;border:0;background:var(--raise);box-shadow:var(--shadow3);border-radius:10px;padding:6px;min-width:230px;max-height:340px;overflow:auto;font:400 13px/1.35 var(--font);color:var(--ink)}
-.op-pop :is(button,a){text-decoration:none;display:flex;width:100%;justify-content:space-between;gap:16px;padding:8px 10px;border-radius:6px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.op-pop{position:fixed;inset:auto;margin:0;border:0;background:var(--raise);box-shadow:var(--shadow3);border-radius:var(--r-ml);padding:6px;min-width:230px;max-height:340px;overflow:auto;font:400 13px/1.35 var(--font);color:var(--ink)}
+.op-pop :is(button,a){text-decoration:none;display:flex;width:100%;justify-content:space-between;gap:16px;padding:8px 10px;border-radius:var(--r-s);border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .op-pop :is(button,a):is(:hover,:focus-visible,[aria-current]){background:var(--hover)}
 .op-pop small{color:var(--muted);font-size:12px}
 .op-pop .pg{padding:10px 10px 4px;color:var(--muted);font-size:12px}
@@ -71,6 +72,7 @@ export const HUB_CSS = `
 .op{container-type:inline-size}
 .op .hd{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;flex-wrap:wrap}
 .op .say{font:400 30px/1.14 var(--display);letter-spacing:-.015em;max-width:760px;text-wrap:balance;flex:1 1 380px}
+.op .say h1{font:inherit;letter-spacing:inherit;color:inherit}
 .op .hd .rt{display:flex;gap:8px;flex:none}
 .op .scope{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 16px;position:relative}
 .op .scope .fi{flex:0 1 330px;min-width:200px}
@@ -105,7 +107,7 @@ export const HUB_CSS = `
 .op .g td.bt{text-align:right;padding:0 6px;font-variant-numeric:tabular-nums}
 .op .g td .c{display:block;width:100%;padding:6px 0;text-align:center}
 .op .g td .c:hover .mk{box-shadow:0 0 0 2px var(--accent)}
-.op .hbar{display:block;margin:4px auto 0;width:28px;height:5px;border-radius:2px;background:var(--line);position:relative;overflow:hidden}
+.op .hbar{display:block;margin:4px auto 0;width:28px;height:5px;border-radius:var(--r-2xs);background:var(--line);position:relative;overflow:hidden}
 .op .hbar i,.op .hbar u,.op .hbar s{position:absolute;left:0;top:0;bottom:0;background:var(--bar)}
 .op .hbar u{background:var(--ink2)}
 .op .hbar s{background:var(--bad-fill)}
@@ -114,7 +116,7 @@ export const HUB_CSS = `
 .op .rl{font-size:12px;color:var(--ink2)}
 .op .rl.owner{font-weight:640;color:var(--ink)}
 .op .rl.read{color:var(--muted)}
-.op .dy{display:inline-block;width:15px;height:15px;border-radius:3px;background:var(--line);vertical-align:-3px}
+.op .dy{display:inline-block;width:15px;height:15px;border-radius:var(--r-xs);background:var(--line);vertical-align:-3px}
 .op .bpans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 36px;margin-top:34px}
 .op .bpan{min-width:0;border-top:1px solid var(--line2);padding-top:12px}
 .op .bpan.full{grid-column:1/-1}
@@ -127,18 +129,19 @@ export const HUB_CSS = `
 .op .li p{grid-column:2;color:var(--muted)}
 .op .li b{font-weight:510}
 .op .hb{display:grid;grid-template-columns:minmax(0,150px) minmax(40px,1fr) auto;gap:12px;align-items:center;min-height:30px}
-.op .hb .t{height:10px;border-radius:2px;background:var(--bar);position:relative;min-width:2px;overflow:hidden}
+.op .hb .t{height:10px;border-radius:var(--r-2xs);background:var(--bar);position:relative;min-width:2px;overflow:hidden}
 .op .hb .t u{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
 .op .hb .t.r{background:var(--bad-fill)}
 .op .op-small{font:400 13px var(--font)}
 .op .lead{font:400 26px/1.1 var(--display);margin:2px 0}
 .op .chart{display:flex;align-items:flex-end;gap:3px;height:128px;border-bottom:1px solid var(--line2);margin-top:8px}
-.op .chart i{flex:1;background:var(--bar);position:relative;border-radius:2px 2px 0 0}
-.op .chart i u{position:absolute;inset:auto 0 0;background:var(--accent);border-radius:2px 2px 0 0}
+.op .chart i{flex:1;background:var(--bar);position:relative;border-radius:var(--r-2xs) var(--r-2xs) 0 0}
+.op .chart i u{position:absolute;inset:auto 0 0;background:var(--accent);border-radius:var(--r-2xs) var(--r-2xs) 0 0}
 .op .bkey{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap;background:none;box-shadow:none;padding:0;border:0}
 .op .bkey .told{background:var(--accent)}
 .op .bkey .lost{background:var(--bar)}
-.op .bkey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.op .bkey .seen{background:var(--path-violet)}
+.op .bkey i{display:inline-block;width:10px;height:10px;border-radius:var(--r-2xs);margin-right:6px;vertical-align:-1px}
 .op .runs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 36px}
 .op .runs button{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);width:100%}
 .op .runs button:hover b{color:var(--accent-ink);text-decoration:underline}
@@ -148,13 +151,16 @@ export const HUB_CSS = `
 .op .says{margin:-6px 0 14px;color:var(--muted)}
 .op .chg{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}
 .op .bnone{color:var(--muted);padding:10px 0}
+.op .whole{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:13px}
+.op .whole a{color:var(--accent-ink);font-weight:510;text-decoration:none}
+.op .whole a:hover{text-decoration:underline}
 @container (min-width:1340px){.op .pane{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr}.op .bside{grid-column:2;grid-row:1/3}.op .brest{grid-column:1}.op .base{grid-column:1/-1}.op .bside{border-top:1px solid var(--line2);padding-top:12px;margin:0}.op .bside .bpans{margin-top:0;grid-template-columns:1fr}.op .bside .bpan:first-child{border-top:0;padding-top:0}}
 @container (max-width:760px){.op .bpans{grid-template-columns:minmax(0,1fr)}.op .runs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.op .say{font-size:25px}.op .g .nm{width:150px;min-width:150px}.op .g tr.p .who{padding-left:24px}.op .runs{grid-template-columns:1fr}.op .chg{grid-template-columns:minmax(0,1fr) auto}.op .chg .mut{grid-column:1/-1}.op .scope .fi{flex:1 1 100%;height:42px}.op .gh .legend{margin-left:0}.op .g tr.p :is(td,th){height:42px}.op .hb{grid-template-columns:minmax(0,120px) minmax(30px,1fr) auto}}
 .op .g.d thead th{height:44px}
 .op .g thead .day{min-width:19px;padding-bottom:8px;font-size:12px;color:var(--muted)}
 .op .g td.bt,.op .g th.bt{white-space:nowrap}
-.op .g .chev svg{display:block;margin:auto;transition:transform .12s}
+.op .g .chev svg{display:block;margin:auto;transition:transform var(--d-1)}
 .op .g .chev[aria-expanded=true] svg{transform:rotate(90deg)}
 .op .lists{display:flex;flex-wrap:wrap;gap:6px}
 .op .lists .chip b{font-weight:640;font-variant-numeric:tabular-nums}

@@ -14,15 +14,19 @@ import { jobRuns } from '../../jobs/meter.ts';
 import { counted } from '../../money/ai-spend.ts';
 import { personDays } from '../../money/days.ts';
 import { gatewayRead, type GatewayRead } from '../../money/gateway.ts';
+import { machinesRead } from '../../money/machines.ts';
 import { pricesOf } from '../../revise/prices.ts';
-import { appName, linesOf, monthDays } from '../money-days.ts';
-import { modelWord } from '../sprout-console/cost.ts';
-import { appTitles } from '../sprout-console/facts.ts';
+import { appName, linesOf, machOf, monthDays, repOf } from '../money-days.ts';
+import { appTitles, modelWord } from '../sprout-console/facts.ts';
 import type { Apart, Cut, CutId } from './shape.ts';
 
 export interface PersonMoney {
   readonly spend: readonly number[];
   readonly rep: readonly number[];
+  readonly seen: readonly number[];
+  /** What their computers sent Tally in the month, and what their agents reported here: counts of their own, never added to what was used (ORC-4016). */
+  readonly sent?: number;
+  readonly said?: number;
   readonly asked: readonly number[];
   readonly counted: number;
   readonly cuts: Readonly<Record<CutId, Cut>>;
@@ -35,6 +39,10 @@ export interface Spent {
   readonly apart: readonly Apart[];
   /** Agents started this month that never asked for their instructions, and by how many people. */
   readonly unstacked: { readonly runs: number; readonly people: number };
+  /** How many people ran agents, and how many of them sent no cost of any run. */
+  readonly silent: { readonly people: number; readonly of: number };
+  /** What computers sent Tally (VAN-5074): read, failed with why, or not read by this hub. */
+  readonly computers: { readonly state: 'off' } | { readonly state: 'failed'; readonly error: string } | { readonly state: 'read'; readonly over?: { readonly day: string; readonly sent: number; readonly used: number } };
 }
 
 /** The gateway key the hub's own model runs on: its people are named one by one below, so the key is not counted again. */
@@ -47,14 +55,17 @@ const AREA = 'Restricted areas';
 class Row {
   readonly spend: number[];
   readonly rep: number[];
+  readonly seen: number[];
   readonly asked: number[];
+  sent = 0;
+  said = 0;
   counted = 0;
   readonly cuts: Record<CutId, Map<string, number>> = { space: new Map(), model: new Map(), job: new Map() };
   readonly #at: ReadonlyMap<string, number>;
   constructor(at: ReadonlyMap<string, number>) {
     this.#at = at;
     const none = (): number[] => Array.from({ length: at.size }, () => 0);
-    [this.spend, this.rep, this.asked] = [none(), none(), none()];
+    [this.spend, this.rep, this.seen, this.asked] = [none(), none(), none(), none()];
   }
   /** What the hub paid that day: used, and known to it. */
   paid(day: string, usd: number): void {
@@ -65,6 +76,11 @@ class Row {
     if (i === undefined) return;
     this.spend[i]! += used;
     this.rep[i]! += told;
+  }
+  /** A day nobody reported, that their own computer sent Tally. */
+  saw(day: string, usd: number): void {
+    const i = this.#at.get(day);
+    if (i !== undefined) this.seen[i]! += usd;
   }
   ask(day: string, n: number): void {
     const i = this.#at.get(day);
@@ -94,10 +110,12 @@ const line = (v: readonly number[]): readonly number[] => (v.some((n) => n >= 0.
 type Usage = readonly { readonly model: string; readonly input: number; readonly output: number; readonly cacheRead: number; readonly cacheWrite: number }[];
 
 const COPY_MS = 60_000;
-const copies = new Map<string, { readonly at: number; readonly spent: Promise<Spent> }>();
+const kept = new WeakMap<AppContext['db'], Map<string, { readonly at: number; readonly spent: Promise<Spent> }>>();
 
 /** The month's money, counted at most once a minute in a process: what people press on the page reads the same counts. */
 export function spentIn(ctx: AppContext, orgId: string, month: Date, now = new Date()): Promise<Spent> {
+  const copies = kept.get(ctx.db) ?? new Map<string, { readonly at: number; readonly spent: Promise<Spent> }>();
+  kept.set(ctx.db, copies);
   const key = `${orgId} ${monthKey(month)}`;
   const hit = copies.get(key);
   if (hit && now.getTime() - hit.at < COPY_MS) return hit.spent;
@@ -108,9 +126,6 @@ export function spentIn(ctx: AppContext, orgId: string, month: Date, now = new D
   return spent;
 }
 
-/** Forgets the counts, for a hub that changed its rows under them. */
-export const forgetSpent = (): void => copies.clear();
-
 async function count(ctx: AppContext, orgId: string, month: Date, now: Date): Promise<Spent> {
   const db = ctx.dbRead;
   const until = addMonths(month, 1);
@@ -118,11 +133,12 @@ async function count(ctx: AppContext, orgId: string, month: Date, now: Date): Pr
   const { shown } = monthDays(key, dayOf(now));
   const span = [orgId, `${key}-01`, shown.at(-1)!] as const;
   const zone = timeZone();
-  const [folk, places, title, gateway, days, kept, counts, helpers, runs, jobs] = await Promise.all([
+  const [folk, places, title, gateway, machines, days, kept, counts, helpers, runs, jobs] = await Promise.all([
     people(db, orgId),
     spaces(db, orgId),
     appTitles(db, orgId),
     gatewayRead(ctx, key, now.getTime()),
+    machinesRead(ctx, key, now.getTime()),
     personDays(db, orgId, month, until, zone),
     db.query<{ person: string; day: string; turns: number }>("select user_id as person, to_char(day, 'YYYY-MM-DD') as day, turns from sprout_person_days where org_id = $1 and day between $2::date and $3::date", span),
     db.query<{ person: string; day: string; what: 'model' | 'chief' | 'hub'; key: string; total: number }>("select user_id as person, to_char(day, 'YYYY-MM-DD') as day, what, key, total from sprout_person_counts where org_id = $1 and day between $2::date and $3::date and what in ('model', 'chief', 'hub')", span),
@@ -154,12 +170,20 @@ async function count(ctx: AppContext, orgId: string, month: Date, now: Date): Pr
     return r;
   };
   const read = gateway.state === 'read';
-  const lines = linesOf({ members, gateway, days }, read ? gateway.keys.filter((k) => k.person || appName(k.key) !== HUB_KEY) : []);
+  const three = read && machines.state === 'read';
+  const lines = linesOf({ members, gateway, days }, read ? gateway.keys.filter((k) => k.person || appName(k.key) !== HUB_KEY) : [], three ? machines.value : []);
   for (const l of lines) {
     const r = l.app ? get(apart, l.name) : l.id ? get(rows, l.id) : get(apart, 'People with no account here');
     if (!read) for (const [d, v] of l.rep) r.paid(d, v);
     // A day with any report is a day the hub was told of, as the counts in Money say it.
-    else for (const [d, v] of l.used) r.put(d, v, l.app ? 0 : (l.rep.get(d) ?? 0) > 0 ? v : 0);
+    else
+      for (const [d, v] of l.used) {
+        const told = !l.app && (l.rep.get(d) ?? 0) > 0;
+        r.put(d, v, told ? v : 0);
+        if (!told && (l.mach.get(d) ?? 0) > 0) r.saw(d, v);
+      }
+    r.sent += machOf(l);
+    r.said += repOf(l);
   }
   for (const k of kept) get(rows, k.person).ask(k.day, k.turns);
   const chief = new Map<string, number>();
@@ -204,12 +228,23 @@ async function count(ctx: AppContext, orgId: string, month: Date, now: Date): Pr
     if (j.model) r.cut('model', modelWord(j.model), j.cost);
   }
   const loose = days.filter((d) => d.unstacked > 0);
+  const ranBy = new Map<string, boolean>();
+  for (const d of days) if (d.runs) ranBy.set(d.person, (ranBy.get(d.person) ?? false) || d.priced > 0);
+  // A day the computers sent more than the gateway counted is a finding, never a sum (ORC-4016).
+  const over = three
+    ? shown
+        .map((day) => ({ day, sent: cents(lines.reduce((s, l) => s + (l.mach.get(day) ?? 0), 0)), used: cents(lines.reduce((s, l) => s + (l.used.get(day) ?? 0), 0)) }))
+        .filter((x) => x.sent - x.used >= 1)
+        .sort((a, b) => b.sent - b.used - (a.sent - a.used))[0]
+    : undefined;
   return {
     days: shown,
     gateway,
-    people: new Map([...rows].map(([id, r]) => [id, { spend: line(r.spend), rep: line(r.rep), asked: r.asked.some(Boolean) ? r.asked : [], counted: cents(r.counted), cuts: r.shares() }])),
-    apart: [...apart].map(([name, r]) => ({ name, spend: line(r.spend), rep: line(r.rep), cuts: r.shares() })).filter((r) => r.spend.length).sort((a, b) => sum(b.spend) - sum(a.spend)),
+    people: new Map([...rows].map(([id, r]) => [id, { spend: line(r.spend), rep: line(r.rep), seen: line(r.seen), ...(three ? { sent: cents(r.sent), said: cents(r.said) } : {}), asked: r.asked.some(Boolean) ? r.asked : [], counted: cents(r.counted), cuts: r.shares() }])),
+    apart: [...apart].map(([name, r]) => ({ name, spend: line(r.spend), rep: line(r.rep), seen: line(r.seen), cuts: r.shares() })).filter((r) => r.spend.length).sort((a, b) => sum(b.spend) - sum(a.spend)),
     unstacked: { runs: loose.reduce((s, d) => s + d.unstacked, 0), people: new Set(loose.map((d) => d.person)).size },
+    silent: { people: [...ranBy.values()].filter((priced) => !priced).length, of: ranBy.size },
+    computers: machines.state === 'read' ? { state: 'read', ...(over ? { over } : {}) } : machines.state === 'failed' ? { state: 'failed', error: machines.error } : { state: 'off' },
   };
 }
 
