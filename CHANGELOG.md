@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.89.1](https://github.com/orchard-suite/vantage/compare/v11.89.0...v11.89.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** leave the journal off made for you ([6b14991](https://github.com/orchard-suite/vantage/commit/6b14991d765f4612973d3e594d454b582238e0d4))
+
 ## [11.89.0](https://github.com/orchard-suite/vantage/compare/v11.88.0...v11.89.0) (2026-12-30)
 
 ### Features
