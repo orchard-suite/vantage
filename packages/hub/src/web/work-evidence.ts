@@ -1,17 +1,19 @@
 /**
  * What an item page says about where the item stands (VAN-3059, VAN-2031):
- * the evidence that carried its commits, as rows (each release, branch,
- * deployment, and pipeline whose tests passed, newest first), and the approvals the reader may not make and
+ * where its commits went, as rows (each release, branch, deployment, and
+ * pipeline whose tests passed that carried one, and each commit that
+ * landed and nothing has carried yet, newest first), and the approvals the reader may not make and
  * why.
  */
 import type { LifecycleMove } from '@vantage/model';
-import { parseCarrierTarget, parseReleaseTarget } from '../tracking/commit-target.ts';
+import { parseCarrierTarget, parseCommitTarget, parseReleaseTarget } from '../tracking/commit-target.ts';
 import { approvalBar, mayMake, shapedMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import type { ItemState } from '../tracking/state.ts';
 
 export interface EvidenceRow {
-  readonly kind: 'release' | 'branch' | 'deployed' | 'tested';
+  /** What carried the commit; `landed` when nothing has yet. */
+  readonly kind: 'release' | 'branch' | 'deployed' | 'tested' | 'landed';
   readonly name: string;
   readonly repository: string;
   readonly sha: string;
@@ -29,6 +31,11 @@ export function evidenceRows(links: ItemState['links']): EvidenceRow[] {
       const c = parseCarrierTarget(kind, l.target);
       if (c) out.push({ kind, name: c.name, repository: c.repository, sha: c.sha, at: c.at });
     }
+  }
+  const carried = new Set(out.map((x) => `${x.repository}@${x.sha}`));
+  for (const l of links) {
+    const c = l.rel === 'proof' ? parseCommitTarget(l.target) : undefined;
+    if (c && !carried.has(`${c.repository}@${c.sha}`)) out.push({ kind: 'landed', name: '', repository: c.repository, sha: c.sha, at: c.at });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }

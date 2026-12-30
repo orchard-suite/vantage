@@ -270,7 +270,7 @@ export interface ItemModel {
   readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
-const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Deployed to', tested: 'Tests passed in' } as const;
+const KIND_TEXT = { release: 'Released in', branch: 'On branch', deployed: 'Deployed to', tested: 'Tests passed in', landed: 'Landed' } as const;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`);
 const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
@@ -522,7 +522,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.failed ? { failed: { stage: stateWords(c.failed.stage), what: c.failed.what, ...(c.failed.link ? { link: c.failed.link } : {}), at: c.failed.at } } : {}),
     ...(m.alignment ? { alignment: alignmentModel(c.key, m.alignment, m.keys) } : {}),
     ...(m.evidence?.length || m.barred?.length
-      ? { standing: { rows: (m.evidence ?? []).map((x) => ({ text: `${KIND_TEXT[x.kind]} ${x.name}`, repo: x.repository.split('/').slice(-2).join('/'), full: `${x.repository}@${x.sha}`, sha: x.sha.slice(0, 8), at: x.at })), barred: [...byWhy].map(([why, labels]) => ({ labels, why })) } }
+      ? { standing: { rows: (m.evidence ?? []).map((x) => ({ text: `${KIND_TEXT[x.kind]} ${x.name}`.trimEnd(), repo: x.repository.split('/').slice(-2).join('/'), full: `${x.repository}@${x.sha}`, sha: x.sha.slice(0, 8), at: x.at })), barred: [...byWhy].map(([why, labels]) => ({ labels, why })) } }
       : {}),
     ...(proposal ? { proposal } : {}),
     ...(m.insight

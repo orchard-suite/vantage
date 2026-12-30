@@ -56,7 +56,8 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
   if (look === 'unproven' && !c.awaitsProof) return { look: 'word', eyebrow: own ? 'Done on your word' : "Done on someone's word", head: `${state}.`, line: own ? 'It names no proof. Find it in your mail and Teams to certify it.' : 'It names no proof.', facts };
   if (look === 'unproven') {
     const shas = new Set(evidence.map((x) => x.sha));
-    const unreleased = shas.size > 0 && new Set(evidence.filter((x) => x.kind === 'release').map((x) => x.sha)).size < shas.size;
+    // With a part still open, a release alone does not prove it.
+    const unreleased = parts.done >= parts.total && shas.size > 0 && new Set(evidence.filter((x) => x.kind === 'release').map((x) => x.sha)).size < shas.size;
     return { look, eyebrow: "Done on someone's word", head: `${state}, not proven yet.`, line: 'The proof it names has not certified it yet.', facts, ...(unreleased ? { ships: true as const } : {}) };
   }
   if (look === 'dropped') return { look, eyebrow: state, head: 'Not doing this.', line: `${state} ${on(day)}.`, facts: [] };
