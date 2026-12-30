@@ -7,7 +7,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import { ATTACHMENT_IMAGE_TYPES, ATTACHMENT_MAX_BYTES } from '../sprout/attachment-kinds.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
+import { storedFile } from '../tracking/item-pages.ts';
 
 /** A picture a read hands over, as the tool answers it. */
 export interface ReadImage {
@@ -23,8 +24,8 @@ const FILE = /^files\/([\w-]+)$/;
 export const fileIn = (part: string | undefined): string | undefined => (part ? FILE.exec(part)?.[1] : undefined);
 
 export async function itemFile(ctx: AppContext, p: Principal, key: string, id: string, room: boolean): Promise<{ readonly text: string; readonly image?: ReadImage }> {
-  const f = await findItem(ctx, p, key);
-  const [row] = await ctx.db.query<{ name: string; content_type: string; size: number; blob_key: string }>('select name, content_type, size, blob_key from item_files where id = $1 and item_id = $2', [id, f.item.id]);
+  const f = await findReadable(ctx, p, key);
+  const row = await storedFile(ctx, f, id);
   if (!row) throw new HttpError(404, `${f.item.key} has no file ${id}; vantage_read ${f.item.key}#files lists them`);
   const said = `${row.name}  ${row.content_type}  ${Number(row.size).toLocaleString('en-US')} bytes`;
   const at = `${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${id}`;

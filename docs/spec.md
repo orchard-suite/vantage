@@ -4926,7 +4926,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries started work gives it an owner by rule (its
-  scope's steward, then the person who asked for it, then its space's
+  scope's steward, then the person who asked for it, except for a request
+  from outside its space, then its space's
   owner) or, when no rule names one, picks one of the space's people
   itself and asks nobody, in the same pass (VAN-3186), except on an item a
   tracker mirrors, whose owner is set in the tracker; it withdraws its
@@ -6892,7 +6893,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or incident it became (a move may need `link:<rel>`). Its lifecycle is
   open, mitigating, accepted, closed, realized. A request is filed by
   the space's members and the filers it names (VAN-2027: a filer
-  files and opens nothing else; the organization's filer row, which a
+  files, reads requests in public, and opens nothing else; the organization's filer row, which a
   space gets with its first request kind, is the open door), with its title, its body, its type, and the labels that type asks, from
   `/request/<space>`, the verbs, or a module. The types are a list in
   the kind block (`types`: a name, a nature, the labels its form asks,
@@ -6902,7 +6903,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
-  accepted, resolved, declined, duplicate, withdrawn. A request stays
+  accepted, resolved, declined, duplicate, withdrawn. A request is read
+  whole, in public, or not at all (VAN-3155 points 10 to 12), which one
+  function answers (`findReadable` in `tracking/access.ts`; `findItem`
+  answers the whole alone and refuses a public reader). The space's
+  people, its owner, and its holders read it whole. Its asker, a person
+  it asks, a watcher, and while it is open everyone who may file there
+  read its public view: `tracking/public-view.ts` and
+  `tracking/public-log.ts` build it from a list of what is shown, and
+  every way out (the page, the API, the text, the change feed, a list, a
+  search, a notice, Sprout) draws from them, so a new field or event is
+  hidden until it is listed. The work it became shows its title and
+  state, and in a restricted or a personal space its state alone. A type
+  says whether its requests are open, private when it does not say; its
+  asker may keep one private, and only they open it again. Each note on a
+  request carries its audience, the team's unless its writer says public;
+  the asker's words, the note on a resolve or a decline, and a question
+  to the asker are always public, and a note's audience changes only by a
+  `note-audience` event. A file follows its note. The asker may add a
+  note with files, change their title and words, and mark it a duplicate
+  of one they can read. An asker from outside the space is never its
+  owner by default, since an owner reads it whole. A request stays
   open until its asker has what they asked for (VAN-3155): accepting
   needs its work (the `work` need: an item that came from it, or a
   `proof` link to work that exists, an item or another hub's item read

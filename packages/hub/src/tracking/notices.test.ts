@@ -141,7 +141,9 @@ views:
     // Its proof resolves the request (VAN-3155), and the asker reads what shipped.
     expect(heard.map((n) => [n.kind, n.title])).toEqual([['request', `${asked} is resolved: Show the sale price`]]);
     expect(heard[0]!.body).toContain(`/w/${ws.slug}/work/${asked}`);
-    expect(heard[0]!.body).toContain(`What it became is done: ${work} Strike the list price`);
+    // The work is in ada's own space, so its asker hears that it is done and never what it is.
+    expect(heard[0]!.body).toContain('What it became is done: work in a space of its own.');
+    expect(heard[0]!.body).not.toContain('Strike the list price');
   });
 
   test('a note that names a person who may read the space tells them', async () => {

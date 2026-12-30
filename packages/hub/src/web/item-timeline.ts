@@ -16,7 +16,7 @@ import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, taggedText } from '../tracking/event-text.ts';
+import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, openedText, taggedText } from '../tracking/event-text.ts';
 import { maskedWords, withheldWords } from '../tracking/masked.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -26,6 +26,8 @@ import { spendOnItem, type Spent } from '../tracking/spend.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { RULE_SURFACE } from '../tracking/rules.ts';
 import { noteText, withNote } from '../tracking/note-sql.ts';
+import type { Audience, NoteFile } from '../tracking/audience.ts';
+import { isRequest } from '../tracking/risk.ts';
 
 /** An event whose note was retracted: what it did stays, its words go. */
 function withoutNote(d: EventData): EventData {
@@ -78,6 +80,8 @@ export interface TimelineEntry {
   readonly note?: NoteMark;
   /** The agent run that wrote it. */
   readonly run?: string;
+  /** The files a note names. */
+  readonly files?: readonly NoteFile[];
   /** What its run spent on the item up to this entry, since the entry before that counts it (VAN-3065). */
   readonly spent?: Spent;
 }
@@ -87,6 +91,8 @@ export interface NoteMark {
   readonly text: string;
   readonly edited: boolean;
   readonly may: boolean;
+  /** On a request: who reads it (VAN-3155). */
+  readonly audience?: Audience;
 }
 
 /** One stored event, with who made it already named. */
@@ -121,13 +127,16 @@ const change = (field: string, from: string | undefined, to: string | undefined)
  * holder reads old to new. Events that only move its place in a list are
  * left out: they change nothing a reader follows.
  */
-export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<string, string>, owners: ReadonlyMap<string, string>, may: (position: number) => boolean = () => false): TimelineEntry[] {
+export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<string, string>, owners: ReadonlyMap<string, string>, may: (position: number) => boolean = () => false, request = false): TimelineEntry[] {
   // A note reads as its newest edit says, and a retracted one leaves the page; the edit and the retraction stay as history.
   const edits = new Map<number, string>();
   const retracted = new Set<number>();
+  const audiences = new Map<number, Audience>();
   for (const e of events) {
     if (e.data.type === 'note-edited') edits.set(e.data.note, e.data.text);
     if (e.data.type === 'note-retracted') retracted.add(e.data.note);
+    if (e.data.type === 'note-audience') audiences.set(e.data.note, e.data.audience);
+    else if (e.position !== undefined && (e.data.type === 'noted' || e.data.type === 'moved') && e.data.audience) audiences.set(e.position, e.data.audience);
   }
   let state: string | undefined;
   let title: string | undefined;
@@ -164,11 +173,11 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
     if (gone && e.data.type === 'noted') continue;
     const d = gone ? withoutNote(e.data) : withNote(e.data, e.position !== undefined ? edits.get(e.position) : undefined);
     const words = noteText(d);
-    const mark: Partial<Pick<TimelineEntry, 'note'>> = !gone && e.position !== undefined && words !== undefined ? { note: { id: e.position, text: words, edited: edits.has(e.position), may: may(e.position) } } : {};
+    const mark: Partial<Pick<TimelineEntry, 'note'>> = !gone && e.position !== undefined && words !== undefined ? { note: { id: e.position, text: words, edited: edits.has(e.position), may: may(e.position), ...(request ? { audience: audiences.get(e.position) ?? 'team' } : {}) } } : {};
     const by: TimelineBy = e.tracker ? 'tracker' : e.rule ? 'rule' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
     const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Vantage');
     const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : e.rule?.pressed ? { for: e.rule.pressed } : {}), ...(e.tracker ? { tracker: e.tracker } : {}), ...(e.agent && e.run ? { run: e.run } : {}) };
-    const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof'>> = {}): void => {
+    const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof' | 'files'>> = {}): void => {
       out.push({ ...base, what, changes, ...extra, ...mark });
     };
     // What a person said or did in the tracker is theirs, at the tracker's time.
@@ -273,9 +282,15 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'noted':
         if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
-        else push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
+        else push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}`, ...(d.files?.length ? { files: d.files } : {}) });
         break;
       case 'note-edited':
+        break;
+      case 'note-audience':
+        push(d.audience === 'public' ? 'made a note public' : 'kept a note for the team');
+        break;
+      case 'opened':
+        push(openedText(d.open));
         break;
       case 'note-retracted':
         push('retracted a note', [], d.reason ? { text: d.reason } : {});
@@ -314,7 +329,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(`attached ${d.name}`);
         break;
       case 'detached':
-        push(`removed ${d.name}`, [], { text: d.note });
+        push(`removed ${d.name}`, [], d.note ? { text: d.note } : {});
         break;
       case 'showcased':
         if (d.verdict === 'asked') push('asked for a showcase', [], d.audience ? { text: `For ${d.audience}` } : {});
@@ -452,7 +467,7 @@ export async function timelineOf(ctx: AppContext, f: Found, reader?: NoteChanger
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),
     ...(r.agent_id && r.run ? { run: r.run } : {}),
   }));
-  const entries = foldTimeline(events, names, owners, (n) => mayAll || mine.has(n));
+  const entries = foldTimeline(events, names, owners, (n) => mayAll || mine.has(n), isRequest(f.kind.definition));
   const spent = await spendOnItem(ctx.dbRead, f.item.orgId, f.item.id, [...new Set(entries.flatMap((e) => (e.run ? [e.run] : [])))]);
   return { entries: withSpend(entries, spent), older: Math.max(0, f.item.events - rows.length) };
 }

@@ -7,7 +7,7 @@ import { documentReaders } from './mentions.ts';
 import { accessOf } from './indexing/access.ts';
 import { grantUser } from './library/invites.ts';
 import { attach, note, put } from './tracking/write.ts';
-import { findItem } from './tracking/access.ts';
+import { findItem, findReadable } from './tracking/access.ts';
 import { cardOf } from './tracking/read.ts';
 import { agent } from './mcp/testing.ts';
 import { weighedOf } from './tracking/align-read.ts';
@@ -34,7 +34,7 @@ async function seeded() {
   const { ada, bob, cy, ws, wsId } = t.made;
   const members = (list: { who: string; role: string }[]) => t.json(`/api/v1/workspaces/${ws.slug}/members`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: list }) });
   const door = async () => (await t.ctx.db.query<{ id: string }>("select id from filers where workspace_id = $1 and subject_kind = 'org'", [wsId]))[0]?.id;
-  const filing = async (key: string, who = ada) => (await cardOf(t.ctx, who.principal, await findItem(t.ctx, who.principal, key))).filing;
+  const filing = async (key: string, who = ada) => (await cardOf(t.ctx, who.principal, await findReadable(t.ctx, who.principal, key))).filing;
   const stands = async (key: string) => (await filing(key))?.stands;
   return { t, ada, bob, cy, slug: ws.slug, wsId, members, door, stands, filing };
 }
@@ -88,8 +88,8 @@ describe('filers', () => {
     const index = await accessOf(t.ctx.db, { id: wsId, org_id: ada.principal.orgId, kind: 'team', owner_user_id: ada.principal.userId });
     expect(index.members).toContain('00000000-0000-4000-8000-00000000000c');
     expect(index.members).not.toContain('00000000-0000-4000-8000-00000000000b');
-    expect((await findItem(t.ctx, bob.principal, 'ASK-1')).item.title).toBe('A refund page');
-    expect((await refusal(findItem(t.ctx, bob.principal, 'ASK-2'))).status).toBe(404);
+    expect((await findReadable(t.ctx, bob.principal, 'ASK-1')).item.title).toBe('A refund page');
+    expect((await refusal(findReadable(t.ctx, bob.principal, 'ASK-2'))).status).toBe(404);
     // An asker who cannot write the space adds a note and a file to their own request, and to no other (VAN-3155 point 12).
     expect((await note(t.ctx, bob.principal, 'ASK-1', 'A screenshot of the error', 'n1')).line).toContain('noted on ASK-1');
     expect((await attach(t.ctx, bob.principal, 'ASK-1', { name: 'error.png', contentType: 'image/png', body: new Uint8Array([1, 2, 3]) }, 'f1')).line).toContain('attached error.png to ASK-1');

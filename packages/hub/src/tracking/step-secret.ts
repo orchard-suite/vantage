@@ -14,7 +14,7 @@ import { audit } from '../audit.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { findItem, requireNotManaged } from './access.ts';
+import { findReadable, requireNotManaged } from './access.ts';
 import { STEP_DONE } from './question-shape.ts';
 import { answerQuestion, mayAnswer } from './questions.ts';
 import { repeat, type WriteAnswer } from './write.ts';
@@ -32,7 +32,7 @@ export async function storeSecret(ctx: AppContext, p: Principal, ref: string, in
   if (again) return again;
   if (!ctx.drop) throw new HttpError(409, NO_DROP);
   if (!input.value) throw badRequest('a secret has a value');
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   const q = f.item.questions.find((x) => x.id === input.question);
   if (!q?.step || q.needs !== 'secret') throw new HttpError(409, `${f.item.key} has no open step ${input.question} that asks for a secret`);

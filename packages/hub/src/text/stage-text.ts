@@ -5,11 +5,12 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
 import { people } from '../tracking/item-turn.ts';
 import { rowFacts } from '../tracking/row-facts.ts';
 import { itemStanding, recordStanding, standingText } from '../tracking/stages.ts';
 import { itemLink, recordLink, titledLink, workspaceSlug } from './links.ts';
+import { publicStage } from './public-text.ts';
 import { recordAt } from './things.ts';
 import { requestStage } from '../tracking/request-status.ts';
 import { STAGE_WORDS, WORK_STAGES } from '../tracking/work-behind.ts';
@@ -27,7 +28,9 @@ async function typeWordOf(ctx: AppContext, p: Principal, key: string): Promise<s
 
 /** An item's stage line: its link, `Work item` with its type, and where it stands on its kind's path. */
 export async function itemStage(ctx: AppContext, p: Principal, key: string): Promise<string> {
-  const { item, kind } = await findItem(ctx, p, key);
+  const f = await findReadable(ctx, p, key);
+  if (f.publicly) return publicStage(ctx, p, f);
+  const { item, kind } = f;
   const claim = item.claim && Date.parse(item.claim.until) > Date.now() ? item.claim : null;
   const other = item.holders.find((h) => h !== p.userId);
   const named = other ? (await people(ctx, [other])).get(other) : undefined;

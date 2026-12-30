@@ -29,7 +29,7 @@ import { maybe } from '../db/db.ts';
 import { LEFT_NAMED, SHIPS_AS_WORK, openPartsOf } from './facts.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { kindById } from './kinds.ts';
+import { kindById, type KindDef } from './kinds.ts';
 import { liveMirrors } from './mirrored.ts';
 import type { Fault } from './mover.ts';
 import { moversOf } from './movers.ts';
@@ -37,6 +37,7 @@ import { defaultsFor, RULE_WORDS } from './owner.ts';
 import { hubAsksOf } from './questions.ts';
 import { CANDIDATES_MAX, ORPHAN_HEAD, orphanQuestion, type Candidate } from './hub-questions.ts';
 import type { ItemState, Owner, Question } from './state.ts';
+import { askerWhoOwns } from './took-on.ts';
 import { append, HUB, stateById } from './store.ts';
 
 /** What the check did about one fault, or about its own question once settled. */
@@ -122,8 +123,8 @@ async function candidates(db: Db, item: ItemState): Promise<{ readonly people: C
 }
 
 /** Gives an item with no owner the one a rule names, else the hub's own pick from its space's people. */
-async function mendUnowned(tx: Db, orgId: string, s: ItemState, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<Mend> {
-  const ruled = await defaultsFor(tx, orgId, s.workspaceId, s.scope, s.askerId);
+async function mendUnowned(tx: Db, orgId: string, s: ItemState, def: KindDef, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<Mend> {
+  const ruled = await defaultsFor(tx, orgId, s.workspaceId, s.scope, await askerWhoOwns(tx, def, s.workspaceId, s.askerId));
   const own = (owner: Owner, why: string) => append(tx, { orgId, itemId: s.id, before: s, data: { type: 'assigned', owner }, actor: HUB, key: undefined, answer: `${s.key}: ${why} owns it, since nobody did`, named });
   if (ruled.owner && ruled.rule) {
     await own(ruled.owner, RULE_WORDS[ruled.rule]);
@@ -143,7 +144,7 @@ async function mend(tx: Db, orgId: string, s: ItemState, fault: Fault): Promise<
   const members = await membersOf(tx, orgId, kind.definition);
   const named = (x: ItemState) => namedBy(kind.definition, x, members);
   // The fault was read before the lock: an item another pass gave an owner since has no fault left, and is never asked the orphan's question.
-  if (fault === 'unowned') return s.owner ? undefined : mendUnowned(tx, orgId, s, named);
+  if (fault === 'unowned') return s.owner ? undefined : mendUnowned(tx, orgId, s, kind.definition, named);
   const told = await toldOf(tx, s);
   if (!told) return 'untold';
   await hubAsksOf(tx, orgId, s, [told], orphanQuestion(s.key), named);
@@ -196,7 +197,7 @@ export async function retireOwnerQuestions(db: Db): Promise<number> {
       const old = s.questions.filter((q) => q.header === OLD_OWNER_HEADER && q.words && q.by === null && !q.agent);
       for (const q of old) s = await append(tx, { orgId: r.org_id, itemId: s.id, before: s, data: { type: 'withdrawn', asked: q.id, note: 'The hub works the owner out itself now, and asks only when it cannot.' }, actor: HUB, key: undefined, answer: `${s.key}: took back its question of who owns it`, named });
       // A mirrored item's owner is set in its tracker.
-      if (old.length && !s.owner && !s.questions.length && !(await liveMirrors(tx, [s.workspaceId])).size) await mendUnowned(tx, r.org_id, s, named);
+      if (old.length && !s.owner && !s.questions.length && !(await liveMirrors(tx, [s.workspaceId])).size) await mendUnowned(tx, r.org_id, s, kind.definition, named);
       return old.length;
     });
   }

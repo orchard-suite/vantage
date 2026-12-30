@@ -1,0 +1,168 @@
+/**
+ * The page of a request for someone who reads its public view alone
+ * (VAN-3155 points 11 and 12), and what a request's page adds for whoever
+ * reads it whole: who a note is for, and what its asker may change. The
+ * public page is drawn from public-view.ts and the request's public
+ * stream, so it holds no word its team kept to itself.
+ */
+import type { AppContext } from '../context.ts';
+import { nearDay } from '../day.ts';
+import type { Principal } from '../auth/principal.ts';
+import { notesAsAsker, type Found } from '../tracking/access.ts';
+import { fileLink } from '../tracking/file-preview.ts';
+import { asksNote, type MoveOption } from '../tracking/gate.ts';
+import { filesOf } from '../tracking/item-pages.ts';
+import { people } from '../tracking/item-turn.ts';
+import { publicBody } from '../tracking/audience.ts';
+import { bodyOf } from '../tracking/read.ts';
+import { logOf, publicActors, publicView, readerOfPublic, type BecameWork, type PublicView } from '../tracking/public-view.ts';
+import type { AskCard } from '../tracking/questions.ts';
+import { isOpen, typeNamed } from '../tracking/request-types.ts';
+import { isRequest } from '../tracking/risk.ts';
+import type { ItemState, LabelValue } from '../tracking/state.ts';
+import { publicCard } from '../desk/public-stage.ts';
+import { linksFor } from '../text/links.ts';
+import { bodyHtml, keysOf } from './decisions-page.ts';
+import type { Prose } from './desk-stage-model.ts';
+import { itemHref } from './item-href.ts';
+import { foldTimeline, type RawEvent } from './item-timeline.ts';
+import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
+import type { ItemModel } from './item-model.ts';
+
+/** What the asker of a request may change on it: its title, its words, who reads it, and that it repeats another. */
+export interface OwnRequest {
+  readonly key: string;
+  readonly api: string;
+  readonly title: string;
+  readonly words: string;
+  /** Whether everyone who may file in the space reads it, where its type lets them. */
+  readonly open?: boolean;
+  /** The state it goes to as a duplicate, while its asker may still say so. */
+  readonly duplicate?: string;
+}
+
+/** What the page of a request says of its notes and offers its asker, beside the item it draws whole. */
+export interface RequestSide {
+  /** A note says who it is for: the reader's own words are public, or the page asks. */
+  readonly notes: 'asks' | 'own';
+  readonly own?: OwnRequest;
+}
+
+export interface PublicWork {
+  readonly state: string;
+  readonly cls: ItemState['class'];
+  readonly title?: string;
+  readonly key?: string;
+  readonly href?: string;
+}
+
+/** A move its asker may make, as a button. */
+export interface PublicMove {
+  readonly to: string;
+  readonly label: string;
+  /** The move takes a note that says why. */
+  readonly note: boolean;
+}
+
+export interface PublicItemModel {
+  readonly key: string;
+  readonly api: string;
+  readonly title: string;
+  readonly state: string;
+  readonly cls: ItemState['class'];
+  readonly since: string;
+  readonly filed: string;
+  readonly yours: boolean;
+  readonly open: boolean;
+  readonly type?: string;
+  readonly labels: readonly { readonly title: string; readonly value: string }[];
+  readonly owner: string | null;
+  readonly holders: readonly string[];
+  readonly watching: boolean;
+  readonly body: Prose | null;
+  readonly line?: { readonly ref: string; readonly quote: string };
+  readonly became: readonly PublicWork[];
+  readonly repeats?: PublicWork;
+  readonly card?: AskCard;
+  readonly moves: readonly PublicMove[];
+  readonly files: ItemModel['files'];
+  readonly timeline: TimelineModel;
+  readonly own?: OwnRequest;
+}
+
+const words = (v: LabelValue): string => (Array.isArray(v) ? v.join(', ') : String(v));
+
+const workOf = (w: BecameWork): PublicWork => ({ state: w.state, cls: w.class, ...(w.title ? { title: w.title } : {}), ...(w.key ? { key: w.key, ...(w.workspace ? { href: itemHref(w.workspace, w.key) } : {}) } : {}) });
+
+const apiOf = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}`;
+
+const duplicateOf = (moves: readonly MoveOption[]): string | undefined => moves.find((m) => m.needs.includes('link:duplicates'))?.to;
+
+/** What the asker of a request may change, from the moves open to them and the words as they read them. */
+function ownOf(f: Found, moves: readonly MoveOption[], body: string): OwnRequest {
+  const def = f.kind.definition;
+  const to = duplicateOf(moves);
+  return {
+    key: f.item.key,
+    api: apiOf(f.item.key),
+    title: f.item.title,
+    words: body,
+    ...(typeNamed(def, f.item.labels['type'])?.open ? { open: isOpen(def, f.item) } : {}),
+    ...(to ? { duplicate: to } : {}),
+  };
+}
+
+/** What a request's page adds for a reader of the whole of it; none on any other kind. */
+export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves: readonly MoveOption[]): Promise<RequestSide | undefined> {
+  if (!isRequest(f.kind.definition)) return undefined;
+  const mine = notesAsAsker(f);
+  return { notes: mine ? 'own' : 'asks', ...(mine ? { own: ownOf(f, moves, await bodyOf(ctx, f.item)) } : {}) };
+}
+
+/** The activity of a request as the public reads it, from its public stream. */
+async function activity(ctx: AppContext, p: Principal, f: Found, v: PublicView, keys: Awaited<ReturnType<typeof linksFor>>, stream: Awaited<ReturnType<typeof logOf>>): Promise<TimelineModel> {
+  const who = await publicActors(ctx, f.item, stream.events, readerOfPublic(f));
+  const may = !f.locked && !f.managed && !f.bundled;
+  const mine = new Set(may ? stream.events.filter((e) => e.actorId === p.userId).map((e) => e.position) : []);
+  const events = stream.events.map((e): RawEvent => {
+    const actor = who(e);
+    return { at: e.at, position: e.position, data: e.data, ...(actor ? { actor } : {}), ...(e.agent ? { agent: 'An agent' } : {}) };
+  });
+  const me = (await people(ctx, [p.userId])).get(p.userId);
+  const states = new Map(f.kind.definition.states.map((s) => [s.id, s.text ?? s.id]));
+  return timelineModel(foldTimeline(events, new Map(), new Map(), (n) => mine.has(n)), 0, keys, me, (id) => (id === v.state ? v.stateText : states.get(id)));
+}
+
+/** The page of a request for a reader of its public view. */
+export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promise<PublicItemModel> {
+  const stream = await logOf(ctx, f);
+  const [v, files] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f)]);
+  const notes = stream.events.flatMap((e) => ('text' in e.data && e.data.text ? [e.data.text] : 'note' in e.data && typeof e.data.note === 'string' ? [e.data.note] : []));
+  const keys = await linksFor(ctx, p, keysOf(v.body, ...notes));
+  const card = publicCard(p, f, v.key);
+  return {
+    key: v.key,
+    api: apiOf(v.key),
+    title: v.title,
+    state: v.stateText,
+    cls: v.class,
+    since: nearDay(v.since),
+    filed: nearDay(v.filed),
+    yours: v.yours,
+    open: v.open,
+    ...(v.type ? { type: v.type.title } : {}),
+    labels: v.labels.map((l) => ({ title: l.title, value: words(l.value) })),
+    owner: v.owner,
+    holders: v.holders,
+    watching: v.watching,
+    body: v.body ? { html: bodyHtml('request', v.body, keys) } : null,
+    ...(v.line ? { line: v.line } : {}),
+    became: v.became.map(workOf),
+    ...(v.repeats ? { repeats: workOf(v.repeats) } : {}),
+    ...(card ? { card } : {}),
+    moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
+    files: files.map((x) => ({ name: x.name, ...fileLink(v.key, x), size: `${x.size.toLocaleString('en-US')} bytes` })),
+    timeline: await activity(ctx, p, f, v, keys, stream),
+    ...(notesAsAsker(f) ? { own: ownOf(f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),
+  };
+}

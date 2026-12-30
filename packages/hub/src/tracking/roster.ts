@@ -14,6 +14,9 @@ import { normalAddress } from '../auth/address.ts';
 /** Who arrived: a person by address, or a team by slug. */
 export type Arrival = { readonly email: string } | { readonly team: string };
 
+/** Whether a kind's items must be named again after its file changed: its roles, its moves, or which of its request types are open. */
+export const namesDiffer = (a: KindDef, b: KindDef): boolean => JSON.stringify([a.roles, a.moves, a.types?.map((t) => [t.name, t.open])]) !== JSON.stringify([b.roles, b.moves, b.types?.map((t) => [t.name, t.open])]);
+
 /** Names again every item of these kinds, from their rosters as they resolve now. */
 export async function renameKinds(tx: Db, orgId: string, kindIds: readonly string[]): Promise<void> {
   if (!kindIds.length) return;

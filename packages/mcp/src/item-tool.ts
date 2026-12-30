@@ -81,6 +81,9 @@ const action = {
   note: z.string().optional().describe("A note; with move or measure, the note it carries; with start, what your person said to do, in their words, kept on the item's go. On a decision record, a note alone is a comment on it"),
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
+  audience: z.enum(['team', 'public']).optional().describe('With a note, or a move of a request that carries one: who reads it (VAN-3155). public: its asker and whoever reads the request read it as a reply; team, as it is when left out: its team alone. Never put a team fact in a public note'),
+  files: z.array(z.string().max(64)).max(50).optional().describe('With a note alone: the ids of files on the item the note speaks of, as vantage_read VAN-12#files shows them; whoever reads the note reads them'),
+  private: z.boolean().optional().describe("A request's asker alone: true keeps it to them and its team, false lets everyone who may file there read its public view, where its type is open"),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   checkpoint: z
     .object({ id: z.string().min(1).max(40).describe("The checkpoint's id, as the pack names it"), round: z.string().max(10).optional().describe('Its year, or the Monday of its week; this one when absent'), fields: z.record(z.string(), z.string()).describe('Drafted fields by id, each with its words') })
@@ -294,11 +297,12 @@ const action = {
   note_edit: z
     .object({
       id: z.number().int().min(1).describe('The note, by the id vantage_read VAN-12#notes shows'),
-      text: z.string().describe('Its new words, whole'),
+      text: z.string().optional().describe('Its new words, whole'),
+      audience: z.enum(['team', 'public']).optional().describe('On a request: who reads it from now on. The asker\'s own words and the answer they were given stay public'),
     })
     .strict()
     .optional()
-    .describe("Change a note's words: its author, the item's owner, or a space owner. The history keeps what it said before. Fix a wrong note here; never add a correction note"),
+    .describe("Change a note's words, or who reads it: its author, the item's owner, or a space owner. The history keeps what it said before. Fix a wrong note here; never add a correction note"),
   note_retract: z
     .object({
       id: z.number().int().min(1).describe('The note, by the id vantage_read VAN-12#notes shows'),

@@ -7,12 +7,14 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { HttpError } from '../http.ts';
 import { askCard } from '../decisions/ask.ts';
 import { present, requireDecision } from '../decisions/read.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
+import { publicCard } from '../desk/public-stage.ts';
 import { askCardOf, questionOf, questionsOf } from '../desk/stage.ts';
 import type { FloorRun } from '../floor/read.ts';
-import { findItem, type Found } from '../tracking/access.ts';
+import { findReadable, type Found } from '../tracking/access.ts';
 import { asks, type AskCard } from '../tracking/questions.ts';
 
 /** A record's ask, when it is proposed and the reader may rule it. */
@@ -25,14 +27,17 @@ export async function recordCard(ctx: AppContext, p: Principal, ref: string): Pr
 
 /** An item's open question as its card; `put` keeps only a question put to the reader. */
 export async function itemCard(ctx: AppContext, p: Principal, key: string, put = false): Promise<AskCard | undefined> {
-  const part = await findItem(ctx, p, key).catch(() => undefined);
+  const part = await findReadable(ctx, p, key).catch(() => undefined);
   const open = part?.item.questions.length ? part : undefined;
   if (!open || (put && !open.item.questions.some((q) => asks(q, p)))) return undefined;
-  return cardOn(ctx, p, open, key);
+  return open.publicly ? publicCard(p, open, key) : cardOn(ctx, p, open, key);
 }
 
 /** The card of an item already read, for the open questions it is handed with. */
 export async function cardOn(ctx: AppContext, p: Principal, f: Found, key: string): Promise<AskCard> {
+  const own = f.publicly ? publicCard(p, f, key) : undefined;
+  if (own) return own;
+  if (f.publicly) throw new HttpError(409, `${key} asks you nothing now`);
   const q = await questionOf(ctx, p, f);
   return { ...q.card, id: q.card.id || null, api: `/api/v1/items/${encodeURIComponent(key)}/answer` };
 }
@@ -42,9 +47,10 @@ export async function runCards(ctx: AppContext, p: Principal, r: FloorRun): Prom
   if (!r.asks) return [];
   const on = await ctx.dbRead.query<{ key: string }>("select key from items where org_id = $1 and questions @> $2::jsonb and class not in ('done', 'parked') order by key", [p.orgId, JSON.stringify([{ run: r.id }])]);
   const cards = async (key: string, own: boolean): Promise<AskCard[]> => {
-    const f = await findItem(ctx, p, key).catch(() => undefined);
+    const f = await findReadable(ctx, p, key).catch(() => undefined);
     const questions = f?.item.questions.filter((q) => asks(q, p) && (!own || q.run === r.id)) ?? [];
     if (!f || !questions.length) return [];
+    if (f.publicly) return [publicCard(p, { ...f, item: { ...f.item, questions } }, key)].flatMap((c) => c ?? []);
     return Promise.all((await questionsOf(ctx, p, { ...f, item: { ...f.item, questions } })).map((c) => askCardOf(ctx, f, key, c)));
   };
   const own = (await Promise.all(on.map((i) => cards(i.key, true)))).flat();

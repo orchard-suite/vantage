@@ -13,6 +13,7 @@ import { nameOf } from './people.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import type { Prose } from './desk-stage-model.ts';
 import type { TimelineBy, TimelineEntry } from './item-timeline.ts';
+import type { Audience, NoteFile } from '../tracking/audience.ts';
 import type { Spent } from '../tracking/spend.ts';
 import { usd } from '../revise/prices.ts';
 
@@ -40,6 +41,10 @@ export type TlRow =
       readonly proof: readonly string[];
       /** A note the reader may edit or retract: its id and words. */
       readonly note?: { readonly id: number; readonly text: string };
+      /** On a request read whole: who reads the note. */
+      readonly audience?: Audience;
+      /** The files the note names. */
+      readonly files?: readonly NoteFile[];
       /** What the agent's run spent on the item by this line, in a few words. */
       readonly spent?: string;
     }
@@ -120,6 +125,8 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     changes: e.changes.map((c) => changeOf(c, keys, me, states)),
     ...(e.text ? { text: { html: bodyHtml(`tl-${i}`, e.text, keys) } } : {}),
     proof: e.proof ?? [],
+    ...(e.note?.audience ? { audience: e.note.audience } : {}),
+    ...(e.files?.length ? { files: e.files } : {}),
     ...(e.note?.may ? { note: { id: e.note.id, text: e.note.text } } : {}),
     ...(e.spent ? { spent: spentSays(e.spent) } : {}),
   });

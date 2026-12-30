@@ -66,7 +66,7 @@ export async function noteGoals(ctx: AppContext, p: Principal, ws: { readonly id
     const body = `From the journal, ${day}:\n\n${lines}`.slice(0, NOTE_MAX);
     const key = `journal:${ws.id}:${day}:${g.key}:${createHash('sha256').update(lines).digest('hex').slice(0, 16)}`;
     try {
-      const r = await note(ctx, p, g.key, body, key, from, undefined, true);
+      const r = await note(ctx, p, g.key, body, key, { from, dayOwn: true });
       if (r.status === 'done') noted.push(g.key);
     } catch (err) {
       ctx.log.info('journal.goal.skipped', { workspaceId: ws.id, day, goal: g.key, reason: (err as Error).message });

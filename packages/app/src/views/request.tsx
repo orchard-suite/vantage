@@ -49,6 +49,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
   const w = useWrite();
   // One type is no choice; among more, the asker picks and nothing is picked for them.
   const [picked, setPicked] = useState(m.types.length === 1 ? m.types[0]!.name : '');
+  const [alone, setAlone] = useState(false);
   const type = m.types.find((t) => t.name === picked);
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -58,7 +59,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
       const v = text(`rq-${a.name}`);
       return v ? [[a.name, a.type === 'number' || a.type === 'money' ? Number(v) : v]] : [];
     });
-    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}) }, (a) => {
+    void w.run<{ key?: string }>('PUT', '/api/v1/items', { kind: m.asks.address, title: text('title'), body: text('body'), ...(type ? { labels: { type: type.name, ...Object.fromEntries(asked) } } : {}), ...(type?.open && alone ? { private: true } : {}) }, (a) => {
       if (a.key) navigate(`/w/${encodeURIComponent(m.workspace)}/work/${encodeURIComponent(a.key)}`);
       else w.fail('Could not send. Try again.');
     });
@@ -92,6 +93,19 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
         <label htmlFor="rq-body">Why, and anything else they should know</label>
         <textarea className="field" id="rq-body" name="body" rows={6} maxLength={20000} />
         {type?.asks.map((a) => <Asked key={a.name} field={a} />)}
+        {type ? (
+          type.open ? (
+            <div className="rp-who">
+              <button type="button" className="switch" role="switch" aria-checked={alone} aria-label="Keep it private" onClick={() => setAlone(!alone)} />
+              <span>
+                <b>Keep it private</b>
+                <span>{alone ? 'Only you and the people who work on it can read it.' : 'Everyone who may file here can read what you ask and the replies.'}</span>
+              </span>
+            </div>
+          ) : (
+            <span className="f-hint">Only you and the people who work on it can read it.</span>
+          )
+        ) : null}
         <button className="btn primary sm" disabled={w.busy}>
           <Icon name="plus" size={15} />
           File the request

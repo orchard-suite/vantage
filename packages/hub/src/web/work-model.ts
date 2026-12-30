@@ -180,19 +180,19 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const read = async (extra: FindQuery, limit: number, more?: string): Promise<{ rows: readonly Row[]; total: number; counts?: Readonly<Record<string, number>> }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort ? { sort } : {}) };
     const text = allOf(listText, more);
-    if (!text) return find(ctx, p, { ...q2, limit });
-    return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
+    if (!text) return find(ctx, p, { ...q2, publicly: true, limit });
+    return runQuery(ctx, p, text, { within: q2, publicly: true, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
       // A view is never shown wider than its own query, whatever clause would not run.
       const safe = !span && boardViews?.active?.query ? allOf(base, boardViews.active.query) : pool;
-      return safe ? runQuery(ctx, p, safe, { within: q2, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, limit });
+      return safe ? runQuery(ctx, p, safe, { within: q2, publicly: true, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, publicly: true, limit });
     });
   };
   // How many of the space's items each value of a field holds, before the query narrows them: every field from one read.
   const stated = current ? 'state' : 'class';
   const fields: NonNullable<FindQuery['countBy']>[] = [stated, ...(current ? [] : ['kind' as const]), 'asker', 'type', 'plan', 'epic', 'owner'];
   const ofKind: FindQuery = span ? { kinds: [current!.address] } : within;
-  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...ofKind, countsBy: fields } }).catch(() => undefined) : await find(ctx, p, { ...ofKind, countsBy: fields }))?.facets ?? {};
+  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...ofKind, countsBy: fields }, publicly: true }).catch(() => undefined) : await find(ctx, p, { ...ofKind, countsBy: fields, publicly: true }))?.facets ?? {};
   const countOf = (by: NonNullable<FindQuery['countBy']>): Readonly<Record<string, number>> => facets[by]?.counts ?? {};
   const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = [countOf(stated), countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')];
   // The places every piece of work stands in (VAN-3211), each plan and epic by its title.

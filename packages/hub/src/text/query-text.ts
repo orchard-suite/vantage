@@ -25,7 +25,7 @@ export function answerLines(ctx: Pick<AppContext, 'config'>, a: QueryAnswer, rea
 
 /** `?<query>`: a page of the items it names. */
 export async function askText(ctx: AppContext, p: Principal, text: string): Promise<string> {
-  return answerLines(ctx, await runQuery(ctx, p, text)).join('\n');
+  return answerLines(ctx, await runQuery(ctx, p, text, { publicly: true })).join('\n');
 }
 
 /** `queries`: the caller's saved queries first, then the organization's. */
@@ -55,6 +55,6 @@ export async function savedThing(ctx: AppContext, p: Principal, slug: string): P
 /** A saved query's outline: what it is, then its items as its reader sees them. */
 export async function savedOutline(ctx: AppContext, p: Principal, slug: string): Promise<string> {
   const q = await savedQuery(ctx, p, slug);
-  const a = await runQuery(ctx, p, `saved: ${slug}`);
+  const a = await runQuery(ctx, p, `saved: ${slug}`, { publicly: true });
   return [`${QUERIES}/${slug}: ${q.name}  ${q.mine ? 'yours' : `by ${q.owner}`}  ${savedLink(ctx, slug)}`, `query: ${q.text}`, ...answerLines(ctx, a).slice(1)].join('\n');
 }

@@ -5,10 +5,11 @@
  * filled after the access check in its own query, and answers its total.
  */
 import type { Mover } from './mover.ts';
-import { EDITED, NOTE_EVENT, RESTATED, UNRETRACTED, withNote } from './note-sql.ts';
 import { readerOf } from '../authz.ts';
 import { staleOfItem, type StaleCard } from './footing-read.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
+export { eventLine, filesOf, history, linksOf, notes } from './item-pages.ts';
+import { PART_PAGE, underLabels } from './item-pages.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -17,7 +18,7 @@ import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, stateOf, type
 import { membersOf, moveText, openMoves } from './gate.ts';
 import { laneName } from './lanes.ts';
 import { resumeOf } from './resume.ts';
-import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
+import { findReadable, publicWhere, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
 import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
@@ -28,6 +29,8 @@ import { clockOf, dayOf, whenText } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
 import { delegationText, ownerLabels } from './owner.ts';
+import { publicView, type PublicView } from './public-view.ts';
+import { publicChanges, publicRow } from './public-rows.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import { countsOf, type Count } from './counts.ts';
 
@@ -37,6 +40,7 @@ import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
 import { askedFor, requestStage } from './request-status.ts';
+import { isOpen } from './request-types.ts';
 import { sitedOf, type Sited } from '../catalog/features.ts';
 import { isWork } from './proof-close.ts';
 import { STAGE_WORDS } from './work-behind.ts';
@@ -52,10 +56,7 @@ import { hasFact, READINESS } from './facts.ts';
 import { unmadeList } from './projects.ts';
 import { horizonSql, READINESS_SQL } from './item-facts.ts';
 import { releaseField, releaseUnder, showcaseLine } from './showcase-rules.ts';
-import type { Shot } from './showcase-shape.ts';
 import { orderOf } from './list-order.ts';
-import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
-import { eventWhat } from './event-text.ts';
 import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
 import { oneByOne } from './turn-reads.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
@@ -100,6 +101,8 @@ export interface Card {
   readonly watchers: readonly string[];
   /** Whether the caller watches it. */
   readonly watching: boolean;
+  /** For a request (VAN-3155): kept to its asker and the team, rather than open to everyone who may file in its space. */
+  readonly private?: boolean;
   readonly labels: Readonly<Record<string, LabelValue>>;
   /** Its tags (VAN-3219), from its space's list. */
   readonly tags: readonly string[];
@@ -270,6 +273,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
     ...(filing ? { filing } : {}),
     ...(lane ? { lane } : {}),
+    ...(isRequest(def) ? { private: !isOpen(def, item) } : {}),
     owner,
     scope,
     ...(delegated ? { delegated } : {}),
@@ -324,14 +328,17 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
 const withDue = (due: Due | undefined): { due?: Due } => (due ? { due } : {});
 
 /** One or many items by key, as cards. An item the caller holds at `held` answers as unchanged. */
-export async function get(ctx: AppContext, p: Principal, refs: readonly string[], held: Readonly<Record<string, number>> = {}): Promise<({ card: Card } | { key: string; unchanged: number } | { key: string; error: string })[]> {
+export async function get(ctx: AppContext, p: Principal, refs: readonly string[], held: Readonly<Record<string, number>> = {}): Promise<({ card: Card } | { view: PublicView } | { key: string; unchanged: number } | { key: string; error: string })[]> {
   if (refs.length > 50) throw badRequest('get reads at most 50 items in one call');
   const reach = await reachOf(ctx, p);
-  const out: ({ card: Card } | { key: string; unchanged: number } | { key: string; error: string })[] = [];
+  const out: ({ card: Card } | { view: PublicView } | { key: string; unchanged: number } | { key: string; error: string })[] = [];
   for (const ref of refs) {
     try {
-      const f = await findItem(ctx, p, ref, reach);
-      if (held[ref] === f.item.position) out.push({ key: f.item.key, unchanged: f.item.position });
+      const f = await findReadable(ctx, p, ref, reach);
+      if (f.publicly) {
+        const view = await publicView(ctx, p, f);
+        out.push(held[ref] === view.version ? { key: view.key, unchanged: view.version } : { view });
+      } else if (held[ref] === f.item.position) out.push({ key: f.item.key, unchanged: f.item.position });
       else out.push({ card: await cardOf(ctx, p, f) });
     } catch (err) {
       out.push({ key: ref, error: (err as Error).message });
@@ -341,6 +348,7 @@ export async function get(ctx: AppContext, p: Principal, refs: readonly string[]
 }
 
 export interface Row {
+  /** Its public view alone is the reader's (VAN-3155): the row says what that says, and no more. */ readonly public?: true;
   readonly key: string;
   /** Its kind (VAN-3144): the kind's address, and its name as a person reads it. */
   readonly kind: string; readonly kindName: string;
@@ -385,7 +393,7 @@ export const FIND_LIMIT = 100;
 /** Lists or counts the items the caller may see that match. A page never holds a row the caller may not see. */
 export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reach): Promise<{ rows: Row[]; total: number; counts?: Record<string, number>; others?: number; facets?: Record<string, Count> }> {
   const reach = r ?? (await reachOf(ctx, p));
-  const { where, params } = await itemWhere(ctx, p, q, reach);
+  const { where, params, whole } = await itemWhere(ctx, p, q, reach);
   const today = dayOf();
   // Discarded items are read only when the query names them (VAN-3109); every other read is of the items view.
   const table = q.discarded ? 'item_rows' : 'items';
@@ -407,8 +415,8 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   // By groups, the items are ranked within where they stand once, light, and only each group's first rows are read whole.
   const each = q.groupsOf?.each;
   const ranked = each ? `with ranked as (select i.id as id_, ${READINESS_SQL} as group_, (count(*) over (partition by ${READINESS_SQL}))::int as in_group_, row_number() over (partition by ${READINESS_SQL} order by ${order}) as at_ from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) ` : '';
-  const rows = await ctx.dbRead.query<{ group_?: string; in_group_?: number; key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
-    `${ranked}select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
+  const rows = await ctx.dbRead.query<{ whole: boolean; kind_id: string; state_since: Date; group_?: string; in_group_?: number; key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+    `${ranked}select ${whole ?? 'true'} as whole, i.kind_id, i.state_since, i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
             case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats,
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
@@ -424,13 +432,14 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const owners = await ownerLabels(ctx.dbRead, rows.map((x) => (x.owner_kind && x.owner_id ? { kind: x.owner_kind, id: x.owner_id } : null)));
   const agents = await agentLabels(ctx.dbRead, rows.flatMap((x) => [x.claim_agent, x.resume_agent]));
   return {
-    rows: rows.map((x) => {
+    rows: await Promise.all(rows.map(async (x) => {
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
       const resume = x.resume_agent && x.resume_until ? `${agents.get(x.resume_agent) ?? 'Its agent'} picks it up again by ${whenText(x.resume_until)}` : undefined;
-      return { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.failed ? { failed: x.failed } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, tags: x.tags ?? [], updated: dayOf(x.active_at), created: dayOf(x.created_at), ...(x.asker_id && who.get(x.asker_id) ? { asker: who.get(x.asker_id)! } : {}), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
-    }),
+      const row: Row = { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.failed ? { failed: x.failed } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, tags: x.tags ?? [], updated: dayOf(x.active_at), created: dayOf(x.created_at), ...(x.asker_id && who.get(x.asker_id) ? { asker: who.get(x.asker_id)! } : {}), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return x.whole ? row : publicRow(ctx.dbRead, row, x.kind_id, x.state_since, x.labels);
+    })),
     total,
     ...(groups ? { counts: groups } : {}),
   };
@@ -471,91 +480,35 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   const seen = TIME_SEEN('e', params.length);
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
+  const pub = publicWhere(reach, params.length + 1, true);
+  params.push(...pub.params);
   const limit = Math.min(Math.max(1, opts.limit ?? 100), CHANGES_LIMIT);
   // Up to the oldest write still open, so a reader that passed a position never finds an event before it (VAN-3120).
   params.push(await feedBound(ctx.db));
   const upTo = `e.position <= $${params.length}`;
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
-  const rows = await ctx.db.query<{ position: string; key: string; address: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
-    `select e.position, i.key, k.address, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and ${vis.sql} order by e.position limit ${limit}`,
+  const rows = await ctx.db.query<{ whole: boolean; id: string; kind_id: string; asker_id: string | null; labels: ItemState['labels']; position: string; key: string; address: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; token_id: string | null; surface: string; data: EventData }>(
+    `select ${vis.sql} as whole, i.id, i.kind_id, i.asker_id, i.labels, e.position, i.key, k.address, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.token_id, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2 and ${upTo}${kinds} and ${seen} and (${vis.sql} or ${pub.sql}) order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
   const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
-  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.address, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), actorKind: x.actor_kind, ...(x.token_id ? { token: x.token_id } : {}), surface: x.surface, data: x.data }));
-  return { changes: out, next: out.length ? out[out.length - 1]!.position : Math.max(0, opts.after ?? 0) };
-}
-
-/** One line of an event, for an item's history; a claim carries the renewals folded into it. */
-export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'under' | 'proposal' | 'at'> & { readonly renewals?: Renewals | null }): string {
-  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}${c.proposal ? ` accepting ${c.proposal}` : ''}: ${eventWhat(c.data, c.renewals)}`;
-}
-
-export async function underLabels(db: AppContext['db'], ids: readonly (string | null)[]): Promise<Map<string, string>> {
-  const want = [...new Set(ids.filter((x): x is string => !!x))];
-  if (!want.length) return new Map();
-  const rows = await db.query<{ id: string; number: number; grantor: string }>("select d.id, d.number, coalesce(u.email, u.display_name, u.subject, 'a person') as grantor from standing_delegations d left join users u on u.id = d.granted_by where d.id = any($1::text[])", [want]);
-  return new Map(rows.map((r) => [r.id, `${DELEGATIONS}/${r.number} from ${r.grantor}`]));
-}
-
-export const PART_PAGE = 20;
-
-/** An item's history, newest first, a page at a time, with each claim's renewals folded into its line (VAN-3074). */
-export async function history(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
-  const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
-  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; data: EventData; renewals: Renewals | null }>(
-    `select e.position, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e where e.item_id = $1 and ${UNRENEWED_SQL('e')} and ${TIME_SEEN('e', 2)}${opts.before ? ' and e.position < $3' : ''} order by e.position desc limit ${limit}`,
-    [f.item.id, await timeSeenBy(ctx.db, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true }), ...(opts.before ? [opts.before] : [])],
-  );
-  const who = await people(ctx, rows.map((x) => x.actor_id));
-  const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
-  const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
-  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), renewals: x.renewals, at: new Date(x.at).toISOString() }));
-  const last = rows[rows.length - 1];
-  return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
-}
-
-/** An item's notes, newest first: the notes, the notes a move, a measure, or an attestation carried, and of the notes from one place only the newest; each with its id and its newest words, and none that was retracted. */
-export async function notes(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
-  const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
-  const rows = await ctx.db.query<{ position: string; at: Date; actor_id: string | null; agent_id: string | null; data: EventData; edited: string | null }>(
-    `select position, at, actor_id, agent_id, data, ${EDITED('e')} as edited from item_events e where item_id = $1 and ${NOTE_EVENT('e')} and ${UNRETRACTED('e')} and not ${RESTATED}${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
-    opts.before ? [f.item.id, opts.before] : [f.item.id],
-  );
-  const who = await people(ctx, rows.map((x) => x.actor_id));
-  const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
-  const said = await people(ctx, rows.map((x) => (x.data.type === 'noted' ? (x.data.said?.by ?? null) : null)));
-  const lines = rows.map((x) => {
-    const d = withNote(x.data, x.edited);
-    // Each note names its id, so its author or the item's owner can edit or retract it.
-    const id = ` (note ${x.position}${x.edited !== null ? ', edited' : ''})`;
-    const to = d.type === 'noted' && d.to ? `To ${d.to === NEXT_ROUND ? 'its next run' : `run ${d.to}`}: ` : '';
-    const text = d.type === 'noted' ? `${to}${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` : d.type === 'moved' ? `${d.question ? 'Asked' : d.answer !== undefined ? `Answered ${d.answer}, back` : 'Moved'} from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}${d.options ? ` Answers: ${d.options.join(' / ')}.` : ''}` : d.type === 'measured' ? `Measured ${d.value}${d.note ? `: ${d.note}` : '.'}` : d.type === 'attested' ? `Attested ${d.points > 0 ? '+' : ''}${d.points} points: ${d.note}` : '';
-    // A note an import brought across says who wrote it and when, there; the importer is only who carried it.
-    if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}${id}\n\n${text}`;
-    return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}${id}\n\n${text}`;
-  });
-  const last = rows[rows.length - 1];
-  return { lines, total: f.item.notes, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
-}
-
-export async function linksOf(ctx: AppContext, f: Found): Promise<string[]> {
-  return Promise.all(f.item.links.map(async (l) => `${l.rel}: ${await linkText(ctx, l.rel as LinkRel, l.target)}`));
-}
-
-export async function filesOf(ctx: AppContext, f: Found): Promise<{ id: string; name: string; size: number; contentType: string; shot: Shot | null }[]> {
-  return ctx.db.query('select id, name, size, content_type as "contentType", shot from item_files where item_id = $1 order by created_at', [f.item.id]);
+  const asPublic = await publicChanges(ctx, reach, rows.filter((x) => !x.whole));
+  const out = rows.flatMap((x): Change[] => (x.whole ? [{ position: Number(x.position), item: x.key, kind: x.address, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), actorKind: x.actor_kind, ...(x.token_id ? { token: x.token_id } : {}), surface: x.surface, data: x.data }] : (asPublic.get(Number(x.position)) ?? [])));
+  // A page may hold nothing the reader is shown and still not be the last: they carry on from the last row read.
+  return { changes: out, next: rows.length ? Number(rows[rows.length - 1]!.position) : Math.max(0, opts.after ?? 0) };
 }
 
 /** A kind's states and labels, with a live count of items in each state the caller may see. */
-export async function describeKind(ctx: AppContext, p: Principal, prefix: string): Promise<{ kind: KindRow; counts: Record<string, number> }> {
+export async function describeKind(ctx: AppContext, p: Principal, prefix: string): Promise<{ kind: KindRow; counts: Record<string, number>; /** The caller does not open its space, and reads the requests there in public. */ outside?: true }> {
   const kind = await kindNamed(ctx.db, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw badRequest(unmadeList(prefix) ?? `no kind ${prefix}`);
-  const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state' }, reach)).counts ?? {};
-  if (!reach.roles.has(kind.workspace_id) && !Object.keys(counts).length) throw badRequest(`no kind ${prefix}`);
-  return { kind, counts };
+  const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state', publicly: true }, reach)).counts ?? {};
+  const outside = !reach.roles.has(kind.workspace_id) && !reach.appKinds?.includes(kind.id);
+  if (outside && !Object.keys(counts).length) throw badRequest(`no kind ${prefix}`);
+  return { kind, counts, ...(outside ? { outside: true as const } : {}) };
 }
 
 /** The kinds in the workspaces the caller may open. */

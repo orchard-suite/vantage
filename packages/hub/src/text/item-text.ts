@@ -40,6 +40,8 @@ export interface ItemFields {
   /** Who answers for it, and the scope it serves; `none` and an absent field leave it with none. */
   readonly owner: string | undefined;
   readonly scope: string | undefined;
+  /** For a request (VAN-3155): kept to its asker and the team, or open to everyone who may file in its space. */
+  readonly private?: boolean;
   readonly body: string;
   /** Write only: the writer's mark on each approved item a new body would make stale (VAN-3111). */
   readonly touches?: Marks | undefined;
@@ -80,6 +82,10 @@ const FIXED: Readonly<Record<string, string>> = {
   [CAME_FROM]: 'the ticket a cut-over mirror got it from (VAN-3076), kept as provenance',
   revision: 'a revision comes with the owner\'s put or with a move that pins one',
   counts: 'notes, files, links, and events are counted by the hub',
+  view: "which view of a request you read is the hub's (guide#who-reads-a-request)",
+  became: 'the work a request became is linked by its team as they accept it',
+  repeats: 'the request it repeats is a link: vantage_item {"actions":[{"item":"<key>","link":{"rel":"duplicates","target":"SW-12"}}]}',
+  'declined against': 'the line a decline quotes is given with the move that declines it',
   secrets: "the hub masks what a source brings in that is shaped like a secret (VANW-909); rotate the values in the system they came from",
   parents: "the parent chain follows parent; change this item's parent",
   parts: 'a part names its parent: write parent on the part, or link it with vantage_item {"actions":[{"item":"<part>","link":{"rel":"part-of","target":"<key>"}}]}',
@@ -125,6 +131,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.lane ? { [LANE]: c.lane } : {}),
     ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy] } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
+    ...(c.private !== undefined ? { private: c.private } : {}),
     ...(c.scope ? { scope: c.scope } : {}),
     ...(c.delegated ? { delegated: c.delegated } : {}),
     holders: [...c.holders],
@@ -211,14 +218,15 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run and the conversations on it show while they work it, and a write never sets them, so a copy read then still writes.
-  const known = new Set(['title', 'labels', 'tags', 'parent', 'plan', 'owner', 'assignee', 'scope', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'tags', 'parent', 'plan', 'owner', 'assignee', 'scope', 'private', 'claim', 'conversation', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
-  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, parent, plan, owner (assignee), scope`);
+  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, tags, parent, plan, owner (assignee), scope, and private on a request`);
   if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
   const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
   if (typeof labels !== 'object' || Array.isArray(labels) || labels === null) throw badRequest('labels is a map of name to value');
   for (const [k, v] of Object.entries(labels)) if (typeof v !== 'string' && typeof v !== 'number') throw badRequest(`label ${k} is a flat value; a nested value or a list is never a label${Array.isArray(v) ? `. Plain words the item carries are its tags: tags: [${v.join(', ')}] (${TAGS_TOPIC})` : ''}`);
+  if (head['private'] !== undefined && typeof head['private'] !== 'boolean') throw badRequest('private is true or false: whether a request is kept to its asker and the team');
   const tags = head['tags'] ?? [];
   if (!(Array.isArray(tags) ? tags : [tags]).every((t) => typeof t === 'string')) throw badRequest(`tags is a list of words: tags: [performance, security] (${TAGS_TOPIC})`);
   const fixed = Object.fromEntries(Object.entries(head).filter(([k]) => k in FIXED));
@@ -230,6 +238,7 @@ export function parseItemText(text: string): ItemFields {
     plan: typeof head['plan'] === 'string' ? head['plan'] : undefined,
     owner: typeof owner === 'string' ? owner : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
+    ...(typeof head['private'] === 'boolean' ? { private: head['private'] } : {}),
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
     ...(head['touches'] !== undefined ? { touches: marksOf(head['touches']) } : {}),
     fixed,

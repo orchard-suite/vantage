@@ -10,6 +10,7 @@ import { typing } from '../../lib/keys.ts';
 import { SeenContext, useShown } from '../../lib/seen.ts';
 import { navigate } from '../../lib/router.ts';
 import { Icon } from '../../kit/icon.tsx';
+import { AskedCase } from '../asked.tsx';
 import { ItemCase } from '../item.tsx';
 
 /** What the peek shows: the page's own view, read from its model. */
@@ -22,7 +23,13 @@ function PeekBody({ href }: { readonly href: string }) {
   if (f?.kind === 'page' && f.model.view.kind === 'item')
     return (
       <SeenContext value={seen}>
-        <ItemCase m={f.model.view.item} />
+        <ItemCase m={f.model.view.item} ask={f.model.view.ask} />
+      </SeenContext>
+    );
+  if (f?.kind === 'page' && f.model.view.kind === 'asked')
+    return (
+      <SeenContext value={seen}>
+        <AskedCase m={f.model.view.ask} />
       </SeenContext>
     );
   return <p className="none-here">This did not load. Open it on its own page.</p>;

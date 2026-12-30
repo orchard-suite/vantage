@@ -121,7 +121,7 @@ describe('what a job drafts a round from (VAN-3161)', () => {
     const { t, a, ship, goal, text } = await seeded(year);
     await measure(t.ctx, a, ship, { value: 40, note: 'Two teams ship daily.' }, 'm1');
     await note(t.ctx, a, ship, 'The release train moved to twice a day.', 'n1');
-    await note(t.ctx, a, ship, 'For the next run only.', 'n2', undefined, 'next');
+    await note(t.ctx, a, ship, 'For the next run only.', 'n2', { to: 'next' });
     await measure(t.ctx, a, ship, { value: 60, note: 'Three teams ship daily.' }, 'm2');
     const part = await text(`${ship}#checkpoint.mid-year:${year}`);
     const lines = part.split('\n').filter((l) => /^ {2}\d{4}-\d{2}-\d{2} /.test(l)).map((l) => l.trim().slice(11));

@@ -8,8 +8,9 @@ import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
-import { findItem, requireNotManaged } from './access.ts';
+import { findReadable, requireNotManaged } from './access.ts';
 import { landPictures } from './answer-pictures.ts';
+import { audienceOf } from './audience-rule.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import { refuseFenced } from './fence.ts';
 import { pinOf } from './footing-read.ts';
@@ -37,7 +38,7 @@ import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 export async function move(ctx: AppContext, p: Principal, ref: string, input: MoveInput, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(tooLong('note', input.note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const def = f.kind.definition;
@@ -55,7 +56,8 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const ground = await groundOf(ctx, f.item);
   const sends = await sending(ctx, p, f, input.to);
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
-  const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  if (input.audience && !input.note?.trim()) throw badRequest('audience says who the note on the move is for; send it with a note');
+  const moved = await commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     await refuseMovedOn(tx, p, actorOf(p), s, input.to);
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}${fill ? '; the values sent with the move were not saved, so put them on the item' : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -66,8 +68,8 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);
     const given = fillEvents(s, fill);
     const sets = setEvents(filled(s, fill), gate.move, p.module || p.mirror || p.rule ? null : p.userId).what;
-    const wrote = `${given.what.length ? `; saved ${given.what.join(', ')}` : ''}${sets.length ? `; the move set ${sets.join(', ')}` : ''}`;
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
+    const wrote = `${given.what.length ? `; saved ${given.what.join(', ')}` : ''}${sets.length && !f.publicly ? `; the move set ${sets.join(', ')}` : ''}`;
+    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim(), ...(audienceOf({ ...f, item: s }, p, input.audience, input.to) === 'public' ? { audience: 'public' as const } : {}) } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
@@ -75,5 +77,5 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const shown = await landPictures(tx, s.id, input.pictures ?? []);
     return { events: [...given.events.map((x) => ({ id: s.id, data: x })), { id: s.id, data, move: gate.move }, ...shown.map((x) => ({ id: s.id, data: x })), ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${wrote}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
-  return withFreed(ctx, p, f.item.id, moved);
+  return f.publicly ? moved : withFreed(ctx, p, f.item.id, moved);
 }

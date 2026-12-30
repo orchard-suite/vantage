@@ -22,7 +22,7 @@ import { parseAddress } from '../text/address.ts';
 import { placeAddress } from '../text/items.ts';
 import { documentLink, recordLink } from '../text/links.ts';
 import { documentAt } from '../text/things.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
 import { OPENED, openingOf, type Opening } from './about.ts';
 import type { AboutRef } from './contract.ts';
 import { stepChat } from './on-item.ts';
@@ -47,7 +47,7 @@ const inHub = (link: string): string => {
 };
 
 async function itemAsked(ctx: AppContext, p: Principal, key: string): Promise<AskedThing> {
-  const { item } = await findItem(ctx, p, key);
+  const { item } = await findReadable(ctx, p, key);
   return { key: `item:${item.id}`, title: `${item.key}: ${item.title}`, ref: { item: item.key }, itemId: item.id };
 }
 

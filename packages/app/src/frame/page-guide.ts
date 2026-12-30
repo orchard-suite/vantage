@@ -30,6 +30,7 @@ export const GUIDE_PAGES: Names = {
   journal: 'journal',
   analytics: 'analytics',
   item: 'items',
+  asked: 'requests',
   parts: 'items',
   work: 'lists',
   'space-work': 'lists',

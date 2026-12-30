@@ -30,6 +30,8 @@ export interface AskedType {
   readonly title: string;
   readonly hint?: string;
   readonly asks: readonly AskedField[];
+  /** Everyone who may file in the space reads one, unless its asker files it private (VAN-3155). */
+  readonly open?: true;
 }
 
 export interface RequestModel {
@@ -61,4 +63,4 @@ function fieldOf(l: KindLabel): AskedField {
 
 /** The catalog a request kind's page shows: each type, and the fields it asks. */
 export const askedTypes = (def: Pick<KindDef, 'types' | 'labels'>): AskedType[] =>
-  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map(fieldOf)) }));
+  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), ...(t.open ? { open: true as const } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map(fieldOf)) }));

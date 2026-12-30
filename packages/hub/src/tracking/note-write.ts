@@ -1,0 +1,70 @@
+/**
+ * A note on an item (VAN-3006): what a person or an agent says on it, where
+ * it came from when another place wrote it, the run it is addressed to, and
+ * on a request who it is for (VAN-3155).
+ */
+import { tooLong } from '@vantage/model/too-long';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Db } from '../db/db.ts';
+import { HttpError, badRequest } from '../http.ts';
+import { dayNames } from '../journal/goal-notes.ts';
+import { findReadable, requireAuthorOrAsker, type Found } from './access.ts';
+import type { Audience, NoteFile } from './audience.ts';
+import { audienceOf } from './audience-rule.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { rootOf } from './kinds.ts';
+import { logOf } from './public-view.ts';
+import { NEXT_ROUND, NOTE_MAX, working } from './state.ts';
+import { commit, repeat, type WriteAnswer } from './write.ts';
+
+export interface NoteInput {
+  /** A link to where the note came from (VAN-3085). */
+  readonly from?: string | undefined;
+  /** The run it is addressed to (VAN-3065): `run` for the one working the item now, or its next round when none is, or one run by id. */
+  readonly to?: string | undefined;
+  /** On a request: who it is for; the team when absent. */
+  readonly audience?: Audience | undefined;
+  /** The files it speaks of, by their ids on the item: each is read by whoever reads the note. */
+  readonly files?: readonly string[] | undefined;
+  /** The journal wrote it from a day that names the item by key. */
+  readonly dayOwn?: boolean | undefined;
+}
+
+/** The files a note names, as it keeps them: each on the item, and for a public reader each one they may open. */
+async function filesNamed(db: Db, ctx: AppContext, f: Found, ids: readonly string[]): Promise<NoteFile[]> {
+  if (!ids.length) return [];
+  const rows = await db.query<{ id: string; name: string }>('select id, name from item_files where item_id = $1 and id = any($2::text[])', [f.item.id, [...ids]]);
+  const may = f.publicly ? (await logOf(ctx, f)).files : undefined;
+  return ids.map((id) => {
+    const row = rows.find((r) => r.id === id);
+    if (!row || (may && !may.has(id))) throw new HttpError(404, `${f.item.key} has no file ${id}; attach it first, then name it on the note`);
+    return { id: row.id, name: row.name };
+  });
+}
+
+/** Writes a note. A goal's journal day that names it by key notes it itself, so no other note from that day replaces its lines (VAN-3085). */
+export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, input: NoteInput = {}): Promise<WriteAnswer> {
+  const again = await repeat(ctx, p, key);
+  if (again) return again;
+  const f = await findReadable(ctx, p, ref);
+  requireAuthorOrAsker(f);
+  const { from, to } = input;
+  const t = text.trim();
+  if (!t) throw badRequest('a note has text');
+  if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
+  if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
+  if (from && !input.dayOwn && rootOf(f.kind.definition) === 'goal' && (await dayNames(ctx, p.orgId, from, f.item.key))) return { status: 'unchanged', line: `${f.item.key}: the day names it by key, so its own note stands; nothing noted`, key: f.item.key };
+  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
+  if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
+  const audience = audienceOf(f, p, input.audience);
+  const files = await filesNamed(ctx.db, ctx, f, [...new Set(input.files ?? [])]);
+  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (_tx, before) => {
+    // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
+    const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
+    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
+    const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
+    const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : ', for the team';
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}${who}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+  });
+}

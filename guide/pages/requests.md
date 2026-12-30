@@ -12,7 +12,8 @@ Do it here first. Then do it in your own space.
 3. Say what you need in one short sentence.
 4. Say why. What goes wrong today, and for whom? This helps the team more than an idea for how to fix it.
 5. Fill in what is left. The form asks only what your kind of request needs.
-6. Press **File the request**.
+6. Some kinds of request can be read by others who ask this team for things. If yours is one, you see **Keep it private**. Turn it on if you do not want that.
+7. Press **File the request**.
 
 You do not need to be a member of the space. By default, everyone in the organization can ask.
 
@@ -30,6 +31,19 @@ Open the request to see where it stands. You are also told when it moves.
 | **Declined** | The team said no. The reason is on the page |
 
 If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
+
+![A request as the person who sent it sees it, with the work it became and the box to write back](pictures/request-asked.webp)
+
+You can do more on the page of your own request:
+
+| To do this | Press |
+|---|---|
+| Tell the team more, or send a file | Write in the box under **What was said**, then press **Send** |
+| Fix the title or your words | **Change your words** |
+| Say it is the same as a request that is already there | **Same as another request**, then give its key |
+| Hide it from others, or show it again | **Keep it private** |
+
+The team is told when you write. The page keeps what you changed and when.
 
 When your request is done, the page shows your words beside what was made. If it is not what you meant, say so there, and it opens again.
 
@@ -57,6 +71,17 @@ The page says **Routed to** you **to decide**, because the request came to you f
 
 The person who asked is told each time. Clear the list every few days. No answer is the worst answer.
 
+### Write to the person who asked, or only to your team {#write-a-note}
+
+Open **Activity** on the request and write your note. Then pick who it is for.
+
+![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
+
+- **Note for the team** is read only by your team.
+- **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. They are told.
+
+A file you add is read by the same people as its note. Each note says **Team** or **Public**. If you picked the wrong one, open **Edit or retract** under the note and change it. The page keeps a line that says you did. A note that was public for a while may have been read.
+
 ---
 
 ## See how a request came in {#how-it-came-in}
@@ -73,6 +98,30 @@ The line with the person's name ends with how the request reached you:
 If someone changed the text later, the page says so above it. Then the words are no longer only the person's own.
 
 Older requests may say less, because Vantage did not keep all of this at first.
+
+## Who can read a request {#who-reads}
+
+The team reads all of it. So do the person who owns it and the people who work on it. Everyone else reads a shorter page, or nothing.
+
+| Who | What they read |
+|---|---|
+| The person who asked, and people the team asked a question | The shorter page |
+| Others who can ask this team for things | The shorter page, if the request is open. If it is private, they do not find it at all |
+| Everyone else | Nothing |
+
+The shorter page shows:
+
+- the title and the words of the request
+- where it stands, and who works on it
+- what the form asked
+- the replies, and what the team wrote when it finished or declined the request
+- the work it became
+
+It never shows notes for the team, what an agent found out, or how the work was done. If the work is in a restricted space, the page says how far it is and not what it is.
+
+Is a request open or private? Its type says so, and [the space chooses](#types). In a new space, a change is open, and a question or a problem is private. The person who asked can make their own request private. Only they can open it again.
+
+Notes written before this was added are all for the team.
 
 ## Look for the problem under the request
 
@@ -137,7 +186,7 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 2. The whole organization is on the list as **Can file requests**. Remove that line to close the form to everyone but members.
 3. To let in only some people, add them and give them that role.
 
-A person with that role can send requests and see their own. They cannot open anything else in the space.
+A person with that role can send requests, and read their own and the open ones. They cannot open anything else in the space.
 
 ## Choose what people can ask for {#types}
 
@@ -151,7 +200,7 @@ Ask your agent to do it. Tell it these things about each type:
 | If it is a question, a problem, or a change | Only a change is checked against your program's decisions |
 | What the form should ask | Those boxes show when someone picks it, and no others |
 | Who owns it | New requests of this type go to that person or team |
-| If it is open or private | Vantage keeps your choice. For now, every request stays private |
+| If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](#who-reads) |
 
 Name every type you want. Your list takes the place of the first three.
 

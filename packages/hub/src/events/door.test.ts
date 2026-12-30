@@ -165,6 +165,8 @@ describe('feedback an app sends for the person signed in to it', () => {
     expect(await held()).toHaveLength(3);
     await run();
     expect(await files()).toEqual([{ name: 'log.txt', content_type: 'text/plain' }, { name: 'refund.pdf', content_type: 'application/pdf' }]);
+    // Its asker sent them, so its asker reads them.
+    expect(await t.ctx.db.query("select distinct data ->> 'audience' as audience from item_events where type = 'attached'")).toEqual([{ audience: 'public' }]);
     expect(await held()).toEqual([]);
     const all = await stored();
     expect(['hunter22', TOKEN, 'correcthorse'].filter((s) => all.includes(s))).toEqual([]);
