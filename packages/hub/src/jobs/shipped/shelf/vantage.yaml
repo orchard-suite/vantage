@@ -1,16 +1,23 @@
 # The Vantage hub, as the person. The estate's shelf file for `vantage`
 # wires its product, scopes, and how it is served; Vantage ships its
-# levels, which are its own API. Each level holds the one before it.
+# levels, which are its own API. Each level holds the one before it. A
+# person reads a description's first sentence; the rest tells the agent
+# how to call it.
 id: vantage
 description: The Vantage hub, as the person.
 undo: true
 levels:
   - name: items
-    description: Reads pages and the guide, and reads and works items.
+    description: >-
+      Reads pages and the guide, and reads and works items. Read any of them by its address:
+      GET /api/v1/text/read with the query {"address": "SW-12"}. An address is a key, a part of it (SW-12#criteria),
+      or a path (sales/plan, guide#jobs).
     paths: [/api/v1/text/read, /api/v1/items]
     changes: true
   - name: pages
-    description: Writes pages too.
+    description: >-
+      Writes pages too. Write with POST /api/v1/text/write and the body
+      {"message": "why", "writes": [{"address": "sales/plan", "text": "the whole new text", "base": "the version you read"}]}.
     paths: [/api/v1/text/write]
   - name: journal
     description: Reads and settles the turns that wait for the person's journal, and keeps the notes under a day, too.
