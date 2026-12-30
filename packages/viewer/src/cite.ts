@@ -3,11 +3,11 @@
  * the viewer is mounted in. A selected box, group, or container, or a
  * clicked line, is offered to the app, which shows Comment over it. A deck has a comment mode (C, or
  * the button under the slide; Escape leaves it), where the reader points at
- * parts of the slide (cite-pick.ts). The reader's comments come back as numbered
+ * parts of the slide, or the slide itself (cite-pick.ts). The reader's comments come back as numbered
  * marks drawn in the picture itself, so they move with it; a mark opens its
  * comment in the app, and the app lights a mark for a comment opened there.
  */
-import type { BoxAnchor, LineAnchor, SlideAnchor } from '../../hub/src/page-comments/contract.ts';
+import { slideNow, type BoxAnchor, type LineAnchor, type SlideAnchor } from '../../hub/src/page-comments/contract.ts';
 import type { App } from './app.ts';
 import type { BundleView } from './bundle.ts';
 import { partsOfSlide } from './cite-parts.ts';
@@ -99,7 +99,8 @@ function middleOf(edge: Element): { x: number; y: number; screen: DOMRect } | un
 function cornerOf(a: CiteMark['anchor']): string {
   if (a.kind === 'box') return `${a.view} box ${a.ids[0] ?? ''}`;
   if (a.kind === 'line') return `${a.view} line ${a.id}`;
-  return `${a.view} ${a.slide} ${(a.region.x + a.region.w).toFixed(2)} ${a.region.y.toFixed(2)}`;
+  if (a.whole) return `${a.view} whole slide`;
+  return `${a.view} ${(a.region.x + a.region.w).toFixed(2)} ${a.region.y.toFixed(2)}`;
 }
 
 export function wireCite(app: App, host: CiteHost): CiteControl {
@@ -149,6 +150,9 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     return view?.deck && view.kind === 'deck' && ground && over ? { view, over, ground, slide: app.slides.index } : undefined;
   };
 
+  /** The slide a comment is on now, wherever the deck has moved it. */
+  const slideFor = (a: CiteMark['anchor'], view: BundleView): number | undefined => (a.kind === 'slide' && a.view === view.id && view.deck ? slideNow(a, view.deck.slides.map((s) => s.id)) : undefined);
+
   /** Draws the marks that belong to what is on the stage now: boxes and lines in the diagram, regions on the slide shown. */
   const draw = (): void => {
     for (const g of app.root.querySelectorAll('.v-cmark, .v-cregion')) g.remove();
@@ -173,8 +177,10 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
     };
     if (deck) {
       const W = deck.view.width, H = deck.view.deck!.slideHeight;
-      const here = marks.filter((m) => m.anchor.kind === 'slide' && m.anchor.view === deck.view.id && m.anchor.slide === deck.slide);
+      const here = marks.filter((m) => slideFor(m.anchor, deck.view) === deck.slide);
       // Every outline first, then every mark, so no outline runs through a number.
+      // The whole slide's outline and number sit just inside its edge, where the frame does not cut them.
+      const R = W * 0.014, EDGE = W * 0.0015;
       const outlines: SVGGElement[] = [], numbers: SVGGElement[] = [];
       for (const m of litLast(here)) {
         const a = m.anchor as SlideAnchor;
@@ -182,11 +188,11 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
         g.setAttribute('class', 'v-cregion');
         if (m.result) g.dataset['result'] = m.result;
         for (const r of a.parts?.length ? a.parts.map((x) => x.region) : [a.region]) {
-          const el = outline({ x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H }, W * 0.006);
-          if (!a.parts?.length) el.setAttribute('class', 'area');
+          const el = outline(a.whole ? { x: EDGE, y: EDGE, w: W - EDGE * 2, h: H - EDGE * 2 } : { x: r.x * W, y: r.y * H, w: r.w * W, h: r.h * H }, W * 0.006);
+          if (!a.whole && !a.parts?.length) el.setAttribute('class', 'area');
           g.append(el);
         }
-        const mark = markAt(m, (a.region.x + a.region.w) * W, a.region.y * H, W * 0.014);
+        const mark = a.whole ? markAt(m, W - R * 1.6, R * 1.6, R) : markAt(m, (a.region.x + a.region.w) * W, a.region.y * H, R);
         const stand = standOf(m, here);
         if (stand) g.dataset['lit'] = mark.dataset['lit'] = stand;
         outlines.push(g);
@@ -263,7 +269,9 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
   const light = (key: string | undefined): void => {
     lit = key;
     const a = marks.find((m) => m.key === key)?.anchor;
-    if (a?.kind === 'slide' && shownDeck()?.view.id === a.view && app.slides.index !== a.slide) app.slides.goTo(String(a.slide + 1));
+    const deck = shownDeck();
+    const at = a && deck ? slideFor(a, deck.view) : undefined;
+    if (at !== undefined && app.slides.index !== at) app.slides.goTo(String(at + 1));
     redraw();
   };
 
@@ -272,22 +280,28 @@ export function wireCite(app: App, host: CiteHost): CiteControl {
   if (bar) {
     const b = h('button', 'v-btn v-cite-btn', 'Comment');
     b.type = 'button';
-    b.title = 'Comment on a part of the slide  C';
+    b.title = 'Comment on the slide, or a part of it  C';
     b.addEventListener('click', () => slideMode(!picking));
     bar.append(b);
   }
 
   const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  const plainC = (e: KeyboardEvent): boolean => e.key === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !typing(e.target);
   const keys = (e: KeyboardEvent): void => {
     if (picking && e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       leave();
-    } else if (!picking && e.key === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !typing(e.target) && shownDeck()) {
+    } else if (!picking && plainC(e) && shownDeck()) {
       // C on a deck is comment mode, ahead of the app's own C.
       e.preventDefault();
       e.stopImmediatePropagation();
       slideMode(true);
+    } else if (picking && plainC(e)) {
+      // C again takes the slide itself.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      picking.whole();
     }
   };
   document.addEventListener('keydown', keys, true);

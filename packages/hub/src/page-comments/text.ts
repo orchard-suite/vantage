@@ -48,7 +48,8 @@ const place = (r: Region): string => `${pct(r.x)} across, ${pct(r.y)} down, ${pc
 
 /** Where on a slide, and what is there: each part by its name and place, and the words drawn in it. */
 function slideWhere(a: SlideAnchor): string {
-  const slide = `slide ${a.slide + 1}${a.title ? ` ("${a.title}")` : ''}`;
+  const slide = `slide ${a.slide + 1}${a.title ? ` ("${a.title}")` : ''}${a.id ? `, id \`${a.id}\`` : ''}`;
+  if (a.whole) return `${slide}, the whole slide`;
   const parts = a.parts?.length ? `${a.parts.length === 1 ? 'the part' : 'the parts'} ${a.parts.map((x) => `"${x.name}" (${place(x.region)})`).join(', ')}` : `the area ${place(a.region)}`;
   return `${slide}, ${parts}${a.words ? `, which reads "${a.words}"` : ''}`;
 }
