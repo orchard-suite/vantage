@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.1](https://github.com/orchard-suite/vantage/compare/v11.80.0...v11.80.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let two green runs move proven ([24015eb](https://github.com/orchard-suite/vantage/commit/24015eb9e2b70f852d3b373cd5a534c152e76608))
+
 ## [11.80.0](https://github.com/orchard-suite/vantage/compare/v11.79.4...v11.80.0) (2026-12-30)
 
 ### Features
