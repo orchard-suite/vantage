@@ -48,10 +48,18 @@ jobs:
             if [ "$try" = 60 ]; then echo "the release cut from ${commit} has no published images after 30 minutes" >&2; exit 1; fi
             sleep 30
           done
-          if git fetch --quiet origin proven 2>/dev/null && git merge-base --is-ancestor "$release" origin/proven; then
-            echo "proven is already at or past ${release}"
-            exit 0
-          fi
-          # A plain push: the branch only ever moves forward.
-          git push origin "${release}:refs/heads/proven"
-          echo "proven is now ${release} ($(git tag --points-at "$release" | grep '^v' | head -1))"
+          # A plain push: the branch only ever moves forward. Two green runs can
+          # move it at once, and the one that loses looks again at where it stands.
+          for try in 1 2 3 4 5; do
+            if git fetch --quiet origin proven 2>/dev/null && git merge-base --is-ancestor "$release" FETCH_HEAD; then
+              echo "proven is already at or past ${release}"
+              exit 0
+            fi
+            if git push origin "${release}:refs/heads/proven"; then
+              echo "proven is now ${release} ($(git tag --points-at "$release" | grep '^v' | head -1))"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "proven would not move to ${release}" >&2
+          exit 1
