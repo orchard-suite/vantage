@@ -126,6 +126,19 @@ describe('what others see', () => {
     expect(text).toContain('Reports to [');
   });
 
+  test('a profile says a space is on an epic nobody works on now, or on nothing while one is being built', async () => {
+    const t = await shop();
+    const { ada } = t.made;
+    expect((await send(t, 'POST', '/workspaces/vault/documents', ada, { name: 'Vault roadmap', yaml: 'title: Vault roadmap\nkind: { prefix: VLT, name: Epic, base: roadmap-item }\nviews: []\n' })).status).toBe(201);
+    for (const title of ['Every till opens faster', 'Every drawer counts itself']) expect((await send(t, 'PUT', '/items', { ...ada, 'idempotency-key': title }, { kind: 'VLT', title })).status).toBeLessThan(300);
+    const now = async () => (await pageModel(t, '/w/ada', ada, 'person')).view.profile.runs.find((w) => w.slug === 'vault')?.now;
+    const put = (title: string, state: string) => t.ctx.db.query("update item_rows set state = $2, class = 'in-progress' where title = $1", [title, state]);
+    await put('Every till opens faster', 'resting');
+    expect(await now()).toBeUndefined();
+    await put('Every drawer counts itself', 'building');
+    expect(await now()).toBe('Every drawer counts itself');
+  });
+
   test('a space\'s People page lists someone only let in, names a space the reader may not open, or holds another count than the panel', async () => {
     const t = await shop();
     const { ada, bob, ids } = t.made;
