@@ -57,6 +57,7 @@ export async function seedDepartment(t: TestApp, call: Call, ada: { readonly hea
   await waits(sales, list);
   await waits(crews, screen);
   await waits(open, crews);
+  await call(ada.headers, 'PUT', '/items', { item: epic, shares: { prices: 25, tills: 45, stores: 30 } });
   // Each team's own work, which the launch does not draw: it still fills their weeks.
   await file('Price tags reprint by aisle', { scope: 'prices', ...M });
   await file('Old tills keep selling through the change', { scope: 'tills', ...M });
