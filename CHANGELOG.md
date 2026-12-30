@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.82.1](https://github.com/orchard-suite/vantage/compare/v11.82.0...v11.82.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count ai spend from the gateway ([2a0640f](https://github.com/orchard-suite/vantage/commit/2a0640f2a059938c38e40925e717f2bd3778939f))
+
 ## [11.82.0](https://github.com/orchard-suite/vantage/compare/v11.81.4...v11.82.0) (2026-12-30)
 
 ### Features
