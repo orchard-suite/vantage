@@ -42,11 +42,21 @@ Open your profile and press **All badges**. Only you can see this page.
 
 The bar shows your count and the next level. **People here** says how many people hold the badge, and never who.
 
+## See what a badge is for
+
+Under the name of every badge is a line that says what it is for. On someone else's page, the line says what the badge asks for.
+
+To read more, rest the pointer on a badge, anywhere in Vantage. On a phone, press it.
+
+![The card over a badge: what it is for, its levels, and who has it](pictures/badge-card.webp)
+
+The card says what each level needs, when you got yours, and how many people here have it. On your own badge it also shows how far the next level is. Only you see that part.
+
 ## Collect firsts
 
-A **first** is a small round pin for doing one thing one time, such as saving a view. It has no levels. Press a pin to see what it is for and where to start.
+A **first** is a small round pin for doing one thing one time, such as saving a view. It has no levels. Each one says what it is for, and the ones still open have a link to the place where you start.
 
-![A set of firsts, with one of them open](pictures/badge-firsts.webp)
+![A set of firsts, each with what it is for](pictures/badge-firsts.webp)
 
 You also find firsts at the end of the guide's pages, under the page that teaches them.
 

@@ -6,15 +6,17 @@ import type { HubEnv } from '../web/env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { adminBadges, setBadgeState } from '../badges/admin.ts';
+import { badgeCard } from '../badges/card.ts';
 import { DOOR_DEEDS, noteDeed, ownHand } from '../badges/did.ts';
 import { closeFounders, foundersOf, giveFounders, saveFounder, withdrawFounder } from '../badges/founders.ts';
 import { badgeNews, noteLooked, noteTold } from '../badges/news.ts';
 import { chiefTry } from '../badges/progress.ts';
 import { pickBadges, pressPrestige } from '../badges/press.ts';
 import { PICKS } from '../badges/read.ts';
-import { cardOf, personNamed } from '../people/profile.ts';
-import { forbidden } from '../http.ts';
-import { requirePlatform } from '../roles.ts';
+import { ownWorkspaces } from '../authz.ts';
+import { cardOf, isMine, personNamed } from '../people/profile.ts';
+import { forbidden, notFound } from '../http.ts';
+import { can, requirePlatform } from '../roles.ts';
 import { body, principal } from './common.ts';
 
 /** The person themselves, signed in: never an agent, a token, or an admin viewing as them. */
@@ -84,6 +86,18 @@ export function badgeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/people/:who/card', async (c) => {
     const p = principal(c);
     return c.json(await cardOf(ctx, p, await personNamed(ctx, p, c.req.param('who'))));
+  });
+
+  reg.add({ method: 'get', path: '/badges/:id/card', summary: 'The card over a badge: what it is for, how it is earned, what each level asks for, and how many people here have it. How far to the next level is on the reader\'s own alone. `of` names whose it is, the reader without it; `as=others` shows the reader their own as everyone else sees it; `list=1` is the badge itself and nobody\'s, for whoever reads the admins\' list', tag, auth: 'user', params: ['id'], query: ['of', 'as', 'list'], responses: { '200': '{ card }', '404': 'no such badge, or the reader is not shown it' } });
+  app.get('/badges/:id/card', async (c) => {
+    const p = principal(c);
+    const list = c.req.query('list') === '1';
+    if (list && !can(p, 'people', 'read')) throw notFound('badge');
+    const user = list ? p.userId : (await personNamed(ctx, p, c.req.query('of') ?? p.userId)).id;
+    const opens = new Set((await ownWorkspaces(ctx.db, p)).map((w) => w.id));
+    const card = await badgeCard(ctx.db, p, c.req.param('id'), list ? 'list' : { user, mine: isMine(p, user) && c.req.query('as') !== 'others' }, opens);
+    if (!card) throw notFound('badge');
+    return c.json({ card });
   });
 
   const PLATFORM = { '403': 'not a Platform admin, or not by hand' };

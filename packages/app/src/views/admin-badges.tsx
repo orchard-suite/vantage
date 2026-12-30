@@ -11,7 +11,8 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { ADMIN_BADGES, PEOPLE_TABS, PEOPLE_TAB_WORDS, peopleHref } from '../../../hub/src/web/people-paths.ts';
 import { userWho } from '../../../hub/src/auth/address.ts';
 import { AdmSec } from '../kit/admin.tsx';
-import { AnyBadge, BadgeArt } from '../kit/badge.tsx';
+import { BadgeArt } from '../kit/badge.tsx';
+import { BadgeButton, BadgeWords } from '../kit/badge-parts.tsx';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { PageHeader, PersonFace } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
@@ -163,11 +164,13 @@ function FoundersPart({ f }: { readonly f: Founders }) {
 
 function Holders({ list }: { readonly list: readonly AdminBadge[] }) {
   return (
-    <ul className="ad-badges">
+    <ul className="ad-badges" data-badges="list=1">
       {list.map((b) => (
         <li key={b.art.id}>
-          <AnyBadge art={b.art} size={34} />
-          <b>{b.art.name}</b>
+          <BadgeButton art={b.art} size={34} />
+          <div>
+            <BadgeWords b={{ name: b.art.name, does: b.does }} />
+          </div>
           <span title={b.holders.length > 1 ? 'Bronze, silver, gold' : 'People who hold it'}>{b.holders.join(' / ')}</span>
         </li>
       ))}

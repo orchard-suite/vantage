@@ -34,6 +34,7 @@ import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { BadgeDefs } from './kit/badge.tsx';
 import { BadgeNewsCard } from './frame/badge-news.tsx';
+import { BadgeCards } from './frame/badge-cards.tsx';
 import { FaceCards } from './frame/face-cards.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
@@ -386,6 +387,7 @@ export function App() {
       <HoverCards />
       <BadgeDefs />
       <FaceCards />
+      <BadgeCards />
       {frame.user.viewing ? null : <BadgeNewsCard me={frame.user.id} />}
       <Toast text={toast.text} />
     </PromptsContext>

@@ -8,6 +8,7 @@ export const BADGES_CSS = `
 .bd-mark{position:absolute;right:-5px;top:-4px;z-index:1}
 .bd-rare{border-radius:var(--r-pill);margin:5px}
 ${ring(1)}${ring(2)}${ring(3)}
+.bd-open{position:relative;flex:none;display:inline-flex;padding:0;border:0;border-radius:var(--r-m);background:none;color:inherit;font:inherit;line-height:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .bd-edge{font:650 6.1px var(--font);letter-spacing:.95px}
 .bd-many{font:650 11px var(--font)}
 .bd-pin{flex:none;display:block}
@@ -43,7 +44,7 @@ a [data-who],button [data-who]{cursor:inherit}
 .bn li{display:flex;gap:14px;align-items:center;padding:11px 0}
 .bn li+li{border-top:1px solid var(--line)}
 .bn li>div{min-width:0;flex:1}
-.bn li>.bd-pin{margin:0 4px}
+.bn li .bd-pin{margin:0 4px}
 .bn p{margin:0;line-height:1.45;color:var(--ink2);overflow-wrap:anywhere}
 .bn p b{color:var(--ink);font-weight:var(--w-strong)}
 .bn p:first-child{font-size:var(--fs-m)}
@@ -64,6 +65,26 @@ a [data-who],button [data-who]{cursor:inherit}
 .fc p{margin:0;color:var(--ink2)}
 .fc p a{color:var(--accent-ink);text-decoration:none}
 .fc a:hover{text-decoration:underline;text-underline-offset:2px}
-.fc-badges{display:flex;gap:6px;padding-top:2px}
+.bc:focus{outline:none}
+.bc{position:fixed;z-index:82;width:300px;max-width:calc(100vw - 16px);padding:16px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3);line-height:1.45}
+.bc-h{display:flex;gap:14px;align-items:center}
+.bc-h b{display:block;font:400 22px/1.1 var(--display)}
+.bc-h span:not(.bdg){color:var(--ink2);font-size:var(--fs-s)}
+.bc p,.bc ul,.bc ol{margin:0;padding:0;list-style:none}
+.bc .bc-does{margin-top:12px;font-size:var(--fs-m);text-wrap:pretty}
+.bc .bc-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.bc-levels li{display:grid;gap:3px;color:var(--muted);font-size:var(--fs-s)}
+.bc-levels i{height:4px;border-radius:var(--r-pill);background:var(--line2)}
+.bc-levels .got{color:var(--ink)}
+.bc-levels .got .bc-m1{background:var(--bd-m1-2)}.bc-levels .got .bc-m2{background:var(--bd-m2-2)}.bc-levels .got .bc-m3{background:var(--bd-m3-2)}
+.bc-levels b{font-weight:var(--w-strong);font-variant-numeric:tabular-nums}
+.bc .bc-next{display:grid;gap:4px;margin-top:12px;color:var(--ink2);font-size:var(--fs-s);font-variant-numeric:tabular-nums}
+.bc-next progress{width:100%}
+.bc .bc-facts{display:grid;gap:2px;margin-top:12px;color:var(--ink2);font-size:var(--fs-s)}
+.bc>.btn{margin-top:12px}
+.fc-badges{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fc-badges li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:center}
+.fc-badges b{display:block;font-weight:var(--w-strong)}
+.fc-badges li>div span{color:var(--ink2);font-size:var(--fs-s);line-height:1.4;display:block}
 @media (max-width:760px){.bn{left:12px;right:12px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom))}.bp-prestige{grid-template-columns:minmax(0,1fr)}.bp-prestige>.bdg{justify-self:start}}
 `;

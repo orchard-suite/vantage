@@ -7,8 +7,7 @@
 import { useState } from 'react';
 import type { BadgeRow, FirstRow, FirstsOf } from '../../../hub/src/badges/progress.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { BadgeArt, Pin } from '../kit/badge.tsx';
-import { Chips, PrestigeCard, StartButton, useLooked } from '../kit/badge-parts.tsx';
+import { BadgeButton, Chips, PrestigeCard, StartButton, useLooked } from '../kit/badge-parts.tsx';
 import { PART_KEY } from '../kit/badge-shapes.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageTitle } from '../kit/marks.tsx';
@@ -58,7 +57,7 @@ function Row({ r, people }: { readonly r: BadgeRow; readonly people: number }) {
   const [offer, setOffer] = useState(false);
   return (
     <li className="ab-r" id={`badge-${r.art.id}`}>
-      <BadgeArt art={r.art} size={46} mark={r.mark} rare={r.rare} />
+      <BadgeButton art={r.art} size={46} mark={r.mark} rare={r.rare} />
       <div className="ab-what">
         <b>
           {r.art.name} {r.fresh ? <New /> : null}
@@ -81,17 +80,15 @@ function Row({ r, people }: { readonly r: BadgeRow; readonly people: number }) {
         <Levels r={r} />
       </span>
       <span className="ab-n">{r.open ? 'Nobody yet' : people < 100 ? `${r.holders} of ${people}` : `${share(r.holders, people)}%`}</span>
-      {r.prestige && offer ? <PrestigeCard art={r.art} mark={r.mark} offer={r.prestige} onStay={() => setOffer(false)} /> : null}
+      {r.prestige && offer ? <PrestigeCard art={r.art} does={r.does} mark={r.mark} offer={r.prestige} onStay={() => setOffer(false)} /> : null}
     </li>
   );
 }
 const share = (holders: number, people: number): string => (holders && (100 * holders) / people < 1 ? '<1' : String(Math.round((100 * holders) / people)));
 
-/** One set of firsts: a wall of pins, and what the one pressed is for. */
+/** One set of firsts: each with what it is for, and where to begin on one still open. */
 function FirstSet({ s, show }: { readonly s: FirstsOf; readonly show: Show }) {
-  const [at, setAt] = useState<string | null>(null);
   const list = s.firsts.filter(FITS_FIRST[show]);
-  const open = list.find((f) => f.art.id === at);
   if (!list.length) return null;
   return (
     <div className="ab-set">
@@ -101,26 +98,20 @@ function FirstSet({ s, show }: { readonly s: FirstsOf; readonly show: Show }) {
           {s.got} of {s.firsts.length}
         </span>
       </p>
-      <div className="ab-pins">
+      <ul className="pf-rows three">
         {list.map((f) => (
-          <button key={f.art.id} type="button" aria-expanded={f.art.id === at} onClick={() => setAt(f.art.id === at ? null : f.art.id)}>
-            <Pin art={f.art} size={40} />
-            <span>
-              {f.art.name} {f.fresh ? <New /> : null}
-            </span>
-          </button>
+          <li key={f.art.id}>
+            <BadgeButton art={f.art} size={34} />
+            <div>
+              <b>
+                {f.art.name} {f.fresh ? <New /> : null}
+              </b>
+              <span className="bd-does">{f.does}</span>
+              {f.art.level ? null : <StartButton start={f.start} className="pf-link" />}
+            </div>
+          </li>
         ))}
-      </div>
-      {open ? (
-        <div className="ab-open" role="status">
-          <Pin art={open.art} size={40} />
-          <div>
-            <b>{open.art.name}</b>
-            <span>{open.does}</span>
-          </div>
-          {open.art.level ? <span className="ab-k got">Earned</span> : <StartButton start={open.start} />}
-        </div>
-      ) : null}
+      </ul>
     </div>
   );
 }
@@ -164,7 +155,7 @@ export function BadgesView({ view: m }: { readonly view: ViewOf<'badges'> }) {
           <ul className="ab-try">
             {all.tryNext.map((f) => (
               <li key={f.art.id}>
-                <Pin art={f.art} size={40} />
+                <BadgeButton art={f.art} size={40} />
                 <b>{f.art.name}</b>
                 <span>{f.does}</span>
                 <StartButton start={f.start} />

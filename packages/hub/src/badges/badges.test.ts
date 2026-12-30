@@ -79,12 +79,24 @@ describe('what others see', () => {
     const seen = async () => (await pageModel(t, `/people/${ids.ada}`, bob, 'person').catch(async () => pageModel(t, (await t.app.request(`/people/${ids.ada}`, { headers: bob })).headers.get('location')!, bob, 'person'))).view;
     const before = await seen();
     expect(before.profile.badges).toMatchObject({ total: 0, badges: [], firsts: [] });
+    const card = (id: string, h: Headers, q = '') => send(t, 'GET', `/badges/${id}/card${q}`, h, undefined);
+    const hers = `?of=${ids.ada}`;
+    expect((await card('first-draft', bob, hers)).status).toBe(404);
     expect(await held(t, ids.ada)).toContain('first-draft');
     expect((await send(t, 'POST', '/badges/looked', ada, { upTo: new Date().toISOString() })).status).toBe(200);
     const after = await seen();
     expect(after.profile.badges!.total).toBeGreaterThan(0);
-    // Counts and what comes next are the person's own.
+    // Counts and what comes next are the person's own, on the page and on the card over each badge.
     expect(after.own).toBeUndefined();
+    expect((await card('first-draft', ada)).body['card']).toMatchObject({ does: expect.stringMatching(/^You /), next: { count: 1 } });
+    for (const [h, q] of [[bob, hers], [ada, `${hers}&as=others`]] as const) {
+      const seen = (await card('first-draft', h, q)).body['card'] as { does: string; next?: unknown };
+      expect([seen.does.startsWith('You '), seen.next]).toEqual([false, undefined]);
+    }
+    // One she has not earned says nothing to him, a surprise says nothing to her, and the admins' list opens for admins.
+    expect((await card('goldsmith', bob, hers)).status).toBe(404);
+    expect((await card(BADGES.find((b) => b.surprise)!.id, ada)).status).toBe(404);
+    expect([(await card('goldsmith', bob, '?list=1')).status, (await card('goldsmith', ada, '?list=1')).status]).toEqual([404, 200]);
     expect(JSON.stringify(after)).not.toContain('Till codes');
     const text = await send(t, 'POST', '/text/read', bob, { address: `people/${ids.ada}` });
     expect(JSON.stringify(text.body)).not.toContain('Till codes');

@@ -188,13 +188,16 @@ export function badgeWords(art: Art, mark?: ShownBadge['mark']): string {
   return `${art.name}, ${level}${mark === 'only' ? ', the only one here' : mark === 'first' ? ', first here' : ''}`;
 }
 
+/** Which badge a drawing is, for the card over it (frame/badge-cards.tsx). A surprise has none until it is earned. */
+export const isOf = (art: Art): { readonly 'data-badge'?: string } => (art.id.startsWith('surprise:') ? {} : { 'data-badge': art.id });
+
 /** A badge at a size. `label` says its words where no name stands beside it. */
 export function BadgeArt({ art, size, mark, rare, label = false }: { readonly art: Art; readonly size: number; readonly mark?: ShownBadge['mark']; readonly rare?: boolean | undefined; readonly label?: boolean }) {
   useLayoutEffect(ask, []);
-  const words = label ? { role: 'img', 'aria-label': badgeWords(art, mark), title: art.name } : { 'aria-hidden': true as const };
+  const words = label ? { role: 'img', 'aria-label': badgeWords(art, mark) } : { 'aria-hidden': true as const };
   const body = <Body art={art} big={size >= BIG} />;
   return (
-    <span className={`bdg${rare ? ` bd-rare bd-rare-${art.metal ? art.level : 3}` : ''}`} style={{ width: size, height: size }} {...words}>
+    <span className={`bdg${rare ? ` bd-rare bd-rare-${art.metal ? art.level : 3}` : ''}`} style={{ width: size, height: size }} {...isOf(art)} {...words}>
       <svg width={size} height={size} viewBox="0 0 120 120">
         {art.stars > 0 && art.level > 0 ? <Prestige stars={art.stars}>{body}</Prestige> : body}
       </svg>
@@ -209,8 +212,7 @@ export function Pin({ art, size, label = false }: { readonly art: Art; readonly 
   const key = PART_KEY[art.part];
   const words = label ? { role: 'img', 'aria-label': `${art.name}${on ? '' : ', not yet'}` } : { 'aria-hidden': true as const };
   return (
-    <svg className={`bd-pin${on ? '' : ' off'}`} width={size} height={size} viewBox="0 0 48 48" {...words}>
-      {label ? <title>{art.name}</title> : null}
+    <svg className={`bd-pin${on ? '' : ' off'}`} width={size} height={size} viewBox="0 0 48 48" {...isOf(art)} {...words}>
       {on ? (
         <>
           <circle cx="24" cy="24" r="22.5" fill={`var(--bd-${key})`} stroke="var(--bd-ivory)" strokeWidth="2.4" />

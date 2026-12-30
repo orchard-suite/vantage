@@ -5,10 +5,9 @@
  * alone (person-own.tsx), and changes what the page says right on it.
  */
 import { useState, type ReactNode } from 'react';
-import type { BadgeArt as Art, ShownBadge } from '../../../hub/src/badges/shown.ts';
+import type { ShownBadge, ToldBadge } from '../../../hub/src/badges/shown.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { BadgeArt, Pin } from '../kit/badge.tsx';
-import { Chips, useLooked } from '../kit/badge-parts.tsx';
+import { BadgeButton, BadgeWords, Chips, useLooked } from '../kit/badge-parts.tsx';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { PageTitle, PersonFace } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
@@ -20,6 +19,7 @@ type Badges = NonNullable<PersonPage['profile']['badges']>;
 /** The badges set apart at the top, and how many of the rest a page shows before a press. */
 const SHOWCASE = 6;
 const FIRST_ROWS = 8;
+const FIRST_PINS = 9;
 const WORKS: Readonly<Record<PersonPage['profile']['worksOn'][number]['kind'], IconName>> = { space: 'spaces', scopes: 'layers' };
 const LATELY: Readonly<Record<PersonPage['profile']['lately'][number]['kind'], IconName>> = { item: 'check', record: 'record', page: 'page', diagram: 'diagram', deck: 'deck' };
 
@@ -36,9 +36,8 @@ function Showcase({ list, mine }: { readonly list: readonly ShownBadge[]; readon
     <ul className="pf-big">
       {list.map((b) => (
         <li key={b.id}>
-          <BadgeArt art={b} size={104} mark={b.mark} rare={b.rare} />
-          <b>{b.name}</b>
-          <span title={b.does}>{b.line || b.does}</span>
+          <BadgeButton art={b} size={104} mark={b.mark} rare={b.rare} />
+          <BadgeWords b={b} />
         </li>
       ))}
     </ul>
@@ -53,11 +52,10 @@ const ORDERS = [
 ] as const;
 
 const Row = ({ b }: { readonly b: ShownBadge }) => (
-  <li title={b.does}>
-    <BadgeArt art={b} size={40} mark={b.mark} rare={b.rare} />
+  <li>
+    <BadgeButton art={b} size={40} mark={b.mark} rare={b.rare} />
     <div>
-      <b>{b.name}</b>
-      <span>{b.line || b.does}</span>
+      <BadgeWords b={b} />
     </div>
   </li>
 );
@@ -106,18 +104,31 @@ function BadgeList({ badges }: { readonly badges: Badges }) {
   );
 }
 
-const Firsts = ({ list }: { readonly list: readonly Art[] }) => (
-  <section>
-    <Head aside={<span className="pf-n">{list.length}</span>}>Firsts</Head>
-    <div className="pf-pins">
-      {list.map((f) => (
-        <span key={f.id} title={f.name}>
-          <Pin art={f} size={28} label />
-        </span>
-      ))}
-    </div>
-  </section>
-);
+/** The firsts they have done, each with what it was for. */
+function Firsts({ list }: { readonly list: readonly ToldBadge[] }) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? list : list.slice(0, FIRST_PINS);
+  return (
+    <section className="pf-list">
+      <Head aside={<span className="pf-n">{list.length}</span>}>Firsts</Head>
+      <ul className="pf-rows three">
+        {shown.map((f) => (
+          <li key={f.id}>
+            <BadgeButton art={f} size={30} />
+            <div>
+              <BadgeWords b={f} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {shown.length < list.length ? (
+        <button type="button" className="pf-more" onClick={() => setOpen(true)}>
+          And {list.length - shown.length} more
+        </button>
+      ) : null}
+    </section>
+  );
+}
 
 /** Rows of what someone works on, or did lately. */
 function Lines({ title, rows, none }: { readonly title: string; readonly rows: readonly { readonly key: string; readonly icon: IconName; readonly title: string; readonly href?: string; readonly line: string; readonly day?: string }[]; readonly none: string }) {
@@ -153,7 +164,7 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
   const top = badges?.badges.slice(0, SHOWCASE) ?? [];
   const showcase = badges && (top.length > 0 || m.mine);
   return (
-    <div className="prof">
+    <div className="prof" data-badges={m.back ? `of=${encodeURIComponent(p.id)}&as=others` : `of=${encodeURIComponent(p.id)}`}>
       {m.tabs.length ? <ViewTabs label={p.name} tabs={m.tabs} /> : null}
       {m.back ? (
         <p className="pf-as">

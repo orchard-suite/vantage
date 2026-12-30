@@ -9,8 +9,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { BadgeNews, NewsLine } from '../../../hub/src/badges/news.ts';
-import { AnyBadge } from '../kit/badge.tsx';
-import { useSeen } from '../kit/badge-parts.tsx';
+import { BadgeButton, useSeen } from '../kit/badge-parts.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
 import { hearPerson } from '../lib/person-stream.ts';
@@ -42,7 +41,7 @@ const badges = (n: number): string => `${n} ${n === 1 ? 'badge' : 'badges'}`;
 function Line({ l }: { readonly l: NewsLine }) {
   return (
     <li>
-      <AnyBadge art={l.art} size={l.art.look === 'pin' ? 32 : 41} mark={l.mark} rare={l.rare} />
+      <BadgeButton art={l.art} size={l.art.look === 'pin' ? 32 : 41} mark={l.mark} rare={l.rare} />
       <div>
         <p>
           <b>{l.art.name}</b> {l.word}
@@ -137,7 +136,7 @@ export function BadgeNewsCard({ me }: { readonly me: string }) {
           <ul>
             {up.about.map((a) => (
               <li key={a.title}>
-                <AnyBadge art={a.art} size={41} />
+                <BadgeButton art={a.art} size={41} />
                 <div>
                   <p>
                     <b>{a.title}</b>

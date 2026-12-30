@@ -7,11 +7,11 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { NewsLine } from '../../../hub/src/badges/news.ts';
-import type { BadgeArt as Art } from '../../../hub/src/badges/shown.ts';
+import type { ToldBadge } from '../../../hub/src/badges/shown.ts';
 import { ABOUT_MAX, ASK_MAX } from '../../../hub/src/people/about.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { AnyBadge, BadgeArt } from '../kit/badge.tsx';
-import { PrestigeCard } from '../kit/badge-parts.tsx';
+import { AnyBadge } from '../kit/badge.tsx';
+import { BadgeButton, BadgeWords, PrestigeCard } from '../kit/badge-parts.tsx';
 import { PART_KEY } from '../kit/badge-shapes.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -31,14 +31,14 @@ function FreshRow({ line: l, picked }: { readonly line: NewsLine; readonly picke
   if (l.prestige && !stay)
     return (
       <li className="wide">
-        <PrestigeCard art={l.art} mark={l.mark} offer={l.prestige} onStay={() => setStay(true)} />
+        <PrestigeCard art={l.art} does={l.why} mark={l.mark} offer={l.prestige} onStay={() => setStay(true)} />
       </li>
     );
   const first = picked.includes(l.art.id);
   return (
     <li>
       <span className="pf-art">
-        <AnyBadge art={l.art} size={l.art.look === 'pin' ? 60 : 96} mark={l.mark} rare={l.rare} />
+        <BadgeButton art={l.art} size={l.art.look === 'pin' ? 60 : 96} mark={l.mark} rare={l.rare} />
       </span>
       <div>
         <h3>{l.art.name}</h3>
@@ -110,7 +110,7 @@ export function AboutForm({ about, ask, done }: { readonly about: string; readon
 }
 
 /** A wall of badges to press: each says whether it is on, and where it stands when the order counts. */
-function Wall({ arts, label, at, press }: { readonly arts: readonly Art[]; readonly label: string; readonly at: (id: string) => string | undefined; readonly press: (id: string) => void }) {
+function Wall({ arts, label, at, press }: { readonly arts: readonly ToldBadge[]; readonly label: string; readonly at: (id: string) => string | undefined; readonly press: (id: string) => void }) {
   return (
     <div className="pf-wall" role="group" aria-label={label}>
       {arts.map((a) => {
@@ -118,7 +118,9 @@ function Wall({ arts, label, at, press }: { readonly arts: readonly Art[]; reado
         return (
           <button key={a.id} type="button" aria-pressed={on !== undefined} onClick={() => press(a.id)}>
             <AnyBadge art={a} size={a.look === 'pin' ? 34 : 48} />
-            <span>{a.name}</span>
+            <span>
+              <BadgeWords b={{ name: a.name, does: a.does }} />
+            </span>
             {on ? <i>{on}</i> : null}
           </button>
         );
@@ -209,7 +211,7 @@ export function OwnPartView({ own }: { readonly own: NonNullable<PersonPage['own
           <ul className="pf-near">
             {own.closest.map((c) => (
               <li key={c.art.id}>
-                <BadgeArt art={c.art} size={56} />
+                <BadgeButton art={c.art} size={56} />
                 <div>
                   <b>{c.art.name}</b>
                   <span>

@@ -4,83 +4,49 @@
  * for the whole page hears the pointer rest on one, and the press. A face
  * inside a button or a link keeps what that does.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { PersonCard } from '../../../hub/src/people/profile.ts';
 import { userWho } from '../../../hub/src/auth/address.ts';
-import { BadgeArt } from '../kit/badge.tsx';
+import { BadgeButton } from '../kit/badge-parts.tsx';
 import { PersonFace } from '../kit/marks.tsx';
+import { PRESSED, useRestCard } from '../kit/rest-card.ts';
 import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
-
-/** How long the pointer rests on a face before its card opens, and how long the card waits for the pointer to reach it. */
-const REST_MS = 350;
-const GRACE_MS = 200;
-/** What already does something when pressed: the face in it is only its mark. */
-const OWN = 'a,button,label,summary,input,textarea,[contenteditable=true],[role=button],[role=option],[role=menuitem],[role=menuitemradio],[role=tab],[draggable=true]';
 
 const faceOf = (t: EventTarget | null): HTMLElement | null => (t as Element | null)?.closest?.<HTMLElement>('[data-who]') ?? null;
 const hrefOf = (who: string): string => `/people/${encodeURIComponent(who)}`;
 
-interface Over {
-  readonly who: string;
-  readonly at: DOMRect;
-}
+/** Whose face the pointer is on. The rail's face opens its own menu, and a person's page is already all of this. */
+const find = (t: Element) => {
+  const el = faceOf(t);
+  const what = el?.dataset['who'];
+  return el && what && !el.closest('.rail,.pf-who') ? { what, el } : null;
+};
 
 export function FaceCards() {
-  const [over, setOver] = useState<Over | null>(null);
-  const card = useRef<HTMLDivElement>(null);
+  // A badge in the card opens its own card over this one.
+  const { over, card, close } = useRestCard(find, '.fc,.bc');
   useEffect(() => {
-    let timer = 0;
-    const later = (then: () => void, ms: number): void => {
-      clearTimeout(timer);
-      timer = window.setTimeout(then, ms);
-    };
-    const enter = (e: PointerEvent): void => {
-      if (e.pointerType !== 'mouse') return;
-      if (card.current?.contains(e.target as Node)) return clearTimeout(timer);
-      const face = faceOf(e.target);
-      const who = face?.dataset['who'];
-      // The rail's face opens its own menu, and a person's page is already all of this.
-      if (face && who && !face.closest('.rail,.pf-who')) later(() => setOver({ who, at: face.getBoundingClientRect() }), REST_MS);
-      else later(() => setOver(null), GRACE_MS);
-    };
-    const hide = (): void => {
-      clearTimeout(timer);
-      setOver(null);
-    };
     const press = (e: MouseEvent): void => {
-      hide();
+      // A press on a badge in the card is the badge's.
+      if ((e.target as Element).closest('.fc .bd-open,.bc')) return;
+      close();
       if (e.defaultPrevented || e.button !== 0) return;
       const face = faceOf(e.target);
       const who = face?.dataset['who'];
-      if (!face || !who || (e.target as Element).closest(OWN)) return;
+      if (!face || !who || (e.target as Element).closest(PRESSED)) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.metaKey || e.ctrlKey) window.open(hrefOf(who), '_blank', 'noopener');
       else navigate(hrefOf(who));
     };
-    document.addEventListener('pointerover', enter);
     document.addEventListener('click', press, true);
-    document.addEventListener('scroll', hide, true);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('pointerover', enter);
-      document.removeEventListener('click', press, true);
-      document.removeEventListener('scroll', hide, true);
-    };
-  }, []);
-  const { data } = useQuery({ queryKey: ['person-card', over?.who], queryFn: ({ signal }) => get<PersonCard>(`/api/v1/people/${encodeURIComponent(over!.who)}/card`, signal), enabled: over !== null, staleTime: 60_000, retry: false });
-  // Under the face, or above it when there is no room below, and inside the window.
-  useLayoutEffect(() => {
-    const el = card.current;
-    if (!el || !over) return;
-    const r = over.at;
-    const below = r.bottom + 6;
-    el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8))}px`;
-    el.style.top = `${below + el.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - el.offsetHeight - 6) : below}px`;
-  }, [over, data]);
+    return () => document.removeEventListener('click', press, true);
+  }, [close]);
+  const who = over?.what;
+  const { data } = useQuery({ queryKey: ['person-card', who], queryFn: ({ signal }) => get<PersonCard>(`/api/v1/people/${encodeURIComponent(who!)}/card`, signal), enabled: who !== undefined, staleTime: 60_000, retry: false });
   if (!over || !data) return null;
   return createPortal(
     <div className="fc" ref={card}>
@@ -103,11 +69,17 @@ export function FaceCards() {
         </p>
       ) : null}
       {data.badges.length ? (
-        <div className="fc-badges">
+        <ul className="fc-badges" data-badges={`of=${encodeURIComponent(data.id)}`}>
           {data.badges.map((b) => (
-            <BadgeArt key={b.id} art={b} size={38} mark={b.mark} rare={b.rare} label />
+            <li key={b.id}>
+              <BadgeButton art={b} size={38} mark={b.mark} rare={b.rare} />
+              <div>
+                <b>{b.name}</b>
+                <span>{b.does}</span>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
     </div>,
     document.body,

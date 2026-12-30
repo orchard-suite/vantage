@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import type { Answered, Asked, QuizEnd, QuizView } from '../../../hub/src/guide/quiz.ts';
 import type { GuideQuiz } from '../../../hub/src/web/guide-model.ts';
 import { send } from '../lib/api.ts';
-import { BadgeArt } from './badge.tsx';
+import { BadgeButton } from './badge-parts.tsx';
 import { Icon } from './icon.tsx';
 import { BarTitle } from './marks.tsx';
 
@@ -148,9 +148,10 @@ function End({ end, home, again }: { readonly end: QuizEnd; readonly home: strin
       ))}
       {end.badge ? (
         <div className="gq-badge">
-          <BadgeArt art={end.badge} size={60} />
+          <BadgeButton art={end.badge} size={60} />
           <span>
             <b>{end.badge.name}</b>
+            <small>{end.badge.does}</small>
             <small>{end.badge.level ? 'It is yours.' : `${read} of ${of} pages read. ${end.right} of ${end.of} right.`}</small>
           </span>
         </div>

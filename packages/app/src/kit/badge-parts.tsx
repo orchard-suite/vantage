@@ -6,11 +6,11 @@
 import { useEffect } from 'react';
 import type { Start } from '../../../hub/src/badges/firsts.ts';
 import type { FirstRow, PrestigeOffer } from '../../../hub/src/badges/progress.ts';
-import type { ShownBadge } from '../../../hub/src/badges/shown.ts';
+import type { BadgeArt as Art, ShownBadge, ToldBadge } from '../../../hub/src/badges/shown.ts';
 import { dock } from '../frame/dock-store.ts';
 import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
-import { BadgeArt, Pin } from './badge.tsx';
+import { AnyBadge, BadgeArt, isOf } from './badge.tsx';
 import { WriteError } from './controls.tsx';
 
 /** How long a page must be in view before what it shows counts as seen. */
@@ -56,6 +56,24 @@ export function useLooked(readAt: string | undefined): void {
   });
 }
 
+/** A badge that opens its card when it is pressed, for a phone and a keyboard; the pointer opens it by resting there. */
+export function BadgeButton(p: Omit<Parameters<typeof AnyBadge>[0], 'label'>) {
+  return (
+    <button type="button" className="bd-open" aria-haspopup="dialog" aria-label={`About ${p.art.name}`} {...isOf(p.art)}>
+      <AnyBadge {...p} />
+    </button>
+  );
+}
+
+/** What a badge says beside its picture: its name, how far it was climbed, and what it is for. */
+export const BadgeWords = ({ b }: { readonly b: Pick<ToldBadge, 'name' | 'does'> & { readonly line?: string } }) => (
+  <>
+    <b>{b.name}</b>
+    {b.line && b.line !== b.does ? <span className="bd-line">{b.line}</span> : null}
+    <span className="bd-does">{b.does}</span>
+  </>
+);
+
 /** Where a badge or a first begins: a page, or words put in the chief of staff's box for the person to send. */
 export function StartButton({ start, className = 'btn sm' }: { readonly start: Start; readonly className?: string }) {
   if ('ask' in start)
@@ -77,7 +95,7 @@ export function PageFirsts({ list }: { readonly list: readonly FirstRow[] }) {
     <ul className="bp-first" aria-label="Try it">
       {list.map((f) => (
         <li key={f.art.id}>
-          <Pin art={f.art} size={34} />
+          <BadgeButton art={f.art} size={34} />
           <span>
             <b>{f.art.name}</b>
             <small>{f.does}</small>
@@ -92,7 +110,7 @@ export function PageFirsts({ list }: { readonly list: readonly FirstRow[] }) {
 const n = (x: number): string => x.toLocaleString('en-US');
 
 /** Gold is reached: press prestige, or stay. Nothing is lost either way, and only the person presses. */
-export function PrestigeCard({ art, mark, offer, onStay }: { readonly art: ShownBadge | Omit<ShownBadge, 'line' | 'does'>; readonly mark?: ShownBadge['mark']; readonly offer: PrestigeOffer; readonly onStay?: () => void }) {
+export function PrestigeCard({ art, does, mark, offer, onStay }: { readonly art: Art; readonly does: string; readonly mark?: ShownBadge['mark']; readonly offer: PrestigeOffer; readonly onStay?: () => void }) {
   const w = useWrite();
   const passed = offer.count >= offer.next;
   return (
@@ -100,6 +118,7 @@ export function PrestigeCard({ art, mark, offer, onStay }: { readonly art: Shown
       <BadgeArt art={art} size={115} mark={mark} />
       <div>
         <h3>You hold gold in {art.name}</h3>
+        <p className="q">{does}</p>
         <p>
           Your count is {n(offer.count)}. Gold was at {n(offer.gold)}. The next gold is at {n(offer.next)}
           {passed ? ', and you have passed that one too' : ''}.

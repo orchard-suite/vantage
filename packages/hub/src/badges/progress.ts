@@ -20,7 +20,7 @@ import { awardsOf, progress, tallyOf, type Award, type Tally } from './judge.ts'
 import { isMetal, levelsOf, roundOf } from './ladder.ts';
 import { deedsOf, steps } from './records.ts';
 import { badgeHub, isRare } from './read.ts';
-import { artOf, METALS, pinOf, type BadgeArt } from './shown.ts';
+import { artOf, METALS, pinOf, type BadgeArt, type ToldBadge } from './shown.ts';
 import { doesOf } from './words.ts';
 
 /** What a badge asks of whoever holds its gold, before they press prestige. */
@@ -241,6 +241,9 @@ function rowOf(b: Badge, m: Mine): BadgeRow {
   };
 }
 
+/** One badge as its person stands on it. */
+export const openRow = async (db: Db, p: Who, badge: Badge): Promise<BadgeRow> => rowOf(badge, await mineOf(db, p));
+
 const firstRow = (f: First, held: ReadonlySet<string>, m: Mine): FirstRow => ({ art: pinOf(f, held.has(f.id)), does: f.does, start: f.start, ...(m.fresh.has(f.id) ? { fresh: true as const } : {}) });
 
 /** The sets a person can earn, with what they hold of each. */
@@ -341,10 +344,10 @@ export async function pageFirsts(db: Db, p: Principal, page: string): Promise<Fi
 }
 
 /** The badge the quiz of a part gives, as whoever just ended that quiz stands on it: earned once every page is read too. */
-export async function partBadge(db: Db, p: Principal, book: GuideBook, run: string, end: Pick<QuizEnd, 'passed' | 'pages'>): Promise<BadgeArt | undefined> {
+export async function partBadge(db: Db, p: Principal, book: GuideBook, run: string, end: Pick<QuizEnd, 'passed' | 'pages'>): Promise<ToldBadge | undefined> {
   if (book.key !== SHIPPED_KEY || (await badgeHub(db, p.orgId)).state !== 'on') return undefined;
   const row = await maybe<{ quiz: string }>(db, 'select quiz from guide_quizzes where id = $1 and user_id = $2', [run, p.userId]);
   const title = quizzesOf(book).find((q) => q.id === row?.quiz)?.title;
   const badge = BADGES.find((b) => 'count' in b.measure && b.measure.count === 'part-done' && b.measure.thing === title);
-  return badge && artOf(badge, end.passed && end.pages.read >= end.pages.of ? 1 : 0, 0);
+  return badge && { ...artOf(badge, end.passed && end.pages.read >= end.pages.of ? 1 : 0, 0), does: doesOf(badge) };
 }
