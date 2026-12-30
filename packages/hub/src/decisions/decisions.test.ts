@@ -68,7 +68,7 @@ describe('decision records', () => {
     const history = (await t.json('/api/v1/decisions/SHOP-2001/history', { headers: me.headers })).body['revisions'] as { message: string }[];
     expect(history.map((h) => h.message)).toEqual(['fixed wording', 'fixed wording', 'refined', 'created']);
     // The OpenAPI document lists the refine fields flat, as the hub reads them.
-    const paths = (await t.json('/api/v1/openapi.json')).body['paths'] as Record<string, Record<string, { requestBody: { content: { 'application/json': { schema: { properties: Record<string, unknown> } } } } }>>;
+    const paths = (await t.json('/api/v1/openapi.json', { headers: me.headers })).body['paths'] as Record<string, Record<string, { requestBody: { content: { 'application/json': { schema: { properties: Record<string, unknown> } } } } }>>;
     expect(Object.keys(paths['/decisions/{ref}']!['patch']!.requestBody.content['application/json'].schema.properties).sort()).toEqual(Object.keys(DecisionPatchSchema.shape).sort());
   });
 
