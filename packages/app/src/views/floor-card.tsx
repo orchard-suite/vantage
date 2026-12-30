@@ -90,7 +90,7 @@ function NowLine({ r, href }: { readonly r: FloorRun; readonly href: string | un
   );
 }
 
-export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; readonly reader: string; readonly bare?: boolean }) {
+export function FloorCard({ r, reader, bare = false, own = false }: { readonly r: FloorRun; readonly reader: string; readonly bare?: boolean; /** It sits on the run's own page, so it links to no run. */ readonly own?: boolean }) {
   const { refresh } = useActs();
   const [steering, setSteering] = useState(false);
   const [text, setText] = useState('');
@@ -128,7 +128,7 @@ export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; r
       .finally(() => setBusy(false));
   };
 
-  const open = (
+  const open = own ? null : (
     <a className="btn fc-open" href={runHref(r.id)} aria-label="See the agent's work">
       <Icon name="open" size={14} />
     </a>
@@ -154,7 +154,7 @@ export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; r
       </button>
       {open}
     </>
-  ) : (
+  ) : own ? null : (
     <a className="btn" href={runHref(r.id)}>
       <Icon name="open" size={14} />
       See the agent's work
@@ -215,7 +215,7 @@ export function FloorCard({ r, reader, bare = false }: { readonly r: FloorRun; r
           <span className="num">{money(r.spend.amount, r.spend.currency)} spent</span>
         </div>
       ) : null}
-      <div className="fact">{acts}</div>
+      {acts ? <div className="fact">{acts}</div> : null}
       {r.claimed && steering ? (
         <form className="steer" onSubmit={steer}>
           <label className="sr-only" htmlFor={`steer-${r.id}`}>
