@@ -181,8 +181,8 @@ export const microsoftSource: DaySource = {
   kinds: ['mail-in', 'mail-out', 'meeting', 'entry'],
   async read(ctx, p, w, tools) {
     const call = tools.reads(GRAPH);
-    // Tools that are on but none at Graph are a gap too, never an empty day; with a switch behind the catalog, they wait on an admin.
-    if (!call) return { activity: [], gap: tools.gap ?? (tools.behind ? 'waiting' : 'unreached') };
+    // Tools that are on but none at Graph are a gap too, never an empty day; with a switch that holds one behind the catalog, they wait on an admin.
+    if (!call) return { activity: [], gap: tools.gap ?? (tools.behind?.(GRAPH) ? 'waiting' : 'unreached') };
     const now = Date.now();
     // What marks a mail is read beside the day; one that cannot be read leaves its mark off, never the mail.
     const [folders, domains, manager, self] = await Promise.all([wellKnown(call, tools.person).catch(() => new Map()), domainsOf(call), managerOf(call), selfOf(call, tools.person)]);

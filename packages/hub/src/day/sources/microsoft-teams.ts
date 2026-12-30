@@ -256,12 +256,12 @@ export const teamsSource: DaySource = {
   kinds: ['said-in', 'said-out', 'call'],
   async read(_ctx, _p, w, tools) {
     const call = tools.reads(GRAPH);
-    if (!call) return { activity: [], gap: tools.gap ?? (tools.behind ? 'waiting' : 'unreached') };
+    if (!call) return { activity: [], gap: tools.gap ?? (tools.behind?.(GRAPH) ? 'waiting' : 'unreached') };
     // A person whose tools reach Graph and not their chats has no Teams tool: that is a gap, never an empty day.
     try {
       return { activity: await chatDay(call, w, tools.person) };
     } catch (err) {
-      if ((err as Error).message.startsWith('no read of yours')) return { activity: [], gap: tools.behind ? 'waiting' : 'unreached' };
+      if ((err as Error).message.startsWith('no read of yours')) return { activity: [], gap: tools.behind?.(GRAPH) ? 'waiting' : 'unreached' };
       throw err;
     }
   },
