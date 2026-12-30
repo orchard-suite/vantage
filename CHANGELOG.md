@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.81.1](https://github.com/orchard-suite/vantage/compare/v11.81.0...v11.81.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count the grader's calls as the hub's ([f0127cc](https://github.com/orchard-suite/vantage/commit/f0127cca204d74c74322917715bbc515b389e5d4))
+
 ## [11.81.0](https://github.com/orchard-suite/vantage/compare/v11.80.10...v11.81.0) (2026-12-30)
 
 ### Features
