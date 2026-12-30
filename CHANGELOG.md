@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.102.1](https://github.com/orchard-suite/vantage/compare/v11.102.0...v11.102.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** never mark a person's own space restricted ([9f3f9a9](https://github.com/orchard-suite/vantage/commit/9f3f9a91995ca73a210e859479d146b1c27cb58f))
+
 ## [11.102.0](https://github.com/orchard-suite/vantage/compare/v11.101.1...v11.102.0) (2026-12-30)
 
 ### Features
