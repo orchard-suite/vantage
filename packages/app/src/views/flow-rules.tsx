@@ -8,7 +8,7 @@ export function FlowRules({ m }: { readonly m: Model }) {
   return (
     <section className="fl-kind-rules" id="rules" aria-labelledby="fl-kind-rules-h">
       <h2 id="fl-kind-rules-h">Rules</h2>
-      <p className="none">The hub runs these by itself, as plain steps with no AI. Each act shows on the item's history under the rule's name.</p>
+      <p className="none">The hub runs these by itself, as plain steps with no AI. Each act shows in the item's activity under the rule's name.</p>
       <WriteError text={w.error} />
       <ul>
         {m.list.map((r) => (
