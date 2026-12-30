@@ -400,6 +400,7 @@ const ROOM_OF: Readonly<Record<string, Room>> = {
   connectors: 'connectors',
   retention: 'data',
   restores: 'data',
+  pane: 'people',
   insights: 'health',
   finders: 'friction',
   jobs: 'health',
