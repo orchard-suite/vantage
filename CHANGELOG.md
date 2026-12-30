@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.85.0](https://github.com/orchard-suite/vantage/compare/v11.84.8...v11.85.0) (2026-12-30)
+
+### Features
+
+* **vantage:** drop a task with a note, and undo it ([af28a76](https://github.com/orchard-suite/vantage/commit/af28a76e3c9ebcb611362331b3a81187589b1649))
+
 ## [11.84.8](https://github.com/orchard-suite/vantage/compare/v11.84.7...v11.84.8) (2026-12-30)
 
 ### Bug Fixes
