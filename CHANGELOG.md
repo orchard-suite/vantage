@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.123.0](https://github.com/orchard-suite/vantage/compare/v11.122.1...v11.123.0) (2026-12-30)
+
+### Features
+
+* **vantage:** flag old work and rate forecasts ([1000cee](https://github.com/orchard-suite/vantage/commit/1000cee049376efb137d1e38d7a3b4f356626c23))
+
+### Bug Fixes
+
+* **vantage:** join the forecast's two days ([85fc0f9](https://github.com/orchard-suite/vantage/commit/85fc0f975d48620e8ef7ce166301228ce819974b))
+
 ## [11.122.1](https://github.com/orchard-suite/vantage/compare/v11.122.0...v11.122.1) (2026-12-30)
 
 ### Bug Fixes
