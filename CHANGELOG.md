@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.120.1](https://github.com/orchard-suite/vantage/compare/v11.120.0...v11.120.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** zoom a slide by pinch, not turn it ([e1221ed](https://github.com/orchard-suite/vantage/commit/e1221ed81537faa42db3e9d575eed363befa1873))
+
 ## [11.120.0](https://github.com/orchard-suite/vantage/compare/v11.119.0...v11.120.0) (2026-12-30)
 
 ### Features
