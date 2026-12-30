@@ -208,8 +208,8 @@ interface JiraHistory {
   items?: { field: string; fromString?: unknown; toString?: unknown }[];
 }
 
-/** Jira's words for the system fields its change log names by id. */
-const HISTORY_FIELDS: Readonly<Record<string, string>> = {
+/** Jira's words for the system fields its change log and its rules name by id. */
+export const JIRA_FIELD_NAMES: Readonly<Record<string, string>> = {
   summary: 'Summary',
   description: 'Description',
   status: 'Status',
@@ -236,7 +236,7 @@ function historyOf(c: JiraHistory): TicketHistory {
     changes: (c.items ?? []).slice(0, HISTORY_CHANGES_MAX).map((x) => {
       const from = historyValue(x.fromString);
       const to = historyValue(x.toString);
-      return { field: HISTORY_FIELDS[x.field] ?? x.field, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) };
+      return { field: JIRA_FIELD_NAMES[x.field] ?? x.field, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) };
     }),
   };
 }

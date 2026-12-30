@@ -6,7 +6,8 @@
  * workflow several projects share (`mirror-shared.ts`), and the setup says
  * which base each landed on and what fit it poorly. The mapping
  * maps each status to its own state, and each board is a shared view of
- * the kind's board (`mirror-boards.ts`). A mapping that changes owes a full
+ * the kind's board (`mirror-boards.ts`), and each of its automation rules
+ * is a rule of the kinds (`mirror-rules.ts`). A mapping that changes owes a full
  * read, so every item takes its exact status on the next run; the tickets
  * of this run are written by the new mapping already. What did not come
  * across is kept on the mirror (`setup`), for its Settings and its answer.
@@ -25,6 +26,7 @@ import { placedKinds } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
 import { mirrorVersions } from './mirror-versions.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
+import { mirrorRules } from './mirror-rules.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, kindStatuses, remapped, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
 import { isBase, nearestBase, onBase } from './mirror-base.ts';
 import { sharedFlow } from './mirror-shared.ts';
@@ -131,9 +133,12 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const next = mergedViews(before, by, made.views);
     if (JSON.stringify(next) !== JSON.stringify(before)) await keepBoardViews(ctx.db, m.workspace_id, place, next);
   }
+  const kinds = [...flows.values()].sort((a, b) => Number(b.kind.id === home.id) - Number(a.kind.id === home.id));
+  const rules = await mirrorRules(ctx, p, { project: m.project, home: home.address, kinds, setup, mapping, labels: labelFields(mapping, setup) });
+  lines.push(...rules.lines);
   const known = await keepVersions(ctx, p, m, setup, lines);
   await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, ...(known ? { versions: true } : {}) } satisfies MirrorSetup)]);
-  ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
+  ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, rules: rules.written, lines: lines.length });
   return { drawn, remapped: text !== undefined, views, lines };
 }
 

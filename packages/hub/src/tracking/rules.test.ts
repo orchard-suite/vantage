@@ -119,6 +119,19 @@ describe('a rule runs its acts through the gate, as the rule', () => {
     expect(await byRules(made[0]!.key)).toContain('app created: Hand it over');
     expect(await byRules(key)).toEqual(['app noted: Hand it over']);
   });
+
+  test('steps inside a rule go one way for an item, and a run cut short goes on down that way though its own act changed the answer', async () => {
+    const { t, p, file, item, byRules } = await seeded(`
+    - { id: sort, name: Sort it, when: { press: Sort }, do: [{ if: 'state: open', do: [{ move: review }, { note: started }], else: [{ note: too late }] }] }`);
+    const key = await file('Hang the sign');
+    await pressRule(t.ctx, p, key, 'sort', 'a');
+    await t.ctx.db.query('update rule_runs set ended_at = null');
+    await pressRule(t.ctx, p, key, 'sort', 'a');
+    expect((await item(key)).state).toBe('review');
+    expect(await byRules(key)).toEqual(['app moved: Sort it', 'app noted: Sort it']);
+    await pressRule(t.ctx, p, key, 'sort', 'b');
+    expect(await byRules(key)).toHaveLength(3);
+  });
 });
 
 describe('a rule is bounded', () => {

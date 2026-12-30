@@ -23,9 +23,13 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { DAY_LABELS, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import type { Mapping } from '../tracking/import-map.ts';
+import { ruleNames } from '../tracking/rules.ts';
 
 /** The id of the lifecycle view a mirror draws in its kind's document. */
 export const WORKFLOW_VIEW = 'tracker-workflow';
+
+/** What `from` starts with on a kind's rule the mirror wrote from its tracker's own (`mirror-rules.ts`). */
+export const RULE_FROM = 'jira:';
 
 /** A state id from a status's name: lower case words joined by dashes, starting with a letter. */
 export function stateIdOf(name: string): string {
@@ -162,6 +166,11 @@ export async function drawWorkflow(ctx: AppContext, p: Principal, kind: KindRow,
   const block = text.get('kind');
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   setView(text, kind.definition.name, target.own ? w.states : undefined);
+  // A rule the mirror wrote follows its tracker's workflow: one that names a state no longer drawn is taken off, and the same run writes it again.
+  const drawn = new Set(w.states.map((s) => s.id));
+  const rules = block.get('rules');
+  const stale = new Set((kind.definition.rules ?? []).filter((r) => r.from?.startsWith(RULE_FROM) && [...ruleNames(r).own.states].some((s) => !drawn.has(s))).map((r) => r.id));
+  if (isSeq(rules) && stale.size) rules.items = rules.items.filter((r) => !(isMap(r) && stale.has(String(r.get('id')))));
   block.set('base', target.base);
   if (target.own) block.set('lifecycle', WORKFLOW_VIEW);
   else block.delete('lifecycle');

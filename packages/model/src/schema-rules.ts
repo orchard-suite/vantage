@@ -11,6 +11,8 @@ import { z } from 'zod';
 export const KIND_RULES_MAX = 100;
 /** The most acts one rule makes. */
 export const RULE_ACTS_MAX = 20;
+/** How deep steps may sit inside steps. */
+export const RULE_NEST_MAX = 4;
 /** The most text one act writes. */
 export const RULE_TEXT_MAX = 4000;
 
@@ -56,30 +58,66 @@ const fileAct = z
 export const RULE_VERBS = ['move', 'set', 'title', 'tag', 'owner', 'note', 'link', 'file', 'tell'] as const;
 export type RuleVerb = (typeof RULE_VERBS)[number];
 
-export const RuleActSchema = z
-  .object({
-    on: z.enum(RULE_TARGETS).optional().describe('Which items it lands on: the item the rule started on (item, and when it names none), its parent, its parts, the other parts of its parent (siblings), the items that wait on it (waits), the items it waits on (waited-on), or the ones it relates to'),
-    if: query.optional().describe('A query (guide#queries) each of those items must match, or the act leaves it alone'),
-    parts: query.optional().describe('A query every part of that item must match; an item with no parts never does'),
-    move: state.optional().describe('The state it moves to, through the kind\'s own gate'),
-    note: words.optional().describe('A note to write; with move, the note the move carries'),
-    set: z.record(label, z.union([z.string().max(2000), z.number(), z.null()])).optional().describe('Labels to set, by name; null clears one'),
-    title: words.pipe(z.string().max(300)).optional(),
-    tag: z.string().trim().min(1).max(400).optional().describe('Tags to put on, and with a dash before one, to take off: urgent, -later'),
-    owner: z.string().trim().min(1).max(200).optional().describe('Who answers for it: an email, team:<slug>, asker, actor (who made the event or pressed the button), or none'),
-    link: z.object({ rel: z.enum(RULE_RELS), to: z.string().min(1).max(40).describe('The item it is linked to, by key, or parent') }).strict().optional(),
-    file: fileAct.optional().describe('A new item'),
-    tell: z
-      .object({ who: listOf(z.string().min(1).max(200)).describe('Who hears it, inside this hub: owner, asker, holders, watchers, actor, leads, an email, or team:<slug>'), say: words })
-      .strict()
-      .optional()
-      .describe('A notice in the hub to people here. A rule never writes to anyone outside'),
-  })
-  .strict()
-  .superRefine((a, ctx) => {
-    const verbs = RULE_VERBS.filter((v) => a[v] !== undefined && !(v === 'note' && a.move !== undefined));
-    if (verbs.length !== 1) ctx.addIssue({ code: 'custom', message: `an act does one thing: one of ${RULE_VERBS.join(', ')} (a move may carry a note); this one ${verbs.length ? `has ${verbs.join(' and ')}` : 'has none'}` });
-  });
+const actFields = {
+  on: z.enum(RULE_TARGETS).optional().describe('Which items it lands on: the item the rule started on (item, and when it names none), its parent, its parts, the other parts of its parent (siblings), the items that wait on it (waits), the items it waits on (waited-on), or the ones it relates to'),
+  if: query.optional().describe('A query (guide#queries) each of those items must match, or the act leaves it alone'),
+  parts: query.optional().describe('A query every part of that item must match; an item with no parts never does'),
+  move: state.optional().describe('The state it moves to, through the kind\'s own gate'),
+  note: words.optional().describe('A note to write; with move, the note the move carries'),
+  set: z.record(label, z.union([z.string().max(2000), z.number(), z.null()])).optional().describe('Labels to set, by name; null clears one'),
+  title: words.pipe(z.string().max(300)).optional(),
+  tag: z.string().trim().min(1).max(400).optional().describe('Tags to put on, and with a dash before one, to take off: urgent, -later'),
+  owner: z.string().trim().min(1).max(200).optional().describe('Who answers for it: an email, team:<slug>, asker, actor (who made the event or pressed the button), or none'),
+  link: z.object({ rel: z.enum(RULE_RELS), to: z.string().min(1).max(40).describe('The item it is linked to, by key, or parent') }).strict().optional(),
+  file: fileAct.optional().describe('A new item'),
+  tell: z
+    .object({ who: listOf(z.string().min(1).max(200)).describe('Who hears it, inside this hub: owner, asker, holders, watchers, actor, leads, an email, or team:<slug>'), say: words })
+    .strict()
+    .optional()
+    .describe('A notice in the hub to people here. A rule never writes to anyone outside'),
+};
+
+type OneAct = z.output<z.ZodObject<typeof actFields>>;
+type OneActInput = z.input<z.ZodObject<typeof actFields>>;
+/** One act, or steps of its own: `do` for each item it lands on that holds what it asks, `else` for each that does not. */
+export interface RuleAct extends OneAct {
+  readonly do?: RuleAct[] | undefined;
+  readonly else?: RuleAct[] | undefined;
+}
+export interface RuleActInput extends OneActInput {
+  readonly do?: RuleActInput[] | undefined;
+  readonly else?: RuleActInput[] | undefined;
+}
+
+export const RuleActSchema: z.ZodType<RuleAct, RuleActInput> = z.lazy(() =>
+  z
+    .object({
+      ...actFields,
+      do: z.array(RuleActSchema).min(1).max(RULE_ACTS_MAX).optional().describe('Steps of its own, in place of an act: what it asks is asked once, then they are made in order on each item it lands on. To them, on: item is that item'),
+      else: z.array(RuleActSchema).min(1).max(RULE_ACTS_MAX).optional().describe('With do: the steps for each item that does not hold what it asks'),
+    })
+    .strict()
+    .superRefine((a, ctx) => {
+      const say = (message: string): void => ctx.addIssue({ code: 'custom', message });
+      const verbs = RULE_VERBS.filter((v) => a[v] !== undefined && !(v === 'note' && a.move !== undefined));
+      if (a.do) {
+        if (verbs.length) say(`steps of its own (do) hold every act: move ${verbs.join(' and ')} into them`);
+        if (a.else && a.if === undefined && a.parts === undefined) say('else needs something asked: an if or a parts');
+        return;
+      }
+      if (a.else) say('else goes with do');
+      if (verbs.length !== 1) say(`an act does one thing: one of ${RULE_VERBS.join(', ')} (a move may carry a note), or do with steps of its own; this one ${verbs.length ? `has ${verbs.join(' and ')}` : 'has none'}`);
+    }),
+);
+
+/** Every act among these and inside them, each with how deep it sits and whether it still lands on the item the rule started on. */
+export function* everyAct(acts: readonly RuleAct[], depth = 1, itself = true): Generator<{ readonly act: RuleAct; readonly depth: number; readonly itself: boolean }> {
+  for (const act of acts) {
+    const own = itself && (act.on === undefined || act.on === 'item');
+    yield { act, depth, itself: own };
+    yield* everyAct([...(act.do ?? []), ...(act.else ?? [])], depth + 1, own);
+  }
+}
 
 export const KindRuleSchema = z
   .object({
@@ -93,7 +131,12 @@ export const KindRuleSchema = z
     do: z.array(RuleActSchema).min(1).max(RULE_ACTS_MAX).describe('Its acts, in order. Each is one a person could make by hand, and one refused stops the rest'),
     from: z.string().max(200).optional().describe('The tracker\'s own rule it was copied from, which the mirror keeps and writes again'),
   })
-  .strict();
+  .strict()
+  .superRefine((r, ctx) => {
+    const all = [...everyAct(r.do)];
+    if (all.filter((x) => !x.act.do).length > RULE_ACTS_MAX) ctx.addIssue({ code: 'custom', path: ['do'], message: `a rule makes at most ${RULE_ACTS_MAX} acts, those inside its steps too` });
+    if (all.some((x) => x.depth > RULE_NEST_MAX)) ctx.addIssue({ code: 'custom', path: ['do'], message: `steps sit at most ${RULE_NEST_MAX} deep` });
+  });
 
 export const KindRulesSchema = z
   .array(KindRuleSchema)
@@ -108,5 +151,4 @@ export const KindRulesSchema = z
 
 export type KindRule = z.output<typeof KindRuleSchema>;
 export type RuleWhen = z.output<typeof RuleWhenSchema>;
-export type RuleAct = z.output<typeof RuleActSchema>;
 export type KindRuleInput = z.input<typeof KindRuleSchema>;

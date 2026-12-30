@@ -6,8 +6,9 @@
  * the items of its kind's space alone, and tells only people of this hub.
  *
  * A run's id comes from what started it, and each act carries the run and
- * its place as its idempotency key: a run cut short and tried again goes
- * on from where it stood and makes nothing twice.
+ * its place as its idempotency key, and what steps of a rule asked is kept
+ * on the run: a run cut short and tried again goes on from where it stood,
+ * down the same path, and makes nothing twice.
  */
 import type { KindRule, RuleAct } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -66,6 +67,8 @@ export interface RuleRan {
   /** It ended before, and was asked for again: nothing was made, and it was counted then. */
   readonly again?: true;
 }
+
+type Target = { readonly id: string; readonly key: string };
 
 const errorText = (err: unknown): string => (err as Error).message.slice(0, 1000);
 
@@ -190,7 +193,7 @@ interface Making {
 }
 
 /** Makes one act on one item, or on none for a run that has none; undefined when it names someone the item does not have. */
-async function make(m: Making, a: RuleAct, step: number, target: { readonly id: string; readonly key: string } | undefined): Promise<WriteAnswer | undefined> {
+async function make(m: Making, a: RuleAct, step: string, target: Target | undefined): Promise<WriteAnswer | undefined> {
   const { ctx, p, start, words } = m;
   const idem = `rule:${m.run}:${step}:${target?.key ?? 'none'}`;
   const on = target ? await findItem(ctx, p, target.key) : undefined;
@@ -242,7 +245,7 @@ export async function runRule(ctx: AppContext, start: RuleStart): Promise<RuleRa
   const { rule, cause, item } = start;
   const run = (await sha256(JSON.stringify([start.kind.id, rule.id, cause, item?.id ?? null]))).slice(0, 32);
   const p = asRule(start, run);
-  const before = await maybe<{ ended_at: Date | null; acts: number }>(ctx.db, 'select ended_at, acts from rule_runs where id = $1', [run]);
+  const before = await maybe<{ ended_at: Date | null; acts: number; chose: Record<string, boolean> }>(ctx.db, 'select ended_at, acts, chose from rule_runs where id = $1', [run]);
   if (before?.ended_at) return { run, acts: before.acts, again: true };
   let acts = 0;
   let error: string | undefined;
@@ -257,14 +260,37 @@ export async function runRule(ctx: AppContext, start: RuleStart): Promise<RuleRa
     if (!before && item && !(await holds(ctx, p, item, rule))) return { run, acts: 0, held: false };
     if ((start.depth ?? 1) > RULE_DEPTH) throw new HttpError(409, `rules started one another ${RULE_DEPTH} deep, so the hub stopped the chain here`);
     const words = await wordsOf(ctx, start, item ? await findItem(ctx, p, item.key) : undefined);
-    for (const [step, a] of rule.do.entries()) {
-      const targets = item ? await targetsOf(ctx.db, start.space.id, item.id, a.on) : [undefined];
-      for (const t of targets) {
-        if (t && !(await holds(ctx, p, t, a))) continue;
+    const chose = new Map(Object.entries(before?.chose ?? {}));
+    /** Whether an item holds what steps of a rule ask, asked once a run: the steps themselves may change the answer. */
+    const chosen = async (a: RuleAct, step: string, t: Target): Promise<boolean> => {
+      if (a.if === undefined && a.parts === undefined) return true;
+      const at = `${step}:${t.key}`;
+      const had = chose.get(at);
+      if (had !== undefined) return had;
+      const yes = await holds(ctx, p, t, a);
+      if (yes || a.else) {
         await keep();
-        if ((await make({ ctx, p, start, run, words }, a, step, t))?.status === 'done') acts++;
+        await ctx.db.query('update rule_runs set chose = chose || $2::jsonb where id = $1', [run, JSON.stringify({ [at]: yes })]);
       }
-    }
+      return yes;
+    };
+    const each = async (steps: readonly RuleAct[], under: string, from: Target | undefined): Promise<void> => {
+      for (const [n, a] of steps.entries()) {
+        const step = `${under}${n}`;
+        for (const t of from ? await targetsOf(ctx.db, start.space.id, from.id, a.on) : [undefined]) {
+          if (a.do) {
+            if (!t) throw new HttpError(409, 'there is no item for its steps to land on');
+            const yes = await chosen(a, step, t);
+            await each((yes ? a.do : a.else) ?? [], `${step}${yes ? '.' : '!'}`, t);
+            continue;
+          }
+          if (t && !(await holds(ctx, p, t, a))) continue;
+          await keep();
+          if ((await make({ ctx, p, start, run, words }, a, step, t))?.status === 'done') acts++;
+        }
+      }
+    };
+    await each(rule.do, '', item);
   } catch (err) {
     if (!(err instanceof HttpError)) ctx.log.warn('rule.failed', { kind: start.kind.address, rule: rule.id, error: err as Error });
     error = errorText(err);

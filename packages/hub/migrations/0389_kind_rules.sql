@@ -35,6 +35,8 @@ create table rule_runs (
   at timestamptz not null default now(),
   ended_at timestamptz,
   acts integer not null default 0,
+  -- What each step that asks something answered for an item, asked once a run.
+  chose jsonb not null default '{}'::jsonb,
   error text
 );
 create index rule_runs_rule on rule_runs (kind_id, rule_id, at desc);

@@ -8,7 +8,8 @@
  * A clause on another project holds none of this mirror's items, so it
  * falls away from an OR and empties an AND; what the filter shows of other
  * projects is named, never guessed. Anything else (NOT, a function but
- * currentUser(), a field the mirror does not map, an operator such as ~)
+ * currentUser(), a field the mirror does not map, an operator such as ~, a
+ * time finer than a day)
  * stops the translation, and the answer says what stopped it. The order a
  * filter asks for is the board's look, not its slice, and is left out.
  */
@@ -24,12 +25,15 @@ export interface JqlPlace {
   readonly people: Readonly<Record<string, string | null>>;
   /** A field the mapping fills as a label, by its name in lower case: the label, and its values to the label's where the mapping maps them. */
   readonly labels?: ReadonlyMap<string, { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined }>;
+  /** The ticket types the items this is asked of come from, in lower case; without them, a type is a field like any other. */
+  readonly types?: ReadonlySet<string>;
 }
 
 export type JqlQuery =
   /** The query, empty when the filter is only the project; `person` when it is only one person's items; `others`, the projects it also shows. */
   | { readonly query: string; readonly person: boolean; readonly others: readonly string[] }
-  | { readonly problem: string };
+  /** Why it does not translate; `never` when it does, and holds none of this mirror's items. */
+  | { readonly problem: string; readonly never?: true };
 
 type Tok = { readonly t: 'word' | 'str' | 'fn' | '(' | ')' | ','; readonly v: string };
 
@@ -55,7 +59,7 @@ function lex(text: string): Tok[] {
 /** A translated part: query text, alternatives, or always (true) or never (false) for this mirror's items. */
 type Part = string | boolean | { readonly or: readonly string[] };
 
-const OPS = ['=', '!=', 'in', 'not in', 'is', 'is not'] as const;
+const OPS = ['=', '!=', 'in', 'not in', 'is', 'is not', '<', '<=', '>', '>='] as const;
 type Op = (typeof OPS)[number];
 
 const CATEGORIES: Readonly<Record<string, string>> = { 'to do': 'not-started', new: 'not-started', 'in progress': 'in-progress', indeterminate: 'in-progress', done: 'done' };
@@ -175,7 +179,7 @@ class Reader {
     if (!f || (f.t !== 'word' && f.t !== 'str')) return stop(`it says ${f?.v ?? 'nothing'} where a field belongs`);
     this.i++;
     // An = written against its field (status=Done) is the field and the operator.
-    const glued = f.t === 'word' ? /^(.+?)(!=|=)(.*)$/.exec(f.v) : null;
+    const glued = f.t === 'word' ? /^(.+?)(!=|<=|>=|=|<|>)(.*)$/.exec(f.v) : null;
     const named = (glued ? glued[1]! : f.v).trim();
     // cf[11242] is a custom field by its id; Name[Dropdown] names a field with its type.
     const cf = /^cf\[(\d+)\]$/i.exec(named);
@@ -193,6 +197,16 @@ class Reader {
     return this.translate(field, op, values);
   }
 
+  /** A clause on a day: `updated <= -14d` is what nothing touched in the last 14 days. */
+  private day(field: string, op: Op, value: string, say: string): Part {
+    const back = /^-(\d{1,4})([dw])$/.exec(value);
+    if (back && ['<', '<=', '>', '>='].includes(op)) return `${op.startsWith('<') ? '-' : ''}${field}: -${Number(back[1]) * (back[2] === 'w' ? 7 : 1)}d`;
+    const at = /^startofday\(\)$/i.test(value) ? 'today' : /^(\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value)?.slice(1).join('-');
+    if (at === 'today' && (op === '>=' || op === '<')) return `${op === '<' ? '-' : ''}${field}: -0d`;
+    if (at && at !== 'today' && (op === '>=' || op === '<')) return `${field}: ${op}${at}`;
+    return stop(`its clause ${say} asks for a time this reading does not follow`);
+  }
+
   private translate(field: string, op: Op, values: readonly string[]): Part {
     const not = op === '!=' || op === 'not in' || op === 'is not';
     const say = `${field} ${op} ${values.join(', ')}`;
@@ -206,6 +220,7 @@ class Reader {
         return not ? !mine : mine;
       }
       case 'assignee': {
+        if (values.length === 1 && values[0]!.toLowerCase() === 'empty') return `${not ? '-' : ''}owner: none`;
         if (values.length !== 1 || op === 'is' || op === 'is not') return stop(`its assignee clause names other than one person (${say})`);
         const v = values[0]!;
         const who = v.toLowerCase() === 'currentuser()' ? 'me' : this.at.people[v];
@@ -233,13 +248,31 @@ class Reader {
         if (values.length === 1 && ((op === '!=' && v === 'unresolved') || (op === 'is not' && v === 'empty'))) return '-state: open';
         return stop(`its resolution clause names a resolution (${say})`);
       }
+      case 'reporter': {
+        const who = values.map((v) => (v.toLowerCase() === 'currentuser()' ? 'me' : this.at.people[v]));
+        if (op === 'is' || op === 'is not' || who.some((w) => !w)) return stop(`its reporter clause names nobody the mirror maps (${say})`);
+        return not ? who.map((w) => `-asker: ${w!}`).join(' ') : anyOf(who.map((w) => `asker: ${w!}`));
+      }
+      case 'parent':
+        if (values[0]!.toLowerCase() !== 'empty') return stop(`it names a parent (${say})`);
+        return `${not ? '-' : ''}parent: none`;
+      case 'created':
+      case 'updated':
+        return this.day(field, op, values[0]!, say);
       default: {
-        const l = this.at.labels?.get(field);
+        if (this.at.types && (field === 'issuetype' || field === 'type') && op !== 'is' && op !== 'is not') {
+          const named = new Set(values.map((v) => v.toLowerCase()));
+          const held = [...this.at.types].filter((t) => named.has(t)).length;
+          if (!held) return not;
+          if (held === this.at.types.size) return !not;
+        }
+        const l = this.at.labels?.get(field === 'issuetype' || field === 'type' ? 'issue type' : field);
         if (!l) return stop(`it filters on ${field}, which the mirror does not map (${say})`);
         if (op === 'is' || op === 'is not') {
           if (values[0]!.toLowerCase() !== 'empty') return stop(`its clause ${say} names no value this reading follows`);
           return `${op === 'is' ? '-' : ''}label: ${l.label}=*`;
         }
+        if (!['=', '!=', 'in', 'not in'].includes(op)) return stop(`its clause ${say} asks for more or less than a value, which this reading does not follow`);
         const each = values.map((v) => `label: ${quoted(`${l.label}=${l.values?.[v] ?? v}`)}`);
         return not ? each.map((x) => `-${x}`).join(' ') : anyOf(each);
       }
@@ -247,14 +280,14 @@ class Reader {
   }
 }
 
-/** A board's filter as an item query, or what stops it. */
+/** A board's filter, or what a rule asks, as an item query, or what stops it. */
 export function jqlQuery(jql: string, at: JqlPlace): JqlQuery {
   const body = jql.replace(/\s+order\s+by\s+[^"]*$/i, '').replace(/^\s*order\s+by\s+[^"]*$/i, '').trim();
   try {
     if (!body) return { query: '', person: false, others: [] };
     const r = new Reader(lex(body), at);
     const { part, person } = r.read();
-    if (part === false) return { problem: `it holds none of ${at.project}'s items` };
+    if (part === false) return { problem: `it holds none of ${at.project}'s items`, never: true };
     return { query: part === true ? '' : textOf(part), person, others: [...r.others] };
   } catch (err) {
     if (err instanceof Stop) return { problem: err.message };

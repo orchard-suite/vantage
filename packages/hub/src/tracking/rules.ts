@@ -3,7 +3,7 @@
  * checked when the kind is saved, the names each one relies on, and each
  * one in words. A rule is data in the kind's file; `rule-run.ts` runs it.
  */
-import { RULE_TARGETS, STATE_CLASSES, type KindRule, type RuleAct, type RuleTarget } from '@vantage/model';
+import { everyAct, RULE_TARGETS, STATE_CLASSES, type KindRule, type RuleAct, type RuleTarget } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { wakeWorkers } from '../worker/jobs.ts';
@@ -39,9 +39,6 @@ const FILL_WORDS = ['title', 'key', 'state', 'url', 'owner', 'asker', 'actor', '
 /** A word in braces, with days added to or taken from a date: `{title}`, `{today+3}`. */
 export const FILL = /\{([a-z][a-z0-9_]*)([+-]\d{1,4})?\}/g;
 
-/** Whether an act lands on the item the rule started on, whose kind the rule's own is. */
-const onItself = (a: Pick<RuleAct, 'on'>): boolean => a.on === undefined || a.on === 'item';
-
 /** Every text an act writes. */
 function textsOf(a: RuleAct): string[] {
   const values = (set: Readonly<Record<string, string | number | null>> | undefined): string[] => Object.values(set ?? {}).filter((v): v is string => typeof v === 'string');
@@ -73,8 +70,8 @@ export function ruleNames(r: KindRule): RuleNames {
   if ('at' in r.when) read(r.when.find, own);
   read(r.if, own);
   read(r.parts, others);
-  for (const a of r.do) {
-    const at = onItself(a) ? own : others;
+  for (const { act: a, itself } of everyAct(r.do)) {
+    const at = itself ? own : others;
     read(a.if, at);
     read(a.parts, others);
     if (a.move) at.states.add(a.move);
@@ -111,7 +108,7 @@ export function ruleProblems(def: Pick<KindDef, 'states' | 'labels' | 'rules'>):
     const bad = timed ? cronProblem(timed.at) : undefined;
     if (bad) say(`its time "${timed!.at}" does not read: ${bad}`);
     if (timed?.find && queryNames(timed.find).kinds.size) say('find reads the items of its own kind, so it names no kind:');
-    for (const q of [timed?.find, r.if, r.parts, ...r.do.flatMap((a) => [a.if, a.parts])]) {
+    for (const q of [timed?.find, r.if, r.parts, ...[...everyAct(r.do)].flatMap(({ act }) => [act.if, act.parts])]) {
       const why = queryProblem(q);
       if (why) say(`its query "${q}" does not read: ${why}`);
     }
@@ -124,7 +121,7 @@ export function ruleProblems(def: Pick<KindDef, 'states' | 'labels' | 'rules'>):
     if (timed && !timed.find) {
       if (r.if || r.parts) say('it runs on a time with no find, so there is no item for if or parts to read');
       for (const a of r.do) {
-        if ((!a.file && !a.tell) || a.on || a.if || a.parts || a.file?.link) say('it runs on a time with no find, so there is no item: each act files a new item with no link, or tells people');
+        if ((!a.file && !a.tell) || a.on || a.if || a.parts || a.do || a.file?.link) say('it runs on a time with no find, so there is no item: each act files a new item with no link, or tells people');
         const lost = [...(a.tell?.who ?? []), ...(a.file?.owner ? [a.file.owner] : [])].filter((w) => ['owner', 'asker', 'holders', 'watchers', 'actor'].includes(w));
         if (lost.length) say(`it runs on no item, so there is no ${lost.join(' or ')} to name`);
       }
@@ -177,6 +174,10 @@ function actWords(a: RuleAct, state: (id: string) => string): string {
   const it = TARGET_WORDS[a.on ?? 'item'];
   const only = [...(a.if ? [`it matches ${a.if}`] : []), ...(a.parts ? [`every part matches ${a.parts}`] : [])];
   const tail = only.length ? ` when ${only.join(' and ')}` : '';
+  if (a.do) {
+    const each = (acts: readonly RuleAct[]): string => acts.map((x) => actWords(x, state)).join(', then ');
+    return `on ${it}${tail}: ${each(a.do)}${a.else ? `; else ${each(a.else)}` : ''}`;
+  }
   const act = a.move
     ? `move ${it} to ${state(a.move)}`
     : a.set

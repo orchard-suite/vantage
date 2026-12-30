@@ -1,0 +1,15 @@
+{
+  "rule": {
+    "name": "Close the epic when its stories are done",
+    "state": "ENABLED",
+    "canOtherRuleTrigger": true,
+    "trigger": { "component": "TRIGGER", "type": "jira.issue.event.trigger:transitioned", "value": { "eventKey": "jira:issue_updated", "issueEvent": "issue_generic", "fromStatus": [], "toStatus": [{ "type": "ID", "value": "10004" }] } },
+    "components": [
+      { "component": "BRANCH", "type": "jira.issue.related", "value": { "relatedType": "parent", "jql": "", "linkTypes": [] }, "conditions": [], "children": [
+        { "component": "CONDITION", "type": "jira.issues.related.condition", "value": { "relatedType": "stories", "linkTypes": [], "operator": "allmatch", "relatedJql": "", "compareJql": "statusCategory = Done", "jql": "" }, "children": [], "conditions": [] },
+        { "component": "ACTION", "type": "jira.issue.transition", "value": { "operations": [], "advancedFields": null, "transitionMode": "status", "destinationStatus": { "type": "NAME", "value": "Done" } }, "children": [], "conditions": [] }
+      ] }
+    ]
+  },
+  "connections": []
+}

@@ -47,7 +47,7 @@ describe('a board filter as a query (VAN-3052)', () => {
   test("a filter that reaches other projects keeps this project's part and names the rest", () => {
     expect(jqlQuery('project in (BCN, SHOP) AND ("Client Program" = Internal) OR project in ("Shop Mobile App") ORDER BY Rank', at)).toEqual(q('label: program=Internal', false, ['SHOP', 'Shop Mobile App']));
     expect(jqlQuery('project in (BCN, SHOP) ORDER BY Rank ASC', at)).toEqual(q('', false, ['SHOP']));
-    expect(jqlQuery('project = SHOP', at)).toEqual({ problem: "it holds none of BCN's items" });
+    expect(jqlQuery('project = SHOP', at)).toEqual({ problem: "it holds none of BCN's items", never: true });
   });
 
   test('anything else is never guessed: the answer names what stopped it', () => {
