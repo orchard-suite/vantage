@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.87.1](https://github.com/orchard-suite/vantage/compare/v11.87.0...v11.87.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** show a linked chat's space and kind ([887397d](https://github.com/orchard-suite/vantage/commit/887397dfb21f8143628fd72e2c4a94cc045c715b))
+
 ## [11.87.0](https://github.com/orchard-suite/vantage/compare/v11.86.0...v11.87.0) (2026-12-30)
 
 ### Features
