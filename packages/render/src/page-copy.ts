@@ -15,8 +15,8 @@ type DocView = Extract<ResolvedView, { kind: 'doc' }>;
 
 export interface PageCopyInput {
   readonly model: Model;
-  /** The one page to copy, by its view; every page of the document when none is named. */
-  readonly view?: string;
+  /** The pages to copy, by their views; every page of the document when none is named. */
+  readonly views?: readonly string[];
   readonly assets: AssetSource | undefined;
   readonly away: AwaySource | undefined;
   readonly keys?: KeyLinks | undefined;
@@ -28,7 +28,7 @@ export interface PageCopyInput {
 
 /** The copy's body, or none when the document has no page of words. */
 export function pageCopy(c: PageCopyInput): string | undefined {
-  const views = c.model.views.filter((v): v is DocView => v.kind === 'doc' && (c.view === undefined || v.id === c.view));
+  const views = c.model.views.filter((v): v is DocView => v.kind === 'doc' && (c.views === undefined || c.views.includes(v.id)));
   const pages = views.flatMap((v) => {
     const page = docPage(v, c.assets, true, c.away ? docAway(c.away, 'light') : undefined, c.keys);
     return page ? [{ v, page }] : [];

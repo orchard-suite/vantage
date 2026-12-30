@@ -11,14 +11,19 @@ import { Dialog, segmented, switchRow } from './dialog.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 
+/** What is open: a deck, a page of words, or a diagram. */
+type Shown = 'deck' | 'page' | 'diagram';
+
 interface FormatInfo {
   readonly id: ExportFormat;
   readonly name: string;
   readonly note: string;
   /** What it says on a deck, when that is not the same. */
   readonly deckNote?: string;
-  /** The only kind of view it is for; absent is both. */
-  readonly only?: 'deck' | 'diagram';
+  /** What it says on a page of words, when that is not the same. */
+  readonly pageNote?: string;
+  /** The kinds of view it is for. */
+  readonly on: readonly Shown[];
   /** One file holds everything chosen; the others make a file per view or slide. */
   readonly bundled: boolean;
   /** Always the whole document, or on a deck the whole deck. */
@@ -27,15 +32,15 @@ interface FormatInfo {
 
 const FORMATS: readonly (readonly [string, readonly FormatInfo[]])[] = [
   ['Pictures', [
-    { id: 'png', name: 'PNG', note: 'For slides, chat and docs', deckNote: 'A picture of each slide', bundled: false },
-    { id: 'svg', name: 'SVG', note: 'Sharp at any size', bundled: false },
-    { id: 'pdf', name: 'PDF', note: 'Vector, one view per page', deckNote: 'One slide per page', bundled: true },
+    { id: 'png', name: 'PNG', note: 'For slides, chat and docs', deckNote: 'A picture of each slide', on: ['deck', 'diagram'], bundled: false },
+    { id: 'svg', name: 'SVG', note: 'Sharp at any size', on: ['deck', 'diagram'], bundled: false },
+    { id: 'pdf', name: 'PDF', note: 'Vector, one view per page', deckNote: 'One slide per page', pageNote: 'To print, send, or attach', on: ['deck', 'page', 'diagram'], bundled: true },
   ]],
-  ['Share it live', [{ id: 'html', name: 'Interactive page', note: 'Views, hover, walkthroughs, offline', deckNote: 'Opens in a browser, offline', bundled: true, whole: true }]],
+  ['Share it live', [{ id: 'html', name: 'Interactive page', note: 'Views, hover, walkthroughs, offline', deckNote: 'Opens in a browser, offline', pageNote: 'Opens in a browser, offline', on: ['deck', 'page', 'diagram'], bundled: true, whole: true }]],
   ['Other tools', [
-    { id: 'pptx', name: 'PowerPoint', note: 'The whole deck, with its notes', only: 'deck', bundled: true, whole: true },
-    { id: 'drawio', name: 'draw.io', note: 'Keep editing by hand', only: 'diagram', bundled: true },
-    { id: 'vsdx', name: 'Visio', note: 'Opens in Visio and Lucidchart', only: 'diagram', bundled: true },
+    { id: 'pptx', name: 'PowerPoint', note: 'The whole deck, with its notes', on: ['deck'], bundled: true, whole: true },
+    { id: 'drawio', name: 'draw.io', note: 'Keep editing by hand', on: ['diagram'], bundled: true },
+    { id: 'vsdx', name: 'Visio', note: 'Opens in Visio and Lucidchart', on: ['diagram'], bundled: true },
   ]],
 ];
 const BADGE: Record<ExportFormat, string> = { png: 'PNG', svg: 'SVG', pdf: 'PDF', pptx: 'PPTX', html: 'HTML', drawio: 'DIO', vsdx: 'VSDX' };
@@ -70,7 +75,7 @@ export class ExportDialog {
   open(): void {
     // A deck leaves whole unless a person asks for one slide.
     this.scope = this.deck ? 'all' : 'this';
-    if (!this.formats().some((f) => f.id === this.format)) this.format = 'png';
+    if (!this.formats().some((f) => f.id === this.format)) this.format = this.formats()[0]!.id;
     this.build();
     this.sync();
     this.dialog.open();
@@ -81,8 +86,18 @@ export class ExportDialog {
     return view?.kind === 'deck' ? view : undefined;
   }
 
+  private get shown(): Shown {
+    const kind = this.current()?.kind;
+    return kind === 'deck' ? 'deck' : kind === 'doc' ? 'page' : 'diagram';
+  }
+
+  /** The document's pages of words. */
+  private get pages(): readonly BundleView[] {
+    return this.views().filter((v) => v.kind === 'doc' && !v.hidden);
+  }
+
   private fits(f: FormatInfo): boolean {
-    return f.only === undefined || f.only === (this.deck ? 'deck' : 'diagram');
+    return f.on.includes(this.shown);
   }
 
   private formats(): readonly FormatInfo[] {
@@ -91,20 +106,23 @@ export class ExportDialog {
 
   /** What can be chosen for the view that is open. */
   private build(): void {
-    const { deck } = this;
+    const { deck, shown } = this;
+    const page = shown === 'page';
     const formats = h('div', 'v-exp-formats');
     formats.setAttribute('role', 'radiogroup');
     formats.setAttribute('aria-label', 'Format');
     this.formatButtons = [];
-    for (const [group, list] of FORMATS) {
-      formats.appendChild(h('div', 'caps v-exp-group', group));
-      for (const f of list.filter((x) => this.fits(x))) {
+    for (const [group, all] of FORMATS) {
+      const list = all.filter((x) => this.fits(x));
+      if (!list.length) continue;
+      formats.appendChild(h('div', 'caps v-exp-group', page ? 'A file' : group));
+      for (const f of list) {
         const b = h('button', 'v-exp-fmt');
         b.type = 'button';
         b.setAttribute('role', 'radio');
         b.dataset['f'] = f.id;
         const words = h('span', 'v-exp-fmt-words');
-        words.append(h('b', undefined, f.name), h('span', undefined, (deck && f.deckNote) || f.note));
+        words.append(h('b', undefined, f.name), h('span', undefined, (deck && f.deckNote) || (page && f.pageNote) || f.note));
         b.append(h('span', 'v-exp-ext', BADGE[f.id]), words);
         b.addEventListener('click', () => {
           this.format = f.id;
@@ -114,8 +132,8 @@ export class ExportDialog {
         formats.appendChild(b);
       }
     }
-    const what = deck ? 'Slides' : 'Views';
-    const scope = segmented(what, deck ? ([['all', 'Every slide'], ['this', 'This slide']] as const) : ([['this', 'This view'], ['all', 'Every view']] as const), this.scope, (v) => {
+    const what = deck ? 'Slides' : page ? 'Pages' : 'Views';
+    const scope = segmented(what, deck ? ([['all', 'Every slide'], ['this', 'This slide']] as const) : page ? ([['this', 'This page'], ['all', 'Every page']] as const) : ([['this', 'This view'], ['all', 'Every view']] as const), this.scope, (v) => {
       this.scope = v;
       this.sync();
     });
@@ -125,8 +143,10 @@ export class ExportDialog {
       this.sync();
     });
     const opts = h('div', 'v-exp-opts');
-    opts.append(this.scopeRow, this.field('Theme', theme.el));
-    if (!deck) {
+    opts.append(this.scopeRow);
+    // A page prints as dark words on white, with no title block.
+    if (!page) opts.append(this.field('Theme', theme.el));
+    if (shown === 'diagram') {
       opts.append(switchRow('Title block', 'Name, view, version and date along the foot', this.titleBlock, (on) => {
         this.titleBlock = on;
         this.sync();
@@ -152,9 +172,10 @@ export class ExportDialog {
     const { deck, info } = this;
     const view = this.current();
     // A deck is always named: beside diagrams, every view would leave it out.
-    const named = view && !(info.whole && !deck) && (deck || this.scope === 'this') ? [view.id] : undefined;
+    // So is every page of words, for the same reason.
+    const named = !view || (info.whole && !deck) ? undefined : deck || this.scope === 'this' ? [view.id] : this.shown === 'page' ? this.pages.map((v) => v.id) : undefined;
     const slide = deck && !info.whole && this.scope === 'this' ? deck.deck?.slides[this.slide()]?.id : undefined;
-    return { format: this.format, ...(named ? { views: named } : {}), ...(slide !== undefined ? { slide } : {}), theme: this.theme, titleBlock: !deck && this.titleBlock };
+    return { format: this.format, ...(named ? { views: named } : {}), ...(slide !== undefined ? { slide } : {}), theme: this.theme, titleBlock: this.shown === 'diagram' && this.titleBlock };
   }
 
   private async download(): Promise<void> {
@@ -186,7 +207,7 @@ export class ExportDialog {
   private sync(): void {
     const { info, deck } = this;
     for (const b of this.formatButtons) b.setAttribute('aria-checked', String(b.dataset['f'] === this.format));
-    this.scopeRow!.hidden = Boolean(info.whole);
+    this.scopeRow!.hidden = Boolean(info.whole) || (this.shown === 'page' && this.pages.length < 2);
     this.cta.replaceChildren(icon('export'), h('span', undefined, `Download ${EXT[this.format]}`));
     this.say(deck ? this.deckNote(deck, info) : this.viewNote(info));
   }
@@ -201,6 +222,8 @@ export class ExportDialog {
   }
 
   private viewNote(info: FormatInfo): string {
+    if (this.shown === 'page' && !info.whole) return this.scope === 'this' || this.pages.length < 2 ? `One PDF of ${this.current()?.title ?? 'this page'}.` : `One PDF with ${this.pages.length} pages, one after the other.`;
+    if (this.shown === 'page') return 'One page with the whole document. It works offline and asks the hub for a newer version when it opens.';
     if (info.whole) return 'One page with every view, the picker, hover and walkthroughs. It works offline and asks the hub for a newer version when it opens.';
     const view = this.current();
     const count = this.scope === 'this' && view ? 1 : this.views().filter((v) => !v.hidden).length;

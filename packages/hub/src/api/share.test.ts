@@ -28,6 +28,27 @@ describe('export, share, and import', () => {
     expect((await t.app.request(`/api/v1/documents/${id}/export?format=png`)).status).toBe(401);
   });
 
+  test('a page of words exports as a PDF of that page alone, though the document holds no picture', async () => {
+    const asked: string[] = [];
+    const t = await shop({
+      env: { SLIDE_RENDERER_URL: 'http://renderer.test' },
+      fetch: (async (_url: unknown, init?: RequestInit) => {
+        asked.push((JSON.parse(String(init?.body)) as { html: string }).html);
+        return new Response('%PDF-1.7');
+      }) as typeof fetch,
+    });
+    const { ada, ws } = t.made;
+    const yaml = 'title: Shop briefs\nviews:\n  - { id: brief, kind: doc, title: Brief, file: pages/brief.md }\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n';
+    const made = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada, body: JSON.stringify({ yaml, pages: { 'pages/brief.md': '# Brief\n\nThe till stopped.\n', 'pages/notes.md': '# Notes\n\nOnly for us.\n' } }) });
+    const id = (made.body['document'] as { id: string }).id;
+    const one = await t.app.request(`/api/v1/documents/${id}/export?format=pdf&views=brief`, { headers: ada });
+    expect([one.status, one.headers.get('content-type')]).toEqual([200, 'application/pdf']);
+    expect(asked[0]).toContain('The till stopped.');
+    expect(asked[0]).not.toContain('Only for us.');
+    expect((await t.app.request(`/api/v1/documents/${id}/export?format=pdf`, { headers: ada })).status).toBe(200);
+    expect(asked[1]).toContain('Only for us.');
+  });
+
   test('a writer makes and removes guest links by document id; a reader sees none and makes none', async () => {
     const t = await shop();
     const { ada, grace, id } = t.made;

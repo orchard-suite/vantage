@@ -84,7 +84,7 @@ export type DrawingReport = ReturnType<typeof drawingReport>;
 export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: `${DOC}/export`, summary: 'Download the head version as png, svg, pdf, pptx, html, drawio or vsdx; slide names one slide of a deck; several files come as a zip', tag: 'export', params: ['id'], query: ['format', 'views', 'slide', 'theme', 'titleBlock'], auth: 'viewer' });
+  reg.add({ method: 'get', path: `${DOC}/export`, summary: 'Download the head version as png, svg, pdf, pptx, html, drawio or vsdx; pages of words come as pdf or html; slide names one slide of a deck; several files come as a zip', tag: 'export', params: ['id'], query: ['format', 'views', 'slide', 'theme', 'titleBlock'], auth: 'viewer' });
   app.get(`${DOC}/export`, async (c) => {
     const { p, workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
     staysIn(workspace, 'an export');
