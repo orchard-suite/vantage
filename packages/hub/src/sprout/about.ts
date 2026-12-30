@@ -92,7 +92,7 @@ function stepFacts(key: string, job: StepJob, plan: PlanReady | undefined, agent
 function sproutMay(job: StepJob, def: KindDef, item: ItemState, caller: Caller, members: Members): boolean {
   if (!job.ends) return false;
   const to = job.ends.to;
-  return openMoves(def, item, { ...caller, agent: true, agentId: SPROUT_AGENT.id }, members).some((m) => m.to === to);
+  return openMoves(def, item, { ...caller, agent: true, agentId: SPROUT_AGENT.id, ...(caller.fenced?.agentId === SPROUT_AGENT.id ? { fenced: undefined } : {}) }, members).some((m) => m.to === to);
 }
 
 /** A card's item as Sprout reads it; on a step, with that step's work. */

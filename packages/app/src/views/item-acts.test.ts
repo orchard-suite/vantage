@@ -108,6 +108,11 @@ describe('what a person can do with an item', () => {
     const theirs = item(on({ ...run, person: { ...run.person, id: 'u2' } })).card;
     expect([theirs.pill.word, theirs.say]).toEqual(['Waiting', 'Its agent has stopped, and waits for Ada.']);
     expect(item(on({ ...run, waits: null })).card.at).toBe('building');
+    // While its run holds it no move is the reader's (VAN-3064), so the card says when the design's approval is.
+    const held = { cls: 'not-started', fenced: { approves: true }, shape: { ready: true, missing: '', to: 'ready' } } as const;
+    expect(item({ ...held, ...on({ ...run, waits: null }) }).card.say2).toEndWith(' You can approve the design when it stops.');
+    expect(item({ ...held, ...on(run) }).card.say2).toEndWith(' To approve the design first, stop the agent.');
+    expect(item(held).card.at).toBe('building');
     const approval = { ...question, kind: 'approval', id: 'move:shaping', api, header: 'Approve the design?', text: '**Is the design good enough to build?**', why: 'Nobody builds it until its design has a yes.' } as unknown as NonNullable<NonNullable<ItemFacts['agents']>['runs']['approvals']>[number];
     const both = item(on(run, { approvals: [approval] })).card;
     expect([both.at, both.say2?.includes('Its agent has stopped, and waits for you'), both.bar]).toEqual(['approval', true, [{ ...talk, tone: 'plain' }]]);

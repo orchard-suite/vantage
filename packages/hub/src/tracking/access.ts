@@ -25,6 +25,7 @@ import { stateByKeyRead, stateRead } from './state-read.ts';
 import { appKindIds, appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { discardedLine } from './discarded.ts';
+import { fencing } from './fence.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
 import { boundAgent, covering, type Standing } from './standing.ts';
 import { spaceSteps } from './steps.ts';
@@ -243,7 +244,8 @@ async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemS
   const jobs = ws?.jobs ?? [];
   const steps = spaceSteps(ws?.steps);
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+  const fenced = await fencing(ctx.db, p, item);
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
 type ItemSpace = { on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown };

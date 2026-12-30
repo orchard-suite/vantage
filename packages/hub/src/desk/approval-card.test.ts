@@ -1,12 +1,15 @@
 /** An approval is a card on its item (VAN-0014 point 11): choices, the hub's three lines, and an answer that is the approval itself. */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
 import { testApp, type TestApp } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
 import { SHAPED } from '../tracking/footing-kit.ts';
 import { ask } from '../tracking/questions.ts';
 import { proveItems } from '../tracking/commits.ts';
 import { startAnswer } from '../tracking/start.ts';
-import { move, put } from '../tracking/write.ts';
+import { claim } from '../tracking/work.ts';
+import { move, put, release } from '../tracking/write.ts';
 import { itemAgents } from '../web/item-runs-data.ts';
 import { approvalCards } from './approval-card.ts';
 
@@ -88,6 +91,21 @@ describe('an approval card', () => {
     await move(t.ctx, p, 'ADA-1', { to: 'shaping', note: 'The queue drops orders.' }, 'm2');
     expect(await ahead()).toEqual([]);
     expect((await cards())[0]!.text).toStartWith('**Is the design for ADA-1 good enough to build?**');
+  });
+
+  test("a person is offered no yes the hub would refuse: while an agent's run holds the item its card and moves are gone, and they come back when it lets go (VAN-3064)", async () => {
+    const { t, p, cards, decide } = await world();
+    await put(t.ctx, p, { item: 'ADA-1', labels: { size: 'small' }, body: SHAPED }, 'b1');
+    const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const run: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+    await claim(t.ctx, run, 'ADA-1', undefined, 'c1');
+    expect(await cards()).toEqual([]);
+    // A page read before the claim still sends its press: it hears why, in a person's words.
+    const late = await decide({ question: 'move:shaping', option: 'Approve' }, 'd1');
+    expect(late.status).toBe(409);
+    expect(late.body['details']).toMatchObject({ say: 'An agent is working on ADA-1 now. You can move it when the agent stops.' });
+    await release(t.ctx, run, 'ADA-1', undefined, 'r1');
+    expect((await cards()).map((c) => c.id)).toEqual(['move:shaping']);
   });
 
   test('the approval sits before a question on the same item', async () => {

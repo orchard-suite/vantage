@@ -191,6 +191,8 @@ export interface ItemModel {
   readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
   /** Whether the reader may name its owner (`PUT /items` with `owner`) and who works on it (`POST /items/<key>/hold` with `person`) from the page (VANW-913). */
   readonly assign?: { readonly owner: boolean; readonly hold: boolean };
+  /** An agent's run holds it, so the reader moves nothing on it now; `approves` when its design waits on their yes after. */
+  readonly fenced?: { readonly approves: boolean };
   /** Who an agent's live claim is for, when the reader may stop its run. */
   readonly stops?: string;
   /** Start: every place a run of it may go, the one a press takes, and why there is none (ORC-0077 point 10). */
@@ -499,6 +501,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     tags: { held: c.tags, options: m.tags ?? [], edit: !!m.choices && !m.locked },
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: edits },
     assign: { owner: edits, hold: edits && c.class !== 'done' },
+    ...(m.fenced ? { fenced: m.fenced } : {}),
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),

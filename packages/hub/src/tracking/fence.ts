@@ -21,6 +21,29 @@ export function claimedBy(c: Claim, p: Principal): boolean {
   return c.userId === p.userId && c.run === runOf(p);
 }
 
+/**
+ * The live claim that keeps this caller from moving the item, if one does:
+ * an agent's run for a person, any run but their own for an agent. The one
+ * rule: what a page, a card, or a tool offers reads it (`Caller.fenced`),
+ * and so does the write, so nobody is offered a move the write refuses.
+ */
+export async function fencing(db: Db, p: Principal, s: Pick<ItemState, 'claim'>): Promise<Claim | undefined> {
+  const c = s.claim;
+  if (!c || p.module || (isAgent(p) ? claimedBy(c, p) : !c.agentId)) return undefined;
+  return (await claimHolds(db, p.orgId, c)) ? c : undefined;
+}
+
+/** The refusal of a person's move while an agent's run holds the item: `say` is the line a page shows. */
+export async function fencedMove(db: Db, key: string, c: Claim): Promise<HttpError> {
+  return new HttpError(409, `${key} is worked by ${await holderLabel(db, c)} now; while its run holds it, abort the run first (abort, with why) to move it, or leave a note`, { say: `An agent is working on ${key} now. You can move it when the agent stops.` });
+}
+
+/** Refuses a person's move an agent's run fences. A move asks it before the gate, whose refusal names the moves open instead: none is then. */
+export async function refuseFenced(tx: Db, p: Principal, s: ItemState): Promise<void> {
+  const held = isAgent(p) ? undefined : await fencing(tx, p, s);
+  if (held) throw await fencedMove(tx, s.key, held);
+}
+
 /** Refuses a write the item's live claim fences, naming who holds it and what the caller may do instead. */
 export async function fence(tx: Db, p: Principal, s: ItemState | undefined, events: readonly { readonly id: string; readonly data: EventData }[]): Promise<void> {
   if (!s || p.module) return;
@@ -28,10 +51,11 @@ export async function fence(tx: Db, p: Principal, s: ItemState | undefined, even
   if (!changes.length) return;
   if (!isAgent(p)) {
     // A person answers the run, ticks, and talks on the item as ever; what the run must not find changed under it is where the item stands.
-    if (!s.claim?.agentId || !changes.some((e) => e.data.type === 'moved') || !(await claimHolds(tx, p.orgId, s.claim))) return;
-    throw new HttpError(409, `${s.key} is worked by ${await holderLabel(tx, s.claim)} now; while its run holds it, abort the run first (abort, with why) to move it, or leave a note`);
+    if (changes.some((e) => e.data.type === 'moved')) await refuseFenced(tx, p, s);
+    return;
   }
-  if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; only the run that holds it writes to it, and vantage_queue offers it again ${await freesText(tx, p.orgId, s.claim)}`);
+  const held = await fencing(tx, p, s);
+  if (held) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, held)}; only the run that holds it writes to it, and vantage_queue offers it again ${await freesText(tx, p.orgId, held)}`);
   // A run a person stopped on this item writes to it no more, until a person resumes it; another run may take it.
   const stopped = await maybe<{ at: Date }>(
     tx,

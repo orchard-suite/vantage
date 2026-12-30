@@ -142,6 +142,8 @@ An agent job that works only for you may drop your own tasks too. It never drops
 
 Sometimes an agent builds a thing before anyone approves its design. The box then says how much has landed, and asks if the design is right now that it is built.
 
+While an agent still works on it, the box shows no **Approve**. It says you can approve the design when the agent stops, and **Approve** comes back by itself then. To approve it sooner, press **Stop the agent** first.
+
 Approve it if it is. The box does not push **Start** after that, because a second agent would build the same thing again. Check the lines under **Done when** instead. Press **Start** only if there is more to build.
 
 ## The sizes {#sizes}
