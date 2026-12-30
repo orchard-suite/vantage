@@ -4447,6 +4447,21 @@ views: []
   label one of their moves needs, is refused, naming the types and the
   items it would strand. A base keeps its type block while a type builds
   on it.
+- `proof` says what a commit, a branch, a release, and a deployment do to
+  the type's items (VAN-3170). `moves`, what a type does that says
+  nothing, lets them make each move the lifecycle gives to proof.
+  `shows` links them to the items and moves nothing: people make every
+  move, a commit's closing word included. The item then says how far its
+  code got beside its own state (`code: Released since 2026-11-01; the
+  item is behind it`): the furthest stage of the lifecycle whose evidence
+  every commit meets, or landed and released where the lifecycle names
+  no evidence. An item that stands apart from its code is a `code-gap`
+  insight (guide#insights), and blocks nothing. `people-work` shows, and
+  so does every type a tracker's mirror fills. The leads of the space set
+  it on the type's flow page, or with `PUT /api/v1/kinds/<kind>/proof`
+  and `{"proof": "moves", "expectedVersion": "<version>"}` (no version
+  for a list the hub ships). Turned on, proof moves an item from where it
+  stands when new proof lands; what landed before moves nothing.
 - Every type has two days the hub reads (VAN-3140), whether or not its
   file names them: `start`, the day work on it may begin, and `due`, the
   day it should be done. Set both in one write, as `YYYY-MM-DD` labels:
@@ -5120,13 +5135,16 @@ no repository, moved onto this base when it shipped.
 | `todo` | not started | planned, and nobody has started it (To do) |
 | `in-progress` | in progress | someone said they are on it; it stays when nobody holds it, since the base draws no `work stops` |
 | `review` | in progress | shown only where the space has an agent or a person check: `approve`, the check step, takes it to `done`; `send back` returns it |
-| `done` | done | at proof, a person moves a card here on their word, graded attested; with a Done when, the hub moves it once every line is met |
+| `done` | done | at proof, a person moves a card here on their word, graded attested; the hub moves none, unless a lead lets proof move the list's cards |
 | `canceled` | parked | not doing it; a duplicate is canceled with a `duplicates` link |
 
 - Its lifecycle is `free`: anyone who writes the space moves a card from
   any state to any other with no note, by drag, by key, or through the
   API. At `agent` or `person`, `done` is reached only by `approve` from
   `review`, by someone who did not work it where self approval is off.
+- Its proof only shows (`proof: shows`, VAN-3170): code that lands is
+  linked and shown beside the card, and people move the card. A lead of
+  the space turns moving on for the list.
 - Its fields are a ticket's: `tags` (text), `estimate` (a number), and
   the root's `type` (story, bug, task), `size`, `priority` (highest,
   high, medium, low, lowest), `start`, and `due`. A subtask is a part; an
@@ -12280,6 +12298,13 @@ views: []
   - `wait-rise`: asks and approvals on a scope waited, at the median,
     twice as long in the week under way as over the four weeks before,
     with at least three waits this week;
+  - `code-gap`: items of a type whose proof only shows stand apart from
+    their code (VAN-3170): the code got further than the item, the item
+    says more than its code, or it is done and names no code where most
+    of the type's finished work does. An item gets a week to be moved, or
+    two days once a commit said it is done. One card for each space, low
+    severity; it blocks nothing, files nothing, and ends on its own once
+    they agree;
   - `card-misses`: names the writer with the most missed cards in the
     last seven days, two or more (VAN-0014). A miss is a card its reader
     could not act on as written: they pressed Explain, they left it for
@@ -13447,6 +13472,10 @@ to that link.
 - **Sister.** A mirror sits under one native space, where the team
   works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
   the sister lists its mirrors.
+- **Code.** The mirror writes `proof: shows` in the types it fills that
+  name no `proof` (VAN-3170): a commit that names a ticket is linked and
+  shown beside it, and moves nothing, while the tracker holds the tickets
+  and after the cutover. From then a lead of the space may turn moving on.
 - **Cutover.** `"action": "cutover"` stops the connector. Every item
   keeps its Jira key and link, and the space takes writes at once.
   A cut-over space is armed again with the same `"action": "mirror"`

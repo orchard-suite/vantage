@@ -12,6 +12,7 @@ import { codeRow } from '../tracking/codes.ts';
 import { stepsOf, stepsText } from '../forecast/steps.ts';
 import { checkedBy as stepsLine, levelOf, stepsIn } from '../tracking/steps.ts';
 import { gatesLine } from '../tracking/gates.ts';
+import { showsProof } from '../tracking/proof-shows.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
 import { footingDiffs } from '../tracking/footing-diff.ts';
@@ -264,6 +265,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         // Who checks is said only where a move is the check (VAN-3152); a kind with none moves by its own rules.
         ...(def.moves.some((m) => m.step === 'check') ? [stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))] : []),
         ...(gatesLine(def) ? [gatesLine(def)] : []),
+        ...(showsProof(def) ? ["proof: shows; a commit, a release, or a deployment is linked and shown beside its item and moves none of them, so whoever does the work moves it (VAN-3170)"] : []),
         ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
         ...(def.types?.length ? ['types of request, by the type label (guide#types-of-request); someone who only files here sets the type and the labels it asks:', ...def.types.map(typeLine)] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),

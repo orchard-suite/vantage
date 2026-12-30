@@ -21,6 +21,7 @@ import { find } from '../tracking/read.ts';
 import { specOf } from '../flow/shape.ts';
 import { selfOf } from '../api/flow.ts';
 import { levelOf, spaceSteps } from '../tracking/steps.ts';
+import { drawnMoves } from '../tracking/proof-shows.ts';
 import { moveActions } from '../flow/move-actions.ts';
 import { rulesOf, ruleStands } from '../tracking/rule-view.ts';
 import { flowHref, flowView, type FlowBase, type FlowVersions, type NewKindView } from './flow-page.ts';
@@ -92,7 +93,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
       author,
       lead,
       leads: author && !lead ? leadNames(await leadsOf(ctx.db, ws)) : '',
-      spec: specOf(def.states, def.moves, def.roles),
+      spec: specOf(def.states, drawnMoves(def), def.roles),
       base: await flowBase(ctx, def, readable),
       counts,
       tiers: await orgTiers(ctx.dbRead, p.orgId),

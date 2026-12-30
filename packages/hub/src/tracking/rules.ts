@@ -4,7 +4,7 @@
  * one in words. A rule is data in the kind's file; `rule-run.ts` runs it.
  */
 import { everyAct, RULE_RELS, RULE_TARGETS, STATE_CLASSES, type KindRule, type RuleAct, type RuleTarget } from '@vantage/model';
-import { cronWhen } from '../guide/subject-words.ts';
+import { cronWhen } from '../guide/cron-words.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { wakeWorkers } from '../worker/jobs.ts';

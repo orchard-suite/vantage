@@ -74,7 +74,7 @@ If you change the words of a line that was met, its tick comes off. What was pro
 
 ## What happens when every line is met
 
-The item moves on by itself, as far as its [kind](view:kinds) lets it. It waits while an agent's change for it is not merged yet, so it never says done too early. In some kinds a person has to look at it first. That person gets a card in their Inbox.
+The item moves on by itself, as far as its [kind](view:kinds) lets it. It waits while an agent's change for it is not merged yet, so it never says done too early. In kinds where [code only shows](view:kinds), a person moves it. In some kinds a person has to look at it first. That person gets a card in their Inbox.
 
 ```quiz
 - word: done when

@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { world, type TestApp, type World } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import { codeGap } from '../insights/detectors/code-gap.ts';
+import { runDetectors } from '../insights/run.ts';
 import { findItem } from './access.ts';
 import { hold, move, put } from './write.ts';
 import { runAction } from '../mcp/item-tools.ts';
@@ -240,6 +242,78 @@ describe('work live in production is done, whatever steps it skipped (VAN-3184)'
     expect(item).toMatchObject({ state: 'done', stateSince: '2026-11-02T09:00:00.000Z' });
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'done'", [item.id]);
     expect(notes[0]?.note).toStartWith('live in production before anyone made approve, pass;');
+    await t.ctx.db.close();
+  });
+});
+
+const SHOWS = EXPEDITED.replace('base: delivery-expedited', 'base: delivery-expedited, proof: shows');
+const INSIGHTS = 'title: Shop insights\nkind: { prefix: INS, name: Shop insights, base: insight }\nviews: []\n';
+
+describe('a kind whose proof only shows keeps its cards where people put them (VAN-3170)', () => {
+  const v1 = { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' };
+  const live = [{ environment: 'production', at: '2026-11-02T09:00:00Z', revision: sha('a') }];
+  const setting = async (t: TestApp, headers: Record<string, string>, ws: string, proof: string, version?: string) => t.json(`/api/v1/kinds/${ws}:shop-roadmap/proof`, { method: 'PUT', headers, body: JSON.stringify({ proof, ...(version ? { expectedVersion: version } : {}) }) });
+  const head = async (t: TestApp): Promise<string> => (await t.ctx.db.query<{ id: string }>("select d.head_version_id as id from documents d join item_kinds k on k.document_id = d.id where k.name = 'Shop roadmap'"))[0]!.id;
+
+  test('a commit that closes it, a release, and a deployment are linked and move nothing, and the card says how far its code got', async () => {
+    const { t, me, push, batch } = await seeded([SHOWS]);
+    await put(t.ctx, me.principal, { kind: 'SHOP', title: 'Prices answer from a cache' }, 'r1');
+    await batch({ deployments: [{ id: 'd1', repository: SHOP, environment: 'Production', sha: sha('a'), at: '2026-11-02T09:00:00Z' }] });
+    const read = async () => (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
+    const code = async () => ((await t.json('/api/v1/items/AUTH-1', { headers: me.headers })).body as { card: { code?: { text: string; gap?: string } } }).card.code;
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], ['AUTH-1'])]);
+    expect([(await read()).state, (await code())?.text]).toEqual(['planned', 'Landed']);
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: v1 })]);
+    await push(SHOP, [commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: v1, deployed: live })]);
+    await reworkWorkspace(t.ctx, me.principal.orgId, (await read()).workspaceId);
+    const item = await read();
+    expect(item).toMatchObject({ state: 'planned', submitted: null, reached: { stage: 'shipped', class: 'done', closed: true } });
+    expect(item.links.filter((l) => l.rel === 'proof').length).toBeGreaterThan(0);
+    expect(await code()).toMatchObject({ text: 'Shipped', gap: 'behind' });
+    expect(await t.ctx.db.query("select 1 as x from item_events where item_id = $1 and type = 'moved'", [item.id])).toEqual([]);
+    // The gap blocks nothing: a person walks the card to the end, and it then agrees with its code.
+    for (const to of ['building', 'delivery', 'shipped']) await move(t.ctx, me.principal, 'AUTH-1', { to, note: 'by hand' }, `m-${to}`);
+    expect((await read()).state).toBe('shipped');
+    expect((await code())?.gap).toBeUndefined();
+    await t.ctx.db.close();
+  });
+
+  test('cards behind and ahead of their code raise one insight for the space, once a person had time to move them, and it ends when they agree', async () => {
+    const { t, me, push } = await seeded([SHOWS, INSIGHTS]);
+    const at = new Date().toISOString();
+    for (const n of [1, 2, 3]) await put(t.ctx, me.principal, { kind: 'SHOP', title: `Prices answer faster, part ${n}` }, `r${n}`);
+    // The first card's code is released and nobody moved it; the second is called shipped with its code only landed; the third agrees.
+    await push(LIB, [commit('a', at, ['AUTH-1'], ['AUTH-1'], { release: { tag: 'v1.0.0', at } }), commit('b', at, ['AUTH-2']), commit('c', at, ['AUTH-3'], ['AUTH-3'], { release: { tag: 'v1.0.0', at } })]);
+    for (const key of ['AUTH-2', 'AUTH-3']) for (const to of ['building', 'delivery', 'shipped']) await move(t.ctx, me.principal, key, { to, note: 'by hand' }, `${key}-${to}`);
+    const scan = (days: number) => runDetectors(t.ctx, me.principal.orgId, 'net', [codeGap], new Date(Date.now() + days * 86_400_000));
+    expect((await scan(0)).raised).toEqual([]);
+    expect((await scan(8)).raised).toHaveLength(1);
+    expect((await scan(9)).raised).toEqual([]);
+    const card = (await t.ctx.db.query<{ id: string; title: string }>("select i.id, i.title from items i where i.labels ->> 'detector' = 'code-gap'"))[0]!;
+    expect(card.title).toBe('2 items in author do not match their code');
+    await move(t.ctx, me.principal, 'AUTH-2', { to: 'building', note: 'its release is not cut' }, 'back');
+    for (const to of ['building', 'delivery', 'shipped']) await move(t.ctx, me.principal, 'AUTH-1', { to, note: 'by hand' }, `one-${to}`);
+    await scan(10);
+    expect((await t.ctx.db.query<{ class: string }>('select class from items where id = $1', [card.id]))[0]!.class).not.toBe('not-started');
+    await t.ctx.db.close();
+  });
+
+  test('turning moving on moves nothing for what landed before, and the next proof moves the item from where it stands', async () => {
+    const { t, me, ws, push } = await seeded([SHOWS]);
+    const bea = await t.bearer('bea');
+    await put(t.ctx, me.principal, { kind: 'SHOP', title: 'Prices answer from a cache' }, 'r1');
+    const landed = commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], ['AUTH-1'], { release: v1 });
+    await push(LIB, [landed]);
+    const read = async () => (await findItem(t.ctx, me.principal, 'AUTH-1')).item;
+    expect((await setting(t, bea.headers, ws, 'moves', await head(t))).status).toBeGreaterThanOrEqual(403);
+    expect((await setting(t, me.headers, ws, 'moves')).status).toBe(422);
+    expect((await setting(t, me.headers, ws, 'moves', await head(t))).status).toBe(200);
+    await createWorker(t.ctx).drain();
+    await reworkWorkspace(t.ctx, me.principal.orgId, (await read()).workspaceId);
+    expect((await read()).state).toBe('planned');
+    const later = new Date(Date.now() + 60_000).toISOString();
+    await push(LIB, [landed, commit('b', later, ['AUTH-1'], ['AUTH-1'], { release: { tag: 'v1.1.0', at: later } })]);
+    expect((await read()).state).toBe('shipped');
     await t.ctx.db.close();
   });
 });

@@ -2,12 +2,15 @@
 import { describe, expect, test } from 'bun:test';
 import { gitConnector, type Connector, type Ticket } from '@vantage/connectors';
 import { world, type TestApp } from '../testing.ts';
+import { silentLogger } from '../log.ts';
+import { runAction } from '../mcp/item-tools.ts';
 import { itemThing, kindOutline } from '../text/items.ts';
 import { patch } from '../text/change.ts';
 import { findItem } from './access.ts';
 import { runImport } from './import-verb.ts';
 import { builtinDef, kindNamed } from './kinds.ts';
 import { backfillLists, listsFor } from './projects.ts';
+import { relayKinds } from './register.ts';
 import { hold, move, put, release } from './write.ts';
 
 /** Ada runs the Shop space and Bob writes it; `person` turns on the person check. */
@@ -65,6 +68,30 @@ describe("a new space opens on people's work", () => {
     await backfillLists(t.ctx);
     expect((await kindNamed(t.ctx.db, ada.principal.orgId, `${ws}/work`))?.definition.base).toBe('people-work');
     expect((await kindNamed(t.ctx.db, ada.principal.orgId, 'harbor/work'))?.definition.base).toBe('agentic-work');
+  });
+});
+
+describe('what code does to a list the hub ships (VAN-3170)', () => {
+  test('it only shows until a lead turns moving on, and the choice holds when a release writes the list again', async () => {
+    const { t, ada, bob, ws, card } = await seeded();
+    const def = async () => (await kindNamed(t.ctx.db, ada.principal.orgId, `${ws}/work`))!.definition;
+    const set = (headers: Record<string, string>, proof: string) => t.json(`/api/v1/kinds/${ws}:work/proof`, { method: 'PUT', headers, body: JSON.stringify({ proof }) });
+    expect((await def()).proof).toBe('shows');
+    // Every line of a card met moves it nowhere: its people move it.
+    const { key } = await put(t.ctx, ada.principal, { kind: `${ws}/work`, title: 'Cache the prices', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'p1');
+    await move(t.ctx, ada.principal, key, { to: 'in-progress' }, 'm1');
+    await runAction(t.ctx, ada.principal, { item: key, tick: { criterion: 1, note: 'seen on the page' } });
+    const met = await card(key);
+    expect([met.state, met.ticks.length]).toEqual(['in-progress', 1]);
+    expect((await set(bob.headers, 'moves')).status).toBe(403);
+    expect((await set(ada.headers, 'moves')).body).toEqual({ status: 'saved' });
+    expect((await set(ada.headers, 'moves')).body).toEqual({ status: 'unchanged' });
+    await t.ctx.db.query("update item_kinds set definition = jsonb_set(definition, '{states,0,text}', '\"From an older release\"'::jsonb) where address = $1", [`${ws}/work`]);
+    await relayKinds(t.ctx.db, silentLogger);
+    const kept = await def();
+    expect([kept.proof, kept.states[0]!.text, !!kept.movesSince]).toEqual([undefined, 'Backlog', true]);
+    await set(ada.headers, 'shows');
+    expect((await def()).proof).toBe('shows');
   });
 });
 

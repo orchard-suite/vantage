@@ -16,7 +16,8 @@ import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
-import { calendarDay, dayOf, dayText, whenText } from '../day.ts';
+import { codeModel, type CodeModel } from './item-code.ts';
+import { calendarDay, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import type { Look } from '../tracking/look.ts';
 import type { LinkGroup } from '../tracking/related.ts';
@@ -31,14 +32,13 @@ import { lineProse, lineView, type LineView } from './criteria-view.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import { forWhom, named } from './marks.ts';
 import { nameOf } from './people.ts';
-import { escapeHtml } from './html.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS, type InsightActs } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
 import { CHART_NOTE, partsHref, type QuestionKind } from './item-tree.ts';
 import type { ItemPageModel } from './item-page.ts';
 import type { AskedGot } from '../review/contract.ts';
-import type { Alignment } from '../tracking/align.ts';
+import { alignmentModel, type AlignmentModel } from './item-alignment.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
 import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
@@ -124,7 +124,6 @@ export interface More {
   readonly read: string;
 }
 
-/** An item's runs as its page draws them: each round with what it brought laid out. */
 /** The runs as the page draws them: each round with what it brought, and the question rendered from its Markdown. */
 export type RunsShown = Omit<RunsPanel, 'rounds'> & { readonly rounds: readonly ShownRound[] };
 
@@ -219,10 +218,12 @@ export interface ItemModel {
   readonly reader: string;
   readonly me?: string;
   readonly stale?: StaleCard;
+  /** Where its proof only shows (VAN-3170): how far its code got, beside its own state, and what that says of it. */
+  readonly code?: CodeModel;
   /** Delivery that failed on a stage's evidence and sent it back (VAN-3064), until newer evidence for that stage succeeds. */
   readonly failed?: { readonly stage: string; readonly what: string; readonly link?: string; readonly at: string };
   /** How it was weighed against its program's lines (VAN-3151): the verdict in a line, the line it goes against, and the brief. */
-  readonly alignment?: { readonly words: string; readonly verdict: Alignment['verdict']; readonly stands: boolean; readonly line?: Prose; readonly brief: Prose };
+  readonly alignment?: AlignmentModel;
   readonly standing?: { readonly rows: readonly { readonly text: string; readonly repo: string; readonly full: string; readonly sha: string; readonly at: string }[]; readonly barred: readonly { readonly labels: readonly string[]; readonly why: string }[] };
   readonly proposal?: ProposalModel;
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | WorkBody;
@@ -285,18 +286,6 @@ function runsShown(r: RunsPanel, m: ItemPageModel): RunsShown {
   const heard = (x: RunsPanel['rounds'][number]): string => [x.at, x.end?.at, x.acted?.at, x.steps[x.steps.length - 1]?.at].filter((t): t is string => !!t).sort().pop() ?? x.at;
   const rounds = [...r.rounds].sort((a, b) => heard(b).localeCompare(heard(a)));
   return { ...r, rounds: rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, m.card.key) })) };
-}
-
-/** An item's alignment as its page draws it. */
-function alignmentModel(key: string, a: Alignment, keys: KeyLinks): NonNullable<ItemModel['alignment']> {
-  const verdict = a.verdict === 'fits' ? "It fits the program's lines" : 'It goes against a line of the program';
-  return {
-    words: `${verdict}, says ${a.by}, ${dayOf(a.at)}${a.current ? '' : '. It changed since, so this no longer stands'}.`,
-    verdict: a.verdict,
-    stands: a.current,
-    ...(a.line ? { line: { html: `${keyedHtml(a.line.ref, keys)}: &ldquo;${escapeHtml(a.line.quote)}&rdquo;` } } : {}),
-    brief: { html: bodyHtml(`${key}-al`, a.brief, keys) },
-  };
 }
 
 /**
@@ -526,6 +515,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(c.stale ? { stale: c.stale } : {}),
+    ...(c.code ? { code: codeModel(c.code) } : {}),
     ...(c.failed ? { failed: { stage: stateWords(c.failed.stage), what: c.failed.what, ...(c.failed.link ? { link: c.failed.link } : {}), at: c.failed.at } } : {}),
     ...(m.alignment ? { alignment: alignmentModel(c.key, m.alignment, m.keys) } : {}),
     ...(m.evidence?.length || m.barred?.length

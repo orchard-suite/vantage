@@ -148,8 +148,14 @@ pictures:
     crop: {y: 370, height: 510}
   - name: kinds-edit
     at: /w/beacon/flow/beacon-roadmap-kind
+    size: {width: 1300, height: 2400}
+    of: 'css .fl-edit'
+    crop: {height: 620}
+  - name: kinds-code
+    at: /w/beacon/flow/beacon-roadmap-kind
     size: {width: 1300, height: 2300}
-    crop: {y: 1110, height: 620}
+    of: 'css .fl-proof'
+    pad: 12
   - name: kinds-rules
     at: /w/beacon/flow/beacon-roadmap-kind
     size: {width: 1300, height: 2300}

@@ -8,6 +8,7 @@
  * changes moves off it on its next run, and the base it left shows as
  * unused setup once nothing builds on it.
  */
+import { drawnMoves } from '../tracking/proof-shows.ts';
 import { parseDocument } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -29,7 +30,7 @@ export interface Shared {
 async function onFlow(ctx: AppContext, kind: KindRow, signature: string, held: KindRow | undefined): Promise<string[]> {
   const rows = await ctx.db.query<KindRow>("select k.* from item_kinds k join documents d on d.id = k.document_id where k.org_id = $1 and k.id <> $2 and (k.definition ->> 'baseId' = $3 or k.definition -> 'drawnIn' ->> 'changed' = 'true' or k.definition -> 'drawnIn' ->> 'view' = $4) order by k.address", [kind.org_id, kind.id, held?.id ?? '', WORKFLOW_VIEW]);
   // A free kind that draws a move by name holds a rule of its owner's, which no shared workflow has.
-  const same = (d: KindRow['definition']): boolean => (!d.free || d.moves.every((m) => m.free)) && flowSignature(d.base ?? '', d.states, d.free ? undefined : d.moves) === signature;
+  const same = (d: KindRow['definition']): boolean => (!d.free || drawnMoves(d).every((m) => m.free)) && flowSignature(d.base ?? '', d.states, d.free ? undefined : drawnMoves(d)) === signature;
   return rows.filter((k) => k.id !== held?.id && ((held && k.definition.baseId === held.id) || (drawsOwn(k) && same(k.definition)))).map((k) => k.address);
 }
 
