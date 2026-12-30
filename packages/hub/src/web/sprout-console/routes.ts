@@ -14,16 +14,18 @@ import { sproutForm } from '../../cards/form.ts';
 import { requireRoom } from '../../roles.ts';
 import { orgName } from '../../scopes/org-name.ts';
 import { ESTATE, layerVersions } from '../../sprout/layers.ts';
+import { watchRoom } from '../../sprout/room/watch.ts';
 import { personStack } from '../../sprout/stack.ts';
 import { sproutThing } from '../../sprout/text.ts';
 import { agentsData, agentsPage } from '../admin-agents.ts';
 import { sproutAdminData } from '../admin-sprout-data.ts';
 import { adminSproutModel, type AdminSproutModel } from '../admin-sprout.ts';
 import type { HubEnv } from '../env.ts';
+import { eventStream } from '../event-stream.ts';
 import { isAdminLine } from '../settings-model.ts';
 import { sendAdmin } from '../settings-send.ts';
 import { HUB } from '../admin-pane/paths.ts';
-import { isTabbed, OLD_PAGES, OLD_TABS, SPROUT_ROOM, SPROUT_UNDER, type SproutUnder } from '../sprout-paths.ts';
+import { isTabbed, OLD_PAGES, OLD_TABS, ROOM_LIVE, SPROUT_ROOM, SPROUT_UNDER, type SproutUnder } from '../sprout-paths.ts';
 import { toolsData, toolsPage } from '../tools.ts';
 import { readsMeter, sproutReadsModel } from '../your-sprout.ts';
 import { at } from './page-kit.ts';
@@ -69,6 +71,11 @@ export function sproutConsoleRoutes(ctx: AppContext): Hono<HubEnv> {
     const past = isAdminLine(c.req.path) ? [] : [{ label: found.crumb ?? found.page.title }];
     return sendAdmin(ctx, c, p, 'sprout', found.page.title, { kind: 'sprout-console', ...found.page, ...(isTabbed(path) ? { tab: path } : {}) }, past);
   };
+  // Held while Running now is open: it says someone looks, and hears each time the room is told (VAN-5104).
+  app.get(ROOM_LIVE, (c) => {
+    const p = reads(c);
+    return eventStream(c, ctx, async (write) => watchRoom(ctx, p.orgId, () => write('event: moved\ndata: {}\n\n')));
+  });
   app.get('/', page);
   app.get('/*', page);
   return app;

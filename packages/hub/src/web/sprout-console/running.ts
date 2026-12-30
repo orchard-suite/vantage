@@ -14,7 +14,7 @@ import { freeOn, fits, leaner } from '../../sprout/room/fit.ts';
 import { roomNow, sawNodes, slotsSince, waiting, type KeptRoom, type Slot } from '../../sprout/room/keep.ts';
 import { ownersOf, shapeKinds, type BoxOwner } from '../../sprout/room/who.ts';
 import { itemHref } from '../item-href.ts';
-import { sproutHref } from '../sprout-paths.ts';
+import { ROOM_LIVE, SPROUT_ROOM, sproutHref } from '../sprout-paths.ts';
 import { link, pill, row, section, when, type Block, type ConsolePage, type Part, type Stat, type Tone } from './blocks.ts';
 import type { BoxFill, BoxRow, Computer, Gauge } from './blocks-room.ts';
 import type { At, Page } from './page-kit.ts';
@@ -22,14 +22,14 @@ import { dayPart, dayWords } from './room-day.ts';
 import { fillOf, ghost, KIND, rack, shapeFor, totals, whoIn, type Facts } from './room-racks.ts';
 import { ago, cores, gb, listed, many, one, pct, ran, share, sum } from './room-words.ts';
 
-/** How often an open page is read again: the shared host tells every 30 seconds. */
-const AGAIN_S = 15;
+/** How often an open page is read again where nothing moved, so one the shared host went quiet on says so. */
+const AGAIN_S = 60;
 /** How long the shared host may say nothing before the page says so. */
-const QUIET_MS = 120_000;
+const QUIET_MS = 180_000;
 /** The share of its memory at which a box or a computer is near its end. */
 const NEAR_BOX = 0.85;
 const NEAR_FULL = 0.9;
-/** Looks at a builder today before what they use says anything: half an hour of one. */
+/** Looks at a builder today, of half a minute each, before what they use says anything: half an hour of one. */
 const LOOKS = 60;
 
 const KINDS = ['chat', 'builder', 'job'] as const;
@@ -182,8 +182,8 @@ export const runningPage: Page = async (a): Promise<ConsolePage> => {
   const now = Date.now();
   const [found, computers, today, spaces] = await Promise.all([roomFacts(a), computersNow(ctx.dbRead, p.orgId), slotsSince(ctx.dbRead, p.orgId, dayStart(now)), accessibleWorkspaces(ctx.dbRead, p)]);
   const own: readonly Block[] = when(computers.length, section('computers', 'On people’s own computers', [{ kind: 'computers', computers: computers.map((c) => computer(c, now)) }], { says: 'These chats take no room on the nodes. Tender tells how each computer is doing.' }));
-  const page = { title: 'Running now', says: '', again: AGAIN_S };
-  if (!found) return { ...page, acts: [], blocks: [s.sharedHost ? { kind: 'note', by: 'Graft', text: 'Graft has not told what it runs yet. A Graft that can tells every 30 seconds.' } : { kind: 'note', text: 'No chat runs on a server here, so there are no nodes to show.' }, ...own] };
+  const page = { title: 'Running now', says: '', again: AGAIN_S, live: `${SPROUT_ROOM}${ROOM_LIVE}` };
+  if (!found) return { ...page, acts: [], blocks: [s.sharedHost ? { kind: 'note', by: 'Graft', text: 'Graft has not told what it runs yet. A Graft that can tells once a minute, and more often while this page is open.' } : { kind: 'note', text: 'No chat runs on a server here, so there are no nodes to show.' }, ...own] };
   const { kept, facts: f } = found;
   const open = new Set(spaces.map((w) => w.id));
   const saw = sawNodes(f.room);

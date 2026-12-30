@@ -141,7 +141,7 @@ export function SproutConsoleView({ view: m }: { readonly view: ViewOf<'sprout-c
   const roster = m.roster ?? {};
   const head = useOpening(m.acts, roster, true);
   const { at, tip, move, leave } = useTip();
-  useAgain(m.again);
+  useAgain(m.again, m.live);
   return (
     <div className="scn" ref={at} onPointerMove={move} onPointerLeave={leave}>
       {m.tab ? <SproutTabs at={m.tab} /> : null}

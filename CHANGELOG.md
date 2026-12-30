@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.100.1](https://github.com/orchard-suite/vantage/compare/v11.100.0...v11.100.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** read the clock once in a filed work test ([2f1c2a5](https://github.com/orchard-suite/vantage/commit/2f1c2a52a5dc1fe34b2f377a0adfeb609f4cb791))
+
+## [11.100.0](https://github.com/orchard-suite/vantage/compare/v11.99.1...v11.100.0) (2026-12-30)
+
+### Features
+
+* **vantage:** keep an open running now page live ([9baacce](https://github.com/orchard-suite/vantage/commit/9baaccea724f116ab142437db4a464693e1a2deb))
+
 ## [11.99.1](https://github.com/orchard-suite/vantage/compare/v11.99.0...v11.99.1) (2026-12-30)
 
 ### Bug Fixes

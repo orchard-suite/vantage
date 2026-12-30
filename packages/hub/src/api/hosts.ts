@@ -20,6 +20,7 @@ import { hostSaid } from '../sprout/hosted.ts';
 import { hostBehind } from '../sprout/hosted-away.ts';
 import { commandsUnsent, hostLine } from '../sprout/hosted-line.ts';
 import { heldHost, hostsOf, MACHINE_MAX, nameHost, personOf, sharedLine, unnameHost, type HostKey, type Line } from '../sprout/hosts.ts';
+import { roomWatched, watchedFrame } from '../sprout/room/watch.ts';
 import { isRunner } from '../jobs/runner.ts';
 import type { HubEnv } from '../web/env.ts';
 import { body, principal } from './common.ts';
@@ -53,8 +54,13 @@ export function hostRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       });
       // Listen first, then read: a command put between the two is read either way, and never twice.
       const unlisten = await ctx.db.listen(hostLine(key), () => void push().catch(end));
+      // The word that someone looks at the room goes to the host as it is said, and is kept nowhere: one that is lost is said again.
+      const unwatched = key.userId === undefined ? await ctx.db.listen(roomWatched(key.orgId), () => write(`data: ${watchedFrame()}\n\n`)) : undefined;
       await push();
-      return unlisten;
+      return async () => {
+        await unlisten();
+        await unwatched?.();
+      };
     });
   };
   /** The shared host's line: only the hub's own runtime holds it, for its organization. */

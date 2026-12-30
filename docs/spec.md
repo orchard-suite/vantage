@@ -3538,8 +3538,9 @@ export interface IndexTarget {
   next turn opens a new session told of it, which reads no cache once. A
   persona sets words only: no tool, skill, model, limit, or web list.
 - What runs on the shared servers (`packages/hub/src/sprout/room/`). A
-  shared host whose hub takes `room` tells it, about every 30 seconds, how
-  its room is filled: each node and what it can give out, each box on it
+  shared host whose hub takes `room` tells it, about once a minute, how
+  its room is filled, and every few seconds while an admin has the page
+  open (`watch.ts`): each node and what it can give out, each box on it
   (a chat, a builder, one kept warm), what the box keeps and uses, and
   whether the nodes are being added or removed. The hub adds who each box
   works for and shows it on Service, "Running now", in Sprout's admin

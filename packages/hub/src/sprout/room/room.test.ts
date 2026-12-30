@@ -2,11 +2,12 @@
 import { afterEach, expect, test } from 'bun:test';
 import type { Room, RoomBox, RoomNode } from '@vantage/host/contract';
 import { pageModel } from '../../testing.ts';
-import { ANA, hostBench, MACHINE } from '../hosted-bench.ts';
+import { ANA, BEN, hostBench, MACHINE } from '../hosted-bench.ts';
 import { createConversation } from '../store.ts';
 import { SHARED_HOST } from '../hosts.ts';
 import { fits, freeOn, leaner, nextNode } from './fit.ts';
 import { GB } from './keep.ts';
+import { until } from '../testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
 afterEach(async () => {
@@ -80,4 +81,51 @@ test('nodes the host may not read are said to be not told, never no nodes, no wa
   await tell(room([person, spare]));
   expect(await page('/admin/sprout/service/running')).toMatch(/Waits for one/);
   expect(await h.t.ctx.db.query('select waited from sprout_room_slots')).toEqual([{ waited: 1 }]);
+});
+
+/** Reads an open stream into words until it is closed. */
+async function hears(h: NonNullable<typeof bench>, path: string, headers: Record<string, string>): Promise<{ readonly said: () => string; readonly close: () => void }> {
+  const gone = new AbortController();
+  const res = await h.t.app.request(path, { headers: { ...headers, accept: 'text/event-stream' }, signal: gone.signal });
+  expect(res.status).toBe(200);
+  let said = '';
+  const words = new TextDecoder();
+  void (async () => {
+    for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) said += words.decode(part);
+  })().catch(() => undefined);
+  return { said: () => said, close: () => gone.abort() };
+}
+
+test('an open page tells the shared host someone looks and hears each new word, a host that does not know that word is never sent it, and a look counts for its time however often the host tells', async () => {
+  const h = (bench = await hostBench({ shared: true }));
+  const { db } = h.t.ctx;
+  const live = '/admin/sprout/service/running/live';
+  expect((await h.t.app.request(live, { headers: BEN })).status).toBe(403);
+  const line = await hears(h, '/api/v1/shared-host/frames', h.runtime! as Record<string, string>);
+  const can = async (...what: string[]): Promise<unknown> => db.query('update sprout_shared_hosts set can = $1', [what]);
+  const tell = async (): Promise<unknown> => h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: [JSON.stringify({ room: room([box('a', 'n1', BUILDER, { conversation: builder, usedCpu: 1 })]) })] });
+  const ana = (await db.query<{ id: string; org: string }>("select id, org_id as org from users where email = 'ana@example.com'"))[0]!;
+  const builder = (await createConversation(db, { orgId: ana.org, userId: ana.id }, 'claude-test', SHARED_HOST)).id;
+
+  await can();
+  const old = await hears(h, live, ANA);
+  await tell();
+  await until(async () => old.said(), (s) => s.includes('event: moved'));
+  expect(line.said()).not.toContain('watched');
+  old.close();
+
+  await can('watched');
+  const page = await hears(h, live, ANA);
+  await until(async () => line.said(), (s) => s.includes('{"watched":{"room":60}}'));
+  page.close();
+  line.close();
+
+  // Ten seconds after the last look, this one stands for ten seconds: a third of a look.
+  await db.query("update sprout_conversation_rows set works = 'start' where id = $1", [builder]);
+  await db.query('delete from sprout_room_slots');
+  await db.query("update sprout_rooms set heard_at = now() - interval '10 seconds'");
+  await tell();
+  const { looks, used } = (await db.query<{ looks: number; used: number }>('select looks, used from sprout_room_slots'))[0]!;
+  expect(looks).toBeCloseTo(1 / 3, 1);
+  expect(used).toBe(looks);
 });
