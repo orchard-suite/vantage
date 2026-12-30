@@ -4456,6 +4456,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   here, and a dashboard whose owner is gone, are named in what did not come
   across; a dashboard a person keeps private cannot be read, and the report
   says so.
+  About once a day a run reads what the team uses in the tracker, and the hub
+  keeps a move report of it (VAN-3175 points 6 to 8): each workflow, field,
+  board, version, filter, sprint, dashboard, automation, add-on, request type,
+  queue, target, and approval with one answer and what Vantage does in its
+  place, the people the hub cannot name with the open items they hold, and what
+  the sign-in could not read with the reach that opens it. One number, the things
+  that come across whole of the things in use, heads the mirror's space and the
+  space it sits under.
   What does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:

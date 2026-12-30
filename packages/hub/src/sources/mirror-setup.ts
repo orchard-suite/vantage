@@ -29,14 +29,16 @@ import { inKindTerms } from '../tracking/import-kinds.ts';
 import { newNeeds, NO_ASKS, type KeptAsks } from './mirror-asks.ts';
 import { placedKinds, requireLabels, withStandardLabels } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
-import { mirrorDashboards } from './mirror-dashboards.ts';
-import { tilePlace, type Placed } from './mirror-place.ts';
+import { mirrorDashboards, type DashboardsOutcome } from './mirror-dashboards.ts';
+import { tilePlace } from './mirror-place.ts';
+import type { TilePlace } from './mirror-tiles.ts';
 import { mirrorVersions } from './mirror-versions.ts';
-import { boardViews, mergedViews } from './mirror-boards.ts';
+import { boardOutcomes, boardViews, mergedViews, type BoardOutcome } from './mirror-boards.ts';
 import { placeAt, placeKept, siblingsOf, whomAndWhat, type KeptPlace } from './mirror-span.ts';
+import type { SetupOutcome } from './move-report.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, holdsWorkflow, kindStatuses, remapped, typeIsOf, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
 import { isBase, nearestBase, onBase } from './mirror-base.ts';
-import { keptMoves, movesOf, typesOf } from './mirror-moves.ts';
+import { keptMoves, movesOf, typesOf, type FlowRead } from './mirror-moves.ts';
 import { spaceTeams } from './mirror-who.ts';
 import { sharedFlow } from './mirror-shared.ts';
 import { diffWords } from '../setup/kind-diff.ts';
@@ -74,9 +76,12 @@ function labelFields(mapping: Mapping, setup: TrackerSetup): Map<string, { label
   return out;
 }
 
+/** What lets a mirror's sign-in read who may make each move. */
+export const MOVES_REACH = "Administer Jira, or Administer projects for a workflow of the project's own";
+
 /** What a mirror's setup says of a kind whose tracker's moves this run could not read. */
 export const movesUnread = (kind: string, why: string, kept: boolean): string =>
-  `workflow of ${kind}: the tracker's moves were not read: ${why}. ${kept ? 'The moves of the last read stand' : 'Every move between two states is drawn'} until its connector's account may read them, which in Jira takes Administer Jira, or Administer projects for a workflow of the project's own`;
+  `workflow of ${kind}: the tracker's moves were not read: ${why}. ${kept ? 'The moves of the last read stand' : 'Every move between two states is drawn'} until its connector's account may read them, which in Jira takes ${MOVES_REACH}`;
 
 export interface SetupResult {
   /** The kinds whose lifecycle the tracker's workflow changed. */
@@ -84,6 +89,8 @@ export interface SetupResult {
   readonly remapped: boolean;
   readonly views: number;
   readonly lines: readonly string[];
+  /** What each part came to, for the move report. */
+  readonly outcome: SetupOutcome;
 }
 
 /** What changes in the labels a kind's new items must name: the tracker's asks now against what the mirror made it ask before. One the kind requires itself is left to it. A run that could not read every rule drops none. */
@@ -107,6 +114,9 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const teams = await spaceTeams(ctx.db, m.org_id, m.workspace_id);
   const drawn: string[] = [];
   const asks: Record<string, KeptAsks> = { ...m.setup?.asks };
+  const undrawn: string[] = [];
+  const moves: FlowRead[] = [];
+  const unreadMoves = new Set<string>();
   const flows = new Map<string, { kind: KindRow; w: Workflow }>();
   const ws = await workspaceById(ctx.db, m.workspace_id);
   const by = `connector:${source.id}`;
@@ -142,6 +152,8 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const kept = read.unread ? keptMoves(kind.definition, m.setup?.read !== undefined && holdsWorkflow(kind), laid.states) : undefined;
     const w: Workflow = kept ? { ...laid, ...kept } : laid;
     lines.push(...(read.unread ? [movesUnread(kind.address, read.unread, !!kept)] : read.lines.filter((l) => !lines.includes(l))));
+    moves.push(...read.flows);
+    if (read.unread) unreadMoves.add(read.unread);
     const own: FlowTarget = { base: landing.base, own: true };
     const fit = diffWords(landing.diff);
     const said = `workflow of ${kind.address}: lands on ${landing.base}${fit ? `; what fits it poorly: ${fit}` : ', as it stands'}`;
@@ -162,6 +174,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
       if (again) {
         lines.push(`${said}; not drawn, as ${again}`);
         asks[kind.address] = { moves: wrote.moves, required: wrote.required.filter((l) => !must.off.includes(l)) };
+        undrawn.push(again);
         continue;
       }
       if (refused) {
@@ -180,6 +193,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   if (text !== undefined) await ctx.db.query("update workspace_mirrors set mapping = $2, read_all = true, unmapped = '{}'::jsonb where workspace_id = $1", [m.workspace_id, text]);
   let views = 0;
   const labels = labelFields(carried, setup);
+  const boards: ReadonlyMap<string, BoardOutcome>[] = [];
   const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
   const places = [...flows.values()].map(({ kind, w }) => placeKept(setup, kind.address, w, labels));
   const named = await whomAndWhat(ctx.db, m, setup.boards);
@@ -191,15 +205,18 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const before = boardViewsAt(settings, place);
     const made = boardViews(setup, kind, w, { own: own.find((x) => x.kind === kind.address)!, kin: own.filter((x) => x.kind !== kind.address), siblings }, by, dayOf(), before);
     lines.push(...made.lines);
+    boards.push(made.boards);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);
     if (JSON.stringify(next) !== JSON.stringify(before)) await keepBoardViews(ctx.db, m.workspace_id, place, next);
   }
   const known = await keepVersions(ctx, p, m, setup, lines);
-  if (setup.dashboards && ws) await keepDashboards(ctx, m, ws.slug, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }, lines);
+  const tiles = setup.dashboards ? tilePlace(m.project, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }) : undefined;
+  const drew = setup.dashboards && ws && tiles ? await keepDashboards(ctx, m, ws.slug, setup.dashboards, tiles, lines) : undefined;
   await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}), ...(Object.keys(asks).length ? { asks } : {}) } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
-  return { drawn, remapped: text !== undefined, views, lines };
+  const outcome: SetupOutcome = { mapping: carried, place: tiles?.jql ?? (own.find((x) => x.kind === home.address) ?? own[0])?.at, boards: boardOutcomes(setup.boards, boards), undrawn, moves, movesUnread: [...unreadMoves], ...(drew ? { drew } : {}), lines };
+  return { drawn, remapped: text !== undefined, views, lines, outcome };
 }
 
 /** Writes the setup's versions as milestones, adding what did not come across to the setup's lines; answers whether the mirror knows its versions now. */
@@ -219,12 +236,15 @@ async function keepVersions(ctx: AppContext, p: Principal, m: MirrorRow, setup: 
 }
 
 /** Draws the setup's dashboards in the space, adding what did not come across to the setup's lines. */
-async function keepDashboards(ctx: AppContext, m: MirrorRow, space: string, setup: TrackerSetup, dashboards: SetupDashboards, placed: Placed, lines: string[]): Promise<void> {
+async function keepDashboards(ctx: AppContext, m: MirrorRow, space: string, dashboards: SetupDashboards, at: TilePlace, lines: string[]): Promise<DashboardsOutcome | undefined> {
   try {
-    lines.push(...(await mirrorDashboards(ctx, m, space, dashboards, tilePlace(m.project, setup, dashboards, placed))).lines);
+    const drew = await mirrorDashboards(ctx, m, space, dashboards, at);
+    lines.push(...drew.lines);
+    return drew;
   } catch (err) {
     lines.push(`dashboards: not written: ${(err as Error).message}`);
     ctx.log.warn('mirror.dashboards.failed', { workspaceId: m.workspace_id, error: (err as Error).message });
+    return undefined;
   }
 }
 

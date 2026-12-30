@@ -19,11 +19,19 @@ import { hubWho, mappedWho, teamOfRole, trackerWho, type SpaceTeam } from './mir
 
 export type KindRoles = Readonly<Record<string, readonly string[]>>;
 
+/** One workflow whose moves a kind took: what became of each who and rule, and whether every move came over just as the tracker has it. */
+export interface FlowRead {
+  readonly name: string;
+  readonly whole: boolean;
+  readonly lines: readonly string[];
+}
+
 /** A kind's moves as its tracker has them: the moves drawn and the roles they name, or neither where every move is open to any member. */
 export interface ReadMoves {
   readonly moves?: readonly LifecycleMove[];
   readonly roles?: KindRoles;
   readonly lines: readonly string[];
+  readonly flows: readonly FlowRead[];
   /** Why the tracker's moves are not known; then nothing is drawn from them. */
   readonly unread?: string;
 }
@@ -40,21 +48,23 @@ function namesOf(names: readonly string[], most = 8): string {
 }
 
 /** One line for each who a workflow names and each rule it holds that no move carries, with the moves it is on. */
-function linesOf(w: SetupWorkflow, drawn: readonly SetupTransition[], teams: readonly SpaceTeam[], terms: AskTerms): string[] {
+function readOf(w: SetupWorkflow, drawn: readonly SetupTransition[], teams: readonly SpaceTeam[], terms: AskTerms): FlowRead {
+  let near = false;
   const who = new Map<string, string[]>();
   const rules = new Map<string, string[]>();
   const add = (to: Map<string, string[]>, key: string, move: string): void => void to.set(key, [...(to.get(key) ?? []), move]);
   for (const t of drawn) {
     if (t.who?.length) {
       const m = mappedWho(t.who, teams);
+      near ||= m.notes.length > 0;
       add(who, `the tracker lets ${trackerWho(t.who)}; here it is ${hubWho(m)}${m.notes.length ? ` (${m.notes.join('; ')})` : ''}`, t.name);
     }
     for (const r of carried(t.rules, terms).left) add(rules, `${PART_WORDS[r.part]} that does not come across${r.some ? ' whole' : ''}: ${r.says}`, t.name);
   }
-  const line = (on: Map<string, string[]>): string[] => [...on].map(([says, moves]) => `workflow ${w.name}, ${new Set(moves).size === 1 ? 'move' : 'moves'} ${namesOf(moves)}: ${says}`);
   // What a new ticket needs is the kind's to ask (`newNeeds`); any other rule on making one has no place here.
-  const made = (w.creates ?? []).filter((r) => r.does?.is !== 'needs').map((r) => `workflow ${w.name}, as an item is made: ${PART_WORDS[r.part]} that does not come across: ${r.says}`);
-  return [...line(who), ...line(rules), ...made];
+  const made = (w.creates ?? []).filter((r) => r.does?.is !== 'needs').map((r) => `as an item is made: ${PART_WORDS[r.part]} that does not come across: ${r.says}`);
+  const line = (on: Map<string, string[]>): string[] => [...on].map(([says, moves]) => `${new Set(moves).size === 1 ? 'move' : 'moves'} ${namesOf(moves)}: ${says}`);
+  return { name: w.name, whole: !near && !rules.size && !made.length, lines: [...line(who), ...line(rules), ...made] };
 }
 
 /** The ticket types of a kind's tickets that the statuses name. */
@@ -68,10 +78,12 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
   const types = typesOf(setup, isOf);
   const flows = (setup.workflows ?? []).filter((w) => w.types.some((t) => types.includes(t)));
   const missed = types.filter((t) => !flows.some((w) => w.types.includes(t)));
-  if (!flows.length || missed.length) return { lines: [], unread: `${setup.workflows_unread ?? 'its connector did not say them'}${flows.length ? ` (${missed.join(', ')})` : ''}` };
-  const pairs = new Map<string, { labels: string[]; who: Set<string>; ways: { byRule: boolean; asks: Asks }[] }>();
+  if (!flows.length || missed.length) return { lines: [], flows: [], unread: `${setup.workflows_unread ?? 'its connector did not say them'}${flows.length ? ` (${missed.join(', ')})` : ''}` };
+  const pairs = new Map<string, { labels: string[]; who: Set<string>; ways: { byRule: boolean; asks: Asks; flow: string }[] }>();
   const roles: Record<string, readonly string[]> = {};
   const lines: string[] = [];
+  const reads: FlowRead[] = [];
+  const lost = new Map<string, Set<string>>();
   for (const w of flows) {
     const inFlow = setup.statuses.filter((s) => s.types.some((t) => w.types.includes(t))).map((s) => s.id);
     const drawn: SetupTransition[] = [];
@@ -81,7 +93,7 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
       if (!to || !from.length) continue;
       drawn.push(t);
       const m = mappedWho(t.who, teams);
-      const way = { byRule: m.who.every((r) => r === 'rule'), asks: carried(t.rules, terms).asks };
+      const way = { byRule: m.who.every((r) => r === 'rule'), asks: carried(t.rules, terms).asks, flow: w.name };
       for (const f of from) {
         const key = `${f}>${to}`;
         const had = pairs.get(key) ?? { labels: [], who: new Set<string>(), ways: [] };
@@ -92,7 +104,9 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
       }
       Object.assign(roles, m.roles);
     }
-    lines.push(...linesOf(w, drawn, teams, terms));
+    const read = readOf(w, drawn, teams, terms);
+    reads.push(read);
+    lines.push(...read.lines.map((l) => `workflow ${w.name}, ${l}`));
   }
   if (flows.length > 1) lines.push(`${flows.map((w) => `${w.types.join(', ')} follow ${w.name}`).join('; ')}: one kind holds them, so it draws the moves of each`);
   const moves = states.flatMap((a) =>
@@ -105,13 +119,16 @@ export function movesOf(setup: TrackerSetup, isOf: (type: string) => boolean, st
       const { asks, less } = joined(ways.map((w) => w.asks));
       const said = `moves ${p.labels.join(', ')} go between the same two states, so they are one move: what only one of them needs or sets does not come across`;
       if (less && !lines.includes(said)) lines.push(said);
+      if (less) for (const w of ways) lost.set(w.flow, (lost.get(w.flow) ?? new Set()).add(said));
       return [{ from: a.id, to: b.id, label: p.labels.join(' or ').slice(0, 200), who, ...asks }];
     }),
   );
   const open = moves.length === states.length * (states.length - 1) && moves.every((m) => m.who?.[0] === 'author' && !asksAny(m));
-  if (open) return { lines };
+  // A workflow that lost a rule to a move it shares did not come over whole.
+  const flowsRead = reads.map((r) => (lost.has(r.name) ? { ...r, whole: false, lines: [...r.lines, ...lost.get(r.name)!] } : r));
+  if (open) return { lines, flows: flowsRead };
   const named = new Set(moves.flatMap((m) => m.who ?? []));
-  return { moves, roles: Object.fromEntries(Object.entries(roles).filter(([r]) => named.has(r))), lines };
+  return { moves, roles: Object.fromEntries(Object.entries(roles).filter(([r]) => named.has(r))), lines, flows: flowsRead };
 }
 
 /**
