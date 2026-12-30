@@ -58,6 +58,7 @@ import { headOf } from './question-shape.ts';
 import { startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { landedAhead, landedSays } from './landed.ts';
 import { startingOf } from './starting.ts';
 import { stateById } from './store.ts';
 import type { ItemState, Question } from './state.ts';
@@ -80,7 +81,7 @@ export interface StartFix {
 
 /** Something a person should know before they start an item; a start sent `anyway` starts past it. */
 export interface StartWarning {
-  readonly id: 'waits' | 'parent' | 'over';
+  readonly id: 'landed' | 'waits' | 'parent' | 'over';
   /** One sentence, in plain words, that names what it is about. */
   readonly why: string;
   /** The same in few words, for a line that names what it is about beside it. */
@@ -195,6 +196,16 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
   const working = new Set(work.map((w) => w.key));
 
   const warnings: StartWarning[] = [];
+  const landed = landedAhead(s);
+  if (landed)
+    warnings.push({
+      id: 'landed',
+      why: `${landedSays(landed)}, though nobody started it: a builder would start on work that is in already.`,
+      head: 'Its work has landed already',
+      about: { key: landed.newest, title: landedSays(landed) },
+      says: 'If that is all of it, check its Done when lines in place of a start.',
+      fixes: [],
+    });
   // An epic's start starts its parts, and what the epic itself waits on holds none of them (epic-work.ts).
   const waits = facts?.epic ? [] : open;
   // Work a start already stands on is on its way, so what waits on it starts after it.
@@ -231,13 +242,13 @@ async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands
     }
   }
   // It waits for the builders beside it as for any other work: a link each, then its start. Past a wait nobody works, it would start past these too, so there it is not offered.
-  const over = warnings.some((w) => w.id === 'over');
+  const past = warnings.some((w) => w.id === 'over' || w.id === 'landed');
   const stamp = Date.now();
   const after: StartFix | undefined =
     reach === 'starts' && beside.length && !outside.length
       ? {
           label: afterWords([...waitsOn, ...beside.map((b) => b.key)]),
-          call: { method: 'POST', url: `${ITEMS}/batch`, body: { actions: [...beside.map((b) => ({ verb: 'link', item: s.key, rel: 'waits-on', target: b.key, key: `queue:${s.key}:${b.key}:${stamp}` })), { verb: 'put', item: s.key, start: over ? 'anyway' : true, key: `start:${s.key}:${stamp}` }] } },
+          call: { method: 'POST', url: `${ITEMS}/batch`, body: { actions: [...beside.map((b) => ({ verb: 'link', item: s.key, rel: 'waits-on', target: b.key, key: `queue:${s.key}:${b.key}:${stamp}` })), { verb: 'put', item: s.key, start: past ? 'anyway' : true, key: `start:${s.key}:${stamp}` }] } },
         }
       : undefined;
   const full = builders.of !== undefined && builders.at >= builders.of;
