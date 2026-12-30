@@ -1,15 +1,17 @@
 /**
  * Whoever changes the ground says what it shakes (VAN-0007). A change to a
  * record's substance, the acceptance of a record on a spine seam, or a new
- * body for an item would make approved work stale (VAN-3111). Before it
- * lands, the writer marks each such item they write: `holds`, a verdict
- * that it still holds, or `reshape`, which sends it back to be shaped. The
- * hub runs no model for any of it; the writer already holds the change.
+ * body for an item would make approved work stale (VAN-3111). A read
+ * shows that work before the change, and the writer marks each such item
+ * they write: `holds`, a verdict that it still holds, or `reshape`, which
+ * sends it back to be shaped. A change that leaves one unmarked is saved,
+ * and its answer hands the writer the item and the call that marks it.
+ * The hub runs no model for any of it; the writer already holds the change.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
-import { HttpError, badRequest } from '../http.ts';
+import { HttpError } from '../http.ts';
 import { itemLink } from '../text/links.ts';
 import { findItem } from './access.ts';
 import { membersOf, openMoves } from './gate.ts';
@@ -98,28 +100,27 @@ export async function writableOf(ctx: AppContext, p: Principal, shaken: readonly
   return out;
 }
 
+/** Hears one line the answer to a write carries: what its writer still owes, or what the hub took for granted. */
+export type Tell = (line: string) => void;
+
 /**
- * Refuses a write that would make approved work stale until its writer
- * marks each item of it they write. Items in workspaces they do not write
- * go stale for their owners. Answers the marked items, to act on once the
- * write lands.
+ * The work a write shakes that its writer may change, to act on once the
+ * write lands. The writer hears of each item they left unmarked, and of a
+ * mark on work the write leaves standing, which does nothing. Items in
+ * workspaces they do not write go stale for their owners.
  */
-export async function requireMarks(ctx: AppContext, p: Principal, what: string, grounds: readonly Ground[], marks: Marks | undefined): Promise<Writable[]> {
+export async function shakenWork(ctx: AppContext, p: Principal, what: string, grounds: readonly Ground[], marks: Marks | undefined, tell: Tell = () => {}): Promise<Writable[]> {
   const shaken = await writableOf(ctx, p, await shakenBy(ctx, p.orgId, grounds));
   const given = marks ?? {};
   const keys = new Set(shaken.map((s) => s.key));
   const stray = Object.keys(given).filter((k) => !keys.has(k));
-  if (stray.length) throw badRequest(`touches names ${stray.join(', ')}, which ${what} leaves standing; name only the items it shakes`);
-  const unmarked = shaken.filter((s) => !given[s.key]);
-  if (unmarked.length) {
-    const named = unmarked.slice(0, MOVED_MAX).map((s) => `${s.key} ${s.title} ${s.url}`);
-    const more = unmarked.length > MOVED_MAX ? `; ${unmarked.length - MOVED_MAX} more` : '';
-    const reads = grounds.map((g) => `rests-on: ${g.kind === 'record' ? g.ref : g.key}`).join(' or ');
-    throw badRequest(
-      `${what} moves what ${unmarked.length === 1 ? '1 open item rests' : `${unmarked.length} open items rest`} on, approved or planned: ${named.join('; ')}${more}. Read each, then mark it in the header: touches: { ${unmarked[0]!.key}: holds } when it still holds as it stands, or reshape to send it back to be shaped. vantage_outline {"address": "?${reads} state: open"} lists every one.`,
-      { items: unmarked.map((s) => s.key) },
-    );
-  }
+  if (stray.length) tell(`the mark${stray.length === 1 ? '' : 's'} on ${stray.join(', ')} did nothing: ${what} leaves ${stray.length === 1 ? 'it' : 'them'} standing`);
+  const open = shaken.filter((s) => !given[s.key]);
+  const approved = open.filter((s) => s.pinned);
+  const planned = open.filter((s) => !s.pinned);
+  const named = (list: readonly Writable[]): string => `${list.slice(0, MOVED_MAX).map((s) => `[${s.key} (${s.title})](${s.url})`).join('; ')}${list.length > MOVED_MAX ? `; ${list.length - MOVED_MAX} more: vantage_outline {"address": "?${grounds.map((g) => `rests-on: ${g.kind === 'record' ? g.ref : g.key}`).join(' or ')} state: open"}` : ''}`;
+  if (approved.length) tell(`${what} moves what approved work rests on, so it is out of date until you judge it: ${named(approved)}. Read each now. It still holds: vantage_item {"actions": [{"item": "${approved[0]!.key}", "holds": {"note": "why"}}]}. It does not: move it back to be shaped, with a note`);
+  if (planned.length) tell(`planned work rests on it too: ${named(planned)}. Patch any whose text is now wrong`);
   return shaken;
 }
 
@@ -152,7 +153,7 @@ export async function applyMarks(ctx: AppContext, p: Principal, shaken: readonly
 
 /**
  * The open work a change to an accepted record's substance would shake, as a read of the record says it, so its
- * writer marks each item in the write that changes it rather than learn them from a refusal (VAN-3111). Undefined
+ * writer marks each item in the write that changes it (VAN-3111). Undefined
  * when nothing the reader writes rests on it.
  */
 export async function restingLine(ctx: AppContext, p: Principal, record: { readonly id: string; readonly ref: string; readonly status: string }): Promise<string | undefined> {

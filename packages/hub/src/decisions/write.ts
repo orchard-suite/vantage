@@ -33,7 +33,7 @@ import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts
 import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { wordsFor } from './said-words.ts';
-import { checkBuilds, checkCopied, checkDesignReason, checkLine, checkSaid, ownWords, unbackedSaid, shownOf } from './parts.ts';
+import { buildsOn, checkCopied, checkDesignReason, checkLine, checkSaid, ownWords, unbackedSaid, shownOf } from './parts.ts';
 import { carriedBy } from './carries.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
@@ -44,9 +44,9 @@ import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../sta
 import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
 import { markClash, proposeRevision } from './revision.ts';
-import { checkSeams } from '../conflicts/seams.ts';
+import { tellSeams } from '../conflicts/seams.ts';
 import { checkReversal, refuseAmends } from './reversal.ts';
-import { applyMarks, markedStanding, requireMarks } from '../tracking/shaken.ts';
+import { applyMarks, markedStanding, shakenWork, type Tell } from '../tracking/shaken.ts';
 import { heldBy, settleHeld } from '../tracking/held.ts';
 import type { Marks } from '../tracking/footing.ts';
 import { changeText, recordGrounds } from './shakes.ts';
@@ -196,7 +196,7 @@ interface Prepared {
   readonly links: Omit<LinkRow, 'decision_id'>[];
 }
 
-async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, workspace: string, input: unknown, supersedes: string | null): Promise<Prepared> {
+async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, workspace: string, input: unknown, supersedes: string | null, tell: Tell): Promise<Prepared> {
   const given = parse(DecisionCreateSchema, input);
   // An agent's title a newcomer would not follow is reworded by the hub, and the history keeps what it said (VAN-0023).
   const titled = await keepTitles(ctx, p, [given.title], 'record', given.context, RECORD_TITLE_MAX);
@@ -212,8 +212,8 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders, position: v.position ?? null, named: v.owner !== undefined });
   const related = await relatedIds(ctx.db, p.orgId, registry, v.related);
   refuseAmends(v.amends ?? []);
-  // A new record names each record on its seams of the spine that it changes, or says it changes none (VAN-3072).
-  await checkSeams(ctx, p.orgId, registry.workspace_id, { ref: `the new ${registry.prefix} record`, names: [...related, ...(supersedes ? [supersedes] : [])], prose: proseOf(v) }, v.changes);
+  // Its writer reads each record on its seams of the spine that it does not name (VAN-3072).
+  await tellSeams(ctx, p.orgId, registry.workspace_id, { ref: `the new ${registry.prefix} record`, names: [...related, ...(supersedes ? [supersedes] : [])], prose: proseOf(v) }, v.changes, tell);
   // Its Decision holds only what its person decided, and its line only what its Decision says (VAN-0015).
   const ref = `the new ${registry.prefix} record`;
   checkSaid(p, { ref, was: null, status: v.status, decision: v.decision, said: v.said, minor: false });
@@ -221,7 +221,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   checkAsk(p, ref, v.status, v.ask ?? null);
   await refuseHardAsk(ctx, p, ref, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
-  const built = await checkBuilds(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds);
+  const built = await buildsOn(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds, tell);
   return {
     note: `${note}${built}${titled.said}`,
     row: {
@@ -266,10 +266,10 @@ async function insertNext(tx: Db, registry: RegistryRow, prepared: Prepared): Pr
   return id;
 }
 
-export async function createDecision(ctx: AppContext, p: Principal, prefix: string, input: DecisionCreate, placed: Placer = {}): Promise<Decision> {
+export async function createDecision(ctx: AppContext, p: Principal, prefix: string, input: DecisionCreate, placed: Placer = {}, tell: Tell = () => {}): Promise<Decision> {
   const { row: registry, workspace } = await requireRegistry(ctx, p, prefix, 'author');
-  const prepared = await prepare(ctx, p, registry, workspace, input, null);
-  const shaken = input.touches ? await requireMarks(ctx, p, `the new ${registry.prefix} record`, [], input.touches) : [];
+  const prepared = await prepare(ctx, p, registry, workspace, input, null, tell);
+  const shaken = input.touches ? await shakenWork(ctx, p, `the new ${registry.prefix} record`, [], input.touches, tell) : [];
   const id = await ctx.db.transaction(async (tx) => {
     // A record written into a registry in an area of a space names what it is, as one moved in does (VAN-2040).
     const entered = await mayPlace(tx, p.orgId, placed, `a new record in ${registry.prefix}`, registry.workspace_id);
@@ -293,7 +293,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
  * `role` is what the writer needs on the registry's workspace: a ruling (rule.ts) has checked its own right and needs only to read it.
  */
 export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author', opts: UpdateOptions = {}): Promise<Decision> {
-  const { row, registry, workspace } = await requireDecision(ctx, p, ref, role);
+  const { row, registry, workspace } = await requireDecision(ctx, p, ref, role), tell = opts.tell ?? (() => {});
   const parsed = parse(DecisionPatchSchema, patch);
   const titled = parsed.title !== undefined && parsed.title !== row.title ? await keepTitles(ctx, p, [parsed.title], 'record', parsed.context ?? row.context, RECORD_TITLE_MAX) : undefined;
   const v = titled ? { ...parsed, title: titled.titles[0] ?? parsed.title } : parsed;
@@ -357,9 +357,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   };
 
   const links = v.governs ? await resolveGoverns(ctx, p, workspace, v.governs) : undefined;
-  // A change to what a record decides names the records on its seams it changes, or says it changes none (VAN-3072).
+  // Who changes what a record decides reads the records on its seams it does not name (VAN-3072).
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
-    await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
+    await tellSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes, tell);
   }
   // A proposal asks its person a question; a write that makes one, or changes what it decides, brings its ask (VAN-0024).
   if (!opts.ruled && status === 'proposed' && (row.status !== 'proposed' || v.ask === null || fields.decision !== row.decision)) checkAsk(p, refOf(row), status, fields.ask);
@@ -376,11 +376,11 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (unbacked) throw unbacked;
   checkDesignReason(p, row, fields.design, v.message);
   const stood = row.status === 'accepted';
-  const built = await checkBuilds(ctx.db, p, { ref: refOf(row), registry, accepted: status === 'accepted', related: stood ? fields.related.filter((id) => !row.related.includes(id)) : fields.related, prose: stood ? '' : `${proseOf(fields)}\n${fields.design}`, self: row.id }, v.builds);
+  const built = await buildsOn(ctx.db, p, { ref: refOf(row), registry, accepted: status === 'accepted', related: stood ? fields.related.filter((id) => !row.related.includes(id)) : fields.related, prose: stood ? '' : `${proseOf(fields)}\n${fields.design}`, self: row.id }, v.builds, tell);
   const why = v.message && stood && fields.design !== row.design && fields.decision === row.decision ? `Design changed: ${v.message}` : v.message;
   // A write that moves what approved work rests on marks each item it shakes (VAN-3111); a ruling asks its ruler for no mark, and an accepted revision keeps the marks its proposer made.
   const grounds = v.minor || (opts.ruled && !opts.accepting) ? [] : recordGrounds(row, fields, [...(replaces ? [replaces] : []), ...(link && !old && !link.old.superseded_by_id ? [link.old] : [])]);
-  const shaken = opts.accepting ? await markedStanding(ctx, p, grounds, v.touches) : grounds.length || v.touches ? await requireMarks(ctx, p, refOf(row), grounds, v.touches) : [];
+  const shaken = opts.accepting ? await markedStanding(ctx, p, grounds, v.touches) : grounds.length || v.touches ? await shakenWork(ctx, p, refOf(row), grounds, v.touches, tell) : [];
   // The work a waiting record holds hears its ruling: read before the ruling, while the hold still stands (VAN-0025).
   const ruling = status !== 'proposed' && (row.status === 'proposed' || (!!opts.accepting && !!row.revision));
   const held = ruling ? await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`) : [];
@@ -436,6 +436,8 @@ export interface UpdateOptions {
   readonly ruled?: true;
   /** The write applies the record's pending revision, which a ruler accepted (VAN-3087). */
   readonly accepting?: true;
+  /** Hears what the answer carries beside the save. */
+  readonly tell?: Tell;
 }
 
 /** What a write to a record does that only its rulers may do (VAN-2016), in the order the gate asks. */
@@ -515,15 +517,15 @@ async function successionOf(db: Db, orgId: string, row: PlacedRow, v: z.output<t
 }
 
 /** A reversal, a 180: a new record in the same registry supersedes the old one, which keeps its body (VAN-3087). The category and the links default to the old record's. */
-export async function supersedeDecision(ctx: AppContext, p: Principal, ref: string, given: Omit<DecisionCreate, 'category'> & { category?: number | undefined; touches?: Marks | undefined }): Promise<{ old: Decision; new: Decision }> {
+export async function supersedeDecision(ctx: AppContext, p: Principal, ref: string, given: Omit<DecisionCreate, 'category'> & { category?: number | undefined; touches?: Marks | undefined }, tell: Tell = () => {}): Promise<{ old: Decision; new: Decision }> {
   const { touches, ...input } = given;
   const { row: old, registry, workspace } = await requireDecision(ctx, p, ref, 'author');
   if (old.status === 'superseded') throw badRequest(`${refOf(old)} is already superseded${old.superseded_by_id ? `; supersede its successor instead` : ''}`);
   checkReversal(old, input.decision, input.reverses);
-  const prepared = await prepare(ctx, p, registry, workspace, { ...input, category: input.category ?? old.category }, old.id);
+  const prepared = await prepare(ctx, p, registry, workspace, { ...input, category: input.category ?? old.category }, old.id, tell);
   // An accepted successor moves what approved work on the old record rests on; its writer marks each item (VAN-3111).
   const grounds = prepared.row.status === 'accepted' ? [{ kind: 'record' as const, id: old.id, ref: refOf(old), changes: true, accepts: false }] : [];
-  const shaken = grounds.length || touches ? await requireMarks(ctx, p, `superseding ${refOf(old)}`, grounds, touches) : [];
+  const shaken = grounds.length || touches ? await shakenWork(ctx, p, `superseding ${refOf(old)}`, grounds, touches, tell) : [];
   // With no links of its own, the new record governs what the old one did.
   const links = input.governs === undefined ? (await linksOf(ctx.db, [old.id])).map(({ decision_id: _, ...l }) => l) : prepared.links;
   let closed: number[] = [];

@@ -52,7 +52,7 @@ const supersedeShape = {
   ...body,
   reverses: z.string().describe("The words of the old record's Decision the new record abandons, quoted as they stand: the 180. A smaller change is an edit to the old record itself (vantage_patch), never a new record"),
   builds: z.record(z.string(), z.literal('decision')).optional().describe('For each record it leans on whose Design nobody has run: { "SHOP-2001": "decision" } says it builds on that Decision alone'),
-  touches: z.record(z.string(), z.enum(MARKS)).optional().describe('With status accepted: your mark on each approved item that rests on the old record, by key: holds when it still holds as approved, reshape to send it back to be shaped. A write that leaves one out is refused with the list'),
+  touches: z.record(z.string(), z.enum(MARKS)).optional().describe('With status accepted: your mark on each approved item that rests on the old record, by key: holds when it still holds as approved, reshape to send it back to be shaped. The answer names one you left out'),
 };
 type Args<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
 
@@ -148,8 +148,9 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
       inputSchema: supersedeShape,
     },
     guarded<Args<typeof supersedeShape>>('vantage_decision_supersede', async ({ ref, ...rest }) => {
-      const r = await supersedeDecision(ctx, p, ref, rest);
-      return text(`created ${r.new.ref} (${r.new.machineRef}); ${r.old.ref} is now Superseded by it\n${url}/w/${r.new.workspace}/decisions/${r.new.ref}`);
+      const told: string[] = [];
+      const r = await supersedeDecision(ctx, p, ref, rest, (l) => told.push(l));
+      return text(`created ${r.new.ref} (${r.new.machineRef}); ${r.old.ref} is now Superseded by it\n${[`${url}/w/${r.new.workspace}/decisions/${r.new.ref}`, ...told].join('\n')}`);
     }),
   );
 

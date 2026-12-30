@@ -8,7 +8,7 @@
  */
 import { PLAIN_SHAPE, plainFaults, plainText, readPlain } from './explain-words.ts';
 import { requireWholeGround } from './ruling-ground.ts';
-import { FIELDS_MAX, FIELDS_SEND, QuestionFieldsSchema, STEP_LINE_MAX, fieldValues, type GrantAct, type HeldStepNeeds, type QuestionField } from '@vantage/mcp';
+import { CHOICE_LINE_MAX, FIELDS_MAX, FIELDS_SEND, QuestionFieldsSchema, STEP_LINE_MAX, fieldValues, type GrantAct, type HeldStepNeeds, type QuestionField } from '@vantage/mcp';
 import { GRANT_WORDS } from '../grants/acts.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -63,7 +63,7 @@ export const HEADER_MAX = 40;
 export const LINE_MAX = 200;
 
 /** The shape a question takes (VAN-3142), as the refusals name it. */
-export const ASK_SHAPE = `header: the ask in at most ${HEADER_MAX} characters; why: one line of at most ${LINE_MAX} that says what the answer unblocks now; the question; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds; or fields: [{name, label, kind?, optional?, hint?}], 1 to ${FIELDS_MAX}, with send: the button's words, when the fact is values the work writes somewhere (guide#agents-on-items, VAN-3147, ORC-2007)`;
+export const ASK_SHAPE = `header: the ask in at most ${HEADER_MAX} characters; why: one line of at most ${LINE_MAX} that says what the answer unblocks now; the question; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${CHOICE_LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds; or fields: [{name, label, kind?, optional?, hint?}], 1 to ${FIELDS_MAX}, with send: the button's words, when the fact is values the work writes somewhere (guide#agents-on-items, VAN-3147, ORC-2007)`;
 
 /** A choice as an asker sends it. */
 export interface ChoiceInput {
@@ -238,11 +238,11 @@ export function namesChoices(q: string): boolean {
   return q.split('\n').filter((l) => LISTED.test(l)).length >= 2;
 }
 
-/** One line of 1 to LINE_MAX characters, or the refusal that names the field. */
-function oneLine(what: string, v: string | undefined, rule: string): string {
+/** One line of 1 to `max` characters, or the refusal that names the field. */
+function oneLine(what: string, v: string | undefined, rule: string, max = LINE_MAX): string {
   const t = v?.trim() ?? '';
   if (!t || t.includes('\n')) throw badRequest(`${rule}. ${ASK_SHAPE}`);
-  if (t.length > LINE_MAX) throw badRequest(tooLong(what, t.length, ASK_SHAPE));
+  if (t.length > max) throw badRequest(tooLong(what, t.length, ASK_SHAPE));
   return t;
 }
 
@@ -275,10 +275,10 @@ export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
   }
   if (s?.words) throw badRequest(`words: true goes with no choices; a question with choices takes words anyway. ${ASK_SHAPE}`);
   if (given.length < 2 || given.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} choices, or none. ${ASK_SHAPE}`);
-  const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const, because: oneLine('because', c.because, `your pick says why you pick it, in one line (because), on ${c.label.trim()}`) } : {}) }));
+  const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const, because: oneLine('because', c.because, `your pick says why you pick it, in one line (because), on ${c.label.trim()}`, CHOICE_LINE_MAX) } : {}) }));
   const long = choices.find((c) => c.label.length > OPTION_MAX);
   if (long) throw badRequest(tooLong('choice', long.label.length, ASK_SHAPE));
-  const longLine = choices.find((c) => c.line.length > LINE_MAX);
+  const longLine = choices.find((c) => c.line.length > CHOICE_LINE_MAX);
   if (longLine) throw badRequest(tooLong('choice line', longLine.line.length, ASK_SHAPE));
   if (choices.some((c) => !c.label || c.label.includes('\n'))) throw badRequest(ASK_SHAPE);
   if (choices.some((c) => !c.line || c.line.includes('\n'))) throw badRequest(`every choice needs a line that says what it does and costs. ${ASK_SHAPE}`);

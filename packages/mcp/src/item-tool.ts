@@ -9,7 +9,7 @@
 import { RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { z } from 'zod';
 import { GRANT_ACTS, NOT_A_STEP, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema } from './steps.ts';
-import { QuestionFieldsSchema } from './ask-fields.ts';
+import { CHOICE_LINE_MAX, QuestionFieldsSchema } from './ask-fields.ts';
 
 const link = z.object({
   rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'follows', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires', 'about']),
@@ -137,9 +137,9 @@ const action = {
     .array(
       z.object({
         label: z.string().max(120, tooLongError('choice', 'a choice\'s label is at most 120 characters')).describe('What the person picks, in a few words'),
-        line: z.string().max(200, tooLongError('choice line', 'a choice\'s line is at most 200 characters')).describe('What this choice does and what it costs, in one line'),
+        line: z.string().max(CHOICE_LINE_MAX, tooLongError('choice line', `a choice's line is at most ${CHOICE_LINE_MAX} characters`)).describe('What this choice does and what it costs, in one line'),
         pick: z.boolean().optional().describe('true marks the choice you would pick; exactly one, unless multi'),
-        because: z.string().max(200, tooLongError('because', 'a pick\'s because is one line of at most 200 characters')).optional().describe('On your pick, required: why you pick it, in one line'),
+        because: z.string().max(CHOICE_LINE_MAX, tooLongError('because', `a pick's because is one line of at most ${CHOICE_LINE_MAX} characters`)).optional().describe('On your pick, required: why you pick it, in one line'),
       }),
     )
     .min(2)

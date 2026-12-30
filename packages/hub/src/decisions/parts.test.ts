@@ -185,7 +185,7 @@ describe('a Design', () => {
     expect(await readDecision(s.t.ctx, s.me.principal, d.ref)).toMatchObject({ design: 'One hash for each page of prices.', decision: 'Prices are cached.' });
   });
 
-  test('nobody has run it until an item that follows it is done, no agent accepts a record that builds on it, and a change to it leaves approved work fresh', async () => {
+  test('nobody has run it until an item that follows it is done, a record in force that leans on it builds on its Decision alone, and a change to it leaves approved work fresh', async () => {
     const s = await hub();
     const p = s.me.principal;
     const base = await s.create({ title: 'Prices are cached', decision: 'Prices are cached.', design: 'A Redis key per price.' });
@@ -194,15 +194,12 @@ describe('a Design', () => {
     // A record with no Design has nothing to prove.
     expect((await s.create()).unproven).toBeNull();
     const leaning = { ...RECORD, title: 'Stock is cached the same way', status: 'accepted' as const, decision: 'Stock is cached.', said: ['cache stock too'], related: [base.ref] };
-    const refused = await refusal(createDecision(s.t.ctx, s.agent, 'SHOP', leaning));
-    expect(refused.status).toBe(400);
-    expect(refused.message).toContain(`leans on ${base.ref}, and nobody has run ${base.ref}'s Design: no work follows it yet`);
-    expect(refused.message).toContain(`builds: { ${base.ref}: decision }`);
-    // One that only cites it in its words leans on it too.
-    expect((await refusal(createDecision(s.t.ctx, s.agent, 'SHOP', { ...leaning, related: [], context: `It follows ${base.ref}.` }))).message).toContain(`leans on ${base.ref}`);
-    // Proposed, it waits; and one that builds on the Decision alone says so.
-    expect((await createDecision(s.t.ctx, s.agent, 'SHOP', { ...leaning, status: 'proposed' })).status).toBe('proposed');
-    const alone = await createDecision(s.t.ctx, s.agent, 'SHOP', { ...leaning, builds: { [base.ref]: 'decision' } });
+    // One that only cites it in its words leans on it too; its writer hears so, unless the write says it.
+    const told: string[] = [];
+    const alone = await createDecision(s.t.ctx, s.agent, 'SHOP', { ...leaning, related: [], context: `It follows ${base.ref}.` }, {}, (l) => told.push(l));
+    expect(told.join()).toContain(`builds on the Decision alone of ${base.ref}: nobody has run its Design`);
+    await createDecision(s.t.ctx, s.agent, 'SHOP', { ...leaning, title: 'Carts are cached the same way', builds: { [base.ref]: 'decision' } }, {}, (l) => told.push(l));
+    expect(told).toHaveLength(1);
     expect((await decisionHistory(s.t.ctx, p, alone.ref)).map((h) => h.message).join('\n')).toContain(`builds on the Decision alone of ${base.ref}`);
     // Work that follows the Design, once done, proves it.
     expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ yaml: AGENTIC }) })).status).toBe(201);

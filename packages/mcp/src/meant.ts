@@ -85,7 +85,7 @@ function withoutVersions(props: Record<string, unknown>, args: Record<string, un
   return Object.fromEntries(Object.entries(drop(args)).map(([k, v]) => [k, Array.isArray(v) ? v.map((e) => (isEntry(e) ? drop(e) : e)) : v]));
 }
 
-/** Words agents send for a link, each with the relation it is: `{parent: "SW-3"}` for `{link: {rel: "part-of", target: "SW-3"}}`. */
+/** Words agents send for a link, each with the relation it is: `{parent: "SW-3"}` for `{link: {rel: "part-of", target: "SW-3"}}`, or `relates-to` for the relation `relates`. */
 const LINK_WORDS: Readonly<Record<string, string>> = { parent: 'part-of', waits_on: 'waits-on', depends_on: 'waits-on', blocked_by: 'waits-on', relates_to: 'relates', duplicate_of: 'duplicates' };
 
 /** An entry with a link word made the link it names, where the entry takes a link of that relation and sets none. */
@@ -134,7 +134,11 @@ export function shaped(prop: Prop | undefined, value: unknown): unknown {
   if (type === 'string') {
     const word = typeof value === 'number' ? String(value) : isEntry(value) && Object.keys(value).length === 1 && Object.values(value)[0] === true ? Object.keys(value)[0]! : value;
     if (typeof word === 'string' && word !== value && (!prop?.enum || prop.enum.includes(word))) return word;
-    if (typeof value === 'string') return prop?.enum && !prop.enum.includes(value) ? undefined : value;
+    if (typeof value === 'string') {
+      if (!prop?.enum || prop.enum.includes(value)) return value;
+      const rel = LINK_WORDS[value.replace(/-/g, '_')];
+      return rel && prop.enum.includes(rel) ? rel : undefined;
+    }
     if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'string') return value[0];
     const strings = isEntry(value) ? Object.values(value).filter((v) => typeof v === 'string') : [];
     return isEntry(value) && Object.keys(value).length === 1 && strings.length === 1 ? strings[0] : undefined;

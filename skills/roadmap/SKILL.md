@@ -224,8 +224,8 @@ Write only after the person says yes, and only what they agreed to. In a convers
   item too big splits into pieces that keep the links you pick
   (`split`), and near duplicates merge (`merge`). Never remake an item
   by hand and drop the old one: that loses its history and its links.
-  A new body above approved parts is refused until you mark each part
-  in the header: `touches: { SW-12: holds }` when it still holds, or
+  A new body above approved parts makes each part stale. Mark each in
+  the header, `touches: { SW-12: holds }` when it still holds, or
   `reshape` to send it back to be shaped. Read each part first.
 - Links, holders, a place, and a drop: `vantage_item` actions, many in
   one call (`waits-on`, `part-of`, `toward`, `decision`, `proof`, `adds`,

@@ -177,6 +177,20 @@ export function itemTemplate(labels: readonly KindLabel[], hasBody: boolean, tag
   return lines.join('\n');
 }
 
+/** The fields an edit by old text never means while the words stand elsewhere: those an action or the hub sets. */
+export const KEPT_ITEM = { hub: Object.keys(FIXED), quoted: [] } as const;
+
+/** An item's text with its opening --- where the writer left it out, or, for text with no fields, under the fields `current` holds. */
+export function withFields(text: string, current?: string): string {
+  const t = text.replace(/\r\n/g, '\n').replace(/^\s+(?=---\n)/, '');
+  if (t.startsWith('---\n')) return t;
+  if (/^(title|labels|parent|tags):[\s\S]*?\n---(\n|$)/.test(t)) return `---\n${t}`;
+  const head = current === undefined ? undefined : /^---\n[\s\S]*?\n---\n/.exec(current)?.[0];
+  if (head) return `${head}\n${t}`;
+  const title = /^#\s+(.+?)\s*\n/.exec(t);
+  return title ? `---\ntitle: ${JSON.stringify(title[1])}\n---\n${t.slice(title[0].length)}` : t;
+}
+
 export function parseItemText(text: string): ItemFields {
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text.replace(/\r\n/g, '\n'));
   if (!m) throw badRequest('an item starts with its fields between --- lines, then its body; vantage_read the item for its form');
