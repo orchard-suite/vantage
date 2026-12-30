@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.121.0](https://github.com/orchard-suite/vantage/compare/v11.120.1...v11.121.0) (2026-12-30)
+
+### Features
+
+* **vantage:** run a kind's rules in the hub ([aad159f](https://github.com/orchard-suite/vantage/commit/aad159f4c18b2c450c43713908167708d0ec4439))
+* **vantage:** copy a tracker's rules with its work ([a5e81ba](https://github.com/orchard-suite/vantage/commit/a5e81bae4a90f5a1e5811caf00bd8d899ec58cf5))
+* **vantage:** say a kind's rules in plain words ([91c3d21](https://github.com/orchard-suite/vantage/commit/91c3d210bf8122999726079b8791cd2ec43dd3c0))
+* **vantage:** name a rule's acts where they show ([21ba748](https://github.com/orchard-suite/vantage/commit/21ba7486c1d0d63720ca4a9087d261f07873876e))
+
+### Bug Fixes
+
+* **vantage:** read an item in as few trips as before ([5be99fb](https://github.com/orchard-suite/vantage/commit/5be99fb6f37ec920f1ff6e980c0367eb49d732a9))
+
 ## [11.120.1](https://github.com/orchard-suite/vantage/compare/v11.120.0...v11.120.1) (2026-12-30)
 
 ### Bug Fixes
