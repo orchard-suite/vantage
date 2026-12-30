@@ -8,6 +8,7 @@
  */
 import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
+import { addressesIn, peopleByAddress } from '../../auth/people.ts';
 import { dayOf, monthStart, timeZone } from '../../day.ts';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
 import { HttpError } from '../../http.ts';
@@ -69,6 +70,9 @@ async function known(ctx: AppContext, p: Principal, from: Date, month: Date): Pr
   const theirs = people.length
     ? await db.query<{ person: string; groups: string[] }>('select m.user_id as person, array_agg(t.external_group) as groups from team_members m join teams t on t.id = m.team_id where t.org_id = $1 and t.external_group is not null and m.user_id = any($2::text[]) group by 1', [p.orgId, people])
     : [];
+  const named = (s: Scope): string[] => addressesIn([s.steward, ...(s.stewardAddresses ?? [])]);
+  const stewards = await peopleByAddress(db, p.orgId, scopes.flatMap(named));
+  const leads = new Map(scopes.flatMap((s) => { const who = named(s).map((a) => stewards.get(a)).find((x) => x !== undefined); return who ? [[s.id, who] as const] : []; }));
   const homes = new Map(scopes.flatMap((s) => {
     const at = spaces.find((w) => w.slug === s.home) ?? spaces.find((w) => w.scope === s.id && w.name === s.name);
     return at ? [[s.id, { id: at.id, slug: at.slug }] as const] : [];
@@ -77,7 +81,7 @@ async function known(ctx: AppContext, p: Principal, from: Date, month: Date): Pr
   const firstWeek = weekStart(first);
   return {
     tree,
-    rows: placed(tree, spent.map((r) => ({ ...r, usd: Number(r.usd), month: Number(r.month) })), peoplePlaces(tree, new Map(theirs.map((r) => [r.person, r.groups])))),
+    rows: placed(tree, spent.map((r) => ({ ...r, usd: Number(r.usd), month: Number(r.month) })), peoplePlaces(tree, new Map(theirs.map((r) => [r.person, r.groups])), leads)),
     homes,
     firstWeek: first === firstWeek ? firstWeek : addDays(firstWeek, 7),
   };
@@ -101,7 +105,8 @@ function partsFrame(tree: Tree, s: Scope, parts: readonly Part[], limitOf: (spac
   const kids = childrenOf(tree, s.id);
   const line = (p: Part, usd: number, parent?: string): FrameRow => row(parent ? `${parent}/${p.key}` : p.key, [p.name, usd, limitOf(p.key) ?? null], { ...(UNLIMITED[p.key] ? { says: UNLIMITED[p.key]! } : {}), ...(parent ? { under: parent } : {}) });
   const spent = (ps: readonly Part[], to?: number): readonly { readonly p: Part; readonly usd: number }[] => {
-    const shown = ps.filter((p) => kids.some((k) => k.id === p.key) || monthOf(p.rows) > 0).sort(most);
+    // Each department and the scope itself stay in the list with nothing spent; what one holds shows only once it spent.
+    const shown = ps.filter((p) => (kids.length > 0 && to === undefined) || monthOf(p.rows) > 0).sort(most);
     const usd = wholes(shown.map((p) => monthOf(p.rows)), to);
     return shown.map((p, i) => ({ p, usd: usd[i]! }));
   };

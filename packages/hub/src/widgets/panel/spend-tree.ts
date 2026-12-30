@@ -60,19 +60,28 @@ export function departmentOf(t: Tree, id: string | null | undefined): string | u
   return t.scopes.find((s) => (s.parent === undefined || !all.has(s.parent)) && !t.programs.includes(s.kind))?.id;
 }
 
-/** Each person's department, from the identity groups they sign in with: the deepest scope that names one of theirs. */
-export function peoplePlaces(t: Tree, groups: ReadonlyMap<string, readonly string[]>): ReadonlyMap<string, string> {
+/**
+ * Each person's department. The identity groups they sign in with say it
+ * first: the deepest scope that names one of theirs. Someone no group
+ * places counts where they lead: a department's people are its steward and
+ * its groups' people, as its front page lists them. One who leads several
+ * counts for the highest. `leads` is each scope's steward, by its id.
+ */
+export function peoplePlaces(t: Tree, groups: ReadonlyMap<string, readonly string[]>, leads: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
   const all = byId(t);
   const depth = (s: Scope): number => {
     let n = 0;
     for (let at: Scope | undefined = s; at?.parent !== undefined && n <= all.size; at = all.get(at.parent)) n++;
     return n;
   };
-  const named = t.scopes.filter((s) => s.groups?.length && !t.programs.includes(s.kind)).map((s) => ({ s, d: depth(s) })).sort((a, b) => b.d - a.d);
-  return new Map([...groups].flatMap(([person, theirs]) => {
-    const at = named.find(({ s }) => s.groups!.some((g) => theirs.includes(g)));
-    return at ? [[person, at.s.id] as const] : [];
-  }));
+  const deepest = t.scopes.filter((s) => !t.programs.includes(s.kind)).map((s) => ({ s, d: depth(s) })).sort((a, b) => b.d - a.d || a.s.id.localeCompare(b.s.id));
+  // From the deepest up, so the highest a person leads is the one that stays.
+  const places = new Map(deepest.flatMap(({ s }) => (leads.has(s.id) ? [[leads.get(s.id)!, s.id] as const] : [])));
+  for (const [person, theirs] of groups) {
+    const at = deepest.find(({ s }) => s.groups?.some((g) => theirs.includes(g)));
+    if (at) places.set(person, at.s.id);
+  }
+  return places;
 }
 
 /** Each sum on the department it counts for. */
@@ -112,13 +121,13 @@ const sum = (rows: readonly Placed[], of: 'usd' | 'month'): number => rows.reduc
 export const monthOf = (rows: readonly Placed[]): number => sum(rows, 'month');
 export const spentOf = (rows: readonly Placed[]): number => sum(rows, 'usd');
 
-/** The parts of a scope: each department right under it, those with nothing too, and what stands on the scope itself; else each space it owns, with talking and building in no space beside them. */
+/** The parts of a scope: each department right under it and what stands on the scope itself, those with nothing too; else each space it owns, with talking and building in no space beside them. */
 export function partsOf(t: Tree, rows: readonly Placed[], s: Scope, home: (s: Scope) => string | undefined, deep = true): readonly Part[] {
   const kids = childrenOf(t, s.id);
   const own = rows.filter((r) => r.scope === s.id);
   if (kids.length) {
     const parts = kids.map((k): Part => ({ key: k.id, name: k.name, rows: under(t, rows, k.id), ...(deep ? { parts: partsOf(t, rows, k, home, false) } : {}) }));
-    return own.length ? [...parts, { key: s.id, name: `${s.name} itself`, rows: own, ...(deep ? { parts: spacesOf(own, s, home(s)) } : {}) }] : parts;
+    return [...parts, { key: s.id, name: `${s.name} itself`, rows: own, ...(deep ? { parts: spacesOf(own, s, home(s)) } : {}) }];
   }
   return spacesOf(own, s, home(s));
 }

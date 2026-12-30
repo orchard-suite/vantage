@@ -13,19 +13,20 @@ import type { PanelData } from './frame.ts';
 import { viewFor, type SpendWhat } from './names.ts';
 import { readPanel } from './read.ts';
 
-const scope = (id: string, name: string, kind: string, parent?: string, groups?: string[]): Scope => ({ id, name, kind, ...(parent ? { parent } : {}), facets: [], profile: {}, topics: {}, ...(groups ? { groups } : {}) });
+const scope = (id: string, name: string, kind: string, parent?: string, groups?: string[], steward?: string): Scope => ({ id, name, kind, ...(steward ? { stewardAddresses: [steward] } : {}), ...(parent ? { parent } : {}), facets: [], profile: {}, topics: {}, ...(groups ? { groups } : {}) });
 
-/** A shop with two departments under Product: Checkout, whose space and program spend, and Warehouse, which spends nothing. Ada is in Checkout, and Bob in no department. */
+/** A shop with two departments under Product: Checkout, whose space and program spend, and Warehouse, which spends nothing. Ada is in Checkout, though Ada leads the shop; Cy is in no group and leads Product and Warehouse; Bob is in no department. */
 const shop = world(async (t) => {
   const boss = await t.bearer('boss', { admin: true });
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
+  const cy = await t.bearer('cy');
   const org = boss.principal.orgId;
   await replaceScopes(t.ctx.db, org, 'hub', [
-    scope('org:shop', 'Shop', 'organization'),
-    scope('team:product', 'Product', 'department', 'org:shop'),
+    scope('org:shop', 'Shop', 'organization', undefined, undefined, 'ada@example.com'),
+    scope('team:product', 'Product', 'department', 'org:shop', undefined, 'cy@example.com'),
     scope('team:checkout', 'Checkout', 'department', 'team:product', ['Checkout People']),
-    scope('team:warehouse', 'Warehouse', 'department', 'team:product'),
+    scope('team:warehouse', 'Warehouse', 'department', 'team:product', undefined, 'cy@example.com'),
     scope('program:returns', 'Returns', 'program', 'team:checkout'),
   ]);
   const spaces: Record<string, string> = {};
@@ -48,6 +49,7 @@ const shop = world(async (t) => {
   await spent(ada, 'talking', 50.4, null);
   await spent(ada, 'building', 8.2, null);
   await spent(bob, 'talking', 20, null);
+  await spent(cy, 'talking', 30, null);
   for (const [subject, amount] of [['space:*', 200], [`space:${spaces['Checkout']!}`, 400]] as const)
     await t.ctx.db.query("insert into budgets (org_id, subject, measure, amount, span, currency, set_by) values ($1, $2, 'money', $3, 'month', 'USD', $4)", [org, subject, amount, boss.principal.userId]);
   return { boss, ada, bob, spaces };
@@ -80,14 +82,14 @@ describe('a spend panel', () => {
     expect(JSON.stringify(parts)).not.toMatch(/ada|bob/i);
   });
 
-  test('a department above lists each one under it, those that spent nothing too, and what no department holds counts only for the whole organization', async () => {
+  test('a department above lists each one under it and itself, those that spent nothing too; a leader in no group counts for the highest they lead; and what no department holds counts only for the whole organization', async () => {
     const t = await shop();
     const up = await read(t, 'team:product', 'parts');
-    expect(up.meters?.rows.map((r) => [r.name, r.text, r.beside, r.rows?.length ?? 0])).toEqual([['Checkout', '$500', '100%', 5], ['Warehouse', '$0', '0%', 0]]);
-    expect((await read(t, 'org:shop', 'parts')).meters?.rows.map((r) => [r.name, r.text])).toEqual([['Product', '$500'], ['Shop itself', '$20']]);
+    expect(up.meters?.rows.map((r) => [r.name, r.text, r.beside, r.rows?.length ?? 0])).toEqual([['Checkout', '$500', '94%', 5], ['Product itself', '$30', '6%', 1], ['Warehouse', '$0', '0%', 0]]);
+    expect((await read(t, 'org:shop', 'parts')).meters?.rows.map((r) => [r.name, r.text])).toEqual([['Product', '$530'], ['Shop itself', '$20']]);
     const weeks = (await read(t, 'team:product', 'weeks')).chart!;
-    expect(weeks.series.map((s) => [s.name, s.values.reduce<number>((n, v) => n + (v ?? 0), 0)])).toEqual([['Checkout', 500], ['Warehouse', 0]]);
-    expect(weeks.tips?.at(-1)).toEndWith(': $500');
+    expect(weeks.series.map((s) => [s.name, s.values.reduce<number>((n, v) => n + (v ?? 0), 0)])).toEqual([['Checkout', 500], ['Product itself', 30], ['Warehouse', 0]]);
+    expect(weeks.tips?.at(-1)).toEndWith(': $530');
   });
 
   test('a scope the tree does not hold says so in place', async () => {
