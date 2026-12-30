@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.4](https://github.com/orchard-suite/vantage/compare/v11.80.3...v11.80.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** have the chief of staff pass word on ([af87cb2](https://github.com/orchard-suite/vantage/commit/af87cb21c1f22550ec5090c16b01fb379287857f))
+
 ## [11.80.3](https://github.com/orchard-suite/vantage/compare/v11.80.2...v11.80.3) (2026-12-30)
 
 ### Bug Fixes
