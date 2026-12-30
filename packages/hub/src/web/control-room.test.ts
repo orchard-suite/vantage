@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
+import type { PageModel } from './app-page.ts';
+import { PAGE_HEADER } from './app-paths.ts';
 import { agent } from '../mcp/testing.ts';
 import type { HubFacts } from './hub-facts.ts';
 import { hubNeeds } from './hub-parts.ts';
 import { cutOf, failing, shownOf, used } from './admin-pane/facts.ts';
 import type { Scope } from './admin-pane/paths.ts';
+import { ADMIN_MENU, CONTROL_ROOM } from './settings-model.ts';
+import { SPROUT_TABS, sproutHref } from './sprout-paths.ts';
 import type { PaneModel, PaneNeed, PanePerson } from './admin-pane/shape.ts';
 import { keepCards } from '../friction/cards.ts';
 import type { DeskRow } from '../desk/queue.ts';
@@ -31,6 +35,24 @@ describe('the Control room (VAN-5048)', () => {
       ['connectors', 'bad'],
       ['tokens', 'warn'],
     ]);
+  });
+
+  test('a line of the menu that opens nothing, lights another line, or counts for a reader who may not see it', async () => {
+    const t = await control();
+    const { admin, reader } = t.made;
+    const open = async (href: string): Promise<{ readonly on: string | undefined; readonly crumbs: readonly string[]; readonly counts: Readonly<Record<string, { readonly n: number }>> | undefined }> => {
+      const r = await t.app.request(href, { headers: { ...reader, [PAGE_HEADER]: '1' } });
+      const m = (await r.json()) as PageModel;
+      return { on: m.settings?.at, crumbs: m.crumbs?.map((c) => c.label) ?? [], counts: m.settings?.counts };
+    };
+    const lines = [CONTROL_ROOM, ...ADMIN_MENU.flatMap((g) => g.lines)];
+    const opened = await Promise.all(lines.map(async (l) => [l.label, await open(l.href)] as const));
+    expect(opened.map(([label, m]) => [label, m.on, ...m.crumbs])).toEqual(lines.map((l) => [l.label, l.href, 'Admin', l.label]));
+    const tabs = Object.entries(SPROUT_TABS).flatMap(([page, all]) => all.map(([at]) => [sproutHref(at), sproutHref(page as keyof typeof SPROUT_TABS)] as const));
+    expect(await Promise.all(tabs.map(async ([at]) => [at, (await open(at)).on] as const))).toEqual(tabs);
+    const keys = (await pageModel(t, '/admin/keys', admin, 'admin-keys')).settings?.counts?.['/admin/keys'];
+    const forever = (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from tokens where revoked_at is null and expires_at is null'))[0]!.n;
+    expect([keys?.n, opened[0]![1].counts?.['/admin/keys']?.n]).toEqual([forever, forever]);
   });
 
   test('the Friction room shows numbers about a person only to a reader who may see them, and only an admin turns a finder off', async () => {

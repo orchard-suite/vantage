@@ -125,7 +125,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   // Badges (VAN-5102): whether they are on, how many people hold each, and the founding badge.
   app.get('/badges', async (c) => {
     const p = reads(c, 'people');
-    return sendAdmin(ctx, c, p, 'people', 'Badges', { kind: 'admin-badges', ...(await adminBadgesModel(ctx, p)) }, [{ label: 'Badges' }]);
+    return sendAdmin(ctx, c, p, 'people', 'Badges', { kind: 'admin-badges', ...(await adminBadgesModel(ctx, p)) });
   });
   // Keys and secrets (VAN-5048 point 4): every credential the hub holds or gave out, and when each ends.
   app.get('/keys', async (c) => {
@@ -184,12 +184,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'money');
     if (c.req.query('tab') !== 'jobs') return c.redirect(paneHref({ month: c.req.query('month') }), 301);
     const f = await moneyJobsFacts(ctx, p, moneyMonth(c));
-    return sendAdmin(ctx, c, p, 'money', 'What jobs cost', { kind: 'admin-money-jobs', money: moneyHead(f.month, f.now, `/admin/money/jobs.csv?month=${f.month}`), jobs: moneyJobsModel(f) }, [{ label: 'What jobs cost' }]);
+    return sendAdmin(ctx, c, p, 'money', 'What jobs cost', { kind: 'admin-money-jobs', money: moneyHead(f.month, f.now, `/admin/money/jobs.csv?month=${f.month}`), jobs: moneyJobsModel(f) });
   });
 
   app.get('/money/limits', async (c) => {
     const p = reads(c, 'money');
-    return sendAdmin(ctx, c, p, 'money', 'Limits', { kind: 'admin-money-limits', limits: limitsOf(await moneyFacts(ctx, p, monthStart())) }, [{ label: 'Limits' }]);
+    return sendAdmin(ctx, c, p, 'money', 'Limits', { kind: 'admin-money-limits', limits: limitsOf(await moneyFacts(ctx, p, monthStart())) });
   });
 
   app.get('/money/jobs.csv', async (c) => {
@@ -202,7 +202,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'money');
     const f = await moneyJobsFacts(ctx, p, moneyMonth(c));
     const job = await jobPageModel(ctx, p, f, c.req.param('job'));
-    return sendAdmin(ctx, c, p, 'money', job.name, { kind: 'admin-money-job', job }, [{ label: 'What jobs cost', href: MONEY_JOBS }, { label: job.name }]);
+    return sendAdmin(ctx, c, p, 'money', job.name, { kind: 'admin-money-job', job }, [{ label: job.name }]);
   });
 
   app.get('/money.csv', async (c) => {

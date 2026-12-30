@@ -71,7 +71,7 @@ A team is a list of people with a name. You can let a whole team into a space, o
 
 ![Put people in a team](pictures/practices/make-a-team.json)
 
-1. Press **Set up**, then **Organization and rules**, then **Teams**.
+1. Press **Organization and rules** in the menu on the left, then **Teams**.
 2. Type a name and press **Make a team**.
 3. Pick a person and press **Add**.
 

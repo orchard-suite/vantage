@@ -1,4 +1,4 @@
-/** Who has what: teams that open into people, with tools, spaces, or the month's days across, and what each used, spent, and failed at the end of its own row. */
+/** Who has what: teams that open into people, with tools, spaces, or the month's days across, and what each used, spent, and failed at the end of its own row, in view however far the columns before them scroll. */
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Apart, PaneModel, PanePerson, PaneTeam } from '../../../../hub/src/web/admin-pane/shape.ts';
 import type { Across, Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
@@ -14,6 +14,8 @@ const FIRST = 10;
 /** The day's dollars that fill a square, for a team and for one person. */
 const FULL = { team: 40, person: 12 } as const;
 const APART = '~apart';
+/** How far right each letter of a leaning column name reaches, in pixels. */
+const LEAN = 4.4;
 
 const mix = (v: number, most: number): string => `color-mix(in srgb,var(--accent) ${Math.min(100, Math.round(22 + 78 * Math.sqrt(v / most)))}%,var(--panel))`;
 const STRIPES = 'repeating-linear-gradient(135deg,var(--bad-fill) 0 2px,var(--panel) 2px 5px)';
@@ -80,13 +82,13 @@ function Tail({ people, apart = [], one, use }: { readonly people: readonly Pane
   return (
     <>
       {use ? (
-        <td className="bt">
+        <td className="bt u">
           {one ? <span className={one.invited || one.left ? 'warn' : undefined}>{lastSaid(one)}</span> : people.length ? <>{people.filter(active).length} <span className="mut">of {people.length}</span></> : null}
         </td>
       ) : null}
-      <td className="bt">{money(sum(all.map(used)))}</td>
-      <td className={`bt ${lost >= 1 ? 'bad' : 'mut'}`}>{lost >= 1 ? money(lost) : '0'}</td>
-      {use ? <td className={`bt${failed ? '' : ' mut'}`}>{people.length ? failed.toLocaleString('en-US') : null}</td> : null}
+      <td className="bt s">{money(sum(all.map(used)))}</td>
+      <td className={`bt l ${lost >= 1 ? 'bad' : 'mut'}`}>{lost >= 1 ? money(lost) : '0'}</td>
+      {use ? <td className={`bt f${failed ? '' : ' mut'}`}>{people.length ? failed.toLocaleString('en-US') : null}</td> : null}
     </>
   );
 }
@@ -142,6 +144,10 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
   const across = s.across ?? 'tools';
   const cols = colsOf(m, across);
   const use = !m.everybody;
+  // The last name leans past its own column: room for it before the numbers, which cover what scrolls under them.
+  const last = cols.at(-1);
+  const lean = last && last.day === undefined ? Math.max(0, Math.round(last.name.length * LEAN) - 14) : 0;
+  const room = lean ? <td className="lean" /> : null;
   const lit = (id: string): string | undefined => ((across === 'tools' && s.tool === id) || (across === 'spaces' && s.space === id) ? 'on' : undefined);
   const press = (id: string): void => (across === 'tools' ? go({ tool: s.tool === id ? undefined : id }) : go({ space: s.space === id ? undefined : id }));
   const inset = s.team !== undefined ? 'who in' : 'who';
@@ -162,6 +168,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
           </button>
         </td>
       ))}
+      {room}
       <Tail people={[p]} one={p} use={use} />
     </tr>
   );
@@ -187,6 +194,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
               <TeamCell people={mine} col={c} across={across} />
             </td>
           ))}
+          {room}
           <Tail people={mine} use={use} />
         </tr>
       ),
@@ -200,7 +208,8 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
               </button>
             </div>
           </th>
-          <td colSpan={cols.length + (use ? 4 : 2)} />
+          <td colSpan={cols.length + (lean ? 1 : 0)} />
+          <td className="bt rest" colSpan={use ? 4 : 2} />
         </tr>
       ) : null,
     ];
@@ -224,6 +233,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
         {cols.map((c) => (
           <td key={c.id}>{day(x.apart, FULL.team, c)}</td>
         ))}
+        {room}
         <Tail people={[]} apart={x.apart} use={use} />
       </tr>,
       ...(shows
@@ -237,6 +247,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
               {cols.map((c) => (
                 <td key={c.id}>{day([a], FULL.person, c)}</td>
               ))}
+              {room}
               <Tail people={[]} apart={[a]} use={use} />
             </tr>
           ))
@@ -258,7 +269,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
         <Legend x={x} across={across} />
       </div>
       <div className="scr" tabIndex={0} role="region" aria-label="People and what they hold">
-        <table className={`g${across === 'days' ? ' d' : ''}`}>
+        <table className={`g${across === 'days' ? ' d' : ''}${use ? '' : ' few'}`}>
           <thead>
             <tr>
               <th className="nm">Team or person</th>
@@ -275,10 +286,11 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
                   </th>
                 ),
               )}
-              {use ? <th className="bt">Used AI</th> : null}
-              <th className="bt">Spent</th>
-              <th className="bt">Not reported</th>
-              {use ? <th className="bt">Failed calls</th> : null}
+              {lean ? <th className="lean" aria-hidden style={{ width: lean, minWidth: lean }} /> : null}
+              {use ? <th className="bt u">Used AI</th> : null}
+              <th className="bt s">Spent</th>
+              <th className="bt l">Not reported</th>
+              {use ? <th className="bt f">Failed calls</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -293,6 +305,7 @@ export function Grid({ x, go }: { readonly x: Shown; readonly go: Go }) {
                   <span className="cn">{c.day !== undefined ? null : across === 'tools' ? people.filter((p) => p.hold[c.id]).length : people.filter((p) => p.spaces[c.id]).length}</span>
                 </td>
               ))}
+              {room}
               <Tail people={people} apart={x.apart} use={use} />
             </tr>
           </tfoot>

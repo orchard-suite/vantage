@@ -145,8 +145,6 @@ export interface ConsolePage {
   readonly says: string;
   /** The section's own first page, which wears the leaf. */
   readonly leaf?: true;
-  /** The page this one is under, named over its title. */
-  readonly above?: { readonly label: string; readonly href: string };
   /** It shows this minute: an open one is read again after this many seconds. */
   readonly again?: number;
   readonly acts: readonly Act[];

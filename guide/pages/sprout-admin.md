@@ -1,13 +1,13 @@
 ## Get Sprout ready for people
 
-Press **Admin**. Everything about Sprout that is set once is under **Set up**, at the top, and in the menu on the left. How Sprout does is on the [control room](view:hub-settings#control-room) itself, beside everything else.
+Press **Admin**. The menu on the left has Sprout's pages: **Watch Sprout** shows how it does, and **Set up Sprout** holds what you set once. What people use, spend, and see fail is on the [control room](view:hub-settings#control-room) itself, beside everything else.
 
-![Set up, with the pages for Sprout](pictures/one-setup.webp)
+![The menu, with the pages for Sprout](pictures/admin-menu.webp)
 
 To start, do these in order:
 
 1. **Voice and rules.** Say who your organization is.
-2. **Apps and tools.** Turn on mail, calendar, or files. It is under **What runs**.
+2. **Apps and tools.** Turn on mail, calendar, or files.
 3. **Limits for everyone.** Set how much a person may spend.
 4. **Rollout waves.** Give Sprout to a small group first.
 
@@ -52,11 +52,11 @@ To fill one in:
 
 Every save is a version. Press **Go back** to return to the one before.
 
-**Read it as Sprout does** shows the whole text, in the order Sprout reads it. To write in your own words instead, press **All versions**.
+**Read it as Sprout does** shows the whole text, in the order Sprout reads it. To write in your own words instead, press **Own words** at the top.
 
 ### Write personas {#personas}
 
-A persona is a set of instructions with a name. A person picks one for a conversation. Press **Edit** beside **Personas** to change one or to write a new one.
+A persona is a set of instructions with a name. A person picks one for a conversation. Press **Personas**, at the top of **Voice and rules**, to change one or to write a new one.
 
 ![A persona, with its words and its versions](pictures/sa-persona.webp)
 
@@ -73,7 +73,7 @@ Write a persona for a kind of work, not for a person. "Answer as to a customer: 
 
 ### Choose what people are asked {#form}
 
-[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there. Press **Edit** beside **The Your Sprout form**.
+[Your Sprout](view:your-sprout) asks each person about their work. You decide which questions are there. Press **The form**, at the top of **Voice and rules**.
 
 ![The questions that people are asked](pictures/sa-form.webp)
 
@@ -97,7 +97,7 @@ Sprout always uses the person's own account, so nobody can read somebody else's 
 
 A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first.
 
-To test an app before you turn it on, press **Every tool**, then **Check as me**.
+To test an app before you turn it on, press **Every tool** at the top, then **Check as me**.
 
 ![The switch that turns on mail for everyone](pictures/sa-tools.webp)
 
@@ -148,7 +148,7 @@ Some people need more than everyone else. You can raise the limit for them alone
 
 ![One person's own limit, open to change](pictures/sa-own-limit.webp)
 
-Agents that build things have a limit of their own. Open **Admin**, and press **Every limit** under **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
+Agents that build things have a limit of their own. Open **Admin**, and press **Every limit** in the menu. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
 ![Every limit](pictures/every-limit.webp)
 
@@ -199,7 +199,7 @@ Under each answer, a person can press a thumb up or a thumb down. It asks them n
 
 ![What people said of the answers](pictures/sa-answers.webp)
 
-Press **What it answered** under **Use** for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
+Press **Answers** in the menu for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
 
 Press **Turn into a check** to have Sprout asked the same thing each night.
 
@@ -209,7 +209,7 @@ Press **Turn into a check** to have Sprout asked the same thing each night.
 
 ## Fix what fails {#failures}
 
-Press **Every failure** under **What fails**. It puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
+Press **Failures** in the menu. It puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
 
 ![The problems, and why calls fail](pictures/sa-failures.webp)
 
@@ -226,13 +226,13 @@ Under **Fix it** you can:
 
 A problem closes by itself when the calls work again.
 
-**Sprout's service**, under **What runs**, shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
+**Service**, in the menu, shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
 
 ![Each part, day by day](pictures/sa-service.webp)
 
 ## See what runs now {#running-now}
 
-Chats, builders, and jobs each run in a box of their own, on servers called nodes. On **Sprout's service**, in **Right now**, press **See each one**.
+Chats, builders, and jobs each run in a box of their own, on servers called nodes. Press **Running now** in the menu to see each one.
 
 ![Each node, and the boxes on it](pictures/sa-running.webp)
 
@@ -254,7 +254,7 @@ The page reads itself again every 15 seconds. When the mark at the top turns yel
 
 ## Help one person {#help}
 
-Somebody says that Sprout is broken. Press **Help a person** under **Use**, and type their name.
+Somebody says that Sprout is broken. Press **Help a person** in the menu, and type their name.
 
 ![What works for one person, and what you can do](pictures/sa-help.webp)
 
@@ -264,7 +264,7 @@ You see what is connected for them, and what failed. You can send them their sig
 
 ## Decide who uses which agent {#agents}
 
-**Agents and skills** shows each agent, who has it, and how it does. Press **Every agent** to choose who may use one.
+**Agents and skills** shows each agent, who has it, and how it does. Press **Who may use each**, at the top, to choose who may use one.
 
 ![Agents that wait for approval, and who may use each](pictures/sa-agents.webp)
 

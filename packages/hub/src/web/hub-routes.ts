@@ -21,7 +21,7 @@ export function hubRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!opensHub(p)) throw forbidden('the Control room is for System readers, System admins, and Platform admins');
     const model = await paneModel(ctx, p, c.req.query('month'));
     ctx.log.debug('hub.render', { userId: p.userId, people: model.people.length, needs: model.needs.length });
-    return sendSettings(ctx, c, p, { title: 'Control room', on: { admin: 'control' }, crumbs: [ADMIN_CRUMB, { label: 'Control room' }], wide: true, view: { kind: 'hub', ...model } });
+    return sendSettings(ctx, c, p, { title: 'Control room', on: { admin: 'control' }, wide: true, view: { kind: 'hub', ...model } });
   });
   return app;
 }

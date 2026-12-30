@@ -25,7 +25,6 @@ export const SPROUT_NAV = [
 
 export type SproutPage = (typeof SPROUT_NAV)[number][1][number][0];
 export const SPROUT_PAGES: readonly SproutPage[] = SPROUT_NAV.flatMap(([, pages]) => pages.map(([id]) => id));
-export const SPROUT_PAGE_NAME: Readonly<Record<SproutPage, string>> = Object.fromEntries(SPROUT_NAV.flatMap(([, pages]) => pages.map(([id, label]) => [id, label]))) as Record<SproutPage, string>;
 
 /** The pages under a page: where its parts are changed whole. */
 export const SPROUT_UNDER = {
@@ -39,6 +38,16 @@ export const SPROUT_UNDER = {
   'models/text': 'Settings as text',
 } as const;
 export type SproutUnder = keyof typeof SPROUT_UNDER;
+
+/** The tabs over a page that has parts changed whole on pages of their own: the page itself, then each part. */
+export const SPROUT_TABS = {
+  voice: [['voice', 'Voice and rules'], ['voice/personas', 'Personas'], ['voice/form', 'The form'], ['voice/reads', 'What Sprout reads'], ['voice/words', 'Own words']],
+  models: [['models', 'Models and computers'], ['models/text', 'Settings as text']],
+  agents: [['agents', 'Agents and skills'], ['agents/all', 'Who may use each'], ['agents/skills', 'Where skills come from']],
+  apps: [['apps', 'Apps and tools'], ['apps/all', 'Every tool']],
+} as const satisfies Partial<Record<SproutPage, readonly (readonly [SproutPage | SproutUnder, string])[]>>;
+export type SproutTabbed = keyof typeof SPROUT_TABS;
+export const isTabbed = (path: string): path is SproutTabbed => Object.hasOwn(SPROUT_TABS, path);
 
 /** A page of the section, or one under it. */
 export const sproutHref = (page: SproutPage | SproutUnder | 'service/running' | `failures/${string}` | `voice/card/${string}` | `help/${string}`, q: Readonly<Record<string, string | undefined>> = {}): string => {

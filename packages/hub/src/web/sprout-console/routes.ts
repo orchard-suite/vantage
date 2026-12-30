@@ -20,9 +20,10 @@ import { agentsData, agentsPage } from '../admin-agents.ts';
 import { sproutAdminData } from '../admin-sprout-data.ts';
 import { adminSproutModel, type AdminSproutModel } from '../admin-sprout.ts';
 import type { HubEnv } from '../env.ts';
+import { isAdminLine } from '../settings-model.ts';
 import { sendAdmin } from '../settings-send.ts';
 import { HUB } from '../admin-pane/paths.ts';
-import { OLD_PAGES, OLD_TABS, sproutHref, SPROUT_PAGE_NAME, SPROUT_ROOM, SPROUT_UNDER, type SproutPage, type SproutUnder } from '../sprout-paths.ts';
+import { isTabbed, OLD_PAGES, OLD_TABS, SPROUT_ROOM, SPROUT_UNDER, type SproutUnder } from '../sprout-paths.ts';
 import { toolsData, toolsPage } from '../tools.ts';
 import { readsMeter, sproutReadsModel } from '../your-sprout.ts';
 import { at } from './page-kit.ts';
@@ -55,8 +56,7 @@ export function sproutConsoleRoutes(ctx: AppContext): Hono<HubEnv> {
     const [data, settings, versions, more] = await Promise.all([sproutAdminData(ctx, p), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, ESTATE, 20), extra(ctx, p, path)]);
     // The organization's words are edited as their live text alone; their history and going back are the page's own controls.
     const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
-    const on = path.split('/')[0] as SproutPage;
-    return sendAdmin(ctx, c, p, 'sprout', SPROUT_UNDER[path], { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, path, more) }, [{ label: SPROUT_PAGE_NAME[on], href: sproutHref(on) }, { label: SPROUT_UNDER[path] }]);
+    return sendAdmin(ctx, c, p, 'sprout', SPROUT_UNDER[path], { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, path, more) });
   };
 
   const page = async (c: Context<HubEnv>): Promise<Response> => {
@@ -66,8 +66,8 @@ export function sproutConsoleRoutes(ctx: AppContext): Hono<HubEnv> {
     if (OLD_PAGES.includes(path)) return c.redirect((!path && tab && OLD_TABS[tab]) || HUB, 301);
     if (isUnder(path)) return under(c, p, path);
     const found = await consolePage(await at(ctx, p, { period: c.req.query('period'), pick: c.req.query('app') }), decodeURIComponent(path));
-    const past = found.under ? [{ label: SPROUT_PAGE_NAME[found.on], href: sproutHref(found.on) }, { label: found.crumb ?? found.page.title }] : [{ label: SPROUT_PAGE_NAME[found.on] }];
-    return sendAdmin(ctx, c, p, 'sprout', found.page.title, { kind: 'sprout-console', ...found.page }, past);
+    const past = isAdminLine(c.req.path) ? [] : [{ label: found.crumb ?? found.page.title }];
+    return sendAdmin(ctx, c, p, 'sprout', found.page.title, { kind: 'sprout-console', ...found.page, ...(isTabbed(path) ? { tab: path } : {}) }, past);
   };
   app.get('/', page);
   app.get('/*', page);

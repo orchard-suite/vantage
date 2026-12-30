@@ -17,6 +17,19 @@ The sentence at the top says how many people and tools there are, what they cost
 
 **Changed by people**, at the bottom, says who changed what this week.
 
+## Get to any admin page
+
+The menu on the left has every admin page, and it stays there on each of them. One press opens any page.
+
+![The menu with every admin page](pictures/admin-menu.webp)
+
+- **Watch Sprout** and **Set up Sprout** hold Sprout's pages.
+- **Run the hub** and **Set up the hub** hold Vantage's own.
+
+A yellow number says how many things wait on that page, such as proposals that need a yes.
+
+Some pages have tabs at the top, such as **Personas** beside **Voice and rules**. On a phone, the menu is one list at the top of the page.
+
 ## Look at one team, one person, or one tool
 
 Press a name, and the whole page shows only that. The money, the failures, and the list of what needs you all follow.
@@ -67,7 +80,7 @@ This part is always about the whole hub, also when the page shows one team.
 
 ## Change a setting for everyone
 
-Press **Set up**, at the top of the control room, then **Hub settings**. The menu on the left has it too.
+Press **Hub settings** in the menu on the left.
 
 1. Change what you want.
 2. Press **Review and save**. Vantage tells you what the change will touch.

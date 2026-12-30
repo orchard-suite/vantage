@@ -14,6 +14,7 @@ import { opensHub } from '../roles.ts';
 import { asks, byTeam, cutOf, failing, lastWords, lately, markOf, money, ordered, pct, pl, sentence, shownOf, told, untold, used, type Mark, type Shown } from './admin-pane/facts.ts';
 import { paneModel } from './admin-pane/model.ts';
 import type { CutId, PaneModel, PanePerson, PaneTool } from './admin-pane/shape.ts';
+import { ADMIN_MENU } from './settings-model.ts';
 
 export const HUB_ADDRESS = 'hub';
 const API = '/api/v1/admin';
@@ -115,7 +116,7 @@ const sections: readonly (readonly [string, (x: Shown) => readonly string[], (x:
   ['What runs', (x) => [...x.m.parts.map((p) => `- ${p.name}: ${p.n}, ${p.line}${p.tone ? ` (${p.tone})` : ''}`), '', `One part whole: GET ${API}/pane/part/<${x.m.parts.map((p) => p.id).join('|')}>.`], (x) => x.m.parts.flatMap((p) => (p.tone ? [`${p.name} ${p.n} (${p.tone})`] : [])).join(', ') || 'all well'],
   ['Needs an admin', (x) => (x.m.needs.length ? x.m.needs.map((n, i) => `${i + 1}. ${n.tone}: ${n.title}. ${n.detail}${n.act?.href ? ` ${n.act.label}: ${n.act.href}` : n.act?.open ? ` ${n.act.label}: ${HUB_ADDRESS}?sheet=${n.act.open}` : ''}`) : ['nothing']), (x) => String(x.m.needs.length)],
   ['Changed by people', (x) => [...x.m.changes.map((c) => `- ${c.when}: ${c.who} ${c.what}${c.undo ? ` (undo: ${c.undo.method} ${c.undo.url})` : ''}`), '', 'Every change: /admin/changes.'], (x) => String(x.m.changes.length)],
-  ['Set up', (x) => x.m.setup.map((g) => `- ${g.title}: ${g.links.map((l) => `[${l.label}](${l.href})`).join(', ')}`), (x) => x.m.setup.map((g) => g.title).join(', ')],
+  ['Pages', () => ADMIN_MENU.map((g) => `- ${g.title}: ${g.lines.map((l) => `[${l.label}](${l.href})`).join(', ')}`), () => ADMIN_MENU.map((g) => g.title).join(', ')],
 ];
 
 export function hubText(m: PaneModel): string {

@@ -70,7 +70,7 @@ pictures:
   - {name: alone-end, at: /agents, size: {width: 1100, height: 1800}, of: css main, crop: {y: 990, width: 660, height: 190}, box: ['css button:has-text("Revoke it now")'], steps: [{press: 'css main a:has-text("studio-mac")'}, {press: 'css main a[href$="/delegations/1"]'}]}
   - {name: jobs-yours, at: /settings/jobs, size: {width: 1100, height: 1300}, of: css main, crop: {x: 270, y: 80, height: 470}, box: ['css [role=switch] >> nth=0']}
   - {name: jobs-space, at: /w/platform/jobs, size: {width: 1100, height: 1300}, of: css main, crop: {height: 700}, steps: [{press: 'css summary:has-text("How it acts") >> nth=0'}]}
-  - {name: jobs-add, at: '/admin/jobs?tab=add&workspace=platform', size: {width: 1100, height: 1100}, of: css main, crop: {x: 230, height: 560}}
+  - {name: jobs-add, at: '/admin/jobs?tab=add&workspace=platform', size: {width: 1100, height: 1100}, of: css main, crop: {x: 212, height: 560}}
   # Instructions
   - {name: words-yours, at: /settings/sprout/words, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 420}}
   - {name: words-space, at: '/settings/spaces/beacon', size: {width: 1100, height: 2400}, of: 'css section:has(> h2:has-text("Sprout in this space")), #sp-sprout', pad: 12}
