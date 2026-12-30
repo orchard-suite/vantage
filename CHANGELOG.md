@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.95.2](https://github.com/orchard-suite/vantage/compare/v11.95.1...v11.95.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** line up the control room's grid ([18720ed](https://github.com/orchard-suite/vantage/commit/18720edf845be48118a5bc3556d6451737df5773))
+
 ## [11.95.1](https://github.com/orchard-suite/vantage/compare/v11.95.0...v11.95.1) (2026-12-30)
 
 ### Bug Fixes
