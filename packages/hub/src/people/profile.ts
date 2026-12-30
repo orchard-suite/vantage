@@ -17,6 +17,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { personByAddress } from '../auth/people.ts';
 import { labelOf, people, spaces, type HeldPerson } from '../shared/facts.ts';
+import { marked } from '../tracking/facts.ts';
 import { stewardsOf } from '../tracking/owner.ts';
 import { thingsNamed, type ThingKind } from '../badges/things.ts';
 import { LATELY } from './builders.ts';
@@ -136,12 +137,12 @@ async function runsOf(ctx: AppContext, orgId: string, id: string, open: readonly
   return open.filter((w) => w.kind === 'team' && !w.mirror_live && (w.owner_user_id === id || led.has(w.id)));
 }
 
-/** The epic each space is on now: the first by its place among those under way. */
+/** The epic each space is on now: one in a running plan, else one somebody works on, never one that rests; the first by its place. */
 async function nowIn(ctx: AppContext, ids: readonly string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
   const rows = await ctx.db.query<{ id: string; title: string }>(
-    `select distinct on (i.workspace_id) i.workspace_id as id, i.title from items i join item_kinds k on k.id = i.kind_id join item_facts f on f.item_id = i.id
-      where i.workspace_id = any($1::text[]) and k.definition ->> 'base' = 'roadmap-item' and i.class in ('in-progress', 'not-started') and f.horizon = 'now' order by i.workspace_id, i.class = 'in-progress' desc, i.rank collate "C" nulls last, i.key`,
+    `select distinct on (i.workspace_id) i.workspace_id as id, i.title from items i join item_kinds k on k.id = i.kind_id left join item_facts f on f.item_id = i.id
+      where i.workspace_id = any($1::text[]) and k.definition ->> 'base' = 'roadmap-item' and i.class in ('in-progress', 'not-started') and (f.horizon = 'now' or (i.class = 'in-progress' and not ${marked('rest')})) order by i.workspace_id, f.horizon is not distinct from 'now' desc, i.class = 'in-progress' desc, i.rank collate "C" nulls last, i.key`,
     [[...ids]],
   );
   return new Map(rows.map((r) => [r.id, r.title]));

@@ -157,7 +157,7 @@ export const ON_STEP = `(${ASKED} and not exists (select 1 from jsonb_array_elem
 export const ANSWER_WAITS = "(i.answer ? 'go' and i.go is null and i.class in ('not-started', 'in-progress'))";
 
 /** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
-const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
+export const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
 
 /** The item's kind (aliased `k`) is work a release can finish, the rule `shipsAsWork` reads from a kind. */
 export const SHIPS_AS_WORK = `(coalesce(k.root, '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}]))`;
