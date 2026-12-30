@@ -4,7 +4,7 @@
  * here, so the two never disagree on whose turn it is (VANR-398).
  */
 import type { QuestionShape } from './question-shape.ts';
-import { ruleLabels } from './rules.ts';
+import { RULE_ACTOR, ruleLabels } from './rules.ts';
 import { oneByOne, type TurnReads } from './turn-reads.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
@@ -29,7 +29,9 @@ export async function people(ctx: AppContext, ids: readonly (string | null)[]): 
   const rows = [...(await personLabels(ctx.db, want))].map(([id, label]) => ({ id, label }));
   const connectors = want.filter((id) => id.startsWith(CONNECTOR)).map((id) => id.slice(CONNECTOR.length));
   const apps = connectors.length ? await ctx.db.query<{ id: string; name: string }>('select id, name from sources where id = any($1::text[])', [connectors]) : [];
-  return new Map([...rows.map((r) => [r.id, r.label] as const), ...apps.map((r) => [`${CONNECTOR}${r.id}`, r.name] as const), ...(await ruleLabels(ctx.db, want))]);
+  // Asked only where a rule acted: a wait for nothing sends what comes next a trip later.
+  const rules = want.some((id) => id.startsWith(RULE_ACTOR)) ? await ruleLabels(ctx.db, want) : [];
+  return new Map([...rows.map((r) => [r.id, r.label] as const), ...apps.map((r) => [`${CONNECTOR}${r.id}`, r.name] as const), ...rules]);
 }
 
 /** How the log names a connector that wrote as its own app. */
