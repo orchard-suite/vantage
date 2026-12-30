@@ -177,8 +177,8 @@ export interface SourceTools {
   readonly person?: string;
   /** Why there are no tools at all, when there are none. */
   readonly gap?: SourceGap;
-  /** A switch on for the person is behind the catalog: a product no tool reads waits on an admin to turn the newer version on. */
-  readonly behind?: boolean;
+  /** Whether a switch that is behind the catalog holds a tool for a product, by its host: with no tool of theirs there, the product waits on an admin to turn the newer version on. */
+  readonly behind?: (host: string) => boolean;
 }
 
 export interface SourceRead {

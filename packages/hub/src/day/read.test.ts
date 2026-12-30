@@ -1,5 +1,5 @@
 /** Reading a person's day through their tools at the gate (VAN-3157): routed by product, and kept as the hub's copy of their day (VAN-3192). */
-import { tell } from '../templates/fixture.ts';
+import { tell, tellShelf } from '../templates/fixture.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { RUNNER, seeded } from '../jobs/fixture.ts';
 import { dayOf } from '../day.ts';
@@ -145,6 +145,16 @@ describe("a person's day", () => {
     const elsewhere = await world(true, [{ id: 'mail.read', tier: 'person' }, { id: 'ledger.balance', tier: 'machine' }]);
     expect((await readDay(elsewhere.t.ctx, elsewhere.ada.principal)).gaps.filter((g) => g.source === 'microsoft')).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
     expect(elsewhere.called).toEqual([]);
+
+    // A switch behind the catalog holds back only the products its tools reach: a late ledger never says mail waits on an admin.
+    const { ctx } = elsewhere.t;
+    const org = elsewhere.ada.principal.orgId;
+    await ctx.db.query('update tool_switches set copy = null');
+    await tell(ctx, org, { ...template, version: 4, holds: [{ tool: 'ledger.balance' }] });
+    await tellShelf(ctx, org, { id: 'ledger.balance', product: 'ledger.example.com', levels: [{ name: 'read' }] }, { id: 'mail.read', product: GRAPH, levels: [{ name: 'read' }] });
+    expect(await switchNet(ctx, org)).toMatchObject({ behind: 1 });
+    await ctx.db.query('delete from day_copies');
+    expect((await readDay(ctx, elsewhere.ada.principal)).gaps.filter((g) => g.source === 'microsoft')).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
   });
 
   test("a switched tool's new version reaches the admin's Inbox once, Today says it waits on an admin, and turning it on brings the day back at once", async () => {

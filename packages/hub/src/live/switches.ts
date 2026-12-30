@@ -29,6 +29,7 @@ import { addressesOf } from '../jobs/view.ts';
 import { can } from '../roles.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
+import { agentShelf } from '../templates/shelf.ts';
 import { agentTemplates, servedSwitch, type Copy, type Served } from '../templates/store.ts';
 import type { AppLimits } from '../sprout/app-rules.ts';
 import { keepGiven, trialsOf } from '../sprout/watch/trials.ts';
@@ -225,6 +226,21 @@ export interface Behind {
 /** Every switch of the organization that is on and behind the runtime. Reads only the hub's own table. */
 export async function behindSwitches(db: Db, orgId: string): Promise<Behind[]> {
   return db.query<Behind>('select template, version, offered from tool_switches where org_id = $1 and is_on and offered is not null and offered <> version and copy is null order by template', [orgId]);
+}
+
+/**
+ * Whether a switch that is behind holds a tool for a product, by its host,
+ * as the runtime told the hub of its tools: only such a product waits on
+ * the admin. From a runtime that told no shelf, any switch behind may.
+ */
+export async function heldBack(db: Db, orgId: string): Promise<(host: string) => boolean> {
+  const late = new Set((await behindSwitches(db, orgId)).map((b) => b.template));
+  if (!late.size) return () => false;
+  const [told, shelf] = await Promise.all([agentTemplates(db, orgId), agentShelf(db, orgId)]);
+  if (!shelf) return () => true;
+  const held = new Set(told.filter((t) => late.has(t.name)).flatMap((t) => (t.now?.facts.holds ?? []).map((h) => h.tool)));
+  const hosts = new Set(shelf.filter((t) => held.has(t.id)).map((t) => t.product));
+  return (host) => hosts.has(host);
 }
 
 /** What one pass of the net found: the switches it read, those behind, and the admins it told. */

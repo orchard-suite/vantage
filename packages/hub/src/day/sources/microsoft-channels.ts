@@ -135,11 +135,11 @@ export const channelsSource: DaySource = {
   kinds: ['said-in', 'said-out'],
   async read(_ctx, _p, w, tools) {
     const call = tools.reads(GRAPH);
-    if (!call) return { activity: [], gap: tools.gap ?? (tools.behind ? 'waiting' : 'unreached') };
+    if (!call) return { activity: [], gap: tools.gap ?? (tools.behind?.(GRAPH) ? 'waiting' : 'unreached') };
     try {
       return { activity: await channelDay(call, w, tools.person, Date.now()) };
     } catch (err) {
-      if ((err as Error).message.startsWith('no read of yours')) return { activity: [], gap: tools.behind ? 'waiting' : 'unreached' };
+      if ((err as Error).message.startsWith('no read of yours')) return { activity: [], gap: tools.behind?.(GRAPH) ? 'waiting' : 'unreached' };
       throw err;
     }
   },

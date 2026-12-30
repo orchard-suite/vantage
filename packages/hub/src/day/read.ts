@@ -12,7 +12,7 @@ import { badRequest } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { answerOf, gateCall, signInLink } from '../live/gate.ts';
 import { endLive, openLive, type LiveOpen } from '../live/session.ts';
-import { behindSwitches } from '../live/switches.ts';
+import { heldBack } from '../live/switches.ts';
 import { copyOf, keepCopy, wantCopy, type LiveRead } from './copy.ts';
 import type { Activity, DaySource, DayWindow, ProductCall, SourceGap, SourceTools } from './activity.ts';
 import { asksSource } from './sources/asks.ts';
@@ -138,8 +138,8 @@ export async function withTools<T>(ctx: AppContext, p: Principal, use: (tools: (
   if ('failed' in opened) return use(() => ({ reads: () => undefined, gap: 'failed' }));
   const live = opened.open;
   try {
-    const behind = (await behindSwitches(ctx.db, p.orgId)).length > 0;
-    return await use((source) => ({ reads: productReads(ctx, live, source), person: live.person, ...(behind ? { behind } : {}), ...(live.grant ? {} : { gap: 'sign-in' as const }) }));
+    const behind = await heldBack(ctx.db, p.orgId);
+    return await use((source) => ({ reads: productReads(ctx, live, source), person: live.person, behind, ...(live.grant ? {} : { gap: 'sign-in' as const }) }));
   } finally {
     await endLive(ctx, p.orgId, live.id);
   }
