@@ -10,7 +10,7 @@ import { lineId, linesOf, lineSize, stackCount, stackLine, type Line } from '../
 import { LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
 import { HINT, deskHref, foldAt, leadOf, lookOf, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip } from '../kit/marks.tsx';
+import { KeyChip, PersonName } from '../kit/marks.tsx';
 import { Ago, DeskGlyph } from './desk-marks.tsx';
 import { useCardMove } from './desk-move.ts';
 
@@ -64,6 +64,11 @@ function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; read
           </>
         ) : null}{' '}
         {sub}
+        {r.from ? (
+          <>
+            , from <PersonName who={r.from} />
+          </>
+        ) : null}
       </span>
       {r.started ? <span className="dq-about">{r.started}</span> : null}
       {r.holdsUp ? <span className="dq-hold">Holds up: {r.holdsUp}</span> : null}

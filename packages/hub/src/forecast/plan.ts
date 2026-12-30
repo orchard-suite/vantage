@@ -158,8 +158,9 @@ function inLineup<T extends { readonly id: string }>(rows: readonly T[], lineOf:
 
 /**
  * How many items each owner's lane works at once, as the estate states
- * it, by `user:<id>` or `team:<id>`. The hub holds no stated capacity
- * yet, so every lane is measured from its flow.
+ * it, by `user:<id>` or `team:<id>`. A scope states hours a week
+ * (steering/capacity.ts), which is no count of items at once, so every
+ * lane is measured from its flow.
  */
 export async function statedCapacity(_db: Db, _orgId: string): Promise<Map<string, number>> {
   return new Map();

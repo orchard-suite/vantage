@@ -89,6 +89,7 @@ import { seePages } from '../guide/seen.ts';
 import { shippedGuide } from '../guide/shipped.ts';
 import { HOMES, isProving } from '../proving/org.ts';
 import { sweepSpaces } from '../proving/open.ts';
+import { sweepFile } from '../events/file-sweep.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
 const MONTHS_EVERY_MS = 3_600_000;
@@ -232,6 +233,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'tool-moves') return readMoves(ctx, job.org_id);
     // An agent that signed in with no name takes its template's.
     if (job.kind === 'agent-names') return nameAgents(ctx, job.org_id).then(() => undefined);
+    // A file an app sent with a request, read for secrets before the item has it (VANW-1435).
+    if (job.kind === 'file-sweep') return sweepFile(ctx, job, jlog);
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
     // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');

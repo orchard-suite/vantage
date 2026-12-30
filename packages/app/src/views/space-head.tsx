@@ -7,6 +7,7 @@
 import { Alert } from '../kit/alert.tsx';
 import type { ReactNode } from 'react';
 import type { ScopeCard, SpaceHead, SpaceLink } from '../../../hub/src/web/space-head.ts';
+import { moveReportHref, percentAcross } from '../../../hub/src/web/space-words.ts';
 import { SCOPE_AXIS } from '../../../hub/src/web/room-words.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader } from '../kit/marks.tsx';
@@ -53,21 +54,33 @@ export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
 }
 
 type Copy = SpaceHead['copies'][number];
+type Carried = NonNullable<NonNullable<SpaceHead['mirror']>['carried']>;
+
+/** How much of what the team uses in its tracker comes across, as a link to the report that says which. */
+const Across = ({ slug, c }: { readonly slug: string; readonly c: Carried }) => (
+  <a className="link" href={moveReportHref(slug)} title={`${c.across} of the ${c.total} things the team uses there come across`}>
+    {percentAcross(c)} comes across
+  </a>
+);
 
 /** The copies under it in one line for each tracker, each project its copy's link, then any other space under it by name. */
 function Copies({ copies }: { readonly copies: readonly Copy[] }) {
-  const groups = new Map<string, { readonly tracker: string; readonly live: boolean; readonly rows: { readonly slug: string; readonly name: string; readonly project: string }[] }>();
+  const groups = new Map<string, { readonly tracker: string; readonly live: boolean; readonly rows: { readonly slug: string; readonly name: string; readonly project: string; readonly carried?: Carried }[] }>();
   for (const c of copies) {
     if (!c.from) continue;
     const key = `${c.from.tracker}\n${c.from.live}`;
     const g = groups.get(key) ?? { tracker: c.from.tracker, live: c.from.live, rows: [] };
-    g.rows.push({ slug: c.slug, name: c.name, project: c.from.project });
+    g.rows.push({ slug: c.slug, name: c.name, project: c.from.project, ...(c.from.carried ? { carried: c.from.carried } : {}) });
     groups.set(key, g);
   }
   const plain = copies.filter((c) => !c.from);
   return (
     <ul className="ws-mirrors" aria-label="Copies">
       {[...groups.values()].map(({ tracker, live, rows }) => {
+        // The team's one number: every copy's things together, opening the report of the copy that is furthest behind.
+        const read = rows.flatMap((c) => (c.carried ? [{ slug: c.slug, ...c.carried }] : []));
+        const behind = read.sort((a, b) => a.across / a.total - b.across / b.total)[0];
+        const all = read.reduce((n, c) => ({ across: n.across + c.across, total: n.total + c.total }), { across: 0, total: 0 });
         return (
           <li key={`${tracker}${live}`}>
             <TrackerMark tracker={tracker} />
@@ -81,6 +94,12 @@ function Copies({ copies }: { readonly copies: readonly Copy[] }) {
                   </a>
                 </span>
               ))}
+              {behind ? (
+                <>
+                  {' · '}
+                  <Across slug={behind.slug} c={all} />
+                </>
+              ) : null}
             </span>
           </li>
         );
@@ -109,6 +128,12 @@ export function SpaceBadges({ h, quiet }: { readonly h: SpaceHead; readonly quie
           {h.mirror ? (
             <span>
               <TrackerMark tracker={h.mirror.tracker} /> {h.mirror.live ? 'Copied from' : 'Moved from'} {h.mirror.tracker} {h.mirror.project}
+              {h.mirror.carried ? (
+                <>
+                  {' · '}
+                  <Across slug={h.slug} c={h.mirror.carried} />
+                </>
+              ) : null}
             </span>
           ) : null}
           {h.under ? (

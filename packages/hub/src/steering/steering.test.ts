@@ -67,6 +67,9 @@ describe('a department steers its programs', () => {
     // With no steering the queue keeps its owners' order, and says so.
     expect(await offered(s)).toEqual(p1.slice(0, 3));
     expect(queueText(await queue(s.t.ctx, s.agent))).toContain("in their owner's order");
+    // Stating hours says what a scope can carry, and orders nothing.
+    expect((await write(s.t.ctx, s.head, [{ address: 'steering', text: 'scopes:\n  dept: { hours: 40 }\n  p2: { hours: 20 }\n' }], undefined, { surface: 'mcp' }))[0]!.status).toBe('saved');
+    expect(await offered(s)).toEqual(p1.slice(0, 3));
     const lineup = [p1[0]!, p2[0]!, p3[0]!, p1[1]!, p2[1]!, p3[1]!, p1[2]!, p2[2]!, p3[2]!];
     const saved = await write(s.t.ctx, s.head, [{ address: 'steering', text: `scopes:\n  dept:\n    cap: 2\n    lineup: [${lineup.join(', ')}]\n` }], undefined, { surface: 'mcp' });
     expect(saved[0]!.status).toBe('saved');
@@ -109,7 +112,7 @@ describe('a department steers its programs', () => {
   test('steering is text: its steward writes it, a stranger is refused, a bad limit is refused, and the lineup reads as rows', async () => {
     const s = await seeded();
     const { p1, p2 } = s.keys;
-    const denied = await write(s.t.ctx, s.stranger, [{ address: 'steering', text: 'scopes:\n  dept:\n    cap: 2\n' }], undefined, { surface: 'mcp' });
+    const denied = await write(s.t.ctx, s.stranger, [{ address: 'steering', text: 'scopes:\n  dept:\n    hours: 40\n' }], undefined, { surface: 'mcp' });
     expect(denied[0]!.message).toContain('only the steward of dept');
     const bad = await write(s.t.ctx, s.head, [{ address: 'steering', text: 'scopes:\n  dept:\n    cap: 1\n    floor: 2\n    programs:\n      elsewhere: { share: 10 }\n' }], undefined, { surface: 'mcp' });
     expect(bad[0]!.status).toBe('refused');

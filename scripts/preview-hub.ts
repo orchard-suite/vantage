@@ -443,7 +443,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedPanels((h, m, path, b) => call(t, h, m, path, b), ada, platform.slug);
   await seedDrift(t);
   // What the guide's pictures need, before the money below spends the house's cap and no agent may take an item.
-  await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob }, vantage, payments.slug);
+  await seedPictures(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob }, vantage, await agentFor(t, bob.id, 'claude', 'shop-laptop'), payments.slug);
   // Nine people on the AI gateway this month, and Ada's and Cy's agent runs (Money).
   const [eve, fay, gus, hal] = await Promise.all([person(t, 'eve', 'Eve'), person(t, 'fay', 'Fay'), person(t, 'gus', 'Gus'), person(t, 'hal', 'Hal')]);
   const gateway = { ada, bob, cy, dee, sam, eve, fay, gus, hal };

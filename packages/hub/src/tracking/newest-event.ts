@@ -12,6 +12,8 @@ const SORTS = {
   note: { where: "e.type = 'noted'", cols: "e.at, e.data->>'text' as text" },
   ran: { where: "e.type = 'ran'", cols: "e.data->'run' as run" },
   run: { where: 'e.run is not null', cols: 'e.run' },
+  // The one event that filed it, and whether anyone but its asker wrote its words since.
+  created: { where: "e.type = 'created'", first: true, cols: "e.data->'came' as came, e.actor_id, e.actor_kind, e.agent_id, e.data ? 'imported' as imported, exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'changed' and c.data ? 'bodyId' and c.actor_id is distinct from e.data->>'askerId') as changed" },
   suggested: { where: "e.type = 'suggested'", cols: 'e.data, e.actor_id, e.agent_id, e.at' },
   // Whether a new title or body came after it, so it no longer stands.
   aligned: { where: "e.type = 'aligned'", cols: "e.data, e.actor_id, e.agent_id, e.at, not exists (select 1 from item_events c where c.item_id = e.item_id and c.position > e.position and c.type in ('changed', 'mirrored') and (c.data ? 'bodyId' or c.data ? 'title')) as current" },
@@ -31,7 +33,7 @@ export function newestEvent<T extends object>(db: Db, sort: EventSort, itemId: s
     const rows = await db.query<{ sort: EventSort; item_id: string; row: Record<string, unknown> }>(
       sorts
         .map(([s], i) => `select '${s}' as sort, x.id as item_id, row_to_json(n) as row from unnest($${i + 1}::text[]) as x(id)
-         cross join lateral (select ${SORTS[s].cols} from item_events e where e.item_id = x.id and ${SORTS[s].where} order by e.position desc limit 1) n`)
+         cross join lateral (select ${SORTS[s].cols} from item_events e where e.item_id = x.id and ${SORTS[s].where} order by e.position ${'first' in SORTS[s] ? 'asc' : 'desc'} limit 1) n`)
         .join('\nunion all\n'),
       sorts.map(([, ids]) => ids),
     );

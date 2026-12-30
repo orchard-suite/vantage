@@ -28,6 +28,7 @@ import { horizonOf, orderSql } from './rank.ts';
 import type { LabelValue } from './state.ts';
 import type { Grade } from './grade.ts';
 import { factWhere } from './facts.ts';
+import { capacityOf } from '../steering/capacity.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { maySteer } from '../steering/text.ts';
@@ -222,6 +223,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const link = (x: { workspace: string; key: string }): string => itemUrl(x.workspace, x.key);
   const inFlightData = flying?.map((g) => ({ ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}), items: g.items.map((x) => ({ key: x.key, title: x.title, stateText: stateTextOf(defs.get(x.kindId) ?? counting[0]!.definition, x.state), url: link(x), ...(x.holder ? { holder: x.holder } : {}) })) }));
   const pulse = await pulseOf(ctx.dbRead, p.orgId, kinds.map((k) => k.id));
+  const capacity = horizons ? await capacityOf(ctx, p, { kinds: kinds.map((k) => k.id) }) : [];
   const up = counting.length ? await programNext(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
   const nextData = up?.map((g) => ({
     ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}),
@@ -241,6 +243,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(inFlightData ? { inFlight: inFlightData } : {}),
     ...(nextData ? { next: nextData } : {}),
     ...(pulse ? { pulse: { ...pulse, words: pulseWords(pulse) } } : {}),
+    ...(capacity.length ? { capacity } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
 }
