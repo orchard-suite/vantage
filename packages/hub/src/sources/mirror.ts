@@ -30,6 +30,7 @@ import { trackedOf, trackerPeople, type Tracked, type TrackerPeople } from '../t
 import { isWorked } from '../tracking/worked.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { stateById } from '../tracking/store.ts';
+import { isVersionRef, versionRef } from '../tracking/version-ref.ts';
 import { bodyOf } from '../tracking/import-tickets.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
 import { addUnmapped, keepLabels, parseMapping, personKey, placeTicket, type Mapping, type Unmapped } from '../tracking/import-map.ts';
@@ -91,7 +92,7 @@ export interface MirrorResult {
 }
 
 /** The links a mirror keeps between its own items, read from the tracker's side of each ticket. */
-const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates'];
+const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates', 'toward'];
 
 /** The tracker's own words for where the mirror reads, as an item's body says it came from. */
 export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): string => `${trackerName(m.tracker)} ${m.site} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project}`;
@@ -285,11 +286,12 @@ async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefi
   out.files += files.rows.length;
 }
 
-/** Keeps each ticket's links as the tracker last said them. */
+/** Keeps each ticket's links as the tracker last said them, and the versions it names: `toward` each it is to ship in, `relates` to each it was found in. */
 async function keepLinks(db: Db, workspaceId: string, tickets: readonly Ticket[]): Promise<void> {
   for (const t of tickets) {
     await db.query('delete from workspace_mirror_links where workspace_id = $1 and from_ref = $2', [workspaceId, t.key]);
-    for (const l of t.links) await db.query('insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, $2, $3, $4) on conflict do nothing', [workspaceId, t.key, l.type, l.key]);
+    const versions = [...(t.versions?.fixes ?? []).map((id) => ({ type: 'toward', key: versionRef(id) })), ...(t.versions?.affects ?? []).map((id) => ({ type: 'relates', key: versionRef(id) }))];
+    for (const l of [...t.links, ...versions]) await db.query('insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, $2, $3, $4) on conflict do nothing', [workspaceId, t.key, l.type, l.key]);
   }
 }
 
@@ -298,9 +300,10 @@ async function keepLinks(db: Db, workspaceId: string, tickets: readonly Ticket[]
  * says, for the tickets of this batch and every item that names one of
  * them: a parent is `part-of` where the parent's kind takes the part, else
  * `relates`; a block is `waits-on`; a duplicate is `duplicates`; a pair
- * that relates is one link, from the lower key.
+ * that relates is one link, from the lower key; a version is `toward` where
+ * the ticket is to ship in it, and `relates` where it was found in it.
  */
-async function reconcileLinks(r: Run, keys: readonly string[]): Promise<number> {
+export async function reconcileLinks(r: Pick<Run, 'ctx' | 'p' | 'm'>, keys: readonly string[]): Promise<number> {
   const ws = r.m.workspace_id;
   const named = await r.ctx.db.query<{ from_ref: string }>('select distinct from_ref from workspace_mirror_links where workspace_id = $1 and to_ref = any($2::text[])', [ws, [...keys]]);
   const refs = [...new Set([...keys, ...named.map((x) => x.from_ref)])];
@@ -325,7 +328,8 @@ async function reconcileLinks(r: Run, keys: readonly string[]): Promise<number> 
         want.push({ rel: pk && takesPart(pk, kind) ? 'part-of' : 'relates', target });
       } else if (l.type === 'depends-on') want.push({ rel: 'waits-on', target });
       else if (l.type === 'duplicates') want.push({ rel: 'duplicates', target });
-      else if (l.type === 'relates' && ref < l.to_ref) want.push({ rel: 'relates', target });
+      else if (l.type === 'toward') want.push({ rel: 'toward', target });
+      else if (l.type === 'relates' && (isVersionRef(l.to_ref) || ref < l.to_ref)) want.push({ rel: 'relates', target });
     }
     const have = s.links.filter((l) => MIRRORED.includes(l.rel) && mine.has(l.target));
     const events: EventData[] = [

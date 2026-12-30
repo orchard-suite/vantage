@@ -13142,6 +13142,22 @@ to that link.
   poorly, and the shared base it builds on (`workflow of shop-jira/shop:
   lands on people-work; what fits it poorly: adds QA; leaves out In
   review`).
+- **Versions.** Every run also reads the project's versions, and each is a
+  milestone in the mirror's space (VAN-3175), an item of the type the
+  mirror makes there, `<space>/versions`. Its title is the version's name,
+  `date` its release date, `starts` its start date, `archived: yes` says
+  Jira archived it, and its body is the description. A released version is
+  Shipped, an archived one that never was is Dropped, and any other is
+  Planned, or Building once work toward it is under way. Jira alone
+  releases it: finished tickets never ship it while the mirror is live. A
+  ticket links `toward` each of its fix versions and `relates` to each
+  version it affects, by the version's id, so a rename breaks nothing.
+  Milestones number under a code of their own (`SHOPV-3`), so none takes a
+  ticket's number; after cutover they take the space's code, and the old
+  key still finds them. An open version deleted in Jira is dropped, and one
+  that shipped stays. A mirror made before the hub read versions owes one
+  full read, so every ticket links its own. Versions Jira refuses, or past
+  the newest 5,000, are named in `setup.notCarried`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

@@ -94,6 +94,9 @@ export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
   return [...out.values()];
 }
 
+/** Adds labels to a kind's own document as the mirror's writer, for a kind no mapping places tickets into. */
+export const declareLabels = async (ctx: AppContext, p: Principal, kind: KindRow, labels: readonly KindLabel[]): Promise<void> => void (await declare(ctx, p, kind, labels, undefined));
+
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
 export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
   const out = new Map([[home.address, home]]);
@@ -126,7 +129,7 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, wanted: rea
   if (labels.length && !isSeq(have)) block.set('labels', text.createNode([]));
   for (const l of labels) text.addIn(['kind', 'labels'], text.createNode(l, { flow: true }));
   if (days !== undefined) block.set('stale_days', days);
-  const said = [...(labels.length ? [`labels the mirror's mapping fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : [])];
+  const said = [...(labels.length ? [`labels the mirror fills: ${labels.map((l) => l.name).join(', ')}`] : []), ...(days !== undefined ? [`stale_days ${days}, as the mirror's mapping says`] : [])];
   const r = await saveDocument(ctx, {
     orgId: kind.org_id,
     workspaceId: kind.workspace_id,
