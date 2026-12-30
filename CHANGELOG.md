@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.95.0](https://github.com/orchard-suite/vantage/compare/v11.94.3...v11.95.0) (2026-12-30)
+
+### Features
+
+* **vantage:** draw the control room as one page ([74eec80](https://github.com/orchard-suite/vantage/commit/74eec80ef8d9ae1d9efd72f792c1fcc82e016900))
+* **vantage:** fold the admin pages into the control room ([d06d2a6](https://github.com/orchard-suite/vantage/commit/d06d2a65dc2de4338b082d08f1fdbfa280dece24))
+* **vantage:** count a computer's last use in the control room ([06a8410](https://github.com/orchard-suite/vantage/commit/06a8410d072d8ca6fb48a671c0b9f1d297886638))
+* **vantage:** teach the one admin page in the guide ([e71e005](https://github.com/orchard-suite/vantage/commit/e71e0053c016896b9f6baba4a9d1e3733c70d146))
+
+### Bug Fixes
+
+* **vantage:** open a control room sheet for every system role ([1567850](https://github.com/orchard-suite/vantage/commit/15678501101e5904704cb47aeace61d192ab6492))
+* **vantage:** keep an admin row's last button in view ([e0bb9ba](https://github.com/orchard-suite/vantage/commit/e0bb9ba8d6b4309742782324e27d959a704a7abb))
+* **vantage:** put revoke beside its token's name ([9bba46a](https://github.com/orchard-suite/vantage/commit/9bba46ad8f8032dda1cecf531a790422a5708050))
+
 ## [11.94.3](https://github.com/orchard-suite/vantage/compare/v11.94.2...v11.94.3) (2026-12-30)
 
 ### Bug Fixes
