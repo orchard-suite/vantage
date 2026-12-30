@@ -150,7 +150,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const seesUse = readsPeople(p);
   const s = await sproutSettings(db, orgId);
   const folk = await people(db, orgId);
-  const everyone = [...folk.byId.values()];
+  const everyone = folk.everyone;
   const [spent, held, access, groups, places, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
     spentIn(ctx, orgId, month, now),
     heldBy(ctx, orgId, s, seesUse),

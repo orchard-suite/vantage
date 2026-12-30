@@ -49,7 +49,7 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
   });
   const a = await authorityOf(db, p.orgId, [probe(false), probe(true)]);
   const [folk, crews, held, granted] = await Promise.all([people(db, p.orgId), teams(db, p.orgId), scopeRows(db, p.orgId), grants(db, p.orgId)]);
-  const users = new Map([...folk.byId.values()].map((u) => [u.id, labelOf(u)]));
+  const users = new Map([...folk.byId].map(([id, u]) => [id, labelOf(u)]));
   const label = (ids: readonly string[]): string[] => ids.map((id) => users.get(id) ?? id).sort();
   const scopes = new Map(held.map((s) => [s.id, s.name]));
   const layerNames: Record<string, string> = {};

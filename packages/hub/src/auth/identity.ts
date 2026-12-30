@@ -240,13 +240,17 @@ export async function learnAddresses(tx: Db, log: Logger, orgId: string, userId:
 /**
  * Brings a pending person into the person who turned out to be them: each
  * open item they own or hold is handed over by its own events, every address
- * they were known by moves across, and the pending row is closed. Call inside a transaction.
+ * they were known by moves across, and the pending row is closed and says
+ * whose it became, so no page shows it as a person who left. It keeps no
+ * address of its own: what another system knows by one is the person's.
+ * Call inside a transaction.
  */
 export async function mergePending(tx: Db, log: Logger, orgId: string, pendingId: string, userId: string, source: AddressSource): Promise<void> {
   const items = await handOver(tx, orgId, pendingId, userId);
   await tx.query('update person_addresses set user_id = $2 where user_id = $1', [pendingId, userId]);
   await moveBadges(tx, pendingId, userId);
-  await tx.query('update users set disabled_at = now() where id = $1', [pendingId]);
+  await tx.query('update users set disabled_at = now(), merged_into = $2, email = null where id = $1', [pendingId, userId]);
+  await tx.query('update users set merged_into = $2 where merged_into = $1', [pendingId, userId]);
   log.info('identity.pending.merged', { pendingId, userId, items, source });
 }
 

@@ -192,7 +192,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
       `select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.listener_off, u.disabled_at, u.created_at,
               (select count(*) from documents d where d.created_by = u.id and not exists (select 1 from item_kinds k where k.document_id = d.id))::int as made,
               exists (select 1 from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null) as area
-         from users u where u.org_id = $1 order by u.disabled_at nulls first, coalesce(u.display_name, u.email, u.subject)`,
+         from users u where u.org_id = $1 and u.merged_into is null order by u.disabled_at nulls first, coalesce(u.display_name, u.email, u.subject)`,
       [orgId],
     ),
     db.query<{ id: string; name: string }>('select id, name from teams where org_id = $1', [orgId]),

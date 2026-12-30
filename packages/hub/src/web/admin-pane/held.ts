@@ -10,11 +10,11 @@ import type { AppContext } from '../../context.ts';
 import { dayOf } from '../../day.ts';
 import { switches } from '../../live/switches.ts';
 import { USE_DAYS, usesRead } from '../../money/uses.ts';
-import { people, teams, type HeldPerson } from '../../shared/facts.ts';
+import { mailOf, people, teams, type HeldPerson } from '../../shared/facts.ts';
 import type { SproutConfig } from '../../sprout/settings.ts';
 import { HUB_APP, WEB_APP } from '../../sprout/watch/act-name.ts';
 import { agentTemplates, bySwitch } from '../../templates/store.ts';
-import { holdingsOf, type HoldingsRead } from '../../toolshed/holdings.ts';
+import { everybodyHolds, type HoldingsRead } from '../../toolshed/holdings.ts';
 import { dayFrom, peopleUse, type PersonUse } from '../sprout-console/facts.ts';
 
 export type Uses = readonly [number | null, number];
@@ -48,9 +48,10 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
   const db = ctx.dbRead;
   const today = dayOf();
   const folk = await people(db, orgId);
-  const all = [...folk.byId.values()];
-  const [shed, told, sprout, groups, templates, sw, counts] = await Promise.all([
-    holdingsOf(ctx, all.flatMap((u) => (u.email ? [u.email] : []))),
+  const all = folk.everyone;
+  const mail = mailOf(folk);
+  const [{ shed, as }, told, sprout, groups, templates, sw, counts] = await Promise.all([
+    everybodyHolds(ctx, folk),
     seesUse ? usesRead(ctx) : undefined,
     peopleUse(db, orgId, s, today),
     teams(db, orgId),
@@ -76,10 +77,10 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
   const read = shed.state === 'read';
   const mine = told?.state === 'read' ? told.value : undefined;
   for (const u of all) {
-    const at = u.email?.toLowerCase() ?? '';
-    const there = mine?.get(at);
-    if (there?.last) last.set(u.id, there.last);
-    const given = read ? shed.holds.people.get(at) : undefined;
+    const there = (mail.get(u.id) ?? []).flatMap((a) => mine?.get(a) ?? []);
+    const day = there.flatMap((c) => c.last ?? []).sort().at(-1);
+    if (day) last.set(u.id, day);
+    const given = read ? shed.holds.people.get(as.get(u.id) ?? '') : undefined;
     const tools = new Map<string, { sprout: boolean; computer: boolean }>();
     for (const [id, w] of given?.tools ?? []) if (!u.disabled || given!.named.has(id)) tools.set(id, { sprout: w.sprout && allowed(id, u), computer: w.computer });
     if (!u.disabled && has.has(u.id)) for (const id of own) if (allowed(id, u)) tools.set(id, { sprout: true, computer: tools.get(id)?.computer ?? false });
@@ -91,9 +92,9 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
       const seen = on.get(id) ?? { sprout: false, computer: false };
       on.set(id, { sprout: seen.sprout || w.sprout, computer: seen.computer || w.computer });
       const c = used.get(u.id)?.get(id) ?? { n: 0, fails: 0 };
-      const n = c.n + (there?.tools.get(id) ?? 0);
+      const n = c.n + there.reduce((t, x) => t + (x.tools.get(id) ?? 0), 0);
       // A tool their computer holds was used an unknown number of times where that computer told nothing.
-      kept.set(id, seesUse ? [n || !w.computer || there ? n : null, c.fails] : [null, 0]);
+      kept.set(id, seesUse ? [n || !w.computer || there.length ? n : null, c.fails] : [null, 0]);
     }
     if (kept.size) out.set(u.id, kept);
   }

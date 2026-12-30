@@ -91,7 +91,7 @@ export async function access(db: Db, orgId: string): Promise<Access> {
   const people = (
     await db.query<{ id: string; label: string; name: string; system_role: SystemRole | null; is_reader: boolean; can_create_workspaces: boolean; disabled: boolean; pending: boolean }>(
       `select id, coalesce(lower(email), subject) as label, coalesce(display_name, email, subject) as name, system_role, is_reader, can_create_workspaces, disabled_at is not null as disabled, pending_since is not null as pending
-         from users where org_id = $1 order by disabled_at is not null, lower(coalesce(display_name, email, subject))`,
+         from users where org_id = $1 and merged_into is null order by disabled_at is not null, lower(coalesce(display_name, email, subject))`,
       [orgId],
     )
   ).map((u) => ({ id: u.id, label: u.label, name: u.name, system: u.system_role, reader: u.is_reader, makesWorkspaces: u.can_create_workspaces, disabled: u.disabled, pending: u.pending, teams: teamsOf.filter((t) => t.user_id === u.id).map((t) => t.name) }));
