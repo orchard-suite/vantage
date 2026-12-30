@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.76.0](https://github.com/orchard-suite/vantage/compare/v11.75.0...v11.76.0) (2026-12-30)
+
+### Features
+
+* **vantage:** paste one chat's link into another ([23752f6](https://github.com/orchard-suite/vantage/commit/23752f64230e060a5080648a62fcf27eac33ce5c))
+
 ## [11.75.0](https://github.com/orchard-suite/vantage/compare/v11.74.2...v11.75.0) (2026-12-30)
 
 ### Features
