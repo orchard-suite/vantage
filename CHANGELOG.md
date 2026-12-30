@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.94.2](https://github.com/orchard-suite/vantage/compare/v11.94.1...v11.94.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** hold done until code is merged ([9897474](https://github.com/orchard-suite/vantage/commit/989747437f8d561e29854b2b56dd708b699b682f))
+* **vantage:** item tests skip the page beat ([0412876](https://github.com/orchard-suite/vantage/commit/0412876fb462be2cabcd4e7d66f1cfb953b835c1))
+
 ## [11.94.1](https://github.com/orchard-suite/vantage/compare/v11.94.0...v11.94.1) (2026-12-30)
 
 ### Bug Fixes
