@@ -31,10 +31,28 @@ describe('a plan said in plain words', () => {
 
   test('says the plan by what it does to whom, and by its counts when it has no plain words', () => {
     const one: Planned = { items: [grant('add', 'reader-app', 'shop-vault')] };
-    expect(plannedText(one)).toBe('reader-app gets 1 permission on shop-vault.');
+    expect(plannedText(one)).toBe('Lets reader-app read the secrets in shop-vault.');
     const mixed: Planned = { items: [grant('remove', 'old-app', 'shop-vault'), grant('add', 'reader-app', 'orders-vault'), { act: 'add', kind: 'azurerm_role_definition', name: 'reader', title: 'Reader', about: 'role' }] };
     expect(plannedText(mixed)).toBe('Makes 1 role, gives 1 access, and takes 1 away.');
     expect(plannedText({ items: mixed.items.map(({ act, kind, name }) => ({ act, kind, name })) })).toBe('Removes 1 and adds 2.');
+  });
+
+  test('a number never stands before a sentence sent as a kind', () => {
+    expect(plannedText({ items: [{ act: 'add', kind: 'Tool', name: 'ledger', about: '1 person gains it' }] })).toBe('Makes 1 tool.');
+  });
+
+  test('says where one access holds and why, and shows the edit behind it without counting it', () => {
+    const g = grant('add', 'reader-app', 'Ledger', { detail: 'Reads every account.' });
+    const planned: Planned = { items: [{ ...g, access: { ...g.access, can: 'use', in: 'Chat' } }], why: 'give the readers the ledger', edits: [{ title: 'tools.yaml', says: '1 tool added', code: '   - tool: map\n+  - tool: ledger' }] };
+    expect(reasonPartsOf([{ title: 'Planned', planned }])).toEqual([{ title: 'Planned', planned }]);
+    const html = whyOf('t', { parts: [{ title: 'Planned', planned }] }).html!;
+    expect(html).toContain('Lets reader-app use Ledger in Chat.');
+    expect(html).toContain('Why: give the readers the ledger');
+    expect(html).toContain('Reads every account.');
+    expect(html).toContain('The edit behind it');
+    expect(html).toContain('   - tool: map\n<span class="add">+  - tool: ledger</span>');
+    expect(html).toContain('aria-label="Access given 1"');
+    expect(html).not.toContain('class="ap-bar"');
   });
 
   test('nothing is lost: every fact and the whole plan text fold into the plan record', () => {

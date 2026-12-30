@@ -1,7 +1,7 @@
 /**
  * A plan said in words: one sentence for the whole plan, and the groups it
  * is read in, riskiest first. A plan whose backend said its things in plain
- * words is said by what it does to whom ("reader-app gets 1 permission on
+ * words is said by what it does to whom ("Lets reader-app read the secrets in
  * shop-vault."); any other by its counts ("Removes 1 and adds 2.").
  */
 import { PLANNED_ACTS, type Planned, type PlannedAct, type PlannedItem, type PlannedThing } from './reason-parts.ts';
@@ -44,7 +44,12 @@ export function plannedWho(p: Planned): PlannedThing | undefined {
   return shared(access.map((a) => `${a.who.title}\n${a.who.id ?? ''}`)) === undefined ? undefined : access[0]!.who;
 }
 
-/** The plan in one sentence. */
+/** The most words a kind of thing is named in. */
+const NOUN_WORDS = 3;
+/** Whether words name a kind of thing, so a number can stand before them: "managed identity" does; "1 person gains it" and a raw type such as `role_assignment` do not. */
+const isNoun = (s: string | undefined): s is string => !!s && !/[\d_.]/.test(s) && s.trim().split(/\s+/).length <= NOUN_WORDS;
+
+/** The plan in one sentence. A plan of one access says it whole: "Lets reader-app read the secret in app-token." */
 export function plannedText(p: Planned): string {
   if (!p.items.length) return 'Changes nothing.';
   if (!plainWords(p)) return sentence(listed(plannedCounts(p).map(([act, n]) => `${PLANNED_VERB[act]} ${num(n)}`)));
@@ -52,6 +57,12 @@ export function plannedText(p: Planned): string {
   // One person or thing gaining, or losing, access is the whole plan: say it as that.
   const who = plannedWho(p)?.title;
   if (who) {
+    const only = access.length === 1 ? access[0] : undefined;
+    if (only) {
+      const a = only.access!;
+      const does = `${a.can} ${a.on.title}${a.in ? ` in ${a.in}` : ''}.`;
+      return only.act === 'add' ? `Lets ${who} ${does}` : `${who} can no longer ${does}`;
+    }
     const on = shared(access.map((i) => i.access!.on.title));
     const about = shared(access.map((i) => i.access!.on.about?.toLowerCase()));
     const n = access.length;
@@ -62,7 +73,7 @@ export function plannedText(p: Planned): string {
   const things = p.items.filter((i) => !i.access);
   const of = (act: PlannedAct): PlannedItem[] => things.filter((i) => i.act === act);
   const made = of('add');
-  const madeAs = shared(made.map((i) => i.about?.toLowerCase()));
+  const madeAs = shared(made.map((i) => (isNoun(i.about) ? i.about : isNoun(i.kind) ? i.kind : undefined)?.toLowerCase()));
   const gives = access.filter((i) => i.act === 'add').length;
   const takes = access.filter((i) => i.act === 'remove').length;
   const changes = p.items.filter((i) => i.act === 'change').length;
