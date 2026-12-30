@@ -6771,8 +6771,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   open, mitigating, accepted, closed, realized. A request is filed by
   the space's members and the filers it names (VAN-2027: a filer
   files and opens nothing else; the organization's filer row, which a
-  space gets with its first request kind, is the open door), with its title and body, from
-  `/request/<space>`, the verbs, or a module; triage names its scope,
+  space gets with its first request kind, is the open door), with its title, its body, its type, and the labels that type asks, from
+  `/request/<space>`, the verbs, or a module. The types are a list in
+  the kind block (`types`: a name, a nature, the labels its form asks,
+  an owner, and whether its requests are open); the shipped kind lists a
+  question, a problem, and a change, a kind with its own list takes
+  that one in its place, and a new request takes its type's owner. Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,

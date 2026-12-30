@@ -65,6 +65,10 @@ Under **Who does each step** in the space's settings, three choices hold for all
 - **Design approved by**: the agent goes ahead when you tell it to work, or a person has to say yes.
 - **Built work checked by**: the proof is enough, or a second agent looks at it, or a person does.
 
+## List the types of request
+
+The kind for requests has one more thing: a list of what people can ask for. Each type has its own form and its own owner. [Choose what people can ask for](view:requests#types) says how to set it.
+
 ## Share a kind between teams
 
 A kind can build on another one. It then takes over that one's stages, and later changes to them. Its page says what it adds and what it leaves out.

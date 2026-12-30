@@ -67,6 +67,7 @@ practices:
     done: The team has it. You hear what they decide.
     yours: {label: See your open work, href: '/orchestrate?tab=work'}
     steps:
+      - {press: 'css input[value="label"]', say: 'Pick what you are asking for. Press Something new on a label.'}
       - {type: 'I need two labels for a large parcel', into: 'css #rq-title', say: 'Say what you need. Press the box and we type it.'}
       - {type: 'A sofa goes out in two boxes. Today I copy the second label by hand.', into: 'css #rq-body', say: 'Now say why. Press the next box.'}
       - {press: 'button "File the request"', say: 'Press File the request.'}
