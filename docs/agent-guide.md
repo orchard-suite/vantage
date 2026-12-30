@@ -5505,6 +5505,13 @@ the item that replaced it.
   that asks for the check. The check itself it makes only where proof
   makes it (guide#who-does-each-step). An item with no Done when is never
   finished this way, and none is while it waits on a run or a ruling.
+  Nor is one before its code is merged, whatever ticked its lines: the
+  hub waits while a commit a session made for it is not merged, and its
+  next turn names that commit. A commit made after it that names the
+  item, and is merged, stands for one that was amended or squashed. And
+  while an agent's run holds an item no commit names yet, the hub waits
+  for the run to let go, since it may still land one. A run whose work
+  has no code finishes it itself, with `finish`.
 - Work changes shape in one act each (VAN-0007), through `vantage_item`:
   - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
     criterion a part: a new item under SW-12, the line's words its title,

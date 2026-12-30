@@ -39,6 +39,7 @@ import { GRADES, weakest, type Grade } from './grade.ts';
 import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CarrierKind, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, finishMove, hasDeliveryPath, liveStep, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
+import { unmergedIn } from './unmerged.ts';
 import { partsLines } from './parts-lines.ts';
 import { ticketLines } from './ticket-lines.ts';
 import { checkMoveFrom, proofPass } from './proof-check.ts';
@@ -300,17 +301,20 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
-      const met = await linesMet(tx, s);
-      const finish = waits ? undefined : metFinish(def, s, proof, met, check);
+      const lined = await linesMet(tx, s);
+      // Work with a commit not merged yet is not done, whatever ticked its lines (VANW-1456).
+      const unmerged = lined && s.class !== 'done' && (await unmergedIn(tx, [s])).has(s.id);
+      const met = lined && !unmerged;
+      const finish = waits || mayLand(s, proof) ? undefined : metFinish(def, s, proof, met, check);
       if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
       // Where proof checks built work, it passes the check too (VAN-3135).
       // On every kind that draws the check, the root's review too (VAN-3152).
-      const pass = waits ? undefined : await proofPass(tx, orgId, def, s, proof);
+      const pass = waits || unmerged ? undefined : await proofPass(tx, orgId, def, s, proof);
       if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), (await linesMet(tx, s)) ? PASSED : PASSED_UNLINED);
       const back = dropped && !tracked ? backFromProof(def, s) : undefined;
       if (back) s = await hubMove(tx, orgId, def, s, back, proof, told, await namer(), SENT_BACK);
       // Past its check with nothing to ship, it is done: no commit names it and no open part or proof box waits (VAN-3153).
-      for (const to of worked && !tracked && !waits ? nothingToShip(def, s, proof) : []) {
+      for (const to of worked && !tracked && !waits && !unmerged ? nothingToShip(def, s, proof) : []) {
         const was = s;
         const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: NOTHING_TO_SHIP, ...(classOf(def, to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${to}: ${NOTHING_TO_SHIP}`, named: await namer() });
@@ -393,6 +397,9 @@ async function linesMet(tx: Db, s: ItemState): Promise<boolean> {
   return allMet(criteriaOf(body, s.ticks));
 }
 
+/** Whether an agent's live run is on an item no commit names yet: the run may still land one (VAN-3153), so the hub reports nothing done for it. */
+const mayLand = (s: Pick<ItemState, 'claim'>, proof: Proof): boolean => !proof.commits.length && heldNow({ holders: [], claim: s.claim }) && !!s.claim?.agentId;
+
 const NOTHING_TO_SHIP = 'nothing to ship: no commit names it';
 
 /**
@@ -449,7 +456,8 @@ const mayStop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean =
 /**
  * The finish the hub makes for an open item whose every Done when line is
  * met and whose every commit a release carries (VAN-3128), held or not
- * (VAN-3136); none for an item with no Done when, or whose kind draws no
+ * (VAN-3136), unless a commit made for it waits to be merged or its run may
+ * still land one (VANW-1456); none for an item with no Done when, or whose kind draws no
  * finish from where it stands.
  */
 function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean, check: StepLevel<'check'>): ReturnType<typeof finishMove> {
