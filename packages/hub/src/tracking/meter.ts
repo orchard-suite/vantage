@@ -9,13 +9,17 @@
  * hub knows: claims come from the session, from commits, and from orders,
  * and an agent often claims as it finishes. So the sitting is the run's
  * time since it last finished anything, or since it started, and from the
- * time its claim says the work began when that is later. A meter that is
+ * time its claim says the work began when that is later. Work filed after
+ * it was done says when it ended too, and then only the minutes between
+ * the two count: what the run worked since the one, less what it worked
+ * since the other. A meter that is
  * off, slow, or answers nonsense leaves the record as the run sent it and
  * never holds the finish.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import type { Filed } from './began.ts';
 import type { RunRecord } from './state.ts';
 
 /** How long a finish waits for the meter. */
@@ -67,6 +71,13 @@ export async function meterRun(ctx: AppContext, run: string, since: Date | undef
     ctx.log.warn('run.meter.failed', { run, error: err instanceof z.ZodError ? 'an answer in a shape the hub does not read' : err instanceof Error ? err.message : String(err) });
     return undefined;
   }
+}
+
+/** What the meter says of work that was over before it was filed: the run's cost, and the seconds it worked from when the work began to when it ended. */
+export async function meterFiled(ctx: AppContext, run: string, filed: Filed): Promise<Metered | undefined> {
+  const [from, after] = await Promise.all([meterRun(ctx, run, filed.began), meterRun(ctx, run, filed.ended)]);
+  // Without both answers the time between is not known, and no seconds reads as that.
+  return from && { ...from, seconds: after ? Math.max(0, from.seconds - after.seconds) : 0 };
 }
 
 /**

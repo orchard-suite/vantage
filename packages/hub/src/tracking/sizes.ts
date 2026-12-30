@@ -19,7 +19,7 @@ import { once } from '../load/loader.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import type { KindDef } from './kinds.ts';
 import { tookText } from './runs-text.ts';
-import { CLAIM_BEGAN } from './began.ts';
+import { CLAIM_BEGAN, RUN_ENDED } from './began.ts';
 import { onScale } from './kinds.ts';
 import { bandText, SIZE_BANDS, SIZES, type Size } from './size-scale.ts';
 
@@ -65,12 +65,12 @@ export const overruns = (finished: number, over: number): boolean => finished >=
 /**
  * A select of one run record `e`'s sitting: its time, as `seconds`, what
  * the record gives, else the time from the item's first claim since its
- * run before this one to the record, null when the run took no claim;
+ * run before this one to when the record says its work ended, null when the run took no claim;
  * `given`, whether the record gave it; and its `estimate`, in seconds, the
  * first a claim in the sitting carried.
  */
 const RUN_SQL = (e: string): string =>
-  `select coalesce((${e}.data -> 'run' ->> 'seconds')::float8, extract(epoch from ${e}.at - s.start)::float8) as seconds, ${e}.data -> 'run' ? 'seconds' as given, s.estimate
+  `select coalesce((${e}.data -> 'run' ->> 'seconds')::float8, extract(epoch from coalesce(${RUN_ENDED(e)}, ${e}.at) - s.start)::float8) as seconds, ${e}.data -> 'run' ? 'seconds' as given, s.estimate
      from (select min(${CLAIM_BEGAN('c')}) as start, (array_agg((c.data ->> 'estimate')::float8 order by c.position) filter (where c.data ? 'estimate'))[1] as estimate
              from item_events c where c.item_id = ${e}.item_id and c.type = 'claimed' and c.position < ${e}.position
               and c.position > coalesce((select max(q.position) from item_events q where q.item_id = ${e}.item_id and q.type = 'ran' and q.position < ${e}.position), 0)) s`;

@@ -252,7 +252,7 @@ export function runView(v: RunInput): RunView {
     lastSteps: shownTo < r.total ? `${runHref(r.id)}?steps=last` : null,
     ended: f ? endedOf(f, r, key, v.pickUp ?? null) : null,
     loose,
-    items: r.items.map((i) => ({ key: key(i.key), title: i.title, stands: i.shipped ? `shipped in ${tookText(Date.parse(i.shipped) - Date.parse(i.claimed))}` : `not shipped, ${i.state}`, releases: i.releases })),
+    items: r.items.map((i) => ({ key: key(i.key), title: i.title, stands: i.tookMs !== null ? `shipped in ${tookText(i.tookMs)}` : `not shipped, ${i.state}`, releases: i.releases })),
     filed: r.filed.map((x) => key(x.key)),
     summaries: r.items.flatMap((i) => (i.summary ? [{ key: key(i.key), text: i.summary.split('\n')[0]!.slice(0, 300) }] : [])),
     proofs: r.items.flatMap((i) => i.proof.map((proof) => ({ key: key(i.key), proof }))),

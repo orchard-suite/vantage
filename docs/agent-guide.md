@@ -6901,7 +6901,9 @@ note you may change has Edit or retract under it.
   Where the hub's estate runs a meter, the hub asks it as the run
   finishes: the record's `seconds` are the minutes the run used tokens
   since its work on the item began, and a finish with no `cost` carries
-  what the meter says the run cost. Send `cost` only when your runtime
+  what the meter says the run cost. A finish of work you did before it had
+  an item says when that work was over in `ended`
+  (guide#what-work-needs-an-item). Send `cost` only when your runtime
   reported one. The skill `vantage-work` walks through it.
 <!-- bridge -->- `vantage_checkout` of a type's list writes its items as files under
   `work/<space>/<kind>/`; a new file there is a new item of that type on
@@ -7373,7 +7375,14 @@ A session's own person may still ask for work already done to be filed
 ("file what you did"). Then write the item for what was done, claim it
 with when the work began (`{"item": "SW-12", "claim": true, "began":
 "turn"}`, or `"session"`, or the instant), tick each line with its
-evidence, and finish it. Only an agent's run says `began`.
+evidence, and finish it with when the work ended (`"finish": {"summary":
+"...", "ended": "turn"}`). `turn` in `ended` is when your person last
+wrote: say it when the work was over before they asked you to file it,
+and give the instant when it ended earlier. Work done yesterday and filed
+today then reads as the hour it took, not as a day. The hub takes an end
+after the work began and no later than now, and only for a claim that
+said `began`: work you claim before you start ends with its finish. Only
+an agent's run says `began` or `ended`.
 
 ### Analytics
 
@@ -11840,7 +11849,8 @@ anyone for an estimate.
   meter, the hub fills `seconds` from it as the run finishes: the
   minutes the run used tokens since its work on the item began (its
   last finish, its start, or the `began` its claim gave, whichever is
-  latest), so a test suite or a person awaited is not counted. Read it before you size new work.
+  latest), so a test suite or a person awaited is not counted. Work filed
+  after it was done counts from its `began` to its `ended`. Read it before you size new work.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its
   size, in agent clock time. With no measure for a size, say so and

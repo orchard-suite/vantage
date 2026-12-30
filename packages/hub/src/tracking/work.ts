@@ -32,9 +32,9 @@ import { sameSession } from './wake.ts';
 import { wakeHolds } from './wake-hold.ts';
 import { budgetStop } from './budget.ts';
 import { builderTakes } from './go.ts';
-import { beganOf } from './began.ts';
+import { beganOf, endedOf } from './began.ts';
 import { beatClaims } from './store.ts';
-import { meterRun, metered, sittingSince } from './meter.ts';
+import { meterFiled, meterRun, metered, sittingSince } from './meter.ts';
 import { bandOf, bandText } from './size-scale.ts';
 import { handedText, handoutGos } from './go-handout.ts';
 import { giveWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
@@ -155,7 +155,9 @@ export async function renew(ctx: AppContext, p: Principal, ref: string, _key: st
 export interface FinishInput {
   /** The state to move to, through the gate. */
   readonly move?: string | undefined;
-  readonly run: RunRecord;
+  readonly run: Omit<RunRecord, 'ended'>;
+  /** When the work was over, for work a session did before it had an item (VAN-3169): `turn`, or an instant. */
+  readonly ended?: string | undefined;
 }
 
 /** Ends a run in one call: its run record, its move, and letting the item go, each its own event. */
@@ -171,7 +173,8 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   const f = await findItem(ctx, p, ref);
   // The meter times the run from when its work on the item began, which only the hub knows (VAN-3124).
   const run = runOf(p);
-  const r = metered(sent, await meterRun(ctx, run, await sittingSince(ctx.db, p.orgId, run, f.item.id)));
+  const filed = await endedOf(ctx.db, p.orgId, actorOf(p).run ?? undefined, f.item.id, input.ended);
+  const r = metered(sent, filed ? await meterFiled(ctx, run, filed) : await meterRun(ctx, run, await sittingSince(ctx.db, p.orgId, run, f.item.id)));
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   const mine = !!f.item.claim && claimedBy(f.item.claim, p);
@@ -182,7 +185,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; the run that holds it finishes it`);
-    const events: { id: string; data: EventData }[] = [{ id: s.id, data: { type: 'ran', run: { summary: r.summary.trim(), proof: r.proof, ...(r.handoff?.trim() ? { handoff: r.handoff.trim() } : {}), ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.cost ? { cost: r.cost } : {}) } } }];
+    const events: { id: string; data: EventData }[] = [{ id: s.id, data: { type: 'ran', run: { summary: r.summary.trim(), proof: r.proof, ...(r.handoff?.trim() ? { handoff: r.handoff.trim() } : {}), ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(filed ? { ended: filed.ended.toISOString() } : {}), ...(r.cost ? { cost: r.cost } : {}) } } }];
     let moved = '';
     if (to && to !== s.state) {
       const gate = checkMove(def, s, to, f.caller, members, { note: r.summary, ground });

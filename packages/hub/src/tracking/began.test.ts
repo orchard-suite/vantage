@@ -4,6 +4,7 @@ import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
+import { refreshFacts } from '../analytics/count.ts';
 import { runSpans } from '../floor/spans.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
@@ -12,6 +13,8 @@ import { beat } from './liveness.ts';
 import { setTurn } from './rest.ts';
 import type { EventData } from './state.ts';
 import { move, put, release } from './write.ts';
+import { runAction } from '../mcp/item-tools.ts';
+import { runWhole } from './runs.ts';
 import { claim, finish } from './work.ts';
 import { keyedRun, registerRunKey, runKeyPrincipal } from './run-key.ts';
 import { RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER } from '@vantage/mcp';
@@ -55,6 +58,48 @@ describe('a claim says when its work began', () => {
     expect(eventWhat(event.data)).toContain('for work it began');
     await finish(t.ctx, session, key, { move: 'done', run: { summary: 'Patched both and checked each one answers.', proof: [] } }, 'f1');
     expect(await outline(t.ctx, ada.principal, parseAddress('SW#sizes'))).toContain('clock time: median 40 m');
+  });
+
+  test('work filed after it was done ends when its finish says, on its bar, its run, its size, and its counted time', async () => {
+    const { t, ada, session, key } = await seeded();
+    const began = ago(100);
+    const ended = ago(60);
+    await claim(t.ctx, session, key, undefined, 'c1', undefined, undefined, began);
+    await finish(t.ctx, session, key, { move: 'done', ended, run: { summary: 'Patched both.', proof: [] } }, 'f1');
+    expect((await runSpans(t.ctx, ada.principal, ['sess-1'], new Date(Date.now() - 180 * MINUTE))).map((s) => [s.from, s.to])).toEqual([[began, ended]]);
+    const run = await runWhole(t.ctx, ada.principal, 'sess-1');
+    expect(run.items.map((i) => i.tookMs)).toEqual([40 * MINUTE]);
+    // It shipped when it was filed; only the time it took ends with the work.
+    expect(Date.now() - Date.parse(run.items[0]!.shipped!)).toBeLessThan(MINUTE);
+    expect(run.events.map((e) => eventWhat(e.data)).join('\n')).toContain('work that ended');
+    expect(await outline(t.ctx, ada.principal, parseAddress('SW#sizes'))).toContain('clock time: median 40 m');
+    await refreshFacts(t.ctx.db, ada.principal.orgId);
+    expect((await t.ctx.db.query<{ value: number }>("select value from work_facts where fact = 'shipped'")).map((f) => Math.round(f.value / MINUTE))).toEqual([40]);
+  });
+
+  test('an end is after the work began, never after now, and only for work its claim said began before it', async () => {
+    const { t, ada, session, key } = await seeded();
+    const said = async (ended: string, p: Principal = session): Promise<[number, string]> => {
+      const e = await refusal(finish(t.ctx, p, key, { ended, run: { summary: 'Patched both.', proof: [] } }, undefined));
+      return [e.status, e.message];
+    };
+    // Work claimed before it starts ends with its finish.
+    await claim(t.ctx, session, key, undefined, 'c1');
+    expect(await said(ago(10))).toEqual([400, expect.stringContaining('claim the item with began first')]);
+    await release(t.ctx, session, key, undefined, 'r1');
+    await claim(t.ctx, session, key, undefined, 'c2', undefined, undefined, ago(40));
+    expect(await said(ago(50))).toEqual([400, expect.stringContaining('after the work began')]);
+    expect(await said(new Date(Date.now() + 5 * MINUTE).toISOString())).toEqual([400, expect.stringContaining('never after now')]);
+    expect(await said('last night')).toEqual([400, expect.stringContaining('ended is turn')]);
+    expect(await said('turn')).toEqual([400, expect.stringContaining('has not heard when this turn started')]);
+    expect(await said(ago(10), ada.principal)).toEqual([400, expect.stringContaining("an agent's finish")]);
+    expect(await t.ctx.db.query("select 1 from item_events where type = 'ran'")).toEqual([]);
+    // The turn that asked for the filing is when the work was over.
+    await setTurn(t.ctx, session, 'sess-1', 'agent');
+    await t.ctx.db.query("update runs set turn_at = now() - interval '15 minutes' where id = 'sess-1'");
+    await runAction(t.ctx, session, { item: key, finish: { summary: 'Patched both.', ended: 'turn' } });
+    const ended = (await t.ctx.db.query<{ ended: string }>("select data -> 'run' ->> 'ended' as ended from item_events where type = 'ran'"))[0]!.ended;
+    expect(Math.round((Date.now() - Date.parse(ended)) / MINUTE)).toBe(15);
   });
 
   test('turn and session name the instants the hub knows: when its person last wrote, and when the session opened', async () => {
