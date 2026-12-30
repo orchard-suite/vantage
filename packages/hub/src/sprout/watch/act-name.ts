@@ -7,6 +7,7 @@
  * never a value. A call that stays on the agent's own machine (a shell, a
  * file, its own bookkeeping) reaches no app and is not counted.
  */
+import { shippedShelf } from '../../jobs/shipped.ts';
 import { WEB_TOOLS } from '../web.ts';
 
 export interface Act {
@@ -17,7 +18,8 @@ export interface Act {
 /** The app of the hub itself, whatever name an agent's server gives it. */
 export const HUB_APP = 'vantage';
 export const WEB_APP = 'web';
-const HUB_SERVERS = new Set(['hub', 'hub-person', 'vantage', 'vantage-journal', 'journal']);
+/** The names a runtime gives the hub's own server: what a job lends it as is a shelf tool the hub ships. */
+const HUB_SERVERS = new Set(['hub', 'hub-person', 'vantage', 'vantage-journal', 'journal', ...shippedShelf().map((t) => t.id)]);
 
 const record = (v: unknown): Record<string, unknown> | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
 /** The text verbs of the hub: a door that calls one by its route does what the tool of its name does. */

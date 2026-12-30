@@ -80,7 +80,7 @@ describe("Sprout's admin page", () => {
 
   test('one cause is one problem and one line, whichever call or door it broke, and a background job is never called people', async () => {
     const door = (path: string, tool = 'mcp__hub-person__call') => actOf(tool, { method: 'GET', path });
-    expect([door('/api/v1/text/read'), door('/text/read', 'mcp__hub__call'), actOf('mcp__plugin_vantage_vantage__vantage_read', {})].map((a) => `${a?.app}/${a?.act}`)).toEqual(Array(3).fill('vantage/vantage_read'));
+    expect([door('/api/v1/text/read'), door('/text/read', 'mcp__hub__call'), door('/text/read', 'mcp__grader__call'), actOf('mcp__plugin_vantage_vantage__vantage_read', {})].map((a) => `${a?.app}/${a?.act}`)).toEqual(Array(4).fill('vantage/vantage_read'));
     const t = await hub();
     const { admin, owner } = t.made;
     const job = (await createConversation(t.ctx.db, owner, 'claude-test', SHARED_HOST)).id;
@@ -107,20 +107,23 @@ describe("Sprout's admin page", () => {
     const db = await blankDatabase();
     await migrate(db, silentLogger, before);
     await db.query("insert into orgs (id, name, slug) values ('o', 'Acme', 'acme')");
-    await db.query("insert into sprout_day_counts (org_id, day, what, key, n, total) values ('o', '2026-12-28', 'act', 'vantage/GET /api/v1/text/read', 3, 1), ('o', '2026-12-28', 'act', 'vantage/GET /text/read', 4, 2), ('o', '2026-12-28', 'act', 'vantage/vantage_read', 5, 0), ('o', '2026-12-28', 'act', 'mail/search', 2, 2)");
+    await db.query("insert into sprout_day_counts (org_id, day, what, key, n, total) values ('o', '2026-12-28', 'act', 'vantage/GET /api/v1/text/read', 3, 1), ('o', '2026-12-28', 'act', 'vantage/GET /text/read', 4, 2), ('o', '2026-12-28', 'act', 'vantage/vantage_read', 5, 0), ('o', '2026-12-28', 'act', 'mail/search', 2, 2), ('o', '2026-12-28', 'act', 'grader/GET /api/v1/text/read', 1, 1)");
     const problem = (id: string, app: string, act: string, kind: string, state: string, day: number) => db.query('insert into sprout_problems (id, org_id, app, act, kind, state, began_at, last_at, closed_at) values ($1, $2, $3, $4, $5, $6, $7, $7, $8)', [id, 'o', app, act, kind, state, `2026-12-${day}`, state === 'closed' ? `2026-12-${day}` : null]);
     await problem('p1', 'vantage', 'GET /api/v1/text/read', 'refused', 'fixing', 22);
     await problem('p2', 'vantage', 'GET /text/read', 'refused', 'open', 24);
     await problem('p3', 'vantage', 'POST /api/v1/items/{}/holds', 'refused', 'open', 23);
     await problem('p4', 'web', 'fetch', 'other', 'open', 23);
     await problem('p5', 'vantage', 'vantage_read', 'refused', 'closed', 20);
-    for (const id of ['p1', 'p2', 'p4']) await db.query("insert into sprout_incidents (id, org_id, kind, what, says) values ('i' || $1, 'o', 'app', 'x/' || $1, $1)", [id]);
+    await problem('p6', 'grader', 'GET /jobs/grades', 'refused', 'open', 26);
+    await problem('p7', 'grader', 'GET /api/v1/jobs/grades', 'missing', 'open', 26);
+    for (const id of ['p1', 'p2', 'p4', 'p6']) await db.query("insert into sprout_incidents (id, org_id, kind, what, says) values ('i' || $1, 'o', 'app', 'x/' || $1, $1)", [id]);
     await migrate(db, silentLogger);
-    expect(await db.query('select key, n, total from sprout_day_counts order by key')).toEqual([{ key: 'mail/search', n: 2, total: 2 }, { key: 'vantage/vantage_read', n: 12, total: 3 }]);
+    expect(await db.query('select key, n, total from sprout_day_counts order by key')).toEqual([{ key: 'mail/search', n: 2, total: 2 }, { key: 'vantage/vantage_read', n: 13, total: 4 }]);
     expect(await db.query('select id, state, acts from sprout_problems order by id')).toEqual([
-      { id: 'p1', state: 'open', acts: ['POST /items/{}/holds', 'vantage_read'] },
+      { id: 'p1', state: 'open', acts: ['GET /jobs/grades', 'POST /items/{}/holds', 'vantage_read'] },
       { id: 'p4', state: 'closed', acts: ['open_page'] },
       { id: 'p5', state: 'closed', acts: ['vantage_read'] },
+      { id: 'p7', state: 'open', acts: ['GET /jobs/grades'] },
     ]);
     expect(await db.query('select says, what from sprout_incidents order by id')).toEqual([{ says: 'p1', what: 'vantage/refused' }, { says: 'p4', what: 'web/other' }]);
     await db.close();
