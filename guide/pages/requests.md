@@ -156,6 +156,24 @@ Another app in your organization can send requests too, such as a **Send feedbac
 
 The app can say which type each request is, and fill in what that type asks. Requests from the app then arrive in **Incoming** like any other. If the app sends the same one twice, Vantage keeps one.
 
+The app says who asked: the person signed in to it. The request is theirs, even if they have never opened Vantage. They find it here the first time they sign in with the same email.
+
+To know where a person was, add two labels to your request list, such as **Page** and **Version**, and have your feedback type ask for them. The app fills them in, so the person never has to.
+
+### Secrets are taken out first {#app-secrets}
+
+People paste things they should not: a password, a key, a picture with a token in it. Vantage looks for these before anyone can read the request, a person or an agent.
+
+- **In the words**, Vantage cuts out the secret and keeps the rest. You see `[masked secret]` in its place.
+- **In a text file**, it does the same.
+- **In a picture or a PDF**, it reads the words it can see. If one is a secret, Vantage deletes the whole file.
+
+A file shows on the request a short time after the words, once it has been read. An app can send up to 5 files with a request, up to 10 MB each and 25 MB together. A text file can be up to 2 MB, and a PDF up to 20 pages.
+
+Vantage also deletes a file it cannot read, such as a zip, a moving picture, or a PDF with a password.
+
+The request's timeline says what was taken out: the kind of secret, never the secret, and the name of any file that is gone. When you see one, ask the person to change that secret. It has already been typed somewhere it should not be.
+
 ```quiz
 - word: triage
   means: 'Sorting requests, and finding the problem behind each one'

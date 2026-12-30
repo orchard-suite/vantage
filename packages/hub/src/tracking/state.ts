@@ -25,7 +25,7 @@ import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
-export type { Choice, QuestionShape };
+import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -224,8 +224,8 @@ export type EventData =
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
   | { readonly type: 'erased'; readonly reason: string }
-  /** Values shaped like a secret that a source brought in, masked where the item keeps them (VANW-909); the item is flagged so its owner has them rotated at the source. */
-  | { readonly type: 'masked'; readonly count: number }
+  /** What the hub kept out for looking like a secret (`masked.ts`): a value masked, or a file an app sent that it deleted. The item is flagged, so its people have the secret changed. */
+  | MaskedEvent | WithheldEvent
   // A discard and its undo (VAN-3109); `to` is the id of the item that replaced it.
   | { readonly type: 'discarded'; readonly by: string; readonly note: string; readonly to?: string }
   | { readonly type: 'restored'; readonly by: string; readonly note?: string }
@@ -583,7 +583,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld':
       return s;
   }
 }

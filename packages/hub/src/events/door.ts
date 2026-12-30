@@ -10,6 +10,14 @@
  * as what the request is about; the kind checks them as it checks any
  * put. The same event sent twice files one request.
  *
+ * What it files comes from outside, typed by a person into an app, so it is
+ * swept before anything reads it (VANW-1435, Orchard decision 1026): a
+ * value shaped like a secret is cut out of the words before the request is
+ * made, and a file waits apart until its own sweep (`file-sweep.ts`). The
+ * item says which kind was kept out, and so does the answer, so the app can
+ * tell the person to change it. An asker the hub has not met is a pending
+ * person, known by the address the app gives.
+ *
  * It takes the catalog's event that runs ended (ORC-1019), a hint too: the
  * hub reads each named run that an open item waits on (`catalog/runs.ts`).
  *
@@ -27,6 +35,7 @@
  * only on what that look reads (`tracking/step-wake.ts`).
  */
 import { z } from 'zod';
+import { maskSecrets } from '@vantage/connectors';
 import { CatalogThingSchema } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -37,9 +46,12 @@ import { kindById, kindNamed } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { checkScope } from '../tracking/owner.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
-import { TITLE_MAX } from '../tracking/state.ts';
+import { LABEL_TEXT_MAX, TITLE_MAX } from '../tracking/state.ts';
 import { parseCloudEvent } from './envelope.ts';
-import { personByAddress } from '../auth/people.ts';
+import { sha256 } from '../crypto.ts';
+import { noteOn } from '../tracking/attach-write.ts';
+import { holdFiles, sentFiles, SentFilesSchema } from './sent-files.ts';
+import { personVouched } from '../auth/people.ts';
 import { hearWaits, WAITS_EVENT } from '../catalog/waits.ts';
 import { hearRuns, RUNS_EVENT } from '../catalog/runs.ts';
 import { hearTickets, TRACKER_EVENT } from '../sources/mirror-heard.ts';
@@ -58,14 +70,32 @@ const RequestData = z
     title: z.string().min(1).max(TITLE_MAX),
     body: z.string().max(20_000).optional(),
     scope: z.string().min(1).max(200),
-    /** The person who asks, by their email in the hub. */
+    /** The person who asks, by their email: the one signed in to the app, as its server knows them. */
     asker: z.email(),
     /** The request kind to file into, by prefix; needed only when the app works more than one. */
     kind: z.string().min(1).max(12).optional(),
     /** Labels the request kind declares, checked as a put checks them. */
     labels: z.record(z.string().min(1).max(64), z.union([z.string().max(500), z.number()])).optional(),
+    /** Files that go with it, such as a picture of the page. */
+    files: SentFilesSchema.optional(),
   })
   .strict();
+
+/** One request as the door files it: every word swept, and the kinds of secret that were cut out. */
+function sweptWords(d: z.infer<typeof RequestData>): { readonly title: string; readonly body?: string; readonly labels?: Record<string, string | number>; readonly count: number; readonly kinds: readonly string[] } {
+  let count = 0;
+  const kinds = new Set<string>();
+  const m = (text: string, max: number): string => {
+    const r = maskSecrets(text, { outside: true });
+    count += r.count;
+    for (const k of r.kinds) kinds.add(k);
+    return r.count ? r.text.slice(0, max) : text;
+  };
+  const title = m(d.title, TITLE_MAX);
+  const body = d.body === undefined ? undefined : m(d.body, Infinity);
+  const labels = d.labels && Object.fromEntries(Object.entries(d.labels).map(([k, v]) => [k, typeof v === 'string' ? m(v, LABEL_TEXT_MAX) : v]));
+  return { title, ...(body !== undefined ? { body } : {}), ...(labels ? { labels } : {}), count, kinds: [...kinds] };
+}
 
 const WaitsData = z.object({ people: z.array(z.string().min(3).max(320)).min(1).max(1_000) }).strict();
 
@@ -87,8 +117,14 @@ const EntitiesData = z.object({ entities: z.array(CatalogThingSchema).min(1).max
 
 const TrackerData = z.object({ site: z.url().max(500), keys: z.array(z.string().min(3).max(100)).min(1).max(1_000) }).strict();
 
+/** What an app hears of the request it sent: its key, the kinds of secret cut from its words, and how many files wait on their sweep. */
+export interface FiledAnswer extends WriteAnswer {
+  readonly secrets?: readonly string[];
+  readonly files?: number;
+}
+
 /** What the door did with one event: a request filed, or the people whose approvals it reads again. */
-export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number } | { readonly event: 'heard'; readonly steps: number; readonly found: number; readonly kept: number };
+export type DoorAnswer = { readonly event: 'filed'; readonly answer: FiledAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number } | { readonly event: 'heard'; readonly steps: number; readonly found: number; readonly kept: number };
 
 /** Takes one event after checking its sender: files the request it carries, or reads again what waits on the people it names. */
 export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<DoorAnswer> {
@@ -148,7 +184,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   }
   if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, ${FORGE_EVENT}, ${THINGS_EVENT}, or ${ENTITIES_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
-  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels, files }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
   const kinds = [];
   const works = await appKindIds(ctx.db, app);
@@ -160,10 +196,20 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   }
   if (d.kind && !(asked && works.includes(asked.id))) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${d.kind}`);
   if (kinds.length !== 1) throw badRequest(kinds.length ? `app ${app.name} works ${kinds.length} request kinds; name one with data.kind: ${kinds.map((k) => k.address).join(', ')}` : `app ${app.name} works no request kind${d.kind ? ` named ${d.kind}` : ''}; a request kind builds on the shipped request`);
-  const asker = await personByAddress(ctx.db, p.orgId, d.asker);
-  if (!asker) throw new HttpError(422, `no person ${d.asker} in this organization; the asker is a person of the hub`);
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
-  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
-  ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
-  return { event: 'filed', answer };
+  const files = sentFiles(d.files ?? []);
+  const words = sweptWords(d);
+  const asker = await personVouched(ctx.db, p.orgId, d.asker);
+  if (!asker || asker.disabled) throw new HttpError(422, `${d.asker} asks for nothing here: ${asker ? 'their account is disabled' : 'it is no address the hub reads'}`);
+  const filing = `event:${event.source}:${event.id}`.slice(0, 200);
+  const answer = await put(ctx, p, { kind: kinds[0]!.address, title: words.title, copied: true, ...(words.body !== undefined ? { body: words.body } : {}), ...(words.labels ? { labels: words.labels } : {}), scope, asker: asker.userId }, filing);
+  // Each step after the filing is done once for an event, so one sent again finishes what the first did not.
+  if (words.count || files.length) {
+    const item = await maybe<{ item_id: string }>(ctx.db, 'select item_id from item_event_keys where org_id = $1 and key = $2', [p.orgId, filing]);
+    const sent = `${event.source}\n${event.id}`;
+    if (item && words.count) await noteOn(ctx, p, item.item_id, { type: 'masked', count: words.count, kinds: words.kinds }, `swept:${await sha256(sent)}`);
+    if (item) await holdFiles(ctx, p.orgId, app.client_id, item.item_id, sent, files);
+  }
+  ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status, secrets: words.kinds, files: files.length });
+  return { event: 'filed', answer: { ...answer, ...(words.kinds.length ? { secrets: words.kinds } : {}), ...(files.length ? { files: files.length } : {}) } };
 }

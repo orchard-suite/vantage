@@ -55,6 +55,10 @@ export function blank(d: EventData): EventData {
       return { type: 'confidence', level: d.level };
     case 'attached':
       return { ...d, name: ERASED };
+    case 'masked':
+      return { ...d, ...(d.file !== undefined ? { file: ERASED } : {}) };
+    case 'withheld':
+      return { ...d, file: ERASED };
     case 'detached':
       return { ...d, name: ERASED, note: '' };
     case 'ran':

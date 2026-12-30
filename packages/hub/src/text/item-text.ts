@@ -145,7 +145,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.mirrored ? { [READ_ONLY]: true, [EDIT_AT]: c.mirrored.editAt } : c.source ? { [CAME_FROM]: c.source.url } : {}),
     ...(c.revision ? { revision: c.revision } : {}),
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
-    ...(c.masked ? { secrets: `flagged: masked ${c.masked} ${c.masked === 1 ? 'value' : 'values'} shaped like a secret that its source brought in; rotate ${c.masked === 1 ? 'it' : 'them'} where ${c.masked === 1 ? 'it' : 'they'} came from` } : {}),
+    ...(c.secrets ? { secrets: `flagged: ${c.secrets}` } : {}),
     ...(c.proof ? { proof: c.proof } : {}),
     ...(c.code ? { code: codeLine(c.code) } : {}),
     ...(c.showcase ? { showcase: c.showcase } : {}),
