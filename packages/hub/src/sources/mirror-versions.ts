@@ -27,7 +27,8 @@ import { defaultsFor } from '../tracking/owner.ts';
 import { TITLE_MAX, type EventData, type LabelValue } from '../tracking/state.ts';
 import { versionRef, VERSION_REF } from '../tracking/version-ref.ts';
 import { commit, saveBody } from '../tracking/write.ts';
-import { mirrorFrom, reconcileLinks, type MirrorRow } from './mirror.ts';
+import { reconcileLinks } from './mirror-links.ts';
+import { mirrorFrom, type MirrorRow } from './mirror.ts';
 import { declareLabels } from './mirror-kind.ts';
 
 /** The states of the shipped milestone a version takes: due, released, and put away. */

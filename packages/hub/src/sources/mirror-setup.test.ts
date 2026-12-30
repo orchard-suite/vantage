@@ -200,6 +200,9 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const programs = { ...SETUP.boards[0]!, name: 'Programs', filter: 'project = SHOP AND ("Client Program" = Internal OR cf[10050] = "Beacon Retail")' };
     await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [programs], fields: [{ id: 'customfield_10050', name: 'Client Program' }] });
     expect((await m.views())[0]!.query).toBe('(label: program=Internal or label: "program=Beacon Retail")');
+    // The issue type every mirror carries is a filter's clause by the name Jira writes it with.
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [{ ...SETUP.boards[0]!, name: 'Epics', filter: 'project = SHOP AND issuetype in (Epic, "New Feature")' }] });
+    expect((await m.views())[0]!.query).toBe('(label: type=Epic or label: "type=New Feature")');
   });
 
   test("a kind mirrored before takes the workflow's moves on its next run, each for the nearest role, and says each who and each rule it does not carry (VAN-3175)", async () => {

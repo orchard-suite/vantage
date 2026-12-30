@@ -47,8 +47,8 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
     expect((await put(s, MAPPED)).status).toBe(200);
     const r = await s.push([ticket('SHOP-1', { fields: FIELDS }), ticket('SHOP-2', { fields: { ...FIELDS, Components: f('Web') } })]);
     expect(r).toMatchObject({ created: 2, warnings: [] });
-    expect(Object.keys(r.unmapped).filter((k) => k !== 'Issue Type (went to shop-jira/shop)')).toEqual([]);
-    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', tags: 'checkout, mobile', components: 'Payments, Web', estimate: 8, remaining: 2, spent: 6, due: '2026-03-01' });
+    expect(Object.keys(r.unmapped)).toEqual([]);
+    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', type: 'Task', tags: 'checkout, mobile', components: 'Payments, Web', estimate: 8, remaining: 2, spent: 6, due: '2026-03-01' });
     expect(await keys(s, 'label: components=Web')).toEqual(['SHOP-1', 'SHOP-2']);
     expect(await keys(s, 'label: components=Payments')).toEqual(['SHOP-1']);
     expect(await keys(s, 'label: tags=mobile')).toEqual(['SHOP-1', 'SHOP-2']);
@@ -65,10 +65,23 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
     expect(await keys(s, 'label: issue_type=Bug')).toEqual(['SHOP-2']);
   });
 
+  test("an item says its ticket's type in the tracker's words, and a list finds it by the type however it is written", async () => {
+    const s = await seeded();
+    const typed = (key: string, type: string) => ticket(key, { fields: { ...ticket(key).fields, 'Issue Type': f(type) } });
+    expect(await s.push([typed('SHOP-1', 'Epic'), typed('SHOP-2', 'New Feature')])).toMatchObject({ created: 2, warnings: [] });
+    // A type a later ticket is the first to have joins the ones there.
+    expect(await s.push([typed('SHOP-3', 'Story'), typed('SHOP-4', 'Epic')])).toMatchObject({ created: 2, warnings: [] });
+    expect([(await labelsOf(s, 'SHOP-2'))['type'], (await labelsOf(s, 'SHOP-3'))['type']]).toEqual(['New Feature', 'Story']);
+    expect(await keys(s, 'type: epic kind: shop-jira/shop')).toEqual(['SHOP-1', 'SHOP-4']);
+    expect(await keys(s, 'type: "New Feature,Story" kind: shop-jira/shop')).toEqual(['SHOP-2', 'SHOP-3']);
+    const kind = (await s.t.ctx.db.query<{ definition: { labels: { name: string; choices?: string[] }[] } }>("select definition from item_kinds where address = 'shop-jira/shop'"))[0]!;
+    expect(kind.definition.labels.find((l) => l.name === 'type')?.choices).toEqual(['Epic', 'New Feature', 'Story']);
+  });
+
   test('a new mapping on a live mirror owes a full read, which gives the items already mirrored their new labels', async () => {
     const s = await seeded();
     expect((await s.push([ticket('SHOP-1', { fields: FIELDS })])).unmapped['fields with no mapping']).toMatchObject({ Labels: 1, Components: 1, 'Original Estimate': 1 });
-    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high' });
+    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', type: 'Task' });
     const again = await put(s, MAPPED);
     expect(again.body['readAll']).toBe(true);
     const r = await s.push([ticket('SHOP-1', { fields: FIELDS })]);

@@ -469,7 +469,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     cls: c.class,
     api,
     ...(ws ? { href: itemUrl(ws.slug, c.key) } : {}),
-    kind: c.kindName,
+    // A tracker's copy says its type as the tracker does: its list's name says nothing of it.
+    kind: (c.source?.live && label('type')) || c.kindName,
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),

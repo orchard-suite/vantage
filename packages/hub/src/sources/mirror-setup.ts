@@ -22,7 +22,7 @@ import { placeOf } from '../prefs/display.ts';
 import { isShipped, kindById, kindNamed, shippedDef, type KindRow } from '../tracking/kinds.ts';
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
-import { placedKinds } from './mirror-kind.ts';
+import { placedKinds, withStandardLabels } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf, type MirrorRow } from './mirror.ts';
 import { mirrorVersions } from './mirror-versions.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
@@ -56,6 +56,9 @@ function labelFields(mapping: Mapping, setup: TrackerSetup): Map<string, { label
     const name = names.get(field.toLowerCase());
     if (name && !out.has(name)) out.set(name, l);
   }
+  // A filter names the issue type by any of three names.
+  const type = out.get('issue type');
+  if (type) for (const name of ['issuetype', 'type']) if (!out.has(name)) out.set(name, type);
   return out;
 }
 
@@ -78,6 +81,8 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   if (!home || !setup.statuses.length) return undefined;
   const p = writerOf(source, m);
   const { mapping, written } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), home.address.split('/')[0]);
+  // A board's filter also names the fields every mirror carries.
+  const carried = withStandardLabels(mapping, m.standard);
   const lines: string[] = [];
   const teams = await spaceTeams(ctx.db, m.org_id, m.workspace_id);
   const drawn: string[] = [];
@@ -137,7 +142,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
     const categories = new Map<string, string[]>();
     for (const s of setup.statuses) if (w.stateOf.has(s.id)) categories.set(s.class, [...(categories.get(s.class) ?? []), w.stateOf.get(s.id)!]);
-    const made = boardViews(setup, kind, w, { project: m.project, states, categories, people: mapping.people, labels: labelFields(mapping, setup) }, by, dayOf(), before);
+    const made = boardViews(setup, kind, w, { project: m.project, states, categories, people: mapping.people, labels: labelFields(carried, setup) }, by, dayOf(), before);
     lines.push(...made.lines);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);

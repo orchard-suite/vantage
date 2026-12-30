@@ -109,7 +109,7 @@ export function choicesOf(p: OrchestratePage, field: Field, at: ChoiceAt, today:
     case 'start':
       return each((r) => (r.off ? undefined : r.closed ? 'done' : r.ready), (v) => STAND_WORD[v as keyof typeof STAND_WORD] ?? v, Object.values(STAND_WORD));
     case 'type':
-      return each((r) => r.type?.toLowerCase(), typeWord);
+      return each((r) => r.type, typeWord);
     case 'priority':
       return each((r) => r.priority?.toLowerCase(), cap, PRIORITIES.map(cap));
     case 'size':

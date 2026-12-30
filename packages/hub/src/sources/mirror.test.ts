@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { testUser } from '../testing.ts';
+import { mirrorTickets } from './mirror.ts';
 import { sourceById } from './repo.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { f, MAPPING, SHA, SHOP, seeded, ticket, who } from './mirror-kit.ts';
@@ -50,6 +51,33 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     expect(parent).toEqual([{ target: 'SHOP-8' }]);
     const mirrored = await s.t.ctx.db.query<{ actor_id: string; actor_kind: string }>("select actor_id, actor_kind from item_events where type = 'mirrored'");
     expect(mirrored).toEqual([{ actor_id: 'connector:jm1', actor_kind: 'app' }]);
+  });
+
+  test("an item is part of a parent another project's mirror holds, whichever came first, and leaves it when the tracker does; a parent still under its child waits", async () => {
+    const s = await seeded();
+    // A second project of the site, mirrored into a space of its own.
+    const made = await s.t.json('/api/v1/workspaces', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'Beacon Jira' }) });
+    const beacon = String(made.body['slug']);
+    expect((await s.t.json(`/api/v1/workspaces/${beacon}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: SHOP.replaceAll('Shop', 'Beacon').replace('  parts: [shop]\n', '') }) })).status).toBe(201);
+    await s.t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) select 'jm2', org_id, 'Jira BCN', connector, (select id from workspaces where slug = $1), 'jira-bcn', 'jm2-client', jsonb_set(config, '{project}', '\"BCN\"') from sources where id = 'jm1'", [beacon]);
+    expect((await s.t.json(`/api/v1/workspaces/${beacon}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira-bcn', kind: 'beacon', mapping: MAPPING.replace('  shop:', '  beacon:') }) })).status).toBe(200);
+    const bcn = (await sourceById(s.t.ctx.db, 'jm2'))!;
+    const parentOf = async (key: string) => (await s.t.ctx.db.query<{ parent: string | null }>('select p.key as parent from items i left join items p on p.id = i.parent_id where i.key = $1', [key]))[0]?.parent;
+    const under = (key: string, parent?: string) => ticket(key, { links: parent ? [{ type: 'subtask-of', key: parent }] : [] });
+
+    // The story comes before its epic's project does: any later run gives it its place.
+    await s.push([under('SHOP-1', 'BCN-1'), under('SHOP-2', 'SHOP-1')]);
+    expect(await parentOf('SHOP-1')).toBeNull();
+    await mirrorTickets(s.t.ctx, bcn, [under('BCN-1')]);
+    await s.push([under('SHOP-3')]);
+    expect([await parentOf('SHOP-1'), await parentOf('SHOP-2')]).toEqual(['BCN-1', 'SHOP-1']);
+    // The epic now sits under the sub-task in the tracker, and the move that made room for it is not read yet: no loop is made.
+    await mirrorTickets(s.t.ctx, bcn, [under('BCN-1', 'SHOP-2')]);
+    expect(await parentOf('BCN-1')).toBeNull();
+    await s.push([under('SHOP-1')]);
+    expect(await parentOf('SHOP-1')).toBeNull();
+    await mirrorTickets(s.t.ctx, bcn, [under('BCN-2')]);
+    expect(await parentOf('BCN-1')).toBe('SHOP-2');
   });
 
   test('a live mirror refuses every edit, even from its owner and the item\'s owner, and reads as before', async () => {

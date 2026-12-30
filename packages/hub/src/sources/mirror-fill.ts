@@ -26,7 +26,7 @@ import { fieldLabels, keepLabels, type Unmapped } from '../tracking/import-map.t
 import type { LabelValue } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
 import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf, type MirrorRow } from './mirror.ts';
-import { mappedLabels, placedKinds } from './mirror-kind.ts';
+import { declareMissingLabels, keepsTypes, mappedLabels, placedKinds, STANDARD_LABELS } from './mirror-kind.ts';
 
 /** What one fill push did: items whose labels it set, items that already carried them, and tickets no item holds yet. */
 export interface FillResult {
@@ -55,7 +55,9 @@ async function fillable(ctx: AppContext, m: MirrorRow | undefined): Promise<Map<
   for (const [field, map] of Object.entries(mapping.labels)) {
     if (!map || !('label' in map)) continue;
     const name = map.label;
-    if (kinds.some((k) => k.definition.labels.some((l) => l.name === name && (typed.get(name) ?? l.type) === l.type))) out.set(name, [...(out.get(name) ?? []), field]);
+    // A kind offers the types its tickets have, so the fill itself brings the first ones.
+    const grows = keepsTypes(mapping) && name === STANDARD_LABELS[field];
+    if (grows || kinds.some((k) => k.definition.labels.some((l) => l.name === name && (typed.get(name) ?? l.type) === l.type))) out.set(name, [...(out.get(name) ?? []), field]);
   }
   return out;
 }
@@ -83,6 +85,9 @@ export async function fillMirror(ctx: AppContext, source: SourceRow, filled: Non
   const out = { filled: 0, unchanged: 0, unheld: 0 };
   const rows = await ctx.db.query<{ id: string; ref: string; kind_id: string }>('select id, ref, kind_id from item_rows where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, filled.tickets.map((t) => t.key)]);
   const byRef = new Map(rows.map((r) => [r.ref, r]));
+  // The types these tickets have are offered before an item is written with one.
+  const declared = await declareMissingLabels(ctx, p, m.workspace_id, home, mapping, filled.tickets.filter((t) => byRef.has(t.key))).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
+  if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
   const kinds = new Map<string, KindRow | undefined>();
   for (const t of filled.tickets) {
     const row = byRef.get(t.key);

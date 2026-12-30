@@ -76,21 +76,22 @@ const SCOPE_DEPTH = 64;
  * on (its owner scope, when scopes sit under it and the space serves no
  * program; a program's space opens on its own work), and the scope whose lineup
  * its Lineup shows (its owner scope when that steers, else the nearest
- * steering scope above it).
+ * steering scope above it). And whether it is a tracker's copy.
  */
-export async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Promise<{ dept?: string; steer?: string }> {
-  const r = await ctx.dbRead.query<{ dept: string | null; steer: string | null }>(
+export async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Promise<{ dept?: string; steer?: string; copied?: true }> {
+  const r = await ctx.dbRead.query<{ dept: string | null; steer: string | null; copied: boolean }>(
     `with recursive up (id, parent, depth) as (
        select s.id, s.parent, 0 from scopes s join workspaces w on w.org_id = s.org_id and w.scope = s.id where w.org_id = $1 and w.slug = $2
        union all
        select s.id, s.parent, up.depth + 1 from scopes s join up on s.id = up.parent where s.org_id = $1 and up.depth < ${SCOPE_DEPTH}
      )
      select (select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and w.program is null and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)) as dept,
-            (select up.id from up join steering st on st.org_id = $1 and st.scope = up.id order by up.depth limit 1) as steer`,
+            (select up.id from up join steering st on st.org_id = $1 and st.scope = up.id order by up.depth limit 1) as steer,
+            exists (select 1 from workspace_mirrors m join workspaces w on w.id = m.workspace_id where w.org_id = $1 and w.slug = $2) as copied`,
     [orgId, workspace],
   );
   const row = r[0];
-  return { ...(row?.dept ? { dept: row.dept } : {}), ...(row?.steer ? { steer: row.steer } : {}) };
+  return { ...(row?.dept ? { dept: row.dept } : {}), ...(row?.steer ? { steer: row.steer } : {}), ...(row?.copied ? { copied: true } : {}) };
 }
 
 /** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
@@ -120,7 +121,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const named = valueOf(given.query, 'kind');
   const current = named ? (ws ? await kindAmong(ctx.dbRead, p.orgId, kinds, named, ws.slug) : await kindNamed(ctx.dbRead, p.orgId, named.toUpperCase())) : undefined;
   const saved = ws ? await viewsIn(ctx, p, ws.id) : [];
-  const { dept, steer } = ws ? await scopesOf(ctx, p.orgId, ws.slug) : {};
+  const { dept, steer, copied } = ws ? await scopesOf(ctx, p.orgId, ws.slug) : {};
   const placeFor = (kind: string | undefined): string => (ws ? placeOf(ws.slug, kind) : queryPlace(sq.slug));
   const me = (await people(ctx, [p.userId])).get(p.userId) ?? '';
   const author = ws?.role === 'author';
@@ -133,7 +134,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const behind = !!sq || (!!def && rootOf(def) === 'request');
   const props = [...itemProps(def), ...(behind ? [WORK_PROP] : [])];
   const check = levelOf('check', def?.steps, ws ? spaceSteps(ws.settings) : undefined);
-  const choices = itemOptions(current, views, props, [...itemGroupings(def, [], { check, days: { id: 'created', text: 'Day filed', groups: [] } }), ...(behind ? [workGrouping] : [])]);
+  const choices = itemOptions(current, views, props, [...itemGroupings(def, [], { check, days: { id: 'created', text: 'Day filed', groups: [] } }), ...(behind ? [workGrouping] : [])], copied);
   // A query of the work around some items opens on the flow of its waits.
   const options = sq ? queryOptions(choices, parseQuery(sq.text).clauses.some((c) => c.field === 'around') ? 'flow' : 'list') : choices;
   const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
