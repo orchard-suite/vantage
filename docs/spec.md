@@ -1271,8 +1271,11 @@ export interface IndexTarget {
   still to come, folds to a hatched sliver, or into the cap at its end of
   the day, and a press opens it. Now splits its hour: what is left of it
   is a short lead, and the next hour opens as that lead runs out, so the
-  room ahead of now stays about the same. Early in the day the nearest
-  hours ahead stay open, until the hours lived need the width. The ribbon
+  room ahead of now stays about the same. Early in the day, when
+  the hours lived cannot fill the width, the room goes first to the folded
+  hours before now that held something, the night's among them, nearest
+  first, and only what they leave to the empty hours ahead. Both fold
+  again as the day fills. The ribbon
   scrolls sideways, opening on now, only when the hours that held
   something cannot fit at their least width. Over it, on today, one line says Now (the meeting on,
   with Join, or how the calendar shows the person, such as out of

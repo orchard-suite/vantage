@@ -28,7 +28,7 @@ Press a meeting to open it.
 
 Under that, your day is drawn from left to right. The blue line is the time now. Work on the left of it has happened. Meetings on the right are still to come.
 
-Hours with nothing in them fold up, so the hours you used get the room. Press a folded part to open it. Press **Fold** to close it again.
+Hours with nothing in them fold up, so the hours you used get the room. Early in the day there is room to spare, so hours from the night open too when something happened in them. Press a folded part to open it. Press **Fold** to close it again.
 
 ![A part of the day, drawn by the hour](pictures/today-day.webp)
 
