@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.75.0](https://github.com/orchard-suite/vantage/compare/v11.74.2...v11.75.0) (2026-12-30)
+
+### Features
+
+* **vantage:** count the trail, not the filing ([bebd420](https://github.com/orchard-suite/vantage/commit/bebd420d9101e2d44f721e6abc1ca364847ffbb2))
+
 ## [11.74.2](https://github.com/orchard-suite/vantage/compare/v11.74.1...v11.74.2) (2026-12-30)
 
 ### Bug Fixes
