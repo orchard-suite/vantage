@@ -41,6 +41,14 @@ describe('a plan said in plain words', () => {
     expect(plannedText({ items: [{ act: 'add', kind: 'Tool', name: 'ledger', about: '1 person gains it' }] })).toBe('Makes 1 tool.');
   });
 
+  test('names what every number counts', () => {
+    const some = (act: 'remove' | 'replace' | 'change' | 'import', n: number, about: string): Planned['items'] => Array.from({ length: n }, (_, i) => ({ act, name: `${act}-${i}`, about }));
+    expect(plannedText({ items: some('change', 5, 'Tool setting') })).toBe('Changes 5 tool settings.');
+    expect(plannedText({ items: [...some('replace', 1, 'database'), ...some('remove', 2, 'secret'), ...some('import', 3, 'tool setting')] })).toBe('Replaces 1 database, removes 2 secrets, and takes in 3 tool settings.');
+    expect(plannedText({ items: [...some('change', 1, 'secret'), ...some('change', 1, 'database')] })).toBe('Changes 2 things.');
+    expect(plannedText({ items: [{ ...grant('add', 'reader-app', 'shop-vault'), act: 'replace' }] })).toBe('Replaces 1 access.');
+  });
+
   test('says where one access holds and why, and shows the edit behind it without counting it', () => {
     const g = grant('add', 'reader-app', 'Ledger', { detail: 'Reads every account.' });
     const planned: Planned = { items: [{ ...g, access: { ...g.access, can: 'use', in: 'Chat' } }], why: 'give the readers the ledger', edits: [{ title: 'tools.yaml', says: '1 tool added', code: '   - tool: map\n+  - tool: ledger' }] };
