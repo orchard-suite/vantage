@@ -30,7 +30,7 @@ export const BoardViewInputSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
     query: z.string().trim().max(500).optional().describe('The items it shows, in the query language; empty shows every item of the board'),
-    lanes: Id.optional().describe('A swimlane grouping: owner, holder, or l-<label>'),
+    lanes: Id.optional().describe('A swimlane grouping: owner, holder, plan (a lane for each sprint), epic, or l-<label>'),
     props: z.array(Id).max(24).optional().describe('The fields its cards show'),
     order: Id.optional(),
     density: z.enum(DENSITIES).optional(),

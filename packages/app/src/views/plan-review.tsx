@@ -292,7 +292,7 @@ function Screen({ s, alone }: { readonly s: ReviewScreen; readonly alone: true |
 function Went({ m }: { readonly m: PlanPageModel }) {
   const s = m.sprint.review;
   if (!s) return null;
-  const line = [...(s.never ? [] : [`${s.promised} at the start`, ...(s.added ? [`${s.added} added`] : []), ...(s.removed ? [`${s.removed} taken out`] : [])]), ...(s.time ? ['where the time went'] : [])];
+  const line = [...(s.never ? [] : [`${s.promised} at the start`, ...(s.added ? [`${s.added} added`] : []), ...(s.removed ? [`${s.removed} taken out`] : [])]), ...(m.charts ? ['the work left each day'] : []), ...(s.time ? ['where the time went'] : [])];
   return (
     <details className="rq-fold">
       <summary>

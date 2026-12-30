@@ -1,6 +1,7 @@
 /**
  * A closed sprint's face: its review (VAN-3211; plan-review.ts reads it).
- * Its five numbers sit in the header; here, where its time went (built,
+ * Its five numbers sit in the header; here, its burndown and velocity
+ * (sprint-charts.tsx), where its time went (built,
  * waiting on an answer, waiting on other work) and its work by how each
  * piece ended: what moved to the next sprint and what was taken out first,
  * then what was added, then the rest of what shipped, folded. A sprint
@@ -9,6 +10,7 @@
  */
 import { useState } from 'react';
 import type { PlanPageModel } from '../../../hub/src/web/plan-page.ts';
+import { Charts } from './sprint-charts.tsx';
 
 const SHOWN = 4;
 
@@ -30,6 +32,7 @@ export function SprintReview({ m }: { readonly m: PlanPageModel }) {
   const rest = r.work.length - shown.length;
   return (
     <>
+      {m.charts ? <div className="sz-blk"><Charts c={m.charts} /></div> : null}
       <div className="sz-blk">
         <h4>Where the time went</h4>
         {r.time ? (

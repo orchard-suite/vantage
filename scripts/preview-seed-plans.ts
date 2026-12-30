@@ -15,6 +15,18 @@ type Call = (headers: Record<string, string>, method: string, path: string, body
 
 const day = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
+/** Spreads a sprint's history over its two weeks, so its burndown falls day by day: what it held at the start, what joined on its third day, and a ship every day and a half. */
+async function backdate(t: TestApp, plan: string, done: readonly string[], joins: readonly string[]): Promise<void> {
+  const at = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString();
+  const set = (keys: readonly string[], when: string, which: string): Promise<unknown> => t.ctx.db.query(`update item_events e set at = $2 from items i where i.id = e.item_id and i.org_id = $3 and i.key = any($1::text[]) and ${which}`, [[...keys], when, DEFAULT_ORG]);
+  await t.ctx.db.query("select item_event_months(now() - interval '1 month', now())");
+  await set(done, at(-15), "e.type = 'created'");
+  await set(done, at(-14.1), "e.type = 'planned'");
+  await set(joins, at(-12), "e.type = 'planned'");
+  await set([plan], at(-14), "e.type = 'moved'");
+  for (const [i, key] of done.entries()) await set([key], at(-11.5 + i * 1.5), "e.type = 'moved'");
+}
+
 export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }, sam: { readonly headers: Record<string, string>; readonly email: string }, agent: Record<string, string>, space: string): Promise<void> {
   const work = async (title: string, type: string, size: string, owner = ada.email): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner, labels: { type, size } })) as { key: string }).key;
   // Finished work, timed, so a size says how long it takes.
@@ -52,6 +64,7 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
     await call(agent, 'POST', `/items/${k}/release`, { run: { summary: 'Built it.', proof: [], seconds: (90 + i * 40) * 60 } });
     await call(ada.headers, 'POST', `/items/${k}/move`, { to: 'done', note: 'Shipped.' }).catch(() => undefined);
   }
+  await backdate(t, two, twoDone, review.joins);
   // Its end day passed, so its cadence finishes it, makes Sprint 3, and carries what is left there.
   await endPlans(t.ctx, DEFAULT_ORG, day(0));
   await goPass(t.ctx, DEFAULT_ORG);

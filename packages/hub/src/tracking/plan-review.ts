@@ -40,7 +40,8 @@ export interface ReviewWork {
   readonly added?: true;
 }
 
-interface Ev {
+/** An event as these reads need it. */
+export interface Ev {
   readonly item_id: string;
   readonly position: string;
   readonly type: string;
@@ -50,7 +51,7 @@ interface Ev {
 
 /** How the review lists its work: what moved on first, then what was taken out, then what is open, then what shipped. */
 const RANK: Readonly<Record<ReviewWork['outcome'], number>> = { moved: 0, removed: 1, dropped: 2, open: 3, shipped: 4 };
-const pos = (e: Pick<Ev, 'position'>): bigint => BigInt(e.position);
+export const pos = (e: Pick<Ev, 'position'>): bigint => BigInt(e.position);
 const ms = (at: string): number => Date.parse(at);
 
 /** Whole percents of each part that add to 100, by the largest remainder. */
@@ -77,31 +78,48 @@ export function covered(spans: readonly (readonly [number, number])[], from: num
   return sum;
 }
 
-/** The review of a plan that ran, or of one that closed without running; none for a draft. A plan still running is read up to now. */
-export async function planReview(db: Db, planId: string): Promise<PlanReview | undefined> {
+/** When a plan started and closed, by its own moves; nothing for one that never ran, but its close. */
+export async function planWindow(db: Db, planId: string): Promise<{ readonly start?: Ev; readonly close?: Ev }> {
   const moves = await db.query<Ev>(`select item_id, position::text, type, to_json(at) #>> '{}' as at, data from item_events where item_id = $1 and type = 'moved' order by position`, [planId]);
   const start = moves.find((m) => m.data['class'] === 'in-progress');
   const last = moves[moves.length - 1];
-  const close = last && (last.data['class'] === 'done' || last.data['class'] === 'parked') ? last : undefined;
-  if (!start) return close ? neverRan(db, planId, close) : undefined;
-  // The work it could have held while it ran: what it holds now, and what a plan move since its start touched, read by position (VAN-3122). A move out names the plan by key.
+  return { ...(start ? { start } : {}), ...(last && (last.data['class'] === 'done' || last.data['class'] === 'parked') ? { close: last } : {}) };
+}
+
+/** The history, by item, of the work a plan could have held since it started: what it holds now, and what a plan move since its start touched, read by position (VAN-3122), from the month pieces since it started. A move out names the plan by key. */
+export async function workHistory(db: Db, planId: string, start: Ev, types: readonly string[]): Promise<Map<string, Ev[]>> {
   const [plan] = await db.query<{ key: string; org_id: string }>('select key, org_id from items where id = $1', [planId]);
-  if (!plan) return undefined;
+  if (!plan) return new Map();
   const ids = await db.query<{ id: string }>(
     `select id from items where plan_id = $1
      union select e.item_id from item_events e
-      where e.position > $2 and e.org_id = $3 and e.type = 'planned'
+      where e.position > $2 and e.at >= $5::timestamptz - interval '1 day' and e.org_id = $3 and e.type = 'planned'
         and (e.data -> 'plan' ->> 'id' = $1 or e.data ->> 'named' like $4 or e.data ->> 'was' like $4)`,
-    [planId, start.position, plan.org_id, `${plan.key} (%`],
+    [planId, start.position, plan.org_id, `${plan.key} (%`, start.at],
   );
+  return eventsOf(db, ids.map((r) => r.id), types);
+}
+
+/** The events of these types of each item, in order. */
+export async function eventsOf(db: Db, ids: readonly string[], types: readonly string[]): Promise<Map<string, Ev[]>> {
   const events = await db.query<Ev>(
     `select e.item_id, e.position::text, e.type, to_json(e.at) #>> '{}' as at, e.data from item_events e
-      where e.item_id = any($1::text[]) and e.type in ('created', 'planned', 'moved', 'ran', 'asked', 'answered', 'withdrawn', 'linked', 'unlinked', 'waited')
-      order by e.position`,
-    [ids.map((r) => r.id)],
+      where e.item_id = any($1::text[]) and e.type = any($2::text[]) order by e.position`,
+    [[...ids], [...types]],
   );
   const byItem = new Map<string, Ev[]>();
   for (const e of events) byItem.set(e.item_id, [...(byItem.get(e.item_id) ?? []), e]);
+  return byItem;
+}
+
+/** The plan a `planned` event puts its item in. */
+export const planIn = (e: Ev | undefined): string | undefined => (e?.data['plan'] as { id?: string } | null | undefined)?.id;
+
+/** The review of a plan that ran, or of one that closed without running; none for a draft. A plan still running is read up to now. */
+export async function planReview(db: Db, planId: string): Promise<PlanReview | undefined> {
+  const { start, close } = await planWindow(db, planId);
+  if (!start) return close ? neverRan(db, planId, close) : undefined;
+  const byItem = await workHistory(db, planId, start, ['created', 'planned', 'moved', 'ran', 'asked', 'answered', 'withdrawn', 'linked', 'unlinked', 'waited']);
   const startAt = pos(start);
   const closeAt = close ? pos(close) : undefined;
   const from = ms(start.at);
