@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.98.2](https://github.com/orchard-suite/vantage/compare/v11.98.1...v11.98.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** retry a night whose day was not saved ([06c695c](https://github.com/orchard-suite/vantage/commit/06c695c73b6362dc71e12f30596de9b0e1494690))
+
 ## [11.98.1](https://github.com/orchard-suite/vantage/compare/v11.98.0...v11.98.1) (2026-12-30)
 
 ### Bug Fixes
