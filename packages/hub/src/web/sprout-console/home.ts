@@ -59,7 +59,7 @@ export const homePage: Page = async (a) => {
     countsIn(db, p.orgId, soFar),
     thumbsIn(db, p.orgId, timeOf(week)),
   ]);
-  const trouble = await troubleIn(db, p.orgId, now, fails);
+  const trouble = await troubleIn(db, p.orgId, now, week);
   const has = folk.filter((u) => u.has);
   const [was, is] = [usedOf(folk, used[0]!), usedOf(folk, used[1]!)];
   const { usd } = costEach(month, used[2]!);

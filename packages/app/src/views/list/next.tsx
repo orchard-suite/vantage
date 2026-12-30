@@ -10,7 +10,7 @@ import type { Cell } from '../../../../hub/src/web/list/model.ts';
 import { toWho } from '../../../../hub/src/auth/address.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { WriteError } from '../../kit/controls.tsx';
-import { AgentFace, NobodyFace, PersonFace } from '../../kit/marks.tsx';
+import { AgentFace, NobodyFace, PersonFace, PersonName } from '../../kit/marks.tsx';
 import { nameOf } from '../../lib/people.ts';
 import { useWrite } from '../../lib/write.ts';
 import { useStart } from '../start-ask.tsx';
@@ -47,7 +47,7 @@ function On({ m }: { readonly m: NonNullable<Next['on']> }) {
     return (
       <span className="who-line">
         <PersonFace who={toWho(m.who)} size="sm" />
-        <span>{nameOf(m.who)}</span>
+        <PersonName who={m.who} />
       </span>
     );
   return <NobodyFace size="sm" />;

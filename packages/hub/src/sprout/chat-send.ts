@@ -44,6 +44,9 @@ const QUOTED_MOST = 2000;
 /** The link to something the person said in a chat: `chats/<id>#you-12`, or `chats/this#you`, the newest thing they said in the sender's own. */
 const SAID = /\bchats\/([A-Za-z0-9_-]+)#you(?:-(\d+))?(?![\w-])/g;
 
+/** A message as its person reads it: a link to what they said is its own words, or "your words" where it has none. */
+const plainSaid = (text: string): string => text.replace(new RegExp(`\\[([^\\]\\n]+)\\]\\(\\s*${SAID.source}\\s*\\)`, 'g'), '$1').replace(SAID, 'your words');
+
 interface Said {
   readonly address: string;
   readonly at: Date;
@@ -169,7 +172,7 @@ export async function sendToChat(ctx: AppContext, p: Principal, rest: string | u
   const whole = await withSaid(ctx, o, from, new Set(holds.map((a) => a.id)), text);
   // Their person reads these, and knows what they said: an address is for the agent, a chat's title for them.
   const page = (id: string): string => `${ctx.config.PUBLIC_URL}${SPROUT_PAGE}/${encodeURIComponent(id)}`;
-  const says = await namedChats(ctx.db, from, whole.text.replace(SAID, 'your words'), page);
+  const says = await namedChats(ctx.db, from, plainSaid(whole.text), page);
   await deliver(ctx, from, to, { text: messageWords(from, to, whole.text, whole.said), says, step });
   const address = chatAddress(to.id);
   await noteMade(ctx.db, p, { verb: 'created', address, title: chatTitle(to), link: page(to.id), says });

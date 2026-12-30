@@ -23,7 +23,7 @@ import { useStart } from './start-ask.tsx';
 import { dock, type DockStore } from '../frame/dock-store.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace } from '../kit/marks.tsx';
+import { AgentFace, PersonName } from '../kit/marks.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { GuideMark } from '../frame/guide-dock.tsx';
@@ -236,7 +236,11 @@ function RoundView({ r, working }: { readonly r: ShownRound; readonly working: b
           ) : null}
         </>
       ) : null}
-      {r.acted ? <p className="run-acted">{`${cap(RUN_ACTED[r.acted.act])} by ${r.acted.by}, ${whenText(r.acted.at)}`}</p> : null}
+      {r.acted ? (
+        <p className="run-acted">
+          {cap(RUN_ACTED[r.acted.act])} by <PersonName who={r.acted.by} />, {whenText(r.acted.at)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -283,7 +287,13 @@ export function Delegation({ d, me }: { readonly d: DelegationBox; readonly me?:
         Handed to agents <GuideMark at="agents-alone#what-it-did" />
       </h2>
       <p>
-        {me && d.by === me ? 'You' : <b>{d.by}</b>} handed it to <b>{d.agent}</b>.
+        {me && d.by === me ? (
+          'You'
+        ) : (
+          <b>
+            <PersonName who={d.by} />
+          </b>
+        )} handed it to <b>{d.agent}</b>.
       </p>
       {d.may.length ? (
         <>

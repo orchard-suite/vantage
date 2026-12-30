@@ -279,6 +279,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   person_managers: none('elsewhere'),
   person_time_ids: none('elsewhere'),
   person_roles: none('elsewhere'),
+  space_builders: none('machinery'),
   time_people: none('elsewhere'),
   time_sources: none('elsewhere'),
   things: none('elsewhere'),

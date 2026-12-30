@@ -1,5 +1,6 @@
 /** Whose badges wait to be worked out again (VAN-5102), and who counts as here. */
 import type { Db } from '../db/db.ts';
+import { keepBuilders } from '../people/builders.ts';
 
 /** Someone signed in here, whose account is on: badges are theirs to earn, and every share is of them. `b` is their row, `u` their account. */
 export const HERE = 'b.arrived_at is not null and u.disabled_at is null and u.pending_since is null';
@@ -38,6 +39,7 @@ export async function moveBadges(tx: Db, from: string, to: string): Promise<void
   );
   await tx.query('insert into badge_presses (org_id, user_id, badge, round, pressed_at) select org_id, $2, badge, round, pressed_at from badge_presses where user_id = $1 on conflict do nothing', [from, to]);
   await tx.query('update badge_founders set user_id = $2 where user_id = $1 and not exists (select 1 from badge_founders where user_id = $2)', [from, to]);
-  for (const table of ['badge_deeds', 'badge_awards', 'badge_presses', 'badge_news', 'badge_people']) await tx.query(`delete from ${table} where user_id = $1`, [from]);
+  for (const table of ['badge_deeds', 'badge_awards', 'badge_presses', 'badge_news', 'badge_people', 'space_builders']) await tx.query(`delete from ${table} where user_id = $1`, [from]);
+  await keepBuilders(tx, [to]);
   await tx.query('insert into badge_people (user_id, org_id, wanted_at) values ($1, $2, now()) on conflict (user_id) do update set wanted_at = now(), full_at = null', [to, org.org_id]);
 }

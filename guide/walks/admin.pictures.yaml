@@ -10,7 +10,7 @@ pictures:
   - {name: people-teams, at: '/admin/people-and-agents?tab=teams', crop: {x: 236, height: 480}}
   - {name: people-agents, at: '/admin/people-and-agents?tab=agents', crop: {x: 236, height: 540}}
   - {name: people-access, at: '/admin/organization?scope=acme&tab=access', crop: {x: 236, height: 560}, box: ['css button:has-text("View as") >> nth=1']}
-  - {name: people-as, at: /admin/people-and-agents, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{press: 'link "Cy"'}, {press: 'button "View as"'}, {open: /w/beacon}, {see: 'css .view-as'}]}
+  - {name: people-as, at: /admin/people-and-agents, of: css body, crop: {x: 0, y: 0, height: 420}, steps: [{press: 'link "Cy"'}, {press: 'button "View as"'}, {see: css .view-as}, {open: /w/beacon}, {see: 'css .view-as'}]}
   # Organization
   - {name: org-tree, at: /admin/organization, crop: {x: 236, y: 140, width: 404, height: 420}}
   - {name: org-open, at: '/admin/organization?scope=technology', size: {width: 1600, height: 1000}, crop: {x: 645, y: 140, height: 490}}

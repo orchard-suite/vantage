@@ -7,7 +7,7 @@ import { sproutHref } from '../sprout-paths.ts';
 import { appTitles, count, countsIn, dollars, lastDays, peopleUse, share, usedIn, usedOf } from './facts.ts';
 import { asShare } from './home.ts';
 import { sproutNeeds, type SproutNeed } from './needs.ts';
-import { failsIn, grave, problemName, troubleIn } from './trouble.ts';
+import { grave, problemName, troubleIn, verb } from './trouble.ts';
 
 export interface SproutFacts {
   readonly band: SproutBand;
@@ -26,8 +26,8 @@ export async function sproutFacts(ctx: AppContext, orgId: string, map: boolean):
   if (!map) return { band: OFF, needs };
   const week = lastDays(7);
   const today = dayOf();
-  const [now, month, folk, used, fails, title] = await Promise.all([countsIn(db, orgId, week), countsIn(db, orgId, { from: dayOf(monthStart()), to: today }), peopleUse(db, orgId, s, today), usedIn(db, orgId, [week]), failsIn(db, orgId, week), appTitles(db, orgId)]);
-  const trouble = (await troubleIn(db, orgId, now, fails)).filter(grave);
+  const [now, month, folk, used, title] = await Promise.all([countsIn(db, orgId, week), countsIn(db, orgId, { from: dayOf(monthStart()), to: today }), peopleUse(db, orgId, s, today), usedIn(db, orgId, [week]), appTitles(db, orgId)]);
+  const trouble = (await troubleIn(db, orgId, now, week)).filter(grave);
   const calls = now.calls();
   const finished = now.finished();
   return {
@@ -36,7 +36,7 @@ export async function sproutFacts(ctx: AppContext, orgId: string, map: boolean):
       href: sproutHref(),
       on: true,
       troubled: new Set(trouble.map((t) => t.app)).size,
-      ...(trouble[0] ? { trouble: `${problemName(trouble[0], title)} is failing` } : {}),
+      ...(trouble[0] ? { trouble: `${problemName(trouble[0], title)} ${verb(trouble[0], 'is', 'are')} failing` } : {}),
       stats: [
         { label: 'Used it this week', value: `${count(usedOf(folk, used[0]!))} of ${count(folk.filter((u) => u.has).length)}` },
         { label: 'Answers that finished', value: finished === undefined ? 'None yet' : asShare(finished) },

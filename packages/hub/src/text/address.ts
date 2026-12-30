@@ -130,8 +130,8 @@ export type Address =
   | { readonly kind: 'file'; readonly id: string; readonly part?: string }
   /** The Goals place (VAN-5054): `goals` the cut it opens on for the caller, `goals/mine`, `goals/<scope>`, `goals/everyone`; `#<year>` names a year. */
   | { readonly kind: 'goals'; readonly cut?: string; readonly part?: string }
-  /** A person's page (VAN-5102): `people/<address>`, or `people/@me` for the caller's own, with what is close and what to try. */
-  | { readonly kind: 'person'; readonly who: string; readonly part?: string }
+  /** A person's page (VAN-5102): `people/<address>`, or `people/@me` for the caller's own, with what is close and what to try. `people` lists everyone by team, and `people/<workspace>` who runs a space and who works in it. */
+  | { readonly kind: 'person'; readonly who?: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -232,6 +232,7 @@ export function parseAddress(text: string | undefined): Address {
   }
   if (head === 'day') return { kind: 'day', ...withPart };
   if (head.startsWith('day/') && head.length > 'day/'.length) return { kind: 'day', day: head.slice('day/'.length), ...withPart };
+  if (head === 'people') return { kind: 'person', ...withPart };
   if (head.startsWith('people/') && head.length > 'people/'.length) return { kind: 'person', who: head.slice('people/'.length), ...withPart };
   if (isSproutAddress(head)) return { kind: 'sprout', path: head.replace(/\/+$/, ''), ...withPart };
   if (head.startsWith('files/') && head.length > 'files/'.length) return { kind: 'file', id: head.slice('files/'.length), ...withPart };
@@ -404,7 +405,7 @@ export function thingAddress(a: Address): string {
     case 'file':
       return `files/${a.id}`;
     case 'person':
-      return `people/${a.who}`;
+      return a.who ? `people/${a.who}` : 'people';
     case 'day':
       return a.day ? `day/${a.day}` : 'day';
     case 'goals':

@@ -11,6 +11,7 @@ import type { GovModel, GovScope } from '../../../hub/src/web/governance-page.ts
 import { Time } from '../kit/time.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
+import { PersonName } from '../kit/marks.tsx';
 
 type Gov = GovModel;
 type Options = Gov['options'];
@@ -195,7 +196,9 @@ function History({ m }: { readonly m: Gov }) {
               <td>
                 <Time at={h.at}>{new Date(h.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Time>
               </td>
-              <td>{h.by}</td>
+              <td>
+                <PersonName who={h.by} />
+              </td>
               <td>
                 {h.changes}
                 {h.undoes ? (

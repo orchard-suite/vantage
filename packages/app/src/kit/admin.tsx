@@ -14,8 +14,8 @@ import { VIEW_AS_PATH } from '../../../hub/src/auth/view-as-paths.ts';
 import { familyFor } from '../../../render/src/kit.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
-import { initials, nameOf } from '../lib/people.ts';
-import { PersonFace } from './marks.tsx';
+import { initials } from '../lib/people.ts';
+import { PersonFace, PersonName } from './marks.tsx';
 
 /** A settings table's column tracks. */
 export const cols = (tracks: string): CSSProperties => ({ '--cols': tracks }) as CSSProperties;
@@ -53,10 +53,9 @@ export const Pills = ({ list }: { readonly list: readonly PillModel[] }) => (
   </>
 );
 
-/** A person named inline: the name they go by, the address on hover when it was one. */
+/** A person named inline: the name they go by, which leads to them. */
 export function Named({ who }: { readonly who: string }) {
-  const name = nameOf(who);
-  return name === who ? <>{who}</> : <span title={who}>{name}</span>;
+  return <PersonName who={who} />;
 }
 
 /** Starts looking at the whole hub as this person sees it, read-only; the hub draws the page again. */

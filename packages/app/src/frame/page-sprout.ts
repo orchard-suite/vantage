@@ -73,6 +73,7 @@ export const DECLARATIONS: Declarations = {
   library: page('library'),
   search: page('search'),
   room: page('workspace'),
+  people: page('people'),
   person: page('person'),
   badges: page('badges'),
   guide: (v) => ({ things: [{ kind: 'guide page', title: v.page?.title ?? v.name, address: v.page ? `${v.address}/${v.page.id}` : v.address }], acts: READS }),

@@ -53,7 +53,7 @@ export interface RailList {
 export type PropValue =
   | { readonly text: string; readonly seal?: DecisionStatus }
   | { readonly at: string; readonly day: string }
-  | { readonly people: readonly string[] }
+  | { readonly people: readonly Who[] }
   | { readonly none: string }
   | { readonly accepted: { readonly by?: Who; readonly via?: string; readonly title: string } }
   | { readonly id: { readonly ref: string; readonly machine: string; readonly was?: string } };
@@ -143,19 +143,19 @@ function citedBy(d: Decision, b: Backlinks): RailRow[] {
 }
 
 /** The properties, one per line: what a reader asks about a record before reading it. */
-function props(d: Decision): [string, PropValue][] {
+function props(d: Decision, who: RecordAround['who']): [string, PropValue][] {
   const proposed = d.status === 'proposed';
   return [
     ['Status', { text: STATUS_LABEL[d.status], seal: d.status }],
     ['Category', { text: d.categoryName }],
     ...(d.decidedOn && !proposed ? [['Decided', { at: d.decidedOn, day: calendarDay(d.decidedOn) }] as [string, PropValue]] : []),
     ['Updated', { at: d.updatedOn, day: calendarDay(d.updatedOn) }],
-    ...(d.owner && !proposed ? [['Owner', { people: [d.owner] }] as [string, PropValue]] : []),
-    ...(d.deciders.length && !proposed ? [['Decided by', { people: d.deciders }] as [string, PropValue]] : []),
-    ...(d.waitsOn ? [] : proposed && d.owner ? [['Decides it', { people: [d.owner] }] as [string, PropValue]] : proposed && d.deciders.length ? [['Decides it', { people: d.deciders }] as [string, PropValue]] : []),
-    ...(d.authors.length ? [[proposed ? 'Proposed by' : 'Written by', { people: d.authors }] as [string, PropValue]] : []),
+    ...(d.owner && !proposed ? [['Owner', { people: [who(d.owner)] }] as [string, PropValue]] : []),
+    ...(d.deciders.length && !proposed ? [['Decided by', { people: d.deciders.map(who) }] as [string, PropValue]] : []),
+    ...(d.waitsOn ? [] : proposed && d.owner ? [['Decides it', { people: [who(d.owner)] }] as [string, PropValue]] : proposed && d.deciders.length ? [['Decides it', { people: d.deciders.map(who) }] as [string, PropValue]] : []),
+    ...(d.authors.length ? [[proposed ? 'Proposed by' : 'Written by', { people: d.authors.map(who) }] as [string, PropValue]] : []),
     ...(d.accepted ? [['Accepted by', { accepted: { ...(d.accepted.by ? { by: userWho(d.accepted.userId, d.accepted.by) } : {}), ...(d.accepted.via ? { via: d.accepted.via } : {}), title: acceptedText(d.accepted) } }] as [string, PropValue]] : []),
-    ...(d.waitsOn ? [['Waiting for', d.waitsOn.rulers.length ? { people: d.waitsOn.rulers } : { none: 'Nobody yet' }] as [string, PropValue]] : []),
+    ...(d.waitsOn ? [['Waiting for', d.waitsOn.rulers.length ? { people: d.waitsOn.rulers.map(who) } : { none: 'Nobody yet' }] as [string, PropValue]] : []),
     ...(d.waitsOn && d.waitsOn.needs > 1 ? [['Approvals', { text: `${d.waitsOn.approvals.length} of ${d.waitsOn.needs}${d.waitsOn.approvals.length ? `: ${d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)).join(', ')}` : ''}` }] as [string, PropValue]] : []),
     ['ID', { id: { ref: d.ref, machine: d.machineRef, ...(d.aliases.length ? { was: `was ${d.aliases.join(', ')}` } : {}) } }],
   ];
@@ -284,7 +284,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     alternatives: d.alternatives.map((a) => ({ option: a.option, body: prose(bodyHtml(`${d.id}-alt`, a.rejected, links)) })),
     ...(c ? { changes: c } : {}),
     rails,
-    props: props(d),
+    props: props(d, around.who),
     history: historyLines(around.revisions),
     comments: commentsView(around),
     ...(steps ? { steps } : {}),

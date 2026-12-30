@@ -82,9 +82,15 @@ export async function replaceRoles(db: Db, orgId: string, found: readonly { pers
     const user = x.person.map((a) => known.get(a)).find((id) => id !== undefined);
     if (user) rows.set(user, x);
   }
+  const ids = [...rows.keys()];
+  // Only what changed is written: each write here moves the number every open panel carries.
   await db.transaction(async (tx) => {
-    await tx.query('delete from person_roles where org_id = $1', [orgId]);
-    await tx.query('insert into person_roles (org_id, user_id, role, team) select $1, * from unnest($2::text[], $3::text[], $4::text[])', [orgId, [...rows.keys()], [...rows.values()].map((r) => r.role ?? null), [...rows.values()].map((r) => r.team ?? null)]);
+    await tx.query('delete from person_roles where org_id = $1 and user_id <> all($2::text[])', [orgId, ids]);
+    await tx.query(
+      `insert into person_roles as r (org_id, user_id, role, team) select $1, * from unnest($2::text[], $3::text[], $4::text[])
+         on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team where (r.role, r.team) is distinct from (excluded.role, excluded.team)`,
+      [orgId, ids, [...rows.values()].map((r) => r.role ?? null), [...rows.values()].map((r) => r.team ?? null)],
+    );
   });
   return rows.size;
 }

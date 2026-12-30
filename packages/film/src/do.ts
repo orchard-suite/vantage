@@ -51,15 +51,15 @@ export class Hand {
     await l.scrollIntoViewIfNeeded({ timeout: SEE_MS });
     // Something that stays put, such as a list's head, may cover it where it stopped: the middle of the page is clear of those.
     const clear = (): Promise<boolean> => l.evaluate((e, [x, y]) => { const b = e.getBoundingClientRect(); const on = document.elementFromPoint(b.x + b.width * x, b.y + b.height * y); return on !== null && (e.contains(on) || on.contains(e)); }, at ?? ([0.5, 0.5] as const));
-    if (!(await clear())) await l.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     for (let i = 0; i < REACHES; i++) {
+      if (!(await clear())) await l.evaluate((e) => e.scrollIntoView({ block: 'center' }));
       const box = await this.still(l);
       if (!box) throw new Error('it has no place on the screen');
       // A wide row is pressed near its start, where its words are.
       await this.move(box.x + (at ? box.width * at[0] : Math.min(box.width / 2, 160)), box.y + box.height * (at?.[1] ?? 0.5));
-      // The page may have moved it on the way: a list that grew above it puts another row under the hand.
+      // The page may have moved it on the way: a list that grew above it puts another row under the hand, and a chat that scrolls to its end takes it under the head.
       const now = await l.boundingBox();
-      if (now && now.x === box.x && now.y === box.y) return;
+      if (now && now.x === box.x && now.y === box.y && (await clear())) return;
     }
   }
   /** Where a thing is once it stands still: a page that scrolls on by itself carries it out from under a press. */

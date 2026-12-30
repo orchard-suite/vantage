@@ -64,9 +64,17 @@ jobs:
         run: |
           set -euo pipefail
           # Two releases close together finish in either order: one the branch is already past has nothing to move.
-          if git fetch --quiet origin released 2>/dev/null && git merge-base --is-ancestor "$COMMIT" FETCH_HEAD; then
-            echo "released is already at or past ${COMMIT}, v${VERSION}"
-            exit 0
-          fi
-          git push origin "${COMMIT}:refs/heads/released"
-          echo "released is now ${COMMIT}, which names ${IMAGE}:v${VERSION}"
+          # Two that push at once: the one that loses looks again at where the branch stands.
+          for try in 1 2 3 4 5; do
+            if git fetch --quiet origin released 2>/dev/null && git merge-base --is-ancestor "$COMMIT" FETCH_HEAD; then
+              echo "released is already at or past ${COMMIT}, v${VERSION}"
+              exit 0
+            fi
+            if git push origin "${COMMIT}:refs/heads/released"; then
+              echo "released is now ${COMMIT}, which names ${IMAGE}:v${VERSION}"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "released would not move to ${COMMIT}" >&2
+          exit 1

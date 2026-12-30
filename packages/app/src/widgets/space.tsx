@@ -30,9 +30,8 @@ import { AskChief } from '../frame/ask-chief.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { Segmented } from '../kit/controls.tsx';
-import { AgentFace, KeyChip, Seal } from '../kit/marks.tsx';
+import { AgentFace, KeyChip, PersonName, Seal } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
-import { nameOf } from '../lib/people.ts';
 import { movesText, StartedList } from '../views/started.tsx';
 import { Few, Head, type More } from './frame.tsx';
 import { GoalBars } from './instruments.tsx';
@@ -157,7 +156,11 @@ export function HealthWidget({ data, size }: { readonly data: WidgetData['space-
         ) : null}
         {size === 'l' ? (
           <p className="ov-by">
-            {h.set ? `Set by ${nameOf(h.set.by)}, ${whenText(h.set.on)}${h.set.story ? '' : '; the hub wrote the story from the work'}.` : h.from ? `The hub wrote this from ${h.from}.` : 'The hub wrote this from the work.'}
+            {h.set ? (
+              <>
+                Set by <PersonName who={h.set.by} />, {`${whenText(h.set.on)}${h.set.story ? '' : '; the hub wrote the story from the work'}.`}
+              </>
+            ) : h.from ? `The hub wrote this from ${h.from}.` : 'The hub wrote this from the work.'}
             {h.edit && !editing ? (
               <>
                 {' '}
@@ -350,7 +353,9 @@ function Run({ r }: { readonly r: RoomRun }) {
       </span>
       <Time at={r.at}>{whenText(r.at)}</Time>
       <span className="ov-ra">
-        {`${r.agent}, for ${nameOf(r.for)}. `}
+        {`${r.agent}, for `}
+        <PersonName who={r.for} />
+        {'. '}
         {r.summary ?? RUN_LINE[r.state]} <a href={runHref(r.id)}>{r.state === 'stopped' ? 'See where it stopped' : "See the agent's work"}</a>
       </span>
     </li>
@@ -411,7 +416,7 @@ export function IncomingWidget({ data, size }: { readonly data: WidgetData['spac
   const rows = r.incoming.slice(0, keep('space-incoming', size, r.incoming.length));
   return (
     <Part kind="space-incoming" size={size} space={data.space} {...(r.incomingTotal ? { hint: `${r.incomingTotal} this week` } : {})} more={{ href: `${data.space.href}?tab=work`, text: 'Work' }}>
-      {rows.length ? <Mini rows={rows.map((x) => ({ key: x.key, href: itemHref(x.workspace, x.key), title: x.title, word: x.asker ? nameOf(x.asker) : 'The hub', ring: x.class }))} /> : <None>Nothing was filed this week.</None>}
+      {rows.length ? <Mini rows={rows.map((x) => ({ key: x.key, href: itemHref(x.workspace, x.key), title: x.title, word: x.asker ? <PersonName who={x.asker} /> : 'The hub', ring: x.class }))} /> : <None>Nothing was filed this week.</None>}
     </Part>
   );
 }

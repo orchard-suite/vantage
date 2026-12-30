@@ -154,8 +154,8 @@ describe('decision tools', () => {
     // The same sentence is in no other section, so a patch scoped to the wrong one misses and saves nothing.
     expect((await a.attempt('vantage_patch', { edits: [{ address: 'SHOP-2001#context', old: 'through one queue', new: 'x' }] })).text).toContain('old was not found');
     expect((await a.attempt('vantage_patch', { edits: [{ address: 'SHOP-2001', old: 'category: 2', new: 'category: 3' }] })).text).toContain('vantage_decision_move');
-    // A rewrite from the version read before the patch merges from that version's snapshot, even one kept before a record held its person's words reworded.
-    await t.ctx.db.query("update decision_revisions set snapshot = snapshot - 'words'");
+    // A rewrite from the version read before the patch merges from that version's snapshot, even one kept before a record held its person's words reworded or a Design.
+    await t.ctx.db.query("update decision_revisions set snapshot = snapshot - 'words' - 'design'");
     expect(await a.call('vantage_write', { writes: [{ address: 'SHOP-2001', text: whole.replace('Two apps wrote', 'Three apps wrote') }] })).toContain('saved SHOP-2001 (context)');
     expect(await a.call('vantage_read', { addresses: ['SHOP-2001#decision'] })).toContain('through one queue');
 

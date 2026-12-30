@@ -10,7 +10,7 @@ import type { MemberLine } from '../../../hub/src/web/space-settings-parts.ts';
 import { DELETE_RULE_TEXT, ROLE_TEXT, spaceApi, type MemberRole } from '../../../hub/src/web/space-words.ts';
 import type { DeleteRule } from '../../../hub/src/authz.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip, PersonFace, PersonLine, SystemFace } from '../kit/marks.tsx';
+import { KeyChip, PersonFace, PersonLine, PersonName, SystemFace } from '../kit/marks.tsx';
 import { MenuButton, Switch } from '../kit/controls.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall } from '../kit/settings.tsx';
 import { PolicyForm, PolicyLines } from '../kit/policy.tsx';
@@ -117,7 +117,7 @@ export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Mem
                 </span>
               )}
               <span className="st-who">
-                <b>{x.name}</b>
+                <b>{x.face === 'user' ? <PersonName who={x.who ?? x.name}>{x.name}</PersonName> : x.name}</b>
                 <small>{x.detail}</small>
               </span>
             </div>

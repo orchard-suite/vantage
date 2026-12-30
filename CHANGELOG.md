@@ -2,6 +2,56 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.81.4](https://github.com/orchard-suite/vantage/compare/v11.81.3...v11.81.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say an app's name once in a problem ([0b5a47e](https://github.com/orchard-suite/vantage/commit/0b5a47e96d2f171d33c3ebcb9e938640d811feff))
+
+## [11.81.3](https://github.com/orchard-suite/vantage/compare/v11.81.2...v11.81.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** press only what nothing covers ([d62a32d](https://github.com/orchard-suite/vantage/commit/d62a32dd313c25f1083c78a4e3545ff3e3ecf3ad))
+
+## [11.81.2](https://github.com/orchard-suite/vantage/compare/v11.81.1...v11.81.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** draw one frame on the people filter ([50147f0](https://github.com/orchard-suite/vantage/commit/50147f074b57899e16b9ac4ac293448957547b13))
+
+## [11.81.1](https://github.com/orchard-suite/vantage/compare/v11.81.0...v11.81.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count the grader's calls as the hub's ([f0127cc](https://github.com/orchard-suite/vantage/commit/f0127cca204d74c74322917715bbc515b389e5d4))
+
+## [11.81.0](https://github.com/orchard-suite/vantage/compare/v11.80.10...v11.81.0) (2026-12-30)
+
+### Features
+
+* **vantage:** add people lists and link every name ([2be290b](https://github.com/orchard-suite/vantage/commit/2be290b9a969e2edd7419d51107de4ef47a62b48))
+
+## [11.80.10](https://github.com/orchard-suite/vantage/compare/v11.80.9...v11.80.10) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** read a record kept with no Design ([aa1d1fe](https://github.com/orchard-suite/vantage/commit/aa1d1fe15ad34d92e3abc761d6dd52e0a8523e17))
+* **vantage:** make one problem of one cause ([b7efc00](https://github.com/orchard-suite/vantage/commit/b7efc0021785f2f91659b1898433789140a94709))
+
+## [11.80.9](https://github.com/orchard-suite/vantage/compare/v11.80.8...v11.80.9) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let two releases move released ([51aae2a](https://github.com/orchard-suite/vantage/commit/51aae2a5c31a8c9739684c6d9935db75df4ca503))
+* **vantage:** show a link to your words plainly ([46ab6b2](https://github.com/orchard-suite/vantage/commit/46ab6b29f2264876799757a075dfa8374281fd99))
+
+## [11.80.8](https://github.com/orchard-suite/vantage/compare/v11.80.7...v11.80.8) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** find a chat by name in the guide ([b1b87d7](https://github.com/orchard-suite/vantage/commit/b1b87d772b22b7e6aaac857c285cbae9b52762dd))
+
 ## [11.80.7](https://github.com/orchard-suite/vantage/compare/v11.80.6...v11.80.7) (2026-12-30)
 
 ### Bug Fixes

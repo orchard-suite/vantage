@@ -14,6 +14,7 @@ import { money } from '../floor/words.ts';
 import { statusOf, type AgentStatus } from './agents-page.ts';
 import type { FilterOption } from './floor-page.ts';
 import { plural } from './library.ts';
+import { userWho, type Who } from '../auth/address.ts';
 
 /** The owner filter's value for every agent the reader may see. */
 export const EVERYONE = 'all';
@@ -66,7 +67,7 @@ export interface HelperRow extends Row {
 
 export interface OtherRow extends Row {
   readonly line: string;
-  readonly person: string;
+  readonly person: Who;
 }
 
 export interface AgentsView {
@@ -194,7 +195,7 @@ export function agentsView(v: AgentsInput): AgentsView {
     appLead: `Each holds a key ${keysOnly ? 'you or an admin made for it' : 'made for it, or signed in as you'}. Disconnect one and that app stops reaching Vantage.`,
     helpers: helpers.filter((x) => x.f.spaces === null).map(helperRow),
     spaceHelpers: helpers.filter((x) => x.f.spaces !== null).map(helperRow),
-    others: others.map((c) => ({ id: c.id, title: c.host ?? (c.name === unnamed(c.client) ? 'App with no name' : c.name), status: statusOf(c), line: c.host ? 'Computer' : 'App', person: c.person.name, when: c.working ? `Working, ${plural(c.working, 'session')}` : c.lastCalled ? heardText(c.host ? 'Last heard' : 'Used', c.lastCalled) : 'Not used yet' })),
+    others: others.map((c) => ({ id: c.id, title: c.host ?? (c.name === unnamed(c.client) ? 'App with no name' : c.name), status: statusOf(c), line: c.host ? 'Computer' : 'App', person: userWho(c.person.id, c.person.name), when: c.working ? `Working, ${plural(c.working, 'session')}` : c.lastCalled ? heardText(c.host ? 'Last heard' : 'Used', c.lastCalled) : 'Not used yet' })),
     otherLead: `You see these because you share their work. Only their owner${v.admin ? ' or an admin' : ''} can disconnect them.`,
     empty: none || rows.length || unused.length || others.length ? null : 'No agent matches these filters.',
     none,

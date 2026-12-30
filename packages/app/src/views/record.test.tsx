@@ -41,7 +41,7 @@ const REC: Rec = {
     ['Waiting for', { none: 'Nobody yet' }],
     ['ID', { id: { ref: 'HBR-2001', machine: 'harbor:2001' } }],
   ],
-  history: [{ at: '2026-12-01T15:00:00.000Z', when: 'Dec 1, 9:00 AM', who: 'Avery Example', what: 'created', surface: 'web' }],
+  history: [{ at: '2026-12-01T15:00:00.000Z', when: 'Dec 1, 9:00 AM', who: { name: 'Avery Example' }, what: 'created', surface: 'web' }],
   comments: {
     api: '/api/v1/decisions/HBR-2001/comments',
     threads: [

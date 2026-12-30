@@ -3,7 +3,9 @@
  * field in the top bar. One box answers what is typed four ways. The first
  * row asks the person's chief of staff the phrase (VAN-5021
  * point 7); a phrase that starts with ? or reads as a sentence has it
- * chosen. Then live results from /api/v1/palette under Work (each item
+ * chosen. A person whose name starts with the words comes next, and is
+ * chosen as they arrive, so Enter opens their page (VAN-5102). Then live
+ * results from /api/v1/palette under Work (each item
  * with its state), Records, Docs, the reader's own files, Filter (the phrase as a filter on the work list
  * on the page), and Go to (spaces, people, and the commands that match).
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
@@ -157,6 +159,12 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   const [answer, setAnswer] = useState<PaletteAnswer | null>(null);
   const files = useKnownFiles(open && !asksSprout(typed.trim()) && !readsAsQuery(phraseOf(typed)) ? phraseOf(typed) : '');
   const [sel, setSel] = useState(-1);
+  /** The reader chose a row since they last typed, so an answer never moves their choice. */
+  const chose = useRef(false);
+  const choose = (i: number): void => {
+    chose.current = true;
+    setSel(i);
+  };
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
@@ -172,7 +180,9 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   const asking = asksSprout(typed.trim());
   const querying = !asking && readsAsQuery(q);
   const list = open ? listFilter() : null;
+  const askedFor = typed.trim().startsWith('?');
   useEffect(() => {
+    chose.current = false;
     setSel(asking || querying ? 0 : -1);
     if (!open || !q) {
       setAnswer(null);
@@ -189,12 +199,17 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       stop.abort();
     };
   }, [q, open, asking, querying]);
+  // The people named stand right under the first row.
+  const named = answer && answer.q === q && !askedFor ? answer.people.filter((h) => h.first) : [];
+  useEffect(() => {
+    if (named.length && !chose.current) setSel(1);
+  }, [named.length, answer]);
   const rows: Row[] = [];
   const parts: ReactNode[] = [];
   const option = (r: Row, body: ReactNode): ReactNode => {
     const i = rows.push(r) - 1;
     return (
-      <div key={`o${i}`} id={`pal-${i}`} className={`it${i === sel ? ' on' : ''}`} role="option" aria-selected={i === sel} onMouseMove={() => i !== sel && setSel(i)} onClick={() => run(r)}>
+      <div key={`o${i}`} id={`pal-${i}`} className={`it${i === sel ? ' on' : ''}`} role="option" aria-selected={i === sel} onMouseMove={() => i !== sel && choose(i)} onClick={() => run(r)}>
         {body}
       </div>
     );
@@ -264,6 +279,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       );
     for (const h of asked.rows) parts.push(hitRow(h, true));
   }
+  group('people', 'People', named);
   for (const [k, name] of THEMES) group(k, name, hits([k]));
   group('work', 'Work', hits(WORK));
   group('records', 'Records', hits(RECORDS));
@@ -327,7 +343,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       );
   }
   const cmds = querying ? [] : commandsFor(q, admin);
-  const go = hits(GO);
+  const go = hits(GO).filter((h) => !named.includes(h));
   if (go.length || cmds.length) {
     head('go', 'Go to');
     for (const h of go) parts.push(hitRow(h));
@@ -376,10 +392,10 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   const keys = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSel(Math.min(rows.length - 1, sel + 1));
+      choose(Math.min(rows.length - 1, sel + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSel(Math.max(-1, sel - 1));
+      choose(Math.max(-1, sel - 1));
     } else if (e.key === 'Tab' && !e.shiftKey && list) {
       const clause = clauseOf(rows[sel]);
       if (!clause) return;

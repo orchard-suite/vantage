@@ -7,6 +7,7 @@
  * never a value. A call that stays on the agent's own machine (a shell, a
  * file, its own bookkeeping) reaches no app and is not counted.
  */
+import { shippedShelf } from '../../jobs/shipped.ts';
 import { WEB_TOOLS } from '../web.ts';
 
 export interface Act {
@@ -17,9 +18,18 @@ export interface Act {
 /** The app of the hub itself, whatever name an agent's server gives it. */
 export const HUB_APP = 'vantage';
 export const WEB_APP = 'web';
-const HUB_SERVERS = new Set(['hub', 'hub-person', 'vantage', 'vantage-journal', 'journal']);
+/** The names a runtime gives the hub's own server: what a job lends it as is a shelf tool the hub ships. */
+const HUB_SERVERS = new Set(['hub', 'hub-person', 'vantage', 'vantage-journal', 'journal', ...shippedShelf().map((t) => t.id)]);
 
 const record = (v: unknown): Record<string, unknown> | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
+/** The text verbs of the hub: a door that calls one by its route does what the tool of its name does. */
+const TEXT_VERB = /^(?:GET|POST) \/text\/(outline|find|read|patch|write)$/;
+/** One name for one act of the hub, whichever door a call came through: `GET /api/v1/text/read`, `GET /text/read`, and `vantage_read` are one. */
+function hubAct(act: string): string {
+  const verb = TEXT_VERB.exec(act)?.[1];
+  return verb ? `vantage_${verb}` : act;
+}
+
 const NAME = /^[A-Za-z][\w.-]{0,63}$/;
 const name = (v: unknown): string | undefined => (typeof v === 'string' && NAME.test(v) ? v : undefined);
 
@@ -51,16 +61,16 @@ export function sentFields(input: unknown): Record<string, unknown> {
 }
 
 /** The act a door's input names, or undefined when it names none. */
-function through(input: unknown): string | undefined {
+function through(input: unknown, hub: boolean): string | undefined {
   const o = record(input);
   if (!o) return undefined;
   const params = record(record(o['body'])?.['params']);
   const called = name(params?.['name']);
-  if (called) return through({ tool: record(params?.['arguments'])?.['tool'] }) ?? called;
+  if (called) return through({ tool: record(params?.['arguments'])?.['tool'] }, hub) ?? called;
   const tool = typeof o['tool'] === 'string' ? name(o['tool'].split('#')[0]) : undefined;
   if (tool) return tool;
   if (typeof o['path'] !== 'string') return undefined;
-  return `${typeof o['method'] === 'string' && /^[A-Za-z]{3,7}$/.test(o['method']) ? o['method'].toUpperCase() : 'GET'} ${plainPath(o['path'])}`;
+  return `${typeof o['method'] === 'string' && /^[A-Za-z]{3,7}$/.test(o['method']) ? o['method'].toUpperCase() : 'GET'} ${plainPath(hub ? o['path'].replace(/^\/api\/v1(?=\/)/, '') : o['path'])}`;
 }
 
 /** The app a call reached and what it did there; none for a call that stays on the agent's own machine. */
@@ -75,7 +85,10 @@ export function actOf(tool: string, input: unknown): Act | undefined {
   const own = m[2]!;
   // The runtime's gate names a tool by its template: `mail_search`.
   if (server === 'gate' && own.includes('_')) return { app: own.slice(0, own.indexOf('_')), act: own.slice(own.indexOf('_') + 1) };
-  return { app, act: (own === 'call' || own === 'vantage_tool' ? through(input) : undefined) ?? own };
+  // An agent's own server for the web is the web, as its built-in tool is.
+  if (app === WEB_APP && own === 'fetch') return { app, act: 'open_page' };
+  const act = (own === 'call' || own === 'vantage_tool' ? through(input, app === HUB_APP) : undefined) ?? own;
+  return { app, act: app === HUB_APP ? hubAct(act) : act };
 }
 
 /** What people got from an act, for the counts of what Sprout did for them; none for one that only helps the work along. */

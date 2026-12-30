@@ -17,11 +17,11 @@ import { personByAddress } from '../auth/people.ts';
 import { labelOf, people, spaces, type HeldPerson } from '../shared/facts.ts';
 import { stewardsOf } from '../tracking/owner.ts';
 import { thingsNamed, type ThingKind } from '../badges/things.ts';
+import { LATELY } from './builders.ts';
 import { badgesOf, ON_CARD, type PersonBadges } from '../badges/read.ts';
 import type { ShownBadge } from '../badges/shown.ts';
 
-/** How far back "lately" and "builds in it" look, and how many lines each list holds. */
-const LATELY = "interval '90 days'";
+/** How many lines each list holds. */
 const LINES = 5;
 /** Deeds read to fill the list: a reader may not open many of them. */
 const LOOKED = 60;
@@ -117,8 +117,8 @@ async function looksAfter(ctx: AppContext, orgId: string, id: string, runs: read
 
 const DID: Readonly<Record<ThingKind, string>> = { item: 'Finished', record: 'Decided', page: 'Wrote', diagram: 'Drew', deck: 'Made' };
 
-/** What a person finished, decided, and wrote lately, newest first, of what the reader may open; and the spaces that finished work was in. */
-async function latelyOf(ctx: AppContext, p: Principal, id: string): Promise<{ readonly lines: Lately[]; readonly built: ReadonlySet<string> }> {
+/** What a person finished, decided, and wrote lately, newest first, of what the reader may open. */
+async function latelyOf(ctx: AppContext, p: Principal, id: string): Promise<Lately[]> {
   const done = await ctx.db.query<{ thing: string; at: Date }>(
     `select thing, max(coalesce(until, at)) as at from badge_deeds where user_id = $1 and deed in ('proven', 'shift', 'decided', 'page', 'diagram', 'deck') and coalesce(until, at) > now() - ${LATELY} group by thing order by at desc limit ${LOOKED}`,
     [id],
@@ -128,21 +128,22 @@ async function latelyOf(ctx: AppContext, p: Principal, id: string): Promise<{ re
   const personal = new Set((await spaces(ctx.db, p.orgId)).rows.filter((w) => w.kind !== 'team').map((w) => w.id));
   // What someone keeps in their own space is not what they show to others, even to one who may open it.
   const shown = seen.filter((t) => !personal.has(t.workspace));
-  return { lines: shown.slice(0, LINES).map((t) => ({ kind: t.kind, title: t.title, href: t.href, line: `${DID[t.kind]} in ${t.space}`, at: t.at.toISOString() })), built: new Set(shown.filter((t) => t.kind === 'item').map((t) => t.workspace)) };
+  return shown.slice(0, LINES).map((t) => ({ kind: t.kind, title: t.title, href: t.href, line: `${DID[t.kind]} in ${t.space}`, at: t.at.toISOString() }));
 }
 
 /** A person's page, as `p` may read it. `asOthers` shows someone their own page the way everyone else gets it. */
 export async function profileOf(ctx: AppContext, p: Principal, x: HeldPerson, asOthers = false): Promise<Profile> {
   const mine = isMine(p, x.id) && !asOthers;
-  const [open, place, boss, prefs, lately] = await Promise.all([
+  const [open, place, boss, prefs, lately, built] = await Promise.all([
     ownWorkspaces(ctx.db, p),
     placeOf(ctx, p.orgId, x.id),
     maybe<{ id: string }>(ctx.db, 'select manager_id as id from person_managers where org_id = $1 and user_id = $2', [p.orgId, x.id]),
     readPrefs(ctx.db, x.id),
     latelyOf(ctx, p, x.id),
+    ctx.db.query<{ id: string }>(`select workspace_id as id from space_builders where user_id = $1 and last_at > now() - ${LATELY}`, [x.id]).then((r) => new Set(r.map((b) => b.id))),
   ]);
   const runs = await runsOf(ctx, p.orgId, x.id, open);
-  const builds = open.filter((w) => w.kind === 'team' && lately.built.has(w.id) && !runs.includes(w));
+  const builds = open.filter((w) => w.kind === 'team' && !w.mirror_live && built.has(w.id) && !runs.includes(w));
   const [now, after, badges, all] = await Promise.all([nowIn(ctx, [...runs, ...builds].map((w) => w.id)), looksAfter(ctx, p.orgId, x.id, runs), badgesOf(ctx.db, p.orgId, x.id, { mine, opens: new Set(open.map((w) => w.id)) }), people(ctx.db, p.orgId)]);
   const line = (does: string, w: AccessibleWorkspace): string => (now.has(w.id) ? `${does}. Now: ${now.get(w.id)}` : does);
   const space = (does: string) => (w: AccessibleWorkspace): WorksOn => ({ kind: 'space', title: w.name, href: `/w/${encodeURIComponent(w.slug)}`, line: line(does, w) });
@@ -156,7 +157,7 @@ export async function profileOf(ctx: AppContext, p: Principal, x: HeldPerson, as
     ask: about.ask,
     ...(x.disabled ? { left: true as const } : {}),
     worksOn: [...runs.map(space('Runs it')), ...builds.map(space('Builds in it')), ...(after.length ? [{ kind: 'scopes' as const, title: after.slice(0, 3).join(', ') + (after.length > 3 ? `, and ${after.length - 3} more` : ''), line: `Looks after ${after.length > 1 ? 'them' : 'it'}, as the catalog says` }] : [])].slice(0, LINES + 1),
-    lately: lately.lines,
+    lately,
     ...(badges ? { badges } : {}),
   };
 }

@@ -5,7 +5,9 @@
  * hub's is. Ada has seen all of hers and takes news of the next on her own
  * page, so no task or picture of the guide has a card of news over it,
  * whatever she earns while they are made. Sam and Bob looked some days ago,
- * and what they earned since is new to them. Cy has not looked yet.
+ * and what they earned since is new to them. Cy has not looked yet. It also
+ * says where each person sits, what to ask them, and what they build in, for
+ * the People list and their profiles.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { badgePass } from '../packages/hub/src/badges/pass.ts';
@@ -28,7 +30,7 @@ const CY: Counts = { proven: 9, made: 4, page: 1, decided: 1 };
 const SAM_SINCE: Counts = { feedback: 22, diagram: 21, restored: 1 };
 const BOB_SINCE: Counts = { page: 22, 'quiz-right': 1, restored: 1 };
 
-export async function seedBadges(t: TestApp, orgId: string, people: { readonly ada: string; readonly sam: string; readonly bob: string; readonly cy: string }): Promise<void> {
+export async function seedBadges(t: TestApp, orgId: string, people: { readonly ada: string; readonly sam: string; readonly bob: string; readonly cy: string; readonly dee: string; readonly eve: string; readonly fay: string }): Promise<void> {
   const { db } = t.ctx;
   const log = createLogger('error');
   const now = Date.now();
@@ -66,6 +68,11 @@ export async function seedBadges(t: TestApp, orgId: string, people: { readonly a
   await noteTold(db, people.ada, new Date());
   await noteLooked(db, people.ada, new Date());
   await writePrefs(db, people.ada, { 'badges.show': 'page' });
-  const place = [[people.ada, 'Head of store software', 'Store systems'], [people.sam, 'Service designer', 'Store systems'], [people.bob, 'Engineer', 'Payments'], [people.cy, 'Store planner', 'Field']] as const;
+  const place = [[people.ada, 'Head of store software', 'Store systems'], [people.sam, 'Service designer', 'Store systems'], [people.bob, 'Engineer', 'Payments'], [people.cy, 'Store planner', 'Field'], [people.dee, 'Store trainer', 'Field'], [people.eve, 'Finance lead', 'Payments'], [people.fay, 'Data analyst', 'Store systems']] as const;
   for (const [id, role, team] of place) await db.query('insert into person_roles (org_id, user_id, role, team) values ($1, $2, $3, $4) on conflict (org_id, user_id) do update set role = excluded.role, team = excluded.team', [orgId, id, role, team]);
+  // Ada's own page still waits for her words: the guide shows her writing them.
+  const asks = [[people.sam, ['Refunds', 'Shelf labels']], [people.bob, ['Card readers']], [people.cy, ['Store layouts']], [people.dee, ['Opening a store']], [people.fay, ['Price data']]] as const;
+  for (const [id, ask] of asks) await writePrefs(db, id, { 'profile.about': { text: '', ask: [...ask] } });
+  const builds = [[people.sam, 'beacon'], [people.bob, 'payments'], [people.cy, 'atlas'], [people.dee, 'acme-handbook'], [people.fay, 'beacon'], [people.fay, 'comet']] as const;
+  for (const [id, space] of builds) await db.query('insert into space_builders (org_id, workspace_id, user_id, last_at) select org_id, id, $2, now() from workspaces where org_id = $1 and slug = $3 on conflict do nothing', [orgId, id, space]);
 }
