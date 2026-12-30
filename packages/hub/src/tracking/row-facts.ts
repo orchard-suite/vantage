@@ -71,8 +71,9 @@ export function typeOf(label: unknown, kindName: string, root: string | null, ep
 export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, RowFact>> {
   const out = new Map<string, RowFact>();
   if (!keys.length) return out;
-  const [started, rows] = await Promise.all([startedOn(ctx, p, keys), ctx.dbRead.query<{ key: string; id: string; root: string | null; kind_name: string; type: string | null; epic: boolean; plan_id: string | null; place: number | null; of: number | null; claim_agent: boolean | null; claimed: boolean; holders: boolean; open: boolean; working: boolean }>(
+  const [started, rows] = await Promise.all([startedOn(ctx, p, keys), ctx.dbRead.query<{ key: string; id: string; root: string | null; kind_name: string; type: string | null; mirrored: boolean; epic: boolean; plan_id: string | null; place: number | null; of: number | null; claim_agent: boolean | null; claimed: boolean; holders: boolean; open: boolean; working: boolean }>(
     `select i.key, i.id, k.root, k.name as kind_name, i.labels ->> 'type' as type,
+            exists (select 1 from workspace_mirrors wm where wm.workspace_id = i.workspace_id) as mirrored,
             (i.parent_id is null and exists (select 1 from items c where c.parent_id = i.id)) as epic,
             i.plan_id,
             case when i.plan_id is not null then (select count(*)::int from items x where x.plan_id = i.plan_id and (x.plan_rank, x.key) <= (i.plan_rank collate "C", i.key)) end as place,
@@ -105,7 +106,8 @@ export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly str
     const never = r.root === 'plan' || (NOT_WORK as readonly string[]).includes(r.root ?? '') ? typeOf(null, r.kind_name, r.root, false).text : undefined;
     const busy = !r.open ? undefined : r.claimed ? (r.claim_agent ? 'agent' : 'person') : r.holders && r.working ? 'person' : undefined;
     out.set(r.key, {
-      type: typeOf(r.type, r.kind_name, r.root, r.epic),
+      // An item mirrored from a tracker says the type its tracker gave it, whether or not it holds parts.
+      type: typeOf(r.type, r.kind_name, r.root, r.epic && !(r.mirrored && r.type)),
       ...(r.epic ? { epic: { free: open.filter((s) => !s.plan_id).map((s) => s.key), planned: open.filter((s) => s.plan_id).length, open: open.length, all: parts.length } } : {}),
       ...(pl && (pl.class === 'not-started' || pl.class === 'in-progress') ? { plan: { key: pl.key, title: pl.title, state: pl.class === 'in-progress' ? ('running' as const) : ('draft' as const), place: r.place ?? 0, of: r.of ?? 0 } } : {}),
       ...(busy ? { busy } : {}),

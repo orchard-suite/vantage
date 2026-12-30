@@ -5,26 +5,20 @@ import { findItem } from './access.ts';
 import { reworkKind } from './rework-passes.ts';
 import { move, put } from './write.ts';
 
-/** A team's work, drawn in its own lifecycle, with no move back when nobody is on it. */
-const DRAWN = `title: House work
-kind: { prefix: HW, name: House work, base: work-item, lifecycle: flow }
-views:
-  - id: flow
-    kind: lifecycle
-    title: How house work moves
-    states:
-      - { id: open, text: Open, class: not-started }
-      - { id: doing, text: Doing, class: in-progress }
-      - { id: done, text: Done, class: done }
-      - { id: dropped, text: Dropped, class: parked }
+/** A team's work on the shipped base, with steps of its own; `DRAWN` leaves out the move back when nobody is on it. */
+const STOPS = `title: House work
+kind:
+  prefix: HW
+  name: House work
+  base: work-item
+  changes:
     moves:
-      - { from: open, to: doing, label: start }
-      - { from: doing, to: done, label: finish, who: [holder] }
-      - { from: open, to: dropped, label: drop, needs: [note] }
       - { from: doing, to: dropped, label: drop, needs: [note] }
+    leave_out:
+      states: [review, aside]
 `;
 
-const STOPS = DRAWN.replace('      - { from: open, to: dropped', '      - { from: doing, to: open, label: work stops, who: [proof] }\n      - { from: open, to: dropped');
+const DRAWN = `${STOPS}      moves: [{ from: doing, to: open }]\n`;
 
 describe('a lifecycle that changes', () => {
   test('queues its open items once the save commits, and the pass puts one nobody is on back where its work starts', async () => {

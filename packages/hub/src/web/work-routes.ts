@@ -285,12 +285,12 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     // An open item with open parts: its own schedule, which its page groups them by.
     const split = card.related.partsDone < card.related.partsTotal && !card.goal && card.class !== 'done' && card.class !== 'parked';
     const [tl, files, body, working, locked, ahead, plan, from, waits] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id])]);
-    // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
+    // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on. One laid from changes has no view to open; its flow page draws it.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
     const lifecycleDoc = await documentHome(ctx.db, p.orgId, drawer?.document_id ?? f.kind.document_id);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
-    const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
+    const lifecycleUrl = drawn.shipped || drawn.changed || drawer?.definition.drawnIn.changed || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
     const ends = working.runs.rounds.flatMap((r) => (r.end ? [r.end] : []));

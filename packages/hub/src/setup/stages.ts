@@ -6,7 +6,7 @@
  * exit for the odd case, so a quiet one is no waste; a stage a binding
  * base keeps cannot go, so it is never offered.
  */
-import type { KindDef } from '../tracking/kinds.ts';
+import { drawsSteps, type KindDef } from '../tracking/kinds.ts';
 import { flowHref } from '../web/flow-page.ts';
 import { enteredSince } from '../models/stage-entries.ts';
 import { baseOf } from './kind-diff.ts';
@@ -22,7 +22,7 @@ interface KindRow {
 export const stagesReader: SetupReader = {
   what: 'stage',
   async unused(db, orgId, space, since) {
-    const kinds = (await db.query<KindRow>('select id, address, name, definition from item_kinds where org_id = $1 and workspace_id = $2 and document_id is not null and created_at < $3 order by address', [orgId, space.id, since])).filter((k) => !k.definition.drawnIn.shipped && !k.definition.drawnIn.kind);
+    const kinds = (await db.query<KindRow>('select id, address, name, definition from item_kinds where org_id = $1 and workspace_id = $2 and document_id is not null and created_at < $3 order by address', [orgId, space.id, since])).filter((k) => drawsSteps(k.definition));
     if (!kinds.length) return [];
     const ids = kinds.map((k) => k.id);
     const used = new Set(
