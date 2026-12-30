@@ -188,6 +188,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
     case 'unwatched':
       return { type: 'watched', userId: d.userId };
     case 'showcased':
+      if (d.verdict === 'asked') return now.showcase?.ask ? { type: 'showcased', verdict: 'unasked', by: 'person', version: d.version } : undefined;
+      if (d.verdict === 'unasked') return { type: 'showcased', verdict: 'asked', ...(before.showcase?.ask?.audience ? { audience: before.showcase.ask.audience } : {}), by: 'person', version: d.version };
       // A person takes the run's page away, and no job puts one back; a run's verdict of none stays.
       return d.verdict === 'made' ? { type: 'showcased', verdict: 'none', reason: 'removed by a person', by: 'person', version: d.version, removed: true } : undefined;
     default:

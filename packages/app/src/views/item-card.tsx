@@ -27,6 +27,7 @@ import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
 import { RunWaitsCards } from './item-run-waits.tsx';
 import { ProofSheet } from './item-proof.tsx';
 import { SendBackForm } from './item-send-back.tsx';
+import { ShowcaseForm, ShowcaseMark } from './item-showcase.tsx';
 import { SayForm } from './item-runs.tsx';
 import { StampForm } from './item-sections.tsx';
 import { CardMenu } from './item-menu.tsx';
@@ -38,7 +39,7 @@ import { EpicBar, EpicLast } from './item-epic.tsx';
 const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn sm', ghost: 'btn ghost sm' };
 
 /** The form open inside the card. */
-export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly kind: 'send-back' | 'refine' | 'steer' | 'stamp' | 'proof' | 'pin' | 'feedback' };
+export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly kind: 'send-back' | 'refine' | 'steer' | 'stamp' | 'proof' | 'pin' | 'feedback' | 'showcase' };
 
 /** Start, from an item's own page: the one press, and a run on a place the reader picks. */
 export interface Starts {
@@ -306,6 +307,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
             <i aria-hidden="true" />
             {c.pill.word}
           </span>
+          {m.showcaseAsk?.asked ? <ShowcaseMark ask={m.showcaseAsk.asked} /> : null}
           {m.track && !m.got ? <Road steps={m.track} /> : null}
         </div>
         <h2 className="nw-say">{c.say}</h2>
@@ -351,6 +353,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         {panel?.kind === 'stamp' && m.stamp ? <StampForm k={m.key} s={m.stamp} /> : null}
         {panel?.kind === 'proof' && m.findProof ? <ProofSheet url={m.findProof} api={m.api} /> : null}
         {panel?.kind === 'pin' ? <PinDialog what={{ kind: 'item', ref: m.key }} close={close} /> : null}
+        {panel?.kind === 'showcase' ? <ShowcaseForm api={m.api} close={close} /> : null}
         {panel?.kind === 'feedback' ? <FeedbackForm itemKey={m.key} onClose={close} /> : null}
         {starts.ask}
         <WriteError text={w.error ?? starts.error} />

@@ -160,6 +160,10 @@ pictures:
     size: {width: 1300, height: 1300}
     crop: {x: 240, height: 770}
   # Showcases
+  - name: showcase-asked
+    at: /w/beacon/work/BCN-105
+    of: css .nw
+    pad: 12
   - name: showcase-page
     at: /w/beacon/showcases/BCN-67
     crop: {height: 480}

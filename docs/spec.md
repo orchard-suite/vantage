@@ -5012,7 +5012,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   instructions are the guide's topics; the runtime's templates point
   there.
 - **Showcases.** A done outcome is owed one page for people who were
-  not there (VAN-3143, VAN-3178), and nobody decides when. An item's
+  not there (VAN-3143, VAN-3178), and nobody has to decide when. An item's
   pieces are its parts that are not steps and the items it names as
   proof. An outcome is a done item of a kind that delivers with no item
   of a kind that delivers above it. One with pieces is owed a page that
@@ -5022,7 +5022,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and no other image. `showcase: due` is that fact, worked out in SQL and never
   stored. The item's state holds one verdict, set by a `showcased`
   event: made (the HTML file on the item, its first sentence, by a job
-  or a person, at a version) or none (with why). The version is the
+  or a person, at a version), none (with why), or asked: a person marked
+  the item, with who the page is for. The ask outlives the page, so the
+  stop of a session whose commits finished the item, or changed it after
+  its page, goes back once for the page or its next edition
+  (`shown-work.ts`); an asked item is owed one wherever it sits in an
+  epic, and may hold it before it is done. The version is the
   count of done pieces and of releases under the item when the page was
   made. A verdict is owed once: a piece or a release that comes later
   makes no new edition, and only a run by hand makes one. A person's verdict stands for good: a job is

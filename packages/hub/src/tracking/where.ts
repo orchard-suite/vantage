@@ -98,7 +98,7 @@ export interface FindQuery {
   readonly links?: readonly { readonly rel: LinkRel; readonly target?: string }[];
   /** Items with proof (parts, or links named as proof), or with none. */
   readonly proof?: boolean;
-  /** Done items by their showcase (VAN-3143): owed one, with one, or ruled to get none. */
+  /** Done items by their showcase (VAN-3143): owed one, with one, ruled to get none, or asked for by a person. */
   readonly showcase?: ShowcaseState;
   /** Days an item was made, last changed, or moved to its state: from (inclusive) and to (exclusive), YYYY-MM-DD. */
   readonly dates?: readonly { readonly field: 'created' | 'updated' | 'moved'; readonly from?: string; readonly to?: string }[];

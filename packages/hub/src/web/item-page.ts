@@ -47,6 +47,8 @@ export interface ItemPageModel {
   readonly files: readonly { id: string; name: string; size: number; contentType: string; removable?: true }[];
   /** The file that is its showcase (VAN-3143), which opens inside Vantage rather than downloading. */
   readonly showcaseFile?: string | undefined;
+  /** The mark on it that asks for a showcase, or that the reader may ask for one (VAN-3143). */
+  readonly showcaseAsk?: { readonly asked?: { readonly audience?: string }; readonly may: boolean } | undefined;
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
   /** A builder takes its kind, so its lines are met by commits first (VAN-3211). */

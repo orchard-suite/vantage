@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
+import { showcase } from '../tracking/showcase.ts';
 import { attach, note, put } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
 import { fileStep } from '../tracking/step-ask.ts';
@@ -128,6 +129,33 @@ describe('a session reports its own run', () => {
     const line = await reason();
     expect(line).toContain('you said it is done, and line 1 still needs a picture');
     expect(line).not.toContain('what a person sees');
+  });
+
+  test('a finished item a person asked a showcase of goes back once for its page, takes it before its release, and goes back again when later work follows the page', async () => {
+    const { t, run, connect, hook } = await seeded();
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    const me = run('session-1');
+    const reason = async (): Promise<string | undefined> => (await hook('stop', 'session-1', KEY)).body['reason'] as string | undefined;
+    const commit = (sha: string, message: string) => hook('commits', 'session-1', KEY, { shas: [sha], made: [{ sha, message, files: [] }] });
+    const page = { contentType: 'text/html', body: new TextEncoder().encode('<!doctype html><p>Prices are fast.</p>') };
+    await attach(t.ctx, me, 'ADA-2', { name: 'page.html', ...page }, 'page-1');
+    // An open item nobody marked takes no page.
+    await expect(showcase(t.ctx, me, 'ADA-2', { file: 'page.html', sentence: 'Prices are fast.' }, 's0')).rejects.toThrow('not done');
+    await showcase(t.ctx, me, 'ADA-2', { ask: 'store managers' }, 's1');
+    await commit('aaaaaaa1', 'feat: read the cache\n\nWork: ADA-2');
+    expect(await reason()).toBeUndefined();
+    await commit('aaaaaaa2', 'feat: show the price\n\nFixes ADA-2');
+    expect(await reason()).toContain('a person asked for its showcase, for store managers, and it has no page');
+    expect(await reason()).toBeUndefined();
+    await showcase(t.ctx, me, 'ADA-2', { file: 'page.html', sentence: 'Prices are fast.' }, 's2');
+    await commit('aaaaaaa3', 'chore: tidy\n\nWork: ADA-2');
+    expect(await reason()).toBeUndefined();
+    await commit('aaaaaaa4', 'fix: round the price\n\nWork: ADA-2');
+    expect(await reason()).toContain('your commits came after the page');
+    await showcase(t.ctx, me, 'ADA-2', { unask: true }, 's3');
+    await commit('aaaaaaa5', 'fix: round it up\n\nWork: ADA-2');
+    expect(await reason()).toBeUndefined();
   });
 
   test('new work with no item and a fix with no feature go back once for each commit; a tie said before the commit lands holds after it; where every change needs an item, a fix owes one too', async () => {

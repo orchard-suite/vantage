@@ -11,7 +11,7 @@ import { notFound } from '../http.ts';
 import { reachOf } from './access.ts';
 import { releaseName } from './commit-target.ts';
 import { NEWEST_RELEASE, releaseUnder, SHOWCASE_DUE, showcaseFile, showcaseHref, showcasePath } from './showcase-rules.ts';
-import type { Showcase, ShowcaseBy } from './showcase-shape.ts';
+import type { Showcase, ShowcaseAsk, ShowcaseBy } from './showcase-shape.ts';
 import { itemWhere } from './where.ts';
 
 /** How many showcases one page of the list holds. */
@@ -56,7 +56,8 @@ export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonl
     workspaces = [ws.id];
   }
   const { where, params } = await itemWhere(ctx, p, { showcase: 'made', ...(workspaces ? { workspaces } : {}) }, await reachOf(ctx, p));
-  const keyed = opts.key ? [...where, `i.key = $${params.length + 1}`] : where;
+  // A page a person asked for may be made just before its item is done: it opens by its item, and the list takes it once the work is done.
+  const keyed = opts.key ? [...where, `i.key = $${params.length + 1}`] : [...where, "i.class = 'done'"];
   if (opts.key) params.push(opts.key);
   const from = `from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${keyed.join(' and ')}`;
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, params))[0]?.n ?? 0);
@@ -76,11 +77,36 @@ export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonl
   };
 }
 
+/** An item a person asked for a showcase of, with no page yet. */
+export interface AskedEntry {
+  readonly key: string;
+  readonly title: string;
+  readonly workspace: string;
+  readonly space: string;
+  /** Who the page is for, in the words of the person who asked. */
+  readonly audience?: string;
+  readonly state: string;
+  readonly item: string;
+}
+
+/** The items marked for a showcase that have no page yet, the newest asked first, at most one page of them. */
+export async function askedOf(ctx: AppContext, p: Principal, workspace?: string): Promise<AskedEntry[]> {
+  const { where, params } = await itemWhere(ctx, p, { showcase: 'asked' }, await reachOf(ctx, p));
+  const at = workspace ? [...where, `w.slug = $${params.push(workspace)}`] : where;
+  const rows = await ctx.dbRead.query<{ key: string; title: string; slug: string; space: string; state: string; ask: ShowcaseAsk }>(
+    `select i.key, i.title, w.slug, w.name as space, coalesce((select st ->> 'text' from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state), i.state) as state, i.showcase -> 'ask' as ask
+       from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${at.join(' and ')} and i.showcase ->> 'verdict' = 'asked' and i.class <> 'parked' order by i.showcase -> 'ask' ->> 'at' desc, i.key limit ${SHOWCASES_PAGE}`,
+    params,
+  );
+  return rows.map((r) => ({ key: r.key, title: r.title, workspace: r.slug, space: r.space, ...(r.ask.audience ? { audience: r.ask.audience } : {}), state: r.state, item: `/w/${encodeURIComponent(r.slug)}/work/${encodeURIComponent(r.key)}` }));
+}
+
 /** The list as an agent reads it: one line a showcase, newest first, each with its day, key, title, release, first sentence, and the page's link. */
 export async function showcasesText(ctx: AppContext, p: Principal, workspace?: string): Promise<string> {
-  const { rows, total } = await showcasesOf(ctx, p, { workspace });
+  const [{ rows, total }, marked] = await Promise.all([showcasesOf(ctx, p, { workspace }), askedOf(ctx, p, workspace)]);
   const where = workspace ? ` in ${workspace}` : '';
-  if (!total) return `showcases${where}: 0. A done item with pieces gets one where the showcase job is installed (guide#showcases); ?showcase: due lists what is owed.`;
+  const asked = marked.length ? [`asked for, with no page yet: ${marked.length}`, ...marked.map((r) => `${r.key}  ${r.title}  ${r.state}${r.audience ? `  for ${r.audience}` : ''}`)] : [];
+  if (!total) return [`showcases${where}: 0. A done item with pieces gets one where the showcase job is installed (guide#showcases); ?showcase: due lists what is owed.`, ...asked].join('\n');
   const lines = rows.map((r) => `${r.done}  ${r.key}  ${r.title}  ${workspace ? '' : `${r.workspace}  `}${r.release ? `${r.release}  ` : ''}${r.sentence}${r.due ? ' (a new edition is due)' : ''}  ${ctx.config.PUBLIC_URL}${r.page}`);
-  return [`showcases${where}: ${total}, newest first${total > rows.length ? `; the newest ${rows.length} are here, and ?showcase: made${workspace ? ` workspace: ${workspace}` : ''} lists every one` : ''}`, ...lines].join('\n');
+  return [`showcases${where}: ${total}, newest first${total > rows.length ? `; the newest ${rows.length} are here, and ?showcase: made${workspace ? ` workspace: ${workspace}` : ''} lists every one` : ''}`, ...lines, ...asked].join('\n');
 }

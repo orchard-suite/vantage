@@ -38,7 +38,7 @@ const lines = (pieces: readonly LeftPiece[]): string[] => pieces.slice(0, LEFT_S
 
 /** How a session shows what it built: said wherever a piece is owed a picture. */
 export const SHOW_HOW =
-  'Show each now, in this session, while the change is in front of you. Run it on test or demo data and take the picture with no screen (guide#pictures-as-proof). Attach it with its shot, and tick the line it proves in the same call: {"actions": [{"item": "SW-12", "attach": {"file": "/abs/path/board.png", "shot": {"screen": "Price board", "when": "after", "data": "Demo shop"}}}]}. When nothing on the screen looks different, note why on the item instead, starting "No picture: ". A live line takes a tick with the check you ran.';
+  'Show each now, in this session, while the change is in front of you. Run it on test or demo data and take the picture with no screen (guide#pictures-as-proof). Attach it with its shot, and tick the line it proves in the same call: {"actions": [{"item": "SW-12", "attach": {"file": "/abs/path/board.png", "shot": {"screen": "Price board", "when": "after", "data": "Demo shop"}}}]}. When nothing on the screen looks different, note why on the item instead, starting "No picture: ". A live line takes a tick with the check you ran. A showcase a person asked for is one HTML page, attached and named in one call (guide#a-showcase-on-request); an update that changes nothing it shows needs none.';
 
 /** The reason the turn goes on, or nothing when no open piece is the run's and all it built is shown. */
 export function leftReason(left: LeftAnswer): string | undefined {

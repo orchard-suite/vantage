@@ -235,6 +235,8 @@ export interface ItemModel {
   readonly stamp?: { readonly starter: boolean; readonly open: string };
   /** Find proof: the route that reads the reader's mail and Teams for a message that proves the item (VAN-3207). */
   readonly findProof?: string;
+  /** Whether a person asked for a showcase of it, and whether the reader may. */
+  readonly showcaseAsk?: NonNullable<ItemPageModel['showcaseAsk']>;
   /** An epic: work made of smaller parts, with no item above it. Its page says so by its title and its card. */
   readonly epic?: true;
   /** Its run sheet, when it has open parts (VAN-3181). */
@@ -538,6 +540,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
+    ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
     ...(m.run ? { run: m.run } : {}),

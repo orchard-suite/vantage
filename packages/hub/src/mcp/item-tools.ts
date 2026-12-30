@@ -78,7 +78,7 @@ interface Action {
   /** The plan to put the item in, by key or name, or none to take it out (VAN-3211); place says where in it. */
   readonly plan?: string | undefined;
   readonly attach?: { name: string; data: string; contentType?: string | undefined; shot?: ShotInput | undefined } | undefined;
-  readonly showcase?: false | { file?: string | undefined; sentence?: string | undefined; none?: string | undefined } | undefined;
+  readonly showcase?: false | { file?: string | undefined; sentence?: string | undefined; none?: string | undefined; ask?: string | undefined; unask?: boolean | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
   readonly estimate?: number | undefined;
   readonly began?: string | undefined;

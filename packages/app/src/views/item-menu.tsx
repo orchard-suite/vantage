@@ -66,6 +66,7 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
             {talks.map((r) => item(`Open ${r.title || 'the Sprout conversation'}`, () => dock.open(r.id), r.state === 'working' ? 'It works now: open it to talk to it as it does' : 'Read what Sprout said about it'))}
             {m.chart ? item('Shape this', () => void w.run('POST', '/api/v1/items/batch', m.chart), 'Hand it to your agents to chart: where it ends, what it does not know yet, and what blocks what') : null}
             {m.findProof && !onBar('proof') ? item('Find proof in mail and Teams', () => open({ kind: 'proof' }), 'For work done outside the hub') : null}
+            {m.showcaseAsk?.may && !m.locked ? (m.showcaseAsk.asked ? item('Stop asking for a showcase', () => void w.run('POST', `${m.api}/showcase`, { unask: true }), 'Its builder no longer makes or updates the page') : item('Ask for a showcase', () => open({ kind: 'showcase' }), 'Its builder makes one page that shows it off, when it is done')) : null}
             {m.stamp ? item('Start one like this', () => open({ kind: 'stamp' }), 'A copy of it and every part under it, as new work') : null}
             {c.hand.map((to) => {
               const o = m.state.moves.find((x) => x.to === to);

@@ -15,6 +15,9 @@
  *   report of a fault, and earns no page.
  * - A page is owed once. A verdict stands until a person changes it, or a
  *   run started by hand for the item makes a new edition.
+ * - A person may ask for a page of any item, a piece of an outcome too. Its
+ *   builder makes it, and updates it when later work changes what it shows;
+ *   the job makes it when the builder left none.
  *
  * The verdict is the one thing stored (showcase.ts). These rules import
  * only the SQL rules, so a list's filter and the job's pass compose them
@@ -82,18 +85,19 @@ export async function releaseField(db: Db, itemId: string, request = false): Pro
   return release ? { release } : {};
 }
 
-/** The item (aliased `i`, its kind `k`) is owed a showcase: a done outcome with no verdict. A piece that finishes or a release that lands later makes no new edition (VAN-3178). */
-export const SHOWCASE_DUE = `(i.class = 'done' and ${SHOWABLE} and i.showcase is null)`;
+/** The item (aliased `i`, its kind `k`) is owed a showcase: a done outcome with no verdict, or any done item a person asked for a page of. A piece that finishes or a release that lands later makes no new edition (VAN-3178). */
+export const SHOWCASE_DUE = `(i.class = 'done' and ((i.showcase is null and ${SHOWABLE}) or coalesce(i.showcase ->> 'verdict' = 'asked', false)))`;
 
 /** When the work under the item (aliased `i`) last moved: its own last write, or a piece's. */
 export const SHOWCASE_REST = `greatest(i.updated_at, coalesce((select max(ip.at) from ${PIECES} ip where ip.item_id = i.id), i.updated_at))`;
 
-export const SHOWCASE_STATES = ['due', 'made', 'none'] as const;
+export const SHOWCASE_STATES = ['due', 'made', 'none', 'asked'] as const;
 export type ShowcaseState = (typeof SHOWCASE_STATES)[number];
 
-/** The condition a list of items (aliased `i`, its kind `k`) adds to hold only those whose showcase is due, made (it holds a page), or none. */
+/** The condition a list of items (aliased `i`, its kind `k`) adds to hold only those whose showcase is due, made (it holds a page), none, or asked for by a person, with a page or not yet. */
 export function showcaseWhere(state: ShowcaseState): string {
   if (state === 'due') return SHOWCASE_DUE;
+  if (state === 'asked') return "(i.showcase -> 'ask' is not null)";
   return state === 'made' ? "(i.showcase ->> 'verdict' = 'made')" : `(i.showcase ->> 'verdict' = 'none' and not ${SHOWCASE_DUE})`;
 }
 
@@ -115,8 +119,10 @@ export const showcasePath = (workspace: string, key: string): string => `/w/${en
 /** An item's showcase as its card says it: the page with its link, that it gets none and why, or that one is due; nothing for an item that is owed none. */
 export async function showcaseLine(db: Db, origin: string, item: { readonly id: string; readonly key: string; readonly class: string; readonly showcase: Showcase | null }): Promise<string | undefined> {
   const v = item.showcase;
+  const asked = v?.ask ? `asked for by a person${v.ask.audience ? `, for ${v.ask.audience}` : ''}` : '';
   const who = v?.by === 'job' ? 'the showcase job' : 'a person';
-  if (v?.verdict === 'made') return `made by ${who}, edition ${v.edition ?? 1}: ${v.sentence} ${origin}${showcaseHref(item.key, v.fileId)}`;
+  if (v?.verdict === 'made') return `made by ${who}, edition ${v.edition ?? 1}: ${v.sentence} ${origin}${showcaseHref(item.key, v.fileId)}${asked ? ` (${asked}: work that changes what it shows updates it, guide#a-showcase-on-request)` : ''}`;
+  if (v?.verdict === 'asked') return `${item.class === 'done' ? 'due, ' : ''}${asked}: its builder makes the page before the turn that finishes it ends (guide#a-showcase-on-request)`;
   const due = item.class === 'done' && (await showcaseNow(db, item.id)).due;
   if (due) return 'due: the showcase job makes its page once the work under it has settled';
   return v ? `none, by ${who}: ${v.reason}` : undefined;
