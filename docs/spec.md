@@ -4431,8 +4431,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   as Jira folds them and its filter as the view's query where it translates (AND,
   OR, and parentheses over the fields the mapping maps, a filter over other
   projects keeping this project's part); a
-  board of only one person's items that folds like another brings nothing. What
-  does not come across is kept on the mirror (`setup`) and shown with it. What the
+  board of only one person's items that folds like another brings nothing. Each
+  of the project's versions is a milestone in the mirror's space (VAN-3175 point
+  1), with its name, dates, description, and archived state, shipped only when
+  the tracker says it was released; a ticket links `toward` the versions it is to
+  ship in and `relates` to those it was found in, by the version's id; the
+  milestones number in a series of their own until the cutover, so none takes a
+  ticket's number; and a mirror that first learns of versions owes a full read.
+  What does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its
@@ -5797,6 +5803,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the step asks, or, once the step's own ask is behind it, whether the
   work can start; what stops the start sits in the card, in order
   (VAN-0024), with Start last, off until the steps above clear. The card
+  says In line only for work someone started, with what it starts after,
+  and then pushes no start; for a part nobody started it says it is not in
+  line, and for work in a plan nobody ran the plan leads (VAN-5084). It
   never says work is under way while nothing works it (VAN-5085): a run
   the reader started with Sprout counts only while its turn runs. Between
   turns it rests: the card says Paused, with when its last turn ended and
@@ -6813,7 +6822,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker, fits it to the roadmap, or hands it back
   with what it needs. A person sees only the decision, as one card with
   the agent's pick and analysis (VANR-391). Turning the install off or
-  removing it brings its requests back to new.
+  removing it brings its requests back to new. Turning it on, or setting
+  it to triage by itself, sends it the requests already in new by the
+  same rule, except one it handed back itself.
   A request is aligned twice (VAN-3151): its problem is weighed against
   what its program wrote down when it arrives, and its fix is weighed in
   Shaping. An alignment is an `aligned` event a writer of the item's

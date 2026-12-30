@@ -9070,8 +9070,13 @@ never fires a run (ORC-4007):
   there; the trigger names `items` and `first`. With `itself: true` the
   hub sends each new request, and each one answered by its asker, to
   the agent; with `itself: false` a person sends one with the Triage
-  button. Turning it off, removing it, or changing its trigger moves
-  every request still with it back to `new`, with a note. A request
+  button. Turned on, it is sent the requests already waiting in `new`
+  the same way: every one with `itself: true`, and those from outside
+  the team without. Setting `itself: true` later, or letting a stopped
+  space's jobs run again, does the same. One the agent itself handed
+  back, one whose asker answered back, and one with an open question
+  stay with people. Turning it off, removing it, or changing its trigger
+  moves every request still with it back to `new`, with a note. A request
   its run left behind fires it again, or comes back
   (guide#the-triage-job). Beside its
   own space, a triage run reads, never writes, every space that each
@@ -10732,6 +10737,10 @@ page.
 
 The triage job works each request sent to the space: duplicates, a question for the asker, or its type, priority, scope, owner, and size. It names the type before the request leaves triage. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
 
+- **It starts with what already waits.** Turned on, or set to triage by
+  itself, it is sent the requests already in `new`, and again those the
+  hub gave back when it was turned off. One it handed back itself stays
+  with people.
 - **A refused write is fixed and sent again.** When the hub refuses one
   of the agent's writes, the agent reads why, fixes it, and sends it
   again in the same run.
@@ -13088,6 +13097,22 @@ to that link.
   poorly, and the shared base it builds on (`workflow of shop-jira/shop:
   lands on people-work; what fits it poorly: adds QA; leaves out In
   review`).
+- **Versions.** Every run also reads the project's versions, and each is a
+  milestone in the mirror's space (VAN-3175), an item of the type the
+  mirror makes there, `<space>/versions`. Its title is the version's name,
+  `date` its release date, `starts` its start date, `archived: yes` says
+  Jira archived it, and its body is the description. A released version is
+  Shipped, an archived one that never was is Dropped, and any other is
+  Planned, or Building once work toward it is under way. Jira alone
+  releases it: finished tickets never ship it while the mirror is live. A
+  ticket links `toward` each of its fix versions and `relates` to each
+  version it affects, by the version's id, so a rename breaks nothing.
+  Milestones number under a code of their own (`SHOPV-3`), so none takes a
+  ticket's number; after cutover they take the space's code, and the old
+  key still finds them. An open version deleted in Jira is dropped, and one
+  that shipped stays. A mirror made before the hub read versions owes one
+  full read, so every ticket links its own. Versions Jira refuses, or past
+  the newest 5,000, are named in `setup.notCarried`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

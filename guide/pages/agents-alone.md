@@ -128,7 +128,7 @@ An admin adds a job to a space first. Then its owner can turn it on.
 | classifier | Sorts your new mail by your rules |
 | day-brief | Writes a short brief in the morning, the afternoon, or at the end of the day |
 | journal | Writes your [journal](view:journal) |
-| triage | Sorts new requests |
+| triage | Sorts new requests, and the ones already waiting when you turn it on |
 | planner | Finds what must be built first |
 | close-shipped | Closes finished work that nobody closed |
 | goals | Keeps your goals up to date |

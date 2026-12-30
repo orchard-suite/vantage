@@ -19,11 +19,11 @@ import { findItem } from '../tracking/access.ts';
 import { rootOf, stateOf } from '../tracking/kinds.ts';
 import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
-import { ACTS, OUTSIDE, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, STRONGEST, newInstallId, type Install, type JobSettings, type InstallData, type JobTrigger, type Settings } from './install.ts';
+import { ACTS, OUTSIDE, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, liveInstalls, STRONGEST, newInstallId, type Install, type JobSettings, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
 import { queueIntakePass } from './intake-queue.ts';
-import { turnsSaved } from './fire.ts';
+import { takeWaiting, turnsSaved } from './fire.ts';
 import { treeOf } from '../steering/rules.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
@@ -337,6 +337,8 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
     return at;
   });
   if (was) await leaves(ctx, was, 'no longer triages here', changed);
+  // Set to triage, or to triage by itself, a triage agent takes up the requests already waiting.
+  if (was && isOn(changed) && changed.trigger.on === 'triage' && !(was.trigger.on === 'triage' && (was.trigger.itself || !changed.trigger.itself))) await takeWaiting(ctx.db, p.orgId, id);
   return changed;
 }
 
@@ -366,6 +368,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
   if (on && flipped.trigger.on === 'showcase') await queueShowcasePass(ctx.db, p.orgId, new Date());
   // Turned on, a job on intake takes up the requests already waiting, with no new read to wake it.
   if (on && flipped.trigger.on === 'intake') await queueIntakePass(ctx.db, p.orgId);
+  // Turned on, a triage agent takes up the requests already waiting, with no new event to wake it.
+  if (on && flipped.trigger.on === 'triage') await takeWaiting(ctx.db, p.orgId, id);
   return flipped;
 }
 
@@ -429,6 +433,8 @@ export async function holdWorkspace(ctx: AppContext, p: Principal, slug: string,
   if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${slug}'s owner or whoever acts in the Jobs room stops its jobs`);
   if (held) await ctx.db.query('insert into job_holds (workspace_id, org_id, held_by) values ($1, $2, $3) on conflict (workspace_id) do nothing', [ws.id, p.orgId, p.userId]);
   else await ctx.db.query('delete from job_holds where workspace_id = $1', [ws.id]);
+  // Its jobs run again: a triage agent takes up what was filed while they were stopped.
+  if (!held) for (const i of await liveInstalls(ctx.db, p.orgId, ws.id)) if (i.trigger.on === 'triage' && isOn(i)) await takeWaiting(ctx.db, p.orgId, i.id);
   ctx.log.info('jobs.hold', { workspace: slug, held });
   return { held: (await heldWorkspace(ctx.db, ws.id)) !== undefined };
 }

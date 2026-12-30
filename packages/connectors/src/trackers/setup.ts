@@ -2,7 +2,8 @@
  * A tracker's setup as a mirror's connector reads it (VAN-3052): the
  * statuses its project's work moves through and the boards its people look
  * at. The hub makes the statuses the mirror kind's lifecycle and each board
- * a shared view of that kind's board (VAN-3101). With them come the custom
+ * a shared view of that kind's board (VAN-3101), and each version a
+ * milestone (VAN-3071). With them come the custom
  * fields the mapping reads, by id and name, as boards' filters name them. It keeps the
  * tracker's own names; the hub decides what each becomes.
  */
@@ -13,6 +14,9 @@ export const SETUP_STATUSES_MAX = 300;
 export const SETUP_BOARDS_MAX = 100;
 export const SETUP_COLUMNS_MAX = 60;
 export const SETUP_FIELDS_MAX = 2000;
+export const SETUP_VERSIONS_MAX = 5000;
+/** The longest a version's description may be; a longer one is cut where it is read. */
+export const VERSION_DESCRIPTION_MAX = 20_000;
 
 export const SetupStatusSchema = z
   .object({
@@ -44,6 +48,20 @@ export const SetupBoardSchema = z
   })
   .strict();
 
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const SetupVersionSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    name: z.string().min(1).max(300),
+    description: z.string().max(VERSION_DESCRIPTION_MAX).optional(),
+    start: day.optional().describe('The day work on it starts'),
+    date: day.optional().describe('The day it is due, or the day it was released'),
+    released: z.boolean(),
+    archived: z.boolean(),
+  })
+  .strict();
+
 export const TrackerSetupSchema = z
   .object({
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
@@ -53,9 +71,18 @@ export const TrackerSetupSchema = z
       .max(SETUP_FIELDS_MAX)
       .optional()
       .describe("The custom fields the mapping reads, each by its id and its name on the site, so a mapping that names a field by its id reads a filter that names it by its name"),
+    versions: z
+      .object({
+        list: z.array(SetupVersionSchema).max(SETUP_VERSIONS_MAX),
+        unread: z.string().max(500).optional().describe('What of them was not read, and why, when some or all were not'),
+      })
+      .strict()
+      .optional()
+      .describe("The project's versions, each a milestone in the mirror's space"),
   })
   .strict();
 
 export type SetupStatus = z.output<typeof SetupStatusSchema>;
 export type SetupBoard = z.output<typeof SetupBoardSchema>;
+export type SetupVersion = z.output<typeof SetupVersionSchema>;
 export type TrackerSetup = z.output<typeof TrackerSetupSchema>;

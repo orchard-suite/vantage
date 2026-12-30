@@ -71,6 +71,8 @@ export interface ChainStep extends KeyRef {
 /** Its parent, with how many of its parts are done and what it waits on the reader to do (item-parent.ts). */
 export interface ParentRef extends ChainStep {
   readonly parts?: { readonly done: number; readonly total: number };
+  /** It has started, and nothing in it runs now. */
+  readonly idle?: true;
   /** "answer its question": the parent's move is the reader's, and this is it. */
   readonly asks?: string;
   readonly question?: string;
@@ -244,6 +246,8 @@ export interface ItemModel {
   readonly split?: Split;
   /** The go that holds it, its own or one on an item above it, which the page leads with (VAN-3211). */
   readonly go?: GoLead;
+  /** The plan it is in that nobody has run. */
+  readonly draftPlan?: GoLead['plan'];
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly question?: QuestionKind;
@@ -468,7 +472,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
-    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
+    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.idle ? { idle: true as const } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
     ...(m.from ? { from: m.from } : {}),
     ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
@@ -550,6 +554,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.run ? { run: m.run } : {}),
     ...(split ? { split } : {}),
     ...(m.go ? { go: m.go.move === 'run' && haltsOf(m) ? { ...m.go, says: `Its agent ${haltsOf(m)}.` } : m.go } : {}),
+    ...(m.draftPlan ? { draftPlan: m.draftPlan } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
       : {}),

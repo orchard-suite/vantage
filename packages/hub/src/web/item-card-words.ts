@@ -19,6 +19,10 @@ export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 
 export const WORDS = {
   /** Start past what it waits on. */
   anyway: 'Start this one anyway',
+  /** Start it now, though it is in line and would start by itself. */
+  ahead: 'Start ahead of its turn',
+  /** Start it alone, out of a plan nobody has run. */
+  alone: 'Start only this one',
   /** Out of a done state, back into the work. */
   again: 'Open it again',
   /** Out of a parked state, back onto the road. */
