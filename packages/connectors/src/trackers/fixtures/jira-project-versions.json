@@ -1,0 +1,5 @@
+[
+  { "self": "https://example.atlassian.net/rest/api/3/version/10200", "id": "10200", "name": "1.0", "description": "The first checkout.", "archived": false, "released": true, "startDate": "2026-01-05", "releaseDate": "2026-02-02", "userStartDate": "05/Jan/26", "userReleaseDate": "02/Feb/26", "projectId": 10000 },
+  { "self": "https://example.atlassian.net/rest/api/3/version/10201", "id": "10201", "name": "2.0", "archived": false, "released": false, "releaseDate": "2026-03-02", "userReleaseDate": "02/Mar/26", "overdue": false, "projectId": 10000 },
+  { "self": "https://example.atlassian.net/rest/api/3/version/10202", "id": "10202", "name": "Old wallet", "description": "", "archived": true, "released": false, "projectId": 10000 }
+]

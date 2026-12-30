@@ -1,7 +1,8 @@
 /** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
 import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
-import { jobsWorld } from './fixture.ts';
+import { jobsWorld, ran } from './fixture.ts';
+import { endsPass } from './ends.ts';
 import { changeInstall, installJob, removeInstall, switchInstall } from './install-write.ts';
 import { changeRule, makeRule } from './rules.ts';
 import { metered } from './view.ts';
@@ -163,6 +164,90 @@ describe('the triage agent', () => {
     await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     await removeInstall(s.t.ctx, s.ada.principal, triage.id);
     expect((await s.card('REQ-1')).state).toBe('new');
+  });
+
+  /** Two requests with the agent, and what its queued check, its runs, and their ends do to them. */
+  async function twoWait() {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    for (const title of ['A price feed for the shop', 'Tags on shelf pages']) await s.bob('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
+    for (const key of ['REQ-1', 'REQ-2']) await s.bob('POST', `/items/${key}/move`, { to: 'triaging' });
+    await jobPass(s.t.ctx, s.org);
+    const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });
+    const queued = async () => (await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'"))[0]?.payload;
+    /** Runs the queued check as the worker would. */
+    const fire = async () => {
+      const payload = await queued();
+      expect(payload).toBeDefined();
+      await s.t.ctx.db.query("delete from jobs where kind = 'job-check'");
+      return check(s.t.ctx, payload!, s.org);
+    };
+    const as = (run: string) => s.as({ authorization: `Bearer ${minted.body['token'] as string}`, 'x-vantage-install': triage.id, 'x-vantage-run': run });
+    const end = async (run: string, state: 'done' | 'failed') => {
+      await ran(s.t.ctx.db, { install: triage.id, run, state, cost: 0.1 });
+      await endsPass(s.t.ctx, s.org);
+    };
+    const states = async () => [(await s.card('REQ-1')).state, (await s.card('REQ-2')).state];
+    const lastNote = async (key: string) => (await s.t.ctx.db.query<{ note: string }>("select e.data->>'note' as note from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'moved' order by e.position desc limit 1", [key]))[0]!.note;
+    return { ...s, triage, queued, fire, as, end, states, lastNote };
+  }
+
+  test('a request its run left behind goes to a new run, and back to people once two runs got to it and left it', async () => {
+    const s = await twoWait();
+    // The first run ends on a refused write, having sorted nothing.
+    await s.end((await s.fire()).run!, 'failed');
+    expect(await s.states()).toEqual(['triaging', 'triaging']);
+    // The second passes over REQ-1 and sorts REQ-2.
+    const second = (await s.fire()).run!;
+    expect((await s.as(second)('POST', '/items/REQ-2/move', { to: 'new', note: 'Which shelf pages it means is not said.' })).status).toBe(200);
+    expect(await s.states()).toEqual(['triaging', 'new']);
+    await s.end(second, 'done');
+    expect(await s.states()).toEqual(['new', 'new']);
+    expect(await s.lastNote('REQ-1')).toBe('The triage agent tried this 2 times and could not sort it, so this comes back to be worked here.');
+    expect(await s.lastNote('REQ-2')).toBe('Which shelf pages it means is not said.');
+    expect(await s.queued()).toBeUndefined();
+  });
+
+  test('a request a run never got to keeps its tries, and one a newer run holds is left to that run', async () => {
+    const s = await twoWait();
+    const first = (await s.fire()).run!;
+    // REQ-1 goes round again while the first run works, so a second run is handed both.
+    await s.as(first)('POST', '/items/REQ-1/move', { to: 'new', note: 'Which feed it means is not said.' });
+    await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
+    await jobPass(s.t.ctx, s.org);
+    const second = (await s.fire()).run!;
+    await s.end(first, 'done');
+    expect(await s.queued()).toBeUndefined();
+    // Both runs stopped at their budget before REQ-2: it is no failed try.
+    await s.as(second)('POST', '/items/REQ-1/move', { to: 'new', note: 'Still not said.' });
+    await s.end(second, 'done');
+    expect(await s.states()).toEqual(['new', 'triaging']);
+    expect(await s.queued()).toMatchObject({ install: s.triage.id });
+  });
+
+  test('a request left behind before anyone looked is found by the next pass, and one the runtime refused is not fired again', async () => {
+    const s = await twoWait();
+    await s.fire();
+    // Its run ended and was told of long ago, and its fire kept only the oldest item's name.
+    await s.t.ctx.db.query("update job_fires set sent_at = now(), told_at = now(), cause = cause - 'keys'");
+    await endsPass(s.t.ctx, s.org);
+    expect(await s.queued()).toMatchObject({ install: s.triage.id });
+    await s.fire();
+    await s.t.ctx.db.query("update job_fires set refused = '422 no such template' where told_at is null");
+    await endsPass(s.t.ctx, s.org);
+    expect(await s.queued()).toBeUndefined();
+    expect(await s.states()).toEqual(['triaging', 'triaging']);
+  });
+
+  test('a request whose run is held back comes back to people at once, with why', async () => {
+    const s = await twoWait();
+    await s.t.ctx.db.query('update job_installs set budget = $2 where id = $1', [s.triage.id, JSON.stringify({ amount: 0.05, per: '7d' })]);
+    await ran(s.t.ctx.db, { install: s.triage.id, run: 'run-spent', state: 'done', cost: 0.1 });
+    expect((await s.fire()).held).toContain('at its budget');
+    expect(await s.states()).toEqual(['new', 'new']);
+    expect(await s.lastNote('REQ-1')).toMatch(/^The triage agent could not run: the job is at its budget of .+\. So this comes back to be worked here\.$/);
   });
 
   test("a rule's change reaches each space that kept the rule's setting, and a space that set its own keeps it and shows it (VAN-3210)", async () => {

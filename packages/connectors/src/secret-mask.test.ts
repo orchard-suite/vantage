@@ -50,6 +50,7 @@ test('masking hides tokens, labelled values, random runs, and key blocks, leaves
       observed: '2026-01-01T00:00:00.000Z',
       entities: [{ id: 'e1', type: 'app', name: 'Shop', facts: { conn: `AccountKey=${RANDOM};`, region: 'east' } }],
       relations: [],
+      setup: { statuses: [], boards: [], versions: { list: [{ id: '1', name: '2.0', description: `token: ${ATL}`, released: false, archived: false }] } },
       changes: [{ repository: 'github.com/acme/shop', branch: 'main', head: 'abc1234', commits: [{ sha: 'abc1234', files: [{ path: 'a.env', patch: `+API_KEY=${RANDOM}` }] }] }],
       tickets: [{ key: 'SHOP-1', url: 'u', title: 'T', body: `token: ${ATL}`, created: 'x', fields: { Notes: { type: 'text', value: GH } }, links: [], comments: [{ id: 'c', at: 'x', text: `secret: ${RANDOM}` }], attachments: [], history: [{ id: 'h', at: 'x', changes: [{ field: 'description', to: GH }] }] }],
     };
@@ -58,7 +59,8 @@ test('masking hides tokens, labelled values, random runs, and key blocks, leaves
     expect(out.changes![0]!.commits[0]!.files[0]!.patch).toBe(`+API_KEY=${MASK}`);
     expect(out.tickets![0]!.body).toBe(`token: ${MASK}`);
     expect(tally.tickets.get('SHOP-1')).toBe(4);
-    expect(tally.count).toBe(6);
+    expect(out.setup!.versions!.list[0]!.description).toBe(`token: ${MASK}`);
+    expect(tally.count).toBe(7);
     expect(masksIn(out.tickets![0]!)).toBe(4);
   }
 });
