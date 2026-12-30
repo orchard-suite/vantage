@@ -3,7 +3,7 @@ import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { jobsWorld, ran } from './fixture.ts';
 import { endsPass } from './ends.ts';
-import { changeInstall, installJob, removeInstall, switchInstall } from './install-write.ts';
+import { changeInstall, holdWorkspace, installJob, removeInstall, switchInstall } from './install-write.ts';
 import { changeRule, makeRule } from './rules.ts';
 import { metered } from './view.ts';
 import { liveInstalls } from './install.ts';
@@ -71,7 +71,7 @@ describe('the triage agent', () => {
     expect(await s.waits()).not.toHaveProperty('REQ-1');
     // The press fires the agent.
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
-    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'");
     expect(await check(s.t.ctx, queued!.payload, s.org)).toMatchObject({ install: triage.id });
     const [fire] = await s.t.ctx.db.query<{ event: { data: { trigger: unknown } } }>('select event from job_fires');
     expect(fire!.event.data.trigger).toMatchObject({ on: 'item', items: 1, first: 'REQ-1' });
@@ -118,7 +118,7 @@ describe('the triage agent', () => {
     await s.bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
     await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     await jobPass(s.t.ctx, s.org);
-    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'");
     await check(s.t.ctx, queued!.payload, s.org);
     const [fire] = await s.t.ctx.db.query<{ run: string }>('select run from job_fires');
     const space = async (slug: string, bobRole: string | null, level?: string) => {
@@ -166,6 +166,48 @@ describe('the triage agent', () => {
     expect((await s.card('REQ-1')).state).toBe('new');
   });
 
+  test('turned on, set to triage by itself, or let run again, it takes the requests already waiting, and leaves one it handed back (VAN-3134)', async () => {
+    const s = await shop();
+    const { db } = s.t.ctx;
+    const file = (as: typeof s.bob, title: string) => as('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
+    const states = async () => (await db.query<{ state: string }>('select state from items order by created_at')).map((r) => r.state);
+    /** Runs the look at what waited, as the worker would, and answers where each request sits. */
+    const looked = async () => {
+      const [q] = await db.query<{ payload: Record<string, unknown> }>("delete from jobs where kind = 'job-check' and state = 'queued' and payload ? 'waiting' returning payload");
+      if (q) await check(s.t.ctx, q.payload, s.org);
+      return states();
+    };
+    await file(s.bob, 'A price feed for the shop');
+    await file(s.bob, 'Tags on shelf pages');
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    const flip = (on: boolean) => switchInstall(s.t.ctx, s.ada.principal, triage.id, on);
+    // Waiting for a press, it takes only what was asked from outside the team.
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'new']);
+    await db.query("update item_rows set asker_id = $1 where key = 'REQ-2'", [s.cy.principal.userId]);
+    await flip(false);
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'triaging']);
+    // Set to triage by itself, it takes the rest, and its run is on the way with no pass to read the events.
+    await changeInstall(s.t.ctx, s.ada.principal, triage.id, { trigger: { on: 'triage', itself: true } });
+    expect(await looked()).toEqual(['triaging', 'triaging']);
+    expect(await db.query("select 1 from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'")).toHaveLength(1);
+    // The agent hands one back. Off, the hub gives back the other; on, only that one goes again.
+    const agent = await agentOf(s, triage.id);
+    expect((await agent('POST', '/items/REQ-1/move', { to: 'new', note: 'Which prices it means is not said.' })).status).toBe(200);
+    await flip(false);
+    expect(await states()).toEqual(['new', 'new']);
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'triaging']);
+    // A look that comes after the space's jobs were stopped takes nothing, and comes again when they run.
+    await file(s.bob, 'Show the sale price');
+    await holdWorkspace(s.t.ctx, s.ada.principal, 'shop-floor', true);
+    await flip(true);
+    expect(await looked()).toEqual(['new', 'triaging', 'new']);
+    await holdWorkspace(s.t.ctx, s.ada.principal, 'shop-floor', false);
+    expect(await looked()).toEqual(['new', 'triaging', 'triaging']);
+  });
+
   /** Two requests with the agent, and what its queued check, its runs, and their ends do to them. */
   async function twoWait() {
     const s = await shop();
@@ -176,7 +218,7 @@ describe('the triage agent', () => {
     for (const key of ['REQ-1', 'REQ-2']) await s.bob('POST', `/items/${key}/move`, { to: 'triaging' });
     await jobPass(s.t.ctx, s.org);
     const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });
-    const queued = async () => (await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'"))[0]?.payload;
+    const queued = async () => (await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'"))[0]?.payload;
     /** Runs the queued check as the worker would. */
     const fire = async () => {
       const payload = await queued();
@@ -272,7 +314,7 @@ describe('the triage agent', () => {
     for (const title of ['A price feed for the shop', 'Tags on shelf pages']) await s.bob('PUT', '/items', { kind: 'REQ', title, owner: 'me' });
     for (const key of ['REQ-1', 'REQ-2']) await s.bob('POST', `/items/${key}/move`, { to: 'triaging' });
     await jobPass(s.t.ctx, s.org);
-    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued' and payload ? 'items'");
     await check(s.t.ctx, queued!.payload, s.org);
     const [fire] = await s.t.ctx.db.query<{ run: string }>('select run from job_fires');
     const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });

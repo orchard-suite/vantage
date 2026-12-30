@@ -6813,7 +6813,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker, fits it to the roadmap, or hands it back
   with what it needs. A person sees only the decision, as one card with
   the agent's pick and analysis (VANR-391). Turning the install off or
-  removing it brings its requests back to new.
+  removing it brings its requests back to new. Turning it on, or setting
+  it to triage by itself, sends it the requests already in new by the
+  same rule, except one it handed back itself.
   A request is aligned twice (VAN-3151): its problem is weighed against
   what its program wrote down when it arrives, and its fix is weighed in
   Shaping. An alignment is an `aligned` event a writer of the item's

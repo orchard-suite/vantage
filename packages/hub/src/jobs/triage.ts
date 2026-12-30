@@ -3,7 +3,8 @@
  * trigger is `triage`. Where one is installed and on, a kind's moves and
  * states marked `job: triage` are open there: a person sends a request to
  * the agent with one press, or, when the install triages by itself, the hub
- * sends each request that reaches its start state. A request with the agent
+ * sends each request that reaches its start state, and each one already
+ * there when it is turned on. A request with the agent
  * waits on no person. Where none is, those moves are not offered and the
  * gate refuses them. When the install is turned off or removed, each item
  * still with it goes back where it came from, with a note. An item a run
@@ -81,6 +82,25 @@ export async function itemsWithJob(db: Db, workspaceId: string, act: JobAct): Pr
       order by i.created_at`,
     [workspaceId, act],
   );
+}
+
+/**
+ * The items in a workspace a person could send to a job doing this act that
+ * wait there with no word from anyone, oldest first: filed, or given back by
+ * the hub. One the job itself handed back stays with people, as does one its
+ * asker answered back (VAN-3149) or one with a question open (VAN-3137).
+ */
+export async function itemsBeforeJob(db: Db, workspaceId: string, act: JobAct): Promise<string[]> {
+  const rows = await db.query<{ id: string }>(
+    `select i.id from items i join item_kinds k on k.id = i.kind_id
+      where i.workspace_id = $1 and i.class = 'not-started' and jsonb_array_length(i.questions) = 0
+        and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') m join jsonb_array_elements(k.definition -> 'states') s on s ->> 'id' = m ->> 'to'
+                     where m ->> 'from' = i.state and m ->> 'job' = $2 and s ->> 'job' = $2)
+        and coalesce((select e.actor_kind from item_events e where e.item_id = i.id and e.type = 'moved' order by e.position desc limit 1), $3) = $3
+      order by i.created_at`,
+    [workspaceId, act, HUB.kind],
+  );
+  return rows.map((r) => r.id);
 }
 
 /** Gives one item still with the job back to be worked by people, as the job's own hand back would, with a note that says why. Answers whether it was with it. */
