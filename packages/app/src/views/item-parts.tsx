@@ -10,7 +10,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { Ring } from '../kit/marks.tsx';
+import { PersonName, Ring } from '../kit/marks.tsx';
 import { whoName } from '../lib/people.ts';
 import { EpicParts } from './item-epic.tsx';
 import { Fold } from './item-fold.tsx';
@@ -114,7 +114,7 @@ function Rows({ m, p }: { readonly m: ItemModel; readonly p: P }) {
               </span>
               <span className={x.cls === 'in-progress' ? 'oi-m live' : 'oi-m'}>{x.state}</span>
               <span className="oi-m who" title={x.holder ? 'Working on it' : 'Owner'}>
-                {who ? (m.me && toWho(who) === m.me ? 'You' : whoName(toWho(who))) : 'Nobody'}
+                {who ? <PersonName who={who}>{m.me && toWho(who) === m.me ? 'You' : undefined}</PersonName> : 'Nobody'}
               </span>
               <span className="oi-m when" {...(x.setsDate ? { title: 'The last part to finish: it sets the date' } : {})}>
                 {x.when ?? ''}

@@ -7,6 +7,7 @@
 import type { FlowVersions as Model } from '../../../hub/src/web/flow-page.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { useWrite } from '../lib/write.ts';
+import { PersonName } from '../kit/marks.tsx';
 
 export function FlowVersions({ m }: { readonly m: Model }) {
   const w = useWrite();
@@ -23,7 +24,9 @@ export function FlowVersions({ m }: { readonly m: Model }) {
           <li key={v.id}>
             <span title={v.at}>{v.when}</span>
             <div>
-              {v.message || 'Saved'} <span>by {v.by}</span>
+              {v.message || 'Saved'} <span>
+                by <PersonName who={v.by} />
+              </span>
             </div>
             {v.id === m.head ? (
               <span>In use now</span>

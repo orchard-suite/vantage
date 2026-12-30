@@ -94,6 +94,7 @@ import { keepsJournal } from '../journal/text.ts';
 import { ADMIN_CRUMB } from './settings-send.ts';
 import { overrides } from '../roles.ts';
 import { buildersHref } from '../floor/words.ts';
+import { people, whoNamed } from '../shared/facts.ts';
 /** The looks that were Work's Plan, as a link named them: Orchestrate's now (VAN-3180). */
 const PLAN_LOOK: ReadonlySet<string> = new Set(['initiatives', 'schedule', 'builders', 'timeline', 'path']);
 
@@ -281,6 +282,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       items: await itemsOfRecord(ctx, p, row.id),
       comments,
       labels: await userLabels(ctx.dbRead, comments.flatMap((x) => [x.author_user_id, ...mentionTokens(x.text)])),
+      who: whoNamed(await people(ctx.dbRead, p.orgId)),
       api: `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`,
       shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status }),
       work: d!.status === 'accepted' && d!.revision && !d!.revision.clash ? await workOfRevision(ctx, p, { id: row.id, ref: refOf(row) }, d!.revision.touches) : undefined,

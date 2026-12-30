@@ -9,7 +9,7 @@
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { CAPS } from '../../../hub/src/web/admin-caps.ts';
 import { orgHref } from '../../../hub/src/web/organization-paths.ts';
-import { PageHeader, PersonFace } from '../kit/marks.tsx';
+import { PageHeader, PersonFace, PersonName } from '../kit/marks.tsx';
 import { CallForm } from '../kit/settings.tsx';
 import { AreasSection, FoldSection } from './admin-areas.tsx';
 import { AdminAct, AdmSec, DiskBar, DiskWhole, Flows, Named, Pill, Pills, Treemap, ViewAs, WsList } from '../kit/admin.tsx';
@@ -222,7 +222,9 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
                   </a>
                   {v.message ? `: ${v.message}` : ''}
                 </span>
-                <span className="l-sub">{v.by}</span>
+                <span className="l-sub">
+                  <PersonName who={v.by} />
+                </span>
               </li>
             ))}
           </ol>

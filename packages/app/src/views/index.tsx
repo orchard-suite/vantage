@@ -51,6 +51,7 @@ import { AdminHub } from './admin-hub-settings.tsx';
 import { AdminPeople } from './admin-people.tsx';
 import { AdminBadgesView } from './admin-badges.tsx';
 import { BadgesView } from './badges.tsx';
+import { PeopleView } from './people.tsx';
 import { PersonView } from './person.tsx';
 import { AdminKeys } from './admin-keys.tsx';
 import { AdminConnectors } from './admin-connectors.tsx';
@@ -101,6 +102,7 @@ const VIEWS: Views = {
   library: LibraryView,
   search: SearchView,
   room: RoomView,
+  people: PeopleView,
   person: PersonView,
   badges: BadgesView,
   guide: GuideView,

@@ -14,7 +14,7 @@ import { AdmSec } from '../kit/admin.tsx';
 import { BadgeArt } from '../kit/badge.tsx';
 import { BadgeButton, BadgeWords } from '../kit/badge-parts.tsx';
 import { Segmented, WriteError } from '../kit/controls.tsx';
-import { PageHeader, PersonFace } from '../kit/marks.tsx';
+import { PageHeader, PersonFace, PersonName } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { useWrite } from '../lib/write.ts';
 
@@ -45,7 +45,9 @@ function Line({ f, given, closed }: { readonly f: Founder; readonly given: boole
     <li>
       <PersonFace who={userWho(f.id, f.name)} size="lg" />
       <form onSubmit={save}>
-        <b>{f.name}</b>
+        <b>
+          <PersonName who={userWho(f.id, f.name)} />
+        </b>
         <input className="field" aria-label={`What ${f.name} did`} maxLength={200} required readOnly={closed} value={words} onChange={(e) => setWords(e.target.value)} />
         {given ? (
           <span>Given by {f.givenBy}</span>

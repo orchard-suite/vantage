@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { bare, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import type { PaletteAnswer } from './search.ts';
 import { normalAddress } from '../auth/address.ts';
+import { writePrefs } from '../prefs/repo.ts';
 
 describe('the palette search', () => {
   let t: TestApp;
@@ -56,6 +57,15 @@ describe('the palette search', () => {
     const people = await ask('sample');
     expect(people.people.map((p) => p.title)).toEqual(['Sam Sample']);
     expect(people.people[0]!.mark).toEqual({ person: normalAddress('sam@example.com')! });
+  });
+
+  test('a name typed from its start does not lead, or a topic does not find who to ask', async () => {
+    const id = (await t.ctx.db.query<{ id: string }>("select id from users where subject = 'sam'"))[0]!.id;
+    await writePrefs(t.ctx.db, id, { 'profile.about': { text: '', ask: ['Refunds'] } });
+    for (const [q, first, where] of [['sa', true, undefined], ['sample', true, undefined], ['ampl', undefined, undefined], ['refund', undefined, 'Ask about Refunds']] as const) {
+      const hit = (await ask(q)).people.find((h) => h.title === 'Sam Sample');
+      expect([q, hit?.href, hit?.first, hit?.where]).toEqual([q, `/people/${id}`, first, where]);
+    }
   });
 
   test('never answers what the reader may not open', async () => {

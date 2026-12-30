@@ -141,6 +141,8 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
       {s?.personal ? null : orchestrate}
       {/* A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none. */}
       {goals.length || s?.personal ? <Line lead={<Icon name="target" size={14} />} label="Goals" href={`${base}/goals`} on={n === 'goals' || goals.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0)} /> : null}
+      {/* Who runs it and who works in it (VAN-5102), once there are two of them. */}
+      {s?.people ? <Line lead={<Icon name="users" size={14} />} label="People" href={`${base}/people`} on={n === 'people'} ct={s.people} /> : null}
       {/* A person's own space reads what they keep first: their docs, then their records, then the work in motion. */}
       {s?.personal ? docs : null}
       {recordsLine}

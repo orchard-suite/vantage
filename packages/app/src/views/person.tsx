@@ -204,6 +204,11 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
               ) : null}
             </>
           )}
+          {m.manage ? (
+            <a className="pf-manage" href={m.manage}>
+              Manage access
+            </a>
+          ) : null}
         </div>
         {showcase ? (
           <section>

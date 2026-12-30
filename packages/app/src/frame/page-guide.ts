@@ -21,6 +21,7 @@ export const GUIDE_PAGES: Names = {
   files: 'library',
   file: 'library',
   room: 'spaces',
+  people: 'badges',
   person: 'badges',
   badges: 'badges',
   'space-empty': 'spaces',

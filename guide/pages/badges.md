@@ -7,9 +7,39 @@
 
 Your profile says who you are, what you look after, what you did lately, and which badges you hold. Everyone in your organization can open it.
 
-To open someone else's profile, press their face or their name anywhere in Vantage. Rest the pointer on a face to see a short card first.
+## Find someone else {#find-people}
+
+You can open another person's profile in three ways.
+
+**From their name.** Press their face or their name anywhere in Vantage. Rest the pointer on it to see a short card first.
 
 ![The card that opens over a face](pictures/badge-face.webp)
+
+**From the search box.**
+
+1. Press the **/** key on any page.
+2. Type the start of their name. They come first, with their role beside them.
+
+   ![The search box with a name typed, and the person at the top](pictures/badge-search.webp)
+
+3. Press Enter to open their profile.
+
+You can also type a thing that people can be asked about, such as "refunds". You find who to ask.
+
+**From the People list.**
+
+1. Press **Spaces**, and open a space.
+2. Press **People** in its menu.
+
+![The People list of an organization, by team](pictures/badge-people.webp)
+
+Your organization's own space lists everyone, by team, with your team first. Any other space lists who runs it, then who finished work in it in the last 90 days.
+
+![The People list of one space: who runs it, and who works in it](pictures/badge-space.webp)
+
+To make the list shorter, type a name, a role, or a topic in the box at the top. A space with only one person has no **People** line.
+
+An admin also sees **Manage access** on a profile. It opens that person's page in Admin.
 
 ## Say what you do
 
@@ -131,7 +161,7 @@ To change it, open **Preferences**, then **Notifications**, and go to **New badg
 
 | What | Who sees it |
 |---|---|
-| Your name, your role, and what you wrote about yourself | Everyone in your organization |
+| Your name, your role, and what you wrote about yourself | Everyone in your organization, on your profile and in the People list |
 | What you work on, and what you did lately | Each person sees only the lines they may open |
 | The badges you hold | Everyone, after you have looked at them once yourself |
 | Your counts, your progress, and your year | Only you. Not your manager, and not an admin |

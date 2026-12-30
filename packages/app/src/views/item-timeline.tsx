@@ -13,7 +13,7 @@ import { whenText } from '../../../hub/src/day.ts';
 import { useWrite } from '../lib/write.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { AgentFace, PersonFace } from '../kit/marks.tsx';
+import { AgentFace, PersonFace, PersonName } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -165,8 +165,12 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
       <Face r={r} />
       <div className="tl-b">
         <p className="tl-h">
-          <b>{r.name}</b>
-          {r.forWhom ? <span className="tl-for">for {r.forWhom}</span> : null}
+          <b>{r.by === 'person' ? <PersonName who={r.who}>{r.name}</PersonName> : r.name}</b>
+          {r.forWhom ? (
+            <span className="tl-for">
+              for <PersonName who={r.forWho ?? r.forWhom}>{r.forWhom}</PersonName>
+            </span>
+          ) : null}
           {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
           {r.spent ? <span className="tl-spent">{r.spent}</span> : null}

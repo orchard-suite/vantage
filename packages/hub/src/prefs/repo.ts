@@ -55,6 +55,14 @@ export async function readPrefs(db: Db, userId: string): Promise<Prefs> {
   return (await readLayered(db, userId)).prefs;
 }
 
+/** One personal preference of many people, read at once; one who never set it has the built-in default. An organization keeps no default for a personal one, so nothing else is read. */
+export async function personalPrefs<N extends PrefName>(db: Db, ids: readonly string[], name: N): Promise<(id: string) => Prefs[N]> {
+  const rows = await db.query<{ id: string; value: unknown }>('select user_id as id, value from person_prefs where user_id = any($1::text[]) and name = $2', [[...ids], name]);
+  const set = new Map(rows.flatMap((r) => (fit(name, r.value) === undefined ? [] : [[r.id, fit(name, r.value) as Prefs[N]] as const])));
+  const fallback = defaultPrefs()[name];
+  return (id) => set.get(id) ?? fallback;
+}
+
 /** Sets the preferences named in a checked patch, and answers them all. A person's own layer keeps the change as a version (history.ts); `via` says what made it. */
 export async function writePrefs(db: Db, userId: string, patch: PrefsPatch, via: VersionVia = 'save'): Promise<Prefs> {
   const set = Object.entries(patch).filter(([, v]) => v !== undefined);

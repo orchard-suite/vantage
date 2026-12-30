@@ -12,7 +12,7 @@ import type { DiffLine } from '../../../hub/src/web/record-view.ts';
 import type { RulingSuggestion } from '../../../hub/src/decisions/types.ts';
 import { useWrite } from '../lib/write.ts';
 import { Icon } from './icon.tsx';
-import { PersonFace } from './marks.tsx';
+import { PersonFace, PersonName } from './marks.tsx';
 import { Time } from './time.tsx';
 
 const ruleUrl = (ref: string): string => `/api/v1/decisions/${encodeURIComponent(ref)}/rule`;
@@ -97,7 +97,9 @@ function Said({ c }: { readonly c: CommentLine }) {
   return (
     <div className="dec-comment" id={`c-${c.id}`}>
       <p className="dec-said">
-        <b>{c.who}</b> <Time at={c.at}>{c.when}</Time>
+        <b>
+          <PersonName who={c.who} />
+        </b> <Time at={c.at}>{c.when}</Time>
         {c.resolved ? (
           <>
             {' '}

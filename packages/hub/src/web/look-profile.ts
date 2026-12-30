@@ -19,8 +19,9 @@ export const PROFILE_CSS = `
 .pf-who h1{margin:12px 0 5px;font:400 34px/1.05 var(--display);letter-spacing:0;text-wrap:balance}
 .pf-role{font-weight:var(--w-medium)}
 .pf-boss,.pf-left{margin-top:5px;color:var(--ink2)}
-.pf-boss a{color:var(--accent-ink);text-decoration:none}
-.pf-boss a:hover{text-decoration:underline;text-underline-offset:2px}
+.pf-manage{display:inline-block;margin-top:10px;font-size:var(--fs-s)}
+.pf-boss a,.pf-manage{color:var(--accent-ink);text-decoration:none}
+.pf-boss a:hover,.pf-manage:hover{text-decoration:underline;text-underline-offset:2px}
 .prof .pf-about{margin-top:10px;color:var(--ink2);line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere;white-space:pre-line}
 .prof .pf-about.none{color:var(--muted)}
 .prof .pf-ask{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}

@@ -1462,7 +1462,7 @@ features:
     - POST /api/v1/admin/badges/founders/give
     - POST /api/v1/admin/badges/founders/close
     - DELETE /api/v1/admin/badges/founders/:id
-    pages: ["/people/:who", /admin/badges]
+    pages: [/people, "/people/:who", "/w/:workspace/people", /admin/badges]
 - id: notifications
   title: Notifications
   domain: account

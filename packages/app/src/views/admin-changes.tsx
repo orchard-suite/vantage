@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Act, ChangesFilter, Day, Fold, Opt } from '../../../hub/src/web/changes-shape.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import { PageHeader, PersonName } from '../kit/marks.tsx';
 import { CallButton } from '../kit/settings.tsx';
 import { Time } from '../kit/time.tsx';
 import { navigate } from '../lib/router.ts';
@@ -63,7 +63,10 @@ function ActRow({ a }: { readonly a: Act }) {
     <li>
       <Time at={a.at}>{a.clock}</Time>
       <span>
-        <b>{a.who}</b> {a.verb}
+        <b>
+          <PersonName who={a.who} />
+        </b>{' '}
+        {a.verb}
         {a.target ? <> {a.target}</> : null}
         {a.via ? <small> through {a.via}</small> : null}
       </span>
