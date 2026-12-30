@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.2](https://github.com/orchard-suite/vantage/compare/v11.80.1...v11.80.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** let a full dashboard have headings ([b17121f](https://github.com/orchard-suite/vantage/commit/b17121fcbfa335a2f565a9a25c571e3f72a2f2cd))
+
 ## [11.80.1](https://github.com/orchard-suite/vantage/compare/v11.80.0...v11.80.1) (2026-12-30)
 
 ### Bug Fixes
