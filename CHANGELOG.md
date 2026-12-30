@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.90.0](https://github.com/orchard-suite/vantage/compare/v11.89.5...v11.90.0) (2026-12-30)
+
+### Features
+
+* **vantage:** tell a work item's story in its summary ([567a5cf](https://github.com/orchard-suite/vantage/commit/567a5cfaff1551dec0f4a21c5e31cc8a2596e313))
+
+### Bug Fixes
+
+* **vantage:** take no item from a handoff note ([bbf26fd](https://github.com/orchard-suite/vantage/commit/bbf26fd833518a8c04da22732d4eb12bd28817cf))
+
 ## [11.89.5](https://github.com/orchard-suite/vantage/compare/v11.89.4...v11.89.5) (2026-12-30)
 
 ### Bug Fixes
