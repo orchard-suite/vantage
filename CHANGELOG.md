@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.87.0](https://github.com/orchard-suite/vantage/compare/v11.86.0...v11.87.0) (2026-12-30)
+
+### Features
+
+* **vantage:** show a person's job on their profile ([8a4c1b4](https://github.com/orchard-suite/vantage/commit/8a4c1b4b2ec34e5bbdf7c844ce28edc7f460c464))
+
+### Bug Fixes
+
+* **vantage:** color a cover's faces from the page ([42dda4a](https://github.com/orchard-suite/vantage/commit/42dda4a2d1ca8e33ee3aa311ab7e19e09106a09f))
+
 ## [11.86.0](https://github.com/orchard-suite/vantage/compare/v11.85.0...v11.86.0) (2026-12-30)
 
 ### Features
