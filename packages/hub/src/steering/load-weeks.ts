@@ -12,7 +12,7 @@
  * measured, or no forecast adds no hours and is counted apart, so a load
  * is never a guess. Only the items the reader may see are read.
  */
-import type { LoadWeek, TeamLoad } from '@vantage/layout';
+import { hoursText, type LoadWeek, type TeamLoad } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf, shortDay } from '../day.ts';
@@ -25,7 +25,7 @@ import { ownersOf } from '../scopes/owning.ts';
 import { kinds as heldKinds } from '../shared/facts.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { addDays } from '../tracking/due.ts';
-import { hoursText, needsOf } from '../tracking/plan-fit.ts';
+import { needsOf } from '../tracking/plan-fit.ts';
 import { laneDone } from './capacity.ts';
 import { entriesOf } from './rules.ts';
 
@@ -35,7 +35,6 @@ const DAY = 86_400_000;
 
 interface OpenRow {
   readonly id: string;
-  readonly key: string;
   readonly kind_id: string;
   readonly state: string;
   readonly size: string | null;
@@ -76,7 +75,7 @@ async function openWork(ctx: AppContext, p: Principal): Promise<readonly OpenRow
   const vis = visibleWhere(await reachOf(ctx, p), 3);
   return once(`load open\n${p.userId}`, ['items', 'item_rows', 'item_kinds', 'grants'], () =>
     ctx.dbRead.query<OpenRow>(
-      `select i.id, i.key, i.kind_id, i.state, nullif(i.labels ->> 'size', '') as size, i.scope, i.workspace_id, case when i.owner_kind = 'team' then i.owner_id end as team
+      `select i.id, i.kind_id, i.state, nullif(i.labels ->> 'size', '') as size, i.scope, i.workspace_id, case when i.owner_kind = 'team' then i.owner_id end as team
          from items i join item_kinds k on k.id = i.kind_id
         where i.org_id = $1 and i.class in ('not-started', 'in-progress') and coalesce(k.root, '') <> all($2::text[]) and ${inService('i.workspace_id')} and ${vis.sql}
           and not exists (select 1 from items c where c.parent_id = i.id)`,
@@ -85,10 +84,16 @@ async function openWork(ctx: AppContext, p: Principal): Promise<readonly OpenRow
   );
 }
 
-/** The load of each scope named, by its id: all its open work, and the part of it with a key in `drawn`. */
-export async function loadOf(ctx: AppContext, p: Principal, scopes: readonly string[], drawn: ReadonlySet<string>): Promise<TeamLoad[]> {
+/** The items with these keys and every item below them, at any depth: a parent drawn stands for its parts. */
+async function under(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<ReadonlySet<string>> {
+  const rows = await ctx.dbRead.query<{ id: string }>('with recursive t(id) as (select id from items where org_id = $1 and key = any($2::text[]) union select c.id from items c join t on c.parent_id = t.id) select id from t', [orgId, [...keys]]);
+  return new Set(rows.map((r) => r.id));
+}
+
+/** The load of each scope named, by its id: all its open work, and the part of it a timeline that draws these keys shows. */
+export async function loadOf(ctx: AppContext, p: Principal, scopes: readonly string[], keys: readonly string[]): Promise<TeamLoad[]> {
   if (!scopes.length) return [];
-  const [owners, rows, held, fc, entries] = await Promise.all([ownersOf(ctx.dbRead, p.orgId), openWork(ctx, p), heldKinds(ctx.dbRead, p.orgId), forecastOf(ctx.db, p.orgId), entriesOf(ctx.dbRead, p.orgId)]);
+  const [drawn, owners, rows, held, fc, entries] = await Promise.all([under(ctx, p.orgId, keys), ownersOf(ctx.dbRead, p.orgId), openWork(ctx, p), heldKinds(ctx.dbRead, p.orgId), forecastOf(ctx.db, p.orgId), entriesOf(ctx.dbRead, p.orgId)]);
   const want = new Set(scopes);
   const mine = rows.flatMap((r) => {
     const scope = owners.of({ scope: r.scope, workspaceId: r.workspace_id, team: r.team })?.id;
@@ -109,7 +114,7 @@ export async function loadOf(ctx: AppContext, p: Principal, scopes: readonly str
       if (need === null) apart.unsized += 1;
       else if (need === undefined) apart.unmeasured += 1;
       else if (!forecast) apart.undated += 1;
-      else work.push({ need, forecast, here: drawn.has(r.key) });
+      else work.push({ need, forecast, here: drawn.has(r.id) });
     });
     const weeks = weeksOf(work, today, hours);
     return [{ scope: id, name: scope.name, ...(hours !== undefined ? { hours } : {}), weeks, ...apart, words: loadWords(weeks, hours, apart) }];

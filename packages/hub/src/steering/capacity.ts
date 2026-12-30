@@ -12,7 +12,7 @@
  * the items the reader may see are read. With no scope stating hours,
  * nothing is read.
  */
-import type { OwnerHours } from '@vantage/layout';
+import { hoursText, type OwnerHours } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
@@ -21,7 +21,7 @@ import { kinds as heldKinds, type Kinds } from '../shared/facts.ts';
 import { visibleWhere, reachOf } from '../tracking/access.ts';
 import { horizonSql } from '../tracking/item-facts.ts';
 import { teamsNamed } from '../tracking/owner.ts';
-import { hoursText, needsOf } from '../tracking/plan-fit.ts';
+import { needsOf } from '../tracking/plan-fit.ts';
 import { scopeSet, topsOf } from '../tracking/scope-set.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import { entriesOf } from './rules.ts';

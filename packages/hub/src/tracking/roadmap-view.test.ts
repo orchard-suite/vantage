@@ -11,6 +11,7 @@ import { finish } from './work.ts';
 import { queryRoadmap, roadmapOf } from './roadmap-view.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { kindOutline } from '../text/items.ts';
+import { weeksOf } from '../steering/load-weeks.ts';
 import { write } from '../text/change.ts';
 
 /** A roadmap item's cost seen in use, as ORC-0072 asks of work filed from use. */
@@ -141,5 +142,49 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     expect(await kindOutline(t.ctx, p, 'SW', 'now')).toContain('hours in now: Checkout (checkout) 3 of 2 hours a week, over by 1 h');
     expect((await roadmapOf(t.ctx, p, 'PLAN')).capacity?.map((o) => [o.scope, o.need])).toEqual([['checkout', 3], ['team:deck', 4.5]]);
     expect((await queryRoadmap(t.ctx, p, 'scope: checkout state: open')).capacity).toHaveLength(3);
+  });
+
+  test("lanes by team hold each item in the lane of the team that owns it, with that team's load by its items' forecasts against its stated hours; a past page and any other field lane the same way", async () => {
+    const { t, me, p } = await seeded();
+    const team = (id: string, name: string) => ({ id: `team:${id}`, name, kind: 'team', steward: 'author@example.com', facets: [], topics: {}, profile: {} });
+    await replaceScopes(t.ctx.db, p.orgId, 'hub', [team('orders', 'Orders'), team('stock', 'Stock')]);
+    let n = 0;
+    const work = async (given: Record<string, unknown>): Promise<string> => (await put(t.ctx, p, { kind: 'SW', title: `Work ${++n}`, ...given }, `w${n}`)).key;
+    const L = { labels: { size: 'L' } };
+    for (let i = 0; i < 5; i++) {
+      const key = await work({ ...L, scope: 'team:orders', owner: 'me' });
+      await move(t.ctx, p, key, { to: 'doing' }, `go${i}`);
+      await finish(t.ctx, p, key, { move: 'done', run: { summary: 'Built it.', proof: [], seconds: 5400 } }, `f${i}`);
+    }
+    const epic = await work({ kind: 'PLAN', body: SEEN });
+    const orders = await work({ ...L, scope: 'team:orders', parent: epic });
+    const stock = await work({ ...L, scope: 'team:stock', parent: epic });
+    // Orders holds a second L that this timeline does not draw.
+    await work({ ...L, scope: 'team:orders' });
+    await link(t.ctx, p, stock, { rel: 'waits-on', target: orders }, 'l');
+    await write(t.ctx, p, [{ address: 'steering', text: 'scopes:\n  team:orders: { hours: 2 }\n' }], undefined, { surface: 'mcp' });
+    const read = async (q: string): Promise<RoadmapData> => (await t.json(`/api/v1/roadmap?${q}`, { headers: me.headers })).body as unknown as RoadmapData;
+    const under = `query=${encodeURIComponent(`under: ${epic}`)}`;
+    const data = await read(`${under}&lanes=scope`);
+    expect([data.lanesBy?.id, data.lanes.map((l) => [l.id, l.text])]).toEqual(['scope', [['team:orders', 'Orders'], ['team:stock', 'Stock']]]);
+    expect(data.items.filter((i) => i.key !== epic).map((i) => [i.key, i.lane]).toSorted()).toEqual([[orders, 'team:orders'], [stock, 'team:stock']]);
+    // Two runs of an hour and a half in one week, one of them drawn here, against two hours; Stock states none.
+    expect(data.load?.map((l) => [l.scope, l.hours, l.weeks.map((w) => [w.need, w.here, w.over])])).toEqual([['team:orders', 2, [[3, 1.5, true]]], ['team:stock', undefined, [[1.5, 1.5, false]]]]);
+    const past = await read('query=kind:%20SW&past=newest&lanes=scope');
+    expect([past.lanes.map((l) => l.id), past.items.length]).toEqual([['team:orders'], 5]);
+    expect((await read(`${under}&lanes=size`)).lanes.map((l) => l.id)).toEqual(['L']);
+    const refused = await t.json(`/api/v1/roadmap?${under}&lanes=color`, { headers: me.headers });
+    expect([refused.status, JSON.stringify(refused.body)]).toEqual([400, expect.stringContaining('no field color')]);
+  });
+
+  test('a load spreads its hours over the days the forecast works them, and leaves out the days already gone', () => {
+    const at = (need: number, start: string, p50: string, here = true) => ({ need, here, forecast: { start, p50 } });
+    // Fourteen hours from Mar 2 to Mar 15 leave seven from Mar 9; ten more start in the second week.
+    const weeks = weeksOf([at(14, '2026-03-02', '2026-03-16'), at(10, '2026-03-16', '2026-03-26', false)], '2026-03-09', 8);
+    expect(weeks).toEqual([
+      { from: '2026-03-09', need: 7, here: 7, over: false },
+      { from: '2026-03-16', need: 7, here: 0, over: false },
+      { from: '2026-03-23', need: 3, here: 0, over: false },
+    ]);
   });
 });
