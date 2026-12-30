@@ -69,7 +69,7 @@ export const TrackerSetupSchema = z
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
     boards: z.array(SetupBoardSchema).max(SETUP_BOARDS_MAX),
     fields: z
-      .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300) }).strict())
+      .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300), several: z.literal(true).optional().describe('One ticket holds several of its values') }).strict())
       .max(SETUP_FIELDS_MAX)
       .optional()
       .describe("The custom fields the mapping reads, each by its id and its name on the site, so a mapping that names a field by its id reads a filter that names it by its name"),

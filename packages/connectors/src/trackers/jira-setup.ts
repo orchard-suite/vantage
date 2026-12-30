@@ -113,7 +113,7 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   const versions = await versionsOf(ctx, base, h, project);
   const dashboards = await jiraDashboards(given, fresh);
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
-  const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300) }));
+  const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300), ...(f.type === 'array' ? { several: true as const } : {}) }));
   ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length });
   return { statuses, boards, versions, dashboards, ...(fields.length ? { fields } : {}) };
 }
