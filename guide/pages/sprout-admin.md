@@ -261,9 +261,9 @@ Everyone who opens this page can see who looked, when, and why.
 - ask: 'What should you do before you tell anyone about Sprout?'
   right: 'Open it yourself and try it'
   wrong:
-    - 'Turn every tool on'
+    - 'Turn every app on'
     - 'Turn records on'
-  why: 'Set the limits, write the instructions, turn on the tools, and then try it.'
+  why: 'Set the limits, write the instructions, turn on the apps, and then try it.'
   part: 'Get Sprout ready for people'
 - ask: 'How do you pick a good limit for each person a day?'
   right: 'Start low, and set it from a week of real use'
@@ -272,13 +272,13 @@ Everyone who opens this page can see who looked, when, and why.
     - 'Ask each person for a number'
   why: 'Use shows what people really need.'
   part: 'limits'
-- ask: 'You turn on the mail tool. Whose mail can Sprout read for a person?'
+- ask: 'You turn on the mail app. Whose mail can Sprout read for a person?'
   right: 'Only that person''s'
   wrong:
     - 'Everyone''s'
     - 'Mail sent to the whole company'
-  why: 'A tool always uses the person''s own account.'
-  part: 'Turn on tools'
+  why: 'Sprout always uses the person''s own account.'
+  part: 'apps'
 - ask: 'Your organization must keep conversations. Who can read them?'
   right: 'Only the people you name, and they give a reason'
   wrong:

@@ -78,7 +78,7 @@ export async function appRows(a: At): Promise<readonly AppRow[]> {
         id,
         name: title(id),
         may: MAY_WORDS[rule ? least(rule.may, may) : may],
-        who: !on ? 'Nobody' : names.length ? listed(names.map((n) => n.name)) : packed || (own.has(id) || packs ? 'Everyone' : 'Whoever holds it'),
+        who: !on ? 'Nobody' : names.length ? listed(names.map((n) => n.name)) : packed || (own.has(id) || packs ? 'Everyone' : 'Whoever has it'),
         on,
         calls: u.n,
         fails: u.fails,
@@ -139,7 +139,7 @@ export const appsPage: Page = async (a) => {
   const may = picked?.rule?.may ?? 'reach';
   const each: Part[] = picked
     ? [
-        row('Who may use it', names.length ? names.map((n) => n.name).join(', ') : 'Everyone who holds it.', ...when<Act>(a.acts, { kind: 'form', label: 'Change', form: { says: 'It takes the app away from everyone else in Sprout. It gives it to nobody who does not hold it already.', method: 'PUT', url, fields: [{ kind: 'who', id: 'for', label: 'Who may use it', value: names, from: ['wave', 'team', 'person'], none: 'Everyone who holds it' }], save: 'Save' } })),
+        row('Who may use it', names.length ? names.map((n) => n.name).join(', ') : 'Everyone who has it.', ...when<Act>(a.acts, { kind: 'form', label: 'Change', form: { says: 'It takes the app away from everyone else in Sprout. It gives it to nobody who does not have it already.', method: 'PUT', url, fields: [{ kind: 'who', id: 'for', label: 'Who may use it', value: names, from: ['wave', 'team', 'person'], none: 'Everyone who has it' }], save: 'Save' } })),
         ...when(
           picked.id !== WEB_APP,
           row('What it may do', { read: 'Read, and nothing more.', change: 'Read, and change what is the person’s own. It reaches nobody else.', reach: 'Read, change, and reach other people.' }[may], {
