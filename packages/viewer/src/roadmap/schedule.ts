@@ -126,7 +126,7 @@ function programHead(p: ScheduleProgram): HTMLElement {
 /** What a row shipped today: its count in the thin strip; open, its runs today on the one lane of runs, then a chip for each item, its title and release on hover. */
 function shippedCell(cls: string, done: readonly ScheduleShipped[], wide: boolean, runs: readonly LaneRun[] = [], day?: { readonly x: (at: string) => number }): HTMLElement {
   const el = h('div', `sc-c ${cls}`);
-  if (day && runs.length) el.appendChild(drawRunLane(runLane(runs, day.x), { width: SHIP_LANE, cls: 'sc-runs' }));
+  if (day && runs.length) el.appendChild(drawRunLane(runLane(runs, day.x, undefined, SHIP_LANE), { width: SHIP_LANE, cls: 'sc-runs' }));
   if (!done.length) return el;
   const says = (d: ScheduleShipped): string => `${d.key} ${d.title} · Shipped${d.release ? ` · ${d.release}` : ''}`;
   if (!wide) {

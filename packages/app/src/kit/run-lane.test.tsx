@@ -1,6 +1,8 @@
 /** One lane of runs (VAN-5059 point 8): Today's day, Builders, an item, and the Runs widget draw the same runs as the same marks. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { LaneRun, ScheduleData } from '@vantage/layout/core';
+import { laneScale, runLane, wordsWide } from '@vantage/layout/run-lane';
+import { RULES } from '@vantage/layout/style';
 import { SCHEDULE_FIXTURE } from '../../../layout/src/roadmap/schedule-fixture.ts';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { RunsShown } from '../../../hub/src/web/item-model.ts';
@@ -65,5 +67,20 @@ describe('one lane of runs', () => {
     // The Builders card is narrower, so words that share a row on a wide lane take one more there; all else is the same.
     const unrowed = (lanes: unknown[]) => (lanes as unknown[][][]).map((lane) => lane.map((m) => m.toSpliced(2, 1)));
     expect(unrowed(builders)).toEqual(unrowed(today));
+  });
+
+  test('no mark covers a line\u2019s words, and a line too short for them says them past its mark', () => {
+    const at = (m: number): string => new Date(Date.parse(FROM) + m * 60_000).toISOString();
+    const shipped = (m: number) => ({ at: at(m), kind: 'shipped', words: 'Shipped' }) as const;
+    const run = (id: string, a: number, b: number, moments: LaneRun['moments']): LaneRun => ({ id, title: 'The till takes a card at the door', key: 'SW-9', state: 'finished', ended: 'shipped', start: at(a), end: at(b), moments: moments! });
+    const k = RULES.roadmap.runLane;
+    for (const r of [run('short', 0, 10, [shipped(8), shipped(10)]), run('middle', 0, 200, [shipped(110)]), run('long', 0, 240, [shipped(238)])]) {
+      const [m] = runLane([r], laneScale(FROM, TO, ROOM), undefined, ROOM).marks;
+      const l = m!.left + m!.words.left;
+      expect(m!.words.width).toBeGreaterThan(k.title);
+      expect(l + m!.words.width).toBeLessThanOrEqual(ROOM);
+      expect(m!.moments).toHaveLength(1);
+      for (const o of m!.moments) expect(o.x + k.mark / 2 <= l || o.x - k.mark / 2 >= l + Math.min(m!.words.width, wordsWide(r))).toBe(true);
+    }
   });
 });

@@ -67,7 +67,8 @@ export const RIBBON_CSS = `
 .rb-seg.g-fold{background:repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--line) 60%,transparent) 3px 4px)}
 .rb-seg.g-cap{background:color-mix(in srgb,var(--sunken) 60%,transparent)}
 .rb-wash{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 7%,transparent) 40%);border-left:1px dashed color-mix(in srgb,var(--accent) 45%,transparent)}
-.rb-now{position:absolute;top:0;bottom:0;z-index:4;width:2px;margin-left:-1px;background:var(--accent)}
+/* Now runs over a meeting, which it is inside of, and under every other mark, so it never cuts through one. */
+.rb-now{position:absolute;top:0;bottom:0;z-index:2;width:2px;margin-left:-1px;background:var(--accent)}
 .rb-axis{height:26px}
 .rb-hl{position:absolute;top:7px;padding-left:6px;font:400 var(--fs-s)/1 var(--mono);color:var(--ink2);white-space:nowrap}
 .rb-hl.dim{color:var(--faint)}
@@ -85,7 +86,7 @@ export const RIBBON_CSS = `
 .rb-st.s-tentative{background:none;box-shadow:inset 0 0 0 1px var(--path-slate);color:var(--ink2)}
 .rb-st.s-free{background:none;box-shadow:inset 0 0 0 1px var(--line2);color:var(--muted)}
 .rb-st.s-elsewhere{background:color-mix(in srgb,var(--path-teal) 22%,var(--panel))}
-.rb-ev{position:absolute;z-index:2;height:44px;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 10px;border:1px solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:var(--r-m);background:color-mix(in srgb,var(--k) 15%,var(--panel));color:var(--ink);text-align:left;cursor:pointer}
+.rb-ev{position:absolute;z-index:1;height:44px;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 10px;border:1px solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:var(--r-m);background:color-mix(in srgb,var(--k) 15%,var(--panel));color:var(--ink);text-align:left;cursor:pointer}
 .rb-ev:hover{background:color-mix(in srgb,var(--k) 24%,var(--panel))}
 .rb-ev.later{background:var(--panel);border-style:dashed}
 .rb-ev.tent{border-style:dashed}
