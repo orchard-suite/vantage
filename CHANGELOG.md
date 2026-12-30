@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.79.4](https://github.com/orchard-suite/vantage/compare/v11.79.3...v11.79.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say what each badge is for ([c7433d4](https://github.com/orchard-suite/vantage/commit/c7433d47ae492df153a0c81f992473b3496e3465))
+
 ## [11.79.3](https://github.com/orchard-suite/vantage/compare/v11.79.2...v11.79.3) (2026-12-30)
 
 ### Bug Fixes
