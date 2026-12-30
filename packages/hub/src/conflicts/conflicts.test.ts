@@ -160,6 +160,9 @@ describe('conflicts between records', () => {
     const text = conflictText(['ARC-3001', 'ARC-3002'], ['Nothing leaves the hub but the change feed.', 'Every item event goes onto the broker'], { way: 'none', confidence: 'split' });
     await fileRecordConflict(t.ctx, { ...ada, agent: { id: 'agent-1', label: 'vantage on laptop-1' }, surface: 'mcp' }, text, 'mcp');
     expect((await conflictsWaitingOn(t.ctx, ada, 10)).rows.map((r) => r.finder)).toEqual([{ agent: 'vantage on laptop-1' }]);
+    // Its row ages from the moment it was filed, not from that day's midnight.
+    const [filed] = await t.ctx.db.query<{ at: Date }>('select filed_at as at from standard_conflicts');
+    expect((await conflictsWaitingOn(t.ctx, ada, 10)).rows[0]!.filed).toBe(filed!.at.toISOString());
     await t.ctx.db.query('delete from standard_conflicts');
     await fileRecordConflict(t.ctx, ada, text, 'api');
     expect((await conflictsWaitingOn(t.ctx, ada, 10)).rows.map((r) => r.finder)).toEqual([{ person: 'ada@example.com' }]);
