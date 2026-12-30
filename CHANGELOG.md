@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.125.0](https://github.com/orchard-suite/vantage/compare/v11.124.1...v11.125.0) (2026-12-30)
+
+### Features
+
+* **vantage:** draw a sprint's burndown and velocity ([f22ee61](https://github.com/orchard-suite/vantage/commit/f22ee61bf1ad8623ea100a22bf852f026af1f0aa))
+
 ## [11.124.1](https://github.com/orchard-suite/vantage/compare/v11.124.0...v11.124.1) (2026-12-30)
 
 ### Bug Fixes
