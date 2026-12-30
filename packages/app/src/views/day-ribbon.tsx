@@ -114,6 +114,7 @@ export function Ribbon({ m, now, since, read, pick, fold, strip }: { readonly m:
     spans: acts.filter(isTalk).map((a) => [min(a.at), min(a.end ?? a.at)] as const),
     plans: cal.filter((a) => a.kind === 'entry' && !a.allDay && a.show !== 'free').map((a) => min(a.at)),
     own,
+    agents: acts.filter((a) => a.kind === 'run' && !a.job).flatMap((a) => [a.at, ...(a.end ? [a.end] : [])]).filter((at) => !early(at)).map(min),
     ...(nowAt !== undefined ? { now: nowAt } : {}),
     widths: narrow ? NARROW : WIDE,
     room,

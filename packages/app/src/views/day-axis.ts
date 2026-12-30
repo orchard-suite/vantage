@@ -3,19 +3,22 @@
  * fills the room it is given. The hours that held something, the hour that
  * holds now, and an hour still to come that has something planned share the
  * width; every other stretch folds to a sliver, or into the cap at its end
- * of the day. So a day opens on the hours ahead and, as it goes, the hours
- * lived take their place.
+ * of the day.
  *
  * Now splits its hour: what has gone by is drawn at the day's scale, and
  * what is left of it is a short lead. The hour after it opens as that lead
- * runs out, so the room ahead of now stays about the same. While the hours
- * lived are too few to fill the room at their widest, the nearest hours
- * ahead unfold. A stretch the person pressed open stays open, and only when
- * the hours cannot fit at their least does the day grow past its room.
+ * runs out, so the room ahead of now stays about the same. While those
+ * hours are too few to fill the room at their widest, the room goes first
+ * to what happened: the folded hours before now that held something, the
+ * night's and those only agents worked in, open from the nearest back. Only
+ * what they leave goes to the empty hours ahead, nearest first. As the day
+ * fills, both fold again. A stretch the person pressed open stays open, and
+ * only when the hours cannot fit at their least does the day grow past its
+ * room.
  *
  * The working day is the person's working hours, widened to the hour of
- * anything they did outside them, and to now: what came in the night opens
- * no hour of it.
+ * anything they did outside them, and to now: what came in the night takes
+ * no room the working day needs.
  *
  * Marks on a lane never cover each other: spans take the first row free
  * by their drawn width, and pins of one kind that crowd fold into one with
@@ -62,6 +65,8 @@ export interface AxisInput {
   readonly plans?: readonly number[];
   /** The minutes of what the person did themselves: a meeting, a call, a sent mail, a close. They widen the working day. */
   readonly own: readonly number[];
+  /** The minutes an agent took up or ended a piece of work: they open an hour only while there is room to spare. */
+  readonly agents?: readonly number[];
   readonly now?: number;
   readonly widths: Widths;
   /** The room the axis fills, in pixels; not known before the page is laid out. */
@@ -107,14 +112,17 @@ export function axisOf(i: AxisInput): Axis {
   const hours = Array.from({ length: DAY_MIN / 60 }, (_, k) => k * 60);
   const held = new Set(hours.filter((h) => h >= work.from && h < work.to && holds(h, h + 60)));
   const ahead = nowH === undefined ? [] : hours.filter((h) => h > nextH! && h < work.to && !held.has(h));
+  // The hours gone that are folded though something happened in them, nearest now first.
+  const past = nowH === undefined ? [] : hours.filter((h) => h < nowH && !held.has(h) && (holds(h, h + 60) || (i.agents ?? []).some((m) => m >= h && m < h + 60))).reverse();
   const pressed = (h: number): boolean => (i.open ?? []).some((o) => h >= o.from && h < o.to);
   // A past day that held nothing shows its working hours as they are: there is no hour to give the room to.
   const bare = nowH === undefined && !held.size;
 
-  /** The day's stretches with this many of the empty hours ahead unfolded, nearest first. */
-  const partsWith = (unfolded: number): Part[] => {
+  /** The day's stretches with this many of the folded hours gone, and of the empty hours ahead, open, each nearest first. */
+  const partsWith = (back: number, unfolded: number): Part[] => {
     const near = new Set(ahead.slice(0, unfolded));
-    const drawn = (h: number): boolean => h === nowH || h === nextH || held.has(h) || near.has(h) || pressed(h) || (bare && h >= work.from && h < work.to);
+    const lived = new Set([...held, ...past.slice(0, back)]);
+    const drawn = (h: number): boolean => h === nowH || h === nextH || lived.has(h) || near.has(h) || pressed(h) || (bare && h >= work.from && h < work.to);
     const out: Part[] = [];
     for (let h = 0; h < DAY_MIN; h += 60) {
       if (!drawn(h)) {
@@ -125,7 +133,7 @@ export function axisOf(i: AxisInput): Axis {
         if (gone) out.push({ from: h, to: h + gone, kind: 'full', w: 0, share: gone / 60, gives: false });
         const left = 1 - gone / 60;
         out.push(holds(i.now! + 1, h + 60) ? { from: h + gone, to: h + 60, kind: 'full', w: 0, share: left, gives: false } : { from: h + gone, to: h + 60, kind: 'open', w: widths.open * left, share: 0, gives: true });
-      } else if (held.has(h)) out.push({ from: h, to: h + 60, kind: 'full', w: 0, share: 1, gives: false });
+      } else if (lived.has(h)) out.push({ from: h, to: h + 60, kind: 'full', w: 0, share: 1, gives: false });
       else if (h === nextH && !near.size && !pressed(h)) out.push({ from: h, to: h + 60, kind: 'open', w: widths.fold + (widths.open - widths.fold) * (gone / 60), share: 0, gives: true });
       else out.push({ from: h, to: h + 60, kind: 'open', w: widths.open, share: 0, gives: bare || (nowH !== undefined && h > nowH) });
     }
@@ -138,9 +146,11 @@ export function axisOf(i: AxisInput): Axis {
   const most = nowH === undefined ? Infinity : widths.most;
   const sum = (parts: readonly Part[], of: (p: Part) => number): number => parts.reduce((n, p) => n + of(p), 0);
   const drawnAt = (parts: readonly Part[], scale: number): number => sum(parts, (p) => p.w + p.share * scale);
-  let parts = partsWith(0);
+  let back = 0;
+  let parts = partsWith(back, 0);
+  while (back < past.length && drawnAt(parts, most) < room) parts = partsWith(++back, 0);
   for (let n = 1; n <= ahead.length && drawnAt(parts, most) < room; n++) {
-    const next = partsWith(n);
+    const next = partsWith(back, n);
     if (drawnAt(next, most) > room) break;
     parts = next;
   }

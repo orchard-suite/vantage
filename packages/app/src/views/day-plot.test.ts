@@ -38,6 +38,13 @@ describe('Your day on the ribbon', () => {
     expect(shape({ now: 14 * 60 + 45, points, widths: { ...widths, least: 50 }, room: 560 }).width).toBe(560);
   });
 
+  test('spare room opens the hours that held something before any empty hour ahead, and the night folds again once the day needs it', () => {
+    const night = { points: [30, 200], agents: [370] };
+    expect(shape({ now: 7 * 60 + 30, ...night }).segs).toEqual(['full 0-1', 'fold 1-3', 'full 3-4', 'fold 4-6', 'full 6-7', 'full 7-7.5', 'open 7.5-8', 'open 8-9', 'cap 9-24']);
+    const day = [8, 9, 10, 11].map((h) => h * 60 + 5);
+    expect(shape({ now: 11 * 60 + 30, points: [...night.points, ...day], agents: night.agents }).segs[0]).toBe('cap 0-8');
+  });
+
   test('a meeting or an entry still to come keeps its hour open, and only the hours around it fold', () => {
     const day = { now: 12 * 60 + 10, points: [485, 545, 605, 665, 725] };
     expect(shape({ ...day, spans: [[16 * 60, 16 * 60 + 30]] }).segs.slice(-4)).toEqual(['open 13-14', 'fold 14-16', 'full 16-17', 'cap 17-24']);
