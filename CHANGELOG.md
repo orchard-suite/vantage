@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.119.0](https://github.com/orchard-suite/vantage/compare/v11.118.0...v11.119.0) (2026-12-30)
+
+### Features
+
+* **vantage:** name each kind of masked secret ([64f52ca](https://github.com/orchard-suite/vantage/commit/64f52ca8691d770effa2af516850944f90e5ffb6))
+* **vantage:** read words in a picture or a PDF ([fa8b364](https://github.com/orchard-suite/vantage/commit/fa8b3648d3ea077b2065451dba35f64716cfc8c8))
+* **vantage:** sweep app feedback for secrets ([ae5ee4f](https://github.com/orchard-suite/vantage/commit/ae5ee4fdb77d846a661ea1871662318d459f7b90))
+
 ## [11.118.0](https://github.com/orchard-suite/vantage/compare/v11.117.0...v11.118.0) (2026-12-30)
 
 ### Features
