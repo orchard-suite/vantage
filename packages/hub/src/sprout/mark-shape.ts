@@ -24,6 +24,22 @@ export interface ChatWork {
   readonly at: string;
 }
 
+/** An agent a chat's card started, a builder, as the chat's Lineage says it (builders.ts): every one, long finished ones too. */
+export interface ChatBuilder {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  /** Where its item stands: as a chat's work does, or paused with nobody on it, or put away unfinished. */
+  readonly stand: ChatWork['stand'] | 'paused' | 'aside';
+  readonly at: string;
+  /** Its own conversation, while there is one. */
+  readonly chat?: string;
+  /** How long its ended turns worked, in milliseconds. */
+  readonly worked?: number;
+  /** When the turn it is on began. */
+  readonly turnAt?: string;
+}
+
 export interface ChatMark {
   /** The item, by its key, title, and page. */
   readonly key: string;

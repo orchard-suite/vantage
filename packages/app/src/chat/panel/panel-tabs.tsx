@@ -1,7 +1,7 @@
 // upstream: t3code thread.right-panel@7d506d4d63e9dedb4fa6feee44b38ed2ed41436b
 /**
  * The panel's tab strip, from T3's right panel tabs: a tab for each side
- * chat, with a dot while it runs or waits on the person, a close button, a
+ * chat and each builder it shows, with a dot while it runs or waits on the person, a close button, a
  * middle click that closes it, and a menu on a right click that closes it,
  * the others, the ones to its right, or all. The plus opens what the panel
  * can show, with each one's key; the layout controls sit at the end.
@@ -10,7 +10,7 @@ import { useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 're
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
-import { ChatIcon, CloseIcon, PlusIcon, QuoteIcon } from '../ui/icons.tsx';
+import { BotIcon, ChatIcon, CloseIcon, PlusIcon, QuoteIcon } from '../ui/icons.tsx';
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from '../ui/menu.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import type { SurfaceAction } from './panel-launcher.tsx';
@@ -44,7 +44,7 @@ function preventMiddleButtonDefault(event: ReactMouseEvent) {
 export function PanelTabs(props: PanelTabsProps) {
   const [menu, setMenu] = useState<{ readonly surface: RightPanelSurface; readonly x: number; readonly y: number } | null>(null);
   const [adding, setAdding] = useState(false);
-  const titleOf = (surface: RightPanelSurface): string => (surface.kind === 'source' ? 'Source' : props.summaries.get(surface.threadId)?.title || 'Side chat');
+  const titleOf = (surface: RightPanelSurface): string => (surface.kind === 'source' ? 'Source' : surface.builder ? `Builder · ${surface.builder}` : props.summaries.get(surface.threadId)?.title || 'Side chat');
   const index = menu ? props.surfaces.findIndex((s) => s.id === menu.surface.id) : -1;
   const closeFromMenu = (surfaces: readonly RightPanelSurface[]) => {
     setMenu(null);
@@ -75,8 +75,8 @@ export function PanelTabs(props: PanelTabsProps) {
             >
               <button type="button" role="tab" aria-selected={active} title={title} className="flex min-w-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit" onClick={() => props.onActivate(surface)}>
                 <span className="relative inline-flex shrink-0">
-                  {surface.kind === 'source' ? <QuoteIcon className="size-3" /> : <ChatIcon className="size-3" />}
-                  {state === null ? null : <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-1.5 rounded-pill', state === 'running' ? 'bg-muted' : 'bg-accent')} />}
+                  {surface.kind === 'source' ? <QuoteIcon className="size-3" /> : surface.builder ? <BotIcon className="size-3" /> : <ChatIcon className="size-3" />}
+                  {state === null ? null : <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-1.5 rounded-pill', surface.kind === 'thread' && surface.builder ? (state === 'running' ? 'bg-accent' : 'bg-warn-ink') : state === 'running' ? 'bg-muted' : 'bg-accent')} />}
                 </span>
                 <span className="min-w-0 truncate">{title}</span>
                 {state === null ? null : <span className="sr-only">{`, ${state}`}</span>}

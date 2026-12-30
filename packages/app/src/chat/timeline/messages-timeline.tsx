@@ -63,7 +63,7 @@ import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/cha
 import { useAgentName } from '../state/agent-name.ts';
 
 /** What the page around the timeline asks of it: the way back to its end, a frame for a message just sent, and the page keys of the message box. */
-export type MessagesTimelineHandle = Pick<TimelineFollower, 'scrollToEnd' | 'anchorNewTurn' | 'onPageScrollKeyDown' | 'onPageScrollKeyUp' | 'onPageScrollRelease'>;
+export type MessagesTimelineHandle = Pick<TimelineFollower, 'scrollToEnd' | 'anchorNewTurn' | 'jumpToRow' | 'onPageScrollKeyDown' | 'onPageScrollKeyUp' | 'onPageScrollRelease'>;
 
 export interface MessagesTimelineProps {
   readonly ref?: Ref<MessagesTimelineHandle>;

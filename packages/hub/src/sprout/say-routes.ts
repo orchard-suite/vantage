@@ -3,25 +3,17 @@
  * point 19), an ask for more at a limit, and what the organization says to
  * them on their first day.
  */
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
 import type { HubEnv } from '../web/env.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
-import { HttpError } from '../http.ts';
 import { askForMore } from './admin/asks.ts';
+import { person } from './chat-reads.ts';
 import type { FirstDay } from './paths.ts';
 import { askMorePath, firstDayPath } from './paths.ts';
 import { TRY_DEFAULT } from './rollout-settings.ts';
 import { sproutSettings } from './settings.ts';
-
-function person(c: Context<HubEnv>): Principal {
-  const p = c.get('principal');
-  if (!p) throw new HttpError(401, 'sign in to talk to Sprout');
-  if (p.viewAs || p.connector || p.module || p.mirror) throw new HttpError(403, "a person's conversations are their own");
-  return p;
-}
 
 export function sproutSayRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();

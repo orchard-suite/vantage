@@ -131,17 +131,27 @@ When nothing here can make what you asked for, Sprout does the part it can and s
 
 ### Follow it on the card {#follow-the-work}
 
-Once the work starts, the card shows how it goes. You do not have to ask or open anything.
+Once the work starts, a builder is on it. A builder is an agent that works by itself, in the background. You can close the conversation, or go on with it. Your [Inbox](view:inbox) tells you when the builder needs you, and when it is done.
+
+![The card of started work, while a builder is on it](pictures/sprout-builder.webp)
+
+Under the first line you see the step it is on now, how long it has worked, and how many steps it took. These move by themselves.
+
+Press **Watch it work** to see all of it. The builder opens beside your conversation, and yours stays where it is. On a small screen it opens over your conversation. Close it at any time. It works on.
+
+When the builder needs you, the card asks you there.
 
 ![The card of started work: how far it is, and the question it asks](pictures/sprout-run.webp)
 
 | On the card | What it is for |
 |---|---|
-| The line at the top | Whether the agent works, waits in line, waits for you, or is done |
+| The line at the top | Whether the builder works, waits in line, waits for you, or is done |
+| **Watch it work** | See each step as the builder takes it |
+| **Stop the agent** | End the work. What it made so far is kept |
 | **Done when** | How many lines are met. Press it to see each one |
 | A question | Pick an answer and send it. The agent goes on |
 | An email or a message with **Send** | Read it. It goes out only when you press **Send** |
-| The box at the bottom | Write to the agent. Your words are kept on the item as a note |
+| The box at the bottom | Tell the builder something. Your words are kept on the item as a note |
 
 The item's own page shows the same questions. Answer in either place, and the other one follows.
 
@@ -164,6 +174,8 @@ Sprout acts as you. It can open only what you can open, and it can change only w
 ### See the agents it started {#its-agents}
 
 Sprout can hand a piece of work to another agent. The card beside the conversation lists each one under **Lineage**, with **Running**, **Done**, **Failed**, or **Stopped**. The finished ones are under **Previous agents**.
+
+A builder you started from a card is in the list too. Its row shows how many minutes it has worked. It says **Answer** when the builder needs you. Press the row to go to its card.
 
 ![Two agents a conversation started, one of them done](pictures/sprout-agents.webp)
 

@@ -37,6 +37,12 @@ export const ITEM_CARD_CSS = `
 .nw-say2 a,.nw-t a{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .nw-say2 a:hover,.nw-t a:hover{text-decoration-color:currentColor}
 .nw-t a{padding-block:3px}
+.nw-live{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 10px;align-items:center;margin-top:12px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:var(--r-l);background:color-mix(in srgb,var(--accent-soft) 45%,var(--panel));font-size:14px}
+.nw-live b{min-width:0;font-weight:560;color:var(--ink);overflow-wrap:anywhere}
+.nw-live small{grid-column:2/-1;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.nw-clk{color:var(--accent-ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nw-bot{position:relative;display:inline-flex;grid-row:1/3;color:var(--muted)}
+.nw-bot::after{content:"";position:absolute;top:-1px;right:-2px;width:7px;height:7px;border:1px solid var(--panel);border-radius:50%;background:var(--accent)}
 .nw-way{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
 .nw-way>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .nw-way>li:last-child{border-bottom:0;padding-bottom:2px}
@@ -120,6 +126,9 @@ export const ITEM_CARD_CSS = `
 .rp-part>.oi-checks{margin:0 0 12px}
 .rp-part>.item-say{margin:12px 0}
 .rp-part>.nw-quiet{margin:12px 0}
+/* A note to the builder: one line, until the person writes in it. */
+.item-say.one-line .field{min-height:0;max-height:14em;field-sizing:content;resize:none}
+.item-say.one-line:not(:focus-within):has(.field:placeholder-shown)>:is(.btn,.work-note-reach){display:none}
 /* A part of the page with its heading open: Parts, Done when. */
 .oi-lead{margin-top:26px}
 .oi-lead>h2{margin:0 0 8px;font:600 13px/1 var(--font);letter-spacing:.02em;color:var(--ink)}

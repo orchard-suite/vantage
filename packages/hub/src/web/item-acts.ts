@@ -70,7 +70,7 @@ export type CardBtn =
   /** A Sprout conversation, opened beside the page. */
   | { readonly kind: 'talk'; readonly id: string; readonly label: string; readonly tone: Tone }
   /** Stop the agent at work: its run by id, or the claim it holds. */
-  | { readonly kind: 'stop'; readonly run?: string }
+  | { readonly kind: 'stop'; readonly run?: string; readonly tone: Tone }
   /** Let a stopped run pick the item up again. */
   | { readonly kind: 'resume'; readonly run: string; readonly label: string; readonly tone: Tone }
   /** The reader stops working on it themselves. */
@@ -99,6 +99,8 @@ export interface OneCard {
   readonly say: string;
   /** Under the sentence, in plain words. */
   readonly say2?: string;
+  /** The reader's own builder at work on it now: the conversation whose steps the card shows as they come, and what stands under the sentence where the card is in a chat. */
+  readonly live?: { readonly chat: string; readonly inChat: string };
   /** Under the sentence, as prose the hub rendered. */
   readonly html2?: string;
   readonly rows: readonly CardRow[];
@@ -171,6 +173,7 @@ interface Draft {
   readonly pill: readonly [string, PillLook];
   readonly say: string;
   readonly say2?: string | undefined;
+  readonly live?: OneCard['live'] | undefined;
   readonly html2?: string | undefined;
   readonly embed?: OneCard['embed'];
   readonly asked?: Asked | undefined;
@@ -247,7 +250,7 @@ export function oneCard(m: ItemFacts): OneCard {
   const talk = (tone: Tone): CardBtn | undefined => (m.sprout?.open && !(rests && floor) ? { kind: 'talk', id: m.sprout.open.id, label: WORDS.conversation, tone } : floor ? { kind: 'link', href: runHref(floor.id), label: WORDS.conversation, tone } : undefined);
   // The agent on it stopped, and waits on a person: nothing says it is at work then (VAN-5085).
   const halts = floor && !(mine && !rests) ? waitWords(floor, m.reader) : undefined;
-  const stop: CardBtn | undefined = floor?.claimed ? { kind: 'stop', run: floor.id } : m.stops ? { kind: 'stop' } : undefined;
+  const stop: CardBtn | undefined = floor?.claimed ? { kind: 'stop', run: floor.id, tone: 'plain' } : m.stops ? { kind: 'stop', tone: 'plain' } : undefined;
   const sprout = (tone: Tone, words?: string): CardBtn | undefined => (m.sprout ? { kind: 'sprout', label: words ?? (m.sprout.open ? 'Continue in Sprout' : m.sprout.button), tone } : undefined);
   // What is in its way, as rows, the root first. The first act that clears something leads, unless the card has a main button of its own.
   const inWay = (leads: boolean): CardRow[] => {
@@ -336,22 +339,22 @@ export function oneCard(m: ItemFacts): OneCard {
       const at = floor.waits ? `, since ${since(floor.waits)}` : '';
       return { at: 'agent-waits', pill: reads ? ['Needs you', 'ask'] : ['Waiting', 'plain'], say: `Its agent has stopped, and ${halts.replace(/, since .*$/, '')}.`, say2: `${by}${at}. ${reads ? 'It goes on when you answer in its conversation.' : 'Nobody works on it until then.'}${m.fenced?.approves ? ' To approve the design first, stop the agent.' : ''}`, ...under, bar: m.author ? [talk(reads ? 'primary' : 'plain'), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
+    // The reader's own builder at work: the card shows its steps as they come, and nothing on it waits for them, so nothing is its main button.
+    if (mine?.state === 'working' && !part) {
+      return { at: m.author ? 'building' : 'reading', pill: ['Building', 'work'], say: WORDS.on, say2: WORDS.away, live: { chat: mine.id, inChat: WORDS.awayInChat }, ...under, bar: m.author ? [{ kind: 'talk', id: mine.id, label: WORDS.watch, tone: 'plain' }, stop && { ...stop, tone: 'ghost' }] : [{ kind: 'watch' }], ends: 'none' };
+    }
     if (working || (part && !epic)) {
-      const sproutOn = mine?.state === 'working' ? mine : undefined;
       const who = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : live && live.outcome === null ? (live.agent ?? live.runtime) : undefined;
       const at = floor?.started ?? (live && live.outcome === null ? live.startedAt : undefined);
       const step = live && live.outcome === null && live.step ? ` Step ${live.steps}: ${live.step.replace(/[.\s]+$/, '')}.` : '';
       const own = !floor?.person.id || floor.person.id === m.reader;
-      // Sprout at work on it is building it, whatever step the item still stands in: the word and the sentence never disagree.
-      const building = m.cls === 'in-progress' || !!part || !!sproutOn;
+      const building = m.cls === 'in-progress' || !!part;
       const done = m.run?.done ?? 0;
-      const say = part && m.run ? `${done ? `${num(done)} of its ${m.run.total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}An agent is building ${done ? `the ${nth(done + 1)}` : `the first of its ${m.run.total} parts`}.` : sproutOn ? 'Sprout is building it for you.' : building ? 'An agent is building it.' : 'An agent is working on it.';
+      const say = part && m.run ? `${done ? `${num(done)} of its ${m.run.total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}An agent is building ${done ? `the ${nth(done + 1)}` : `the first of its ${m.run.total} parts`}.` : building ? 'An agent is building it.' : 'An agent is working on it.';
       const left = m.run ? /^Likely (.+?) of agent time/.exec(m.run.left)?.[1] : undefined;
       const say2 = part
         ? `${part.builder ? `${part.builder} is` : 'An agent is'} on ${part.key}${at ? `, since ${since(at)}` : ''}.${left ? ` About ${left} of agent time is left.` : ''}`
-        : sproutOn
-          ? 'Sprout is at work now.'
-          : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? `${step}${after}` : ' You can read this item, not change it.'}`;
+        : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? `${step}${after}` : ' You can read this item, not change it.'}`;
       return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [(part && rests ? undefined : talk('primary')) ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
@@ -490,6 +493,7 @@ export function oneCard(m: ItemFacts): OneCard {
     // A sentence names a person as the name they go by, never as their address (VAN-5010).
     say: named(draft.say),
     ...(draft.say2 ? { say2: named(draft.say2) } : {}),
+    ...(draft.live ? { live: draft.live } : {}),
     ...(draft.html2 ? { html2: draft.html2 } : {}),
     rows: rows.map((r) => (r.says ? { ...r, says: named(r.says) } : r)),
     ...(draft.embed ? { embed: draft.embed } : {}),

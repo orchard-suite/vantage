@@ -60,7 +60,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
           </a>
         </h3>
         {stuck && m.cls === 'not-started' && !m.sprout?.open ? <p className="nw-quiet rp-part">{stuck}</p> : null}
-        <ItemCard m={m} />
+        <ItemCard m={m} inChat />
         {lines.length ? (
           <details key={ended ? 'ended' : 'open'} className="rp-part" open={!ended || met < lines.length}>
             <summary>
@@ -73,7 +73,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
         ) : null}
         {m.notes && !ended ? (
           <div className="rp-part">
-            <NoteForm api={m.api} reach={m.noteReach} id={`${id}-note`} onDone={() => acts.say(`Your note is on ${m.key}`)} />
+            <NoteForm toBuilder api={m.api} reach={m.noteReach} id={`${id}-note`} onDone={() => acts.say(`Your note is on ${m.key}`)} />
           </div>
         ) : null}
       </section>

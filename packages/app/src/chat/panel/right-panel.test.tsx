@@ -81,6 +81,15 @@ const tabs = (): string[] => page().queryAllByRole('tab').map((t) => t.textConte
 
 describe('the panel', () => {
 
+  test("a builder's tab names its item and offers nothing that deletes its run, after a reload too", () => {
+    draw();
+    act(() => rightPanelStore.openThread('c1', 's2', 'SW-4'));
+    act(() => rightPanelStore.reload());
+    expect(tabs()).toEqual(['Builder · SW-4']);
+    expect(page().queryByRole('button', { name: 'Delete side chat' })).toBeNull();
+    expect(page().queryByTestId('builder-pane')).not.toBeNull();
+  });
+
   test('deleting a side chat asks first, then takes its tab away', async () => {
     draw();
     act(() => rightPanelStore.openThread('c1', 's2'));

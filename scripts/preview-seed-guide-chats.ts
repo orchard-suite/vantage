@@ -2,13 +2,13 @@
  * The conversations the guide shows: one another chat sent a message to, one
  * where Sprout made a page and offers to send word of it, one where it asks
  * its person to choose, one whose card starts work with an agent of its own,
- * and one whose run is at work and stopped to ask.
+ * one whose run is at work and stopped to ask, and one whose builder works.
  */
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
 import { personPrincipal } from '../packages/hub/src/models/desk.ts';
 import { countGap } from '../packages/hub/src/sprout/gaps.ts';
-import { pressOffer, raiseOffer } from '../packages/hub/src/sprout/offer.ts';
+import { pressOffer, raiseOffer, type OfferInput } from '../packages/hub/src/sprout/offer.ts';
 import { tick } from '../packages/hub/src/tracking/tick.ts';
 import { append, createConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
@@ -103,23 +103,67 @@ export async function seedChats(t: TestApp, owner: Owner, space: string): Promis
     end('trn_till_1', 11_000),
     { kind: 'state', state: 'done' },
   ]);
-  await startedRun(t, owner, await chat('Labels a store prints itself'));
+  await startedRun(t, owner, await chat('Labels a store prints itself'), LABELS);
+  await startedRun(t, owner, await chat('Slips a driver can scan'), SLIPS);
   for (const makes of ['video', 'video', 'video', 'image', 'image'] as const) await countGap(ctx.db, owner.orgId, makes);
 }
 
-/** A chat whose person pressed Start: its run proved one line, and stopped on a question of its own. */
-async function startedRun(t: TestApp, owner: Owner, chat: string): Promise<void> {
+/** A chat whose person pressed Start: what they asked, the work it became, what its builder did since, and how many seconds ago that began. */
+interface StartedChat {
+  readonly turn: string;
+  readonly ask: string;
+  readonly answer: string;
+  readonly offer: Pick<OfferInput, 'title' | 'done'>;
+  readonly check: string;
+  readonly run: readonly EventBody[];
+  readonly ago?: number;
+}
+
+/** Its run proved one line, and stopped on a question of its own. */
+const LABELS: StartedChat = {
+  turn: 'trn_print_1',
+  ask: 'Can the stores print their own shelf labels? They wait two days for them now.',
+  answer: 'Yes. An agent of its own would build that page. I wrote down what you would get.',
+  offer: { title: 'A page where a store prints its own shelf labels', done: ['A store picks its products and sees each label before it prints', 'A label shows the price of today', 'It prints on the label printer the stores have'] },
+  check: 'The page test',
+  run: [
+    { kind: 'state', state: 'working' },
+    { kind: 'turn.started', turn: 'trn_print_run', model: 'claude-sonnet' },
+    { kind: 'ask', ask: 'ask_print', turn: 'trn_print_run', body: { kind: 'question', questions: [{ question: 'Which label size do the stores use?', header: 'Label size', multiSelect: false, options: [{ label: 'Small', description: 'Six on a sheet, as on the shelves today.' }, { label: 'Large', description: 'Two on a sheet, easier to read from the aisle.' }] }] } },
+    { kind: 'state', state: 'waiting' },
+  ],
+};
+
+/** Its builder works now, twelve minutes in. */
+const SLIPS: StartedChat = {
+  turn: 'trn_slip_1',
+  ask: 'Drivers type the order number at every door. Can they scan the packing slip?',
+  answer: 'Yes. A builder can add a code to each slip, so a driver scans it and sees the stop. I wrote down what you would get.',
+  offer: { title: 'Packing slips a driver can scan at the door', done: ['Each new slip has a code a phone can read', 'A scan opens the right stop, with its address and its notes', 'A slip printed before today still works by its number'] },
+  check: 'The slip test',
+  ago: 728,
+  run: [
+    { kind: 'state', state: 'working' },
+    { kind: 'turn.started', turn: 'trn_slip_run', model: 'claude-sonnet' },
+    { kind: 'text', turn: 'trn_slip_run', block: 1, delta: 'I will add the code to the slip first, then teach the driver page to read it.' },
+    ...tool('trn_slip_run', 'slip-1', 'Grep', { pattern: 'packing slip', path: 'shop' }, 'shop/slips/slip.ts\nshop/slips/slip.test.ts'),
+    ...tool('trn_slip_run', 'slip-2', 'Read', { file_path: 'shop/slips/slip.ts' }, 'export function slip(order: Order): Page'),
+    ...tool('trn_slip_run', 'slip-3', 'Edit', { file_path: 'shop/slips/slip.ts', old_string: 'number(order)', new_string: 'code(order), number(order)' }, 'Changed.'),
+    ...tool('trn_slip_run', 'slip-4', 'Bash', { command: 'bun test shop/slips', description: 'Run the slip tests' }, '14 pass'),
+    { kind: 'text', turn: 'trn_slip_run', block: 2, delta: 'Each new slip has its code now. Next is the driver page.' },
+    ...tool('trn_slip_run', 'slip-5', 'Read', { file_path: 'shop/driver/stop.tsx' }, 'export function Stop({ order }: Props)'),
+    { kind: 'tool.started', turn: 'trn_slip_run', call: 'slip-6', name: 'Edit', input: { file_path: 'shop/driver/stop.tsx', old_string: 'typed(number)', new_string: 'scanned(code) ?? typed(number)' } },
+  ],
+};
+
+async function startedRun(t: TestApp, owner: Owner, chat: string, s: StartedChat): Promise<void> {
   const { ctx } = t;
   const p = (await personPrincipal(ctx.db, owner.userId))!;
-  await append(ctx.db, chat, start('trn_print_1', 'Can the stores print their own shelf labels? They wait two days for them now.'));
-  const { offer, card } = await raiseOffer(ctx, p, chat, {
-    title: 'A page where a store prints its own shelf labels',
-    done: ['A store picks its products and sees each label before it prints', 'A label shows the price of today', 'It prints on the label printer the stores have'],
-    template: 'app-builder',
-  });
+  await append(ctx.db, chat, start(s.turn, s.ask));
+  const { offer, card } = await raiseOffer(ctx, p, chat, { ...s.offer, template: 'app-builder' });
   await append(ctx.db, chat, [
-    { kind: 'text', turn: 'trn_print_1', block: 1, delta: 'Yes. An agent of its own would build that page. I wrote down what you would get.' },
-    end('trn_print_1', 9_000),
+    { kind: 'text', turn: s.turn, block: 1, delta: s.answer },
+    end(s.turn, 9_000),
     { kind: 'state', state: 'done' },
   ]);
   const { href } = await pressOffer(ctx, p, chat, offer, { ...card.work, usd: card.facts.usd, place: card.facts.place });
@@ -127,11 +171,7 @@ async function startedRun(t: TestApp, owner: Owner, chat: string): Promise<void>
   const [run] = await ctx.db.query<{ id: string }>("select c.id from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 and c.works = 'start'", [key]);
   if (!run) return;
   await ctx.db.query("update sprout_queue set state = 'done' where conversation_id = $1", [run.id]);
-  await tick(ctx, p, key, { criterion: 1, check: 'The page test' }, `tick-${key}`);
-  await append(ctx.db, run.id, [
-    { kind: 'state', state: 'working' },
-    { kind: 'turn.started', turn: 'trn_print_run', model: 'claude-sonnet' },
-    { kind: 'ask', ask: 'ask_print', turn: 'trn_print_run', body: { kind: 'question', questions: [{ question: 'Which label size do the stores use?', header: 'Label size', multiSelect: false, options: [{ label: 'Small', description: 'Six on a sheet, as on the shelves today.' }, { label: 'Large', description: 'Two on a sheet, easier to read from the aisle.' }] }] } },
-    { kind: 'state', state: 'waiting' },
-  ]);
+  await tick(ctx, p, key, { criterion: 1, check: s.check }, `tick-${key}`);
+  await append(ctx.db, run.id, s.run);
+  if (s.ago) await ctx.db.query("update sprout_events set at = now() - make_interval(secs => $2) where conversation_id = $1 and body ->> 'kind' = 'turn.started'", [run.id, s.ago]);
 }

@@ -6,10 +6,9 @@
  * The stream sends every event after the last one the reader holds (the
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
-import { askedIn } from './asked.ts';
 import { SPROUT_ABOUT_API, type AskedChat } from './thing-chat-shape.ts';
 import { askedAt, chatOn } from './thing-chat.ts';
-import { chiefNews } from './chief-news.ts';
+import { person } from './chat-reads.ts';
 import { chiefToday } from './chief.ts';
 import { CHATS, CHIEF, THIS } from './chat-text.ts';
 import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
@@ -68,7 +67,7 @@ import { undoTuned } from '../cards/text.ts';
 import { changeOn } from '../voice/uses.ts';
 import { sendComments } from '../page-comments/send.ts';
 import { goesOn } from './goes-on.ts';
-import { dropOffer, offerFacts, pressOffer } from './offer.ts';
+import { dropOffer, pressOffer } from './offer.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
 import { readPoints } from '../go/acts.ts';
@@ -150,15 +149,6 @@ const RowsCalls = z.array(z.string().min(1).max(200)).min(1).max(ROWS_CALLS);
 function owner(c: Context<HubEnv>): Owner {
   const p = person(c);
   return { orgId: p.orgId, userId: p.userId };
-}
-
-/** The caller as a person who may join a run: its own person, or an admin of its item's space. */
-function person(c: Context<HubEnv>): Principal {
-  const p = c.get('principal');
-  if (!p) throw new HttpError(401, 'sign in to talk to Sprout');
-  if (p.viewAs) throw new HttpError(403, "a person's conversations are their own; viewing as them does not open them");
-  if (p.connector || p.module || p.mirror) throw new HttpError(403, 'conversations belong to people');
-  return p;
 }
 
 export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations: Live, lists: Live, list?: ListModels): Hono<HubEnv> {
@@ -360,27 +350,6 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       return c.json(kept, 201);
     },
   );
-
-  // Every question the conversation put before its person, as it stands now (VAN-3142 point 4): its card while it is open, and its answer after.
-  app.get(`${SPROUT_API}/:id/questions`, async (c) => {
-    const p = person(c);
-    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
-    return c.json({ questions: await askedIn(ctx, p, row.id) });
-  });
-
-  // What a card that offers work says beside it, read now: the limits a start would wait on move while the card is open.
-  app.get(`${SPROUT_API}/:id/offer`, async (c) => {
-    const p = person(c);
-    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
-    return c.json(await offerFacts(ctx, p, row.id));
-  });
-
-  // What a chief of staff's conversation has for its person, for the dock's menu, which shows it unopened.
-  app.get(`${SPROUT_API}/:id/news`, async (c) => {
-    const p = person(c);
-    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
-    return c.json(await chiefNews(ctx, p, row.id));
-  });
 
   // A file sent on the conversation, for its thumbnail and its preview. Served only as the kind it was kept as, never sniffed.
   app.get(`${SPROUT_API}/:id/attachments/:file`, async (c) => {

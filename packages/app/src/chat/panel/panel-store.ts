@@ -2,18 +2,20 @@
 /**
  * The panel beside each conversation, from T3's right panel store: whether
  * it is open and fills the page, the tabs it holds, and which one shows. A
- * tab is a side chat, or the thing a fact of an answer rests on
+ * tab is a side chat, a builder this chat started at its work, or the thing a fact of an answer rests on
  * (VANW-7618), one tab that shows the source last pressed; T3's browser, terminal, file, diff, pull
  * request, and device tabs need a machine Sprout does not have. Each
  * conversation keeps its own panel, and the panel outlives a reload.
  */
 import { useSyncExternalStore } from 'react';
 
-/** A conversation shown beside the one the panel belongs to: a side chat. */
+/** A conversation shown beside the one the panel belongs to: a side chat, or a builder it started. */
 export interface ThreadSurface {
   readonly id: `thread:${string}`;
   readonly kind: 'thread';
   readonly threadId: string;
+  /** The key of the item it builds, on a builder's: nobody's side chat, so nothing here deletes it. */
+  readonly builder?: string;
 }
 
 /** The source of an answer shown beside it, at the words a fact rests on. */
@@ -42,13 +44,13 @@ export const RIGHT_PANEL_STORAGE_KEY = 'sprout.right-panel';
 
 type ByThread = Readonly<Record<string, ThreadRightPanelState>>;
 
-const threadSurface = (threadId: string): ThreadSurface => ({ id: `thread:${threadId}`, kind: 'thread', threadId });
+const threadSurface = (threadId: string, builder?: string): ThreadSurface => ({ id: `thread:${threadId}`, kind: 'thread', threadId, ...(builder ? { builder } : {}) });
 
 /** A saved tab as one it can show; none for a kind it does not know. */
 function surfaceOf(saved: unknown): RightPanelSurface[] {
   if (typeof saved !== 'object' || saved === null) return [];
   const s = saved as Readonly<Record<string, unknown>>;
-  if (s['kind'] === 'thread' && typeof s['threadId'] === 'string') return [threadSurface(s['threadId'])];
+  if (s['kind'] === 'thread' && typeof s['threadId'] === 'string') return [threadSurface(s['threadId'], typeof s['builder'] === 'string' ? s['builder'] : undefined)];
   if (s['kind'] === 'source' && typeof s['turn'] === 'string' && typeof s['index'] === 'number') return [{ id: 'source', kind: 'source', turn: s['turn'], index: s['index'], ...(typeof s['says'] === 'string' ? { says: s['says'] } : {}), ...(typeof s['call'] === 'string' ? { call: s['call'] } : {}) }];
   return [];
 }
@@ -121,10 +123,10 @@ function closeSurfaces(ref: string, ids: readonly string[]): void {
 }
 
 export const rightPanelStore = {
-  /** Opens a side chat once per conversation, and never the panel's own conversation. */
-  openThread(ref: string, threadId: string): void {
+  /** Opens a side chat, or the builder of an item, once per conversation, and never the panel's own conversation. */
+  openThread(ref: string, threadId: string, builder?: string): void {
     if (threadId === ref) return;
-    const surface = threadSurface(threadId);
+    const surface = threadSurface(threadId, builder);
     update(ref, (current) => ({ ...current, open: true, surfaces: current.surfaces.some((s) => s.id === surface.id) ? current.surfaces : [...current.surfaces, surface], activeSurfaceId: surface.id }));
   },
   /** Shows a source of an answer in the panel's one tab for them. */

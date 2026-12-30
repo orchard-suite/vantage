@@ -25,6 +25,12 @@ export const WORDS = {
   back: 'Bring it back',
   duplicate: 'It is a duplicate',
   conversation: 'Open the conversation',
+  /** A builder at work: a look is offered, and nothing waits on one. */
+  watch: 'Watch it work',
+  on: 'A builder is on it. You can move on.',
+  /** Under it, on the item's page, and in a chat, where the chat itself is what stays free. */
+  away: 'It works in the background. Your Inbox tells you if it needs you, and when it is done.',
+  awayInChat: 'It works in the background, and this chat stays free. Your Inbox tells you if it needs you, and when it is done.',
   /** How a run's try ended, after "The agent's second try". */
   ended: { done: 'finished', failed: 'stopped before it finished', waiting: 'stopped to ask', aborted: 'was stopped', budget: 'stopped. It ran out of budget' } satisfies Record<RunOutcome, string>,
 } as const;

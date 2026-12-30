@@ -19,7 +19,7 @@ export interface ThreadDetails {
   readonly commands: ChatShortcutCommands;
 }
 
-export function useThreadDetails({ shown, conversation, off, onOpen }: { readonly shown: string | null; readonly conversation: Conversation | undefined; readonly off: boolean; readonly onOpen: (summary: ConversationSummary) => void }): ThreadDetails {
+export function useThreadDetails({ shown, conversation, off, onOpen, onShowRun }: { readonly shown: string | null; readonly conversation: Conversation | undefined; readonly off: boolean; readonly onOpen: (summary: ConversationSummary) => void; /** Shows the card of a run this chat started, by its item's page. */ readonly onShowRun: (href: string) => void }): ThreadDetails {
   const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
   const [handle] = useState(createDetailsHandle);
   const id = off ? null : shown;
@@ -28,7 +28,7 @@ export function useThreadDetails({ shown, conversation, off, onOpen }: { readonl
     setCanvas,
     canvasStyle: details.laneEndInset > 0 ? ({ '--chat-lane-end-inset': `${details.laneEndInset}px` } as CSSProperties) : undefined,
     toggle: id === null ? null : <ThreadDetailsToggle conversationId={id} mode={details.mode} handle={handle} shortcut={shortcutLabelFor('threadPanel.toggle')} />,
-    card: id === null ? null : <ThreadDetailsPanel conversationId={id} conversation={conversation} canvas={details} handle={handle} onOpen={onOpen} />,
+    card: id === null ? null : <ThreadDetailsPanel conversationId={id} conversation={conversation} canvas={details} handle={handle} onOpen={onOpen} onShowRun={onShowRun} />,
     commands: {
       'threadPanel.toggle': ({ event }) => {
         if (id === null) return false;

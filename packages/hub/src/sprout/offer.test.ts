@@ -10,6 +10,7 @@ import { bodyOf } from '../tracking/item-turn.ts';
 import { answerQuestion } from '../tracking/questions.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { ANA, BEN, CODER, HELD, hostBench } from './hosted-bench.ts';
+import type { ChatBuilder } from './mark-shape.ts';
 import { raiseOffer, type OfferInput } from './offer.ts';
 import type { OfferFacts, OfferPress } from './offer-shape.ts';
 import { workDoor } from './offer-tools.ts';
@@ -58,7 +59,9 @@ async function chat() {
   const ok = (r: Row, more: object = {}) => up({ re: `hc_${r.id}`, ok: true, ...more });
   /** How the list says the work of the chat stands. */
   const line = async () => ((await h.call(BEN, SPROUT_API)).body['conversations'] as ConversationSummary[]).find((x) => x.id === c.id)?.work?.map((w) => w.stand);
-  return { h, ctx, db, p, c, line, press, items, run, settled, next, ok, up };
+  /** The builders its Lineage names. */
+  const builders = async () => (await h.call(BEN, `${SPROUT_API}/${c.id}/builders`)).body['builders'] as ChatBuilder[];
+  return { h, ctx, db, p, c, line, builders, press, items, run, settled, next, ok, up };
 }
 const pressed = (over: Partial<OfferPress>, facts: OfferFacts): OfferPress => ({ title: ASK.title, done: ASK.done, brief: ASK.brief, template: DECK, usd: facts.usd, place: facts.place, ...over });
 
@@ -166,11 +169,15 @@ describe('a card that offers work', () => {
     for (let i = 0; i < 2; i++) await goPass(s.ctx, s.h.orgId);
     expect((await at()).questions).toEqual([]);
     expect(await s.line()).toEqual(['working']);
+    // Its Lineage names the builder, by its item, with its own conversation and how long it worked; nobody else reads it.
+    expect(await s.builders()).toMatchObject([{ key: item!.key, title: ASK.title, stand: 'working', chat: run.id, worked: 5 }]);
+    expect((await s.h.call(ANA, `${SPROUT_API}/${s.c.id}/builders`)).status).toBe(404);
     // Done is said until its person looks, and never on the list of a chat they put away.
     await s.db.query("update item_rows set class = 'done', state_since = now() where id = $1", [item!.id]);
     expect(await s.line()).toEqual(['done']);
     await s.h.call(BEN, `${SPROUT_API}/${s.c.id}`, 'PATCH', { visited: 'now' });
     expect(await s.line()).toBeUndefined();
+    expect((await s.builders()).map((b) => b.stand)).toEqual(['done']);
   });
 });
 

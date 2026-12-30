@@ -93,8 +93,11 @@ function NoteFix({ api, note }: { readonly api: string; readonly note: { readonl
   );
 }
 
-/** The box that adds a note, for a person who writes the item: on its page, and on its panel in a chat. */
-export function NoteForm({ api, reach, id = 'work-note', onDone }: { readonly api: string; readonly reach?: string | undefined; readonly id?: string; /** Said once the note landed, where the history does not show it. */ readonly onDone?: () => void }) {
+/** What a box that writes to a builder says while it is empty. */
+export const TO_BUILDER = 'Tell the builder something';
+
+/** The box that adds a note, for a person who writes the item: on its page, and on its panel in a chat, where it is one line that opens as the person writes to the builder. */
+export function NoteForm({ api, reach, id = 'work-note', toBuilder = false, onDone }: { readonly api: string; readonly reach?: string | undefined; readonly id?: string; readonly toBuilder?: boolean; /** Said once the note landed, where the history does not show it. */ readonly onDone?: () => void }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -106,13 +109,13 @@ export function NoteForm({ api, reach, id = 'work-note', onDone }: { readonly ap
     });
   };
   return (
-    <form className="work-note item-say" onSubmit={submit}>
+    <form className={toBuilder ? 'work-note item-say one-line' : 'work-note item-say'} onSubmit={submit}>
       <label className="sr-only" htmlFor={id}>
-        Add a note
+        {toBuilder ? TO_BUILDER : 'Add a note'}
       </label>
-      <textarea className="field" id={id} name="text" rows={2} maxLength={4000} placeholder="Add a note" required {...(reach ? { 'aria-describedby': `${id}-reach` } : {})} />
+      <textarea className="field" id={id} name="text" rows={toBuilder ? 1 : 2} maxLength={4000} placeholder={toBuilder ? TO_BUILDER : 'Add a note'} required {...(reach ? { 'aria-describedby': `${id}-reach` } : {})} />
       <button className="btn sm" disabled={w.busy}>
-        Add note
+        {toBuilder ? 'Send' : 'Add note'}
       </button>
       {reach ? (
         <p className="work-note-reach" id={`${id}-reach`}>

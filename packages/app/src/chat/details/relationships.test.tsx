@@ -10,6 +10,7 @@ import { withDom } from '../../testing/dom.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { cleanup } from '@testing-library/react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatBuilder } from '../../../../hub/src/sprout/mark-shape.ts';
 import { rightPanelStore } from '../panel/panel-store.ts';
 import type { Task } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
@@ -34,6 +35,13 @@ describe('the relations of a conversation', () => {
     expect(r.sideChats.map((x) => x.title)).toEqual(['Why the dock']);
     expect(r.related.map(relationStatusLabel)).toEqual([null, 'Running']);
     expect(r.previous.map(relationStatusLabel)).toEqual(['Failed']);
+  });
+
+  it('hold each builder its cards started: one at work or that asks first, a finished one among the previous agents by when it ended', () => {
+    const b = (key: string, stand: ChatBuilder['stand'], at: string, more: Partial<ChatBuilder> = {}): ChatBuilder => ({ key, title: key, href: `/w/shop/work/${key}`, stand, at, ...more });
+    const r = threadRelationships('c1', LIST, [task('a1', 'Count the till', 'completed')], [b('SW-1', 'done', '2026-01-05T09:01:00.000Z', { worked: 41 * 60_000 }), b('SW-2', 'aside', '2026-01-05T09:09:00.000Z'), b('SW-3', 'answer', '2026-01-05T08:00:00.000Z'), b('SW-4', 'working', '2026-01-05T08:00:00.000Z')]);
+    expect(r.active.map((x) => [x.title, relationStatusLabel(x)])).toEqual([['SW-4', 'Working'], ['SW-3', 'Answer']]);
+    expect(r.previous.map((x) => [x.title, relationStatusLabel(x)])).toEqual([['SW-2', 'Set aside'], ['Count the till', 'Done'], ['SW-1', 'Done · 41m']]);
   });
 
   it('follow no link of an agent but to T3 Code or the web', () => {
