@@ -9444,6 +9444,16 @@ kind: { name: Payments risks, base: risk }
 - An asker adds a note, and attaches a file, to their own request, even
   when they cannot write its space (VAN-3155 point 12). Nothing else on
   it is theirs to change but the moves its lifecycle gives them.
+- A request, and any item someone other than the reader filed, names who
+  asked before its owner (VAN-5039): on its page their name, their face,
+  how they stand in the space, when they filed it, and how it came in.
+  The filing event keeps the way in, so nobody sends it: the app, an
+  agent and the tool it called, mail, another app, or a script. Its text
+  says the same: `came in: through their agent <name>, with
+  vantage_write, on <day>; the body is the asker's own words`. Read "I"
+  in that body as the asker, never as the person you act for. A request
+  nobody has decided reads as routed to its owner to decide. An Inbox
+  row and a board card say who it is from.
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). That says who may file. What a request
@@ -11158,7 +11168,8 @@ document.
   `later`, worked out from plans, never written (guide#plans).
   `promised` is a date, set only for a real promise. `start` and `end` are
   the plan: when the work starts and ends, set from a person or from
-  capacity the estate's rules state, never invented. An end before its
+  the hours an owner states at `steering` (guide#steering-a-department),
+  never invented. An end before its
   start is refused. Who owes it holds it.
 - A parent with parts has a span worked out from them, the earliest
   start to the latest end of every item under it. Its card and outline
@@ -12889,6 +12900,7 @@ scopes:
     builders: 4        # optional: at most 4 builders at work at once under the scope, across all its programs
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
+    hours: 120         # optional: its committed hours a week, which a roadmap holds its work in now against
     programs:          # a program under it, at any depth, by its scope id, over the defaults
       billing: { cap: 3, share: 30, why: two builders on the ledger move }   # share: its target, in percent of this month's claims
       ledger: { share: 10 }
@@ -12938,6 +12950,22 @@ scopes:
   `held`, its line names the items at work, and it starts by itself when
   one finishes. A walk-in counts, and is never held by it; `walkins`
   bounds walk-ins.
+- `hours` states what a scope can carry: its committed hours a week, to
+  the half hour, on its own entry, whether it is a department, a team, or
+  a program (VAN-3050). An entry that holds only `hours` steers nothing,
+  so the queue's order and its limits stay as they were. A roadmap then
+  says how each such owner stands in its now: the type's outline and its
+  `#now` part (`hours in now: Checkout (checkout) 52 of 40 hours a week,
+  over by 12 h`), the roadmap page, and the Lineup panel of a space's
+  Overview. An owner is named where it holds work of that roadmap's now,
+  and its total is all the now work it holds in every space you may read:
+  the work in its scope and every scope under it, and for a team, the
+  work the team owns elsewhere. An item with parts adds nothing, since
+  its parts do, and work that waits only on proof or an approval is
+  finished. Hours come from the measured agent time of each item's size
+  (`<type>#sizes`); an item with no size, or a size with too few timed
+  runs, adds no hours and is counted apart (`3 not sized, 2 not measured
+  yet`), so read such a total as the least it can be.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,
@@ -12996,9 +13024,11 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request type. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
-  person of the hub by email, `kind` is needed only when the app works more
-  than one request list, and `labels` hold the request's `type` and the
+  `data` is `{ title, body, scope, asker, by, kind, labels }`: the asker is
+  a person of the hub by email, `by` is `mail` when they sent it as mail
+  and is left out otherwise, so the page says how it came in, `kind` is
+  needed only when the app works more than one request list, and `labels`
+  hold the request's `type` and the
   labels that type asks (guide#types-of-request). A label the type does
   not ask is refused. An app that names no type may send any label the
   list has, checked as a put checks them. The request is filed by the app,

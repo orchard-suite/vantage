@@ -64,6 +64,7 @@ import { spaceTags } from '../tracking/tags.ts';
 import { inFlightLines } from '../tracking/streams.ts';
 import { nextLines, programNext } from '../tracking/next.ts';
 import { restOf } from '../tracking/worked.ts';
+import { capacityOf } from '../steering/capacity.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -297,6 +298,8 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     const pulse = await pulseOf(ctx.dbRead, p.orgId, [kind.id]);
     if (pulse) lines.push(`filed and closed: ${pulseWords(pulse)}`);
   }
+  // What each owner holds in now against the hours it stated (VAN-3050).
+  if ((part === undefined || part === 'now') && hasHorizon(def)) lines.push(...(await capacityOf(ctx, p, { kinds: [kind.id] })).map((o) => `hours in now: ${o.name} (${o.scope}) ${o.words}`));
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
   if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);

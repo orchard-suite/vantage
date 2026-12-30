@@ -33,8 +33,11 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
   const row = (label: string, value: PropValue): Prop => ({ label, value });
   const people = (who: readonly string[]): PropValue => (who.length ? { kind: 'people', who } : { kind: 'nobody' });
   const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Working on it'] : []), ...(c.asker && c.asker === c.owner ? [c.trackerWords ? 'Reporter' : 'Asker'] : [])];
+  const first = c.asker && c.asker !== c.owner ? row(c.trackerWords ? 'Reporter' : 'Asked by', { kind: 'people', who: [c.asker] }) : undefined;
   const who = [
-    row(c.trackerWords ? 'Assignee' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
+    // Who asked comes before who has it to decide (VAN-5039).
+    ...(first ? [first] : []),
+    row(c.trackerWords ? 'Assignee' : c.filing?.routed ? 'Routed to' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
     row('Working on it', people(c.holders)),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
     ...(c.working ? [row('Working', { kind: 'agent', who: c.working.by, words: named(halts ? `${c.working.by}, ${halts}` : c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`) })] : []),
@@ -42,7 +45,6 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     ...(c.resume ? [row('Working', { kind: 'agent', who: c.resume.agent, words: `Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.` })] : []),
     // The Delegation section says it whole where the page has one; the row is for an item with none.
     ...(c.delegated && !m.agents?.delegation ? [row('Given to agents', { kind: 'text', text: named(c.delegated) })] : []),
-    ...(c.asker && c.asker !== c.owner ? [row(c.trackerWords ? 'Reporter' : 'Asked by', { kind: 'people', who: [c.asker] })] : []),
     ...(c.lane ? [row('Asker group', { kind: 'text', text: c.lane })] : []),
     ...(c.askedBy ? [row(`${c.askedBy.length} ${c.askedBy.length === 1 ? 'person' : 'people'} asked`, { kind: 'people', who: c.askedBy })] : []),
     ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),

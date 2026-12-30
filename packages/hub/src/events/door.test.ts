@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { findItem } from '../tracking/access.ts';
+import { cardOf } from '../tracking/read.ts';
 import { parseCloudEvent } from './envelope.ts';
 import { gitConnector, type Connector } from '@vantage/connectors';
 
@@ -62,6 +63,10 @@ describe('the event door', () => {
     expect(stray.status).toBe(400);
     expect(stray.body['error']).toContain('has no label colour');
     expect(await filed()).toBe(2);
+    // The page says which product it came through, and by mail when the product says they asked by mail (VAN-5039).
+    expect((await send(forms, event({ id: 'evt-4' }, { by: 'mail' }))).status).toBe(201);
+    const how = async (key: string) => (await cardOf(t.ctx, admin.principal, await findItem(t.ctx, admin.principal, key))).filing?.how;
+    expect([await how('ADMI-1'), await how('ADMI-3')]).toEqual(['through Forms', 'by mail']);
   });
 
   test('an app files only for an asker who files into the space (VAN-2027)', async () => {

@@ -5032,6 +5032,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
+- **Who asked.** An item someone other than the reader filed names its
+  asker in its header, before the owner (VAN-5039 point 2): name and
+  face, standing in the space, when they filed it, and how it came in.
+  The `created` event keeps the way in as `came` (the app, an agent and
+  its tool, mail, a module app, a script, an import, or another hub); an
+  item filed before that reads it from the event's actor. The body is
+  headed as the asker's words, and says so when someone else changed it.
+  The owner of a request or of an item in the inbox state reads as routed
+  to them to decide, then as routed to them; work the team filed keeps
+  its owner (VAN-3214), and a tracker's kinds their Assignee and Reporter
+  (VAN-3154). Inbox rows and board cards say who an item is from, and
+  name the hub only for what the hub filed.
 - **Lanes.** A space's owner or an org admin names its groups of askers
   in `settings.lanes`, highest first (VAN-3155 points 1 to 3): each a
   name, its holders (people, teams, the space's writers, its owner's
@@ -6486,7 +6498,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nothing, so it waits to be started. Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
-  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). A scope states its committed `hours` a week at `steering`, and a roadmap says what each such owner holds in now against them, from the measured time of its items' sizes, with unsized and unmeasured items counted apart (VAN-3050, `steering/capacity.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
   an item with open parts never next, and an item held, blocked, or
   asked skipped with why; for a program, the next
@@ -7197,7 +7209,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it files into, or nothing is filed (Orchard decision 1008, point 4).
   `vantage.request.filed` files a request for the asker it names, a
   person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
-  (VAN-3029). `vantage.tracker.changed` has each live mirror of the
+  (VAN-3029). Its data says `by: mail` for one that came as mail. `vantage.tracker.changed` has each live mirror of the
   tickets it names read them again from the tracker (VAN-3076).
 - **A person's own work** (`@me`), drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it supersedes; a review, a question for the
