@@ -220,11 +220,14 @@ export function parseQuery(text: string): ParsedQuery {
   return { ...set, ...(a.sort ? { sort: a.sort } : {}), columns: a.columns, ...(a.limit !== undefined ? { limit: a.limit } : {}), ...(a.page !== undefined ? { page: a.page } : {}), ...(a.after ? { after: a.after } : {}), change };
 }
 
+/** One clause as a query writes it, its value quoted where it holds a space. */
+export const clauseText = (c: { readonly field: string; readonly value: string; readonly not?: boolean }): string => `${c.not ? '-' : ''}${c.field}: ${quote(c.value)}`;
+
 const quote = (v: string): string => (/[\s"|()]/.test(v) || v === '' || v === 'or' ? `"${v.replace(/"/g, '')}"` : v);
 
 /** A branch written back as text: its clauses, its words, then each group of alternatives in parentheses. */
 function branchText(b: QueryBranch): string {
-  return [...b.clauses.map((c) => `${c.not ? '-' : ''}${c.field}: ${quote(c.value)}`), ...b.words.map(quote), ...(b.any ?? []).map((alts) => `(${alts.map(branchText).join(' or ')})`)].join(' ');
+  return [...b.clauses.map(clauseText), ...b.words.map(quote), ...(b.any ?? []).map((alts) => `(${alts.map(branchText).join(' or ')})`)].join(' ');
 }
 
 /** A query written back as text, in a fixed order, so the same set has one text and a page's call can be built from it. */
@@ -239,7 +242,7 @@ export function queryText(q: Omit<ParsedQuery, 'change'> & { readonly change?: r
   if (page !== undefined && page > 1) parts.push(`page: ${page}`);
   const after = over.after ?? q.after;
   if (after) parts.push(`after: ${after}`);
-  if (q.change?.length) parts.push('|', ...q.change.map((c) => `${c.field}: ${quote(c.value)}`));
+  if (q.change?.length) parts.push('|', ...q.change.map((c) => clauseText({ field: c.field, value: c.value })));
   return parts.join(' ');
 }
 

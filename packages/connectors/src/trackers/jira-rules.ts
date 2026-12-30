@@ -14,7 +14,7 @@ import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { cronOf } from './jira-cron.ts';
 import { JIRA_FIELD_NAMES, type JiraSource } from './jira.ts';
 import { linkTypeOf } from './ticket.ts';
-import { SETUP_AUTOMATIONS_MAX, type SetupAutomation, type SetupStart, type SetupStatus, type SetupStep, type SetupWho, type TrackerSetup } from './setup.ts';
+import { SETUP_AUTOMATIONS_MAX, type SetupAutomation, type SetupStart, type SetupStatus, type SetupStep, type SetupPerson, type TrackerSetup } from './setup.ts';
 
 type Json = Record<string, unknown>;
 
@@ -322,13 +322,13 @@ class Reader {
           return { file: { ...(type ? { type } : {}), part: true, set: [{ field: 'Summary', value: str(obj(s)['summary']) ?? '' }] } };
         });
       case 'jira.issue.outgoing.email': {
-        const who = [...list(v['to']), ...list(v['cc']), ...list(v['bcc'])].map((x): SetupWho | undefined => {
+        const who = [...list(v['to']), ...list(v['cc']), ...list(v['bcc'])].map((x): SetupPerson | undefined => {
           const [type, value] = [obj(x)['type'], str(obj(x)['value'])];
           if (type === 'COPY') return value === 'assignee' || value === 'reporter' ? value : undefined;
           return value && !value.includes('{{') && type !== 'GROUP' && type !== 'ROLE' ? { id: value.slice(0, 200) } : undefined;
         });
         const say = [str(v['subject']), plain(str(v['body']) ?? '')].filter((x) => x).join('\n\n');
-        return who.length && who.every((w): w is SetupWho => w !== undefined) && say ? [{ tell: { who, say: say.slice(0, 4000) } }] : [{ outside: OUTSIDE['jira.issue.outgoing.email']! }];
+        return who.length && who.every((w): w is SetupPerson => w !== undefined) && say ? [{ tell: { who, say: say.slice(0, 4000) } }] : [{ outside: OUTSIDE['jira.issue.outgoing.email']! }];
       }
       default: {
         const outside = OUTSIDE[c.type ?? ''];
@@ -419,7 +419,7 @@ class Reader {
     const lost = sets.find((s): s is { none: string } => 'none' in s);
     if (lost) return lost;
     const set = sets.flatMap((s) => ('set' in s ? s.set : []));
-    const give = sets.find((s): s is { give: SetupWho } => 'give' in s)?.give;
+    const give = sets.find((s): s is { give: SetupPerson } => 'give' in s)?.give;
     return { file: { ...(type ? { type } : {}), ...(part ? { part: true } : relates ? { relates: true } : {}), ...(give ? { give } : {}), set } };
   }
 }

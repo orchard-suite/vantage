@@ -25,7 +25,8 @@ import { flowHref } from '../web/flow-page.ts';
 import { itemLink } from '../text/links.ts';
 import { findItem, type Found } from './access.ts';
 import { attests } from './gate.ts';
-import type { KindRow } from './kinds.ts';
+import { kindNamed, type KindRow } from './kinds.ts';
+import { withRequired } from './labels.ts';
 import { ownerLabels, ownerKey, teamsNamed } from './owner.ts';
 import { matching } from './routine-fire.ts';
 import { FILL, filedKind, ruleActor } from './rules.ts';
@@ -201,8 +202,12 @@ async function make(m: Making, a: RuleAct, step: string, target: Target | undefi
   if (a.file) {
     const owner = a.file.owner === undefined ? undefined : givenTo(a.file.owner, on?.item, start.by);
     const under = a.file.link === 'parts' || a.file.link === 'part-of';
-    const def = start.kind.definition;
-    const made = await put(ctx, p, { kind: a.file.kind ? filedKind(start.kind.address, a.file.kind) : start.kind.address, title: text(a.file.title), byHub: true, ...(a.file.body ? { body: text(a.file.body) } : {}), ...(a.file.set ? { labels: labelsOf(def, a.file.set, words) } : {}), ...(owner !== undefined ? { owner } : {}), ...(a.file.tag ? { tags: tagsAfter([], a.file.tag) } : {}), ...(under && target ? { parent: target.key } : {}), ...(start.by ? { asker: start.by } : {}) }, idem);
+    const into = a.file.kind ? filedKind(start.kind.address, a.file.kind) : start.kind.address;
+    const def = into === start.kind.address ? start.kind.definition : ((await kindNamed(ctx.db, start.kind.org_id, into))?.definition ?? start.kind.definition);
+    // Work the hub files never fails for want of a label its kind requires.
+    const given = Object.entries(labelsOf(def, a.file.set ?? {}, words)).filter((x): x is [string, LabelValue] => x[1] !== null);
+    const labels = withRequired(def, Object.fromEntries(given), String(on?.item.labels['type'] ?? '') || undefined);
+    const made = await put(ctx, p, { kind: into, title: text(a.file.title), byHub: true, ...(a.file.body ? { body: text(a.file.body) } : {}), labels, ...(owner !== undefined ? { owner } : {}), ...(a.file.tag ? { tags: tagsAfter([], a.file.tag) } : {}), ...(under && target ? { parent: target.key } : {}), ...(start.by ? { asker: start.by } : {}) }, idem);
     if (a.file.link && !under && target) await link(ctx, p, made.key, { rel: a.file.link, target: target.key }, `${idem}:link`);
     return made;
   }

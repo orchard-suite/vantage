@@ -29,6 +29,7 @@ import { fencing } from './fence.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
 import { boundAgent, covering, type Standing } from './standing.ts';
 import { spaceSteps } from './steps.ts';
+import { isLead } from '../leads.ts';
 import { inService, openToNamed } from '../in-service.ts';
 import { holds, levelOf } from '../scopes/level.ts';
 import { PIECES } from './showcase-rules.ts';
@@ -243,23 +244,25 @@ async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemS
   const selfOff = ws?.on === false;
   const jobs = ws?.jobs ?? [];
   const steps = spaceSteps(ws?.steps);
+  // A token holds its role and no more, never a right its maker holds as a person (VAN-2014).
+  const lead = ws && p.token?.kind !== 'automation' && kind.definition.moves.some((m) => m.who?.includes('lead')) && (await isLead(ctx.db, p, ws));
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
   const fenced = await fencing(ctx.db, p, item);
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.rule ? { rule: true as const } : {}), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(fenced ? { fenced } : {}), ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.rule ? { rule: true as const } : {}), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(lead ? { lead: true as const } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
-type ItemSpace = { on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown };
+type ItemSpace = { on: boolean | null; id: string; slug: string; owner_user_id: string | null; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown };
 
 /** What an item's space says of the moves on it: its own settings and lock from the held spaces (VAN-3123 point 4), and the jobs installed and on there. */
 async function itemSpace(ctx: AppContext, workspaceId: string): Promise<ItemSpace | undefined> {
   const held = await heldSpacesOf(ctx.db, workspaceId);
   const w = held?.byId.get(workspaceId);
   if (!held || !w) {
-    return once(`item-space\n${workspaceId}`, ['workspaces', 'workspace_mirrors', 'job_installs'], () => maybe<ItemSpace>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [workspaceId, JOB_ACTS]));
+    return once(`item-space\n${workspaceId}`, ['workspaces', 'workspace_mirrors', 'job_installs'], () => maybe<ItemSpace>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, owner_user_id, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [workspaceId, JOB_ACTS]));
   }
   const jobs = (await spaceJobs(ctx, w.org_id)).get(workspaceId) ?? null;
   const self = (w.settings['approvals'] as Record<string, unknown> | undefined)?.['self_approve'];
-  return { on: self === undefined || self === null ? null : String(self) !== 'false', steps: { steps: w.settings['steps'] ?? null }, id: w.id, slug: w.slug, read_only: w.read_only, disabled_at: w.disabled_at, mirror_live: held.mirrored.has(w.id), jobs };
+  return { on: self === undefined || self === null ? null : String(self) !== 'false', steps: { steps: w.settings['steps'] ?? null }, id: w.id, slug: w.slug, owner_user_id: w.owner_user_id, read_only: w.read_only, disabled_at: w.disabled_at, mirror_live: held.mirrored.has(w.id), jobs };
 }
 
 /** The moves each of the organization's spaces runs a job for, held by the process under its `settings` number (VAN-3123 point 4). */

@@ -1,11 +1,12 @@
 /**
  * A tracker's setup as a mirror's connector reads it (VAN-3052): the
- * statuses its project's work moves through and the boards its people look
- * at. The hub makes the statuses the mirror kind's lifecycle and each board
- * a shared view of that kind's board (VAN-3101), and each version a
- * milestone (VAN-3071). With them come the custom
- * fields the mapping reads, by id and name, as boards' filters name them. It keeps the
- * tracker's own names; the hub decides what each becomes.
+ * statuses its project's work moves through, the moves its workflows allow
+ * and who may make each (VAN-3175), and the boards its people look at. The
+ * hub makes the statuses and moves the mirror kind's lifecycle and each
+ * board a shared view of that kind's board (VAN-3101), and each version a
+ * milestone (VAN-3071). With them come the custom fields the mapping reads,
+ * by id and name, as boards' filters name them. It keeps the tracker's own
+ * names; the hub decides what each becomes.
  */
 import { z } from 'zod';
 
@@ -14,6 +15,9 @@ export const SETUP_STATUSES_MAX = 300;
 export const SETUP_BOARDS_MAX = 100;
 export const SETUP_COLUMNS_MAX = 60;
 export const SETUP_FIELDS_MAX = 2000;
+export const SETUP_WORKFLOWS_MAX = 200;
+export const SETUP_TRANSITIONS_MAX = 1000;
+export const SETUP_RULES_MAX = 100;
 export const SETUP_VERSIONS_MAX = 5000;
 /** The longest a version's description may be; a longer one is cut where it is read. */
 export const VERSION_DESCRIPTION_MAX = 20_000;
@@ -45,6 +49,45 @@ export const SetupBoardSchema = z
       .max(SETUP_COLUMNS_MAX),
     filter: z.string().max(4000).optional().describe("The board's filter as the tracker writes it (JQL)"),
     unread: z.string().max(500).optional().describe('Why its filter could not be read, when it could not'),
+  })
+  .strict();
+
+/** One way the tracker says who may make a move, in its own words; the hub maps each to a role of its own. */
+export const SetupWhoSchema = z
+  .object({
+    is: z
+      .enum(['role', 'group', 'permission', 'assignee', 'reporter', 'field', 'person', 'rule'])
+      .describe("What it names: a project role, a group, a permission, the ticket's assignee or reporter, whoever a field of the ticket names, people by their accounts, or a rule alone, which keeps every person off the move"),
+    name: z.string().min(1).max(300).describe('As the tracker names it; people named by account are only counted'),
+    id: z.string().min(1).max(200).optional().describe("The tracker's id of a role, a group, or a field"),
+  })
+  .strict();
+
+/** A rule of a transition other than who may make it. */
+export const SetupRuleSchema = z
+  .object({
+    part: z.enum(['condition', 'validator', 'action', 'trigger', 'screen']).describe('Where the tracker keeps it: what must hold before the move shows, what is checked as it is made, what it does after, what makes it by itself, or the form it opens'),
+    key: z.string().min(1).max(300).describe("The tracker's own key of the rule"),
+    says: z.string().min(1).max(500).describe('The rule in a few words'),
+  })
+  .strict();
+
+export const SetupTransitionSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    name: z.string().min(1).max(300),
+    from: z.array(z.string().min(1).max(100)).max(SETUP_STATUSES_MAX).optional().describe('The ids of the statuses it leaves; absent when it leaves any status'),
+    to: z.string().min(1).max(100).describe('The id of the status it enters'),
+    who: z.array(z.array(SetupWhoSchema).min(1).max(100)).max(20).optional().describe('Who may make it: the person must be one of every list; absent when the tracker names nobody'),
+    rules: z.array(SetupRuleSchema).max(SETUP_RULES_MAX).optional(),
+  })
+  .strict();
+
+export const SetupWorkflowSchema = z
+  .object({
+    name: z.string().min(1).max(300),
+    types: z.array(z.string().min(1).max(200)).min(1).max(200).describe('The ticket types that follow it'),
+    transitions: z.array(SetupTransitionSchema).max(SETUP_TRANSITIONS_MAX),
   })
   .strict();
 
@@ -81,7 +124,7 @@ export const SetupStartSchema = z.union([
 ]);
 
 /** Whom a tracker's rule names: an account by its id, or the item's assignee, its reporter, or who set it off. */
-export const SetupWhoSchema = z.union([z.object({ id: z.string().min(1).max(200) }).strict(), z.enum(['assignee', 'reporter', 'actor', 'nobody'])]);
+export const SetupPersonSchema = z.union([z.object({ id: z.string().min(1).max(200) }).strict(), z.enum(['assignee', 'reporter', 'actor', 'nobody'])]);
 
 /** A field and what a rule sets it to: a text that may hold the tracker's own smart values, or null to clear it. */
 const SetupSetSchema = z.object({ field: name, value: text.nullable() }).strict();
@@ -96,11 +139,11 @@ export type SetupStep =
   | { readonly ask: { readonly jql?: string | undefined; readonly parts?: string | undefined }; readonly then: SetupStep[]; readonly else?: SetupStep[] | undefined }
   | { readonly each: 'item' | 'parent' | 'parts' | 'links'; readonly links?: string[] | undefined; readonly find?: string | undefined; readonly then: SetupStep[] }
   | { readonly move: string }
-  | { readonly give: z.output<typeof SetupWhoSchema> }
+  | { readonly give: z.output<typeof SetupPersonSchema> }
   | { readonly set: { readonly field: string; readonly value: string | null }[] }
   | { readonly note: string }
-  | { readonly file: { readonly type?: string | undefined; readonly part?: true | undefined; readonly relates?: true | undefined; readonly give?: z.output<typeof SetupWhoSchema> | undefined; readonly set: { readonly field: string; readonly value: string | null }[] } }
-  | { readonly tell: { readonly who: z.output<typeof SetupWhoSchema>[]; readonly say: string } }
+  | { readonly file: { readonly type?: string | undefined; readonly part?: true | undefined; readonly relates?: true | undefined; readonly give?: z.output<typeof SetupPersonSchema> | undefined; readonly set: { readonly field: string; readonly value: string | null }[] } }
+  | { readonly tell: { readonly who: z.output<typeof SetupPersonSchema>[]; readonly say: string } }
   | { readonly outside: string }
   | { readonly none: string };
 
@@ -109,11 +152,11 @@ export const SetupStepSchema: z.ZodType<SetupStep> = z.lazy(() =>
     z.object({ ask: z.object({ jql: text.optional(), parts: text.optional() }).strict(), then: z.array(SetupStepSchema).max(SETUP_STEPS_MAX), else: z.array(SetupStepSchema).max(SETUP_STEPS_MAX).optional() }).strict(),
     z.object({ each: z.enum(['item', 'parent', 'parts', 'links']), links: z.array(name).max(100).optional(), find: text.optional(), then: z.array(SetupStepSchema).max(SETUP_STEPS_MAX) }).strict(),
     z.object({ move: name }).strict(),
-    z.object({ give: SetupWhoSchema }).strict(),
+    z.object({ give: SetupPersonSchema }).strict(),
     z.object({ set: z.array(SetupSetSchema).min(1).max(100) }).strict(),
     z.object({ note: text }).strict(),
-    z.object({ file: z.object({ type: name.optional(), part: z.literal(true).optional(), relates: z.literal(true).optional(), give: SetupWhoSchema.optional(), set: z.array(SetupSetSchema).max(100) }).strict() }).strict(),
-    z.object({ tell: z.object({ who: z.array(SetupWhoSchema).min(1).max(100), say: text }).strict() }).strict(),
+    z.object({ file: z.object({ type: name.optional(), part: z.literal(true).optional(), relates: z.literal(true).optional(), give: SetupPersonSchema.optional(), set: z.array(SetupSetSchema).max(100) }).strict() }).strict(),
+    z.object({ tell: z.object({ who: z.array(SetupPersonSchema).min(1).max(100), say: text }).strict() }).strict(),
     z.object({ outside: name }).strict(),
     z.object({ none: name }).strict(),
   ]),
@@ -132,6 +175,8 @@ export const SetupAutomationSchema = z
 export const TrackerSetupSchema = z
   .object({
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
+    workflows: z.array(SetupWorkflowSchema).max(SETUP_WORKFLOWS_MAX).optional().describe('The moves each workflow of the project allows, and who may make each; absent when they were not read'),
+    workflows_unread: z.string().min(1).max(500).optional().describe('Why the workflows, or those of some ticket types, were not read'),
     boards: z.array(SetupBoardSchema).max(SETUP_BOARDS_MAX),
     fields: z
       .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300) }).strict())
@@ -159,9 +204,13 @@ export const TrackerSetupSchema = z
   .strict();
 
 export type SetupStatus = z.output<typeof SetupStatusSchema>;
+export type SetupWho = z.output<typeof SetupWhoSchema>;
+export type SetupRule = z.output<typeof SetupRuleSchema>;
+export type SetupTransition = z.output<typeof SetupTransitionSchema>;
+export type SetupWorkflow = z.output<typeof SetupWorkflowSchema>;
 export type SetupBoard = z.output<typeof SetupBoardSchema>;
 export type SetupVersion = z.output<typeof SetupVersionSchema>;
 export type SetupStart = z.output<typeof SetupStartSchema>;
-export type SetupWho = z.output<typeof SetupWhoSchema>;
+export type SetupPerson = z.output<typeof SetupPersonSchema>;
 export type SetupAutomation = z.output<typeof SetupAutomationSchema>;
 export type TrackerSetup = z.output<typeof TrackerSetupSchema>;

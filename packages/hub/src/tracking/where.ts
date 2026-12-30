@@ -228,7 +228,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   };
   // A text label may hold a list joined by the list separator (a mirror's Labels or Components): it matches any one of its values too.
   // The horizon reads as a label, but the hub works it out from plans (VAN-3211): `horizon: now` is the work of the running plans.
-  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => (name === 'horizon' ? `${horizonSql('i')} = $${n}` : `(i.labels ->> '${labelName(name)}' = $${n} or $${n} = any(string_to_array(i.labels ->> '${labelName(name)}', '${LIST_SEPARATOR}')))`), value);
+  // A type and a priority match in any case: the shipped lists are lower case, and a tracker's own words are not.
+  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => (name === 'type' || name === 'priority' ? `lower(i.labels ->> '${name}') = lower($${n})` : name === 'horizon' ?`${horizonSql('i')} = $${n}` : `(i.labels ->> '${labelName(name)}' = $${n} or $${n} = any(string_to_array(i.labels ->> '${labelName(name)}', '${LIST_SEPARATOR}')))`), value);
   if (q.year !== undefined) {
     params.push(String(q.year), `${q.year}-01-01`, `${q.year}-12-31`);
     const n = params.length;

@@ -245,7 +245,7 @@ export function LifecycleEditor({ m, onPicture }: { readonly m: FlowEditorModel;
         <span className="none">Items keep their state. You cannot remove a state that items are in, or one a board or a saved query names.</span>
       </div>
       <datalist id="fl-who">
-        {['author', 'owner', 'holder', 'asker', 'proof', ...m.roles].map((r) => (
+        {['author', 'owner', 'holder', 'asker', 'lead', 'proof', 'rule', ...m.roles].map((r) => (
           <option key={r} value={r} />
         ))}
       </datalist>

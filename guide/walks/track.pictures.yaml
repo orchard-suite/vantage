@@ -150,6 +150,11 @@ pictures:
     at: /w/beacon/flow/beacon-roadmap-kind
     size: {width: 1300, height: 2300}
     crop: {y: 1110, height: 620}
+  - name: kinds-rules
+    at: /w/beacon/flow/beacon-roadmap-kind
+    size: {width: 1300, height: 2300}
+    of: 'css #rules'
+    pad: 12
   - name: kinds-list
     at: /settings/spaces/beacon
     size: {width: 1100, height: 2400}

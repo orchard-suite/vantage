@@ -209,7 +209,8 @@ export function fieldLabels(m: Mapping, fields: Readonly<Record<string, TicketVa
 export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, resolved: Unmapped = {}): Placed {
   const type = m.type ? first(t.fields[m.type]) : undefined;
   const k = type !== undefined && m.kinds[type] !== undefined ? m.kinds[type]! : kind;
-  if (m.type && type !== undefined && m.kinds[type] === undefined) addUnmapped(u, `${m.type} (went to ${kind})`, type);
+  // A type kept as a label is lost nowhere, so it is no gap in the mapping.
+  if (m.type && type !== undefined && m.kinds[type] === undefined && !(m.type in m.labels)) addUnmapped(u, `${m.type} (went to ${kind})`, type);
   const from = first(t.fields[m.state]);
   const mapped = from !== undefined ? m.states[k]?.[from] : undefined;
   // A starter leaves "" where a state is still to choose: it places nothing yet.

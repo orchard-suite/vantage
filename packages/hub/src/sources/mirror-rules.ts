@@ -11,7 +11,7 @@
  * read; one a person added stays. While the mirror is live the tracker
  * runs them, and the hub runs them from the day it cuts over.
  */
-import { linkTypeOf, type SetupAutomation, type SetupStart, type SetupStep, type SetupWho, type TrackerSetup } from '@vantage/connectors';
+import { linkTypeOf, type SetupAutomation, type SetupStart, type SetupStep, type SetupPerson, type TrackerSetup } from '@vantage/connectors';
 import { KIND_RULES_MAX, KindRuleSchema, type KindRule, type KindRuleInput, type RuleActInput, type RuleTarget } from '@vantage/model';
 import { isMap, isSeq, parseDocument } from 'yaml';
 import type { Principal } from '../auth/principal.ts';
@@ -24,7 +24,8 @@ import type { KindRow } from '../tracking/kinds.ts';
 import { allOf } from '../tracking/query.ts';
 import { FILL, ruleProblems } from '../tracking/rules.ts';
 import { jqlQuery, type JqlPlace } from './jql.ts';
-import { RULE_FROM, stateIdOf, type Workflow } from './mirror-workflow.ts';
+import { stateIdOf } from './mirror-ids.ts';
+import { RULE_FROM, type Workflow } from './mirror-workflow.ts';
 
 /** One kind the mirror's tickets land in, as its workflow left it. */
 export interface RuleKind {
@@ -134,16 +135,20 @@ class Writer {
     return Object.fromEntries(
       set.map(({ field, value }) => {
         const l = this.at.labels.get(this.fieldName(field));
-        if (!l || !def.labels.some((x) => x.name === l.label)) return noForm(`sets ${field}, which the mirror does not map`);
+        const own = def.labels.find((x) => x.name === l?.label);
+        if (!l || !own) return noForm(`sets ${field}, which the mirror does not map`);
         if (value === null) return [l.label, null];
-        if (!l.values || value.includes('{{')) return [l.label, this.text(value, away)];
-        return [l.label, l.values[value] ?? noForm(`sets ${field} to ${quote(value)}, which the mapping gives no value here`)];
+        if (value.includes('{{')) return [l.label, this.text(value, away)];
+        const to = l.values ? (l.values[value] ?? noForm(`sets ${field} to ${quote(value)}, which the mapping gives no value here`)) : this.text(value, away);
+        // A mirror's choices grow with the tickets it reads, so a later run may know the value.
+        if (own.type === 'choice' && own.choices && !own.choices.includes(to)) return noForm(`sets ${field} to ${quote(value)}, which no ticket read here has yet`);
+        return [l.label, to];
       }),
     );
   }
 
   /** Whom a rule names, as an act does; undefined for an account the mirror maps to nobody. */
-  private who(w: SetupWho): string | undefined {
+  private who(w: SetupPerson): string | undefined {
     if (w === 'reporter') return 'asker';
     if (w === 'assignee') return 'owner';
     if (w === 'nobody') return 'none';
@@ -158,7 +163,8 @@ class Writer {
     const title = f.set.find((s) => s.field === 'Summary')?.value;
     if (!title) return noForm('makes an issue with no title of its own');
     const body = f.set.find((s) => s.field === 'Description')?.value;
-    const typed = f.type !== undefined && this.typesOf(into).size > 1 && this.at.labels.has('issue type') ? [{ field: 'Issue Type', value: f.type }] : [];
+    const type = this.at.labels.get('issue type')?.label;
+    const typed = f.type !== undefined && into.kind.definition.labels.some((l) => l.name === type) ? [{ field: 'Issue Type', value: f.type }] : [];
     const set = this.labels([...f.set.filter((s) => s.field !== 'Summary' && s.field !== 'Description' && s.value !== null), ...typed], away, into.kind.definition) as Record<string, string>;
     const owner = f.give === undefined ? undefined : (this.who(f.give) ?? noForm('gives the issue it makes to someone the mirror does not map'));
     return { file: { title: this.text(title, away).slice(0, 300), ...(address === this.here.kind.address ? {} : { kind: address }), ...(body ? { body: this.text(body, away) } : {}), ...(Object.keys(set).length ? { set } : {}), ...(owner ? { owner } : {}), ...(f.part ? { link: 'parts' as const } : f.relates ? { link: 'relates' as const } : {}) } };

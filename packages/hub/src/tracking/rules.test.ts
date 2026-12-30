@@ -35,6 +35,7 @@ views:
       - { from: review, to: done, label: finish, who: [author] }
       - { from: open, to: done, label: finish, who: [author] }
       - { from: open, to: dropped, label: drop, who: [author] }
+      - { from: review, to: dropped, label: expire, who: [rule] }
 `;
 
 const shop = world(async (t) => {
@@ -118,6 +119,16 @@ describe('a rule runs its acts through the gate, as the rule', () => {
     expect(made).toHaveLength(1);
     expect(await byRules(made[0]!.key)).toContain('app created: Hand it over');
     expect(await byRules(key)).toEqual(['app noted: Hand it over']);
+  });
+
+  test('a move only a rule makes is refused to a person and lands from a rule', async () => {
+    const { t, p, file, item } = await seeded(`
+    - { id: expire, name: Expire it, when: { press: Expire }, do: [{ move: dropped }] }`);
+    const key = await file('An old offer');
+    await move(t.ctx, p, key, { to: 'review' }, undefined);
+    await expect(move(t.ctx, p, key, { to: 'dropped' }, undefined)).rejects.toThrow('a rule alone');
+    await pressRule(t.ctx, p, key, 'expire', 'a');
+    expect((await item(key)).state).toBe('dropped');
   });
 
   test('steps inside a rule go one way for an item, and a run cut short goes on down that way though its own act changed the answer', async () => {

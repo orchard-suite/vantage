@@ -132,7 +132,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   const site = at.url.replace(/\/$/, '');
   const project = (wiki ? at.space : at.project) ?? '';
   const declared: string[] = [];
-  if (kind) for (const m of placed) declared.push(...(await declareMirrorLabels(ctx, p, ws.id, kind, m)));
+  if (kind) for (const m of placed) declared.push(...(await declareMirrorLabels(ctx, p, ws.id, kind, m, { nests: !wiki })));
   await ctx.db.query(
     `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once, standard) values ($1, $2, $3, $11, $4, $5, $6, $7, true, $8, $9, $12)
      on conflict (workspace_id) do update set source_id = excluded.source_id, tracker = excluded.tracker, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, standard = excluded.standard, live = true, cut_by = null, cut_at = null,
