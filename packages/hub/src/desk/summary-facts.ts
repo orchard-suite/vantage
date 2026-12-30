@@ -30,7 +30,7 @@ import { askedFacts, Names, storyFacts, unlinked } from './summary-story.ts';
 import type { Named } from './summary-words.ts';
 
 /** Moves every print when what the facts say, or how Sprout is asked, changes. */
-const SHAPE = 3;
+const SHAPE = 4;
 /** The most parts read, and how many of each group are named. */
 const PARTS = 200;
 const NAMED = 12;

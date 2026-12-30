@@ -60,6 +60,7 @@ export function summaryFaults(w: Written, facts: string): string[] {
     ...wordFaults(name, text, most, line),
     ...(/\b(you|your|yours)\b/i.test(text) ? [`"${name}" says "you"; more than one person reads it, so say who`] : []),
     ...(/\b(today|yesterday|tomorrow|just now|right now|this morning)\b/i.test(text) ? [`"${name}" names a day by when it was written; it is read later too`] : []),
+    ...(/\bthe facts\b/i.test(text) ? [`"${name}" speaks of "the facts", which the reader never sees; say the thing itself, or leave it out`] : []),
     ...(/[\u2013\u2014]/.test(text) ? [`"${name}" holds a dash; use a comma or a full stop`] : []),
   ])];
 }
