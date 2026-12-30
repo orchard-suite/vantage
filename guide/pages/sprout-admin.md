@@ -205,11 +205,11 @@ Press **Turn into a check** to have Sprout asked the same thing each night.
 
 ## Fix what fails {#failures}
 
-**Failures** puts the calls that break in the same way together as one problem, the worst first.
+**Failures** puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
 
 ![The problems, and why calls fail](pictures/sa-failures.webp)
 
-Press a problem. You see when it began, what Sprout sent, and what the app answered. You see the names of the fields, never what was in them.
+Press a problem. You see when it began, what Sprout sent, and what the app answered. You see the names of the fields, never what was in them. When several calls fail the same way, **Which calls** lists each one.
 
 ![One problem, and the ways to fix it](pictures/sa-problem.webp)
 

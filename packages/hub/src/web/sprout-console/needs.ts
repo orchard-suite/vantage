@@ -10,14 +10,16 @@ import { orgLimits, WARN_AT } from '../../revise/limits.ts';
 import { spentSince } from '../../revise/usage.ts';
 import { dayWords } from '../../sprout/rollout.ts';
 import type { SproutConfig } from '../../sprout/settings.ts';
+import type { FailKind } from '../../sprout/watch/fail-kind.ts';
 import { sidesOf, type Side } from '../../sprout/watch/compare.ts';
 import { checksOf } from '../../sprout/watch/checks.ts';
 import { openIncidents, type Incident } from '../../sprout/watch/incidents.ts';
+import { grouped } from '../../sprout/watch/problems.ts';
 import { trialsOn, type Trial } from '../../sprout/watch/trials.ts';
 import { sproutHref } from '../sprout-paths.ts';
-import { appTitles, count, countsIn, dayFrom, lastDays, people, peopleUse } from './facts.ts';
+import { appTitles, count, countsIn, dayFrom, lastDays, peopleUse } from './facts.ts';
 import { readiness, wantSignIn } from './ready.ts';
-import { failsIn, grave, problemName, problemTitle, since, troubleIn, withVersion } from './trouble.ts';
+import { grave, kindWords, problemTitle, since, troubleIn, whoHit, withVersion, type Trouble } from './trouble.ts';
 
 export interface SproutNeed {
   readonly id: string;
@@ -56,17 +58,26 @@ export function incidentWords(i: Pick<Incident, 'kind' | 'what' | 'says'>, title
   }
   if (i.kind === 'waiting') return { title: 'People waited for a place', says: `${count(n)} at once, each more than 30 seconds.` };
   if (i.kind === 'budget') return { title: `The month's spending reached ${n}% of its limit`, says: '' };
-  const [app = '', ...act] = i.what.split('/');
-  return { title: problemName({ app, act: act.join('/') }, title), says: '' };
+  const [app = '', kind = 'other'] = i.what.split('/');
+  return { title: `${title(app)} was in trouble`, says: `${kindWords(kind as FailKind, title(app))}.` };
+}
+
+/** What one app in trouble asks of an admin: its problem, or how many it has and the worst of them. One app is one line, however many ways it fails. */
+function appNeed(of: readonly Trouble[], title: (app: string) => string): SproutNeed {
+  const [t] = of as [Trouble, ...Trouble[]];
+  const version = withVersion(t, title);
+  const began = `It started ${version ? `with ${version} ` : ''}on ${since(t)}.`;
+  const base = { told: 'apps' as const, tone: 'bad' as const, label: 'See it' };
+  if (of.length === 1) return { ...base, id: `sprout:problem:${t.id}`, title: problemTitle(t, title), says: `${whoHit(t)} ${began}`, href: sproutHref(`failures/${t.id}`), result: 'The problem opens with what was sent, what the app answered, and the ways to fix it' };
+  return { ...base, id: `sprout:app:${t.app}`, title: `${title(t.app)} fails in ${of.length} ways`, says: `The worst: ${problemTitle(t, title)}. ${whoHit(t)}`, href: sproutHref('failures'), result: 'Failures lists each problem, the worst first' };
 }
 
 export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfig): Promise<SproutNeed[]> {
   const db = ctx.dbRead;
   const today = dayOf();
   const week = lastDays(7);
-  const [counts, fails, title, open, trials, checks, asks, limits] = await Promise.all([
+  const [counts, title, open, trials, checks, asks, limits] = await Promise.all([
     countsIn(db, orgId, week),
-    failsIn(db, orgId, week),
     appTitles(db, orgId),
     openIncidents(db, orgId),
     trialsOn(db, orgId),
@@ -74,22 +85,8 @@ export async function sproutNeeds(ctx: AppContext, orgId: string, s: SproutConfi
     db.query<{ n: number }>("select count(*)::int as n from sprout_limit_asks where org_id = $1 and state = 'open'", [orgId]).then((r) => r[0]?.n ?? 0),
     orgLimits(db, ctx.config, orgId),
   ]);
-  const trouble = await troubleIn(db, orgId, counts, fails);
-  const out: SproutNeed[] = trouble
-    .filter(grave)
-    .map((t) => {
-      const version = withVersion(t, title);
-      return {
-        id: `sprout:problem:${t.id}`,
-        told: 'apps' as const,
-        tone: 'bad' as const,
-        title: problemTitle(t, title),
-        says: `${people(t.people)} people hit it this week. It started ${version ? `with ${version} ` : ''}on ${since(t)}.`,
-        label: 'See it',
-        href: sproutHref(`failures/${t.id}`),
-        result: 'The problem opens with what was sent, what the app answered, and the ways to fix it',
-      };
-    });
+  const trouble = await troubleIn(db, orgId, counts, week);
+  const out: SproutNeed[] = [...grouped(trouble.filter(grave), (t) => t.app).values()].map((of) => appNeed(of, title));
   for (const i of open) {
     if (i.kind === 'app') continue;
     const w = incidentWords(i, title);
