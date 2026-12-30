@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.79.2](https://github.com/orchard-suite/vantage/compare/v11.79.1...v11.79.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count use among those who have it ([ce52ff9](https://github.com/orchard-suite/vantage/commit/ce52ff9da71a06b3d82bc7d237c62db85b72898b))
+
 ## [11.79.1](https://github.com/orchard-suite/vantage/compare/v11.79.0...v11.79.1) (2026-12-30)
 
 ### Bug Fixes
