@@ -11,7 +11,7 @@ import { FRAME_KEY, adopt, type FrameModel } from './lib/frame.ts';
 import { here, takeLinks } from './lib/router.ts';
 import { App } from './app.tsx';
 import { AppBoundary, hearMissingCode } from './frame/release-notice.tsx';
-import { pageKey } from './lib/api.ts';
+import { pageKey, pageOf } from './lib/api.ts';
 import './app.css';
 
 interface Boot {
@@ -24,7 +24,8 @@ if (!boot) throw new Error('the hub sent no first page');
 
 const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 client.setQueryData(FRAME_KEY, adopt(boot.frame));
-client.setQueryData(pageKey(here()), { kind: 'page', href: here(), model: boot.page });
+const first = pageOf(here());
+client.setQueryData(pageKey(first), { kind: 'page', href: first, model: boot.page });
 takeLinks();
 hearMissingCode();
 

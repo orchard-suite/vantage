@@ -1,19 +1,17 @@
 /**
- * The Control room at /hub: the first page of Admin (VAN-5075 point 6),
- * which every system role opens from their menu (VAN-2034). It sits beside
- * Admin's nav, which opens every room; each acts in a room as the roles
- * table says. The old admin Overview at /admin sends here.
+ * The Control room at /hub (VAN-5048): the one page where an admin sees who
+ * has what, what it costs, what fails, and what runs, and changes it there.
+ * Every system role opens it from their menu (VAN-2034); each acts as the
+ * roles table says. The page that was Admin's Overview sends here.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { can, opensHub, overrides } from '../roles.ts';
+import { opensHub } from '../roles.ts';
 import { forbidden, unauthorized } from '../http.ts';
 import { ADMIN_CRUMB, sendSettings } from './settings-send.ts';
-import { hubFacts } from './hub-map-data.ts';
-import { hubMapModel } from './hub-map.ts';
-
-export const HUB = '/hub';
+import { paneModel } from './admin-pane/model.ts';
+import { HUB } from './admin-pane/paths.ts';
 
 export function hubRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -21,8 +19,8 @@ export function hubRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     if (!opensHub(p)) throw forbidden('the Control room is for System readers, System admins, and Platform admins');
-    const model = hubMapModel(await hubFacts(ctx, p.orgId, p.userId, overrides(p)), can(p, 'changes', 'act'));
-    ctx.log.debug('hub.render', { userId: p.userId, boxes: model.boxes.length, needs: model.needs.length });
+    const model = await paneModel(ctx, p, c.req.query('month'));
+    ctx.log.debug('hub.render', { userId: p.userId, people: model.people.length, needs: model.needs.length });
     return sendSettings(ctx, c, p, { title: 'Control room', on: { admin: 'control' }, crumbs: [ADMIN_CRUMB, { label: 'Control room' }], wide: true, view: { kind: 'hub', ...model } });
   });
   return app;

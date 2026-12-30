@@ -72,7 +72,6 @@ export interface MapTile {
 }
 
 export const wsAdminHref = (slug: string): string => `/admin/w/${encodeURIComponent(slug)}`;
-export const personHref = (id: string): string => `/admin/people/${encodeURIComponent(id)}`;
 
 /** The look of a workspace on the map and in lists: its kind, or out of service. */
 export function wsTone(w: Pick<AdminWorkspace, 'kind' | 'disabledAt'>): string {

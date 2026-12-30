@@ -13,9 +13,6 @@ export const ADMIN_CSS = `
 .adm-sum{margin:0;font-size:var(--fs-xl);line-height:1.55;color:var(--ink2);max-width:76ch}
 .adm-head .adm-sum{margin-top:6px}
 .adm-sum b{color:var(--ink);font-weight:590}
-.adm-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.adm-find{display:flex;gap:6px}
-.adm-find .field{width:300px;max-width:100%}
 .adm-person{display:flex;align-items:center;gap:14px}
 .avatar.big{width:48px;height:48px;font-size:15px;margin:0}
 .a-num{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -160,8 +157,6 @@ a.a-row:hover{background:var(--hover)}
 .m-cols{grid-template-columns:auto minmax(0,1fr)}
 .m-cols>.l-name{grid-column:1/-1}
 .recent>li{grid-template-columns:1fr}
-.adm-find,.adm-find .field{width:100%;flex:1}
-.adm-tools{width:100%}
 .access thead{display:none}
 .access,.access tbody,.access tr{display:block}
 .access tr{padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -176,7 +171,7 @@ a.a-row:hover{background:var(--hover)}
 .map-wide{display:none}.map-tall{display:block}
 .a-row,.drow{grid-template-columns:repeat(2,minmax(0,1fr))}
 .flow-acts{margin-left:0}
-.attn a.pill,.adm-tools .btn,.flow-acts .btn,.row-menu .btn{min-height:36px}
+.attn a.pill,.flow-acts .btn,.row-menu .btn{min-height:36px}
 .adm .crumbs a,.adm .link{display:inline-flex;align-items:center;min-height:24px}
 }
 .pol-now{margin:10px 0 8px;font-size:var(--fs-m)}

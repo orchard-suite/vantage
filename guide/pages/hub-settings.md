@@ -1,30 +1,73 @@
 ## Start in the control room {#control-room}
 
-Press **Admin**. The control room opens first. Look here once a day.
+Press **Admin**. The control room opens. It holds everything an admin looks after, on one page. Look here once a day.
 
-![The control room, with a box for each part](pictures/control-map.webp)
+![The control room](pictures/one-page.webp)
 
-The sentence at the top says what is wrong now. Each box under it is one part of Vantage, with one number.
+The sentence at the top says how many people and tools there are, what they cost this month, and what is wrong. Below it are six parts:
 
-- The left column is what comes in: people, agents, and other systems.
-- The middle is what Vantage does with it.
-- The right column is what goes out.
+| Part | What it answers |
+|---|---|
+| **Who has what** | Which team and which person has each tool, and if they use it |
+| **Needs you** | What only an admin can put right, the worst first |
+| **Money** | What AI cost, by day, person, space, model, or job |
+| **Use** | How many people ask, who went quiet, and how good the answers are |
+| **What fails** | Which tools break, and for how many people |
+| **What runs** | Links to other systems, agents, keys, jobs, computers, and the hub itself |
 
-A red or yellow edge means that something needs you. Press the box to see it.
+**Changed by people**, at the bottom, says who changed what this week.
+
+## Look at one team, one person, or one tool
+
+Press a name, and the whole page shows only that. The money, the failures, and the list of what needs you all follow.
+
+![Narrow the page to one team](pictures/practices/look-at-one-team.json)
+
+1. Press the name of a team or a tool, or type a name in the box at the top.
+2. Read the page. The sentence at the top is about them now.
+3. Press **Show everyone** to go back.
+
+![The page for one team](pictures/one-team.webp)
+
+The buttons beside the box are lists that are ready to use, such as **Missing a tool their team has** or **Uses AI, reports nothing**. Each says how many people are on it. A list with nobody on it is not shown.
+
+Copy the address of the page to show somebody else the same thing.
+
+## Read who has what
+
+**Tools** shows a square for each person and each tool.
+
+| Square | What it means |
+|---|---|
+| Dark | They have it, and used it in the last 30 days |
+| Empty | They have it, and did not use it |
+| Light | They have it, and nothing counted if they used it |
+| Red | It fails for them |
+| Dashed | Most of their team has it, and they do not |
+
+**Spaces** shows who can open what. **Money by day** shows when each person used AI, and if their agents told Vantage. Press any square to open the person.
+
+[People and roles](view:people) shows how to give a tool, take one back, and change what a person may do.
 
 ## Do what needs an admin
 
-Further down is **Needs an admin**, with the worst first.
+**Needs you** has the worst first. Press the word at the end of a line. It opens the place where you can fix it.
 
-![What needs an admin, worst first](pictures/control-needs.webp)
+![What needs an admin, worst first](pictures/one-needs.webp)
 
-Press the button on a line. It opens the room where you can fix it.
+## See what the hub runs
+
+Under **What runs**, each line is one part of Vantage with one number. A red or yellow mark means that something needs you. Press a line to see what is in it, and to change it.
+
+![What runs](pictures/one-runs.webp)
+
+This part is always about the whole hub, also when the page shows one team.
 
 ---
 
 ## Change a setting for everyone
 
-Press **Hub settings**, at the bottom of the menu.
+Press **Set up**, at the top of the control room, then **Hub settings**. The menu on the left has it too.
 
 1. Change what you want.
 2. Press **Review and save**. Vantage tells you what the change will touch.
@@ -88,13 +131,13 @@ If somebody goes past a limit, Vantage tells them what is hard to read. It does 
     - 'Empty spots'
   why: 'The sentence at the top says what is wrong now.'
   part: 'control room'
-- ask: 'You change a setting for everyone. What do you see before you say yes?'
-  right: 'What the change will touch'
+- ask: 'You press the name of a team in the control room. What changes?'
+  right: 'The whole page is about that team'
   wrong:
-    - 'A list of people to ask'
-    - 'Nothing. It saves at once'
-  why: 'Press Review and save, and read that first.'
-  part: 'Change a setting for everyone'
+    - 'Only the list of tools'
+    - 'The team opens for others'
+  why: 'The money, the failures, and what needs you all follow. Show everyone brings you back.'
+  part: 'Look at one team, one person, or one tool'
 - ask: 'You pin a space for everyone. Who can open it now?'
   right: 'The same people as before'
   wrong:

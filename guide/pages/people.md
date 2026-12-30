@@ -1,35 +1,55 @@
-You need to be an admin for this page. Press your face at the bottom left, then **Admin**. The menu on the left has all the rooms.
+You need to be an admin for this page. Press your face at the bottom left, then **Admin**. The [control room](view:hub-settings#control-room) opens, and everyone is on it.
 
-![The rooms of Admin](pictures/admin-menu.webp)
+![Who has what: each team, with the tools its people hold](pictures/one-who.webp)
 
 ## Find a person
 
-1. Press **People and agents**.
-2. Press a name.
+1. Press the box **Find a person, team, tool, or space**, and type a name.
+2. Press the name. The whole page now shows this person alone.
+3. Press **Open them**.
 
-![Everyone who has signed in, or was named](pictures/people-list.webp)
+![One person, with their money, their tools, and their spaces](pictures/one-person.webp)
 
-**Not yet in** means that somebody gave this person access, but they have never signed in. You do not have to make accounts. A person gets one when they sign in for the first time.
+You can also press the arrow beside a team, and then a name in it.
 
-## See what they can open
+**Never signed in** means that somebody gave this person access, but they have not come yet. You do not have to make accounts. A person gets one when they sign in for the first time.
 
-![One person, with what they own and what they can open](pictures/people-one.webp)
+## See what they hold and what they can open
 
-The page lists the spaces they own and the ones that others let them into. **Everything they reach and rule** shows why they can open each one.
+Under **Tools** you see each tool they have, how often they used it in 30 days, and how often it failed. Under **Spaces** you see each space they can open. Press **Change** beside a space to change what they may do there.
+
+A square with a dashed edge is a tool that most of their team has, and they do not.
+
+## Give someone a tool, or take it back {#tools}
+
+1. Open the person.
+2. Press **Give** or **Take** beside the tool.
+
+![Give someone a tool](pictures/practices/give-a-tool.json)
+
+To give a tool to many people at once, press the name of the tool at the top of the list, then **Open** and its name. **Give it to a team or person** takes both.
+
+![One tool, with who holds it and who it fails for](pictures/one-tool.webp)
+
+They have it from their next conversation. A program on a computer comes with a whole pack, so only a team can get one. **Undo** under **Changed by people** takes your last change back.
+
+When you see no **Give**, your tools come from somewhere that this hub cannot write to. Ask the people who installed Vantage.
 
 ## Let someone into a space
 
-This is not done here. The owner of the space does it, on the space's **Members** page. [Choose who can open it](view:who-can-open) shows how.
+The owner of the space does this, on the space's **Members** page. [Choose who can open it](view:who-can-open) shows how.
 
 ## Stop someone's access
 
-Press **Disable** on their page. They cannot sign in, and their tokens and guest links stop working. What they made stays, and their own space passes to you. You can press **Enable** later.
+Open them, press **Change role**, then **Disable**. They cannot sign in, and their tokens and guest links stop working. What they made stays, and their own space passes to you. You can press **Enable** later.
+
+Somebody who left can still hold tools. **Left, still holds tools** at the top of the page lists them, and **Take them all** takes every tool back.
 
 ---
 
 ## Give someone an admin role
 
-Press one of the buttons at the top of their page.
+Open them, and press **Change role**.
 
 | Role | What they can do |
 |---|---|
@@ -51,7 +71,7 @@ A team is a list of people with a name. You can let a whole team into a space, o
 
 ![Put people in a team](pictures/practices/make-a-team.json)
 
-1. Press **Teams**.
+1. Press **Set up**, then **Organization and rules**, then **Teams**.
 2. Type a name and press **Make a team**.
 3. Pick a person and press **Add**.
 
@@ -65,11 +85,8 @@ Somebody says, "I cannot see the page." Look for yourself.
 
 ![See Vantage as someone else sees it](pictures/practices/see-as-someone.json)
 
-1. Press **Organization**, then **Access**.
-2. Press **View as** beside the person.
-
-   ![View as, beside a person](pictures/people-access.webp)
-
+1. Open the person.
+2. Press **See Vantage as them**.
 3. Open the page they told you about. You see exactly what they see.
 
    ![Vantage as another person sees it, with a bar at the top](pictures/people-as.webp)
@@ -80,11 +97,11 @@ You cannot change anything while you look. Each time you do this, it is written 
 
 ## See everyone's agents
 
-Press **Agents**. Each one shows the person it works for and what it may do alone.
+Press **Agents** under **What runs**. Each one shows the person it works for, and what it may do alone.
 
-![The agents of the whole organization](pictures/people-agents.webp)
+![The agents of the whole organization](pictures/one-agents.webp)
 
-Press **Revoke** to cut one off at once. Tell its owner that you did.
+**Take it back** ends what an agent may do alone. To cut one off at once, press **Keys** instead, find its key, and press **End it**. Tell its owner that you did.
 
 ```quiz
 - ask: 'A new teammate needs an account. What do you do?'
@@ -94,13 +111,13 @@ Press **Revoke** to cut one off at once. Tell its owner that you did.
     - 'Copy yours'
   why: 'A person gets one when they sign in for the first time.'
   part: 'Find a person'
-- ask: 'You press Disable on someone''s page. What happens to what they made?'
-  right: 'It stays'
+- ask: 'A square in the list has a dashed edge. What does it say?'
+  right: 'Most of the team has this tool, and this person does not'
   wrong:
-    - 'It is deleted'
-    - 'It is hidden from everyone'
-  why: 'They cannot sign in, and you can press Enable later.'
-  part: 'Stop someone''s access'
+    - 'The tool is broken'
+    - 'The person never used it'
+  why: 'Open the person, and press Give beside the tool.'
+  part: 'See what they hold and what they can open'
 - ask: 'Which admin role do you give?'
   right: 'The smallest one that works'
   wrong:

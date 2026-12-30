@@ -1,19 +1,17 @@
 ## Get Sprout ready for people
 
-Press **Admin**, then **Sprout**. The first page says how Sprout is doing, and what needs you.
+Press **Admin**. Everything about Sprout that is set once is under **Set up**, at the top, and in the menu on the left. How Sprout does is on the [control room](view:hub-settings#control-room) itself, beside everything else.
 
-![How Sprout is doing](pictures/sa-overview.webp)
-
-The menu on the left has four parts. **Watch** shows what happens. **Set up** is where you change things. **Keep safe** holds the limits and the records. **Support** helps one person.
+![Set up, with the pages for Sprout](pictures/one-setup.webp)
 
 To start, do these in order:
 
 1. **Voice and rules.** Say who your organization is.
-2. **Apps and tools.** Turn on mail, calendar, or files.
-3. **Limits.** Set how much a person may spend.
-4. **People and rollout.** Give Sprout to a small group first.
+2. **Apps and tools.** Turn on mail, calendar, or files. It is under **What runs**.
+3. **Limits for everyone.** Set how much a person may spend.
+4. **Rollout waves.** Give Sprout to a small group first.
 
-The bar under **Setup** shows how far you are. Then open Sprout yourself and try it, before you tell anyone.
+**Needs you** says which step is left. Then open Sprout yourself and try it, before you tell anyone.
 
 A System admin can change these pages. A System reader can open all of them, and change nothing.
 
@@ -141,18 +139,18 @@ The limit is for the person, not for a computer. Every chat counts, on any compu
 
 Some people need more than everyone else. You can raise the limit for them alone, before they ask.
 
-1. Open **Admin**, then **Limits** under **Sprout**.
-2. Find **People with their own limit**, and press **Add a person**.
-3. Pick the person, and type how much they may use a day, a month, or both. A box you leave empty stays the same as everyone's.
+1. Open **Admin**, find the person, and press **Open them**.
+2. Press **Change limit**.
+3. Type how much they may use a day, a month, or both. A box you leave empty stays the same as everyone's.
 4. Press **Save**. It counts from their next message.
 
-To change it later, press **Change** beside their name. **Use everyone's** takes it away, and they go back to the limit everyone has.
+**Limits for everyone** lists all of them under **People with their own limit**. Press **Change** beside a name to change it there. **Use everyone's** takes it away, and they go back to the limit everyone has.
 
 ![One person's own limit, open to change](pictures/sa-own-limit.webp)
 
-Agents that build things have a limit of their own. It is in **Admin**, then **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
+Agents that build things have a limit of their own. Open **Admin**, and press **Every limit** under **Money**. Chats never use up the builders' limit, and builders never use up a person's limit for chats.
 
-![The limits on the Money page](pictures/money-limits.webp)
+![Every limit](pictures/every-limit.webp)
 
 Press **Change** beside a line. You can give one person a lower limit than the others. **Builders at once** says how many agents may build at the same time.
 
@@ -175,23 +173,25 @@ At the limit, no new agent starts building in that space. An agent at work finis
 
 ## See if people use it {#adoption}
 
-**Adoption** shows how many people used Sprout each week, by wave.
+In the control room, **Use** shows how many people asked something, day by day.
 
-![Who used it each week, and from invited to a habit](pictures/sa-adoption.webp)
+![How many people ask, and how often](pictures/one-use.webp)
 
-You see groups, never a list of names. A team with fewer than 5 people is not shown. **People went quiet** counts those who used it and stopped. Press **Send them a tip**, and each of them gets it in their own chat. You do not see who they are.
+- **Rollout** shows each wave, and how many of its people started.
+- **Went quiet** names those who used it and then stopped for two weeks. Press **Send them a tip**, and each of them gets it in their own chat.
+- **Answers** says how many answers were good.
 
-**Cost and value** shows what Sprout costs for each person, beside a seat of an assistant you buy. Type in what a seat costs, and how many you still pay for. **Download the month** saves the use as a file a spreadsheet opens.
-
-![What it costs, by team and by model](pictures/sa-cost.webp)
-
-It also sets the daily [chief of staff](view:chief-of-staff) beside every other chat. It says how many old items the chief brought back up, and how many of those people then acted on.
+You see how much a person asks, never what they ask. When your organization keeps that private, you see everyone together and no names.
 
 **Money** shows all AI in the organization, also the agents on people's own computers.
 
-![What was used this month](pictures/money-used.webp)
+![What was used this month](pictures/one-money.webp)
 
-The grey part was used but never reported to Vantage. Vantage cannot stop that part when a limit is reached.
+The blue part was told to Vantage. The purple part is what only a person's own computer told. The grey part was used, and nobody told Vantage. Vantage cannot stop the grey part when a limit is reached.
+
+Press **Person**, **Space**, **Model**, or **Job** to see the same money another way. **Seats** sets it beside the seats of an assistant you buy. Type in what a seat costs, and how many you still pay for. **Every day, as a file** saves the month as a file a spreadsheet opens.
+
+**What jobs cost** shows the work that Vantage does by itself, such as the daily [chief of staff](view:chief-of-staff).
 
 ## See if the answers are good {#answers}
 
@@ -199,7 +199,7 @@ Under each answer, a person can press a thumb up or a thumb down. It asks them n
 
 ![What people said of the answers](pictures/sa-answers.webp)
 
-**What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
+Press **What it answered** under **Use** for the whole page. **What people turned back** puts the ones that are alike together. **What they wanted instead** shows the newest. Vantage writes each line itself, with no name. You never get the chat. To see more, or to have one fixed, open [Friction](view:friction).
 
 Press **Turn into a check** to have Sprout asked the same thing each night.
 
@@ -209,7 +209,7 @@ Press **Turn into a check** to have Sprout asked the same thing each night.
 
 ## Fix what fails {#failures}
 
-**Failures** puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
+Press **Every failure** under **What fails**. It puts the calls of one app that break in the same way together as one problem, the worst first. **People** counts those whose own chats it broke. **Jobs only** means it broke background jobs, and no person's chat.
 
 ![The problems, and why calls fail](pictures/sa-failures.webp)
 
@@ -226,13 +226,13 @@ Under **Fix it** you can:
 
 A problem closes by itself when the calls work again.
 
-**Service** shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
+**Sprout's service**, under **What runs**, shows if each part is up, day by day, and how long the first word takes. There you choose when Vantage tells you that something is wrong.
 
 ![Each part, day by day](pictures/sa-service.webp)
 
 ## See what runs now {#running-now}
 
-Chats, builders, and jobs each run in a box of their own, on servers called nodes. On **Service**, in **Right now**, press **See each one**.
+Chats, builders, and jobs each run in a box of their own, on servers called nodes. On **Sprout's service**, in **Right now**, press **See each one**.
 
 ![Each node, and the boxes on it](pictures/sa-running.webp)
 
@@ -254,7 +254,7 @@ The page reads itself again every 15 seconds. When the mark at the top turns yel
 
 ## Help one person {#help}
 
-Somebody says that Sprout is broken. Press **Help a person** and type their name.
+Somebody says that Sprout is broken. Press **Help a person** under **Use**, and type their name.
 
 ![What works for one person, and what you can do](pictures/sa-help.webp)
 
@@ -285,7 +285,7 @@ The daily [chief of staff](view:chief-of-staff) follows a skill too. Press **Edi
 
 ## Choose the models {#models}
 
-The first line of **Models and machines** says which model every chat starts on. To change it:
+The first line of **Models and computers** says which model every chat starts on. To change it:
 
 1. Press **Change** beside **Every chat starts on**.
 2. Pick the model, and press **Save**.
@@ -310,11 +310,11 @@ When the numbers are good, press **Give it to everyone**. When they are not, pre
 
 ## Choose the sites it may open {#web}
 
-**Safety and records** also holds the web. Turn **Search and read the web** on or off for everyone. Add a site to **Never opens** to block it. Add a site to **Opens only these**, and from then on Sprout opens the sites on that list and no other.
+**Safety** also holds the web. Turn **Search and read the web** on or off for everyone. Add a site to **Never opens** to block it. Add a site to **Opens only these**, and from then on Sprout opens the sites on that list and no other.
 
 ## Keep conversations as records {#records}
 
-Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law. **Safety and records** says which it is, and how long conversations are kept.
+Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law. **Safety** says which it is, and how long conversations are kept.
 
 ![What stops a mistake, and what is kept](pictures/sa-safety.webp)
 

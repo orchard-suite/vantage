@@ -6,6 +6,7 @@ export const CONNECTORS_CSS = `
 .cn-kind{font-size:var(--fs-s);color:var(--ink2)}
 .cn-squares{display:flex;flex-wrap:wrap;gap:4px}
 .cn-sq{display:inline-block;width:18px;height:18px;border-radius:var(--r-xs);background:var(--line2)}
+@container main (max-width:560px){a.cn-sq{width:24px;height:24px}}
 .cn-sq.ok{background:var(--health-ok)}
 .cn-sq.bad{background:var(--health-off)}
 .cn-sq.wait{background:var(--health-risk)}

@@ -1,5 +1,6 @@
 /** Whether what Sprout says is any good: the thumbs, what people turned it back on, what became of its drafts, and the organization's own checks. */
-import { dayOf, timeZone } from '../../day.ts';
+import { dayOf, monthKey, timeZone } from '../../day.ts';
+import { remindedIn } from '../../sprout/old-items.ts';
 import { gapsIn } from '../../sprout/gaps.ts';
 import { checksOf, ranWhen, type Check } from '../../sprout/watch/checks.ts';
 import { thumbsIn, turnedBackIn } from '../../sprout/corrections-read.ts';
@@ -7,7 +8,8 @@ import { dayWords } from '../../sprout/rollout.ts';
 import { sproutConfigured } from '../../sprout/credential.ts';
 import { bar, link, row, section, when, type Act, type Block, type Field, type Part, type Stat } from './blocks.ts';
 import { draftsIn, settled } from './drafts.ts';
-import { count, countsIn, FEW, lastDays, share, versus } from './facts.ts';
+import { chiefBeside, costBlock, didBlock, keptLine } from './doing.ts';
+import { count, countsIn, FEW, lastDays, peopleUse, share, usedIn, versus } from './facts.ts';
 import { API, periods, type Page } from './page-kit.ts';
 import { timeOf } from './trouble.ts';
 
@@ -41,6 +43,8 @@ export const answersPage: Page = async (a) => {
   const n = month ? 30 : 7;
   const span = lastDays(n);
   const [now, was, drafts, checks, thumbs, back, missing] = await Promise.all([countsIn(db, p.orgId, span), countsIn(db, p.orgId, lastDays(n, 1)), draftsIn(db, p.orgId, span), checksOf(db, p.orgId), thumbsIn(db, p.orgId, timeOf(span)), turnedBackIn(db, p.orgId, timeOf(span), FEW), gapsIn(db, p.orgId, span, timeZone())]);
+  const [folk, used, chief] = await Promise.all([peopleUse(db, p.orgId, a.s), usedIn(db, p.orgId, [span]), remindedIn(db, p.orgId, monthKey(new Date()), timeZone()).then((old) => chiefBeside(a, old))]);
+  const kept = keptLine(folk, dayOf());
   const up = thumbs.reduce((t, x) => t + (x.rating === 'up' ? x.n : 0), 0);
   const rated = thumbs.reduce((t, x) => t + x.n, 0);
   const kinds = back.kinds.slice(0, FEW);
@@ -71,6 +75,10 @@ export const answersPage: Page = async (a) => {
     section('wanted', 'What they wanted instead', back.said.length ? back.said.map((x) => row(x.said, `${x.label ? `${x.label}. ` : ''}${dayWords(dayOf(x.at))}.`, ...when<Act>(a.acts, { kind: 'form', label: 'Turn into a check', form: { method: 'POST', url: `${API}/checks`, fields: checkFields({ ask: '', must: '' }), save: 'Add the check', done: 'Added. Sprout is asked it in a few minutes, then each night.' } }))) : none(`Nothing yet this ${word}.`), { says: "Vantage writes each line itself, with no name and none of the person's words. You never get the chat.", acts: [link('Open Friction', '/admin/friction')] }),
     // What people wanted that no agent here makes, so an admin sees what is worth building next (ORC-0069 point 10).
     ...when(missing.length, section('missing', 'Asked for, and nothing here makes it', missing.map((g) => bar(g.makes, g.times, missing[0]!.times, count(g.times))), { says: 'Counted by the kind of thing alone, never by who asked or their words.' })),
+    didBlock(now, word),
+    costBlock(now, used[0]!, a.s.seat?.usd_month, word),
+    chief,
+    { kind: 'note', text: `Nobody here can open a conversation. This page counts what happened, and never shows what was said.${kept ? ` ${kept}` : ''}` },
   ];
-  return { title: 'Answers', says: 'Is what it says any good?', acts: [periods('answers', month ? 'month' : 'week', [['week', 'Week'], ['month', 'Month']])], blocks };
+  return { title: 'Answers', says: 'Is what it says any good, and what did it do?', acts: [periods('answers', month ? 'month' : 'week', [['week', 'Week'], ['month', 'Month']])], blocks };
 };

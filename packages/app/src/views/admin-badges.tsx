@@ -8,14 +8,12 @@ import { useState, type FormEvent } from 'react';
 import type { AdminBadge } from '../../../hub/src/badges/admin.ts';
 import type { Founder, Founders } from '../../../hub/src/badges/founders.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { ADMIN_BADGES, PEOPLE_TABS, PEOPLE_TAB_WORDS, peopleHref } from '../../../hub/src/web/people-paths.ts';
 import { userWho } from '../../../hub/src/auth/address.ts';
 import { AdmSec } from '../kit/admin.tsx';
 import { BadgeArt } from '../kit/badge.tsx';
 import { BadgeButton, BadgeWords } from '../kit/badge-parts.tsx';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { PageHeader, PersonFace, PersonName } from '../kit/marks.tsx';
-import { ViewTabs } from '../kit/view-tabs.tsx';
 import { useWrite } from '../lib/write.ts';
 
 const URL = '/api/v1/admin/badges';
@@ -187,7 +185,6 @@ export function AdminBadgesView({ view: m }: { readonly view: ViewOf<'admin-badg
   return (
     <div className="adm pa">
       <PageHeader tile={{ form: 'icon', icon: 'star' }} title="Badges" />
-      <ViewTabs label="People and agents" tabs={[...PEOPLE_TABS.map((t) => ({ label: PEOPLE_TAB_WORDS[t], href: peopleHref({ tab: t }) })), { label: 'Badges', href: ADMIN_BADGES, current: true }]} />
       <AdmSec title="Badges" note={`${SAYS[b.state]}${b.waiting ? ` ${b.waiting} ${b.waiting === 1 ? 'person waits' : 'people wait'} to be read.` : ''}`}>
         <Segmented label="Badges are" options={(['off', 'practice', 'on'] as const).map((v) => ({ label: { off: 'Off', practice: 'Practice', on: 'On' }[v], value: v, pressed: v === on, disabled: !m.acts || w.busy }))} onPick={(state) => void w.run('PUT', URL, { state })} />
         <WriteError text={w.error} />

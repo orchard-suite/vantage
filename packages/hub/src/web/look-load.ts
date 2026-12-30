@@ -15,18 +15,18 @@ export const LOAD_CSS = `
 .ld-pill.bad{color:var(--bad-ink);background:var(--bad-bg);border-color:var(--bad-line)}
 .ld-pill.warn{color:var(--warn-ink);background:var(--warn-bg);border-color:var(--warn-line)}
 .ld-pill.few{color:var(--muted);border-color:var(--line2);border-style:dashed}
-.ld-how{background:none;border:0;padding:0;cursor:pointer;color:var(--muted);font:12.5px var(--font);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.ld-how{min-height:24px;background:none;border:0;padding:0;cursor:pointer;color:var(--muted);font:12.5px var(--font);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 .ld-judged{flex-basis:100%;margin:0;color:var(--ink2);font-size:12.5px;line-height:1.5;max-width:860px}
 .ld-sea{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 28px}
 .ld-g{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:start}
-.ld-gl{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline;font-size:12.5px;color:var(--ink2);text-decoration:none}
+.ld-gl{display:flex;min-height:24px;flex-wrap:wrap;gap:2px 6px;align-items:baseline;font-size:12.5px;color:var(--ink2);text-decoration:none}
 .ld-gl small{color:var(--faint)}
 .ld-gl b{flex-basis:100%;font-weight:var(--w-medium);font-size:11.5px}
 .ld-gl b.bad{color:var(--health-off)}
 .ld-gl b.warn{color:var(--health-risk)}
 .ld-gl b.few{color:var(--faint)}
 .ld-gc{display:flex;flex-wrap:wrap;gap:3px}
-.ld-chip{display:inline-flex;gap:5px;align-items:center;font-size:var(--fs-s);color:var(--ink2);margin-right:10px;text-decoration:none}
+.ld-chip{display:inline-flex;min-height:24px;gap:5px;align-items:center;font-size:var(--fs-s);color:var(--ink2);margin-right:10px;text-decoration:none}
 .ld-c{width:12px;height:12px;border-radius:var(--r-2xs);background:var(--ok-bg);border:1px solid var(--ok-line);position:relative;display:block;flex:none}
 .ld-c::after{content:"";position:absolute;left:3.4px;top:1.2px;width:3px;height:6px;border:solid var(--health-ok);border-width:0 1.6px 1.6px 0;transform:rotate(42deg)}
 .ld-c.few{background:none;border:1px dashed var(--faint)}

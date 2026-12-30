@@ -57,7 +57,7 @@ button.ys-pill{cursor:pointer;min-height:26px;padding:1px 12px;font-size:var(--f
 .ys-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 .ys-chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 10px;border:0;border-radius:var(--r-pill);background:var(--sunken);color:var(--ink);font:400 var(--fs-m)/1.4 var(--font);overflow-wrap:anywhere}
 .ys-chip small{display:inline;margin:0;color:var(--muted);font-size:inherit}
-.ys-chip button{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:-5px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer}
+.ys-chip button{display:inline-grid;place-items:center;width:24px;height:24px;margin:-3px -8px -3px -3px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer}
 .ys-chip button:hover{background:var(--press);color:var(--ink)}
 .ys-chip.add{border:1px dashed var(--line2);background:none;color:var(--muted);cursor:pointer;justify-self:start}
 .ys-chip.add:hover{color:var(--ink);background:var(--hover)}

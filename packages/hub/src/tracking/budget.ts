@@ -250,7 +250,7 @@ export async function tellReached(ctx: AppContext, orgId: string, people: readon
 }
 
 /** Where an admin raises the house's cap or a person's limit. */
-const MONEY_LINK = '/admin/money#caps';
+const MONEY_LINK = '/admin/money/limits';
 
 /** Where a workspace's owner sees its limits for builders, and an admin changes them. */
 export const spaceLimitsHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}#sp-builders`;

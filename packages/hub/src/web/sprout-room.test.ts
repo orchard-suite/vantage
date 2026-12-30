@@ -67,6 +67,7 @@ describe('the Sprout room', () => {
 
     const found = new Set<string>();
     for (const at of SPROUT_PAGES) changedBy(await page(at), found);
+    changedBy((await pageModel(t, '/hub', ada, 'hub')).view.seats, found);
     expect(pathsOf(SproutSettingsSchema).filter((x) => !found.has(x))).toEqual([]);
   });
 

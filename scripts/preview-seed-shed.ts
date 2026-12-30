@@ -1,0 +1,147 @@
+/**
+ * The preview hub's Toolshed and what people's computers sent Tally, so the
+ * Control room (VAN-5048) draws every mark it has: a tool held and used,
+ * held and not used, one that fails, one the team has and a person does not,
+ * and one whose use nobody counted. A give or a take is kept in memory, as
+ * an estate's shed would keep it. PREVIEW_SHED=off leaves the Toolshed out.
+ */
+import { dayOf } from '../packages/hub/src/day.ts';
+import type { Db } from '../packages/hub/src/db/db.ts';
+import { MONEY_ENV } from './preview-seed-money.ts';
+
+const SHED = 'https://toolshed.example.com';
+const TALLY = MONEY_ENV['TALLY_URL'];
+
+export const SHED_ENV: Record<string, string> = process.env['PREVIEW_SHED'] === 'off' ? {} : { TOOLSHED_URL: SHED, TOOLSHED_TOKEN: 'preview-shed' };
+
+const TOOLS = [
+  ['plugin', 'vantage', '11.90.0'],
+  ['plugin', 'code-search', '2.4.0'],
+  ['plugin', 'tickets', '1.9.2'],
+  ['plugin', 'catalog', '3.1.0'],
+  ['mcp_server', 'orders', '1.2.0'],
+  ['mcp_server', 'reports', '0.8.1'],
+  ['mcp_server', 'browser', '1.0.3'],
+  ['cli', 'dev', '4.0.0'],
+] as const;
+const kindOf = (name: string): string => TOOLS.find(([, n]) => n === name)![0];
+
+interface Pack {
+  readonly name: string;
+  readonly tools: readonly string[];
+  /** Whose addresses it goes to, by how each starts; none for everyone. */
+  readonly to?: readonly string[];
+  readonly laptop: boolean;
+}
+const PACKS: readonly Pack[] = [
+  { name: 'everyone', tools: ['vantage'], laptop: true },
+  { name: 'builders', tools: ['code-search', 'tickets', 'catalog', 'browser', 'dev'], to: ['ada@', 'sam@', 'cy@', 'eve@', 'gus@', 'web-team-'], laptop: true },
+  { name: 'shop', tools: ['orders', 'reports'], to: ['dee@', 'payments-team-', 'warehouse', 'fay@'], laptop: false },
+];
+
+/** A number from 0 to 1 that is the same for the same words every time. */
+const roll = (words: string): number => Math.abs(Math.sin([...words].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 2147483647, 7)) * 10000) % 1;
+const partOf = (name: string): string => `${kindOf(name)}/${name}`;
+
+const given = new Map<string, Set<string>>();
+const taken = new Map<string, Set<string>>();
+const put = (at: Map<string, Set<string>>, who: string, tool: string, on: boolean): void => {
+  const mine = at.get(who) ?? new Set<string>();
+  if (on) mine.add(tool);
+  else mine.delete(tool);
+  at.set(who, mine);
+};
+
+function packsOf(person: string): { laptop: object[]; session: object[]; taken: object } {
+  const mine = PACKS.filter((p) => !p.to || p.to.some((x) => person.startsWith(x)));
+  const own = [...(given.get(person) ?? [])].map((t) => ({ pack: `only-${t.split('/')[1]}`, ring: 'own' }));
+  // One builder in nine was never given the ticket desk, so the page has somebody to give it to.
+  const less = person.startsWith('web-team-') && roll(`less:${person}`) > 0.88 && !given.get(person)?.has(partOf('tickets')) ? [partOf('tickets')] : [];
+  return {
+    laptop: mine.filter((p) => p.laptop && !less.length).map((p) => ({ pack: p.name, ring: 'all' })),
+    session: [...mine.map((p) => ({ pack: p.name, ring: 'all' })), ...own],
+    taken: { tools: [...(taken.get(person) ?? []), ...less], shelf: [] },
+  };
+}
+
+const shed = () => ({
+  tools: TOOLS.map(([kind, name, version]) => ({ kind, name, version })),
+  packs: [
+    ...PACKS.map((p) => ({ name: p.name, tools: p.tools.map(partOf), rings: [{ name: 'all', ...(p.to ? { groups: [p.name] } : {}) }] })),
+    ...TOOLS.map(([kind, name]) => ({ name: `only-${name}`, tools: [`${kind}/${name}`], rings: [{ name: 'own', people: ['named@example.com'] }] })),
+  ],
+});
+
+interface Change {
+  readonly person?: string;
+  readonly tool?: string;
+  readonly give: boolean;
+}
+
+/** What each person's computers used in 30 days. Hal's computer sends nothing, so what Hal used is not known. */
+const uses = (people: readonly string[]) =>
+  people.flatMap((person) => {
+    if (person.startsWith('hal@')) return [];
+    const mine = PACKS.filter((p) => p.laptop && (!p.to || p.to.some((x) => person.startsWith(x)))).flatMap((p) => p.tools);
+    const did = mine.flatMap((name) => (roll(`${person}:${name}`) > 0.4 ? [{ kind: kindOf(name), name, count: 1 + Math.round(roll(`${name}:${person}`) * 60), last: dayOf() }] : []));
+    return did.length ? [{ person, uses: did }] : [];
+  });
+
+/** Ada's and Bob's computers sent the cost of some days their agents never reported here. */
+const machines = (month: string) => {
+  const days = (from: number, usd: number) => Array.from({ length: Math.min(28, month === dayOf().slice(0, 7) ? Number(dayOf().slice(8)) : 28) }, (_, i) => ({ day: `${month}-${String(i + 1).padStart(2, '0')}`, cost: i % 3 === from ? usd : 0 }));
+  return [
+    { person: 'ada@example.com', machines: ['ada-mac'], days: days(0, 38) },
+    { person: 'bob@example.com', machines: ['bob-mac'], days: days(1, 17) },
+  ].map((p) => ({ ...p, cost: p.days.reduce((s, d) => s + d.cost, 0) }));
+};
+
+/** Everyone the last read of holdings asked about: Tally knows the same people. */
+let asked: readonly string[] = [];
+
+export function shedEndpoint(next: typeof fetch): typeof fetch {
+  return Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const body = (): unknown => JSON.parse(String(init?.body ?? '{}'));
+      if (url === `${SHED}/v1/shed`) return Response.json(shed());
+      if (url === `${SHED}/v1/holdings`) {
+        asked = (body() as { people: string[] }).people;
+        return Response.json({ shedDigest: 'preview', changes: true, people: asked.map((person) => ({ person, ...packsOf(person) })) });
+      }
+      if (url === `${SHED}/v1/changes`) {
+        for (const c of (body() as { changes: Change[] }).changes) {
+          if (!c.person || !c.tool) continue;
+          put(given, c.person.toLowerCase(), c.tool, c.give);
+          put(taken, c.person.toLowerCase(), c.tool, !c.give);
+        }
+        return Response.json({ changed: true, laptop: [] });
+      }
+      if (TALLY && url.startsWith(`${TALLY}/v1/agents/people/uses`)) return Response.json({ days: 30, people: uses(asked) });
+      if (TALLY && url.startsWith(`${TALLY}/v1/agents/people`)) {
+        const month = new URL(url).searchParams.get('month') ?? dayOf().slice(0, 7);
+        return Response.json({ month, people: machines(month) });
+      }
+      return next(input, init);
+    },
+    { preconnect: () => undefined },
+  );
+}
+
+/** What each person's Sprout used, from the answers and the failures the preview already counts, as the hourly fold would add them. */
+export async function seedToolUses(db: Db, orgId: string): Promise<void> {
+  await db.query(
+    `with asked as (select org_id, user_id, day, turns from sprout_person_days where org_id = $1),
+          used as (
+            select a.org_id, a.day, a.user_id, x.app, greatest(1, round(a.turns * x.share))::int as n
+              from asked a cross join (values ('vantage', 1.0), ('mail', 0.7), ('calendar', 0.4), ('files', 0.3), ('stock', 0.5), ('ledger', 0.6), ('web', 0.4)) as x(app, share)
+             where abs(hashtext(a.user_id || x.app)) % 10 < 7
+               and (x.app <> 'stock' or a.user_id like '%payments-team%') and (x.app <> 'ledger' or a.user_id like '%web-team%') and (x.app <> 'web' or a.user_id like '%sprout-pilot%')),
+          broke as (select org_id, (at at time zone 'UTC')::date as day, user_id, app, count(*)::int as fails from sprout_tool_fails where org_id = $1 and not job group by 1, 2, 3, 4)
+     insert into sprout_person_counts (org_id, day, user_id, what, key, n, total)
+     select coalesce(u.org_id, b.org_id), coalesce(u.day, b.day), coalesce(u.user_id, b.user_id), 'app', coalesce(u.app, b.app), coalesce(u.n, 0) + coalesce(b.fails, 0), coalesce(b.fails, 0)
+       from used u full join broke b on b.day = u.day and b.user_id = u.user_id and b.app = u.app
+     on conflict (org_id, day, user_id, what, key) do update set n = excluded.n, total = excluded.total`,
+    [orgId],
+  );
+}

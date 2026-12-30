@@ -7,6 +7,7 @@
  */
 import type { PageModel } from '../../../hub/src/web/app-page.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
+import { paneAddress } from '../../../hub/src/web/admin-pane/paths.ts';
 import { hubFetch } from './door.ts';
 import { writeStarted } from './telemetry.ts';
 import { knowsPage, updated } from './release.ts';
@@ -20,6 +21,12 @@ export function setCsrf(token: string | undefined): void {
 
 /** The session's CSRF token, for a bundle the app mounts that writes on its own. */
 export const csrfToken = (): string | undefined => csrf;
+
+/** The page an address asks the hub for: the address itself, or less of it where the rest only says how the page is drawn. */
+export const pageOf = (href: string): string => {
+  const [path = '', query = ''] = href.split('?', 2);
+  return paneAddress(path, new URLSearchParams(query)) ?? href;
+};
 
 /** A page's place in the cache of models: the page shown and a peek read the same one. */
 export const pageKey = (href: string): readonly ['page', string] => ['page', href];

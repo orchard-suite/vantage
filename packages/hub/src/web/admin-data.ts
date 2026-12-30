@@ -151,6 +151,8 @@ export interface Footprint {
 const ZERO: Disk = { renders: 0, history: 0, observed: 0, audio: 0, icons: 0, work: 0, files: 0 };
 const total = (d: Partial<Disk>): number => DISK_PARTS.reduce((s, k) => s + (d[k] ?? 0), 0);
 export const sumDisk = (all: readonly Disk[]): Disk => Object.fromEntries(DISK_PARTS.map((k) => [k, all.reduce((s, d) => s + d[k], 0)])) as Record<DiskPart, number>;
+/** Whom a grant to the whole organization names. */
+export const EVERYONE = 'Everyone in the organization';
 const ROLE_RANK: Record<Role, number> = { viewer: 0, author: 1 };
 
 /** Bytes per workspace for one kind of thing the hub keeps. */
@@ -224,7 +226,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
   const access = new Map<string, Map<string, { role: Role; via: string }>>();
   for (const g of grantRows) {
     const who = reached(g);
-    const name = g.subject_kind === 'org' ? 'Everyone in the organization' : g.subject_kind === 'team' ? (teamName.get(g.subject_id) ?? 'A team no longer here') : (nameOf.get(g.subject_id) ?? 'Someone no longer here');
+    const name = g.subject_kind === 'org' ? EVERYONE : g.subject_kind === 'team' ? (teamName.get(g.subject_id) ?? 'A team no longer here') : (nameOf.get(g.subject_id) ?? 'Someone no longer here');
     grants.set(g.workspace_id, [...(grants.get(g.workspace_id) ?? []), { id: g.id, role: g.role, starts: g.starts, kind: g.subject_kind, subjectId: g.subject_id, name, who: (g.subject_kind === 'user' && whoById.get(g.subject_id)) || { name }, people: who.length }]);
     for (const u of who) {
       const mine = access.get(u) ?? new Map<string, { role: Role; via: string }>();

@@ -1890,31 +1890,46 @@ export interface IndexTarget {
   - First run: a person meets Today, as everyone does (VAN-5066); a
     space that holds nothing yet opens on what it can hold, each with its
     next move.
-- Admin's Control room (`/hub`, VAN-5048, VAN-5075): the first page of
-  Admin, opened from the person's menu by org admins and org readers, and
-  under More on a phone. It sits in Admin's own nav, beside every room.
-  A headline names what
-  is wrong, each number a link that opens its box. The map holds boxes in
-  three columns (what comes in: connectors, agents, people, tokens; what
-  the hub does: workers, the agent door, the search index, the database,
-  the file store; what goes out: jobs, notices, publications, Sprout) and
-  a band under them (who runs it: the organization, workspaces, records
-  and rulers, budgets). Each box shows one number and a health dot; wires
-  between columns are as thick as the traffic they carry. A box opens a
-  drawer: what it holds and the rooms that change it. Under the map,
-  Needs an admin lists the boxes' issues and the governance findings,
-  worst first, each with what its act opens (the same asks lead an
-  admin's Inbox), and Changed by people lists the week's admin acts from the
-  audit log, with acts by machines counted apart and a restore for an
-  archive or a delete that still holds. An org reader reads it all with
-  no rooms and no acts. Agents read the same map at the text address
-  `hub`. `/admin` redirects here, and `/admin?q=` to Workspaces.
+- Admin's Control room (`/hub`, VAN-5048, VAN-5075;
+  `packages/hub/src/web/admin-pane/`): the one page an admin reads. A
+  sentence names the people, the tools, the month's money, and what is
+  wrong. Under it, Who has what is a grid of every person, by team, with
+  the tools they hold (or the spaces they open, or their money by day)
+  beside when they last used AI, what they spent, what was never reported,
+  and their failed calls. A square says one of five things: held and used
+  in 30 days, held and not used, held with nothing that counts its use,
+  failing for them, or missing where most of their team has it. Below it
+  stand Needs you, Money (by day, person, space, model, job, and seats),
+  Use, What fails, What runs (each part of the hub with one number and a
+  tone), and Changed by people with an undo where one stands.
+  - The hub answers one model (`model.ts`) and the page narrows it by
+    itself (`facts.ts`, which both read): a press on a team, a person, a
+    tool, a space, or a ready list (`paths.ts`, `LISTS`) narrows every
+    panel, and the address says what is shown. Only another month reads
+    again. A person, a tool, and a part of the hub each open a sheet, read
+    when it opens (`/api/v1/admin/pane/person|tool|part/<id>`), with their
+    acts.
+  - What each person holds is read from the estate's Toolshed (ORC-0080),
+    and what they used from the hub's own counts by day, by person, and by
+    act (`sprout_person_counts`) and from what their computers told Tally. A
+    Platform admin gives a tool or takes one back there (`POST
+    /api/v1/admin/tools`, `packages/hub/src/toolshed/give.ts`), audited,
+    with its undo. The hub keeps no list of its own.
+  - Numbers about a person are in the model only for a reader who may see
+    them (VAN-3094); anyone else gets the hub's counts together, and the
+    page says so. An org reader with no system role opens no part of it.
+  - Agents read the same page at the text address `hub`, by section.
+    `/admin` redirects here, and `/admin?q=` to Workspaces. The pages it
+    took in answer 301 to where their answer is now: `/admin/people`,
+    `/admin/people-and-agents`, `/admin/people/:id`, `/admin/money`,
+    `/admin/spend`, and Sprout's first page, Adoption, and Cost.
 - The Hub's rooms, built on what the hub keeps on disk (the version YAML
   with its imports and pins, the rendered pictures of every version kept,
   what connectors observed, voice walkthroughs, and workspace icons,
   summed per diagram, workspace, and owner) and what it records. Each
-  room carries Admin's nav: the Control room, then every room in three
-  groups (people and access; running; rules and money). Preferences holds
+  room carries Admin's nav: the Control room, then what is set for
+  everyone, in two groups (for everyone; Sprout). The other rooms open from
+  the panel, the need, or the sheet they stand behind. Preferences holds
   only the reader's own account and spaces.
   - Workspaces (`/admin/workspaces`): a map of every workspace sized by
     its bytes and colored by kind (team, personal, archived or deleted),
@@ -1923,18 +1938,17 @@ export interface IndexTarget {
     apart, each with its bytes, including its work items and their
     files. Its search (`?q=`) finds workspaces, people, and diagrams by
     name; `/admin?q=` redirects there.
-  - People and agents (`/admin/people-and-agents`, VAN-5048 point 4;
-    `/admin/people` redirects there). Three tabs. People: everyone,
-    signed in or named and not yet in, with their roles, the other
-    addresses they are known by, their teams, their deputy, and whether
-    the runtime has their grant; each opens their own page
-    (`/admin/people/:id`) with what they own on disk. Agents: every agent
-    that is not disconnected, with its person, its tokens, what it may do
-    alone and the routines on it, and when it last called the hub; one
-    named only by its app's id is flagged and listed first. An admin
-    renames an agent (`PATCH /api/v1/agents/:agent`) and revokes a token
-    or a delegation in place. Teams: make a team, and add or remove its
-    members; a team mirrored from a sign-in group keeps its members there.
+  - People and agents have no room of their own (VAN-5048 point 4). A
+    person's sheet holds their role, their teams, the other addresses they
+    are known by, their deputy, their agents, computers, keys, tools, and
+    spaces, and every act on them; where the estate checks its runtime
+    grants, whether agents can start in their name. The agents' sheet lists
+    every agent that is not disconnected, with its person, what it may do
+    alone, and when it last called the hub; one named only by its app's id
+    is flagged. An admin renames an agent (`PATCH /api/v1/agents/:agent`)
+    and revokes a token or a delegation. Teams are a tab of Organization:
+    make a team, and add or remove its members; a team mirrored from a
+    sign-in group keeps its members there.
   - Keys and secrets (`/admin/keys`, VAN-5048 point 4): every credential
     the hub holds or gave out, and when each ends. Tokens: each live token
     with its maker, what signs in with it, its reach, its last use, and its
@@ -2034,30 +2048,28 @@ export interface IndexTarget {
     person starts with until they pick their own. Writing holds how
     work items are written (VAN-3150). `/admin/writing` answers 301 to
     its tab.
-  - Money (`/admin/money`): what AI was used this month and how much of
-    it reached the hub. With `TALLY_URL` and `TALLY_TOKEN` the hub reads
-    the AI gateway's count from Tally (ORC-4016) for every gateway key,
-    each a person's by email or an app's; that is Used. Reported is what
-    agent runs sent the hub, read live (VAN-3200). The total is Used,
-    and the gap is the use on days its person reported nothing. A chart
-    shows each day's use, the part reported, and the month's pace; a
-    grid shows each person's and app's days, reported, used with nothing
-    reported, or none, so who uses AI and never reports stands out.
-    Where Tally also answers what each person's machines sent it
-    (`/v1/agents/people`), the page shows three counts side by side
-    (VAN-5091): Used, Machines, and Hub. They are never added: the
-    gateway's count is the total, and a day where machines sent more
-    than the gateway counted is a finding. The chart draws three bars a
-    day, the grid colors a day blue when the hub heard it, purple when
-    only a machine sent it, and striped when only the gateway saw it,
-    and app keys sit apart, since no machine sends them. A person is
-    matched to a member by email, else by name. A
-    gateway or machine read that fails keeps its last good count and
-    says how old it is. With no gateway the page shows what runs reported, and the
-    grid shows who ran agents and sent no cost. A month picker reads
-    past months, and the month downloads as CSV
-    (`/admin/money.csv?month=`). Below, every limit is a row that opens
-    in place to change it: agent spend for the whole house and for each
+  - Money is a panel of the Control room, and three columns beside each
+    person (VAN-5048, VAN-5074). With `TALLY_URL` and `TALLY_TOKEN` the hub
+    reads the AI gateway's count from Tally (ORC-4016) for every gateway
+    key, each a person's by email or an app's; that is Used. Reported is
+    what agent runs sent the hub, read live (VAN-3200). The total is Used,
+    and what was never reported is the use on days its person reported
+    nothing. A chart shows each day as one bar in up to three shades: reported to the
+    hub, seen only by what a person's computer sent Tally
+    (`/v1/agents/people`), and used with nothing reported, with the month's
+    pace under it. The counts are never added: the gateway's is the total,
+    and a day where computers sent more than the gateway counted is said in
+    a line. Apps' keys sit apart, since no person stands behind them.
+    Every limit is one press away (`/admin/money/limits`). The
+    same month is cut by person, space, model, and job, and beside them the
+    bought seats. A person is matched to a member by email, else by name. A
+    gateway or a computer read that fails keeps its last good count and
+    says how old it is; with no gateway the page shows what runs reported.
+    A month picker reads past months, and the month downloads as CSV
+    (`/admin/money.csv?month=`). `/admin/money` and `/admin/spend` answer
+    301 to it.
+  - Limits (`/admin/money/limits`; `/admin/revisions` opens it). Every
+    limit is a row that opens in place to change it: agent spend for the whole house and for each
     person, builder spend in each space, the hub model a person and the
     whole organization may spend, with each person's own line or block,
     and builders at once.
@@ -2082,8 +2094,7 @@ export interface IndexTarget {
     (beside an AI gateway a space's counts none of what ran on a
     subscription), they hold every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
-    `/admin/spend` and `/admin/revisions` open Money.
-    Money's Jobs tab (`/admin/money?tab=jobs`) reads the same job runs
+  - What jobs cost (`/admin/money?tab=jobs`) reads the same job runs
     the Jobs room meters (VAN-3082), each with its cost, its job
     version, and its model, by day and hour in the estate's zone. A job
     is its template, across every space it is installed in. A bar for
@@ -2109,16 +2120,15 @@ export interface IndexTarget {
     reaches (move or delete each), its connectors and publications, its
     settings, and its latest versions. Open it, go to its members,
     archive it, delete it, or restore one out of service.
-  - A person (`/admin/people/:id`): what they own, the workspaces a grant
-    lets them into with the role and the grant, and their rights (admin,
-    team workspaces, disabled), with a link to everything they reach.
+  - A person is a sheet of the Control room (`/hub?sheet=person:<id>`;
+    `/admin/people/:id` answers 301 to it), above.
   - Organization (`/admin/organization`, VAN-5048 point 7): the scope
     tree, each row with its steward, the spaces under it, its spend this
     month (agents' priced work and job runs), and its health, filtered to
     All, Needs a look, Programs with no space, or No steward. A scope
     opens beside it: who may open each of its spaces as a grid of people
     and teams by spaces, with View as on each person; its jobs and spend;
-    and the findings in its spaces. Its tabs: Who sets the rules
+    and the findings in its spaces. Its tabs: Teams, Who sets the rules
     (VAN-3091), Move things (VAN-3045: a document to another space or a
     record to another registry, previewed with every source it rewrites
     before it applies, with recent moves and Undo), and Access. Admins
@@ -3598,11 +3608,12 @@ export interface IndexTarget {
   inside: Graft's sandbox holds that egress policy. An act that reaches other people waits on
   Send in every conversation, web or not.
 - The Sprout section of Admin (VAN-5021 point 19, `/admin/sprout`,
-  `packages/hub/src/web/sprout-console/`): its first page and fourteen
-  under it, in four groups (Watch, Set up, Keep safe, Support). The hub
-  makes each page as blocks of data (`blocks.ts`), the app draws them with
-  one renderer, and the same page is text at `admin/sprout/<page>` for an
-  agent. Every system role reads each page, and a System admin or a
+  `packages/hub/src/web/sprout-console/`): who uses Sprout, what it costs,
+  what fails, and what waits are in the Control room with everything else
+  (VAN-5048), and a page of its own holds each thing that is set for
+  everyone or read up close (`sprout-paths.ts`). The hub makes each page as
+  blocks of data (`blocks.ts`), the app draws them with one renderer, and
+  the same page is text at `admin/sprout/<page>` for an agent. Every system role reads each page, and a System admin or a
   Platform admin acts; the organization's own limit and how conversations
   are kept stay a Platform admin's.
   - What it shows is counted when it happens
@@ -3612,8 +3623,8 @@ export interface IndexTarget {
     `sprout_person_days`). A failed call keeps the names and kinds of the
     fields it sent, never a value. No page reads a conversation, a group
     under 5 says so, and a number about a named person is shown to nobody
-    there. The cost page sets the day's conversations beside every other
-    chat, and the month is a CSV too.
+    there. The Control room cuts the month by the kind of chat, and the month is
+    a CSV too.
   - Failures of one act of one app make one problem
     (`sprout/watch/problems.ts`), which reaches an admin's Inbox and
     closes when the calls work again.
@@ -3634,8 +3645,8 @@ export interface IndexTarget {
   cost for each active person beside the bought seat's price, and seats
   not renewed. The seat is written at `sprout` under `seat`. The hub emits
   the counts as `vantage.sprout.measure.*` gauges by organization, and the
-  Sprout section shows each where it belongs: use, use after 30 days, and
-  outside tools on Adoption, drafts on Answers, cost and seats on Cost.
+  Control room shows use under Use and cost and seats under Money; use after
+  30 days, outside tools, and drafts are on Answers.
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with

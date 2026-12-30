@@ -92,7 +92,7 @@ export function adminPersonModel(o: { readonly me: string; readonly caller: Syst
     self,
     viewAs: !self && !p.disabled,
     calls: calls(p, self, o.granted, o.caller, o.owned.some((w) => w.kind === 'personal')),
-    sum: `Owns ${plural(p.owns, 'space')} holding ${bytes(p.bytes)} and ${plural(p.diagrams, 'diagram')}. Made ${plural(p.made, 'diagram')} anywhere. Can open ${plural(p.memberOf, 'other space')}.`,
+    sum: [p.owns ? `Owns ${plural(p.owns, 'space')}${p.bytes || p.diagrams ? ` holding ${bytes(p.bytes)} and ${plural(p.diagrams, 'diagram')}` : ''}.` : '', p.made ? `Made ${plural(p.made, 'diagram')}.` : ''].filter(Boolean).join(' '),
     ...(p.bytes ? { disk: diskWhole(p.disk, p.bytes) } : {}),
     owned: wsRows(o.owned, now, { owner: false }),
     memberships: o.memberships.map((m) => ({

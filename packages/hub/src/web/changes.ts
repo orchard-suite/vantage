@@ -5,7 +5,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { dayOf, dayText } from '../day.ts';
-import { kindWord, verbOf } from './change-words.ts';
+import { kindWord, saidOf, verbOf } from './change-words.ts';
 import { changeOptions, clockText, dayBounds, machineHours, peopleActs, type ChangesAsk } from './changes-data.ts';
 import type { Act, ChangesFilter, ChangesModel, Day, Fold } from './changes-shape.ts';
 
@@ -70,9 +70,9 @@ export async function changesModel(ctx: AppContext, orgId: string, reader: strin
     clock: clockText(a.at),
     who: a.who,
     ...(a.via ? { via: a.via } : {}),
-    verb: a.whom ? verbOf(a.what).replace('someone', a.whom) : verbOf(a.what),
+    verb: saidOf(a, a.whom),
     ...(a.target ? { target: a.target } : {}),
-    ...(a.undo ? { undo: a.undo } : {}),
+    ...(a.undo && (!a.undo.platform || seesAreas) ? { undo: a.undo } : {}),
   }));
   const folds = machines.map((m): Fold => ({
     at: m.hour.toISOString(),

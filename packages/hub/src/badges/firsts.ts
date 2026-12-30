@@ -139,6 +139,6 @@ export const FIRSTS: readonly First[] = [
   // For admins.
   { id: 'tool-shop', name: 'Tool Shop', set: 'For admins', part: 'For admins', icon: 'plus', deed: 'tool-on', does: 'Turn on a tool for everyone.', start: { at: '/admin/tools', says: 'Open the tools' } },
   { id: 'house-voice', name: 'House Voice', set: 'For admins', part: 'For admins', icon: 'quote', deed: 'house-voice', does: 'Write what Sprout follows in a whole space.', start: { at: '/guide/instructions#write-one-for-a-whole-space', says: 'Show me how' } },
-  { id: 'first-team', name: 'First Team', set: 'For admins', part: 'For admins', icon: 'org', deed: 'team', does: 'Make a team.', start: { at: '/admin/people-and-agents', says: 'Open People' } },
+  { id: 'first-team', name: 'First Team', set: 'For admins', part: 'For admins', icon: 'org', deed: 'team', does: 'Make a team.', start: { at: '/admin/organization?tab=teams', says: 'Open Teams' } },
   { id: 'librarian', name: 'Librarian', set: 'For admins', part: 'For admins', icon: 'book', deed: 'registry', does: 'Set up a home for decision records.', start: { at: '/admin/records', says: 'Open the records' }, features: ['registries'] },
 ];

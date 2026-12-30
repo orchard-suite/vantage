@@ -1,0 +1,168 @@
+/**
+ * What the Control room counts, from the one model the hub sends (VAN-5048):
+ * who is in the scope, what they hold, use, and cost, and which needs and
+ * changes are about them. Plain functions, so every part of the page, and
+ * its text, say the same number for the same people.
+ */
+import { LISTS, type ListId, type Scope } from './paths.ts';
+import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson, PaneTeam } from './shape.ts';
+
+export const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
+export const pl = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+/** Dollars at a glance: whole ones, and <$1 for what is under one. */
+export const money = (v: number): string => (v < 0.005 ? '$0' : v < 1 ? '<$1' : `$${Math.round(v).toLocaleString('en-US')}`);
+export const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
+
+/** What a square says of a person and a tool: used, held and not used, failing, missing, not held, or held with a use nobody counted. */
+export type Mark = 'use' | 'idle' | 'fail' | 'gap' | 'none' | 'held';
+/** More than this share of its calls fails: it fails for them. */
+const FAILS = 0.08;
+export function markOf(p: PanePerson, tool: string): Mark {
+  const h = p.hold[tool];
+  if (!h) return p.gaps.includes(tool) ? 'gap' : 'none';
+  const [uses, fails] = h;
+  if (uses === null) return 'held';
+  if (fails && fails / Math.max(uses, fails) > FAILS) return 'fail';
+  return uses ? 'use' : 'idle';
+}
+
+export const used = (p: Pick<Apart, 'spend'>): number => sum(p.spend);
+export const told = (p: Pick<Apart, 'rep'>): number => sum(p.rep);
+export const untold = (p: Pick<Apart, 'spend' | 'rep'>): number => Math.max(0, used(p) - told(p));
+export const calls = (p: PanePerson): number => sum(Object.values(p.hold).map(([n]) => n ?? 0));
+export const fails = (p: PanePerson): number => sum(Object.values(p.hold).map(([, n]) => n));
+/** They used AI in the month: spent on it, or asked something. */
+export const active = (p: PanePerson): boolean => p.spend.some((v) => v > 0) || asks(p);
+export const asks = (p: PanePerson): boolean => p.asked.some(Boolean);
+/** The questions of the month's last seven days. */
+export const lately = (p: PanePerson): boolean => p.asked.slice(-7).some(Boolean);
+
+const NEAR = 0.8;
+const IS: Readonly<Record<ListId, (p: PanePerson) => boolean>> = {
+  left: (p) => !!p.left && Object.keys(p.hold).length > 0,
+  gap: (p) => p.gaps.length > 0,
+  idle: (p) => !p.left && !p.invited && Object.keys(p.hold).length > 0 && Object.values(p.hold).every(([n]) => n === 0),
+  mute: (p) => used(p) >= 1 && told(p) < used(p) * 0.1,
+  near: (p) => !!p.limit && p.counted / p.limit > NEAR,
+  new: (p) => !!p.invited,
+};
+export const LIST_IDS = Object.keys(LISTS) as readonly ListId[];
+export const inList = (p: PanePerson, l: ListId): boolean => IS[l](p);
+
+export const scoped = (s: Scope): boolean => !!(s.team !== undefined || s.person || s.tool || s.space || s.list);
+/** Whether the page shows this person: everyone who is here or left something behind, and whoever was searched for. */
+export const inScope = (p: PanePerson, s: Scope): boolean =>
+  (!p.away || p.id === s.person) && (!s.list || inList(p, s.list)) && (s.team === undefined || p.team === s.team) && (!s.person || p.id === s.person) && (!s.tool || !!p.hold[s.tool]) && (!s.space || !!p.spaces[s.space]);
+
+export interface Shown {
+  readonly m: PaneModel;
+  readonly s: Scope;
+  readonly people: readonly PanePerson[];
+  /** Money no person stands for: only where nothing narrows the page. */
+  readonly apart: readonly Apart[];
+  readonly needs: readonly PaneNeed[];
+}
+
+/** Whether a need or a change is about whom and what the page shows. */
+function about(x: About | PaneNeed, m: PaneModel, s: Scope, people: readonly PanePerson[]): boolean {
+  if (!scoped(s)) return true;
+  if (s.space && !x.spaces?.includes(s.space)) return false;
+  // What is wrong with a holder is about the tool too; what they only ask for is not.
+  if (s.tool && x.tool !== s.tool && !(x.person && 'tone' in x && x.tone === 'bad')) return false;
+  if (x.person) return people.some((p) => p.id === x.person);
+  if (x.tool) return people.some((p) => markOf(p, x.tool!) === 'fail') || x.tool === s.tool;
+  if (s.person) return false;
+  if (x.spaces) return s.space ? true : m.people.some((p) => inScope(p, s) && x.spaces!.some((w) => p.spaces[w] && p.spaces[w] !== 'read'));
+  return s.team !== undefined && x.team === s.team;
+}
+
+export function shownOf(m: PaneModel, s: Scope): Shown {
+  const people = m.people.filter((p) => inScope(p, s));
+  return { m, s, people, apart: scoped(s) ? [] : m.apart, needs: m.needs.filter((n) => about(n, m, s, people)) };
+}
+export const changesOf = ({ m, s, people }: Shown): PaneModel['changes'] => m.changes.filter((c) => about(c, m, s, people));
+
+const named = (list: readonly { readonly id: string; readonly name: string }[], id: string | undefined): string | undefined => (id === undefined ? undefined : list.find((x) => x.id === id)?.name);
+export const nameOf = (m: PaneModel, k: 'team' | 'person' | 'tool' | 'space', id: string | undefined): string | undefined => named(k === 'team' ? m.teams : k === 'person' ? m.people : k === 'tool' ? m.tools : m.spaces, id);
+
+/** What the page is narrowed to, as a name. */
+export const scopeName = (m: PaneModel, s: Scope): string => [s.list && LISTS[s.list], nameOf(m, 'person', s.person), s.person ? undefined : nameOf(m, 'team', s.team), nameOf(m, 'tool', s.tool), nameOf(m, 'space', s.space)].filter(Boolean).join(', ');
+
+/** The page's first sentence: how many, how much, and what waits. */
+export function sentence(x: Shown): string {
+  const { m, s, people } = x;
+  const bad = x.needs.filter((n) => n.tone === 'bad').length;
+  const waits = x.needs.length - bad;
+  const tail = [bad ? `${pl(bad, 'thing')} ${bad === 1 ? 'is' : 'are'} broken` : '', waits ? `${bad ? waits.toLocaleString('en-US') : pl(waits, 'thing')} ${waits === 1 ? 'waits' : 'wait'} for you` : ''].filter(Boolean).join(' and ');
+  const tools = m.tools.filter((t) => people.some((p) => p.hold[t.id])).length;
+  const spent = money(sum([...people, ...x.apart].map(used)));
+  const name = scopeName(m, s);
+  return `${name ? `${name}: ` : ''}${pl(people.length, 'person', 'people')}, ${pl(tools, 'tool')}, ${spent} ${m.month === m.months[0]?.key ? 'this month' : `in ${m.monthName}`}. ${tail ? `${tail}.` : 'Nothing is broken and nothing waits for you.'}`;
+}
+
+/** A team's people as their rows stand: who left first, then who misses a tool, then who spends the most. */
+export const ordered = (people: readonly PanePerson[], gaps: boolean): PanePerson[] => [...people].sort((a, b) => Number(!!b.left) - Number(!!a.left) || (gaps ? b.gaps.length - a.gaps.length : 0) || used(b) - used(a) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+
+export const byTeam = (x: Shown): readonly { readonly team: PaneTeam; readonly people: readonly PanePerson[] }[] => x.m.teams.map((team) => ({ team, people: x.people.filter((p) => p.team === team.id) })).filter((t) => t.people.length > 0);
+
+/** Each day of the month, added up over the rows given. */
+export const perDay = (m: PaneModel, rows: readonly (readonly number[])[]): number[] => m.days.map((_, i) => sum(rows.map((r) => r[i] ?? 0)));
+
+/** What the month comes to at the pace of its whole days so far; none on its first day, or once it ended. */
+export function paceOf(m: PaneModel, days: readonly number[]): number | undefined {
+  const whole = days.slice(0, -1);
+  return m.runs && m.runs > days.length && whole.length ? (sum(whole) / whole.length) * m.runs : undefined;
+}
+
+/** The most a cut of the money lists. */
+const CUT = 6;
+/** The month's money by one of its cuts, the most first; what nobody named stands as its own line, last. */
+export function cutOf(rows: readonly { readonly spend: readonly number[]; readonly cuts?: Partial<Readonly<Record<CutId, Readonly<Record<string, number>>>>> }[], cut: CutId): readonly { readonly name: string; readonly usd: number; readonly rest?: true }[] {
+  const by = new Map<string, number>();
+  for (const r of rows) for (const [k, v] of Object.entries(r.cuts?.[cut] ?? {})) by.set(k, (by.get(k) ?? 0) + v);
+  const all = [...by].filter(([, v]) => v >= 0.005).sort((a, b) => b[1] - a[1]);
+  const top = all.slice(0, all.length > CUT ? CUT - 1 : CUT);
+  const others = all.slice(top.length);
+  const unknown = sum(rows.map((r) => sum(r.spend))) - sum(all.map(([, v]) => v));
+  return [...top.map(([name, usd]) => ({ name, usd })), ...(others.length ? [{ name: `${others.length} more`, usd: sum(others.map(([, v]) => v)), rest: true as const }] : []), ...(unknown >= 0.5 ? [{ name: 'Not known', usd: unknown, rest: true as const }] : [])];
+}
+
+export interface Failing {
+  readonly id: string;
+  readonly name: string;
+  readonly n: number;
+  readonly fails: number;
+  /** Whom it fails for; none where the reader may not see each person's use. */
+  readonly hit?: number;
+}
+/** Every tool that failed for whom the page shows, the most first, and the calls they made in all. */
+export function failing(x: Shown): { readonly tools: readonly Failing[]; readonly n: number; readonly fails: number } {
+  const all = x.m.tools
+    .filter((t) => !x.s.tool || t.id === x.s.tool)
+    .map((t): Failing => {
+      const every = x.m.everybody?.tools;
+      if (every) return { id: t.id, name: t.name, n: every[t.id]?.[0] ?? 0, fails: every[t.id]?.[1] ?? 0 };
+      const held = x.people.flatMap((p) => (p.hold[t.id] ? [p.hold[t.id]!] : []));
+      return { id: t.id, name: t.name, n: sum(held.map(([n]) => n ?? 0)), fails: sum(held.map(([, f]) => f)), hit: held.filter(([, f]) => f > 0).length };
+    });
+  return { tools: all.filter((t) => t.fails).sort((a, b) => b.fails - a.fails), n: sum(all.map((t) => t.n)), fails: sum(all.map((t) => t.fails)) };
+}
+
+/** When somebody last used AI, as a cell says it. */
+export const lastSaid = (p: PanePerson): string => (p.left ? 'Left' : p.last === null ? 'Never' : p.last === 0 ? 'Today' : `${p.last}d`);
+/** The same, in a sheet's sentence. */
+export const lastWords = (p: PanePerson): string => (p.last === null ? 'never' : p.last === 0 ? 'today' : p.last === 1 ? 'yesterday' : `${p.last} days ago`);
+
+/** What a search finds, the ones that start with the words first. */
+export function findIn(m: PaneModel, words: string): readonly { readonly key: 'team' | 'person' | 'tool' | 'space'; readonly id: string; readonly name: string; readonly what: string }[] {
+  const q = words.trim().toLowerCase();
+  if (!q) return [];
+  const all = [
+    ...m.teams.map((x) => ({ key: 'team' as const, id: x.id, name: x.name, what: 'Team' })),
+    ...m.people.map((x) => ({ key: 'person' as const, id: x.id, name: x.name, what: x.away ? 'Left' : (nameOf(m, 'team', x.team) ?? '') })),
+    ...m.tools.map((x) => ({ key: 'tool' as const, id: x.id, name: x.name, what: 'Tool' })),
+    ...m.spaces.map((x) => ({ key: 'space' as const, id: x.id, name: x.name, what: 'Space' })),
+  ];
+  const at = (name: string): number => name.toLowerCase().indexOf(q);
+  return all.filter((x) => at(x.name) >= 0).sort((a, b) => Number(at(a.name) > 0) - Number(at(b.name) > 0)).slice(0, 8);
+}

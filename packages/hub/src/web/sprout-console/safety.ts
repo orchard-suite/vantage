@@ -94,5 +94,5 @@ export const safetyPage: Page = async (a) => {
       { acts: [link('All changes', '/admin/changes')] },
     ),
   ];
-  return { title: 'Safety and records', says: 'What stops a mistake, and what is kept.', acts: [], blocks, ...(kept && a.platform ? await roster(a, 'person') : {}) };
+  return { title: 'Safety', says: 'What stops a mistake, and what is kept.', acts: [], blocks, ...(kept && a.platform ? await roster(a, 'person') : {}) };
 };

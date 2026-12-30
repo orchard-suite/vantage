@@ -24,7 +24,7 @@ const mayAct = (p: Principal): void => {
 
 /** The pilot, which must be there before anything is tried on it. */
 async function needsPilot(ctx: AppContext, orgId: string): Promise<void> {
-  if (!(await sproutSettings(ctx.db, orgId)).waves.some((w) => w.pilot && w.who.length)) throw conflict('There is no pilot yet. Mark a wave as the pilot first, at People and rollout.');
+  if (!(await sproutSettings(ctx.db, orgId)).waves.some((w) => w.pilot && w.who.length)) throw conflict('There is no pilot yet. Mark a wave as the pilot first, at Rollout waves.');
 }
 
 /** Tries a model as the one chats start on. */

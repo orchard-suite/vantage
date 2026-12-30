@@ -1,21 +1,15 @@
 /**
- * Records and standards' Rulers tab and the Organization room's Access tab
- * (VAN-2017). Rulers shows findings, who rules each workspace's records,
- * the tree of layers with the policy each sets and its editor, deputies,
- * proposals waiting, recent policy changes, and the standard's settings. Access answers what
- * one person reaches, then people, teams, grants, tokens, delegations, and
- * deputies.
+ * Records and standards' Rulers tab (VAN-2017): findings, who rules each
+ * workspace's records, the tree of layers with the policy each sets and
+ * its editor, deputies, proposals waiting, recent policy changes, and the
+ * standard's settings.
  */
 import type { CSSProperties } from 'react';
 import type { AdminGovernanceModel } from '../../../hub/src/web/admin-governance.ts';
-import type { AdminAccessModel } from '../../../hub/src/web/admin-access.ts';
 import type { DeputyRow } from '../../../hub/src/governance/access.ts';
-import { ORGANIZATION } from '../../../hub/src/web/organization-paths.ts';
 import { Time } from '../kit/time.tsx';
-import { navigate } from '../lib/router.ts';
-import { VIEW_AS_PATH } from '../../../hub/src/auth/view-as-paths.ts';
 import { PolicyForm } from '../kit/policy.tsx';
-import { AdmSec, GovTable, Named, Pill, Pills, ViewAs } from '../kit/admin.tsx';
+import { AdmSec, GovTable, Named, Pill } from '../kit/admin.tsx';
 
 const SEV_TONE = { high: 'bad', medium: 'warn', low: '' } as const;
 const yes = (b: boolean): string => (b ? 'Yes' : 'No');
@@ -134,183 +128,6 @@ export function ApprovalsPart({ g }: { readonly g: AdminGovernanceModel }) {
           ))}
         </dl>
         <p className="sec-note">An admin can change these settings.</p>
-      </AdmSec>
-    </div>
-  );
-}
-
-type Access = AdminAccessModel;
-
-/** Picks a person and reads what they reach, or starts looking through their eyes. */
-function Lookup({ m }: { readonly m: Access }) {
-  const picked = m.lookup.picked ?? m.lookup.people[0]?.id ?? '';
-  return (
-    <form
-      className="adm-find"
-      onSubmit={(e) => {
-        // View as posts to the hub, which draws the page again as that person.
-        if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute('formaction')) return;
-        e.preventDefault();
-        navigate(`${ORGANIZATION}?tab=access&person=${encodeURIComponent(String(new FormData(e.currentTarget).get('person') ?? ''))}`);
-      }}
-    >
-      <label className="sr-only" htmlFor="acc-person">
-        A person
-      </label>
-      <select className="field" id="acc-person" name="person" defaultValue={picked}>
-        {m.lookup.people.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-      <button className="btn sm">What they reach</button>
-      <button className="btn sm" formMethod="post" formAction={VIEW_AS_PATH} title="See the whole hub as this person sees it, read-only">
-        View as
-      </button>
-    </form>
-  );
-}
-
-function Reach({ r }: { readonly r: NonNullable<Access['reach']> }) {
-  return (
-    <section className="adm-sec" aria-labelledby="s-reach">
-      <h2 className="sec" id="s-reach">
-        What {r.name} reaches
-      </h2>
-      <p className="sec-note">
-        {r.note}{' '}
-        <a className="link" href={`/admin/people/${encodeURIComponent(r.id)}`}>
-          Their page
-        </a>
-      </p>
-      {r.viewAs ? (
-        <div className="adm-tools">
-          <ViewAs id={r.id} name={r.name} />
-        </div>
-      ) : null}
-      <h3 className="pol-h">
-        Opens <span className="tally">{r.workspaces.length}</span>
-      </h3>
-      <GovTable
-        head={['Workspace', 'Role', 'Through', 'Starts builders']}
-        rows={r.workspaces.map((w) => [
-          <a key="w" className="link" href={`/w/${encodeURIComponent(w.slug)}`}>
-            {w.name}
-          </a>,
-          w.role,
-          w.via,
-          w.starts ? 'Yes' : 'No',
-        ])}
-        none="No space."
-      />
-      <h3 className="pol-h">
-        Rules records in <span className="tally">{r.rules.length}</span>
-      </h3>
-      <GovTable
-        head={['Workspace', 'Rules']}
-        rows={r.rules.map((x) => [
-          <a key="w" className="link" href={`/settings/spaces/${encodeURIComponent(x.slug)}#sp-authority`}>
-            {x.name}
-          </a>,
-          x.what,
-        ])}
-        none="They rule no space’s records."
-      />
-      <h3 className="pol-h">Holds</h3>
-      {r.held.length ? (
-        <ul className="pol-aud">
-          {r.held.map((h, i) => (
-            <li key={i}>{h}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className="none-line">No agent working alone, token, or deputy.</p>
-      )}
-    </section>
-  );
-}
-
-export function AccessPart({ m }: { readonly m: Access }) {
-  return (
-    <div className="adm">
-      <Lookup m={m} />
-      <p className="adm-sum">{m.sum}</p>
-      {m.reach ? <Reach r={m.reach} /> : null}
-      <AdmSec id="s-people" title="People" count={m.people.length}>
-        <GovTable
-          head={['Person', 'Rights', 'Teams', <span key="v" className="sr-only">Look through their eyes</span>]}
-          rows={m.people.map((p) => [
-            <>
-              <a className="link" href={`/admin/people/${encodeURIComponent(p.id)}`}>
-                <b>{p.name}</b>
-              </a>
-              <br />
-              <span className="pol-from">{p.label}</span>
-            </>,
-            <Pills key="p" list={p.pills} />,
-            p.teams,
-            p.viewAs ? <ViewAs key="v" id={p.id} name={p.name} /> : null,
-          ])}
-          none="Nobody has signed in."
-        />
-      </AdmSec>
-      <AdmSec id="s-teams" title="Teams" count={m.teams.length} note="A team can be named as approvers. Each member then approves as themselves.">
-        <GovTable
-          head={['Team', 'From', 'Members', 'Workspaces']}
-          rows={m.teams.map((t) => [
-            <>
-              <b>{t.name}</b>
-              <br />
-              <span className="pol-from">team:{t.slug}</span>
-            </>,
-            t.from,
-            t.members,
-            t.workspaces,
-          ])}
-          none="No team. Teams come from the identity provider’s groups, or are kept here."
-        />
-      </AdmSec>
-      <AdmSec id="s-grants" title="Grants" count={m.grants.length} note="Who can see or edit each team space, and who can start builders in it. A space's owner and Platform admins always can. Change it on the space's Members tab.">
-        <GovTable
-          head={['Workspace', 'Role', 'To', 'Starts builders']}
-          rows={m.grants.map((g) => [
-            <a key="w" className="link" href={`/settings/spaces/${encodeURIComponent(g.slug)}#sp-members`}>
-              {g.name}
-            </a>,
-            <Pill key="r" p={g.role === 'author' ? { text: 'Author', tone: 'info' } : { text: 'Viewer' }} />,
-            <Named key="t" who={g.who} />,
-            g.starts ? 'Yes' : 'No',
-          ])}
-          none="No grant: every space is open to its owner alone."
-        />
-      </AdmSec>
-      <AdmSec id="s-tokens" title="Tokens" count={m.tokens.length}>
-        <GovTable
-          head={['Token', 'Made by', 'Reaches', 'Last used', 'Expires']}
-          rows={m.tokens.map((t) => [
-            <>
-              <b>{t.name}</b>
-              <br />
-              <span className="pol-from">{t.kind}</span>
-            </>,
-            <Named key="m" who={t.maker} />,
-            t.reach,
-            t.lastUsed,
-            t.expires,
-          ])}
-          none="No live token."
-        />
-      </AdmSec>
-      <AdmSec id="s-del" title="Agents working alone" count={m.delegations.length} note="What an agent may do on its own.">
-        <GovTable
-          head={['#', 'Agent', 'For', 'Granted by', 'Over', 'May do alone', 'Ends']}
-          rows={m.delegations.map((d) => [`delegations/${d.number}`, d.agent, <Named key="f" who={d.forPerson} />, <Named key="g" who={d.grantedBy} />, d.over, d.acts.join('; '), d.ends])}
-          none="No agent may work alone now."
-        />
-      </AdmSec>
-      <AdmSec id="s-dep" title="Deputies" count={m.deputies.length}>
-        <Deputies list={m.deputies} none="No deputy in force." />
       </AdmSec>
     </div>
   );

@@ -10,6 +10,8 @@ export interface Undo {
   readonly method: 'POST' | 'PUT' | 'DELETE';
   readonly url: string;
   readonly puts: string;
+  /** Only a Platform admin runs it. */
+  readonly platform?: true;
 }
 
 /** One act by a person, as a sentence: who, what they did, and to what. */

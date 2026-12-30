@@ -11,8 +11,7 @@ import { HUB_VERSION } from '../../version.ts';
 import { dayWords } from '../../sprout/rollout.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { link, pill, row, section, when, type Act, type Block, type Cell, type Form, type Part } from './blocks.ts';
-import { modelWord } from './cost.ts';
-import { appTitles, count, dollars, seconds, share } from './facts.ts';
+import { appTitles, count, dollars, seconds, share, modelWord } from './facts.ts';
 import { API, SETTINGS, setting, toggle, type Page } from './page-kit.ts';
 
 const long = (from: Date): string => {

@@ -7,13 +7,17 @@ import { GOALS, openIncidents, pastIncidents, type Incident } from '../../sprout
 import { grouped } from '../../sprout/watch/problems.ts';
 import { nowOf } from '../../sprout/watch/peaks.ts';
 import { sproutHref } from '../sprout-paths.ts';
-import { bar, link, pill, row, section, when, type Block, type Part } from './blocks.ts';
-import { appTitles, count, Counts, countsIn, daysIn, lastDays, seconds, type Tally } from './facts.ts';
-import { asShare, goalStat } from './home.ts';
+import { bar, link, pill, row, section, when, type Block, type Part, type Stat } from './blocks.ts';
+import { appTitles, count, Counts, countsIn, daysIn, lastDays, seconds, share, type Tally } from './facts.ts';
 import { incidentWords } from './needs.ts';
 import { toggle, type Page } from './page-kit.ts';
 import { nodesLine } from './running.ts';
 import { failsIn, GRAVE, grave, troubleIn } from './trouble.ts';
+
+/** How a share or a time stands beside its goal. */
+const goalStat = (label: string, value: number | undefined, goal: number, say: (n: number) => string, better: 'more' | 'less', none: string): Stat =>
+  value === undefined ? { label, value: none, says: `Goal is ${say(goal)}` } : { label, value: say(value), says: `Goal is ${say(goal)}`, tone: (better === 'more' ? value >= goal : value <= goal) ? 'ok' : 'bad' };
+const asShare = (n: number): string => share(n, 1);
 
 const DAYS = 28;
 /** Fewest calls and fails in a day before a share of them says anything, and the share of answers that died that says a part was slow going. */

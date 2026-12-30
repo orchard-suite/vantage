@@ -23,6 +23,8 @@ export interface PersonAct {
   readonly target?: string;
   /** The person the act was about (added to a team, taken out), by address or name. */
   readonly whom?: string;
+  /** The things it moved, by name: tools given or taken. */
+  readonly things?: string;
   readonly undo?: Undo;
 }
 
@@ -109,6 +111,7 @@ export async function peopleActs(db: Db, orgId: string, ask: ChangesAsk): Promis
       const whom = typeof r.details.userId === 'string' ? names.user.get(r.details.userId) : undefined;
       return {
         ...(whom ? { whom } : {}),
+        ...(isToolAct(r.what) ? { things: listed(strings(r.details.names)) } : {}),
         id: r.id,
         at: new Date(r.at),
         what: r.what,
@@ -231,7 +234,7 @@ function targetName(r: Pick<Row, 'target' | 'details'>, names: Names): string | 
   if (key) return key;
   const kind = /^([a-z_-]+):/.exec(r.target)?.[1];
   if (!kind || kind === 'org' || kind === 'estate') return undefined;
-  return `a ${kind.replace(/_/g, ' ')}`;
+  return `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind.replace(/_/g, ' ')}`;
 }
 
 /**
@@ -252,14 +255,19 @@ async function undosOf(db: Db, orgId: string, rows: readonly Row[], names: Names
   const undoable = new Set(open.map((r) => r.id));
   const member = new Set(members.map((m) => `${m.team_id} ${m.user_id}`));
   for (const r of rows) {
-    const key = r.what.startsWith('team.member') ? `${r.target} ${String(r.details.userId)}` : r.target;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const keys = r.what.startsWith('team.member') ? [`${r.target} ${String(r.details.userId)}`] : isToolAct(r.what) ? strings(r.details.tools).map((t) => `${r.target} tool ${t}`) : [r.target];
+    const later = keys.some((k) => seen.has(k));
+    for (const k of keys) seen.add(k);
+    if (later) continue;
     const undo = undoOf(r, names, undoable, member);
     if (undo) out.set(r.id, undo);
   }
   return out;
 }
+
+const isToolAct = (what: string): boolean => what === 'tool.give' || what === 'tool.take';
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const listed = (names: readonly string[]): string => (names.length > 3 ? `${names.slice(0, 2).join(', ')}, and ${names.length - 2} more` : names.join(', ').replace(/, ([^,]*)$/, ' and $1'));
 
 function undoOf(r: Row, names: Names, reorgs: ReadonlySet<string>, member: ReadonlySet<string>): Undo | undefined {
   const [kind, id = ''] = r.target.split(/:(.*)/s) as [string, string?];
@@ -283,6 +291,10 @@ function undoOf(r: Row, names: Names, reorgs: ReadonlySet<string>, member: Reado
       url: `/api/v1/reorganizations/${encodeURIComponent(id)}/undo`,
       puts: `Moves ${moves.length === 1 ? '1 thing' : `${moves.length} things`} back where they were${back.length ? `: ${back.join('; ')}${moves.length > back.length ? '; and the rest' : ''}` : ''}. Old addresses keep working.`,
     };
+  }
+  if (isToolAct(r.what)) {
+    const [whom, what] = [names.thing.get(r.target) ?? 'them', listed(strings(r.details.names))];
+    return { label: 'Undo', method: 'POST', url: `/api/v1/admin/tools/undo/${encodeURIComponent(r.id)}`, puts: r.what === 'tool.give' ? `Takes ${what} back from ${whom}.` : `Gives ${what} to ${whom} again.`, platform: true };
   }
   if (kind === 'team' && typeof r.details.userId === 'string') {
     const person = names.user.get(r.details.userId) ?? 'The person';

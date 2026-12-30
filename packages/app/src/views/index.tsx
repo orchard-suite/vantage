@@ -48,7 +48,6 @@ import { TokensView } from './tokens.tsx';
 import { SpaceSettingsView } from './space-settings.tsx';
 import { AdminWorkspaces } from './admin-console.tsx';
 import { AdminHub } from './admin-hub-settings.tsx';
-import { AdminPeople } from './admin-people.tsx';
 import { AdminBadgesView } from './admin-badges.tsx';
 import { BadgesView } from './badges.tsx';
 import { PeopleView } from './people.tsx';
@@ -56,10 +55,10 @@ import { PersonView } from './person.tsx';
 import { AdminKeys } from './admin-keys.tsx';
 import { AdminConnectors } from './admin-connectors.tsx';
 import { AdminData } from './admin-lifecycle.tsx';
-import { HubView } from './hub.tsx';
-import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
+import { ControlRoomView } from './control-room/index.tsx';
+import { AdminWorkspace } from './admin-detail.tsx';
 import { AdminArea } from './admin-areas.tsx';
-import { AdminMoney } from './admin-money.tsx';
+import { AdminMoneyLimits } from './admin-money.tsx';
 import { AdminMoneyJobs } from './money-jobs.tsx';
 import { AdminMoneyJob } from './money-job.tsx';
 import { AdminChanges } from './admin-changes.tsx';
@@ -143,21 +142,19 @@ const VIEWS: Views = {
   notify: NotifyView,
   tokens: TokensView,
   'space-settings': SpaceSettingsView,
-  hub: HubView,
+  hub: ControlRoomView,
   'admin-workspaces': AdminWorkspaces,
-  'admin-people': AdminPeople,
   'admin-badges': AdminBadgesView,
   'admin-keys': AdminKeys,
   'admin-connectors': AdminConnectors,
   'admin-data': AdminData,
   'admin-hub': AdminHub,
-  'admin-money': AdminMoney,
+  'admin-money-limits': AdminMoneyLimits,
   'admin-money-jobs': AdminMoneyJobs,
   'admin-money-job': AdminMoneyJob,
   'admin-health': AdminHealth,
   'admin-workspace': AdminWorkspace,
   'admin-area': AdminArea,
-  'admin-person': AdminPerson,
   'admin-organization': AdminOrganization,
   'admin-guide': AdminGuide,
   'admin-records': AdminRecords,
@@ -195,7 +192,7 @@ const VIEWS: Views = {
 export const VIEW_KINDS = Object.keys(VIEWS) as readonly ViewKind[];
 
 /** Kinds whose view reads the address itself, and stays mounted as the reader moves between its pages. */
-const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout']);
+const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout', 'hub']);
 
 /** Kinds that hold the one work list: another view or filter of it is the same page, so its menus, its place, and an item open beside it stay. */
 const LISTS: ReadonlySet<ViewKind> = new Set<ViewKind>(['map', 'space-work']);

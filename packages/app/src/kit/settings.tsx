@@ -2,18 +2,16 @@
  * The Preferences nav beside every preferences page (VAN-5017, VAN-5075
  * point 5): Your Sprout first, where the hub runs one (VAN-5096), Your account and the spaces the reader owns, with the open
  * page's own sections under its line. An admin page carries Admin's nav in
- * its place (VAN-5075 point 6): the Control room, Sprout with its own pages
- * under it (VAN-5048), then every other room in its group. Where there is no
- * room beside the page, Admin's nav is one list to pick a page from.
+ * its place (VAN-5075 point 6): the Control room, then what is set for
+ * everyone (VAN-5048). Where there is no room beside the page, Admin's nav
+ * is one list to pick a page from.
  */
 import { createContext, Fragment, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
-import { ACCOUNT_LINKS, ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
-import { SPROUT_NAV, SPROUT_ROOM, sproutHref, type SproutPage } from '../../../hub/src/web/sprout-paths.ts';
-import { SPROUT_NAME } from '../../../hub/src/sprout/contract.ts';
+import { ACCOUNT_LINKS, ADMIN_SETUP, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
 import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
@@ -41,66 +39,29 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
   ) : null;
 }
 
-const ROOM = new Map(ADMIN_LINKS.map(([page, label, icon, href]) => [page, { label, icon, href }]));
+/** The line an admin page is, or is under. */
+const adminAt = (nav: SettingsNavModel): string | undefined => {
+  if (sameOn({ admin: 'control' }, nav.on)) return CONTROL_ROOM.href;
+  const at = nav.at ?? '';
+  return ADMIN_SETUP.flatMap((g) => g.links).find((l) => at === l.href || at.startsWith(`${l.href}/`))?.href;
+};
 
-/** Sprout's own lines in Admin's nav, open on every admin page: its first page, then the rest in their groups. */
-function SproutLines({ on, failures }: { readonly on: SproutPage | 'home' | undefined; readonly failures: number }) {
-  return (
-    <>
-      <Line
-        href={SPROUT_ROOM}
-        lead={
-          <span className="ys-leaf">
-            <SproutFace state="resting" size={16} />
-          </span>
-        }
-        label={SPROUT_NAME}
-        on={on === 'home'}
-      />
-      {SPROUT_NAV.map(([group, pages]) => (
-        <div key={group} className="st-sprout" role="group" aria-label={`${SPROUT_NAME}: ${group}`}>
-          <div className="st-ssg" aria-hidden="true">
-            {group}
-          </div>
-          {pages.map(([page, label]) => (
-            <a key={page} className="st-nv sub" href={sproutHref(page)} {...(on === page ? { 'aria-current': 'page' as const } : {})}>
-              <span className="t">{label}</span>
-              {page === 'failures' && failures ? (
-                <span className="st-cnt" title={`${failures} open ${failures === 1 ? 'problem' : 'problems'}`}>
-                  {failures}
-                </span>
-              ) : null}
-            </a>
-          ))}
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** Every admin page in one list, in place of the nav where there is no room beside the page. */
-function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
-  const on = nav.sprout?.on;
-  const at = on ? sproutHref(on === 'home' ? undefined : on) : 'admin' in nav.on && nav.on.admin !== 'control' ? (ROOM.get(nav.on.admin)?.href ?? CONTROL_ROOM.href) : CONTROL_ROOM.href;
+/** Every line of Admin's nav in one list, in place of it where there is no room beside the page. */
+function AdminPick({ at }: { readonly at: string | undefined }) {
   return (
     <div className="st-pagepick">
-      <select className="field" aria-label="Admin page" value={at} onChange={(e) => navigate(e.target.value)}>
+      <select className="field" aria-label="Admin page" value={at ?? ''} onChange={(e) => navigate(e.target.value)}>
+        {at ? null : (
+          <option value="" disabled hidden>
+            Pick a page
+          </option>
+        )}
         <option value={CONTROL_ROOM.href}>{CONTROL_ROOM.label}</option>
-        <option value={SPROUT_ROOM}>{SPROUT_NAME}</option>
-        {SPROUT_NAV.map(([group, pages]) => (
-          <optgroup key={group} label={`${SPROUT_NAME}: ${group}`}>
-            {pages.map(([page, label]) => (
-              <option key={page} value={sproutHref(page)}>
-                {label}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-        {ADMIN_GROUPS.map(([group, pages]) => (
-          <optgroup key={group} label={group}>
-            {pages.map((page) => (
-              <option key={page} value={ROOM.get(page)!.href}>
-                {ROOM.get(page)!.label}
+        {ADMIN_SETUP.map((g) => (
+          <optgroup key={g.title} label={g.title}>
+            {g.links.map((l) => (
+              <option key={l.href} value={l.href}>
+                {l.label}
               </option>
             ))}
           </optgroup>
@@ -110,29 +71,24 @@ function AdminPick({ nav }: { readonly nav: SettingsNavModel }) {
   );
 }
 
-/** Admin's nav, beside every admin page: the Control room, Sprout and its pages, then every other room in its group. */
-function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
+/** Admin's nav, beside every admin page but the Control room: the way back to it, then what is set for everyone (VAN-5048). */
+function AdminNav({ nav, at }: { readonly nav: SettingsNavModel; readonly at: string | undefined }) {
   return (
     <nav className="st-nav" aria-label="Admin">
       <div className="st-title">
         <Icon name="shield" size={16} />
         Admin
       </div>
-      <Line href={CONTROL_ROOM.href} lead={<Icon name={CONTROL_ROOM.icon} size={14} />} label={CONTROL_ROOM.label} on={sameOn({ admin: 'control' }, nav.on)} />
-      <SproutLines on={nav.sprout?.on} failures={nav.sprout?.failures ?? 0} />
-      {ADMIN_GROUPS.map(([group, pages]) => (
-        <Fragment key={group}>
-          <div className="st-sg">{group}</div>
-          {pages.map((page) => {
-            const room = ROOM.get(page)!;
-            const on = sameOn({ admin: page }, nav.on);
-            return (
-              <Fragment key={page}>
-                <Line href={room.href} lead={<Icon name={room.icon} size={14} />} label={room.label} on={on} />
-                {on ? <Sections nav={nav} /> : null}
-              </Fragment>
-            );
-          })}
+      <Line href={CONTROL_ROOM.href} lead={<Icon name={CONTROL_ROOM.icon} size={14} />} label={CONTROL_ROOM.label} on={at === CONTROL_ROOM.href} />
+      {ADMIN_SETUP.map((g) => (
+        <Fragment key={g.title}>
+          <div className="st-sg">{g.title}</div>
+          {g.links.map((l) => (
+            <Fragment key={l.href}>
+              <Line href={l.href} lead={<Icon name={l.icon} size={14} />} label={l.label} on={at === l.href} />
+              {at === l.href ? <Sections nav={nav} /> : null}
+            </Fragment>
+          ))}
         </Fragment>
       ))}
     </nav>
@@ -146,8 +102,8 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   if ('admin' in nav.on)
     return (
       <>
-        <AdminPick nav={nav} />
-        <AdminNav nav={nav} />
+        <AdminPick at={adminAt(nav)} />
+        <AdminNav nav={nav} at={adminAt(nav)} />
       </>
     );
   return (
@@ -204,9 +160,11 @@ export const ReadsOnly = createContext(false);
  */
 export function SettingsShell({ nav, asks = false, children }: { readonly nav: SettingsNavModel; readonly asks?: boolean; readonly children: ReactNode }) {
   const menu = 'account' in nav.on && nav.on.account === 'menu';
+  // The Control room is the one page of Admin's own work, so it takes the whole width (VAN-5048).
+  const alone = sameOn({ admin: 'control' }, nav.on);
   return (
-    <div className={`sett${menu ? ' st-menu-page' : ''}`}>
-      <SettingsNav nav={nav} />
+    <div className={`sett${menu ? ' st-menu-page' : ''}${alone ? ' alone' : ''}`}>
+      {alone ? null : <SettingsNav nav={nav} />}
       <div className={`st-body${nav.wide ? ' wide' : ''}`}>
         {nav.reads ? (
           <>

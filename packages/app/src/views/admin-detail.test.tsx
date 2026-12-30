@@ -4,7 +4,7 @@ import { fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
+import { AdminWorkspace } from './admin-detail.tsx';
 import { normalAddress } from '../../../hub/src/auth/address.ts';
 
 withDom();
@@ -69,32 +69,4 @@ describe('one space in the admin console', () => {
     ]);
   });
 
-});
-
-describe('one person in the admin console', () => {
-  const person = (o: Partial<ViewOf<'admin-person'>> = {}): ViewOf<'admin-person'> => ({
-    kind: 'admin-person',
-    id: 'u2',
-    name: 'Bo',
-    who: normalAddress('user@example.com')!,
-    email: 'user@example.com',
-    since: 'Here since March',
-    pills: [{ text: 'Admin', tone: 'info' }],
-    self: false,
-    viewAs: true,
-    calls: [{ label: 'Take admin away', method: 'PUT', url: '/api/v1/admin/people/u2/admin', body: { admin: false }, confirm: 'Take admin from Bo?' }],
-    sum: 'Bo owns 1 space.',
-    owned: [],
-    memberships: [{ slug: 'harbor', href: '/admin/w/harbor', name: 'Harbor', tone: 'team', sub: 'Team', role: 'author', via: 'a grant to Bo', diagrams: '2' }],
-    ...o,
-  });
-
-  test('a change to their rights asks first and sends its body', async () => {
-    const sent = wire();
-    window.confirm = () => true;
-    const c = drawIn(<AdminPerson view={person()} />).container;
-    fireEvent.click(button(c, 'Take admin away'));
-    await settle();
-    expect(sent).toEqual([{ url: '/api/v1/admin/people/u2/admin', method: 'PUT', body: { admin: false } }]);
-  });
 });

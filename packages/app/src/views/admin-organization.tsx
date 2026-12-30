@@ -2,7 +2,7 @@
  * The Organization room (VAN-5048 points 4 and 7): the scope tree beside
  * the scope it opens, with who may open each of its spaces as a grid, its
  * jobs and spend, and what needs a look there. Its tabs hold who sets the
- * rules, moving things with a preview and Undo, and access.
+ * rules, moving things with a preview and Undo, and the teams.
  */
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -15,7 +15,7 @@ import { AdmSec, ViewAs } from '../kit/admin.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { RulesPart } from './governance.tsx';
-import { AccessPart } from './admin-govern.tsx';
+import { TeamsPart } from './admin-teams.tsx';
 import { userWho } from '../../../hub/src/auth/address.ts';
 
 const ROLE = { author: 'A', viewer: 'V', '': '·' } as const;
@@ -323,7 +323,7 @@ export function AdminOrganization({ view: v }: { readonly view: ViewOf<'admin-or
       ) : null}
       {v.rules ? <RulesPart m={v.rules} /> : null}
       {v.move ? <MovePart m={v.move} /> : null}
-      {v.access ? <AccessPart m={v.access} /> : null}
+      {v.teams ? <TeamsPart m={v.teams} /> : null}
     </div>
   );
 }

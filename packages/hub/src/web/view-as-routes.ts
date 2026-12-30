@@ -6,7 +6,7 @@
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { orgHref } from './organization-paths.ts';
+import { HUB } from './admin-pane/paths.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, notFound, unauthorized } from '../http.ts';
 import { safeReturn } from '../auth/oidc.ts';
@@ -49,7 +49,7 @@ export function viewAsRoutes(ctx: AppContext): Hono<HubEnv> {
     await audit(ctx.db, log, { orgId: real.orgId, who: real.userId, what: 'view_as.start', surface: 'browser', target: `user:${viewed.userId}`, details: { about: viewed.userId, admin: overrides(viewed), reader: viewed.reader === true, teams: viewed.teamIds.length } });
     const from = back(c, ctx.config.PUBLIC_URL, f['back'], '/');
     // A view starts on an admin page, which most people may not open: they start on their own first page.
-    const headers = new Headers({ location: /^\/admin\b/.test(from) && !overrides(viewed) ? '/' : from });
+    const headers = new Headers({ location: /^\/(admin|hub)\b/.test(from) && !overrides(viewed) ? '/' : from });
     headers.append('set-cookie', viewAsCookie(await sealViewAs(ctx.config.SESSION_SECRET, real.userId, viewed.userId), secure));
     return new Response(null, { status: 303, headers });
   });
@@ -59,7 +59,7 @@ export function viewAsRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!real) throw unauthorized();
     const f = await fields(c);
     ctx.log.info('view_as.end', { requestId: c.get('requestId'), userId: real.userId });
-    const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], orgHref({ tab: 'access' })) });
+    const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], HUB) });
     headers.append('set-cookie', clearViewAs(secure));
     return new Response(null, { status: 303, headers });
   });

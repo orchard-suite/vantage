@@ -47,6 +47,14 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/frame/face-cards.tsx: Runs', 'the spaces a person runs, as anyone says it'],
   ['packages/app/src/views/person.tsx: Runs', 'the spaces a person runs, as anyone says it'],
   ['packages/app/src/views/admin-badges.tsx: People who hold it', 'whoever has a badge, not a person on an item'],
+  ['packages/app/src/views/control-room/bits.tsx: holds it and used it', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/bits.tsx: holds it, not used in 30 days', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/bits.tsx: holds it, use not counted', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/bits.tsx: does not hold it', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/sheet.tsx: Runs', 'where a tool runs, as anyone says it'],
+  ['packages/app/src/views/control-room/sheet.tsx: hold it', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/app/src/views/control-room/sheet.tsx: Who holds it', 'a tool a person has, never a person on an item (VAN-5048)'],
+  ['packages/hub/src/web/admin-pane/sheets.ts: Hold it back', 'keeping an app out of Sprout for everyone, not a person on an item'],
   ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);
 

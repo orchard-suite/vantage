@@ -452,7 +452,7 @@ views:
   - id: people
     kind: doc
     title: 'People and roles'
-    line: 'This page explains how to find a person, change what they may do, put people in teams, and see Vantage as someone else sees it.'
+    line: 'This page explains how to find a person, give them a tool, change what they may do, put people in teams, and see Vantage as someone else sees it.'
     file: pages/people.md
     features: [people, view-as]
     was: [view-as]
@@ -464,8 +464,8 @@ views:
     features: [organization]
   - id: hub-settings
     kind: doc
-    title: 'Hub settings'
-    line: 'This page explains the settings that hold for everyone, and the control room, which shows what the hub is doing now and what needs an admin.'
+    title: 'The control room and hub settings'
+    line: 'The control room shows on one page who has what, what it costs, what fails, and what needs an admin. This page explains it, and the settings that hold for everyone.'
     file: pages/hub-settings.md
     features: [hub-settings, control-room]
     was: [control-room]
