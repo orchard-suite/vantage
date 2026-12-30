@@ -25,6 +25,13 @@ import type { Workflow } from './mirror-workflow.ts';
 
 const NAME_MAX = 40;
 
+/** What became of one board of the tracker, for the move report. */
+export interface BoardOutcome {
+  readonly name: string;
+  readonly answer: 'comes across' | 'comes across in part' | 'no answer yet';
+  readonly says: string;
+}
+
 /** What a view leaves out of its board: said on the view, and in the mirror's lines. */
 interface Said {
   readonly note: string;
@@ -124,8 +131,10 @@ const personal = (x: Wanted): boolean => x.q !== undefined && 'query' in x.q && 
 const queryOf = (x: Wanted): string | undefined => (x.q && 'query' in x.q ? x.q.query : undefined);
 const cut = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 3)}...` : text);
 
-/** The views the boards make for one kind, and a line for each thing about them that did not come across. */
-export function boardViews(setup: TrackerSetup, kind: KindRow, w: Workflow, at: BoardsAt, by: string, today: string, before: readonly BoardView[]): { views: BoardView[]; lines: string[] } {
+/** The views the boards make for one kind, a line for each thing about them that did not come across, and what became of each board that shows the kind, by its id. */
+export function boardViews(setup: TrackerSetup, kind: KindRow, w: Workflow, at: BoardsAt, by: string, today: string, before: readonly BoardView[]): { views: BoardView[]; lines: string[]; boards: Map<string, BoardOutcome> } {
+  const boards = new Map<string, BoardOutcome>();
+  const became = (b: SetupBoard, answer: BoardOutcome['answer'], says: string): void => void boards.set(b.id, { name: b.name, answer, says });
   const lines: string[] = [];
   const groups = new Map<string, Wanted[]>();
   for (const board of setup.boards) {
@@ -150,9 +159,16 @@ export function boardViews(setup: TrackerSetup, kind: KindRow, w: Workflow, at: 
       chosen.push({ name: x.board.name, w: x, query: queryOf(x) });
       mine.length = 0;
     } else chosen.push({ name: `${at.own.at.project} board`, w: group[0]!, query: undefined, everyone: true });
-    for (const x of mine) lines.push(`board ${x.board.name}: shows one person's items, which Mine shows on every view`);
+    for (const x of mine) {
+      lines.push(`board ${x.board.name}: shows one person's items, which Mine shows on every view`);
+      became(x.board, 'comes across', 'Shows one person their own work, which Mine does on every view.');
+    }
   }
-  for (const c of chosen) if (c.w.said) lines.push(`board ${c.w.board.name}: ${c.w.said.line}`);
+  for (const c of chosen) {
+    if (c.w.said) lines.push(`board ${c.w.board.name}: ${c.w.said.line}`);
+    // A view that stands for boards of one person each has none of their filters: Mine is each one's.
+    if (!boards.has(c.w.board.id)) became(c.w.board, c.w.said ? 'comes across in part' : 'comes across', c.w.said ? `Is a shared view with its columns. ${c.w.said.note}` : 'Is a shared view with its columns, limits, and filter.');
+  }
   const mineBefore = new Map(before.filter((v) => v.by === by).map((v) => [v.id, v]));
   const taken = new Set(before.filter((v) => v.by !== by).map((v) => v.id));
   const views: BoardView[] = [];
@@ -168,11 +184,22 @@ export function boardViews(setup: TrackerSetup, kind: KindRow, w: Workflow, at: 
     const problem = view.success ? columnsProblem(kind.definition, view.data.columns) : view.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     if (problem || !view.success) {
       lines.push(`board ${c.w.board.name}: makes no view, as ${problem}`);
+      became(c.w.board, 'no answer yet', `It makes no view here, as ${problem}.`);
       continue;
     }
     views.push(view.data);
   }
-  return { views, lines };
+  return { views, lines, boards };
+}
+
+const WORST: readonly BoardOutcome['answer'][] = ['no answer yet', 'comes across in part', 'comes across'];
+
+/** Every board once, with the least any kind it shows made of it; one that shows none of the kinds has no answer. */
+export function boardOutcomes(boards: readonly SetupBoard[], byKind: readonly ReadonlyMap<string, BoardOutcome>[]): BoardOutcome[] {
+  return boards.map((b) => {
+    const each = byKind.flatMap((k) => k.get(b.id) ?? []);
+    return each.sort((x, y) => WORST.indexOf(x.answer) - WORST.indexOf(y.answer))[0] ?? { name: b.name, answer: 'no answer yet', says: "It shows none of this copy's work." };
+  });
 }
 
 /** The board's views with the mirror's own replaced by these, a person's kept, at most as many as a board keeps. */

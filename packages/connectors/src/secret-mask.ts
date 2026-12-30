@@ -141,7 +141,7 @@ function maskFact(v: Fact, m: (s: string) => string): Fact {
  * Every text a batch brings in, masked: tickets (title, body, text fields,
  * comments, history), entities (name, subtitle, description, facts, the
  * facts a box shows, what is open on them), open items, commits (title
- * and diff), and a tracker's versions (name and description). Keys, ids, links, and times are left as they are: they name
+ * and diff), a tracker's versions (name and description), and what a team uses in it (names, details, and queries). Keys, ids, links, and times are left as they are: they name
  * things, and a secret is never one.
  */
 export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally: MaskTally } {
@@ -173,13 +173,14 @@ export function maskBatch(batch: Batch): { readonly batch: Batch; readonly tally
   return { batch: out, tally };
 }
 
-/** A tracker's setup with every text a person wrote masked: its versions' names and descriptions, and its dashboards' names, titles, and queries. */
+/** A tracker's setup with every text a person wrote masked: its versions' names and descriptions, its dashboards' names, titles, and queries, and what its team uses. */
 function maskSetup(s: TrackerSetup, m: (text: string) => string): TrackerSetup {
-  const { versions, dashboards } = s;
+  const { versions, dashboards, uses } = s;
   return {
     ...s,
     ...(versions ? { versions: { ...versions, list: versions.list.map((v) => ({ ...v, name: m(v.name), ...(v.description !== undefined ? { description: m(v.description) } : {}) })) } } : {}),
     ...(dashboards ? { dashboards: { ...dashboards, list: dashboards.list.map((d) => ({ ...d, name: m(d.name), tiles: d.tiles.map((t) => ({ ...t, title: m(t.title) })) })), filters: dashboards.filters.map((f) => ({ ...f, name: m(f.name), ...(f.jql !== undefined ? { jql: m(f.jql) } : {}) })) } } : {}),
+    ...(uses ? { uses: { ...uses, parts: uses.parts.map((p) => ({ ...p, things: p.things.map((x) => ({ ...x, name: m(x.name), ...(x.about !== undefined ? { about: m(x.about) } : {}), ...(x.query !== undefined ? { query: m(x.query) } : {}) })) })) } } : {}),
   };
 }
 

@@ -33,6 +33,7 @@ export function setupRoutes(o: { refused?: number; workflows?: number; versions?
     { match: /\/field\/search\?/, json: { values: [] } },
     o.refused ? { match: /\/project\/BCN\/statuses$/, json: { errorMessages: ['no'] }, status: o.refused } : { match: /\/project\/BCN\/statuses$/, file: 'jira-project-statuses.json' },
     o.versions ? { match: /\/project\/BCN\/versions$/, json: { errorMessages: ['no'] }, status: o.versions } : { match: /\/project\/BCN\/versions$/, file: 'jira-project-versions.json' },
+    { match: /\/project\/BCN$/, json: { id: '10000', key: 'BCN', name: 'Beacon' } },
     { match: /\/agile\/1\.0\/board\?projectKeyOrId=BCN/, file: 'jira-boards.json' },
     ...[1, 2, 3, 4].map((id) => ({ match: new RegExp(`/agile/1\\.0/board/${id}/configuration$`), file: `jira-board-${id}-configuration.json` })),
     { match: /\/filter\/102$/, json: { errorMessages: ['The filter is private'] }, status: 403 },

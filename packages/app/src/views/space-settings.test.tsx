@@ -133,5 +133,23 @@ describe("a space's settings, for its owner", () => {
     expect(said).toEqual(['Switch over from Jira SHOP?']);
     expect(sent[1]).toEqual({ url: `${API}/mirror`, method: 'DELETE', body: undefined });
   });
-});
 
+  test('a copy says how much of what its team uses comes across, who has no account, and what could not be read', () => {
+    const report = {
+      read: '2026-12-01T15:00:00.000Z',
+      across: 199,
+      total: 200,
+      parts: [{ part: 'filters' as const, lines: [{ name: 'Dusty', answer: 'not used' as const, says: 'Last used 2020-01-01.' }, { name: 'Late work', answer: 'no answer yet' as const, says: 'It cannot be read here.' }] }],
+      people: { count: 2, open: 3, names: [{ name: 'Zed', open: 3 }, { name: 'Cy', open: 0 }] },
+      unread: [{ part: 'queues' as const, why: 'Jira answered 403.', reach: 'Service Desk Team' }],
+    };
+    const c = drawIn(<SpaceSettingsView view={owner({ move: { tracker: 'Jira', project: 'SHOP', when: 'today', report } })} />).container.querySelector('#sp-move')!;
+    // One thing short of all is never 100%.
+    expect(c.textContent).toContain('99% comes across');
+    expect(c.textContent).toContain('2 people have no account here');
+    expect(c.textContent).toContain('They hold 3 open items: Zed (3).');
+    expect(c.textContent).toContain('Queues: Jira answered 403. To open it: Service Desk Team.');
+    expect([...c.querySelectorAll('.mv-part li b')].map((b) => b.textContent)).toEqual(['Late work', 'Dusty']);
+    expect(c.querySelector('.mv-part summary')?.textContent).toBe('Filters 0 of 1 come across');
+  });
+});

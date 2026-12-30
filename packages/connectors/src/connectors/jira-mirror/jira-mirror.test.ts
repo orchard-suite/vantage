@@ -296,3 +296,20 @@ test('a run between nets reads only the tickets the tracker\'s events named; a n
   }
 });
 
+
+test('what the team uses in Jira is read about once a day, never by a run that reads every ticket, and a run between nets keeps its mark', async () => {
+  const at = (hours: number): string => new Date(Date.parse(TEST_NOW) - hours * 3_600_000).toISOString();
+  const from = (uses?: string) => keptStore({ 'jira-mirror:since': at(1), 'jira-mirror:files': {}, 'jira-mirror:owed': {}, ...(uses ? { 'jira-mirror:uses': uses } : {}) });
+  const uses = async (r: ReturnType<typeof run>) => (await r.batches)[0]!.setup?.uses?.read;
+  expect(await uses(run())).toBeUndefined();
+  const first = run(from());
+  expect(await uses(first)).toBe(TEST_NOW);
+  expect(first.kept.entries()['jira-mirror:uses']).toBe(TEST_NOW);
+  const again = run(from(at(2)));
+  expect(await uses(again)).toBeUndefined();
+  expect(again.kept.entries()['jira-mirror:uses']).toBe(at(2));
+  expect(await uses(run(from(at(24))))).toBe(TEST_NOW);
+  const between = run(from(at(2)), [], {}, { ...config, keys: ['BCN-1'], keysOnly: true });
+  await between.batches;
+  expect(between.kept.entries()['jira-mirror:uses']).toBe(at(2));
+});

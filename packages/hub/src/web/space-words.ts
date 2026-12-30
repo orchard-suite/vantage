@@ -12,3 +12,9 @@ export const DELETE_RULE_TEXT: Readonly<Record<DeleteRule, string>> = { makers: 
 
 export const ROLE_TEXT = { filer: 'Can file requests', viewer: 'Can view', author: 'Can edit' } as const;
 export type MemberRole = keyof typeof ROLE_TEXT;
+
+/** The share of what a team uses in its tracker that comes across, as a whole percent, never rounded up: 100% means all of it. */
+export const percentAcross = (c: { readonly across: number; readonly total: number }): string => `${c.total ? Math.floor((c.across / c.total) * 100) : 0}%`;
+
+/** The address of a space's move report. */
+export const moveReportHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}#sp-move`;
