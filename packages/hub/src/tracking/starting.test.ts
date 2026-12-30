@@ -5,8 +5,15 @@ import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { cutOf } from '../sprout/resume.ts';
+import { hostedChats } from '../sprout/chats.ts';
+import { nameOn } from '../sprout/hosted-names.ts';
+import { SHARED_HOST } from '../sprout/hosts.ts';
+import { markedSummary } from '../sprout/marks.ts';
+import { refreshPlan } from '../sprout/plan-refresh.ts';
 import { startConversation } from '../sprout/start.ts';
-import { append as appendEvents } from '../sprout/store.ts';
+import { append as appendEvents, conversationById, createConversation } from '../sprout/store.ts';
+import { tidyConversations } from '../sprout/tidy.ts';
+import { planRefresh } from '../web/plan-refresh.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { abort } from './abort.ts';
@@ -278,6 +285,33 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect(await refusal(put(ctx, w.p, { item: w.one, title: 'Cache the prices' }, 'k8'))).toBe('not refused');
     await w.pass();
     expect((await w.chats(w.two)).length).toBe(1);
+  });
+
+  test("an agent that reads a plan again has the agent's emoji, and its chat is put away once it answered and not before, and is still the one its person's words go to", async () => {
+    const w = await pressed();
+    const { ctx } = w.t;
+    const key = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Prices week', labels: { goal: 'Prices come from one cache' } }, 'k-plan')).key;
+    for (const k of [w.one, w.two]) await put(ctx, w.p, { item: k, plan: key }, `k-${k}`);
+    const plan = (await findItem(ctx, w.p, key)).item;
+    const chat = await createConversation(ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'harbor-large', SHARED_HOST, undefined, undefined, { id: plan.id, works: 'refresh' });
+    const rests = (turn: string) => appendEvents(ctx.db, chat.id, [{ kind: 'turn.ended', turn, outcome: 'done', model: 'harbor-large', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 900 }, { kind: 'state', state: 'done' }]);
+    const stands = async () => [(await tidyConversations(ctx)).settled.length, (await conversationById(ctx.db, chat.id))!.settled_why, (await planRefresh(ctx, w.p, plan, [w.one, w.two]))?.state];
+    expect([nameOn(chat, { text: 'Read it.', points: null, attachments: null }).mark, (await markedSummary(ctx, w.p, chat)).mark?.works]).toEqual(['🤖', 'refresh']);
+    await appendEvents(ctx.db, chat.id, [{ kind: 'sent', id: 'msg_1', text: 'Read this plan again.' }]);
+    await rests('trn_1');
+    // Its turn ended with no answer: its person sees that it stopped.
+    expect(await stands()).toEqual([0, null, 'stopped']);
+    const answer = (title: string, n: string, item?: string) =>
+      put(ctx, w.session, { ...(item ? { item } : { kind: `${w.own.slug}/proposals` }), title, body: `Read it.\n\n\`\`\`proposal\nreason: One goes first.\nrefresh: { plan: ${key}, read: [${w.one}, ${w.two}] }\nchanges:\n  - { id: o, do: arrange, plan: ${key}, items: [${w.two}, ${w.one}] }\n\`\`\`\n` }, n);
+    const { key: filed } = await answer('Read the prices plan again', 'a1');
+    expect(await stands()).toEqual([1, 'finished', 'ready']);
+    expect((await refreshPlan(ctx, hostedChats(ctx), w.p, key, 'Leave the order.')).conversation).toBe(chat.id);
+    expect(await stands()).toEqual([0, null, 'reading']);
+    await ctx.db.query('delete from sprout_queue where conversation_id = $1', [chat.id]);
+    await rests('trn_2');
+    expect(await stands()).toEqual([0, null, 'ready']);
+    await answer('Read the prices plan once more', 'a2', filed);
+    expect(await stands()).toEqual([1, 'finished', 'ready']);
   });
 
   test('an answer whose session is gone starts one builder, which reads the answer first, and never a second; one whose session may still wake starts none', async () => {

@@ -75,7 +75,7 @@ async function standOf(ctx: AppContext, p: Principal, r: MarkRow, reach: Reach):
 
 /** One conversation's mark, from its row and its item's kind. */
 function markOf(r: MarkRow, def: KindDef, stand: ChatStand | undefined): ChatMark {
-  const works = r.works === 'refresh' ? null : r.works;
+  const { works } = r;
   const tag = works === 'start' ? BUILDING : works === 'step' && r.step ? (stateOf(def, r.step)?.text ?? r.step) : undefined;
   return {
     key: r.key,

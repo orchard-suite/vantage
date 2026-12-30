@@ -27,6 +27,7 @@ export function settlesWhen(c: Pick<ConversationSummary, 'mark' | 'settledAt'>):
   const m = c.mark;
   if (!m?.works || (m.finished && !c.settledAt)) return null;
   if (m.works === 'start') return 'This chat settles itself when its builder is done or has to wait.';
+  if (m.works === 'refresh') return 'This chat settles itself when the plan is read and its changes are ready.';
   return `This chat settles itself when ${m.approves ? `the ${m.approves} is approved` : `${m.tag ?? 'this step'} ends`}.`;
 }
 

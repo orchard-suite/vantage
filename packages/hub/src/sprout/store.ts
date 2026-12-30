@@ -167,6 +167,9 @@ export async function conversationById(db: Db, id: string): Promise<Conversation
   return maybe<ConversationRow>(db, 'select * from sprout_conversations where id = $1', [id]);
 }
 
+/** The hub put it away: a builder whose item waits, or a plan's read that gave its answer. */
+const HUB_AWAY = "(settled_why = 'paused' or (settled_why = 'finished' and works = 'refresh'))";
+
 /** The summary columns an event moves, beside the place and the time every event moves. */
 function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unknown[] } {
   // The last event of a kind in the batch is the one that holds.
@@ -185,8 +188,8 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   for (const b of bodies) {
     if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null, settled_why = null, active_key = null');
     else if (b.kind === 'turn.ended') times.add(', ended_at = now()');
-    // A builder the hub put off the list while its item waited may begin a turn itself, as work it left running ends: it works, so it is back in the list.
-    else if (b.kind === 'turn.started' && !bodies.some((x) => x.kind === 'sent' || x.kind === 'queued')) times.add(", unsettled_at = case when settled_why = 'paused' then now() else unsettled_at end, settled_at = case when settled_why = 'paused' then null else settled_at end, settled_why = nullif(settled_why, 'paused')");
+    // An agent the hub put off the list may begin a turn itself, as work it left running ends: it works, so it is back in the list.
+    else if (b.kind === 'turn.started' && !bodies.some((x) => x.kind === 'sent' || x.kind === 'queued')) times.add(`, unsettled_at = case when ${HUB_AWAY} then now() else unsettled_at end, settled_at = case when ${HUB_AWAY} then null else settled_at end, settled_why = case when ${HUB_AWAY} then null else settled_why end`);
     else if (b.kind === 'state') times.add(', state_at = now()');
   }
   return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join('') + [...times].join(''), params: [...last.values()] };

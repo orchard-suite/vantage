@@ -16,7 +16,7 @@ import { ageText, isAway, NO_SPACE, chatTurn, type DotKind, type Turn } from './
 
 export const kindOf = (c: Pick<ConversationSummary, 'day' | 'mark'>): ChatKind => chatKind({ day: c.day, works: c.mark?.works });
 
-const KIND_NAME: Record<ChatKind, string> = { chief: CHIEF, build: 'Builder', shape: 'Shaping', sprout: 'Sprout chat' };
+const KIND_NAME: Record<ChatKind, string> = { chief: CHIEF, build: 'Builder', shape: 'Shaping', check: 'Plan check', sprout: 'Sprout chat' };
 
 /** The kind in words: a step goes by its own name, so a team that renames one reads its own word. */
 export const kindWords = (c: Pick<ConversationSummary, 'day' | 'mark'>): string => (kindOf(c) === 'shape' ? (c.mark?.tag ?? KIND_NAME.shape) : KIND_NAME[kindOf(c)]);
