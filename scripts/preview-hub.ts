@@ -39,6 +39,7 @@ import { seedPictures } from './preview-seed-pictures.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedStepChats } from './preview-seed-chats.ts';
+import { seedSources } from './preview-seed-sources.ts';
 import { seedChats } from './preview-seed-guide-chats.ts';
 import { seedSproutAdmin } from './preview-seed-sprout-admin.ts';
 import { seedRoom } from './preview-seed-room.ts';
@@ -360,6 +361,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedWakes(t, { orgId: DEFAULT_ORG, userId: ada.id }, { shipped: [named(27), named(28)], stopped: named(3), yours: named(20), answered: { key: sizes.key, title: 'The beta group sees sizes in its own units' }, buried: named(24), open: { key: drafted.key, title: 'Draft a reply to the newest message in the inbox' }, step: named(4) });
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
   await seedChats(t, { orgId: DEFAULT_ORG, userId: ada.id });
+  await seedSources(t, { orgId: DEFAULT_ORG, userId: ada.id }, (path) => call(t, ada.headers, 'GET', path));
   await seedComments(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedCorrections(t, [ada, sam, bob, cy]);

@@ -30,12 +30,12 @@ describe('a transcript', () => {
       { kind: 'tool.started', turn: 't1', call: 'k2', name: 'inner', input: {}, parent: 'k1' },
       { kind: 'text', turn: 't1', block: 3, delta: 'It is 4 coins.' },
       { kind: 'sent', id: 'm2', text: 'Thanks' },
-      { kind: 'turn.things', turn: 't1', sources: [{ tool: 'vantage_read', how: 'read', address: 'SW-6', title: 'Clone the template', link: 'https://hub.example.com/w/shop/work/SW-6' }, { tool: 'vantage_find', how: 'found', address: 'SW-7' }], links: {}, asks: [] },
+      { kind: 'turn.things', turn: 't1', sources: [{ how: 'read', app: 'vantage', name: 'Vantage', call: 'k1', at, address: 'SW-6', title: 'Clone the template', link: 'https://hub.example.com/w/shop/work/SW-6' }, { how: 'search', app: 'orrery', name: 'Orrery', call: 'k3', at, title: 'coffee', count: 2 }], links: {}, asks: [] },
     ])) t.add(e);
     const text = t.text();
     expect(text).toContain('## You\n\nWhat does the shop charge?\n\nFiles: shop.png\n');
     // What the turn read closes its own answer, though the hub kept it after the next message.
-    expect(text).toContain('## Sprout\n\nLet me look.\n\n_Used vantage_read._\n\nIt is 4 coins.\n\n_Read: [SW-6 Clone the template](https://hub.example.com/w/shop/work/SW-6), found 1 more in searches._\n');
+    expect(text).toContain('## Sprout\n\nLet me look.\n\n_Used vantage_read._\n\nIt is 4 coins.\n\n_Read: [SW-6 Clone the template](https://hub.example.com/w/shop/work/SW-6). Searched: "coffee" in Orrery (2 matches)._\n');
     expect(text).not.toContain('secret plan');
     expect(text).not.toContain('inner');
     expect(text.indexOf('4 coins')).toBeLessThan(text.indexOf('## You\n\nThanks'));

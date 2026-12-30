@@ -17,5 +17,5 @@ export function fileIcon(name: string): string | undefined {
   return type && `${ASSETS}/item-types/32/${type}.svg`;
 }
 
-/** The icon of the place a file lives. */
-export const homeIcon = (home: FileHome): string => `${ASSETS}/brand-icons/product/svg/${home}_32x1.svg`;
+/** The icon of the place a file lives, or of the Microsoft app a message is in. */
+export const homeIcon = (home: FileHome | 'outlook' | 'teams'): string => `${ASSETS}/brand-icons/product/svg/${home}_32x1.svg`;

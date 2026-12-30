@@ -2,7 +2,8 @@
 /**
  * The conversation's panel, from T3's right panel: inline beside the chat,
  * as wide as a drag on its edge leaves it, or a sheet over the chat on a
- * narrow screen. It can fill the page. Its tabs are side chats; with none
+ * narrow screen. It can fill the page. Its tabs are side chats, and the
+ * source of an answer; with none
  * open it offers what it can show. Closing a side chat nobody wrote in
  * deletes it. The panel's keys and its toggle in the header live here.
  */
@@ -27,6 +28,7 @@ import { rightPanelStore, useRightPanel, type RightPanelSurface } from './panel-
 import { PanelTabs } from './panel-tabs.tsx';
 import type { SideChat } from './side-chat.ts';
 import { SideThreadPane } from './side-thread-pane.tsx';
+import { SourcePane } from './source-pane.tsx';
 import type { PanelWidth } from './use-panel-width.ts';
 
 export const RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY = '(max-width: 980px)';
@@ -97,6 +99,7 @@ export function RightPanel({ conversationId, sideChat, configured, size, onFork 
   const close = (surfaces: readonly RightPanelSurface[]) => {
     rightPanelStore.closeSurfaces(ref, surfaces.map((s) => s.id));
     for (const surface of surfaces) {
+      if (surface.kind !== 'thread') continue;
       if (!isUnusedSideChat(summaries.get(surface.threadId), conversations.of(surface.threadId).read())) continue;
       void deleteConversation(surface.threadId).then(
         () => {
@@ -141,7 +144,7 @@ export function RightPanel({ conversationId, sideChat, configured, size, onFork 
     <div {...workspaceAreaProps('panel', 3, 'Space panel')} className="flex min-h-0 flex-1 flex-col bg-panel outline-none" data-right-panel>
       <PanelTabs surfaces={panel.surfaces} activeSurfaceId={panel.activeSurfaceId} summaries={summaries} actions={actions} onActivate={(s) => rightPanelStore.activateSurface(ref, s.id)} onClose={close} layoutControls={layoutControls} />
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
-        {active === null ? <PanelLauncher open={panel.open} actions={actions} /> : <SideThreadPane key={active.id} parentId={ref} surface={active} configured={configured} onClose={() => close([active])} onFork={onFork} />}
+        {active === null ? <PanelLauncher open={panel.open} actions={actions} /> : active.kind === 'source' ? <SourcePane conversationId={ref} at={active} /> : <SideThreadPane key={active.id} parentId={ref} surface={active} configured={configured} onClose={() => close([active])} onFork={onFork} />}
       </div>
     </div>
   );

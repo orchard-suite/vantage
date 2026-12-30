@@ -10,10 +10,11 @@ import type { SproutAttachment } from './attachment-kinds.ts';
 import { isHeld, type ActOutcome, type HeldAct } from './held-shape.ts';
 import { isOfferCard, isOfferEnd, type OfferCard, type OfferEnd, type OfferPress } from './offer-shape.ts';
 import type { ConversationSummary } from './summary-shape.ts';
-import { isMadeThing, isTurnThings, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
+import { isMadeThing, isTurnThings, type HeldMark, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
+import type { Mark } from './fact-marks.ts';
 
 export type { ActOutcome, HeldAct, VoiceLine } from './held-shape.ts';
-export type { MadeThing, Source, TurnLink } from './turn-things-shape.ts';
+export type { HeldMark, MadeThing, Match, Source, TurnLink } from './turn-things-shape.ts';
 export type { AskedQuestion } from './asked-shape.ts';
 export type { NewsLine } from '../tracking/wake-words.ts';
 export { attachmentPath, forkPath, pagePath, questionsPath, rowsPath, rowsSavePath, SPROUT_API } from './paths.ts';
@@ -152,8 +153,8 @@ export type EventBody =
   /** The message waits to be let in: every slot is taken (`slots`), its person already runs as many turns as one person may (`person`), or holds as many conversations open on the shared host as one may (`hosted`). */
   | { readonly kind: 'queue.waiting'; readonly id: string; readonly why: 'slots' | 'person' | 'hosted' }
   | { readonly kind: 'turn.started'; readonly turn: string; readonly model: string }
-  /** More of the answer's text, or of its thinking: `block` counts the answer's parts from 0. */
-  | { readonly kind: 'text'; readonly turn: string; readonly block: number; readonly delta: string }
+  /** More of the answer's text, or of its thinking: `block` counts the answer's parts from 0. `marks`: where in this piece a fact says what it rests on (fact-marks.ts); the words themselves hold none. */
+  | { readonly kind: 'text'; readonly turn: string; readonly block: number; readonly delta: string; readonly marks?: readonly Mark[] }
   | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
   /** A tool call; `parent` is the call of the subagent it runs under. */
   | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
@@ -179,7 +180,7 @@ export type EventBody =
   | { readonly kind: 'tuned.undone'; readonly version: number }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** What an ended turn rests on and names, kept by the hub once it ends (VANW-151): the things it read or found, each key its words name with its title and page, and the keys among them that wait on the person, whose own cards show under the answer. */
-  | { readonly kind: 'turn.things'; readonly turn: string; readonly sources: readonly Source[]; readonly links: Readonly<Record<string, TurnLink>>; readonly asks: readonly string[] }
+  | { readonly kind: 'turn.things'; readonly turn: string; readonly sources: readonly Source[]; readonly links: Readonly<Record<string, TurnLink>>; readonly asks: readonly string[]; readonly marks?: readonly HeldMark[] }
   /** A subagent or background task, and its end. */
   | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
   | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
@@ -443,7 +444,7 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'turn') && str(o, 'model');
     case 'text':
     case 'thinking':
-      return str(o, 'turn') && num(o, 'block') && str(o, 'delta');
+      return str(o, 'turn') && num(o, 'block') && str(o, 'delta') && (o['marks'] === undefined || (Array.isArray(o['marks']) && o['marks'].every((m: unknown) => isObject(m) && num(m, 'at') && str(m, 'says'))));
     case 'tool.started':
       return str(o, 'turn') && str(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
     case 'tool.progress':

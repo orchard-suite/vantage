@@ -2,7 +2,8 @@
 /**
  * The panel beside each conversation, from T3's right panel store: whether
  * it is open and fills the page, the tabs it holds, and which one shows. A
- * tab is a side chat today; T3's browser, terminal, file, diff, pull
+ * tab is a side chat, or the thing a fact of an answer rests on
+ * (VANW-7618), one tab that shows the source last pressed; T3's browser, terminal, file, diff, pull
  * request, and device tabs need a machine Sprout does not have. Each
  * conversation keeps its own panel, and the panel outlives a reload.
  */
@@ -15,7 +16,19 @@ export interface ThreadSurface {
   readonly threadId: string;
 }
 
-export type RightPanelSurface = ThreadSurface;
+/** The source of an answer shown beside it, at the words a fact rests on. */
+export interface SourceSurface {
+  readonly id: 'source';
+  readonly kind: 'source';
+  readonly turn: string;
+  /** Its place among its turn's sources. */
+  readonly index: number;
+  /** The exact words to show it at, and the call whose answer has them where it is not the source's own. */
+  readonly says?: string;
+  readonly call?: string;
+}
+
+export type RightPanelSurface = ThreadSurface | SourceSurface;
 
 export interface ThreadRightPanelState {
   readonly open: boolean;
@@ -31,6 +44,15 @@ type ByThread = Readonly<Record<string, ThreadRightPanelState>>;
 
 const threadSurface = (threadId: string): ThreadSurface => ({ id: `thread:${threadId}`, kind: 'thread', threadId });
 
+/** A saved tab as one it can show; none for a kind it does not know. */
+function surfaceOf(saved: unknown): RightPanelSurface[] {
+  if (typeof saved !== 'object' || saved === null) return [];
+  const s = saved as Readonly<Record<string, unknown>>;
+  if (s['kind'] === 'thread' && typeof s['threadId'] === 'string') return [threadSurface(s['threadId'])];
+  if (s['kind'] === 'source' && typeof s['turn'] === 'string' && typeof s['index'] === 'number') return [{ id: 'source', kind: 'source', turn: s['turn'], index: s['index'], ...(typeof s['says'] === 'string' ? { says: s['says'] } : {}), ...(typeof s['call'] === 'string' ? { call: s['call'] } : {}) }];
+  return [];
+}
+
 /** Keeps the tabs it can show from what was saved, and drops the rest. */
 export function migratePersistedRightPanelState(persisted: unknown): ByThread {
   if (typeof persisted !== 'object' || persisted === null) return {};
@@ -38,7 +60,7 @@ export function migratePersistedRightPanelState(persisted: unknown): ByThread {
   for (const [key, value] of Object.entries(persisted)) {
     if (typeof value !== 'object' || value === null) continue;
     const raw = value as Partial<Record<keyof ThreadRightPanelState, unknown>>;
-    const surfaces = Array.isArray(raw.surfaces) ? raw.surfaces.flatMap((s: unknown) => (typeof s === 'object' && s !== null && 'kind' in s && s.kind === 'thread' && 'threadId' in s && typeof s.threadId === 'string' ? [threadSurface(s.threadId)] : [])) : [];
+    const surfaces = Array.isArray(raw.surfaces) ? raw.surfaces.flatMap(surfaceOf) : [];
     const activeSurfaceId = typeof raw.activeSurfaceId === 'string' && surfaces.some((s) => s.id === raw.activeSurfaceId) ? raw.activeSurfaceId : (surfaces[0]?.id ?? null);
     out[key] = { open: raw.open === true, maximized: raw.maximized === true, surfaces, activeSurfaceId };
   }
@@ -104,6 +126,11 @@ export const rightPanelStore = {
     if (threadId === ref) return;
     const surface = threadSurface(threadId);
     update(ref, (current) => ({ ...current, open: true, surfaces: current.surfaces.some((s) => s.id === surface.id) ? current.surfaces : [...current.surfaces, surface], activeSurfaceId: surface.id }));
+  },
+  /** Shows a source of an answer in the panel's one tab for them. */
+  openSource(ref: string, source: Omit<SourceSurface, 'id' | 'kind'>): void {
+    const surface: SourceSurface = { id: 'source', kind: 'source', ...source };
+    update(ref, (current) => ({ ...current, open: true, surfaces: current.surfaces.some((s) => s.id === 'source') ? current.surfaces.map((s) => (s.id === 'source' ? surface : s)) : [...current.surfaces, surface], activeSurfaceId: 'source' }));
   },
   activateSurface(ref: string, surfaceId: string): void {
     update(ref, (current) => (current.activeSurfaceId === surfaceId || !current.surfaces.some((s) => s.id === surfaceId) ? current : { ...current, activeSurfaceId: surfaceId }));

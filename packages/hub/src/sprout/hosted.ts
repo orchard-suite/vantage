@@ -42,6 +42,7 @@ import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
 import { calledIn } from './persona-follow.ts';
 import { keep, lock, put, type Hosted } from './hosted-row.ts';
+import { addWords, endWords } from './hosted-marks.ts';
 import { pickModel } from './model-pick.ts';
 import { runRepository } from './run-repository.ts';
 import { claimStarted } from '../tracking/liveness.ts';
@@ -384,6 +385,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       bodies = [];
     };
     let place = at.n;
+    const open = at.marks;
     let relays: boolean | undefined;
     for (const f of frames) {
       // Events count only while the conversation is open: one that comes after the hub stopped it is of a session the hub let go.
@@ -400,6 +402,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       for (const e of gone ? [...(await owedBy(tx, at, gone)), gone] : [f.event]) {
         // An event this hub does not know keeps its place, and shows nothing.
         if (e.kind === 'passed') continue;
+        endWords(bodies, at, e);
         if (e.kind === 'text' && at.waited !== null) {
           ctx.metrics.sproutHostFirstWord.record(Math.max(0, at.waited), startOf(key, at.template));
           await untime(tx, at);
@@ -424,6 +427,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
             bodies.push({ kind: 'turn.started', turn: e.turn, model: e.model }, ...(e.message === '' ? [{ kind: 'state' as const, state: 'working' as const }] : []));
             break;
           case 'text':
+            addWords(bodies, at, e);
+            break;
           case 'thinking': {
             const last = bodies.at(-1);
             if (last && last.kind === e.kind && last.turn === e.turn && last.block === e.block) bodies[bodies.length - 1] = { ...last, delta: last.delta + e.delta };
@@ -477,6 +482,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
     }
     await flush();
     if (at.state === 'open') await keep(tx, at, { n: place, turn: at.turn });
+    if (at.marks !== open) await keep(tx, at, { marks: at.marks });
   });
   // What each ended turn keeps is kept once its end is: outside the host's transaction, so a slow resolve never holds the line. So is each skill a call used.
   for (const c of calls) noteSkillUse(ctx, c.conv, c.e);

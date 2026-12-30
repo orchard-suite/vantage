@@ -8,8 +8,7 @@
  * (VAN-5028 point 11), and one saved before the hub kept its changes takes
  * it from the versions its store keeps. A document is dragged by its card to a space or a
  * folder to keep it there, and a file into the chat's box as a mention.
- * The chat's own card: T3 Code has no thing for it to open. Beside it, a
- * line links each thing the steps read, each opening the same way (VANW-151).
+ * The chat's own card: T3 Code has no thing for it to open.
  */
 import { createContext, use, useEffect, useState } from 'react';
 import { send } from '../../lib/api.ts';
@@ -161,54 +160,5 @@ function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {
         Open
       </Button>
     </section>
-  );
-}
-
-/** How many things the line names before it folds the rest. */
-const READ_SHOWN = 5;
-
-type Thing = TimelineRowOf<'read'>['things'][number];
-
-const nameOf = (t: Thing): string => (t.title && t.address && !t.title.includes(t.address) ? `${t.address} ${t.title}` : (t.title ?? t.address ?? t.link ?? ''));
-
-/** What a turn read, as links that open beside the chat the way a card does, and what it only found, folded to a count (VANW-151). */
-export function ReadRow({ row }: { readonly row: TimelineRowOf<'read'> }) {
-  const open = use(OpenThingCtx);
-  const [all, setAll] = useState(false);
-  const read = row.things.filter((t) => t.how === 'read');
-  const found = row.things.filter((t) => t.how === 'found');
-  const first = read.length ? read : found;
-  const shown = all ? row.things : first.slice(0, READ_SHOWN);
-  const more = row.things.length - shown.length;
-  return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted text-xs" data-row="read">
-      <span className="font-medium">{read.length ? 'Read' : 'Found'}</span>
-      {shown.map((t) =>
-        t.href ? (
-          <a
-            key={t.href}
-            href={t.href}
-            className="max-w-full truncate text-ink hover:underline"
-            title={nameOf(t)}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              open(t.href!);
-            }}
-          >
-            {nameOf(t)}
-          </a>
-        ) : (
-          <span key={nameOf(t)} className="max-w-full truncate text-ink">
-            {nameOf(t)}
-          </span>
-        ),
-      )}
-      {more > 0 ? (
-        <button type="button" className="text-muted hover:underline" onClick={() => setAll(true)}>
-          {read.length && found.length && !all ? `and ${read.length - shown.length > 0 ? `${read.length - shown.length} more, ` : ''}${found.length} found` : `and ${more} more`}
-        </button>
-      ) : null}
-    </p>
   );
 }

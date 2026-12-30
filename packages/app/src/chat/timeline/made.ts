@@ -4,14 +4,14 @@
  * steps (the last save wins). The card names the thing and links to it;
  * its text stays on the thing. A message Sprout sent another of the person's
  * chats is one line, with its words. Under a turn's
- * answer, one line links each thing the turn read or found, as the hub
- * kept them when it ended (turn.things), so an answer always shows what it
- * rests on (VANW-151).
+ * answer, one line says what the turn rests on, as the hub kept it when it
+ * ended (turn.things; sources.ts), so an answer always shows it (VANW-151).
  */
 import { madeThings, type MadeThing } from '../../../../hub/src/text/change-lines.ts';
-import type { AskedQuestion, Source } from '../../../../hub/src/sprout/contract.ts';
+import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
 import type { TurnThings } from '../state/conversation.ts';
 import { resolveToolCall } from '../work-log/entry.ts';
+import { shownSources, type ShownSource } from './sources.ts';
 import type { WorkSource } from './work-rows.ts';
 
 export interface MadeRow {
@@ -23,12 +23,12 @@ export interface MadeRow {
   readonly href: string;
 }
 
-/** What a turn read or found, as one line of links under its answer (VANW-151). A thing with no page is its name alone. */
+/** What a turn rests on, as one quiet line under its answer (VANW-151). */
 export interface ReadRow {
   readonly kind: 'read';
   readonly id: string;
   readonly at: string;
-  readonly things: readonly (Source & { readonly href?: string })[];
+  readonly sources: readonly ShownSource[];
 }
 
 /** Open questions put before the person: their own cards, under the answer or the line that asks them. */
@@ -68,6 +68,8 @@ export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
   return [...by.values()];
 }
 
-/** The line of what a turn read or found, under its answer; none when it read nothing. */
-export const readRowOf = (turn: string, at: string, things: TurnThings): ReadRow[] =>
-  things.sources.length ? [{ kind: 'read', id: `read:${turn}`, at, things: things.sources.map((t) => ({ ...t, ...(t.link ? { href: pathOf(t.link) } : {}) })) }] : [];
+/** The line of what a turn rests on, under its answer; none when it reached for nothing. */
+export const readRowOf = (turn: string, at: string, things: TurnThings): ReadRow[] => {
+  const sources = shownSources(turn, things);
+  return sources.length ? [{ kind: 'read', id: `read:${turn}`, at, sources }] : [];
+};
