@@ -9,6 +9,7 @@
  * read (VAN-3211). A change of a space's setup (VAN-3179) lands first, as
  * the accepting lead's own save.
  */
+import type { LifecycleMove } from '@vantage/model';
 import { mint } from './codes.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -31,7 +32,7 @@ import { groundOf } from './ground.ts';
 import { stateById, type Named } from './store.ts';
 import { withRequired } from './labels.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
-import { againstOf, changedIds, madeName, movedSince, parseProposal, readChanges, staleKeys, type Resolved } from './proposal.ts';
+import { againstOf, changedIds, closingBar, closingGate, madeName, movedSince, parseProposal, readChanges, staleKeys, type Resolved } from './proposal.ts';
 import { arrangeEvents, checkedEvent } from './plan-refresh.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
 import { applySetup, isSetup } from './setup-change.ts';
@@ -49,6 +50,14 @@ async function membersByKind(db: Db, orgId: string, defs: readonly KindDef[]): P
   const out = new Map<string, Members>();
   for (const d of defs) if (!out.has(d.name)) out.set(d.name, await membersOf(db, orgId, d));
   return out;
+}
+
+/** The move a drop or a report makes, let through by the gate as its item stands in the transaction, or the refusal thrown. */
+function closing(r: Resolved, s: ItemState, members: Members): LifecycleMove {
+  const gate = closingGate(r, s, members)!;
+  if (gate.ok) return gate.move;
+  const bar = closingBar(r, gate);
+  throw new HttpError(409, `change ${r.change.id}: ${bar.why}`, { open: gate.open, say: `Nothing changed. ${bar.say}` });
 }
 
 /** The events one accepted change makes, from the item as it stands in the transaction. */
@@ -81,18 +90,16 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
     }
     case 'drop': {
       if (s.state === r.to) return [];
-      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note ?? 'dropped by a proposal', ground: r.ground! });
-      if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be dropped: ${gate.why}`, { open: gate.open, say: gate.say });
+      closing(r, s, members);
       return [e({ type: 'moved', from: s.state, to: r.to!, class: classOf(def, r.to!)!, note: c.note?.trim() || `dropped by a proposal` })];
     }
     case 'report': {
       if (s.class === 'done') return [];
       const linked = (r.proofs ?? []).filter((t) => !s.links.some((l) => l.rel === 'proof' && l.target === t)).map((target) => e({ type: 'linked', rel: 'proof', target }));
       const open = r.ground!.open;
-      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note, ground: r.ground! });
-      if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be reported done: ${gate.why}`, { open: gate.open, say: gate.say });
+      const move = closing(r, s, members);
       const into = classOf(def, r.to!)!;
-      return [...linked, e({ type: 'moved', from: s.state, to: r.to!, class: into, note: c.note.trim(), ...(attests(def, gate.move) ? { submits: { userId: f.caller.userId, agentId: null } } : {}), ...(into === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) })];
+      return [...linked, e({ type: 'moved', from: s.state, to: r.to!, class: into, note: c.note.trim(), ...(attests(def, move) ? { submits: { userId: f.caller.userId, agentId: null } } : {}), ...(into === 'done' ? { grade: gradeOfMove(move) } : {}), ...(open.length && passes(def, move) ? { open } : {}) })];
     }
     // A plan change lands in the accepting act itself, which knows the plans it makes (acceptProposal), and so does a plan's order.
     case 'plan':
@@ -170,14 +177,15 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   const ids = everything ? all.map((r) => r.change.id) : [...new Set(input.accept as readonly string[])];
   const unknown = ids.filter((id) => !block.changes.some((c) => c.id === id));
   if (unknown.length) throw badRequest(`${f.item.key} has no change ${unknown.join(', ')}; its changes: ${block.changes.map((c) => c.id).join(', ')}`);
-  const over = gone.filter((g) => everything ? !all.length : ids.includes(g.id));
-  if (over.length) throw new HttpError(409, `${f.item.key} was not accepted: ${over.map((g) => `change ${g.id}: ${g.why}`).join('; ')}`);
+  // A refresh leaves out what can no longer be made and says so, whichever rows were ticked (VAN-3211); any other proposal refuses a change named by hand that cannot.
+  const over = gone.filter((g) => everything || ids.includes(g.id));
+  if (over.length && (everything ? !all.length : !block.refresh || over.length === ids.length)) throw new HttpError(409, `${f.item.key} was not accepted: ${over.map((g) => `change ${g.id}: ${g.why}`).join('; ')}`, { say: `Nothing changed. ${over.map((g) => g.say ?? g.why).join(' ')}` });
   if (!ids.length) throw badRequest('accept names at least one change; to accept none, decline it with a note');
   const picked = all.filter((r) => ids.includes(r.change.id));
   // A refresh was weighed on work that was free to start again once the read ended, so what moved since is left as it is (VAN-3211).
   const moved = block.refresh ? await movedSince(ctx.db, await againstOf(ctx.db, f.item.id), picked) : new Map<string, string>();
   const resolved = picked.filter((r) => !moved.has(r.change.id));
-  const left = [...new Set(moved.values())];
+  const left = [...new Set([...moved.values(), ...(block.refresh ? over.map((g) => (g.say ?? g.why).replace(/\.$/, '')) : [])])];
   if (!resolved.length) throw new HttpError(409, `nothing was applied: ${left.join(', ')}. Refresh the plan to weigh it again`);
   const taken = resolved.map((r) => r.change.id);
   // The person who accepts writes every item a change touches, as the put, link, or move it makes would need.
@@ -258,7 +266,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     // A plan's order comes last: it places what the rest added, and passes over what the rest took out.
     for (const r of resolved) if (r.change.do === 'arrange') events.push(...(await arrangeEvents(tx, r.target!, r.change.items.map((k) => madeBy.get(k.trim())?.key ?? k), events, s.id)));
     events.push(...checked);
-    const words = `accepted ${taken.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${taken.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}${everything && gone.length ? `; left out ${gone.map((g) => `${g.id} (${g.why})`).join(', ')}` : ''}${left.length ? `; left as they are: ${left.join(', ')}` : ''}`;
+    const words = `accepted ${taken.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${taken.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}${over.length ? `; left out ${over.map((g) => `${g.id} (${g.why})`).join(', ')}` : ''}${moved.size ? `; left as they are: ${[...new Set(moved.values())].join(', ')}` : ''}`;
     // The owner's acceptance is a person's approval (VAN-3079).
     events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: taken, ...(classOf(def, to) === 'done' ? { grade: 'approved' as const } : {}) } });
     return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}${landed.length ? `; ${landed.join('; ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.name)!) };

@@ -21,6 +21,7 @@ import { heldLink, linkTarget } from './links.ts';
 import { namedCommit } from './commit-check.ts';
 import { parseCommitTarget } from './commit-target.ts';
 import { bodyOf } from './read.ts';
+import { checkMove, membersOf, type GateAnswer, type Members } from './gate.ts';
 import { groundOf, type Ground } from './ground.ts';
 import type { Place } from './rank.ts';
 import { checkLabels, needsLabels } from './labels.ts';
@@ -226,7 +227,9 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
 export interface Gone {
   readonly id: string;
   readonly why: string;
-  /** The plan does not say it is over: the caller may not see what it names, or it changes a space's setup. */
+  /** The same in one short line for a person, where the hub has one. */
+  readonly say?: string;
+  /** The plan does not say it is over: the caller may not see what it names or make its move, or it changes a space's setup. */
   readonly unsure?: true;
 }
 
@@ -236,13 +239,38 @@ export interface Reading {
   readonly gone: readonly Gone[];
 }
 
-/** Reads each change by itself, so one whose work has closed never takes the rest with it. A fault of the hub is no reading, and is thrown. */
+/** What the gate says of the move a drop or a report makes on its item as it stands, for the reader; none for any other change. */
+export function closingGate(r: Resolved, s: ItemState, members: Members): GateAnswer | undefined {
+  const c = r.change;
+  if (c.do !== 'drop' && c.do !== 'report') return undefined;
+  return checkMove(r.target!.kind.definition, s, r.to!, r.target!.caller, members, { note: c.do === 'drop' ? (c.note ?? 'dropped by a proposal') : c.note, ground: r.ground! });
+}
+
+/** A closing change the gate refuses, in full for an agent and in one line for a person. */
+export function closingBar(r: Resolved, gate: Extract<GateAnswer, { ok: false }>): { readonly why: string; readonly say: string } {
+  const drop = r.change.do === 'drop';
+  const { key } = r.target!.item;
+  return { why: `${key} cannot be ${drop ? 'dropped' : 'reported done'}: ${gate.why}`, say: `${key} can't be ${drop ? 'dropped' : 'marked done'}. ${gate.say}` };
+}
+
+/** Reads each change by itself, so one whose work has closed, or whose move the gate refuses its reader, never takes the rest with it. A fault of the hub is no reading, and is thrown. */
 export async function readChanges(ctx: AppContext, p: Principal, block: Block): Promise<Reading> {
   const resolved: Resolved[] = [];
   const gone: Gone[] = [];
+  const members = new Map<string, Members>();
   for (const c of block.changes) {
     try {
-      resolved.push(await resolveChange(ctx, p, block, c));
+      const r = await resolveChange(ctx, p, block, c);
+      if (c.do === 'drop' || c.do === 'report') {
+        const kind = r.target!.kind;
+        if (!members.has(kind.id)) members.set(kind.id, await membersOf(ctx.db, p.orgId, kind.definition));
+        const gate = closingGate(r, r.target!.item, members.get(kind.id)!);
+        if (gate && !gate.ok) {
+          gone.push({ id: c.id, ...closingBar(r, gate), unsure: true });
+          continue;
+        }
+      }
+      resolved.push(r);
     } catch (err) {
       if (!(err instanceof HttpError) || err.status >= 500) throw err;
       const from = err.cause instanceof HttpError ? err.cause : err;

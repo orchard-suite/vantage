@@ -42,6 +42,8 @@ export function hrefOf(p: OrchestratePage, change: Change): string {
 export interface Told {
   readonly text: string;
   readonly undo?: () => Promise<void>;
+  /** The act was refused: the words stay until they are closed or another act starts. */
+  readonly refused?: true;
 }
 
 export interface Oz {
@@ -83,7 +85,7 @@ export function useRuns(): Pick<Oz, 'busy' | 'tell' | 'run'> & { readonly told: 
       if (said) tell(typeof said === 'string' ? { text: said } : said);
     } catch (e) {
       ok = false;
-      tell({ text: why(e) });
+      tell({ text: why(e), refused: true });
     }
     await refresh();
     on.current = false;
@@ -93,10 +95,10 @@ export function useRuns(): Pick<Oz, 'busy' | 'tell' | 'run'> & { readonly told: 
   return { busy, told, tell, run, hush: () => tell(undefined) };
 }
 
-/** The word after an act, at the foot of the page. One with a way back stays longer. */
+/** The word after an act, at the foot of the page. One with a way back stays longer, and a refusal stays until it is read. */
 export function Toast({ told, hush, run }: { readonly told: Told | undefined; readonly hush: () => void; readonly run: Oz['run'] }) {
   useEffect(() => {
-    if (!told) return;
+    if (!told || told.refused) return;
     const t = setTimeout(hush, told.undo ? 12_000 : 6_000);
     return () => clearTimeout(t);
   }, [told]);

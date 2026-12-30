@@ -4314,7 +4314,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   takes the label off, moves the item back to the state it left, starts
   nothing, and tells its people it came off the shelf. A person's move
   off the shelf goes only back to the state the item left, so the shelf
-  never skips a gate (`offShelf` in `tracking/gate.ts`). A move into the
+  never skips a gate, or ends the work where the kind draws that move
+  (`offShelf` in `tracking/gate.ts`). A move into the
   shelf makes no inbox of the state it leaves.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it

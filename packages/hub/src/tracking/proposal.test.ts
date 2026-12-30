@@ -256,5 +256,9 @@ describe('proposals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Close it', body: proposal('  - { id: c1, do: report, item: ADA-5, note: It shipped. }') }, 'p1');
     expect((await refusal(runAction(t.ctx, ada.principal, { item: 'ADA-6', accept: true }))).message).toContain('cannot be reported done');
     expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.state).toBe('open');
+    // Beside a change that can land, it is left out and the rest go on.
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Close both', body: proposal('  - { id: c1, do: report, item: ADA-5, note: It shipped. }\n  - { id: c2, do: drop, item: ADA-4 }') }, 'p2');
+    expect((await runAction(t.ctx, ada.principal, { item: 'ADA-7', accept: true })).line).toContain('accepted 1 of 2 changes (c2); left out c1 (ADA-5 cannot be reported done');
+    expect([(await findItem(t.ctx, ada.principal, 'ADA-5')).item.state, (await findItem(t.ctx, ada.principal, 'ADA-4')).item.class]).toEqual(['open', 'parked']);
   });
 });

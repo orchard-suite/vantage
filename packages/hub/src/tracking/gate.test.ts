@@ -384,5 +384,10 @@ describe('the shelf (VAN-3180)', () => {
     expect(checkMove(agentic, fromTriage, 'ready', person, new Map(), { ground }).ok).toBe(false);
     expect(checkMove(agentic, fromTriage, 'triage', person, new Map(), { ground }).ok).toBe(true);
     expect(openMoves(agentic, fromTriage, person, new Map()).map((m) => m.to)).toEqual(['triage']);
+    // Ending it brings nothing back: roadmap work set aside is reported done or dropped where it stands.
+    const roadmap = builtinDef('roadmap-item', 'Roadmap');
+    const resting = item({ key: 'RD-1', state: 'aside', class: 'not-started', enteredFrom: 'resting' });
+    expect(openMoves(roadmap, resting, person, new Map()).map((m) => m.to).sort()).toEqual(['dropped', 'reported', 'resting']);
+    expect(checkMove(roadmap, resting, 'planned', person, new Map(), { ground }).ok).toBe(false);
   });
 });
