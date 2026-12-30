@@ -103,14 +103,14 @@ describe('a message from one chat to another', () => {
     const seq = async (at: string): Promise<number> => Number((await ctx.db.query<{ seq: number }>(`select seq from sprout_events where conversation_id = $1 and ${at}`, [prices.id]))[0]!.seq);
     const [said, hub, answered, gone] = [await seq("body->>'id' = 'm1'"), await seq("body->>'id' = 'm2'"), await seq("body->>'kind' = 'ask.answered'"), await seq("body->>'id' = 'm3' and body->>'kind' = 'sent'")];
 
-    expect(await send(prices, stock.id, `They approved it: chats/this#you-${said}. And the rounding: chats/${prices.id}#you.`)).toBe('sent');
+    expect(await send(prices, stock.id, `They approved it: chats/this#you-${said}. And [the rounding](chats/${prices.id}#you).`)).toBe('sent');
     const [m] = await waiting(ctx, stock);
     expect(m!.text).toContain(`From chats/${prices.id}#you-${said}, said `);
     expect(m!.text).toContain('> Drop the old price table.');
     // The newest thing they said that they did not take back: an answer on a card counts.
     expect(m!.text).toContain(`From chats/${prices.id}#you-${answered}, said `);
     expect(m!.text).toContain('> Answered: Yes, on import');
-    expect(m!.news[0]!.says).toBe('They approved it: your words. And the rounding: your words.');
+    expect(m!.news[0]!.says).toBe('They approved it: your words. And the rounding.');
     for (const at of [hub, gone, 99_999]) expect(await send(prices, stock.id, `They approved it: chats/this#you-${at}.`)).toContain('is nothing your person said');
     // A bare claim is told apart from their word.
     await send(prices, stock.id, 'They approved it.');
