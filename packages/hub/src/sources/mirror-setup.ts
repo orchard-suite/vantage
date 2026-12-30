@@ -30,6 +30,7 @@ import { mirrorDashboards } from './mirror-dashboards.ts';
 import { tilePlace, type Placed } from './mirror-place.ts';
 import { mirrorVersions } from './mirror-versions.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
+import { placeAt, placeKept, siblingsOf, whomAndWhat, type KeptPlace } from './mirror-span.ts';
 import { drawsOwn, drawsWorkflow, drawWorkflow, holdsWorkflow, kindStatuses, remapped, typeIsOf, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
 import { isBase, nearestBase, onBase } from './mirror-base.ts';
 import { keptMoves, movesOf } from './mirror-moves.ts';
@@ -45,6 +46,8 @@ import { workspaceById } from '../workspace-by-id.ts';
 export interface MirrorSetup {
   readonly read?: string;
   readonly lines?: readonly string[];
+  /** How a board's filter reads against each of its types, for the boards of the site's other mirrors that show this project too (`mirror-span.ts`). */
+  readonly places?: readonly KeptPlace[];
   /** Whether it has read the tracker's versions once: a mirror whose tickets were read before it did reads them all again, for the versions each names. */
   readonly versions?: boolean;
 }
@@ -141,14 +144,15 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   let views = 0;
   const labels = labelFields(carried, setup);
   const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
+  const places = [...flows.values()].map(({ kind, w }) => placeKept(setup, kind.address, w, labels));
+  const named = await whomAndWhat(ctx.db, m, setup.boards);
+  const own = places.map((k) => placeAt(m.project, k, mapping.people, named));
+  const siblings = await siblingsOf(ctx.db, m, named);
   for (const { kind, w } of flows.values()) {
     if (!ws) break;
     const place = placeOf(ws.slug, kind.address);
     const before = boardViewsAt(settings, place);
-    const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
-    const categories = new Map<string, string[]>([['not-started', []], ['in-progress', []], ['done', []]]);
-    for (const s of setup.statuses) if (w.stateOf.has(s.id)) categories.set(s.class, [...(categories.get(s.class) ?? []), w.stateOf.get(s.id)!]);
-    const made = boardViews(setup, kind, w, { project: m.project, states, categories, people: mapping.people, labels }, by, dayOf(), before);
+    const made = boardViews(setup, kind, w, { own: own.find((x) => x.kind === kind.address)!, kin: own.filter((x) => x.kind !== kind.address), siblings }, by, dayOf(), before);
     lines.push(...made.lines);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);
@@ -156,7 +160,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   }
   const known = await keepVersions(ctx, p, m, setup, lines);
   if (setup.dashboards && ws) await keepDashboards(ctx, m, ws.slug, setup, setup.dashboards, { placed, undrawn: placed.some((k) => !flows.has(k.address) && kindStatuses(setup, mapping, k, home).length > 0), flows: [...flows.values()], mapping, labels }, lines);
-  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, ...(known ? { versions: true } : {}) } satisfies MirrorSetup)]);
+  await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines, places, ...(known ? { versions: true } : {}) } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
   return { drawn, remapped: text !== undefined, views, lines };
 }

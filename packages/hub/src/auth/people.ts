@@ -40,10 +40,15 @@ export async function peopleByAddress(db: Db, orgId: string, raws: readonly stri
   }));
 }
 
-/** The person an address (or `person:<address>`) names, when the organization has one. */
+/** The person an address (or `person:<address>`) names, when the organization has one. A person a tracker named who has no email yet is known by their account there, `tracker:<site host>/<account id>` (VAN-3090). */
 export async function personByAddress(db: Db, orgId: string, raw: string): Promise<string | undefined> {
   const a = normalAddress(raw);
-  return a ? (await peopleByAddress(db, orgId, [a])).get(a) : undefined;
+  if (a) return (await peopleByAddress(db, orgId, [a])).get(a);
+  const account = raw.trim().toLowerCase();
+  if (!/^tracker:[^\s/]+\/\S+$/.test(account)) return undefined;
+  const all = await people(db, orgId);
+  const id = all.byAddress.get(account);
+  return id && all.byId.get(id)?.disabled === false ? id : undefined;
 }
 
 /** Whether a name (an address, or `person:<address>`) is one of this person's. */
