@@ -8,7 +8,9 @@
  * stays as it was. Each item an undo touches takes a note naming the run.
  * A tick opens its line again, and a move the hub made in the same write
  * as one of the run's changes (the finish a last tick earned) goes back
- * with it.
+ * with it. A close the lifecycle draws no way straight back from (a task
+ * dropped while it was in progress) goes back through the state it reopens
+ * to, one drawn move after the other.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -40,6 +42,8 @@ export interface UndoChange {
   readonly what: string;
   /** The event that reverses it, when it can be reversed now. */
   readonly reverse?: EventData;
+  /** The move that comes before `reverse`, where the way back takes two. */
+  readonly through?: EventData;
   /** Someone changed the same field since: who and when. It is undone only when named. */
   readonly since?: string;
   /** Why it cannot be undone. */
@@ -216,10 +220,20 @@ interface Item {
   now: ItemState;
 }
 
-/** How far an undo reaches: one item of the run's alone, its ticks alone, and whether the caller's leave is already shown (the person's own act on their Desk). */
+/** The open state a closed item passes on its way back to `to`: the lifecycle draws the move out of its close and the move on from there, and the person may make both. */
+function stepBack(def: KindDef, it: Item, to: string, opts: Parameters<typeof checkMove>[5]): string | undefined {
+  const shut = (cls: ItemState['class'] | undefined): boolean => cls === 'done' || cls === 'parked';
+  if (!shut(it.now.class) || shut(classOf(def, to))) return undefined;
+  return def.moves.find((m) => {
+    const cls = classOf(def, m.to);
+    return m.from === it.now.state && cls !== undefined && !shut(cls) && checkMove(def, it.now, m.to, it.found.caller, it.members, opts).ok && checkMove(def, { ...it.now, state: m.to, class: cls }, to, it.found.caller, it.members, opts).ok;
+  })?.to;
+}
+
+/** How far an undo reaches: one item of the run's alone, its ticks or its moves alone, and whether the caller's leave is already shown (the person's own act on their Desk). */
 export interface UndoScope {
   readonly item?: string | undefined;
-  readonly ticks?: boolean | undefined;
+  readonly only?: 'ticked' | 'moved' | undefined;
   readonly vouched?: boolean | undefined;
 }
 
@@ -228,8 +242,8 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
   const grant = scope.vouched ? null : await mayUndo(ctx, p, run);
   const own = await ctx.db.query<{ position: string; item_id: string; key: string; data: EventData; at: Date }>(
     `select e.position, e.item_id, i.key, e.data, e.at from ${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
-      where ($3::text is null or e.item_id = $3) and (not $4::boolean or e.type = 'ticked') and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
-    [p.orgId, run, scope.item ?? null, scope.ticks === true],
+      where ($3::text is null or e.item_id = $3) and ($4::text is null or e.type = $4) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position desc limit ${UNDO_MAX + 1}`,
+    [p.orgId, run, scope.item ?? null, scope.only ?? null],
   );
   // The hub's moves in the same write as one of the run's changes: an event's time is its transaction's. The two are compared in the database, whose times are finer than a Date's.
   const ticks = own.filter((r) => r.data.type === 'ticked');
@@ -280,21 +294,24 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       continue;
     }
     let reverse: EventData = rev;
+    let through: EventData | undefined;
     if (rev.type === 'moved') {
       const def = it.found.kind.definition;
       const opts = { note: `undoing run ${run}`, ground: await groundOf(ctx, it.now) };
       const gate = checkMove(def, it.now, rev.to, it.found.caller, it.members, opts);
       // A finish the hub made goes back by the reopen the lifecycle draws when it draws no way straight back; the hub then settles the item where its proof and its holders say.
       const reopen = !gate.ok && also.has(position) && it.now.class === 'done' ? def.moves.find((m) => m.from === it.now.state && classOf(def, m.to) !== 'done' && checkMove(def, it.now, m.to, it.found.caller, it.members, opts).ok) : undefined;
-      if (!gate.ok && !reopen) {
+      const mid = !gate.ok && !reopen ? stepBack(def, it, rev.to, opts) : undefined;
+      if (!gate.ok && !reopen && !mid) {
         changes.push({ ...base, cannot: gate.why });
         continue;
       }
-      const back = reopen ? { ...rev, to: reopen.to, class: classOf(def, reopen.to)! } : rev;
+      const back = reopen ? { ...rev, to: reopen.to, class: classOf(def, reopen.to)! } : mid ? { ...rev, from: mid } : rev;
       reverse = back;
+      if (mid) through = { ...rev, to: mid, class: classOf(def, mid)! };
       it.now = { ...it.now, state: back.to, class: back.class };
     }
-    changes.push({ ...base, reverse, ...(since ? { since } : {}) });
+    changes.push({ ...base, reverse, ...(through ? { through } : {}), ...(since ? { since } : {}) });
   }
   return { changes, items, more, grant };
 }
@@ -334,7 +351,7 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
   const ids = await ctx.db.query<{ position: string; id: string }>('select position, id from item_events where org_id = $1 and position = any($2::bigint[])', [p.orgId, positions]);
   const idAt = new Map(ids.map((r) => [Number(r.position), r.id]));
   const answer = await commit({ ctx, p, key }, undefined, async (tx) => {
-    const events: Pending[] = chosen.map((c) => ({ id: byKey.get(c.key)!.found.item.id, data: c.reverse! }));
+    const events: Pending[] = chosen.flatMap((c) => [...(c.through ? [c.through] : []), c.reverse!].map((data) => ({ id: byKey.get(c.key)!.found.item.id, data })));
     for (const k of new Set(chosen.map((c) => c.key))) {
       const n = chosen.filter((c) => c.key === k).length;
       events.push({ id: byKey.get(k)!.found.item.id, data: { type: 'noted', text: `Undid ${n} change${n === 1 ? '' : 's'} run ${run} made here.`, from: `runs/${run}` } });

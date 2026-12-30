@@ -5,6 +5,10 @@ import { PROJECT_STARTERS } from './project-starters.ts';
 import { backfillLists, listsFor } from './projects.ts';
 import { personCodes, teamCodes } from './codes.ts';
 import { kindNamed } from './kinds.ts';
+import { relayKinds } from './register.ts';
+import { waitingOnMe } from './mine.ts';
+import { find } from './read.ts';
+import { silentLogger } from '../log.ts';
 
 const people = world(async (t) => {
   const ada = await t.bearer('ada');
@@ -51,6 +55,42 @@ describe('a task list', () => {
 
     // No file for the list is in the library.
     expect(await t.ctx.db.query('select 1 from documents where workspace_id = $1', [own.id])).toEqual([]);
+  });
+});
+
+describe('a dropped task', () => {
+  test('a list made before the state takes it when the hub starts; a drop needs its why, leaves every open list, never counts as done, and comes back with a note', async () => {
+    const { t, ada, own, send, work } = await seeded();
+    await work();
+    // As a list made by an older release stands: its lifecycle has no dropped state.
+    const address = `${own.slug}/tasks`;
+    const { definition: now } = (await kindNamed(t.ctx.db, ada.principal.orgId, address))!;
+    const old = { ...now, states: now.states.filter((s) => s.id !== 'dropped'), moves: now.moves.filter((m) => m.from !== 'dropped' && m.to !== 'dropped') };
+    await t.ctx.db.query('update item_kinds set definition = $2 where address = $1', [address, JSON.stringify(old)]);
+    await send('PUT', '/api/v1/items', { kind: address, title: 'Call the bank', owner: 'me', labels: { due: '2026-01-05' } }, 'k1');
+    let n = 0;
+    /** The HTTP status of a move, and what refused it. */
+    const go = async (to: string, note?: string) => {
+      const r = await send('POST', '/api/v1/items/ADA-1/move', { to, ...(note ? { note } : {}) }, `m${n++}`);
+      return [r.status, String(r.body['error'] ?? '')];
+    };
+    expect(await go('dropped', 'The bank called back.')).toEqual([409, expect.stringContaining('dropped')]);
+    expect(await relayKinds(t.ctx.db, silentLogger)).toBe(1);
+    expect((await kindNamed(t.ctx.db, ada.principal.orgId, address))!.definition).toEqual(now);
+
+    const listed = async () => ({
+      waits: (await waitingOnMe(t.ctx, ada.principal, 20)).keys,
+      late: (await find(t.ctx, ada.principal, { kinds: [address], due: 'overdue' })).rows.map((r) => r.key),
+      open: (await find(t.ctx, ada.principal, { kinds: [address], open: true })).rows.map((r) => r.key),
+      done: (await find(t.ctx, ada.principal, { kinds: [address], classes: ['done'] })).rows.map((r) => r.key),
+    });
+    expect(await listed()).toEqual({ waits: ['ADA-1'], late: ['ADA-1'], open: ['ADA-1'], done: [] });
+    expect(await go('dropped')).toEqual([409, expect.stringContaining('note')]);
+    expect(await go('dropped', 'The bank called back.')).toEqual([200, '']);
+    expect(await listed()).toEqual({ waits: [], late: [], open: [], done: [] });
+    expect(await go('todo')).toEqual([409, expect.stringContaining('note')]);
+    expect(await go('todo', 'They never called.')).toEqual([200, '']);
+    expect(await listed()).toEqual({ waits: ['ADA-1'], late: ['ADA-1'], open: ['ADA-1'], done: [] });
   });
 });
 

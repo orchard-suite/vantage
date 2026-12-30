@@ -34,7 +34,7 @@ export interface JournalDelivery {
   readonly minute: number;
   /** What it made, in plain words: "a page, 3 moves". */
   readonly words: string;
-  /** Its moves and ticks the reader has neither undone nor dismissed. */
+  /** Its moves, ticks, and drops the reader has neither undone nor dismissed. */
   readonly review: number;
   /** It made something in the reader's restricted area, which only they read. */
   readonly restricted: boolean;

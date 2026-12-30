@@ -107,7 +107,7 @@ Jobs of the same kind come as one batch, with one button. The keys under it are 
    ![Delivered: what each job made, with Undo what it did](pictures/inbox-delivered.webp)
 
 2. Press a row to open it, then press a page or a report to read it.
-3. Press **Undo** beside one change to take that one back, or **Undo what it did** to take back everything from that run. Vantage lists what it will undo before it does it.
+3. Press **Undo** beside one change to take that one back, or **Undo what it did** to take back everything from that run. Vantage lists what it will undo before it does it. A task that a job dropped shows the reason beside it, and **Undo** puts it back where it was.
 4. Press **Dismiss** to keep a change and take it off the list.
 
 A change that someone else has edited since is left as it is.

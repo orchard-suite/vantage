@@ -1207,10 +1207,13 @@ export interface IndexTarget {
   writes a journal day, or moves a document to another workspace leaves
   an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
   run's fire. A run that ticks lines of an item's Done when leaves one
-  act for each item on the item owner's Desk (VAN-3129). Undo moves the
+  act for each item on the item owner's Desk (VAN-3129), and one that drops
+  a task leaves one with the drop's note, kept in the same write and closed
+  when the task comes back, whoever brings it. Undo moves the
   thing back as the person's own act (`POST
   /api/v1/desk/acts/:act/undo`), or opens the run's ticks on the item
-  again and takes back the finish the hub made in the same write; Dismiss keeps it and clears it
+  again and takes back the finish the hub made in the same write, or puts
+  the dropped task back where it stood; Dismiss keeps it and clears it
   (`.../dismiss`); one left alone stays and counts as accepted. The admin
   Jobs page shows, per template, the share of moves people undid, and
   the hub counts each act and what became of it (`vantage.job.acts`, by
@@ -5536,7 +5539,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its reason, and a paused routine stamps nothing.
 - **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
   todo, doing, done, with a `due` date, any move by authors or the
-  owner. A space may keep several. Every personal and team space has
+  owner. A task that no longer matters is dropped from todo or doing with
+  a note, a parked state that never counts as done, and comes back to
+  todo with a note. A background run drops one, or brings one back, only
+  as a personal job's run with `fence: own`, on its own person's task in
+  their personal space; no run closes, drops, or reopens a task with a
+  `checkpoint` label (`packages/hub/src/tracking/task-drop.ts`). A space may keep several. Every personal and team space has
   one, named Tasks, from its first day (VAN-3133), and a work list on
   `people-work`, named Work (VAN-3154), and gets a list on
   `agentic-work`, named Agentic work, when it first connects a

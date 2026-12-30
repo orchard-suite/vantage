@@ -1,6 +1,6 @@
 vantage: 1
 title: Task
-description: The kind of task the hub ships (VAN-0007). A task is a thing a person does, with no shaping. A person may mark it done on their word, and proof may close it. A mail or Teams message the person sent or got, read by the hub, closes it proven (VAN-3207). It moves to do, doing, done, and has a due date. Its who names the other side (who asked, or who it is for), and from says where it came from (a journal day, a thread, a mail, a meeting). What a person owes is a task; a wait on someone else is a follow-up on their agent watchlist (VAN-3201). Every personal space keeps a task list built on it from its first day, and New project makes one for each project. A space may keep several, one for each list. The hub reads its due date like any other, so a late one shows by itself.
+description: The kind of task the hub ships (VAN-0007). A task is a thing a person does, with no shaping. A person may mark it done on their word, and proof may close it. A mail or Teams message the person sent or got, read by the hub, closes it proven (VAN-3207). It moves to do, doing, done, and has a due date. One that no longer matters is dropped, with a note that says why; it closes, never counts as done, and comes back with a note. Its who names the other side (who asked, or who it is for), and from says where it came from (a journal day, a thread, a mail, a meeting). What a person owes is a task; a wait on someone else is a follow-up on their agent watchlist (VAN-3201). Every personal space keeps a task list built on it from its first day, and New project makes one for each project. A space may keep several, one for each list. The hub reads its due date like any other, so a late one shows by itself.
 kind:
   prefix: TASK
   name: Task
@@ -14,12 +14,13 @@ views:
   - id: lifecycle
     kind: lifecycle
     title: How a task moves
-    question: How does a task get done, and how does it come back?
+    question: How does a task end, done or dropped, and how does it come back?
     direction: right
     states:
       - { id: todo, text: To do, class: not-started, description: "Not started" }
       - { id: doing, text: Doing, class: in-progress, description: "Someone is on it" }
       - { id: done, text: Done, class: done, description: "Finished" }
+      - { id: dropped, text: Dropped, class: parked, description: "Not going to be done; its note says why" }
     moves:
       - { from: todo, to: doing, label: start, who: [author, owner] }
       - { from: todo, to: done, label: done, who: [author, owner] }
@@ -28,3 +29,6 @@ views:
       - { from: doing, to: done, label: proven, who: [proof] }
       - { from: doing, to: todo, label: stop, who: [author, owner] }
       - { from: done, to: todo, label: reopen, who: [author, owner] }
+      - { from: todo, to: dropped, label: drop, who: [author, owner], needs: [note] }
+      - { from: doing, to: dropped, label: drop, who: [author, owner], needs: [note] }
+      - { from: dropped, to: todo, label: reopen, who: [author, owner], needs: [note] }

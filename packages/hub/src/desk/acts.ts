@@ -2,7 +2,8 @@
  * What jobs did for a person (VAN-5022). A job's run that makes or moves a
  * thing on a person's behalf leaves an act, found by the run's fire, and
  * so does a run that ticks lines of an item's Done when, on the item's
- * owner's Desk (VAN-3129). A workspace job's run is read by the admins of
+ * owner's Desk (VAN-3129), and one that drops a task of its person's, with
+ * the note that says why. A workspace job's run is read by the admins of
  * its workspace (VAN-5040). The person's Desk lists their runs since they
  * last looked, what each made, and each move or tick with Undo and Dismiss. Undo reverses the act as the
  * person's own; Dismiss keeps it and clears it; one left alone stays and
@@ -22,13 +23,14 @@ import { moveDocument } from '../documents/move.ts';
 import { jobRuns, type JobRun } from '../jobs/meter.ts';
 import { fireOf } from '../jobs/fire.ts';
 import { passageBack, type PassageBack } from '../journal/passage.ts';
+import { clip } from '../tracking/notices.ts';
 import { undoRun } from '../tracking/undo.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { runHref } from '../floor/words.ts';
 import { overrides } from '../roles.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
-export type ActKind = 'made' | 'moved' | 'ticked';
+export type ActKind = 'made' | 'moved' | 'ticked' | 'dropped';
 
 /** What reverses a move: the workspace the thing came from, and the slug it had there. */
 export interface MoveBack {
@@ -65,6 +67,21 @@ export async function recordAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>,
 export async function tickedAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, p: Principal, item: Pick<ItemState, 'id' | 'key' | 'title' | 'workspaceId' | 'owner'>): Promise<void> {
   if (!p.run) return;
   await recordAct(ctx, ctx.db, p, { kind: 'ticked', title: `Ticked lines of ${item.key} (${item.title})`, thing: `item:${item.id}`, workspaceId: item.workspaceId, ...(item.owner?.kind === 'user' ? { person: item.owner.id } : {}) });
+}
+
+/** The most of a drop's note its act shows; the whole note is on the task. */
+const NOTE_SHOWN = 400;
+
+/** A task a job's run dropped: an act on its person's Desk that says why, which they can undo. */
+export async function droppedAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, p: Principal, item: Pick<ItemState, 'id' | 'key' | 'title' | 'workspaceId'>, note: string): Promise<void> {
+  await recordAct(ctx, ctx.db, p, { kind: 'dropped', title: `Dropped ${item.key} (${item.title}): ${clip(note, NOTE_SHOWN)}`, thing: `item:${item.id}`, workspaceId: item.workspaceId });
+}
+
+/** A dropped task came back: the run that dropped it leaves no act when it brought it back itself, and any other act of a drop is undone. */
+export async function droppedBack(db: Db, p: Principal, itemId: string): Promise<void> {
+  const thing = `item:${itemId}`;
+  if (p.run) await db.query("delete from job_acts where org_id = $1 and kind = 'dropped' and thing = $2 and run = $3", [p.orgId, thing, p.run]);
+  await db.query("update job_acts set undone_at = now() where org_id = $1 and kind = 'dropped' and thing = $2 and undone_at is null and dismissed_at is null", [p.orgId, thing]);
 }
 
 /** A document a job's run moved to another workspace: an act its person can undo. */
@@ -133,15 +150,15 @@ async function shown(db: Db, rows: readonly ActRow[]): Promise<Act[]> {
   const out: Act[] = [];
   for (const a of rows) {
     const href = await hrefOf(db, a);
-    if (href) out.push({ id: a.id, run: a.run, template: a.template, kind: a.kind, title: a.title, at: a.at, href, undo: a.kind === 'ticked' || (a.kind === 'moved' && a.undo !== null), open: !a.undone_at && !a.dismissed_at });
+    if (href) out.push({ id: a.id, run: a.run, template: a.template, kind: a.kind, title: a.title, at: a.at, href, undo: a.kind === 'ticked' || a.kind === 'dropped' || (a.kind === 'moved' && a.undo !== null), open: !a.undone_at && !a.dismissed_at });
   }
   return out;
 }
 
-/** The moves and ticks jobs made for the reader that they have neither undone nor dismissed, newest first. */
+/** The moves, ticks, and drops jobs made for the reader that they have neither undone nor dismissed, newest first. */
 export async function openActs(ctx: Pick<AppContext, 'db'>, p: Principal): Promise<Act[]> {
   if (p.viewAs) return [];
-  const rows = await ctx.db.query<ActRow>("select * from job_acts where person = $1 and kind in ('moved', 'ticked') and undone_at is null and dismissed_at is null order by at desc limit $2", [p.userId, ACTS_SHOWN]);
+  const rows = await ctx.db.query<ActRow>("select * from job_acts where person = $1 and kind in ('moved', 'ticked', 'dropped') and undone_at is null and dismissed_at is null order by at desc limit $2", [p.userId, ACTS_SHOWN]);
   return shown(ctx.db, rows);
 }
 
@@ -158,7 +175,7 @@ export interface DeskRun {
   readonly report: string | null;
   /** The run's page, once the run reached the hub. */
   readonly open: string | null;
-  /** Its moves and ticks, still standing or not. */
+  /** Its moves, ticks, and drops, still standing or not. */
   readonly moves: readonly Act[];
   /** How many of them the person undid. */
   readonly undone: number;
@@ -292,13 +309,20 @@ async function mine(db: Db, p: Principal, id: string): Promise<ActRow> {
 /** Undoes a move or a run's ticks as the person's own act: the thing goes back where it came from, or the lines open again. */
 export async function undoAct(ctx: AppContext, p: Principal, id: string, who: string): Promise<{ href: string; line?: string }> {
   const a = await mine(ctx.db, p, id);
+  if (a.kind === 'dropped') {
+    const answer = await undoRun(ctx, p, a.run, { item: a.thing.slice('item:'.length), only: 'moved', vouched: true }, undefined);
+    // The write that brings the task back marks its act undone; one that changed nothing says why.
+    if (answer.status === 'unchanged') throw new HttpError(409, answer.line);
+    told(ctx, p, a);
+    return { href: (await hrefOf(ctx.db, a)) ?? '/', line: answer.line };
+  }
   if (a.kind === 'ticked') {
     // The act is the person's leave to undo it: the ticks the run made on this one item, and the finish they caused.
-    const answer = await undoRun(ctx, p, a.run, { item: a.thing.slice('item:'.length), ticks: true, vouched: true }, undefined);
+    const answer = await undoRun(ctx, p, a.run, { item: a.thing.slice('item:'.length), only: 'ticked', vouched: true }, undefined);
     await undone(ctx, p, a);
     return { href: (await hrefOf(ctx.db, a)) ?? '/', line: answer.line };
   }
-  if (a.kind !== 'moved' || !a.undo) throw new HttpError(409, 'only a move or a tick is undone');
+  if (a.kind !== 'moved' || !a.undo) throw new HttpError(409, 'only a move, a tick, or a drop is undone');
   if ('text' in a.undo) {
     const home = await passageBack(ctx, p, a.workspace_id, a.undo);
     await undone(ctx, p, a);
@@ -315,6 +339,11 @@ export async function undoAct(ctx: AppContext, p: Principal, id: string, who: st
 
 async function undone(ctx: AppContext, p: Principal, a: ActRow): Promise<void> {
   await ctx.db.query('update job_acts set undone_at = now() where id = $1', [a.id]);
+  told(ctx, p, a);
+}
+
+/** Counts an act's undo for its template, and logs it. */
+function told(ctx: Pick<AppContext, 'log' | 'metrics'>, p: Principal, a: ActRow): void {
   ctx.metrics.jobActs.add(1, { template: a.template, outcome: 'undone' });
   ctx.log.info('job.act.undone', { act: a.id, template: a.template, by: p.userId });
 }
@@ -327,7 +356,7 @@ export async function dismissAct(ctx: AppContext, p: Principal, id: string): Pro
   ctx.log.info('job.act.dismissed', { act: a.id, template: a.template, by: p.userId });
 }
 
-/** What became of a template's moves and ticks: how many it made, and how many a person undid or dismissed. The rest stand, accepted. */
+/** What became of a template's moves, ticks, and drops: how many it made, and how many a person undid or dismissed. The rest stand, accepted. */
 export interface ActCount {
   readonly moved: number;
   readonly undone: number;
@@ -336,7 +365,7 @@ export interface ActCount {
 
 export async function actCounts(db: Db, orgId: string): Promise<Map<string, ActCount>> {
   const rows = await db.query<{ template: string; moved: number; undone: number; dismissed: number }>(
-    "select template, count(*)::int as moved, count(undone_at)::int as undone, count(dismissed_at)::int as dismissed from job_acts where org_id = $1 and kind in ('moved', 'ticked') group by template",
+    "select template, count(*)::int as moved, count(undone_at)::int as undone, count(dismissed_at)::int as dismissed from job_acts where org_id = $1 and kind in ('moved', 'ticked', 'dropped') group by template",
     [orgId],
   );
   return new Map(rows.map((r) => [r.template, { moved: r.moved, undone: r.undone, dismissed: r.dismissed }]));

@@ -2,7 +2,7 @@
  * What a job's run made for its person: its delivery (VAN-5040). A
  * delivery is read from the hub's own record of the run, never stored a
  * second time: the item events the run wrote (notes, measures, files,
- * items it filed), the pages it made, its moves and ticks, and its
+ * items it filed), the pages it made, its moves, ticks, and drops, and its
  * report. The Desk's Delivered part, the Timeline's line for the run,
  * and the notice that tells its person all read it here. The page a run
  * gave an item as its showcase is no delivery (VAN-3143): it is read from
@@ -34,16 +34,16 @@ export interface Thing {
   readonly href: string;
 }
 
-/** A run's delivery: what it made, its moves and ticks still open, and whether the reader opened it. */
+/** A run's delivery: what it made, its moves, ticks, and drops still open, and whether the reader opened it. */
 export interface Delivery {
   readonly run: string;
   readonly template: string;
   readonly at: Date;
   readonly state: string;
   readonly things: readonly Thing[];
-  /** Its moves and ticks the reader has neither undone nor dismissed, each with its own Undo and Dismiss. */
+  /** Its moves, ticks, and drops the reader has neither undone nor dismissed, each with its own Undo and Dismiss. */
   readonly acts: readonly Act[];
-  /** How many moves and ticks of things other than items it made, open or not. */
+  /** How many acts it left (moves of things other than items, ticks, and drops of tasks), open or not. */
   readonly moved: number;
   /** What it made, in plain words: "3 notes, 1 measure, a page". */
   readonly words: string;
@@ -67,14 +67,15 @@ const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent
 
 type Row = { run: string; data: EventData; key: string; title: string; slug: string };
 
-/** The things each run wrote on items, one per kind and item, oldest first. */
+/** The things each run wrote on items, one per kind and item, oldest first. A task it dropped is an act with its own Undo, so its move is none of them. */
 async function itemThings(db: Db, orgId: string, runs: readonly string[]): Promise<Map<string, Thing[]>> {
   const out = new Map<string, Thing[]>();
   if (!runs.length) return out;
   const rows = await db.query<Row>(
     `select er.run, e.data, i.key, i.title, w.slug from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')}
        join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
-      where e.type = any($3::text[]) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position`,
+      where e.type = any($3::text[]) and not exists (select 1 from undone_events u where u.event_id = e.id)
+        and not (e.type = 'moved' and e.data ->> 'class' = 'parked' and exists (select 1 from job_acts a where a.run = er.run and a.kind = 'dropped' and a.thing = 'item:' || e.item_id)) order by e.position`,
     [orgId, runs, [...Object.keys(SHOWN), 'showcased']],
   );
   // The file a run named as an item's showcase, which its attaching does not deliver.
@@ -95,15 +96,17 @@ async function itemThings(db: Db, orgId: string, runs: readonly string[]): Promi
 
 const count = (n: number, one: string, many: string): string => `${n === 1 ? 'a' : n} ${n === 1 ? one : many}`;
 
-/** What a run made, in plain words, the way its fold and its notice say it. */
-export function deliveryWords(things: readonly Thing[], moved: number): string {
+/** What a run made, in plain words, the way its fold and its notice say it: its things, how many acts it left, and how many of those dropped a task. */
+export function deliveryWords(things: readonly Thing[], acts: number, dropped: number): string {
   const n = (k: ThingKind): number => things.filter((t) => t.kind === k).length;
+  const moved = acts - dropped;
   const parts = [
     n('note') ? count(n('note'), 'note', 'notes') : '',
     n('measure') ? count(n('measure'), 'measure', 'measures') : '',
     n('filed') ? count(n('filed'), 'new item', 'new items') : '',
     n('page') ? count(n('page'), 'page', 'pages') : '',
     n('file') ? count(n('file'), 'file', 'files') : '',
+    dropped ? count(dropped, 'dropped task', 'dropped tasks') : '',
     n('move') + moved ? count(n('move') + moved, 'move', 'moves') : '',
     n('report') ? 'its report' : '',
   ].filter(Boolean);
@@ -138,7 +141,7 @@ export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, ru
     const kept = Boolean(p.viewAs) && (Boolean(r.report) || things.some((t) => hides(t.href)) || r.moves.some((a) => hides(a.href)));
     const shown = kept ? things.map((t): Thing => (t.kind === 'report' || hides(t.href) ? { kind: t.kind, title: KEPT, href: '' } : t)) : things;
     const acts = r.moves.filter((a) => a.open).map((a) => (kept && hides(a.href) ? { ...a, title: KEPT, href: '' } : a));
-    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, hand: r.hand, kept });
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length, r.moves.filter((a) => a.kind === 'dropped').length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, hand: r.hand, kept });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
@@ -208,8 +211,8 @@ export async function deliveredWords(db: Db, orgId: string, person: string | nul
     ...acts.filter((a) => a.kind === 'made').map((a): Thing => ({ kind: 'page', title: a.title, href: '' })),
     ...(report ? [{ kind: 'report' as const, title: 'Report', href: '' }] : []),
   ];
-  const moved = acts.filter((a) => a.kind !== 'made').length;
-  return things.length || moved ? deliveryWords(things, moved) : undefined;
+  const left = acts.filter((a) => a.kind !== 'made');
+  return things.length || left.length ? deliveryWords(things, left.length, left.filter((a) => a.kind === 'dropped').length) : undefined;
 }
 
 /** The reader opened a delivery: it is no longer new. */
@@ -250,7 +253,8 @@ export async function undoDelivery(ctx: AppContext, p: Principal, run: string, w
   const lines = r.open ? [(await undoRun(ctx, p, run, { vouched: true }, key)).line] : [];
   for (const a of r.moves.filter((x) => x.open)) {
     if (a.kind === 'ticked') await ctx.db.query('update job_acts set undone_at = now() where id = $1 and undone_at is null', [a.id]);
-    else if (a.undo) lines.push(`put back: ${(await undoAct(ctx, p, a.id, who)).href}`);
+    // A drop's act closes in the write that brings its task back, so one the undo left alone keeps its Undo.
+    else if (a.kind === 'moved' && a.undo) lines.push(`put back: ${(await undoAct(ctx, p, a.id, who)).href}`);
   }
   await usedGrant(ctx, p, grant, `undid run ${run}`);
   return lines;
