@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { parseDocumentText } from '@vantage/model';
-import { kindOf } from './kinds.ts';
+import { BASE_KINDS, parseDocumentText } from '@vantage/model';
+import { applyChanges, changesFrom, lifecycleKey } from './kind-changes.ts';
+import { kindOf, shippedDef } from './kinds.ts';
 
 const kind = (block: string) => kindOf(parseDocumentText(`title: Slices\nkind:\n${block}views: []\n`).document!)!;
 
@@ -33,6 +34,36 @@ describe('a kind built on another kind', () => {
 
   test('a base that is no kind the hub has is refused', () => {
     expect(() => kind(`  prefix: CW\n  name: Checkout work\n  base: SW\n`)).toThrow('builds on SW, which is neither a shipped kind');
+  });
+});
+
+describe("what a kind changes from its base's lifecycle (VAN-3179 point 3)", () => {
+  test('any lifecycle can be written as its changes from any other, and lays back the same', () => {
+    for (const a of BASE_KINDS)
+      for (const b of BASE_KINDS) {
+        const base = { ...shippedDef(a), binding: false };
+        const want = { ...shippedDef(b), binding: false };
+        const changes = changesFrom(base, want);
+        expect([a, b, lifecycleKey(changes ? applyChanges(b, changes, base) : base)]).toEqual([a, b, lifecycleKey(want)]);
+      }
+  });
+
+  test('a move changes only what it names: naming who replaces who may make it, people and agents too, null takes a value off, and a gate it does not name stays', () => {
+    const on = (moves: string) => kind(`  name: Shared work\n  base: work-item\n  changes: { moves: [${moves}] }\n`);
+    const move = (k: ReturnType<typeof kind>, from: string, to: string) => k.moves.filter((m) => m.from === from && m.to === to);
+    expect(move(on('{ from: review, to: done, who: [owner, people] }'), 'review', 'done')).toEqual([{ from: 'review', to: 'done', label: 'approve', who: ['owner'], people: true, approval: true, step: 'check' }]);
+    expect(move(on('{ from: doing, to: review, needs: null }'), 'doing', 'review')).toEqual([{ from: 'doing', to: 'review', label: 'ask for review', who: ['holder'] }]);
+    expect(() => on('{ from: open, to: shaping }')).toThrow('it does not draw shaping');
+    expect(() => on('{ from: open, to: done, label: a }, { from: open, to: done, label: b }')).toThrow('there is more than one');
+  });
+
+  test('changes over a base whose proof only shows lay over the moves it draws, so the kind goes on showing and gives proof its moves back when moving is turned on (VAN-3170)', () => {
+    const base = kind(`  name: Shared path\n  base: roadmap-item\n  proof: shows\n`);
+    const on = (proof: string) => kindOf(parseDocumentText(`title: Team\nkind:\n  name: Team path\n  base: shop/shared-path\n${proof}  changes: { states: [{ id: building, text: Working }] }\nviews: []\n`).document!, base)!;
+    const byProof = (moves: typeof base.moves) => moves.filter((m) => m.who?.includes('proof')).length;
+    expect([on('').proof, byProof(on('').moves)]).toEqual(['shows', 0]);
+    expect(byProof(base.drawn!)).toBeGreaterThan(0);
+    expect(byProof(on('  proof: moves\n').moves)).toBe(byProof(base.drawn!));
   });
 });
 

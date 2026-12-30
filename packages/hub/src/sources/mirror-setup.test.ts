@@ -7,7 +7,6 @@ import { parseMapping } from '../tracking/import-map.ts';
 import { f, MAPPING, seeded, SHOP, ticket } from './mirror-kit.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
 import { applyTrackerSetup, movesUnread } from './mirror-setup.ts';
-import { WORKFLOW_VIEW } from './mirror-workflow.ts';
 import { sourceById } from './repo.ts';
 
 const status = (id: string, name: string, cls: 'not-started' | 'in-progress' | 'done') => ({ id, name, class: cls, types: ['Task'] });
@@ -55,7 +54,7 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     const r = await applyTrackerSetup(m.t.ctx, m.source, SETUP);
     expect(r).toMatchObject({ drawn: ['shop-jira/shop'], remapped: true });
     const kind = (await kindNamed(m.t.ctx.db, m.source.org_id, 'shop-jira/shop'))!;
-    expect(kind.definition.drawnIn.view).toBe(WORKFLOW_VIEW);
+    expect(kind.definition.drawnIn).toEqual({ view: 'lifecycle', shipped: 'people-work', changed: true });
     // Board order first, then the rest by class. A status the base has takes its state; the classes the mapping chose stand, the rest are the base's or Jira's.
     expect(kind.definition.base).toBe('people-work');
     expect(kind.definition.states.map((s) => [s.id, s.text, s.class])).toEqual([

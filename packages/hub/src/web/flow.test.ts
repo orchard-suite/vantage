@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { parse } from 'yaml';
 import { agent } from '../mcp/testing.ts';
 import { world, type TestApp } from '../testing.ts';
-import { kindNamed } from '../tracking/kinds.ts';
+import { kindNamed, shippedDef } from '../tracking/kinds.ts';
 import { lifecycleOf, specOf, specProblems, templateSpec } from '../flow/shape.ts';
 import { withFlow } from '../flow/write.ts';
 import { editOf } from '../flow/lifecycle-edit.ts';
@@ -54,12 +54,13 @@ describe('a path read from a lifecycle and written back', () => {
 
   test("writing a path keeps the rest of the document as its author wrote it", () => {
     const yaml = 'vantage: 1\ntitle: Shop\n# a comment the author keeps\nkind:\n  prefix: SHOP\n  name: Shop\n  base: delivery-gated\n  roles:\n    approver: [ada@example.com]\n    steward: [grace@example.com]\nviews:\n  - { id: context, kind: relation, title: Context }\n';
-    const out = withFlow(yaml, templateSpec('expedited'), []);
+    const out = withFlow(yaml, templateSpec('expedited'), shippedDef('delivery-gated'));
     expect(out).toContain('# a comment the author keeps');
-    const doc = parse(out) as { kind: { lifecycle: string; roles: Record<string, string[]> }; views: { id: string; kind: string }[] };
-    expect(doc.kind.lifecycle).toBe('lifecycle');
+    const doc = parse(out) as { kind: { changes: { leave_out: { states: string[] } }; roles: Record<string, string[]> }; views: { id: string; kind: string }[] };
+    // It names only what the path changes from its base, and draws no whole lifecycle.
+    expect(doc.kind.changes.leave_out.states).toEqual(['test', 'validated']);
     expect(doc.kind.roles['steward']).toEqual(['grace@example.com']);
-    expect(doc.views.map((v) => v.id)).toEqual(['context', 'lifecycle']);
+    expect(doc.views.map((v) => v.id)).toEqual(['context']);
   });
 });
 
@@ -93,7 +94,7 @@ describe('the flow pages', () => {
     expect(shows.moves.some((m) => (m.who ?? []).includes('proof'))).toBe(false);
     expect((await send('proof', 'PUT', { proof: 'moves', expectedVersion: await version() })).status).toBe(200);
     const moves = (await kindNamed(t.ctx.db, orgId, `${ws}/shop-roadmap`))!.definition;
-    expect(moves.moves).toContainEqual({ from: 'delivery', to: 'test', label: 'reached in test', who: ['proof'] });
+    expect(moves.moves).toContainEqual({ from: 'delivery', to: 'test', label: 'deployed to test', who: ['proof'] });
   });
 
   test('a save the path or the kind would refuse comes back with why, and nothing is saved', async () => {
@@ -126,5 +127,9 @@ describe('the flow pages', () => {
     expect(after.states.find((s) => s.id === 'review')?.text).toBe('Checking');
     expect(after.moves).toContainEqual({ from: 'review', to: 'qa', label: 'to qa', who: ['author'], needs: ['note'] });
     expect(after.moves.find((m) => m.from === 'review' && m.to === 'done')?.step).toBe('check');
+    // The file names only what she changed, so a fix to the base reaches the rest.
+    const saved = parse((await headOf(t, 'SW', orgId)).yaml) as { kind: { lifecycle?: string; changes: unknown } };
+    expect(saved.kind.changes).toEqual({ states: [{ id: 'review', text: 'Checking' }, { id: 'qa', text: 'In QA', class: 'in-progress', after: 'aside' }], moves: [{ from: 'review', to: 'qa', label: 'to qa', who: ['author'], needs: ['note'] }] });
+    expect(saved.kind.lifecycle).toBeUndefined();
   });
 });

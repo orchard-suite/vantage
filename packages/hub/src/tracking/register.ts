@@ -19,6 +19,8 @@ import type { Logger } from '../log.ts';
 import { closedByAccept, settleAccepted } from './request-work.ts';
 import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, partsOf, rootOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { proofChanged, showsProof, sinceMoving } from './proof-shows.ts';
+import { canonical, unknownLeftOut } from './kind-changes.ts';
+import { wholeRefusal } from './kind-whole.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
@@ -60,12 +62,13 @@ const NAMED_MAX = 5;
  * it and its chain ends at a shipped kind without passing back through the
  * kind being saved. A shipped base answers undefined: kindOf reads it.
  */
-async function builtOn(tx: Db, input: Registering, name: string, base: string): Promise<KindRow | undefined> {
+async function builtOn(tx: Db, input: Registering, name: string, base: string, held: string | undefined): Promise<KindRow | undefined> {
   if (isShipped(base)) return undefined;
   const unknown = badRequest(`kind ${name} builds on ${base}, which is no kind you can read; name a shipped kind (${BASE_KINDS.join(', ')}) or a kind in a space you can open, by its address (space/kind)`);
   const row = await kindNamed(tx, input.orgId, base);
   if (!row) throw unknown;
-  if (row.workspace_id !== input.workspaceId && !(input.writer && (await workspaceRole(tx, input.writer, row.workspace_id)))) throw unknown;
+  // The hub's own save of a kind, with no writer, keeps the base it already has.
+  if (row.workspace_id !== input.workspaceId && !(input.writer ? await workspaceRole(tx, input.writer, row.workspace_id) : row.id === held)) throw unknown;
   const chain = [name];
   let at: KindRow = row;
   for (let i = 0; i < CHAIN_MAX; i++) {
@@ -161,13 +164,24 @@ async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, de
   return ids.length + (await reclass(tx, orgId, kind, def, actor, versionId));
 }
 
-/** The restate map a kind that draws its base's lifecycle moves by: the base's, down the chain to the shipped kind that draws it (VAN-3071). */
-function inheritedRestate<R>(def: KindDef, up: (name: string) => R | undefined, lay: (r: R) => KindDef): Readonly<Record<string, string>> {
-  if (def.drawnIn.shipped) return shippedDef(def.drawnIn.shipped).restate ?? {};
-  const row = def.drawnIn.kind ? up(def.drawnIn.kind) : undefined;
-  if (!row) return {};
-  const base = lay(row);
-  return base.restate ?? inheritedRestate(base, up, lay);
+/**
+ * The restate map a kind's items move by (VAN-3071): its own, over the one
+ * its base's items move by, down the chain to the kind that draws the
+ * lifecycle. A base's word holds only where the kind draws the state it
+ * names; a kind that draws its lifecycle whole has its own alone.
+ */
+function restatesOf(def: KindDef, base: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+  const theirs = follows(def) ? Object.entries(base).filter(([, to]) => def.states.some((s) => s.id === to)) : [];
+  return { ...Object.fromEntries(theirs), ...(def.restate ?? {}) };
+}
+
+/** Whether a kind's lifecycle is its base's, with or without changes of its own. */
+const follows = (def: KindDef): boolean => def.drawnIn.shipped !== undefined || def.drawnIn.kind !== undefined;
+
+/** The restate map down a kind's whole chain, each base laid by the caller. */
+function chainRestates(def: KindDef, up: (name: string) => KindDef | undefined): Readonly<Record<string, string>> {
+  const base = !follows(def) || def.base === undefined ? undefined : isShipped(def.base) ? shippedDef(def.base) : up(def.base);
+  return restatesOf(def, base ? chainRestates(base, up) : {});
 }
 
 /**
@@ -216,9 +230,8 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
     problems.push(`kind ${d.address}: ${(err as Error).message}`);
     return false;
   }
-  // A kind that follows its base's lifecycle moves with the base's restate map.
-  const follows = !(d.definition.drawnIn.shipped === undefined && d.definition.drawnIn.kind === undefined);
-  const restate = def.restate ?? (follows ? (base.definition.restate ?? {}) : {});
+  // A kind that follows its base's lifecycle, or changes parts of it, moves with the base's restate map.
+  const restate = restatesOf(def, base.definition.restate ?? {});
   // Its labels come from its base, so a label the base takes off moves by the base's relabel map unless it names its own.
   const relabel = def.relabel ?? base.definition.relabel ?? {};
   problems.push(...(await stranded(tx, d, def, restate)), ...(await strandedLabels(tx, d, def, relabel)));
@@ -232,7 +245,8 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
   await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
   if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
   if (proofChanged(d.definition, def) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await reworkLater(tx, orgId, d.id);
-  await relayDependents(tx, orgId, { id: d.id, definition: def }, problems, actor, versionId, depth + 1);
+  // The kinds on this one move by what moved it, as well as by its own word.
+  await relayDependents(tx, orgId, { id: d.id, definition: { ...def, restate } }, problems, actor, versionId, depth + 1);
   return true;
 }
 
@@ -279,8 +293,14 @@ export async function relayShipped(db: Db, log: Logger): Promise<number> {
 export async function registerKind(tx: Db, input: Registering): Promise<KindRow | undefined> {
   const existing = await maybe<KindRow>(tx, 'select * from item_kinds where document_id = $1', [input.documentId]);
   const block = input.doc?.kind;
-  const built = block?.base !== undefined ? await builtOn(tx, input, block.name, block.base) : undefined;
+  const built = block?.base !== undefined ? await builtOn(tx, input, block.name, block.base, existing?.definition.baseId) : undefined;
   const laid = input.doc ? kindOf(input.doc, built?.definition) : undefined;
+  if (laid && block?.base !== undefined) {
+    const base = built?.definition ?? shippedDef(block.base as BaseKindName);
+    if (block.lifecycle !== undefined) throw badRequest(wholeRefusal(input.doc!, base));
+    const strays = block.changes ? unknownLeftOut(block.changes, base) : [];
+    if (strays.length) throw badRequest(`kind ${block.name} leaves out ${strays.join(' and ')}, which ${block.base} does not draw; take ${strays.length === 1 ? 'it' : 'them'} out of leave_out`);
+  }
   const counted = existing ? await tx.query<{ state: string; n: number }>('select state, count(*)::int as n from items where kind_id = $1 group by state', [existing.id]) : [];
   const items = counted.reduce((s, r) => s + Number(r.n), 0);
   const dependents = existing ? (await dependentsOf(tx, input.orgId, existing.id)).map((d) => d.address) : [];
@@ -374,13 +394,6 @@ async function reworkLater(tx: Db, orgId: string, kindId: string): Promise<void>
   await enqueue(tx, { orgId, kind: 'kind-rework', payload: { kind: kindId }, dedupeKey: `kind-rework:${kindId}` });
 }
 
-/** JSON with every object's keys in order, so a definition read back from jsonb compares equal to the same one built here. */
-function canonical(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${JSON.stringify(k)}:${canonical(x)}`).join(',')}}`;
-  return JSON.stringify(v);
-}
-
 /**
  * Lays every kind built on a base over that base again, after the
  * migrations, so a label or a state a shipped base gains reaches the kinds
@@ -440,7 +453,10 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
         log.info('kinds.relaid', { kind: r.address, base: def.base });
       }
       // A state a base no longer draws moves its items by the base's restate map (VAN-3137); a state it puts in another class takes its items with it.
-      const restate = def.restate ?? inheritedRestate(def, (name) => named.get(`${r.org_id}/${name}`), lay);
+      const restate = chainRestates(def, (name) => {
+        const up = named.get(`${r.org_id}/${name}`);
+        return up ? lay(up) : undefined;
+      });
       const n = await db.transaction(async (tx) => {
         // Requests accepted while accepting closed them are settled once, as the class change takes them out of done (VAN-3155).
         const accepted = await closedByAccept(tx, r.id, def);

@@ -15,9 +15,10 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { saveDocument } from '../documents/save.ts';
-import type { KindRow } from '../tracking/kinds.ts';
+import { shippedDef, type KindRow } from '../tracking/kinds.ts';
+import { writeSteps } from '../tracking/kind-whole.ts';
 import { flowSignature, sharedSlug, type Landing } from './mirror-base.ts';
-import { drawsOwn, setView, WORKFLOW_VIEW, type Workflow } from './mirror-workflow.ts';
+import { drawsOwn, stepsOfWorkflow, WORKFLOW_VIEW, type Workflow } from './mirror-workflow.ts';
 
 /** Where a project's workflow lands: the kind that holds it for several projects, and the other kinds on the same workflow; none when no other project has it. */
 export interface Shared {
@@ -27,16 +28,18 @@ export interface Shared {
 
 /** The kinds of the organization that draw this workflow, or build on the kind that holds it, other than this one. */
 async function onFlow(ctx: AppContext, kind: KindRow, signature: string, held: KindRow | undefined): Promise<string[]> {
-  const rows = await ctx.db.query<KindRow>("select k.* from item_kinds k join documents d on d.id = k.document_id where k.org_id = $1 and k.id <> $2 and k.definition -> 'drawnIn' ->> 'view' = $3 order by k.address", [kind.org_id, kind.id, WORKFLOW_VIEW]);
-  return rows.filter((k) => k.id !== held?.id && ((held && k.definition.baseId === held.id) || (drawsOwn(k) && flowSignature(k.definition.base ?? '', k.definition.states, k.definition.free ? undefined : drawnMoves(k.definition)) === signature))).map((k) => k.address);
+  const rows = await ctx.db.query<KindRow>("select k.* from item_kinds k join documents d on d.id = k.document_id where k.org_id = $1 and k.id <> $2 and (k.definition ->> 'baseId' = $3 or k.definition -> 'drawnIn' ->> 'changed' = 'true' or k.definition -> 'drawnIn' ->> 'view' = $4) order by k.address", [kind.org_id, kind.id, held?.id ?? '', WORKFLOW_VIEW]);
+  // A free kind that draws a move by name holds a rule of its owner's, which no shared workflow has.
+  const same = (d: KindRow['definition']): boolean => (!d.free || drawnMoves(d).every((m) => m.free)) && flowSignature(d.base ?? '', d.states, d.free ? undefined : drawnMoves(d)) === signature;
+  return rows.filter((k) => k.id !== held?.id && ((held && k.definition.baseId === held.id) || (drawsOwn(k) && same(k.definition)))).map((k) => k.address);
 }
 
 /** The kind's YAML: the shared workflow on its shipped base. */
 function sharedText(w: Workflow, landing: Landing, name: string): string {
   const text = parseDocument(`title: ${JSON.stringify(name)}\n`);
   text.set('description', `The workflow several tracker projects share (VAN-3179). Each project's kind builds on it, so a change here reaches every one of them.`);
-  text.set('kind', text.createNode({ name, base: landing.base, ...(Object.keys(w.roles ?? {}).length ? { roles: w.roles } : {}), lifecycle: WORKFLOW_VIEW }));
-  setView(text, name, w);
+  text.set('kind', text.createNode({ name, base: landing.base, ...(Object.keys(w.roles ?? {}).length ? { roles: w.roles } : {}) }));
+  writeSteps(text, shippedDef(landing.base), stepsOfWorkflow(w));
   return text.toString();
 }
 

@@ -190,24 +190,23 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
 
   test('where the lane turns self approval off, the person who asked approves the agent\'s submission, and the approval takes the proof it needs in the same call', async () => {
     const PROVEN = `title: Checkout roadmap
-kind: { prefix: CHK, name: Checkout roadmap, base: roadmap-item, roles: { approver: [author@example.com] }, lifecycle: flow }
-views:
-  - id: flow
-    kind: lifecycle
-    title: How checkout work is validated
+kind:
+  prefix: CHK
+  name: Checkout roadmap
+  base: roadmap-item
+  roles: { approver: [author@example.com] }
+  changes:
     states:
-      - { id: building, text: Building, class: in-progress }
-      - { id: delivery, text: In delivery, class: in-progress }
-      - id: test
-        text: In test
-        class: in-progress
-        evidence: [{ deployment: test }]
-      - { id: validated, text: Validated, class: done }
+      - { id: delivery, text: In delivery, class: in-progress, after: building }
+      - { id: test, text: In test, class: in-progress, evidence: [{ deployment: test }], after: delivery }
+      - { id: validated, text: Validated, class: done, after: test }
     moves:
       - { from: building, to: delivery, label: report done, who: [author], needs: [note] }
       - { from: delivery, to: test, label: deployed to test, who: [proof] }
       - { from: test, to: validated, label: approve, who: [approver], approval: true, self_approve: false, needs: ['link:proof'] }
       - { from: test, to: building, label: send back, who: [approver], approval: true, self_approve: false, needs: [note] }
+    leave_out:
+      states: [planned, resting, aside, reported, shipped, dropped]
 `;
     const { t, me, push } = await seeded([PROVEN]);
     const agent = { ...me.principal, agent: { id: 'agent-1', label: 'builder' } };
