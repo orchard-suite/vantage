@@ -1728,7 +1728,18 @@ every builder that looks stuck; a count opens its list, each with its
 act, and Nudge tells a stuck builder to say where it stands. Each
 program holds only the items whose scope falls in it. Tapping an item opens a sheet with its
 rank, time, waits, when it likely ends, its parts, its proof, its
-forecast, and a link to its page. Its looks:
+forecast, and a link to its page.
+
+Every look has a level bar (VAN-3051), one line that says where the
+roadmap stands on the tree of parts, whatever types the tree crosses.
+Left, the parents above it, each a link to that item's own parts. Then
+the types among its items and all below them: choosing one draws the
+items of that type alone, each under its parent, and All levels goes
+back. Then Open one, the items one step down that have parts of their
+own. The level is in the link, so a copied address opens the same one:
+`?level=<space>/<type's document>` on a hub page, `#plan?level=...` on a
+document's view. The bar is for people: an agent reads the tree as
+`under: SW-12` and a type as rows. Its looks:
 
 - `schedule`, called Builders (the default): each program's builder slots as lanes, from
   its start limit and the freeze (`cap` and `why` in steering). Free
@@ -1780,7 +1791,8 @@ forecast, and a link to its page. Its looks:
   row ends with the agent time left, likely and late, and one act:
   Answer when a part asks a question (it opens that part), or Start.
   Pressing the title opens the row: what runs next in order, what shipped
-  and when, and the work it crosses. Start on the epic gives each of its
+  and when (the newest ten, then all the rest a page at a time), and the
+  work it crosses. Start on the epic gives each of its
   open parts a go, and each free part starts with a builder of its own
   (guide#starting-work); a part's own Start starts that part. A start that
   warns shows each warning and its fix before it starts. Start offers
@@ -1802,7 +1814,11 @@ forecast, and a link to its page. Its looks:
   when it began, or a little before its 50% forecast, to its 85% forecast,
   hatched where it is only planned; a red dot marks one that waits. The
   dates sit on top at a week, month, or quarter scale, with a line at
-  today. Tapping a bar opens its item; tapping a lane opens its path.
+  today. Finished work is drawn paler, and the calendar scrolls back to
+  the first item ever finished: the roadmap opens with all the open work
+  and the newest finished work, up to 400 items, and reads what finished
+  before as the reader goes back, by scroll or by Earlier in the bar
+  below the lanes. Tapping a bar opens its item; tapping a lane opens its path.
   The whole plan shows (VAN-3053). An epic's own plan (its `start`
   and `end`) is shaded behind its parts, and its forecast band hatched,
   so a part outside its window shows. Open work with no forecast stands
@@ -5545,7 +5561,7 @@ the item that replaced it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its parts page,
   `/w/<workspace>/work/SW-12/parts`, is the roadmap's timeline over
-  `under: SW-12`; `look=path` opens its path.
+  `under: SW-12`, with the level bar over it; `look=path` opens its path.
 - A new item is a `vantage_write` to the type's list (`shop/work/shop-work`;
   its kind document `shop/shop-work` takes it too, and so does `shop/work`
   in a space of one list),

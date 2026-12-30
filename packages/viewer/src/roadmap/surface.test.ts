@@ -27,3 +27,32 @@ test('a live read of the same timeline keeps where the reader scrolled, across a
   expect(body.scrollTop).toBe(120);
 });
 
+test('the past a reader opened keeps every finished item once while new work finishes, and the lanes shelf opens to the oldest', async () => {
+  const { RoadmapSurface } = await import('./surface.ts');
+  const open = ROADMAP_FIXTURE.items.find((i) => i.class === 'in-progress')!;
+  const lane = open.lane;
+  const day = (n: number): string => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+  // Finished one a day, and read ten at a time: the first read and each page are cut as the hub cuts them.
+  const all = Array.from({ length: 34 }, (_, n) => ({ ...open, key: `CMT-${900 + n}`, title: `Well ${n}`, class: 'done' as const, lane, began: day(n), ended: day(n) }));
+  let finished = 30;
+  const page = (before: number) => {
+    const items = all.slice(Math.max(0, before - 10), before);
+    return { items, ...(before > 10 ? { past: { from: items[0]!.ended, next: String(before - 10) } } : {}) };
+  };
+  const read = async () => ({ ...ROADMAP_FIXTURE, ...page(finished), items: [open, ...page(finished).items] });
+  const s = new RoadmapSurface({ ...source, read, past: async (next) => ({ ...ROADMAP_FIXTURE, ...page(Number(next)) }) }, { look: 'lanes' });
+  document.body.append(s.el);
+  await s.load();
+  const col = () => s.el.querySelector<HTMLElement>(`[data-lane="${lane}"]`)!;
+  const earlier = () => col().querySelector<HTMLButtonElement>('[data-earlier]');
+  col().querySelector<HTMLButtonElement>('.rm-shelf')!.click();
+  earlier()!.click();
+  await frame();
+  finished = 34;
+  await s.load();
+  earlier()!.click();
+  await frame();
+  expect(earlier()).toBeNull();
+  const keys = [...col().querySelectorAll<HTMLElement>('.rm-card')].map((c) => c.dataset['key']).filter((k) => k !== open.key);
+  expect(keys.toSorted()).toEqual(all.map((i) => i.key));
+});

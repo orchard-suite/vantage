@@ -6025,6 +6025,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it, live `waits-on` lines red when the upstream's forecast passes the
   downstream's planned start, and a navigator that moves and zooms it.
   An export draws the same.
+  Every look has a level bar (VAN-3051): the parents above through
+  `part-of`, the types below at any depth, and the items one step down
+  with parts of their own. A type narrows the roadmap to its items under
+  their parents, and the level is kept in the link. `GET
+  /roadmap/levels` answers the bar, and `level` on both roadmap reads
+  narrows them. A read answers all its open work and the newest finished
+  work, 400 items at most, and `past` reads the finished work before it a
+  page at a time, so the timeline scrolls back to the first item
+  finished and a done shelf opens to its whole history.
   Opening an outcome draws its path: its parts as stops in the order they
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A

@@ -15,7 +15,19 @@
     "query": [
       "query",
       "toward",
-      "title"
+      "title",
+      "level",
+      "past"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/roadmap/levels",
+    "params": [],
+    "query": [
+      "kind",
+      "query"
     ],
     "body": []
   },
@@ -140,7 +152,9 @@
       "label",
       "due",
       "query",
-      "fact"
+      "fact",
+      "level",
+      "past"
     ],
     "body": []
   },

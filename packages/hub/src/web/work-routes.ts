@@ -439,7 +439,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const asked = c.req.query('look') ?? '';
     // It opens on the timeline of everything under the item; `look=path` opens the item's own path (VAN-3125), and `look=flow` the flow of its waits.
     const look: RoadmapLook = asked === 'path' || asked === 'flow' ? asked : 'timeline';
-    const parts = partsModel(workspace, f.item.key, f.item.title, related, look);
+    const parts = partsModel(workspace, f.item.key, f.item.title, look);
     const crumbs = [
       { label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` },
       { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` },

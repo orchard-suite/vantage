@@ -312,6 +312,7 @@ export class App {
       this.buildPicker();
     }
     if (view && (view !== this.current || route.open !== this.zoom)) this.show(view, route.open);
+    else this.live.follow(route.level);
     // A page's second route part is a heading or a box it names; a picture's is a box to select.
     if (view?.kind === 'doc') this.reader.goTo(route.node);
     else if (view?.kind === 'deck') this.slides.goTo(route.node);
