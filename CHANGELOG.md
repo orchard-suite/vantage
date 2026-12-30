@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.8](https://github.com/orchard-suite/vantage/compare/v11.84.7...v11.84.8) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** blame a late tool only for its product ([5bf5967](https://github.com/orchard-suite/vantage/commit/5bf59670db44a22c8c58ae49f25b1611a4601326))
+
 ## [11.84.7](https://github.com/orchard-suite/vantage/compare/v11.84.6...v11.84.7) (2026-12-30)
 
 ### Bug Fixes
