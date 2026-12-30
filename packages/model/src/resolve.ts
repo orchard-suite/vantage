@@ -312,6 +312,8 @@ function checkDocs(doc: Document, nodes: ReadonlyMap<string, ModelNode>, views: 
 function checkKind(doc: Document, bag: DiagnosticBag): void {
   const kind = doc.kind;
   if (!kind) return;
+  if (kind.changes && kind.base === undefined) bag.error('kind-lifecycle', `kind ${kind.name} changes a base's lifecycle and names no base`, { path: 'kind.changes', hint: 'Name the base it changes with base:, or draw its own lifecycle view and name it with lifecycle: <view id>' });
+  if (kind.changes && kind.lifecycle !== undefined) bag.error('kind-lifecycle', `kind ${kind.name} names both a lifecycle and the changes it makes to its base's`, { path: 'kind.lifecycle', hint: 'Keep changes, and take lifecycle and its view out: a kind with a base names only what it does differently' });
   if (kind.lifecycle === undefined) {
     if (kind.base === undefined) bag.error('kind-lifecycle', `kind ${kind.name} names no lifecycle`, { path: 'kind', hint: 'Name a lifecycle view in this file with lifecycle: <view id>, or build on a shipped kind with base: work-item' });
     return;
