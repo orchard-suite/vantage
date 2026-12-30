@@ -87,7 +87,7 @@ export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg
     ...(relation && relation.annotations.length ? { annotations: relation.annotations } : {}),
     ...(view.kind === 'doc' ? docEntry(view, { ...opts, assets, theme: bundleTheme(model, opts) }) : {}),
     ...(view.kind === 'deck' ? deckEntry(model, view, opts) : {}),
-    ...(view.kind === 'roadmap' ? { roadmap: { of: view.of, look: view.look, ...(view.toward !== undefined ? { toward: view.toward } : {}), ...(view.query !== undefined ? { query: view.query } : {}) } } : {}),
+    ...(view.kind === 'roadmap' ? { roadmap: { of: view.of, look: view.look, ...(view.toward !== undefined ? { toward: view.toward } : {}), ...(view.query !== undefined ? { query: view.query } : {}), ...(view.lanes !== undefined ? { lanes: view.lanes } : {}) } } : {}),
     ...(view.kind === 'goals' ? { goals: { ...(view.cut !== undefined ? { cut: view.cut } : {}), ...(view.year !== undefined ? { year: view.year } : {}) } } : {}),
   };
 }
