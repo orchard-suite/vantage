@@ -133,6 +133,8 @@ The order only decides which ready item starts first when there are more items t
 
 ## Plan a whole epic {#from-an-epic}
 
+To start an epic as it is, press **Start** on it: [that makes the plan and runs it](view:start-work#start-an-epic). Plan it first when you want to change what is in it before it starts.
+
 1. Press **New plan**, then **An epic**.
 2. Pick the program. The epics that can start now are at the top.
 3. Press **Plan it** beside one.

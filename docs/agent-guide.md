@@ -9440,6 +9440,16 @@ is the backlog.
   A running plan takes work only from its owner's own hand, never an
   agent's: the owner said this work starts. A finished plan takes none.
   Taking an item out, or moving it inside its plan, asks nobody.
+- A start of an epic makes its plan and runs it, so the epic's work ends
+  in a review: a plan named as the epic is, with its open parts, owned
+  by whoever started it. It is in the epic's space where they write
+  that, else in their own. Their own draft for the epic (filled from it,
+  or holding only its parts) is run in place of a new one. A part in a
+  running plan stays there. A part in a draft that holds other work
+  leaves it, and that draft does not run. A later start puts a part
+  filed since in the running plan by its owner's own hand; a part an
+  agent starts for them gets a plan of its own. A start of one item
+  makes no plan.
 - One item: `{"actions": [{"item": "SW-12", "plan": "Sprint 4"}]}`. It
   goes last. `place` says where instead: `first`, `last`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`, beside an item in the same plan.
@@ -9600,7 +9610,8 @@ is the backlog.
   true}` (on `PUT /api/v1/items`, `{"item": "SW-12", "start": true}`).
   In a running plan it goes first among the work no builder holds, and
   its go is the plan's; outside one it gets a go of its own. A start on
-  an epic starts its open parts, never the epic (guide#starting-work). Its start answer says what
+  an epic starts its open parts, never the epic (guide#starting-work),
+  and runs them as a plan (guide#plans). Its start answer says what
   to know first: `GET /api/v1/items/SW-12/moves` carries `start`, with
   `warnings` (it waits on work outside the plan, another builder is on
   the same parent, or the plan no longer fits), each with what it is
@@ -9837,8 +9848,9 @@ it, and you do not watch it.
   and no builder is handed one. Start on an epic, an item at the top
   with open parts, gives each open part no go holds yet a go in its
   place, and each free part starts with a builder of its own; the answer
-  says how many start now. Parts filed under the epic later have no go:
-  they show as free in the lineup until someone starts them. A part with
+  says how many start now. They run as a plan, so the epic ends in a
+  review (guide#plans). Parts filed under the epic later have no
+  go: they show as free in the lineup until someone starts them. A part with
   parts of its own is one item, taken whole by its builder.
 - A start with a warning open (it waits on work outside its plan, a
   builder is on another part of its parent, or its plan no longer fits)
@@ -12264,7 +12276,8 @@ change the plan in the same turn. Their words are the yes.
   running plan is now, in a draft plan next, and in no plan later, and
   an epic is as near as its nearest open work. Work they want sooner
   goes in a plan they name (`plan`). Only a person runs a plan: stage
-  its `run` for them to confirm in one press.
+  its `run` for them to confirm in one press. A start of an epic they
+  asked for runs its plan by itself (guide#plans).
 - **Dropped or changed work** is a move or a patch on the item, with a
   note that says why. Then steer the runs the change touches.
 

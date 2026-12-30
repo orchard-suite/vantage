@@ -3,7 +3,8 @@
  * to a builder, and never started itself. A person's Start on an epic
  * gives each of its open parts a go in its place, each an item of its
  * own, so every part that waits on nothing starts at once with a builder
- * of its own and the rest start as what they wait on ships. A session
+ * of its own and the rest start as what they wait on ships. They run as a
+ * plan, made for it when it has none (epic-plan.ts). A session
  * that names an epic in its own `handout` is not the hub giving one out:
  * it works what it named.
  *

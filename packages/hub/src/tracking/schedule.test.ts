@@ -147,18 +147,19 @@ describe('the schedule a reader opens', () => {
     await move(t.ctx, p, a0, { to: 'reported', note: 'It loads.' }, 'm0');
     const search = await plan('Search');
     const b1 = await plan('Search by name', search);
-    await startItem(t.ctx, session, cart, true, 's1', 'Ship the cart');
+    // Its start runs it as a plan, which is the lane that carries it.
+    const runs = /as the plan (\S+)/.exec((await startItem(t.ctx, session, cart, true, 's1', 'Ship the cart')).line)![1]!;
     await claim(t.ctx, session, a1, undefined, 'c1');
 
     const res = await t.json(`/api/v1/schedule?space=${ws.slug}&mode=everything`, { headers: ada.headers });
     expect(res.status).toBe(200);
     const s = res.body as unknown as ScheduleData;
     const shop = s.programs.find((x) => x.id === 'shop')!;
-    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['started', a1, [a1, a2]], ['free', undefined, []]]);
+    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['started', runs, [a1, a2]], ['free', undefined, []]]);
     expect(shop.tray.map((l) => [l.key, l.first?.key])).toEqual([[search, b1]]);
     expect(shop.order).toEqual([a1, a2, b1]);
     // Each epic names what it shipped, with the day, and the started work that carries it (VAN-3180).
-    expect(shop.streams.map((x) => [x.key, x.open, x.shipped, x.recent.map((r) => r.key), x.startedBy?.key])).toEqual([[cart, 2, 1, [a0], a1], [search, 1, 0, [], undefined]]);
+    expect(shop.streams.map((x) => [x.key, x.open, x.shipped, x.recent.map((r) => r.key), x.startedBy?.key])).toEqual([[cart, 2, 1, [a0], runs], [search, 1, 0, [], undefined]]);
     expect(Date.parse(shop.streams[0]!.recent[0]!.at)).toBeGreaterThan(0);
     expect(shop.cards[a1]!.live?.stuck).toBe(false);
     // Nothing measured yet: every size is drawn at 45 minutes.
@@ -178,9 +179,12 @@ describe('the schedule a reader opens', () => {
     const [whole, own1] = [await read(`space=${ws.slug}&mode=everything`), await read(`item=${cart}`)];
     const told = (x: ScheduleData['programs'][number]) => runOf(x, cart).map((c) => [c.key, c.title, c.stateText, c.waitsOn, c.frees, c.live?.stuck, c.time]);
     expect(told(own1)).toEqual(told(whole));
-    expect(own1.streams.find((x) => x.key === cart)).toEqual(whole.streams.find((x) => x.key === cart)!);
+    // Only the whole schedule names the plans that hold an epic's work.
+    const { plans: held, ...stream } = whole.streams.find((x) => x.key === cart)!;
+    expect(held?.map((x) => x.key)).toEqual([runs]);
+    expect(own1.streams.find((x) => x.key === cart)).toEqual(stream);
     expect(own1.cards[a2]!.waitsOn).toEqual([b1]);
-    expect(own1.lanes.filter((l) => l.builder).map((l) => l.key)).toEqual([a1]);
+    expect(own1.lanes.filter((l) => l.builder).map((l) => l.key)).toEqual([runs]);
     expect(Object.keys(own1.cards)).not.toContain(a0);
     // An epic under another reads as one of its own on its page.
     const pay = await plan('Pay at the cart', a2);
