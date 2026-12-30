@@ -8223,7 +8223,13 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   lane (one mark for each page, its versions as ticks), and an Agents lane
   named by the work.
   Each lane's name ends in a small funnel that opens its filter; it
-  takes the accent once the person changed it. A mark opens a
+  takes the accent once the person changed it. An arrow before the name
+  folds the lane to one line, and `Slim all` folds every lane
+  (VAN-5062): marks that crowd each other share one with a count, a
+  thing that needs the person keeps its own color, and the queues join
+  the person's calls. The choice follows the person (`day.slim`). It
+  hides nothing, so this text form never follows it. A calendar with no
+  meeting, and a lane with nothing in it, is one line by itself. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press
   away. On a phone the day is a small card: its numbers, the working
   hours as one strip, and the meeting just ended. A person downloads a

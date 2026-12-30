@@ -1,8 +1,8 @@
-## Read the line under the date
+## Read the line by the date
 
-The line under the date counts what matters right now.
+The line beside the date counts what matters right now. On a wide window, the date is at the very top of the page.
 
-![The date on Today, with the counts under it marked](pictures/today-line.webp)
+![The date on Today, with its counts marked](pictures/today-line.webp)
 
 | Count | What it tells you |
 |---|---|
@@ -44,6 +44,22 @@ Each row is one kind of thing:
 | Agents | The work your agents did, by its name |
 
 The small line under a row's name says what needs you, such as **1 not answered**. A number on a mark says how many things it holds. Point at a mark to see what it is. Press it to read it. Press **Key** to see what each shape and color means.
+
+## Make a row slim
+
+A slim row is one line. Fold the rows you read less, and more of the page fits on your screen.
+
+1. Press the small arrow before a row's name, such as **Work**. The row folds to one line.
+2. Press the row's name to open it again.
+3. To fold every row at once, press **Slim all** at the top of your day. **Open all** brings them back.
+
+![Your day with every row slim](pictures/today-slim.webp)
+
+A slim row still shows what needs you, in the same color, with a count. The line says things like **3 owed a call** or **5 wait**. A number on a mark says how many things share that spot. Press it to see each one.
+
+Faces and names show only when the row is open. So does the funnel that picks what the row shows. If you run call queues, a slim **Calls** row holds your own calls and every queue.
+
+Your choice stays, on every device. A calendar with no meetings is slim by itself.
 
 ## See what still needs you
 

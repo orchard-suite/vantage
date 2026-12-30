@@ -16,6 +16,7 @@ import { VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from '../../../hub/src/auth/view-as-p
 import { Icon, isIcon } from '../kit/icon.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import type { FrameModel } from '../lib/frame.ts';
+import { setTopSlot } from './top-slot.ts';
 
 const KEY = /^[A-Z][A-Z0-9]*-[0-9A-Za-z]+$/;
 const KIND = /^([A-Z][A-Z0-9]{1,11}) (.+)$/;
@@ -167,6 +168,7 @@ export function TopBar({ notices, list, close, actions, comments, guide, creates
           ) : null}
           {last ? <Step c={last} last /> : null}
         </div>
+        <div className="tb-page" ref={setTopSlot} />
         <span className="sp" />
         {comments}
         {rest.length ? (

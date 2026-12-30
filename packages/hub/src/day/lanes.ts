@@ -27,6 +27,8 @@ export interface DayLanes {
   calls: { mine: boolean; peers: boolean; queues: boolean };
 }
 export type LaneName = keyof DayLanes;
+/** Every lane, in the order the day draws them. */
+export const LANE_NAMES = ['calendar', 'comms', 'calls', 'work', 'made', 'agents'] as const satisfies readonly LaneName[];
 
 /** Every lane at its default. The pages read it too, so it is plain data; the saved value's check is `lanes-schema.ts`. */
 export const DAY_LANES: DayLanes = {

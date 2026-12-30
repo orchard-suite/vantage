@@ -55,7 +55,7 @@ const model: DayModel = {
   gaps: [],
   lines: [],
   sees: ['run'],
-  lanes: DAY_LANES,
+  lanes: DAY_LANES, slim: [],
   hidden: { bots: [], alerts: 0 },
   pulse: { bins: [[NOW - 20, 3, [0], [3]]], sources: [SOURCE] },
 };

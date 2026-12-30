@@ -2,7 +2,7 @@
 
 ## Morning: see where things stand
 
-1. Open **Today**, the first icon on the left. The line under the date counts what matters now: how many things wait for you, what shipped, and which goals are behind.
+1. Open **Today**, the first icon on the left. The line beside the date counts what matters now: how many things wait for you, what shipped, and which goals are behind.
 
    ![The date line on Today, with its counts](pictures/start-today-line.webp)
 

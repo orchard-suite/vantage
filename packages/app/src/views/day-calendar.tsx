@@ -21,6 +21,8 @@ import { clear, px, wide, type LaneIn, type Room } from './day-lane.ts';
 /** The calendar's strip, the lane's edge, and each meeting's row and box, in pixels. */
 const STRIP_H = 24;
 const EDGE = 4;
+/** The lane with no meeting on it: one line, whatever its entries. */
+const SLIM = 28;
 const MEET_ROW = 47;
 const MEET_H = 44;
 /** The row under the last meetings, when only what came while the person talked is on it. */
@@ -129,7 +131,7 @@ export function calendarLane({ cal, acts, l }: { readonly cal: readonly Activity
     if (body.length && clear([...taken(row), ...chips.filter((c) => c.row === row).map((c) => ({ l: c.l, r: c.l + c.body.length * WHILE_W + 10 }))], t.l, t.l + w)) chips.push({ id: `while:${t.a.id}`, l: t.l, row, body, a: t.a });
   }
   const under = chips.some((c) => c.row >= placed.count);
-  const height = talks.length ? rowTop(placed.count) + (under ? WHILE_ROW : 0) : top + 32;
+  const height = talks.length ? rowTop(placed.count) + (under ? WHILE_ROW : 0) : SLIM;
   return (
     <div className="rb-track rb-cal" style={{ width: px(l.width), height }}>
       {entries.map((a) => {

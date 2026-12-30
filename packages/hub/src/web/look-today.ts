@@ -11,11 +11,26 @@
  */
 export const TODAY_CSS = `
 .td-page{display:flex;flex-direction:column;gap:12px;width:100%;padding:2px 0 48px}
-.td-page>.phead{padding:0;border:0;column-gap:14px;min-height:40px}
-.td-page>.phead>.plead{grid-column:1;grid-row:1}
-.td-page>.phead>.pacts{grid-column:3;grid-row:1}
-.td-page>.phead .pmain{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 18px}
-.td-page>.phead h1{white-space:nowrap}
+:is(.td-page,.tb-page)>.phead{padding:0;border:0;column-gap:14px;min-height:40px}
+:is(.td-page,.tb-page)>.phead>.plead{grid-column:1;grid-row:1}
+:is(.td-page,.tb-page)>.phead>.pacts{grid-column:3;grid-row:1}
+:is(.td-page,.tb-page)>.phead .pmain{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 18px}
+:is(.td-page,.tb-page)>.phead h1{white-space:nowrap}
+.tb-page:empty{display:none}
+.topbar:has(.tb-page:not(:empty)){flex-wrap:nowrap;min-height:52px;padding-block:5px}
+.topbar:has(.tb-page:not(:empty)) :is(.crumb,.crumb-ph){display:none}
+/* The headline in the top bar: one line beside the bar's own controls. */
+.tb-page{flex:1 1 auto;min-width:0}
+.td-page.barred{margin-top:-14px}
+.td-page.barred>.spl{margin-bottom:0}
+.tb-page+.sp{display:none}
+.tb-page h1{font-size:var(--fs-2xl)}
+.tb-page .td-facts{flex-wrap:nowrap;gap:4px 14px;font-size:var(--fs-s);white-space:nowrap}
+.tb-page .td-facts b{font-size:var(--fs-xl)}
+.tb-page .pmain{flex-wrap:nowrap}
+.tb-page>.phead{min-height:0}
+.tb-page~.kbtn{min-width:200px}
+@container main (max-width:1389px){.tb-page .td-dl{display:none}.tb-page .td-ds{display:inline}.tb-page .td-cl{display:none}.tb-page~.kbtn{min-width:0}.tb-page~.kbtn :is(.sp,kbd){display:none}}
 .td-ds{display:none}
 .td-facts{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:0;font-size:var(--fs-m);color:var(--muted)}
 .td-facts a,.td-facts span{display:inline-flex;align-items:baseline;gap:6px;min-height:24px;color:var(--muted);text-decoration:none}
@@ -235,7 +250,7 @@ export const TODAY_CSS = `
 .td-side>.wg{break-inside:avoid;margin-bottom:14px}
 }
 @container main (max-width:899px){
-.td-page>.phead .pmain{display:contents}
+:is(.td-page,.tb-page)>.phead .pmain{display:contents}
 .td-page>.phead .ptitle{grid-column:2;grid-row:1}
 .td-page>.phead .psub{grid-column:1/-1;grid-row:2}
 .td-cols{grid-template-columns:minmax(0,1fr)}
@@ -259,7 +274,7 @@ export const TODAY_CSS = `
 .td-eda{margin-left:0}
 .td-page{gap:10px}
 .td-page>.phead.lead{grid-template-columns:auto minmax(0,1fr) auto;row-gap:4px}
-.td-page>.phead h1{font-size:var(--fs-2xl)}
+:is(.td-page,.tb-page)>.phead h1{font-size:var(--fs-2xl)}
 .td-dl,.td-cl{display:none}
 .td-ds{display:inline}
 .td-line>.btn{margin-left:auto}

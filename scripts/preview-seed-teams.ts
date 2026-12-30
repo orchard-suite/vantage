@@ -131,7 +131,7 @@ export function teamsGraph(path: string): Answer | undefined {
   if (chat) {
     const c = CHATS.find((x) => x.id === decodeURIComponent(chat[1]!));
     if (!c) return [404, { error: { code: 'NotFound' } }];
-    const call = c.id === 'chat-dee' ? [{ id: 'call-1', messageType: 'systemEventMessage', createdDateTime: at(-82), eventDetail: { '@odata.type': '#microsoft.graph.callEndedEventMessageDetail', callEventType: 'call', callDuration: 'PT11M', initiator: { user: { id: idOf('Ada') } }, callParticipants: [{ participant: { user: { id: idOf('Ada'), displayName: 'Ada Example' } } }, { participant: { user: { id: idOf('Dee'), displayName: 'Dee' } } }] } }] : [];
+    const call = c.id === 'chat-dee' && process.env['PREVIEW_DAY'] !== 'free' ? [{ id: 'call-1', messageType: 'systemEventMessage', createdDateTime: at(-82), eventDetail: { '@odata.type': '#microsoft.graph.callEndedEventMessageDetail', callEventType: 'call', callDuration: 'PT11M', initiator: { user: { id: idOf('Ada') } }, callParticipants: [{ participant: { user: { id: idOf('Ada'), displayName: 'Ada Example' } } }, { participant: { user: { id: idOf('Dee'), displayName: 'Dee' } } }] } }] : [];
     return [200, { value: [...c.lines.filter((l) => l.min <= 0).map((l, i) => message(`${c.id}-m${i}`, l, chatUrl(c.id))), ...call].reverse() }];
   }
   if (path === '/v1.0/me/teamwork/associatedTeams' || path === '/v1.0/me/joinedTeams') return [200, { value: [TEAM] }];

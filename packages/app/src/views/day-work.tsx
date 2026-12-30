@@ -23,8 +23,8 @@ const LEAST = 36;
 const HALF = 8;
 /** Asks that came, and were settled, within this many pixels of each other are one mark. */
 const TOGETHER = 12;
-/** The most rows the asks that wait from today take before the rest share one. */
-const WAITS = 3;
+/** The most asks that name themselves; the rest that wait share one line. */
+const NAMED = 2;
 /** The least line a waiting ask's words fit inside; a shorter one says them past now. */
 const INSIDE = 120;
 
@@ -134,19 +134,20 @@ export function workLane({ asks, closes, l }: { readonly asks: readonly Activity
       </button>,
     );
   };
-  const oldWaits = byCame.filter((a) => !a.settled && l.early(a.at));
-  if (oldWaits.length) {
-    const a = oldWaits[0]!;
-    const behind = agentsWord(agentsBehind(oldWaits));
-    if (oldWaits.length === 1) waiting(oldWaits, 0, a.id, '‹ ', a.title, ` · came ${l.date(a.at)}${behind}`, said(a, l));
-    else waiting(oldWaits, 0, `asks:${a.id}`, '‹ ', `${oldWaits.length} waiting from earlier`, `, oldest ${l.date(a.at)}${behind}`, `${oldWaits.length} asks from earlier days wait on you, the oldest since ${l.date(a.at)}`);
-  }
-  const base = rows.length;
   const news = byCame.filter((a) => !a.settled && !l.early(a.at));
-  const alone = news.length > WAITS ? [...news].sort((p, q) => (q.behind?.agents ?? 0) - (p.behind?.agents ?? 0) || Date.parse(p.at) - Date.parse(q.at)).slice(0, WAITS - 1) : news;
-  for (const a of news.filter((n) => alone.includes(n))) waiting([a], at(a.at), a.id, '', a.title, agentsWord(agentsBehind([a])), said(a, l));
-  const more = news.filter((n) => !alone.includes(n));
-  if (more.length) waiting(more, at(more[0]!.at), `asks:${more[0]!.id}`, '', `${more.length} more wait`, agentsWord(agentsBehind(more)), `${more.length} more asks wait on you, from ${l.clock(more[0]!.at)}`, `${more.length} more`);
+  const older = byCame.filter((a) => !a.settled && l.early(a.at));
+  // Two asks name themselves, those that hold up the most agents first; the rest share one line from the oldest.
+  const open = [...older, ...news];
+  const alone = open.length > NAMED + 1 ? [...news].sort((p, q) => (q.behind?.agents ?? 0) - (p.behind?.agents ?? 0) || Date.parse(p.at) - Date.parse(q.at)).slice(0, NAMED) : open;
+  const rest = open.filter((a) => !alone.includes(a));
+  if (rest.length) {
+    const a = rest[0]!;
+    const behind = agentsWord(agentsBehind(rest));
+    const when = l.early(a.at) ? l.date(a.at) : l.clock(a.at);
+    const n = `${rest.length} ${alone.length ? 'more wait' : 'wait'}`;
+    waiting(rest, l.early(a.at) ? 0 : at(a.at), `asks:${a.id}`, l.early(a.at) ? '‹ ' : '', n, `, oldest ${when}${behind}`, `${n} on you, the oldest since ${when}`, n);
+  }
+  for (const a of open.filter((n) => alone.includes(n))) waiting([a], l.early(a.at) ? 0 : at(a.at), a.id, l.early(a.at) ? '‹ ' : '', a.title, `${l.early(a.at) ? ` · came ${l.date(a.at)}` : ''}${agentsWord(agentsBehind([a]))}`, said(a, l));
 
   // Settled the day they came: as long as each sat.
   const groups: { items: Activity[]; left: number; right: number }[] = [];
@@ -162,7 +163,7 @@ export function workLane({ asks, closes, l }: { readonly asks: readonly Activity
   for (const { items, left, right } of groups) {
     const a = items[0]!;
     const n = items.length;
-    const row = takeRow(rows, Math.min(left, right - HALF) - 2, right + HALF + (n > 1 ? 12 : 0) + 2, base)!;
+    const row = takeRow(rows, Math.min(left, right - HALF) - 2, right + HALF + (n > 1 ? 12 : 0) + 2, 0)!;
     for (const i of items) checks.push({ a: i, x: right, top: topOf(row) });
     const long = waitWord(sat(a, undefined));
     out.push(
