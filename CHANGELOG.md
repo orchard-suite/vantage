@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.105.0](https://github.com/orchard-suite/vantage/compare/v11.104.2...v11.105.0) (2026-12-30)
+
+### Features
+
+* **vantage:** read a jira project's versions ([244a464](https://github.com/orchard-suite/vantage/commit/244a4642218284b6f1987c00cd124d549b58275c))
+* **vantage:** mirror tracker versions as milestones ([1bd1b24](https://github.com/orchard-suite/vantage/commit/1bd1b2454a3d5170193138929c544eb6a5168e12))
+
+### Bug Fixes
+
+* **vantage:** show triage how to ask ([d16a93b](https://github.com/orchard-suite/vantage/commit/d16a93bcd4e919194a69e7191fc3413d656f515e))
+
 ## [11.104.2](https://github.com/orchard-suite/vantage/compare/v11.104.1...v11.104.2) (2026-12-30)
 
 ### Bug Fixes
