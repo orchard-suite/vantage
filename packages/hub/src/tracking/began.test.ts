@@ -63,7 +63,7 @@ describe('a claim says when its work began', () => {
   test('work filed after it was done ends when its finish says, on its bar, its run, its size, and its counted time', async () => {
     const { t, ada, session, key } = await seeded();
     const began = ago(100);
-    const ended = ago(60);
+    const ended = new Date(Date.parse(began) + 40 * MINUTE).toISOString();
     await claim(t.ctx, session, key, undefined, 'c1', undefined, undefined, began);
     await finish(t.ctx, session, key, { move: 'done', ended, run: { summary: 'Patched both.', proof: [] } }, 'f1');
     expect((await runSpans(t.ctx, ada.principal, ['sess-1'], new Date(Date.now() - 180 * MINUTE))).map((s) => [s.from, s.to])).toEqual([[began, ended]]);
