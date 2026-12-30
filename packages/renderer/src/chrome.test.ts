@@ -55,6 +55,27 @@ test('a browser that dies starts again on its own, waiting longer each time, and
   expect(count()).toBeLessThanOrEqual(seen + 1);
 });
 
+test('a browser ends with the process that opened it, even one killed outright, and leaves no folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fake-chrome-'));
+  const fake = join(dir, 'chrome');
+  const at = join(dir, 'at');
+  // It never answers and never heeds its closed pipe, as Chromium does with a browser context open.
+  writeFileSync(fake, `#!/bin/sh\necho "$$ $HOME" > ${at}.new\nmv ${at}.new ${at}\nexec sleep 60\n`);
+  chmodSync(fake, 0o755);
+  const opener = Bun.spawn([process.execPath, '-e', `import { SlideBrowser } from ${JSON.stringify(join(import.meta.dir, 'browser.ts'))}; await new SlideBrowser(${JSON.stringify(fake)}).warm();`], { stdio: ['ignore', 'ignore', 'inherit'] });
+  while (!existsSync(at)) await Bun.sleep(10);
+  const [pid, home] = readFileSync(at, 'utf8').trim().split(' ') as [string, string];
+  opener.kill('SIGKILL');
+  const alive = (): boolean => {
+    try {
+      return process.kill(Number(pid), 0);
+    } catch {
+      return false;
+    }
+  };
+  while (alive() || existsSync(home)) await Bun.sleep(10);
+});
+
 test('callers that ask for one slide at once share one draw, and a draw every caller left is stopped', async () => {
   let draws = 0;
   let stopped = false;

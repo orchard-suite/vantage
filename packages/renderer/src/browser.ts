@@ -52,18 +52,34 @@ export function messages(on: (m: Message) => void): (piece: Buffer) => void {
   };
 }
 
+/**
+ * Starts Chromium with a watcher beside it that ends it when this process
+ * does, however that comes: a kill lets this process clean up nothing, and
+ * Chromium, told by its closed pipe to quit, hangs for good while a browser
+ * context is open. The watcher reads fd 5, which only this process holds. A
+ * line on it says Chromium has already ended; its end with no line says
+ * this process has, so the watcher kills Chromium and removes its folder
+ * (`$1`). Chromium takes the shell's own place, so the child started here
+ * is Chromium itself. The watcher lets go of Chromium's pipes, and outlives
+ * a signal sent to them all.
+ */
+const WATCHED = `home=$1; shift
+( trap '' HUP INT TERM; exec 3<&- 4>&- 2>/dev/null; read -r _ <&5 && exit; kill -9 $$; sleep 1; rm -rf "$home" ) &
+exec 5<&- "$@"`;
+
 /** The pipe Chromium reads commands from (fd 3) and writes answers to (fd 4): JSON, each message ended by a NUL. */
 function open(chrome: string, nice: number, ended: (why: Error) => void): Live {
   const home = mkdtempSync(join(tmpdir(), 'vantage-browser-'));
   const args = [...BROWSER_ARGS, '--remote-debugging-pipe', `--user-data-dir=${join(home, 'profile')}`, `--crash-dumps-dir=${join(home, 'crash')}`, 'about:blank'];
   // A browser that draws in the background runs below the one a caller waits on, it and every process it starts.
-  const child: ChildProcess = spawn(nice ? 'nice' : chrome, nice ? ['-n', String(nice), chrome, ...args] : args, {
-    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+  const child: ChildProcess = spawn('/bin/sh', ['-c', WATCHED, 'sh', home, ...(nice ? ['nice', '-n', String(nice)] : []), chrome, ...args], {
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe', 'pipe'],
     // Everything Chromium writes goes in its own folder: a pod's home may be read-only or not a folder at all.
     env: { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache') },
   });
   const toChrome = child.stdio[3] as Writable;
   const fromChrome = child.stdio[4] as Readable;
+  const watcher = (child.stdio as readonly unknown[])[5] as Writable;
   const said: string[] = [];
   child.stderr?.on('data', (d: Buffer) => {
     for (const line of d.toString().split('\n')) if (line.trim()) said.push(line.slice(0, 300));
@@ -106,6 +122,7 @@ function open(chrome: string, nice: number, ended: (why: Error) => void): Live {
     ended(live.ended);
     for (const w of waiting.values()) w.reject(live.ended);
     waiting.clear();
+    watcher.end('\n');
     rmSync(home, { recursive: true, force: true });
   };
   child.on('error', (e) => end(`could not start (${e.message})`));
@@ -114,6 +131,7 @@ function open(chrome: string, nice: number, ended: (why: Error) => void): Live {
   // fails either pipe before it is joined, and an error no one listens for ends this process.
   toChrome.on('error', () => undefined);
   fromChrome.on('error', () => undefined);
+  watcher.on('error', () => undefined);
   return live;
 }
 
