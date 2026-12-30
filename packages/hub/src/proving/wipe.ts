@@ -16,7 +16,7 @@ const FILES = ['assets', 'icons', 'sites', 'photos', 'uploads', 'recordings', 'i
 export const AGE_MAX = 90;
 
 /** Tables whose times say when the hub's own machinery runs, not when something happened in the space. */
-const MACHINERY: ReadonlySet<string> = new Set(['jobs', 'sprout_shared_hosts', 'tokens', 'agents']);
+const MACHINERY: ReadonlySet<string> = new Set(['jobs', 'sprout_shared_hosts', 'sprout_rooms', 'sprout_room_slots', 'sprout_computers', 'tokens', 'agents']);
 
 const held = (orgId: string): void => {
   if (!isProving(orgId)) throw new Error(`${orgId} is no proving space`);

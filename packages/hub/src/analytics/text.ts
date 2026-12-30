@@ -14,7 +14,7 @@ import { dayText } from '../day.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { TABLES } from './tables.ts';
 import { analyticsOf, lensOf, lensPart, zoomOf, BREAKDOWN_ROWS, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
-import type { Cost, Split } from './spend.ts';
+import { NOTHING, totalOf, type Cost, type Split } from './spend.ts';
 import { loadText } from '../people/load.ts';
 
 const DAY_MS = 86_400_000;
@@ -67,7 +67,7 @@ function loadSection(a: AnalyticsAnswer, address: string): string[] {
 }
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
-const splitText = (s: Split): string => `${usd(s.building)} building, ${usd(s.talking)} talking`;
+const splitText = (s: Split): string => `${usd(s.building)} building, ${usd(s.talking)} talking${s.unreported > 0 ? `, ${usd(s.unreported)} not reported by an agent` : ''}`;
 
 /** What AI cost, building beside talking, in US dollars. */
 function costText(c: Cost): string[] {
@@ -82,7 +82,7 @@ function costText(c: Cost): string[] {
     ...(c.talks ? [] : ['- talking counts on the person who chats, never on a space, so only estate and your own hold it']),
     ...(c.month ? [`- this month's builder limit: ${usd(c.month.used)} of ${usd(c.month.limit)} used`] : []),
     ...(c.daily === undefined ? [] : [`- your limit for talking: ${usd(c.daily)} a day`]),
-    `- by day: ${c.days.map((d) => `${dayText(d.day)} ${usd(d.building + d.talking)}`).join(', ')}`,
+    `- by day: ${c.days.map((d) => `${dayText(d.day)} ${usd(totalOf(d))}`).join(', ')}`,
     ...people.map((x) => `- ${x.name}: ${splitText(x)}`),
     ...(c.people.length > people.length ? [`- ${c.people.length - people.length} more people: ${splitText(rest(c.people))}`] : []),
     ...spaces.map((x) => `- building in ${x.name ?? 'no space'}: ${usd(x.usd)}`),
@@ -90,7 +90,7 @@ function costText(c: Cost): string[] {
   ];
 }
 
-const rest = (rows: readonly Split[]): Split => rows.slice(BREAKDOWN_ROWS).reduce((a, b) => ({ building: a.building + b.building, talking: a.talking + b.talking }), { building: 0, talking: 0 });
+const rest = (rows: readonly Split[]): Split => rows.slice(BREAKDOWN_ROWS).reduce((a, b) => ({ building: a.building + b.building, talking: a.talking + b.talking, unreported: a.unreported + b.unreported }), NOTHING);
 
 /** A week of a zoom's facts as text, or one breakdown of it read whole. */
 export function analyticsText(a: AnalyticsAnswer): string {

@@ -166,6 +166,11 @@ export const ConfigSchema = z
     TIME_ZONE: z.string().min(1).default('UTC'),
     /** Days ahead a work item's due date counts as due soon: today and the days after it, in TIME_ZONE. */
     DUE_SOON_DAYS: int(0, 3),
+    /** The estate's device authority, its root certificates as PEM: with it, Tender may tell how the computers people run chats on are doing. Unset, the hub takes no device. */
+    DEVICE_CA: z.string().includes('-----BEGIN CERTIFICATE-----').optional(),
+    /** Where in a device's certificate its id and its person's address are, tried in order: cn, email, upn, dns, uri, or uri:<scheme>. */
+    DEVICE_ID_FROM: z.string().min(1).default('cn'),
+    DEVICE_PERSON_FROM: z.string().min(1).default('email,upn'),
     /** Five-field cron for the nightly review of every workspace, read on the wall clock in TIME_ZONE. */
     REVIEW_CRON: z.string().min(9).default('0 3 * * *'),
     /** Five-field cron for the daily pass that tells people what became due soon or overdue (VAN-6001), read on the wall clock in TIME_ZONE. */

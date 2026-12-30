@@ -12,6 +12,7 @@ import { appTitles, count, Counts, countsIn, daysIn, lastDays, seconds, type Tal
 import { asShare, goalStat } from './home.ts';
 import { incidentWords } from './needs.ts';
 import { toggle, type Page } from './page-kit.ts';
+import { nodesLine } from './running.ts';
 import { failsIn, GRAVE, grave, troubleIn } from './trouble.ts';
 
 const DAYS = 28;
@@ -47,7 +48,7 @@ export const servicePage: Page = async (a) => {
   const span = lastDays(DAYS);
   const days = daysIn(span);
   const lately = lastDays(7);
-  const [week, rows, title, open, past, fails, now] = await Promise.all([
+  const [week, rows, title, open, past, fails, now, nodes] = await Promise.all([
     countsIn(db, p.orgId, lately),
     db.query<Tally & { day: string; what: string }>("select to_char(day, 'YYYY-MM-DD') as day, what, key, n, total from sprout_day_counts where org_id = $1 and day between $2::date and $3::date and what in ('act', 'job-act', 'dead', 'turn', 'ms-first', 'peak')", [p.orgId, span.from, span.to]),
     appTitles(db, p.orgId),
@@ -55,6 +56,7 @@ export const servicePage: Page = async (a) => {
     pastIncidents(db, p.orgId, 8),
     failsIn(db, p.orgId, span),
     nowOf(db, p.orgId).then((m) => m.get(p.orgId)),
+    nodesLine(a),
   ]);
   const inTrouble = new Set((await troubleIn(db, p.orgId, week, lately)).filter(grave).map((x) => x.app));
   const by = new Map(days.map((d) => [d, new Counts(rows.filter((r) => r.day === d))]));
@@ -109,11 +111,12 @@ export const servicePage: Page = async (a) => {
       parts: [
         section('where', first === undefined ? 'Where the wait goes' : `Where ${seconds(first).replace(/ s$/, ' seconds').replace(/ min$/, ' minutes')} goes`, first === undefined ? [{ kind: 'words', text: 'No answer was timed this week.', quiet: true }] : parts.map((x) => bar(x.label, x.ms ?? 0, longest, x.ms === undefined ? 'Not timed' : seconds(x.ms)))),
         section('now', 'Right now', [
+          ...(nodes ? [nodes.part] : []),
           row('Chats open', undefined, { kind: 'words', text: count(now?.open ?? 0), strong: true }),
           row('Answers being written', undefined, { kind: 'words', text: count(now?.answering ?? 0), strong: true }),
           row('People waiting', undefined, { kind: 'words', text: count(now?.waiting ?? 0), strong: true }),
           row('Model limit used', 'Busiest hour today', { kind: 'words', text: limit ? `${limit}%` : 'Not told yet', strong: true }),
-        ]),
+        ], nodes ? { acts: [nodes.act] } : {}),
       ],
     },
     section('tell', 'Tell an admin when', [

@@ -101,8 +101,14 @@ export function howOften(fails: number, calls: number): string {
 type Title = (app: string) => string;
 /** The acts of a problem in a table that names its app: search and 2 more. */
 export const actsName = (p: Pick<Problem, 'acts'>): string => `${actWords(p.acts[0] ?? '')}${p.acts.length > 1 ? ` and ${p.acts.length - 1} more` : ''}`;
+/** An app and its act as one name, where the act repeats the end of the app's: Books and `books_connection` are Books connection. */
+function joined(app: string, act: string): string {
+  const [a, b] = [app.split(' '), act.split(' ')];
+  const same = Array.from({ length: Math.min(a.length, b.length) }, (_, i) => Math.min(a.length, b.length) - i).find((n) => a.slice(-n).join(' ').toLowerCase() === b.slice(0, n).join(' '));
+  return [...a, ...b.slice(same ?? 0)].join(' ');
+}
 /** What a problem is about, at the head of a sentence: Mail search, or 3 kinds of Mail call. */
-export const problemName = (p: Pick<Problem, 'app' | 'acts'>, title: Title): string => (p.acts.length > 1 ? `${p.acts.length} kinds of ${title(p.app)} call` : `${title(p.app)} ${actsName(p)}`);
+export const problemName = (p: Pick<Problem, 'app' | 'acts'>, title: Title): string => (p.acts.length > 1 ? `${p.acts.length} kinds of ${title(p.app)} call` : joined(title(p.app), actsName(p)));
 /** The verb after a problem's name. */
 export const verb = (p: Pick<Problem, 'acts'>, one: string, many: string): string => (p.acts.length > 1 ? many : one);
 export const problemTitle = (p: Trouble, title: Title): string => `${problemName(p, title)} ${verb(p, 'fails', 'fail')} ${howOften(p.fails, p.calls)}`;

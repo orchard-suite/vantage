@@ -12,6 +12,7 @@ import { requireRoom } from '../../roles.ts';
 import { notFound } from '../../http.ts';
 import { SPROUT_NAV } from '../sprout-paths.ts';
 import type { Act, Block, Cell, ConsolePage, Part, Section } from './blocks.ts';
+import type { Rack } from './blocks-room.ts';
 import { at } from './page-kit.ts';
 import { consolePage } from './pages.ts';
 
@@ -35,6 +36,9 @@ function actText(a: Act): string {
 const acts = (all: readonly Act[] = []): string => all.map(actText).filter(Boolean).map((x) => ` (${x})`).join('');
 const cell = (c: Cell): string => `${c.href ? `[${c.text}](${c.href})` : c.text}${c.small ? `, ${c.small}` : ''}${acts(c.acts)}`.replace(/\|/g, '/');
 
+/** A node: what it uses, each box on it, and the room left. */
+const rackText = (r: Rack): string[] => ['', `### ${r.title}${r.pill ? ` (${r.pill.text})` : ''}`, '', [r.ghost?.lead, ...r.gauges.map((g) => `${g.label}: ${g.says}.`), `${r.heads.join('; ')}.`, r.strong, r.says].filter(Boolean).join(' '), ...r.bricks.map((b) => `- ${b.tip}`)];
+
 function partText(p: Part): string[] {
   switch (p.kind) {
     case 'row': return [`- ${p.href ? `[${p.title}](${p.href})` : p.title}${p.says ? `: ${p.says}` : ''}${acts(p.acts)}`];
@@ -47,6 +51,10 @@ function partText(p: Part): string[] {
     case 'table': return ['', `| ${p.head.map((h) => h.text || ' ').join(' | ')} |`, `|${p.head.map(() => '---').join('|')}|`, ...p.rows.map((r) => `| ${r.map(cell).join(' | ')} |`), ''];
     case 'meter': return [`- ${p.parts.map((x) => `${x.name} ${Math.round(x.pct)}%`).join(', ')}${p.says ? `. ${p.says}` : ''}`];
     case 'words': return [p.text];
+    case 'racks': return p.racks.flatMap(rackText);
+    case 'boxes': return ['', '| Who | Node | Running for | Agent memory | Highest so far | CPU |', '|---|---|---|---|---|---|', ...p.rows.map((r) => `| ${[`${r.who}, ${r.what}${r.item ? `: [${r.item.text}](${r.item.href})` : ''}`, r.node, r.ran, `${r.memory.says}${r.pill ? ` (${r.pill.text})` : ''}`, r.top, r.cpu].map((x) => x.replace(/\|/g, '/')).join(' | ')} |`), ''];
+    case 'room-day': return [...(p.most ? [p.most.says] : []), ...p.steps.map((s) => `- ${s.says}${s.mark ? ` ${s.mark}.` : ''}`)];
+    case 'computers': return p.computers.map((c) => `- ${c.name}: ${c.who} ${[...c.gauges.map((g) => `${g.label} ${g.says}`), ...(c.pill ? [c.pill.text] : []), ...(c.says ? [c.says.replace(/\.$/, '')] : []), c.heard].join('. ')}.`);
   }
 }
 
@@ -66,7 +74,7 @@ function blockText(b: Block): string[] {
   }
 }
 
-export const consoleText = (m: ConsolePage): string => `${[`# ${m.title}`, '', m.says, ...(acts(m.acts) ? [acts(m.acts).trim()] : []), ...m.blocks.flatMap(blockText)].join('\n').replace(/\n{3,}/g, '\n\n')}\n`;
+export const consoleText = (m: ConsolePage): string => `${[`# ${m.title}`, ...(m.says ? ['', m.says] : []), ...(acts(m.acts) ? [acts(m.acts).trim()] : []), ...m.blocks.flatMap(blockText)].join('\n').replace(/\n{3,}/g, '\n\n')}\n`;
 
 /** One page of the section at `admin/sprout[/<page>]`. */
 export async function consoleThing(ctx: AppContext, p: Principal, address: string): Promise<{ address: string; version: string; text: string }> {
@@ -82,6 +90,7 @@ export function consoleOutline(p: Principal): string[] {
   return [
     `${CONSOLE_ADDRESS}  how Sprout is doing here, what waits on an admin, and what is left of its setup; it counts what happened and never shows what was said`,
     ...SPROUT_NAV.flatMap(([group, pages]) => pages.map(([id, label, says]) => `${CONSOLE_ADDRESS}/${id}  ${group}: ${label}. ${says}`)),
+    `${CONSOLE_ADDRESS}/service/running  what runs on each node now: who is in each box, what it uses and keeps, the room left, and people's own computers`,
     `${CONSOLE_ADDRESS}/failures/<id>  one problem up close`,
   ];
 }

@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
 import { recordTurn } from '../sprout/usage.ts';
+import { problemName } from './sprout-console/trouble.ts';
 import { SPROUT_PAGES, SPROUT_UNDER } from './sprout-paths.ts';
 import { actOf } from '../sprout/watch/act-name.ts';
 import { foldTurns } from '../sprout/watch/fold.ts';
@@ -81,6 +82,7 @@ describe("Sprout's admin page", () => {
   test('one cause is one problem and one line, whichever call or door it broke, and a background job is never called people', async () => {
     const door = (path: string, tool = 'mcp__hub-person__call') => actOf(tool, { method: 'GET', path });
     expect([door('/api/v1/text/read'), door('/text/read', 'mcp__hub__call'), door('/text/read', 'mcp__grader__call'), actOf('mcp__plugin_vantage_vantage__vantage_read', {})].map((a) => `${a?.app}/${a?.act}`)).toEqual(Array(4).fill('vantage/vantage_read'));
+    expect([['books', 'books_connection'], ['books-ask', 'ask'], ['mail', 'search']].map(([app, act]) => problemName({ app: app!, acts: [act!] }, (a) => a.replace('-', ' ')))).toEqual(['books connection', 'books ask', 'mail search']);
     const t = await hub();
     const { admin, owner } = t.made;
     const job = (await createConversation(t.ctx.db, owner, 'claude-test', SHARED_HOST)).id;

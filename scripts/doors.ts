@@ -32,7 +32,7 @@ export async function codeDoors(): Promise<Doors> {
     if (r.method === 'ALL' || r.method === 'OPTIONS' || r.method === 'HEAD') continue;
     const at = `${r.method} ${r.path}`;
     if (PLUMBING.test(at) || r.path.endsWith('*')) continue;
-    if (r.method !== 'GET' || /(^|\/)api\/|^\/(oauth|mcp|text)\b/.test(r.path)) api.add(at);
+    if (r.method !== 'GET' || /(^|\/)api\/|^\/(oauth|mcp|text|tender)\b/.test(r.path)) api.add(at);
     else pages.add(r.path);
   }
   const help = readFileSync(join(ROOT, 'packages/cli/src/main.ts'), 'utf8');

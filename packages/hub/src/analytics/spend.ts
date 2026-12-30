@@ -6,8 +6,9 @@
  *
  * Money by person is a number about people (VAN-3094): a reader gets it
  * over the workspaces where they may read everyone's, and their own
- * everywhere. Talking stands on no workspace, so only the estate and a
- * reader's own spend hold it.
+ * everywhere. Talking, and what an AI gateway counted that no agent
+ * reported, stand on no workspace, so only the estate and a reader's own
+ * spend hold them.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -25,6 +26,8 @@ export const SPEND_WEEKS = 12;
 export interface Split {
   readonly building: number;
   readonly talking: number;
+  /** What the gateway counted that no agent reported. */
+  readonly unreported: number;
 }
 
 /** What AI cost in US dollars, for the reader who may see it. */
@@ -54,14 +57,17 @@ interface Fact {
   readonly day: string;
   readonly user_id: string | null;
   readonly space: string | null;
-  readonly kind: 'building' | 'talking';
+  readonly kind: 'building' | 'talking' | 'unreported';
   readonly usd: string;
 }
 
 function split(facts: readonly Fact[]): Split {
   const of = (kind: Fact['kind']): number => facts.reduce((n, f) => (f.kind === kind ? n + Number(f.usd) : n), 0);
-  return { building: of('building'), talking: of('talking') };
+  return { building: of('building'), talking: of('talking'), unreported: of('unreported') };
 }
+
+export const NOTHING: Split = { building: 0, talking: 0, unreported: 0 };
+export const totalOf = (s: Split): number => s.building + s.talking + s.unreported;
 
 function groups(facts: readonly Fact[], key: (f: Fact) => string | null): [string | null, Fact[]][] {
   const by = new Map<string | null, Fact[]>();
@@ -84,13 +90,12 @@ export async function costOf(ctx: AppContext, p: Principal, z: Zoom, l: Pick<Len
   const week = facts.filter((f) => f.day >= l.week);
   const names = await personLabels(ctx.dbRead, week.map((f) => f.user_id));
   const [month, daily] = await Promise.all([l.week === weekStart(dayOf()) && z.kind === 'workspace' && !l.mine ? monthOf(ctx, p, z.workspaces[0]!) : undefined, l.mine && talks ? allowance(ctx.dbRead, ctx.config, p.orgId, p.userId) : undefined]);
-  const sum = (s: Split): number => s.building + s.talking;
   return {
     ...split(week),
     talks,
     days: Array.from({ length: 7 }, (_, i) => addDays(l.week, i)).map((day) => ({ day, ...split(week.filter((f) => f.day === day)) })),
     weeks: Array.from({ length: SPEND_WEEKS }, (_, i) => addDays(from, 7 * i)).map((at) => ({ week: at, ...split(facts.filter((f) => f.day >= at && f.day < addDays(at, 7))) })),
-    people: groups(week, (f) => f.user_id).map(([id, fs]) => ({ name: id ? (names.get(id) ?? 'a person') : 'nobody', ...split(fs) })).sort((a, b) => sum(b) - sum(a) || a.name.localeCompare(b.name)),
+    people: groups(week, (f) => f.user_id).map(([id, fs]) => ({ name: id ? (names.get(id) ?? 'a person') : fs.some((f) => f.kind === 'unreported') ? 'people not in Vantage' : 'nobody', ...split(fs) })).sort((a, b) => totalOf(b) - totalOf(a) || a.name.localeCompare(b.name)),
     spaces: groups(week.filter((f) => f.kind === 'building'), (f) => f.space).map(([name, fs]) => ({ name, usd: split(fs).building })).sort((a, b) => Number(a.name === null) - Number(b.name === null) || b.usd - a.usd),
     ...(spaces.length < z.workspaces.length ? { counted: spaces.length } : {}),
     ...(month ? { month } : {}),

@@ -12,7 +12,7 @@
  * wait, and the host sends again what the hub missed.
  */
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
-import { HOST_CONTRACT, isEvent, isHello, isReply, frameFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
+import { HOST_CONTRACT, isEvent, isHello, isReply, isRoom, frameFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -23,6 +23,7 @@ import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts'
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
+import { keepRoom } from './room/keep.ts';
 import { plainWords } from './chat-links.ts';
 import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
@@ -568,6 +569,8 @@ export async function hostSaid(ctx: AppContext, key: Line, lines: readonly strin
   });
   const { hellos, lanes } = await lanesOf(ctx.db, frames);
   for (const f of hellos) await greeted(ctx, key, f);
+  const room = key.userId === undefined ? frames.findLast(isRoom)?.room : undefined;
+  if (room) await keepRoom(ctx.db, key.orgId, room);
   // Each conversation goes on beside the others, in its own order (hosted-lanes.ts).
   const went = await Promise.allSettled(lanes.map(async (parts) => { for (const p of parts) await ('reply' in p ? replied(ctx, key, p.reply) : happened(ctx, key, p.events[0]!.conversation, p.events)); }));
   for (const w of went) if (w.status === 'rejected') throw w.reason;

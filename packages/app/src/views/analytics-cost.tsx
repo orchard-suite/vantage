@@ -20,6 +20,7 @@ function Chart({ c }: { readonly c: CostChart }) {
             <div key={x.title} title={x.title}>
               {x.building ? <i className="building" style={{ height: `${x.building}%` }} /> : null}
               {x.talking ? <i className="talking" style={{ height: `${x.talking}%` }} /> : null}
+              {x.unreported ? <i className="unreported" style={{ height: `${x.unreported}%` }} /> : null}
             </div>
           ))}
         </div>
@@ -44,6 +45,7 @@ function Bars({ b }: { readonly b: CostBars }) {
             <div className="t">
               {r.building ? <i className="building" style={{ width: `${r.building}%` }} /> : null}
               {r.talking ? <i className="talking" style={{ width: `${r.talking}%` }} /> : null}
+              {r.unreported ? <i className="unreported" style={{ width: `${r.unreported}%` }} /> : null}
             </div>
             <b>{r.total}</b>
           </div>
@@ -69,6 +71,12 @@ export function CostBox({ c }: { readonly c: CostModel }) {
             <i className="talking" />
             Talking
           </span>
+          {c.blank ? (
+            <span>
+              <i className="unreported" />
+              Not reported
+            </span>
+          ) : null}
         </p>
       ) : null}
       <div className="an-two">

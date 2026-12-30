@@ -2037,8 +2037,9 @@ export interface IndexTarget {
     an agent's own budget stops it: the queue gives no work, a claim is
     refused, and a routine holds back. `spaces` in the same call sets a
     space's day and month, and `*` sets every space's. All are fuses on
-    every builder (VAN-3200): read live from each run's own spend reports, they hold
-    every start once tripped, tell each builder at work once, and
+    every builder (VAN-3200): read live from each run's own spend reports
+    (beside an AI gateway a space's counts none of what ran on a
+    subscription), they hold every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
     Money's Jobs tab (`/admin/money?tab=jobs`) reads the same job runs
@@ -3467,6 +3468,23 @@ export interface IndexTarget {
   in the composer from those open to them (`/api/sprout/personas`); the
   next turn opens a new session told of it, which reads no cache once. A
   persona sets words only: no tool, skill, model, limit, or web list.
+- What runs on the shared servers (`packages/hub/src/sprout/room/`). A
+  shared host whose hub takes `room` tells it, about every 30 seconds, how
+  its room is filled: each node and what it can give out, each box on it
+  (a chat, a builder, one kept warm), what the box keeps and uses, and
+  whether the nodes are being added or removed. The hub adds who each box
+  works for and shows it on Service, "Running now", in Sprout's admin
+  pages and as the same facts in text for an agent
+  (`admin/sprout/service/running`): who fills which node, what fills
+  first, how many more fit, and which next start would bring another node.
+  It keeps five-minute stretches for seven days. An admin sees who and
+  what kind, never a chat's title or words, and a builder's item only
+  where they may open its space. A chat that runs on a person's own
+  computer takes no room here: its computer's figures (CPU, memory, disk)
+  come from the device agent there, by the reader this repository releases
+  (`reader/`), through `/tender/v1/readers/vantage`. That door opens only
+  with a proof signed by the device's certificate, and only for a computer
+  whose person has a host signed in here.
 - Work a chat hands on (ORC-0069, `packages/hub/src/sprout/offer.ts`).
   What a person asks for in a chat and Sprout cannot make there goes to
   an agent template they may use, by the name of what it makes. Asked a

@@ -15,6 +15,7 @@ export interface Meter {
   readonly text: string;
   /** How far its bar runs, 0 to 100; absent where words stand in its place. */
   readonly bar?: number;
+  readonly hatch?: boolean;
   readonly says?: string;
   /** Its limit, or its part of all, in words. */
   readonly beside: string;
@@ -31,7 +32,7 @@ export interface Meters {
 }
 
 export interface Share {
-  readonly parts: readonly { readonly name: string; readonly text: string; readonly part: number; readonly paint: string }[];
+  readonly parts: readonly { readonly name: string; readonly text: string; readonly part: number; readonly paint: string; readonly hatch?: boolean }[];
 }
 
 const numbers = (c: FrameColumn): boolean => c.kind === 'number' || c.kind === 'integer' || c.money !== undefined;
@@ -71,7 +72,7 @@ export function metersOf(f: Frame, v: PanelView, limitAt?: number): Meters {
       key: r.key,
       name,
       text: said,
-      ...(unheld ? (r.says ? { says: r.says } : {}) : { bar: run(n, limit ?? most) }),
+      ...(unheld ? (r.says ? { says: r.says } : {}) : { bar: run(n, limit ?? most), ...(r.hatch ? { hatch: true } : {}) }),
       beside: limit !== null ? `${percent(n, limit)}% of ${text(limit, limitAt!)}` : unheld ? 'no limit here' : inner ? '' : `${percent(n, all)}%`,
       tip: `${name}: ${said}${limit !== null ? ` of its ${text(limit, limitAt!)} limit` : ''}`,
       ...(rows.length ? { rows } : {}),
@@ -88,5 +89,10 @@ export function shareOf(f: Frame, v: PanelView): Share {
   const at = columnsOf(f, v);
   const rows = f.rows.slice(0, v.rows ?? 8).map((r) => ({ name: cellText(r.values[at.name], f.columns[at.name]?.money) || r.key, n: Math.max(0, numberOf(r.values[at.number]) ?? 0) }));
   const all = rows.reduce((n, r) => n + r.n, 0);
-  return { parts: rows.map((r, i) => ({ name: r.name, text: `${cellText(r.n, f.columns[at.number]?.money)}${v.unit ?? ''}`, part: percent(r.n, all), paint: f.series?.find((x) => x.name === r.name)?.paint ?? seriesPaint(i) })) };
+  return {
+    parts: rows.map((r, i) => {
+      const own = f.series?.find((x) => x.name === r.name);
+      return { name: r.name, text: `${cellText(r.n, f.columns[at.number]?.money)}${v.unit ?? ''}`, part: percent(r.n, all), paint: own?.paint ?? seriesPaint(i), ...(own?.hatch ? { hatch: true } : {}) };
+    }),
+  };
 }

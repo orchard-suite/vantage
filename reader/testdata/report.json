@@ -1,0 +1,6 @@
+{
+  "host": "ada-laptop",
+  "cpu": { "cores": 12, "used": 3.1 },
+  "memory": { "total": 38654705664, "used": 31138512896 },
+  "disk": { "total": 1000000000000, "free": 390000000000 }
+}

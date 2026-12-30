@@ -1022,6 +1022,8 @@ features:
     - GET /api/v1/templates
     - PUT /api/v1/templates/:name/access
     - POST /api/v1/templates/:name/approve
+    - GET /tender/v1/readers/vantage
+    - POST /tender/v1/readers/vantage
     pages: [/admin/sprout]
     jobs: [job-templates]
 # Journals
@@ -1568,6 +1570,7 @@ features:
     - GET /api/v1/admin/ai-usage.csv
     - PUT /api/v1/admin/limits
     pages: [/admin/money, /admin/money/jobs.csv, /admin/money/jobs/:job, /admin/money.csv, /admin/spend, /admin/revisions]
+    jobs: [gateway-read]
 - id: health
   title: Health and load
   domain: administration

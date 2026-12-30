@@ -42,6 +42,7 @@ import { seedStepChats } from './preview-seed-chats.ts';
 import { seedSources } from './preview-seed-sources.ts';
 import { seedChats } from './preview-seed-guide-chats.ts';
 import { seedSproutAdmin } from './preview-seed-sprout-admin.ts';
+import { seedRoom } from './preview-seed-room.ts';
 import { seedCorrections, seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { seedYourSprout } from './preview-seed-your-sprout.ts';
 import { seedWakes } from './preview-seed-wakes.ts';
@@ -451,6 +452,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // Last: the items it files take numbers, and the guide's pictures name items by theirs.
   await seedStepChats(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutAdmin(t, (h, m, path, b) => call(t, h, m, path, b), press, ada, dee);
+  await seedRoom(t, { ada: ada.id, sam: sam.id, cy: cy.id, dee: dee.id });
   await seedBadges(t, DEFAULT_ORG, { ada: ada.id, sam: sam.id, bob: bob.id, cy: cy.id, dee: dee.id, eve: eve.id, fay: fay.id });
   return stage;
 }

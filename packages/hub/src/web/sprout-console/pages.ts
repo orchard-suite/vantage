@@ -14,6 +14,7 @@ import { limitsPage } from './limits.ts';
 import { modelsPage } from './models.ts';
 import type { At, Page } from './page-kit.ts';
 import { peoplePage } from './people.ts';
+import { runningPage } from './running.ts';
 import { safetyPage } from './safety.ts';
 import { servicePage } from './service.ts';
 import { versionsPage } from './versions.ts';
@@ -46,7 +47,7 @@ export interface FoundPage {
   readonly crumb?: string;
 }
 
-/** The page at a path under the section: '', 'adoption', 'failures/<id>', 'voice/card/<id>', 'help/<id>'. */
+/** The page at a path under the section: '', 'adoption', 'failures/<id>', 'service/running', 'voice/card/<id>', 'help/<id>'. */
 export async function consolePage(a: At, path: string): Promise<FoundPage> {
   if (!path) return { page: await homePage(a), under: false };
   const [first = '', ...rest] = path.split('/');
@@ -55,6 +56,7 @@ export async function consolePage(a: At, path: string): Promise<FoundPage> {
   const id = rest.at(-1) ?? '';
   if (!rest.length) return { page: await PAGE[on](a), on, under: false };
   if (on === 'failures' && rest.length === 1) return { page: await problemPage(a, id), on, under: true };
+  if (on === 'service' && rest.length === 1 && id === 'running') return { page: await runningPage(a), on, under: true };
   if (on === 'help' && rest.length === 1) return { ...(await personHelp(a, id)), on, under: true };
   if (on === 'voice' && rest.length === 2 && rest[0] === 'card') return { page: await orgCardPage(a, id), on, under: true };
   throw notFound('that page of Sprout');

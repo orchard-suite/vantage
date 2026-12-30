@@ -1,7 +1,8 @@
 /**
  * What AI cost, rolled up the organization's tree. Building counts for the
  * department whose space pays for it. Chats and planning, and building in
- * no department's space, stand on no space, so they count for the
+ * no department's space, stand on no space, and what a gateway counted
+ * that no agent reported says nothing of its use, so they count for the
  * department of the person who spent it. A program's own scope is no
  * roll-up of its own: what stands on it counts for the department above.
  * Everything here is a total by scope or by space, never by person. Pure.
@@ -10,14 +11,14 @@ import type { Scope } from '../../scopes/repo.ts';
 
 /** One sum the hub read: a week's spend of one kind, on a space or by a person. */
 export interface SpendRow {
-  readonly kind: 'building' | 'talking';
-  /** The space that paid for building; null for talking, and for building in no team's space. */
+  readonly kind: 'building' | 'talking' | 'unreported';
+  /** The space that paid for building; null for talking, for what nobody reported, and for building in no team's space. */
   readonly space: string | null;
   readonly name: string | null;
   readonly slug: string | null;
   /** The scope that owns the space. */
   readonly scope: string | null;
-  /** Who spent what stands on no space; it only places the money, and no answer names them. */
+  /** Who spent what stands on no space, by their id or by an address the hub knows nobody by; it only places the money, and no answer names them. */
   readonly person: string | null;
   /** The Monday of its week. */
   readonly week: string;
@@ -26,13 +27,16 @@ export interface SpendRow {
   readonly month: number;
 }
 
-/** What a sum was spent on within a scope: one space, talking, or building in no space. */
+/** What a sum was spent on within a scope: one space, talking, building in no space, or what no agent reported. */
 export const TALKING = '~talking';
 export const NOWHERE = '~nowhere';
+export const UNREPORTED = '~unreported';
+
+const NAMES: Readonly<Record<string, string>> = { [TALKING]: 'Chats and planning', [NOWHERE]: 'Building in no space', [UNREPORTED]: 'Not reported' };
 
 export interface Placed {
   readonly scope: string;
-  /** A space's id, or TALKING, or NOWHERE. */
+  /** A space's id, or one of the parts no space holds. */
   readonly on: string;
   readonly name: string;
   readonly kind: SpendRow['kind'];
@@ -61,13 +65,14 @@ export function departmentOf(t: Tree, id: string | null | undefined): string | u
 }
 
 /**
- * Each person's department. The identity groups they sign in with say it
- * first: the deepest scope that names one of theirs. Someone no group
- * places counts where they lead: a department's people are its steward and
+ * Each person's department. The catalog says it first, where it relates
+ * them to a scope (`works`). Else the identity groups they sign in with do:
+ * the deepest scope that names one of theirs. Someone neither places
+ * counts where they lead: a department's people are its steward and
  * its groups' people, as its front page lists them. One who leads several
  * counts for the highest. `leads` is each scope's steward, by its id.
  */
-export function peoplePlaces(t: Tree, groups: ReadonlyMap<string, readonly string[]>, leads: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+export function peoplePlaces(t: Tree, groups: ReadonlyMap<string, readonly string[]>, leads: ReadonlyMap<string, string>, works: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
   const all = byId(t);
   const depth = (s: Scope): number => {
     let n = 0;
@@ -81,6 +86,7 @@ export function peoplePlaces(t: Tree, groups: ReadonlyMap<string, readonly strin
     const at = deepest.find(({ s }) => s.groups?.some((g) => theirs.includes(g)));
     if (at) places.set(person, at.s.id);
   }
+  for (const [person, scope] of works) if (all.has(scope)) places.set(person, scope);
   return places;
 }
 
@@ -89,8 +95,8 @@ export function placed(t: Tree, rows: readonly SpendRow[], people: ReadonlyMap<s
   return rows.flatMap((r) => {
     const scope = r.space !== null ? departmentOf(t, r.scope) : departmentOf(t, r.person === null ? null : people.get(r.person));
     if (scope === undefined) return [];
-    const on = r.kind === 'talking' ? TALKING : (r.space ?? NOWHERE);
-    return [{ scope, on, name: on === TALKING ? 'Chats and planning' : on === NOWHERE ? 'Building in no space' : (r.name ?? 'A space'), kind: r.kind, week: r.week, usd: r.usd, month: r.month }];
+    const on = r.kind === 'talking' ? TALKING : r.kind === 'unreported' ? UNREPORTED : (r.space ?? NOWHERE);
+    return [{ scope, on, name: NAMES[on] ?? r.name ?? 'A space', kind: r.kind, week: r.week, usd: r.usd, month: r.month }];
   });
 }
 
@@ -121,7 +127,7 @@ const sum = (rows: readonly Placed[], of: 'usd' | 'month'): number => rows.reduc
 export const monthOf = (rows: readonly Placed[]): number => sum(rows, 'month');
 export const spentOf = (rows: readonly Placed[]): number => sum(rows, 'usd');
 
-/** The parts of a scope: each department right under it and what stands on the scope itself, those with nothing too; else each space it owns, with talking and building in no space beside them. */
+/** The parts of a scope: each department right under it and what stands on the scope itself, those with nothing too; else each space it owns, with what no space holds beside them. */
 export function partsOf(t: Tree, rows: readonly Placed[], s: Scope, home: (s: Scope) => string | undefined, deep = true): readonly Part[] {
   const kids = childrenOf(t, s.id);
   const own = rows.filter((r) => r.scope === s.id);
