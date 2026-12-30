@@ -123,13 +123,18 @@ export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSet
   });
 }
 
+/** The people's kind with every field the setting names for it, so a field named there is always read; the manager is a relation, which comes with the entry. */
+function personFields({ kind, manager: _relation, ...fields }: NonNullable<CatalogSetting['people']>, addresses: readonly string[]): [string, string[]] {
+  return [kind, [...addresses, ...Object.values(fields).filter((f) => f !== undefined)]];
+}
+
 /** The fields each scope kind's entries must carry for the tree: its facets and its profile. Undefined when `source` does not feed the tree. */
 export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Record<string, string[]> | undefined> {
   const setting = await scopeSetting(ctx.db, source.org_id);
   if (setting.source !== 'catalog') return undefined;
   const feeds = await catalogConnector(ctx, source.org_id, setting.catalog);
   if (feeds?.id !== source.id) return undefined;
-  const people: [string, string[]][] = setting.catalog.people ? [[setting.catalog.people.kind, [...setting.catalog.addresses, ...[setting.catalog.people.timeId, setting.catalog.people.role, setting.catalog.people.team].filter((f) => f !== undefined)]]] : [];
+  const people = setting.catalog.people ? [personFields(setting.catalog.people, setting.catalog.addresses)] : [];
   // The field that names an entry's kind is read with the rest, or a level could not be told.
   const kindFrom = setting.catalog.kindFrom;
   return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...setting.profile, ...(kindFrom[k] !== undefined ? [kindFrom[k]] : [])]]), ...people]);
