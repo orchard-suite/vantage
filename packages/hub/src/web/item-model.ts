@@ -15,7 +15,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Card } from '../tracking/read.ts';
-import { asksNote, type MoveOption } from '../tracking/gate.ts';
+import { asksFields, asksNote, type MoveOption } from '../tracking/gate.ts';
 import { calendarDay, dayOf, dayText, whenText } from '../day.ts';
 import { heroOf, type Hero } from './item-hero.ts';
 import type { Look } from '../tracking/look.ts';
@@ -158,7 +158,11 @@ export interface ItemModel {
   readonly sinceBy?: string;
   /** The agent that can pick a paused run of it up again. */
   readonly resume?: string;
-  /** It is a request from outside the team, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
+  /** Its asker's group, as its space names it (VAN-3155). */
+  readonly lane?: string;
+  /** A request whose asker's group is checked against the program before an accept (VAN-3155). */
+  readonly weighs?: true;
+  /** It is a request from someone who does not write its space, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
   readonly incoming?: true;
   /** The person who moves it next, when that is not the reader, and whether their move is a check of the work. */
   readonly mover?: { readonly name: string; readonly checks: boolean };
@@ -354,9 +358,6 @@ const AT_DAY: Readonly<Record<string, true>> = { today: true, yesterday: true, t
 /** Whether agents can work it for the reader: it is handed to agents, or the reader may start a run of it. */
 const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.builds || !!m.start?.default || !!m.start?.picks.length;
 
-/** Whether a move asks for more than a note: a field its form shows, or a need the item may lack. */
-const asksFields = (o: MoveOption): boolean => (o.form ?? []).some((f) => f !== 'note') || o.needs.some((n) => !n.split('|').includes('note'));
-
 /**
  * The moves open to the reader, each with where it leads: an insight with
  * its own acts leaves dismissing to them. A move that takes work not yet
@@ -485,6 +486,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
     ...(c.resume ? { resume: c.resume.agent } : {}),
     ...(m.incoming ? { incoming: true as const } : {}),
+    ...(m.weighs ? { weighs: true as const } : {}),
+    ...(c.lane ? { lane: c.lane } : {}),
     ...(m.mover ? { mover: m.mover } : {}),
     ...(shaped.shape ? { shape: shaped.shape } : {}),
     ...(m.task ? { task: true as const } : {}),

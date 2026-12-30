@@ -31,7 +31,7 @@ export function needWords(n: string, ground: Ground): { readonly why: string; re
     owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
-    aligned: { why: 'an alignment first (VAN-3148): its asker is outside this space\'s team, so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
+    aligned: { why: 'an alignment first (VAN-3148): its asker\'s lane in this space is weighed (guide#lanes), so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
     work: { why: 'the work it became named first (VAN-3155): file work that links came-from it, or link what exists as its proof (an item, ticket:<connector>#<key>, a commit, or a release)', say: 'Name the work it becomes first.' },
     cited: { why: 'an alignment against a quoted line first (VAN-3149): a decline an agent makes alone quotes the line and names its record, with align and line', say: 'Quote the line it goes against first.' },
     proof: { why: 'its proof linked first: a commit that names it, or a proof link to what shows it done (an item, ticket:<connector>#<key>, a check, or a release)', say: 'Link its proof first.' },

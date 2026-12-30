@@ -6,7 +6,7 @@ by hand. It is never on by default; where it is not installed, nothing
 of triage shows (guide#risks-and-requests). Its trigger is
 `{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
 new request; without, a person presses Triage on one, and the hub still
-sends it each new request asked from outside the space's team, to be
+sends it each new request whose lane is weighed (guide#lanes), to be
 aligned before anyone accepts it (VAN-3148). Turned on, it is sent the
 requests already in `new` by the same rule, except one it handed back
 itself. Either way the
@@ -18,7 +18,7 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
 1. Read its install (`installs/<id>`): `guidance` weighs over these
    instructions, `acts` says who accepts a request into the roadmap: a
    person (`suggest`), or the agent itself (`do`), and `outside` says
-   how hard to look at a request from outside the team (`strict` or
+   how hard to look at a request whose lane is weighed (`strict` or
    `open`, guide#alignment).
 2. List the work: `?state: triaging`, oldest first. Only requests wait
    there, and your token reaches only your install's space, so it

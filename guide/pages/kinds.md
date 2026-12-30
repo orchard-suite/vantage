@@ -65,9 +65,17 @@ Under **Who does each step** in the space's settings, three choices hold for all
 - **Design approved by**: the agent goes ahead when you tell it to work, or a person has to say yes.
 - **Built work checked by**: the proof is enough, or a second agent looks at it, or a person does.
 
+A [group of people who ask](view:requests#who-asks) can need more. The strictest choice holds.
+
 ## Share a kind between teams
 
-A kind can build on another one. It then takes over that one's stages, and later changes to them. Its page says what it adds and what it leaves out.
+A kind can build on another one. It then uses that one's stages and moves.
+
+You can still change what your team does differently. Rename a stage, add one, or leave one out, as in **Change the stages**. Vantage keeps only what you changed.
+
+Say your kind builds on **Shop work**, and you rename **In review** to **Peer review**. Later someone renames **Doing** to **Building** in **Shop work**, and adds a stage. Both reach your kind, and your **Peer review** stays.
+
+The kind's page says what it builds on, and lists each thing it does differently.
 
 ## Set how items are written
 
@@ -95,13 +103,6 @@ The space's owner and its leads. When another editor changes one, it waits for a
     - 'Who made it'
   why: 'Lists and dates use the class, so it matters more than the name.'
   part: 'Change the stages'
-- ask: 'You add a new kind of work. How many stages do you start with?'
-  right: 'Few'
-  wrong:
-    - 'As many as the closest team has'
-    - 'One for each person'
-  why: 'Add a stage only when work really waits there for something.'
-  part: 'Add a kind'
 - ask: 'A stage still has work in it. Can you remove it?'
   right: 'No. Move the work first'
   wrong:
@@ -116,4 +117,11 @@ The space's owner and its leads. When another editor changes one, it waits for a
     - 'Only an agent'
   why: 'A move can also ask for something first, such as a note or a size.'
   part: 'What can move an item on'
+- ask: 'Your kind builds on another, and you renamed one stage. The other kind gains a new stage. What happens to yours?'
+  right: 'It gains the stage, and keeps your name for the other one'
+  wrong:
+    - 'Nothing. It stopped following when you changed it'
+    - 'It loses the name you gave'
+  why: 'Vantage keeps only what you changed. The rest still follows the kind you build on.'
+  part: 'Share a kind between teams'
 ```

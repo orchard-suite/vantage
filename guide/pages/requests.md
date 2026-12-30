@@ -72,7 +72,7 @@ Press **Align it with Sprout** on the request. An agent checks what the person s
 
 It decides nothing. You still accept or decline.
 
-A request from someone outside the space has to be checked like this before you can accept it. A question or a problem report does not.
+A request from someone outside the team has to be checked like this before you can accept it. A question or a problem report does not. The space's owner says [who counts as outside](#who-asks).
 
 A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
 
@@ -100,6 +100,34 @@ If a request needs no work, such as a question you answered, press **Resolve** a
 3. To let in only some people, add them and give them that role.
 
 A person with that role can send requests and see their own. They cannot open anything else in the space.
+
+## Sort the people who ask into groups {#who-asks}
+
+Each person who sends a request is in one group. The group says how careful the team is with it. The request's page names it beside who asked, and under **More details**, at **Asker group**.
+
+Every space starts with three groups:
+
+| Group | Who is in it | What happens to a request |
+|---|---|---|
+| Team | The owner and everyone who can edit the space | You can say yes or no at once |
+| Managers | The owner's manager, their manager, and so on up | You can say yes or no at once |
+| Outside | Everyone else, also people who can only read the space | It has to be checked against the program before you can say yes |
+
+The space's owner can change them. Open the space's **Settings**, then **Who asks**.
+
+![The groups of people who ask a space for work](pictures/space-lanes.webp)
+
+To change a group, or add one:
+
+1. Press **Edit** on a group, or **Add a group**.
+2. Tick who is in it, or write the emails of the people. For a team, write **team:** and its short name.
+3. Say if each request is checked first.
+4. If you want, say who approves the design and who checks the finished work. This holds for all work that came from the group.
+5. Press **Save**.
+
+Order matters. A person goes into the first group that names them, and the last group takes everyone who is left. Press **Edit**, then **Move up**, to change the order.
+
+Say the shop's owner wants a person to check everything the finance team asked for. They add a group called Finance, name the team, and set **Built work checked by** to **A person**.
 
 ## Requests from other apps {#from-other-apps}
 

@@ -14,6 +14,7 @@ import type { Ground } from './ground.ts';
 import { asksNote, keyed, met, needWords, type Given } from './gate-needs.ts';
 import { asked, setsWords } from './move-form.ts';
 export { asksNote, unticked, type Given } from './gate-needs.ts';
+export { asksFields } from './move-form.ts';
 import { agentWorker, type Claim, type EventData, type ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';

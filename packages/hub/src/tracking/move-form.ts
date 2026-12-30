@@ -18,6 +18,9 @@ export function asked(move: Pick<LifecycleMove, 'form'>, needs: readonly string[
   return [...new Set([...(move.form ?? []), ...(needs ?? []).flatMap((n) => n.split('|').filter(askable).slice(0, 1))])];
 }
 
+/** Whether a move asks for more than a note: a field its form shows, or a need the item may lack. */
+export const asksFields = (o: { readonly form?: readonly string[]; readonly needs: readonly string[] }): boolean => (o.form ?? []).some((f) => f !== 'note') || o.needs.some((n) => !n.split('|').includes('note'));
+
 /** What a move sets, as a line says it: `sets severity to high, clears blocked, owner is its asker`. */
 export function setsWords(m: Pick<LifecycleMove, 'set' | 'owner'>): string {
   const labels = Object.entries(m.set ?? {}).map(([k, v]) => (v === null ? `clears ${k}` : `sets ${k} to ${v}`));
