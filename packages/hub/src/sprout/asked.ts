@@ -15,7 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { asks, type AskCard } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
-import { findItem, itemIdOf } from '../tracking/access.ts';
+import { findReadable, itemIdOf } from '../tracking/access.ts';
 import { moversOf } from '../tracking/movers.ts';
 import { newsOfWords, YOURS } from '../tracking/wake-words.ts';
 import { linksFor } from '../text/links.ts';
@@ -200,7 +200,7 @@ async function withSnoozes(ctx: AppContext, p: Principal, asked: readonly AskedQ
 
 /** The card of one open question, when the reader may answer it; `gone` when it left the item with no answer, as an item that shipped drops what it asked. */
 async function openCard(ctx: AppContext, p: Principal, key: string, t: Told): Promise<AskCard | 'gone' | undefined> {
-  const f = await findItem(ctx, p, key).catch(() => undefined);
+  const f = await findReadable(ctx, p, key).catch(() => undefined);
   if (!f) return undefined;
   if (!f.item.questions.some((q) => q.id === t.id)) return 'gone';
   const its = (q: Question): boolean => (t.step ? q.step === true : q.id === t.id);

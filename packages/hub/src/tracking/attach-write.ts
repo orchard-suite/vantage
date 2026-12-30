@@ -5,11 +5,12 @@
  */
 import { mediaType } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
 import { capped, TooLarge } from '../blob/blob.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
-import { findItem, requireAuthorOrAsker } from './access.ts';
+import { findReadable, requireAuthorOrAsker } from './access.ts';
+import { askersWords } from './audience-rule.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { shotOf, type ShotInput } from './showcase-shape.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
@@ -21,7 +22,7 @@ export const FILE_MAX = 2 * 1024 ** 3;
 export async function attach(ctx: AppContext, p: Principal, ref: string, file: { name: string; contentType: string; body: ReadableStream<Uint8Array> | Uint8Array; shot?: ShotInput | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireAuthorOrAsker(f);
   const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
   if (!name) throw badRequest('a file has a name');
@@ -35,8 +36,11 @@ export async function attach(ctx: AppContext, p: Principal, ref: string, file: {
     throw err instanceof TooLarge ? badRequest(`a file on an item is at most ${FILE_MAX / 1024 ** 3} GB`) : err;
   });
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  // A file its asker adds is public, as their words are; any other follows the note that names it (VAN-3155).
+  const theirs = askersWords(f, p, isAgent(p));
+  const a = await commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key, shot) values ($1, $2, $3, $4, $5, $6, $7)', [fileId, before!.id, name, contentType, size, blobKey, shot ? JSON.stringify(shot) : null]);
-    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: size, contentType, ...(shot ? { shot } : {}) } }], line: `attached ${name} to ${before!.key} (${size} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: size, contentType, ...(shot ? { shot } : {}), ...(theirs ? { audience: 'public' as const } : {}) } }], line: `attached ${name} to ${before!.key} (${size} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
+  return a.status === 'done' ? { ...a, file: fileId } : a;
 }

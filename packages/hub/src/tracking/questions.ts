@@ -22,7 +22,7 @@ import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, ty
 import type { StartAsk } from './question-shape.ts';
 import { ASKS, headOf, STEP_DONE, STEP_FOUND, STEP_NOT_NEEDED, VERIFY_ANYWAY, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
 import { thingName } from './event-text.ts';
-import { findItem, requireNotManaged, requireWorker } from './access.ts';
+import { findItem, findReadable, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
@@ -480,15 +480,16 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   const picked = [...new Set(input.options ?? (input.option !== undefined ? [input.option] : []))];
   if (!picked.length && !words && !sentValues && !input.pictures?.length) throw badRequest('an answer picks a choice offered (option; options when it lets you pick several), says words (text), or shows pictures (pictures), alone or together');
   if (words && words.length > NOTE_MAX) throw badRequest(tooLong('answer', words.length, `an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`));
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   const back: { chat?: AskingChat | undefined } = {};
-  const done = await withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const done = await withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
-    if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
+    // A question asked of someone else is not one a public reader is shown.
+    if (!q || (f.publicly && !asks(q, p))) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
     // The yes a start waits on is only for whoever may start builders in the space (VAN-2045), and starts each item it covers with the answer.
     const gate = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : undefined;
     if (!gate && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);

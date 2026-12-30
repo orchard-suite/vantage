@@ -38,7 +38,7 @@ import { spaceName } from './library.ts';
 import { documentHome } from '../shared/facts.ts';
 import { stateRead } from '../tracking/state-read.ts';
 import { turnsAhead } from '../tracking/turn-reads.ts';
-import { findItem, notesAsAsker, type Found } from '../tracking/access.ts';
+import { findItem, findReadable, notesAsAsker, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
@@ -65,6 +65,7 @@ import { taskKindIn } from '../tracking/projects.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
+import { publicItem, requestSide } from './public-item.ts';
 import { itemUrl } from './work-page.ts';
 import { draftPlanOf, goLeadOf } from './item-go.ts';
 import type { ItemPageModel } from './item-page.ts';
@@ -253,10 +254,15 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/w/:workspace/work/:key', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const f = await findItem(ctx, p, c.req.param('key'));
+    const f = await findReadable(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
     if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
+    // Who reads a request in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item.
+    if (f.publicly) {
+      const ask = await publicItem(ctx, p, f);
+      return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: { kind: 'work' }, crumbs: [{ label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
+    }
     // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
     if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {
       const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
@@ -386,8 +392,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
           }
         : {}),
     };
+    const side = await requestSide(ctx, p, f, moves);
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}) } });
   });
 
   // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.

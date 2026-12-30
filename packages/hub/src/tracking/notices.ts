@@ -69,6 +69,8 @@ export interface NoticeInput {
   readonly decider?: string;
   /** For work that just finished: the requests it came from, each with its asker (VAN-3149). */
   readonly asked?: readonly AskedFrom[];
+  /** The finished work is in a restricted space, or a person's own: whoever asked is told it is done, never what it is (VAN-3155 point 12). */
+  readonly quiet?: true;
   /** For a request its proof resolved: the work it became that is done, as `KEY title` (VAN-3155). */
   readonly shipped?: readonly string[];
 }
@@ -212,9 +214,9 @@ function decided({ def, before, after, data, actor, line, teams, decider, shippe
  * request closed when it was accepted, and the work that came from it is
  * where it stands after that.
  */
-function finished({ before, after, data, asked }: NoticeInput): Notice[] {
+function finished({ before, after, data, asked, quiet }: NoticeInput): Notice[] {
   if (data.type !== 'moved' || after.class !== 'done' || before?.class === 'done' || !asked?.length) return [];
-  return asked.map((r) => ({ kind: 'request' as const, to: [r.askerId], title: `${r.key} is done: ${clip(r.title, 120)}`, text: clip(`${after.key}, the work your request became, is done: ${after.title}.`), once: `asked-done:${r.key}:${after.key}`, about: { key: r.key, workspaceId: r.workspaceId } }));
+  return asked.map((r) => ({ kind: 'request' as const, to: [r.askerId], title: `${r.key} is done: ${clip(r.title, 120)}`, text: quiet ? 'The work your request became is done.' : clip(`${after.key}, the work your request became, is done: ${after.title}.`), once: `asked-done:${r.key}:${after.key}`, about: { key: r.key, workspaceId: r.workspaceId } }));
 }
 
 /**
@@ -228,6 +230,16 @@ function ended({ def, before, after, data, actor }: NoticeInput): Notice[] {
   if (after.class !== 'done' && after.class !== 'parked') return [];
   const into = stateOf(def, data.to)?.text ?? data.to;
   return [{ kind: 'ended', to: [after.go.by], title: `${after.key} ${after.class === 'done' ? 'is done' : 'stopped'}: ${clip(after.title, 120)}`, text: clip(`The work you started ended in ${into}.${data.note ? ` ${data.note}` : ''}`) }];
+}
+
+/** A public note on a request reaches the other side (VAN-3155): its asker's words go to its owner and holders, and a reply to the asker goes to them. A note for the team tells only the people it names. */
+function replied({ def, after, data, actor, teams }: NoticeInput): Notice[] {
+  if (data.type !== 'noted' || data.audience !== 'public' || rootOf(def) !== 'request' || !after.askerId) return [];
+  const title = clip(after.title, 120);
+  const files = data.files?.length ? ` ${data.files.length === 1 ? 'A file is' : `${data.files.length} files are`} with it.` : '';
+  const text = clip(`${data.text}${files}`);
+  if (actor.userId === after.askerId) return [{ kind: 'request', to: [...ownerPeople(after.owner, teams), ...after.holders], title: `The asker wrote on ${after.key}: ${title}`, text }];
+  return [{ kind: 'request', to: [after.askerId], title: `${actor.label} replied on ${after.key}: ${title}`, text }];
 }
 
 function eventNotices(input: NoticeInput): Notice[] {
@@ -277,7 +289,14 @@ function eventNotices(input: NoticeInput): Notice[] {
       // A due day comes from `due`, or a goal's quarter in its year (VAN-3085).
       if (data.labels && ['due', 'quarter', 'year'].some((l) => data.labels![l] !== undefined && data.labels![l] !== null)) due();
       break;
-    case 'noted':
+    case 'noted': {
+      const told = replied(input);
+      out.push(...told);
+      const heard = new Set(told.flatMap((n) => n.to));
+      const named = (input.mentioned ?? []).filter((u) => !heard.has(u));
+      if (named.length) out.push({ kind: 'mention', to: named, title: `${by} mentioned you on ${k}: ${title}`, text: clip(data.text) });
+      break;
+    }
     case 'note-edited':
       mention(data.text);
       break;

@@ -17,9 +17,11 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocumentById } from './common.ts';
 import { badRequest, BUNDLE_POLICY, HttpError } from '../http.ts';
-import { findItem } from '../tracking/access.ts';
+import { findItem, findReadable } from '../tracking/access.ts';
 import { fileHref, previewOf, previewType } from '../tracking/file-preview.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
+import { storedFile } from '../tracking/item-pages.ts';
+import { PUBLIC_FIELDS, publicView } from '../tracking/public-view.ts';
 import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, notes, planOf } from '../tracking/read.ts';
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, factNamed } from '../tracking/facts.ts';
@@ -77,21 +79,23 @@ const Labels = z.record(z.string(), z.union([z.string(), z.number(), z.null()]))
 const BodyEdit = z.object({ old: z.string().min(1), new: z.string() }).strict();
 // A place puts an item in order among its kind in its worked-out horizon (VAN-3211). With plan, it is the place in that plan.
 const Place = z.union([z.enum(['first', 'last']), z.object({ before: z.string().min(1) }).strict(), z.object({ after: z.string().min(1) }).strict()]);
-const PutBody = z.object({ touches: z.record(z.string(), z.enum(MARKS)).optional(), kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), tags: z.array(z.string().min(1).max(40)).max(20).optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), plan: z.string().min(1).max(200).nullable().optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional(), start: z.union([z.literal(true), z.literal('anyway'), z.literal('now')]).optional(), words: z.string().min(1).max(2_000).optional(), workout: z.literal(true).optional(), waits: z.array(z.string().min(1).max(200)).min(1).max(50).optional() }).strict();
+/** Who a note on a request is for (VAN-3155). */
+const AudienceWord = z.enum(['team', 'public']);
+const PutBody = z.object({ private: z.boolean().optional(), touches: z.record(z.string(), z.enum(MARKS)).optional(), kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), tags: z.array(z.string().min(1).max(40)).max(20).optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), plan: z.string().min(1).max(200).nullable().optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional(), start: z.union([z.literal(true), z.literal('anyway'), z.literal('now')]).optional(), words: z.string().min(1).max(2_000).optional(), workout: z.literal(true).optional(), waits: z.array(z.string().min(1).max(200)).min(1).max(50).optional() }).strict();
 // work makes the ask a Start card (VAN-3201): the work the item waits on, filed and started only on its person's press.
 const StartWork = z.object({ title: z.string().max(400).optional(), done: z.array(z.string().max(400)).max(20).optional(), template: z.string().max(64).optional() }).strict();
 // ask is a question for a person on the item, in any state; it moves nothing (VAN-3137).
 // accept answers a proposal: every change, or the ones named, land with the move to its accepted state.
 // on is the day the work was done, attested on a report-done move (VAN-3038).
-const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), header: z.string().max(200).optional(), why: z.string().max(1000).optional(), choices: z.array(z.object({ label: z.string().max(400), line: z.string().max(1000), pick: z.boolean().optional(), because: z.string().max(1000).optional() }).strict()).max(20).optional(), multi: z.boolean().optional(), words: z.boolean().optional(), fields: QuestionFieldsSchema.optional(), send: z.string().max(200).optional(), asks: z.enum(ASKS).optional(), work: StartWork.optional(), reword: z.union([z.literal(true), z.string().min(1).max(64)]).optional(), explain: z.union([z.boolean(), z.string().min(1).max(200)]).optional(), options: z.array(z.string().max(200)).max(20).optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
+const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), audience: AudienceWord.optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), header: z.string().max(200).optional(), why: z.string().max(1000).optional(), choices: z.array(z.object({ label: z.string().max(400), line: z.string().max(1000), pick: z.boolean().optional(), because: z.string().max(1000).optional() }).strict()).max(20).optional(), multi: z.boolean().optional(), words: z.boolean().optional(), fields: QuestionFieldsSchema.optional(), send: z.string().max(200).optional(), asks: z.enum(ASKS).optional(), work: StartWork.optional(), reword: z.union([z.literal(true), z.string().min(1).max(64)]).optional(), explain: z.union([z.boolean(), z.string().min(1).max(200)]).optional(), options: z.array(z.string().max(200)).max(20).optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
 // A claim is a hold that runs out; renew keeps one; a watch is a hold that hears about the item and does none of the work.
 const HandOutBody = z.object({ name: z.string().max(80, tooLongError('name', `a handout's name is at most 80 characters`)).optional(), words: z.string().max(2000, tooLongError('handout', `a handout's words are at most 2000 characters`)), items: z.array(z.string()).max(50).optional(), query: z.string().max(2000, tooLongError('query', `a handout's query is at most 2000 characters`)).optional(), by: z.string().optional(), from: z.string().max(200).optional() }).strict();
 const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), estimate: z.number().int().min(1).max(10080).optional(), began: z.string().min(1).max(40).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional(), snooze: z.string().min(1).max(40).optional(), handout: HandOutBody.optional() }).strict();
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), ended: z.string().min(1).max(40).optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
 // Finishing a run is a release that carries the run record, and the move it ends with.
 const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional(), snooze: z.literal(true).optional() }).strict();
-const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional() }).strict();
-const NoteEditBody = z.object({ text: z.string() }).strict();
+const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional(), audience: AudienceWord.optional(), files: z.array(z.string().min(1).max(64)).max(50).optional() }).strict();
+const NoteEditBody = z.object({ text: z.string().optional(), audience: AudienceWord.optional() }).strict();
 const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
 const SuggestBody = z.object({ move: z.string(), values: z.record(z.string(), z.string()).optional(), why: z.record(z.string(), z.string()).optional(), duplicate: z.string().optional(), unsure: z.string().optional() }).strict();
 const AlignBody = z.object({ verdict: z.string(), brief: z.string(), line: z.object({ record: z.string(), quote: z.string() }).strict().optional() }).strict();
@@ -167,7 +171,7 @@ function moveVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof MoveBody>, key:
   }
   if (b.options !== undefined || b.header !== undefined || b.why !== undefined || b.choices !== undefined || b.multi !== undefined || b.words !== undefined || b.reword !== undefined || b.explain !== undefined || b.work !== undefined) throw badRequest('header, why, choices, multi, words, reword, explain, and work go with ask: the shape of a question');
   if (!b.to && b.accept === undefined) throw badRequest('a move names the state to go to (to), asks a person a question (ask), or accepts a proposal (accept)');
-  return move(ctx, p, ref, { to: b.to ?? '', note: b.note, revision: b.revision, on: b.on, accept: b.accept }, key);
+  return move(ctx, p, ref, { to: b.to ?? '', note: b.note, audience: b.audience, revision: b.revision, on: b.on, accept: b.accept }, key);
 }
 
 /** hold, or its claim and renew forms. */
@@ -222,7 +226,7 @@ function heldOf(raw: string | undefined): Record<string, number> {
   return out;
 }
 
-const answer = (c: Context<HubEnv>, a: WriteAnswer, created = false) => c.json({ status: a.status, key: a.key, line: a.line, ...(a.left ? { left: a.left } : {}) }, created && a.status === 'done' ? 201 : 200);
+const answer = (c: Context<HubEnv>, a: WriteAnswer, created = false) => c.json({ status: a.status, key: a.key, line: a.line, ...(a.file ? { file: a.file } : {}), ...(a.left ? { left: a.left } : {}) }, created && a.status === 'done' ? 201 : 200);
 const intParam = (raw: string | undefined, name: string): number | undefined => {
   if (raw === undefined || raw === '') return undefined;
   const n = Number(raw);
@@ -255,8 +259,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs; for work a builder takes, start: what starting it now would do, each warning with its fixes, and the two hard limits (VAN-3211)', tag: 'items', params: ['item'], auth: 'viewer' });
   app.get('/items/:item/moves', async (c) => {
     const p = principal(c);
-    const f = await findItem(ctx, p, item(c));
-    const start = startsWork(f) ? { start: await startAnswer(ctx, p, f) } : {};
+    const f = await findReadable(ctx, p, item(c));
+    const start = !f.publicly && startsWork(f) ? { start: await startAnswer(ctx, p, f) } : {};
     return c.json({ item: f.item.key, state: f.item.state, moves: openMoves(f.kind.definition, f.item, f.caller, await membersOf(ctx.db, p.orgId, f.kind.definition)), ...start });
   });
 
@@ -284,14 +288,14 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/abort', summary: "abort: stop the agent run that holds the item, with why (VAN-3064). While a run's claim is live, no other run writes to it and no person moves it; a note, a watch, and an answer to the run still land. The person the claim is for, or an author of the item, aborts it. It ends the claim, puts a stop for the run on the broker, and stays in the item's history. An abort of a running sprint is its Stop: every open item of it pauses in its order and each run on one is aborted; a start of the sprint starts it again", tag: 'items', params: ['item'], body: { note: 'why' }, auth: 'user' });
   app.post('/items/:item/abort', async (c) => answer(c, await abort(ctx, principal(c), item(c), (await body(c, AbortBody)).note, idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', from: 'optional: an http or https link to where it came from', to: 'optional: run, to the run working the item (or its next round when none works it), or a run by its id; the broker carries it to the runtime' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', audience: 'optional, on a request: public for a reply its asker reads, team for a note its team alone reads, as it is when left out', files: "optional: the ids of the item's files the note speaks of; whoever reads the note reads them", from: 'optional: an http or https link to where it came from', to: 'optional: run, to the run working the item (or its next round when none works it), or a run by its id; the broker carries it to the runtime' }, auth: 'author' });
   app.post('/items/:item/notes', async (c) => {
     const b = await body(c, NoteBody);
-    return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b.from, b.to));
+    return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b));
   });
 
-  reg.add({ method: 'patch', path: '/items/:item/notes/:note', summary: "edit a note's words: its author, the item's owner, the owner of its kind's space, or a Platform admin. note is the id #notes shows. The history keeps what it said before", tag: 'items', params: ['item', 'note'], body: { text: 'the new words' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a space owner', '404': 'no such note', '409': 'the note is retracted' } });
-  app.patch('/items/:item/notes/:note', async (c) => answer(c, await editNote(ctx, principal(c), item(c), { id: noteId(c), text: (await body(c, NoteEditBody)).text }, idempotencyKey(c))));
+  reg.add({ method: 'patch', path: '/items/:item/notes/:note', summary: "edit a note's words, or on a request who it is for (audience team or public, VAN-3155): its author, the item's owner, the owner of its kind's space, or a Platform admin. note is the id #notes shows. The history keeps what it said before", tag: 'items', params: ['item', 'note'], body: { text: 'optional: the new words', audience: 'optional: team or public' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a space owner', '404': 'no such note', '409': 'the note is retracted' } });
+  app.patch('/items/:item/notes/:note', async (c) => answer(c, await editNote(ctx, principal(c), item(c), { id: noteId(c), ...(await body(c, NoteEditBody)) }, idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/notes/:note/retract', summary: 'retract a note, by the people who may edit it: it leaves #notes, the item page, and every count, and its history line stays. reason says why', tag: 'items', params: ['item', 'note'], body: { reason: 'optional: why it goes' }, auth: 'viewer', responses: { '403': 'not the note\'s author, the item\'s owner, or a space owner', '404': 'no such note' } });
   app.post('/items/:item/notes/:note/retract', async (c) => answer(c, await retractNote(ctx, principal(c), item(c), { id: noteId(c), reason: (await body(c, NoteRetractBody)).reason }, idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/suggest', summary: 'propose the values a move needs, each with one line of why, and an item it may repeat (VANR-391); it changes nothing on the item and stands until the item moves, and a card that asks for the move\'s needs shows it filled in', tag: 'items', params: ['item'], body: { move: 'the move, by its label or the state it reaches', values: 'optional: a value for each need, by name: owner (an email), scope, label:<name>, link:<rel>', why: 'one line of why for each value, by the same names', duplicate: 'optional: an item in the space it looks like a repeat of', unsure: 'optional: what it would need to know to fill a need' }, auth: 'author', responses: { '400': 'a value its need does not take, or one with no why' } });
@@ -310,7 +314,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/steps/look', async (c) => {
     const p = principal(c);
     const sent = await body(c, z.object({ now: z.boolean().optional() }));
-    return c.json(await lookAtSteps(ctx, await findItem(ctx, p, item(c)), { when: sent.now === true ? 'asked' : 'opened', who: p.userId, now: sent.now === true }));
+    return c.json(await lookAtSteps(ctx, await findReadable(ctx, p, item(c)), { when: sent.now === true ? 'asked' : 'opened', who: p.userId, now: sent.now === true }));
   });
   reg.add({ method: 'post', path: '/items/:item/withdraw', summary: "withdraw: the side that asked takes back an open question it no longer needs (VAN-3137), with a note that says why: the fact that settled it, or that it was asked in error. It answers nothing; it clears the question and tells the people it asked and the item's holder. The one who asked, an agent acting for the same person, or for a question the hub asked, the item's owner and their agents", tag: 'items', params: ['item'], body: { note: 'why it is withdrawn', question: 'optional: which open question, by id; else the newest your side asked' }, auth: 'viewer' });
   app.post('/items/:item/withdraw', async (c) => answer(c, await withdrawQuestion(ctx, principal(c), item(c), await body(c, WithdrawBody), idempotencyKey(c))));
@@ -383,8 +387,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/items/:item/files/:id', summary: 'A file on an item', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
   app.get('/items/:item/files/:id', async (c) => {
-    const f = await findItem(ctx, principal(c), item(c));
-    const row = (await ctx.db.query<{ name: string; content_type: string; blob_key: string }>('select name, content_type, blob_key from item_files where id = $1 and item_id = $2', [c.req.param('id'), f.item.id]))[0];
+    const row = await storedFile(ctx, await findReadable(ctx, principal(c), item(c)), c.req.param('id'));
     if (!row) throw new HttpError(404, 'no such file on this item');
     const file = await ctx.blob.getStream(row.blob_key);
     if (!file) throw new HttpError(404, 'the file is gone from the store');
@@ -396,10 +399,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/items/:item/files/:id/view', summary: 'A file on an item, opened in place (VAN-3113): a picture, a PDF, an HTML page, or text up to 1 MB. All but a PDF are served under the bundle policy, so nothing in them runs and they reach nothing', tag: 'items', params: ['item', 'id'], auth: 'viewer', responses: { '415': 'a file a browser cannot show; it downloads' } });
   app.get('/items/:item/files/:id/view', async (c) => {
-    const f = await findItem(ctx, principal(c), item(c));
-    const row = (await ctx.db.query<{ name: string; contentType: string; size: number; blob_key: string }>('select name, content_type as "contentType", size, blob_key from item_files where id = $1 and item_id = $2', [c.req.param('id'), f.item.id]))[0];
+    const f = await findReadable(ctx, principal(c), item(c));
+    const row = await storedFile(ctx, f, c.req.param('id'));
     if (!row) throw new HttpError(404, 'no such file on this item');
-    const stored = { ...row, contentType: mediaType(row.contentType) };
+    const stored = { ...row, contentType: mediaType(row.content_type) };
     const kind = previewOf(stored);
     if (!kind) throw new HttpError(415, `${row.name} does not open in place; it downloads at ${fileHref(f.item.key, c.req.param('id'))}`);
     const file = await ctx.blob.getStream(row.blob_key);
@@ -438,7 +441,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
             case 'abort':
               return abort(ctx, p, a.item, a.note, key);
             case 'note':
-              return note(ctx, p, a.item, a.text, key, a.from, a.to);
+              return note(ctx, p, a.item, a.text, key, a);
             case 'measure':
               return measure(ctx, p, a.item, { value: a.value, note: a.note }, key);
             case 'attest':
@@ -471,9 +474,16 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/items/:item', summary: "get: one item's card, and its body when the hub keeps it; fields=title,state,body answers only those; held=<version> answers an unchanged item with nothing", tag: 'items', params: ['item'], query: ['held', 'fields'], auth: 'viewer' });
   app.get('/items/:item', async (c) => {
     const p = principal(c);
-    const f = await findItem(ctx, p, item(c));
-    if (intParam(c.req.query('held'), 'held') === f.item.position) return c.json({ item: f.item.key, unchanged: f.item.position });
+    const f = await findReadable(ctx, p, item(c));
     const fields = fieldsOf(c.req.query('fields'));
+    const held = intParam(c.req.query('held'), 'held');
+    if (f.publicly) {
+      const view = await publicView(ctx, p, f);
+      if (held === view.version) return c.json({ item: view.key, unchanged: view.version });
+      const { body: words, ...card } = view;
+      return c.json({ card: pick(card, fields?.filter((x) => x !== 'body'), PUBLIC_FIELDS), ...(words && (!fields || fields.includes('body')) ? { body: words } : {}) });
+    }
+    if (held === f.item.position) return c.json({ item: f.item.key, unchanged: f.item.position });
     const card = await cardOf(ctx, p, f);
     const withBody = card.hasBody && (!fields || fields.includes('body'));
     return c.json({ card: pick(card, fields?.filter((x) => x !== 'body'), CARD_FIELDS), ...(withBody ? { body: await bodyOf(ctx, f.item) } : {}) });
@@ -483,10 +493,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.get('/items/:item/ended', async (c) => c.json({ ended: await endedOf(ctx, principal(c), await findItem(ctx, principal(c), item(c))) }));
 
   reg.add({ method: 'get', path: '/items/:item/history', summary: "An item's events, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
-  app.get('/items/:item/history', async (c) => c.json(await history(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
+  app.get('/items/:item/history', async (c) => c.json(await history(ctx, await findReadable(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
 
   reg.add({ method: 'get', path: '/items/:item/notes', summary: "An item's notes, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
-  app.get('/items/:item/notes', async (c) => c.json(await notes(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
+  app.get('/items/:item/notes', async (c) => c.json(await notes(ctx, await findReadable(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
 
   reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); fact=backlog|stale|quiet|blocked|orphan|unproven|freed (worked out, never stored: approved and not started, in no plan, with no go and no milestone; approved, and something its approval rests on moved since (VAN-3111); open with no activity for the stale_days of its kind (for an item a tracker brought, the last change in its tracker); open and waiting on an item or a ticket not closed; under way, nobody holds it, and a release carries every commit that names it, but nobody reported it done; done on a person\'s word, and the proof it names has not certified it yet; not started, nobody holds or claims it, not stale, and everything it waited on is done or parked (VAN-0007)); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every space: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; fields=title,state answers only those; query=<the item query> (VAN-3042, guide#queries) names the set in one text, alone or with fields, and answers a page of rows with the columns it asks for, the total, page, pages, and next: the query that reads the next page', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'fact', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields', 'query'], auth: 'user' });
   app.get('/items', async (c) => {
@@ -496,11 +506,11 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (text !== undefined) {
       const others = Object.keys(c.req.queries()).filter((k) => k !== 'query' && k !== 'fields');
       if (others.length) throw badRequest(`query names the whole set; put ${others.join(', ')} in its text (guide#queries)`);
-      const r = await runQuery(ctx, p, text);
+      const r = await runQuery(ctx, p, text, { publicly: true });
       return c.json({ query: r.query, rows: r.rows.map((row) => (fields ? { ...pick(row, fields, ROW_FIELDS), ...(row.columns ? { columns: row.columns } : {}) } : row)), total: r.total, page: r.page, pages: r.pages, ...(r.next ? { next: r.next } : {}) });
     }
     const keys = c.req.query('keys');
-    if (keys) return c.json({ items: (await get(ctx, p, keys.split(',').map((k) => k.trim()).filter(Boolean), heldOf(c.req.query('held')))).map((x) => ('card' in x ? { card: pick(x.card, fields, CARD_FIELDS) } : x)) });
+    if (keys) return c.json({ items: (await get(ctx, p, keys.split(',').map((k) => k.trim()).filter(Boolean), heldOf(c.req.query('held')))).map((x) => ('card' in x ? { card: pick(x.card, fields, CARD_FIELDS) } : 'view' in x ? { card: pick(x.view, fields, PUBLIC_FIELDS) } : x)) });
     const list = c.req.query('list');
     if (list !== undefined && list !== 'queue' && list !== 'mine') throw badRequest('list is queue (what you may pick up) or mine (your own work across every space)');
     if (list === 'mine') {
@@ -526,6 +536,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (word !== undefined && !fact) throw badRequest(`fact is ${FACTS.join(', ')}`);
     const kind = c.req.query('kind');
     const r = await find(ctx, p, {
+      publicly: true,
       ...(kind ? { kinds: kind.split(',') } : {}),
       ...opt(c.req.query('state'), 'state'),
       ...(cls ? { class: cls as (typeof STATE_CLASSES)[number] } : {}),
@@ -554,7 +565,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const { p, document } = await scopedDocumentById(ctx, c, 'viewer');
     // A document that defines a kind draws its lifecycle; each state shows a live count of the items the reader may see in it.
     const kind = await maybe<{ address: string; name: string; definition: KindDef }>(ctx.db, 'select address, name, definition from item_kinds where document_id = $1', [document.id]);
-    const lifecycle = kind && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind ? { view: kind.definition.drawnIn.view, kind: kind.address, name: kind.name, counts: (await find(ctx, p, { kinds: [kind.address], countBy: 'state' })).counts ?? {} } : undefined;
+    const lifecycle = kind && !kind.definition.drawnIn.shipped && !kind.definition.drawnIn.kind ? { view: kind.definition.drawnIn.view, kind: kind.address, name: kind.name, counts: (await find(ctx, p, { publicly: true, kinds: [kind.address], countBy: 'state' })).counts ?? {} } : undefined;
     return c.json({ items: await planOf(ctx, p, document.id), ...(lifecycle ? { lifecycle } : {}) });
   });
 

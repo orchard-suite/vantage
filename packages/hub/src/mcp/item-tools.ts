@@ -37,6 +37,7 @@ import { holds } from '../tracking/recheck.ts';
 import { tick, type TickInput } from '../tracking/tick.ts';
 import { reshape, type Piece } from '../tracking/reshape.ts';
 import { markStarter, stamp, type StampInput } from '../tracking/stamp.ts';
+import type { Audience } from '../tracking/audience.ts';
 import { editNote, retractNote } from '../tracking/note-fix.ts';
 import { suggest, type SuggestInput } from '../tracking/suggest.ts';
 import { align, type AlignInput } from '../tracking/align.ts';
@@ -64,6 +65,9 @@ interface Action {
   readonly note?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
+  readonly audience?: Audience | undefined;
+  readonly files?: string[] | undefined;
+  readonly private?: boolean | undefined;
   readonly measure?: number | undefined;
   readonly checkpoint?: { id: string; round?: string | undefined; fields: Record<string, string> } | undefined;
   readonly revision?: string | undefined;
@@ -120,7 +124,7 @@ interface Action {
   readonly merge?: { into: string; note?: string | undefined } | undefined;
   readonly stamp?: StampInput | undefined;
   readonly starter?: boolean | undefined;
-  readonly note_edit?: { id: number; text: string } | undefined;
+  readonly note_edit?: { id: number; text?: string | undefined; audience?: Audience | undefined } | undefined;
   readonly note_retract?: { id: number; reason?: string | undefined } | undefined;
   readonly suggest?: SuggestInput | undefined;
   readonly align?: AlignInput | undefined;
@@ -138,7 +142,7 @@ async function onRecord(ctx: AppContext, p: Principal, item: string, verb: strin
   const ref = parseDecisionRef(item);
   if (ref?.kind !== 'qualified' || !(await registryByPrefix(ctx.db, p.orgId, ref.prefix))) return undefined;
   const decline = verb === 'move' && a.move === 'declined';
-  if (verb === undefined && a.note !== undefined && a.from === undefined && a.to === undefined) {
+  if (verb === undefined && a.note !== undefined && a.from === undefined && a.to === undefined && a.audience === undefined && a.files === undefined) {
     const scope = await recordMentionScope(ctx, p, item, 'viewer');
     const { comment } = await postComment(ctx, { orgId: p.orgId, userId: p.userId, who: p.token ? `${p.userId} via token ${p.token.id}` : p.userId, surface: 'mcp', agent: p.agent?.id }, scope, { text: a.note });
     return { status: 'done', line: `${scope.record.ref} has your note as comment ${comment.id} ${commentLink(ctx.config.PUBLIC_URL, scope, comment)}`, key: '' };
@@ -190,14 +194,14 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
-  const fields = a.title !== undefined || a.labels !== undefined || a.owner !== undefined;
-  if (fields && verbs.length) throw badRequest(`a change to title, labels, or owner goes in its own action, apart from ${verbs[0]}`);
+  const fields = a.title !== undefined || a.labels !== undefined || a.owner !== undefined || a.private !== undefined;
+  if (fields && verbs.length) throw badRequest(`a change to title, labels, owner, or private goes in its own action, apart from ${verbs[0]}`);
   const none = (v: string | undefined): string | null | undefined => (v === 'none' ? null : v);
   if (fields) {
     // A note beside the change says why: the change lands, then the note.
-    const r = await put(ctx, p, { item, title: a.title, labels: a.labels && Object.fromEntries(Object.entries(a.labels).map(([k, v]) => [k, none(v)])), owner: none(a.owner) }, key);
+    const r = await put(ctx, p, { item, title: a.title, labels: a.labels && Object.fromEntries(Object.entries(a.labels).map(([k, v]) => [k, none(v)])), owner: none(a.owner), private: a.private }, key);
     if (a.note === undefined) return r;
-    const n = await note(ctx, p, item, a.note, key && `${key}:note`, a.from, a.to);
+    const n = await note(ctx, p, item, a.note, key && `${key}:note`, { from: a.from, to: a.to, audience: a.audience, files: a.files });
     return { ...r, line: `${r.line}; ${n.line}` };
   }
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
@@ -206,6 +210,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if ((a.note_edit || a.note_retract) && a.note !== undefined) throw badRequest('note_edit and note_retract carry their own words: text, or reason; leave out note');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
+  if (a.files !== undefined && (verbs.length || a.note === undefined)) throw badRequest('files goes with a note alone: the ids of the item\'s files the note speaks of');
+  if (a.audience !== undefined && ((verbs.length && verbs[0] !== 'move') || a.note === undefined)) throw badRequest('audience goes with a note, alone or on a move of a request: public or team');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes of agent work you told your person this sitting would take, without its waits');
   if (a.began !== undefined && !a.claim) throw badRequest('began goes with a claim: when the work started, for work done before it had an item');
@@ -213,7 +219,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (ruled) return ruled;
   switch (verbs[0]) {
     case 'move':
-      return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision, on: a.on }, key);
+      return move(ctx, p, a.item, { to: a.move!, note: a.note, audience: a.audience, revision: a.revision, on: a.on }, key);
     case 'hold':
       return hold(ctx, p, a.item, a.hold, key);
     case 'release':
@@ -299,7 +305,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key, a.from, a.to);
+  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files });
 }
 
 /** An answer with each thing it names linked once, as the reader may open it (VAN-0005). */

@@ -23,14 +23,13 @@ import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } f
 import { lockedItemText } from './mirrored.ts';
 import { classOf, kindNamed, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { filedByTeam, startOf } from './took-on.ts';
-import { dayNames } from '../journal/goal-notes.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { isProofClose } from './proof-close.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
-import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
+import { agentWorker, CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { findItem, findItems, findReadable, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -52,6 +51,8 @@ import { landPictures } from './answer-pictures.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { holdApp, holdFiler, typeOwner } from './request-filing.ts';
+import { changeOwn, openedEvent, opensNew, ownChange } from './asker-write.ts';
+import { audienceOf } from './audience-rule.ts';
 import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { settleProposals } from './proposal-settle.ts';
@@ -81,6 +82,8 @@ export interface WriteAnswer {
   readonly status: 'done' | 'unchanged' | 'repeat';
   readonly line: string;
   readonly key: string;
+  /** On an attach: the file's id, which a note names it by. */
+  readonly file?: string;
   /** What an accepted refresh left as it is, each with why: its item moved since it was read. */
   readonly left?: readonly string[];
 }
@@ -113,6 +116,7 @@ export interface Commit {
   readonly quiet?: true;
   /** It brings an item from elsewhere as it stands there (an import, a door): what it already says is not weighed again. */ readonly brought?: true;
   /** It copies a plan a person already made (Start one like this, VAN-0007): an agent's copy passes the filing door (VAN-3201). */ readonly copy?: true;
+  /** Its writer reads the item's public view alone (VAN-3155), so the answer is the act's own line and names nothing else it moved. */ readonly plain?: true;
 }
 
 /** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
@@ -194,6 +198,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     const acted = [...(await actOnInsights(tx, c.p.orgId, out.events)).map((a) => `${a} acted on`), ...(await settleProposals(tx, [...touched], appended))];
     // A question the agent's own side asked, still open after it changed the item, is named with its withdraw (VAN-3137).
     const asked = before ? stillAsked(c.p, states.get(before.id), out.events) : '';
+    if (c.plain) return { status: 'done' as const, line: out.line, key: out.key };
     const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')}` : ''}${asked}${shape}`;
     return { status: 'done' as const, line, key: out.key };
   });
@@ -237,6 +242,8 @@ export interface PutInput {
   readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
+  /** On a request (VAN-3155): true keeps it to its team, its asker, and who it names; false opens it to everyone who may file in the space, where its type is open. A new one of an open type is open unless this says true. */
+  readonly private?: boolean | undefined;
   /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. */
   readonly waits?: readonly string[] | undefined;
 }
@@ -256,7 +263,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const again = await repeat(ctx, p, key);
   if (again) return again;
   let found: Found | undefined;
-  if (input.item) found = await findItem(ctx, p, input.item);
+  if (input.item) found = await findReadable(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
   // An agent's new or changed title is one a newcomer can read, read by what its kind is, and reworded by the hub when it is not (VAN-0023); then it fits its line. A plan's title is its name.
   const judged = async (k: KindRow): Promise<void> => {
@@ -273,6 +280,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   };
   if (found) {
     await judged(found.kind);
+    // An asker who does not write the space changes their request's own words, and nothing else of it (VAN-3155).
+    if (ownChange(found, input)) return changeOwn(ctx, p, found, input, key);
     // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144).
     const next = input.item && input.kind ? await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/'))) : undefined;
     if (input.item && input.kind && !next) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
@@ -320,6 +329,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   goalLabels(def, `a new ${kind.address} item`, labels);
   if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
   checkDates(def, labels);
+  // What a copy brings in (an import, a mirror) stays with the team until its asker opens it.
+  const open = opensNew(def, labels, input.private) && !input.copied;
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -339,7 +350,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (await filedByTeam(tx, kind.workspace_id, askerId)));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(tagged ? [{ id, data: tagged }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
@@ -405,8 +416,10 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     if (set.labels) checkDates(def, after);
     const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, input.place) : undefined;
     if (placed) events.push(...placedEvents(s.id, placed));
+    const opened = openedEvent(f, s, input.private);
+    if (opened) events.push({ id: s.id, data: opened });
     const inPlan = await planned(tx, ctx, p, def, s, input, events);
-    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
+    const what = [...(opened ? [opened.open ? 'opened' : 'private'] : []), ...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
     return { events, line: what.length ? `saved ${s.key} (${what.join(', ')})` : `unchanged: ${s.key}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
@@ -456,7 +469,7 @@ export type { MoveInput } from './move-shape.ts';
 export async function move(ctx: AppContext, p: Principal, ref: string, input: MoveInput, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(tooLong('note', input.note.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const def = f.kind.definition;
@@ -472,14 +485,15 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const ground = await groundOf(ctx, f.item);
   const sends = await sending(ctx, p, f, input.to);
   const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
-  const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  if (input.audience && !input.note?.trim()) throw badRequest('audience says who the note on the move is for; send it with a note');
+  const moved = await commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     await refuseFenced(tx, p, s);
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
+    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim(), ...(audienceOf({ ...f, item: s }, p, input.audience, input.to) === 'public' ? { audience: 'public' as const } : {}) } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
@@ -487,7 +501,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const shown = await landPictures(tx, s.id, input.pictures ?? []);
     return { events: [{ id: s.id, data }, ...shown.map((x) => ({ id: s.id, data: x })), ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
-  return withFreed(ctx, p, f.item.id, moved);
+  return f.publicly ? moved : withFreed(ctx, p, f.item.id, moved);
 }
 
 /** The owner `owner: steward` names: the steward of the scope the item serves (VAN-3024). */
@@ -552,10 +566,10 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   requirePerson(p, 'watching an item');
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const f = await findItem(ctx, p, ref);
+  const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (_tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
     const watching = s.watchers.includes(p.userId);
@@ -564,35 +578,7 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   });
 }
 
-/**
- * A note, and where it came from when another place wrote it: a link
- * (VAN-3085). `to` addresses it to a run (VAN-3065): `run` for the run
- * working the item now, or for its next round when none works it, or one
- * run by id. It lands on the item as any note does, and the broker carries
- * its addressee to the runtime.
- */
-export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string, to?: string, dayOwn = false): Promise<WriteAnswer> {
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const f = await findItem(ctx, p, ref);
-  requireAuthorOrAsker(f);
-  const t = text.trim();
-  if (!t) throw badRequest('a note has text');
-  if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
-  if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
-  // A journal day that names a goal by key notes it itself; no other note from that day replaces its lines (VAN-3085).
-  if (from && !dayOwn && rootOf(f.kind.definition) === 'goal' && (await dayNames(ctx, p.orgId, from, f.item.key))) return { status: 'unchanged', line: `${f.item.key}: the day names it by key, so its own note stands; nothing noted`, key: f.item.key };
-  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
-    const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
-    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
-    const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
-  });
-}
-
+export { note, type NoteInput } from './note-write.ts';
 export { link } from './link-write.ts';
 export { attach, FILE_MAX } from './attach-write.ts';
 

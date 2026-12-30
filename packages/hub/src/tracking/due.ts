@@ -75,6 +75,7 @@ export interface DueNotice {
   readonly id: string;
   readonly key: string;
   readonly title: string;
+  readonly kindId: string;
   readonly workspaceId: string;
   readonly due: string;
   readonly status: DueFilter;
@@ -101,8 +102,8 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
   const today = opts.today ?? dayOf();
   if (!DAY.test(since) || !DAY.test(today)) throw new Error('since and today are days, YYYY-MM-DD');
   if (since >= today) return [];
-  const rows = await db.query<{ id: string; key: string; title: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[]; watchers: string[] }>(
-    `select i.id, i.key, i.title, i.workspace_id, ${DUE} as due, i.owner_kind, i.owner_id, i.holders, i.watchers
+  const rows = await db.query<{ id: string; key: string; title: string; kind_id: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[]; watchers: string[] }>(
+    `select i.id, i.key, i.title, i.kind_id, i.workspace_id, ${DUE} as due, i.owner_kind, i.owner_id, i.holders, i.watchers
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class not in ('done', 'parked') and ${DUE} ~ ${DAY_SQL} and ${inService('i.workspace_id')} and coalesce(k.root, '') <> 'follow-up'
         and ((${DUE} >= $2 and ${DUE} < $3) or (${DUE} > $4 and ${DUE} between $3 and $5))
@@ -113,6 +114,7 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
     id: r.id,
     key: r.key,
     title: r.title,
+    kindId: r.kind_id,
     workspaceId: r.workspace_id,
     due: r.due,
     status: r.due < today ? 'overdue' : 'soon',

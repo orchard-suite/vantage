@@ -5,7 +5,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { findItem, reachOf, type Found } from '../tracking/access.ts';
+import { findReadable, reachOf, type Found } from '../tracking/access.ts';
 import { membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
 
 /** The reason a close from the batch keeps on the item: what the hub knows, and that its owner closed it. */
@@ -21,6 +21,10 @@ export async function closeMove(ctx: AppContext, f: Found): Promise<MoveOption |
 export async function closable(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Set<string>> {
   if (!keys.length) return new Set();
   const reach = await reachOf(ctx, p);
-  const found = await Promise.all(keys.map(async (key) => ((await closeMove(ctx, await findItem(ctx, p, key, reach))) ? [key] : [])));
+  const found = await Promise.all(keys.map(async (key) => {
+    const f = await findReadable(ctx, p, key, reach);
+    // A request read in public is closed by its team, never from its reader's Inbox.
+    return !f.publicly && (await closeMove(ctx, f)) ? [key] : [];
+  }));
   return new Set(found.flat());
 }

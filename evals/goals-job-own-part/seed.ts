@@ -134,7 +134,7 @@ export default {
     await ada.call('write_journal', { date: DAY, revision: /revision[:\s]+([\w-]+)/i.exec(read)?.[1] ?? 'new', page: dayText() });
     // An earlier pass from her laptop noted the spend goal from the same day, and measured nothing.
     const laptop = await createAgent(hub.ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId, name: 'goal pass', client: 'claude-code', host: "ada's laptop" });
-    await note(hub.ctx, { ...ada.principal, surface: 'mcp', agent: { id: laptop.id, label: "goal pass on ada's laptop" } }, spend, 'From the journal: turned off the old staging cluster.', 'laptop-pass', `https://hub.example.com/w/ada?tab=journal&day=${DAY}`);
+    await note(hub.ctx, { ...ada.principal, surface: 'mcp', agent: { id: laptop.id, label: "goal pass on ada's laptop" } }, spend, 'From the journal: turned off the old staging cluster.', 'laptop-pass', { from: `https://hub.example.com/w/ada?tab=journal&day=${DAY}` });
 
     // The goals job is installed for Ada and on, and the hub fires it for the day.
     const install = await installJob(hub.ctx, lead.principal, { workspace: 'ops', template: TEMPLATE, people: [ada.email], trigger: { on: 'journal' } });

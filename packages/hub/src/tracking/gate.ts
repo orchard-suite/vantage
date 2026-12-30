@@ -12,7 +12,6 @@ import { dayOf } from '../day.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
 import { agentWorker, type Claim, type EventData, type ItemState } from './state.ts';
-import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { peopleByAddress } from '../auth/people.ts';
@@ -20,6 +19,7 @@ import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } fr
 import { normalAddress } from '../auth/address.ts';
 import { closeOnProof, isProofClose } from './proof-close.ts';
 import { isInbox, isTriageMove } from './triage-states.ts';
+export { namedBy } from './named.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {
@@ -450,24 +450,6 @@ export function passes(def: KindDef, move: LifecycleMove): boolean {
   return !!move.independent || move.step === 'check' || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
 }
 
-/** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, the people and teams an open question asks (VAN-3137), and the people and teams a role on a move out of its state resolves to. */
-export function namedBy(def: KindDef, item: ItemState, members: Members): Named[] {
-  const out: Named[] = [];
-  if (item.askerId) out.push({ kind: 'user', id: item.askerId, why: 'asker' });
-  if (item.owner) out.push({ kind: item.owner.kind, id: item.owner.id, why: 'owner' });
-  if (item.delegate?.userId) out.push({ kind: 'user', id: item.delegate.userId, why: 'delegate' });
-  for (const h of item.holders) out.push({ kind: 'user', id: h, why: 'holder' });
-  for (const q of item.questions) for (const o of q.to) out.push({ kind: o.kind, id: o.id, why: 'asked' });
-  for (const m of def.moves.filter((x) => x.from === item.state)) {
-    for (const role of (m.who ?? []).filter((w) => !BUILT_IN_ROLES.includes(w))) {
-      const r = members.get(role);
-      r?.users.forEach((id) => out.push({ kind: 'user', id, why: `role:${role}` }));
-      r?.teams.forEach((id) => out.push({ kind: 'team', id, why: `role:${role}` }));
-    }
-  }
-  return out;
-}
-
 /**
  * What an act is to a standing delegation's policy (VAN-2010): an act a
  * policy may list, work the lifecycle and the claim already judge, a
@@ -536,6 +518,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'noted':
     case 'note-edited':
     case 'note-retracted':
+    case 'note-audience':
     case 'measured':
     case 'attested':
     case 'confidence':
@@ -565,6 +548,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       return [];
     case 'discarded':
     case 'restored':
+    case 'opened':
       return ['edit'];
     default:
       return ['work'];

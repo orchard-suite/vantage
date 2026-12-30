@@ -174,16 +174,16 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const read = async (extra: FindQuery, limit: number, more?: string): Promise<{ rows: readonly Row[]; total: number; counts?: Readonly<Record<string, number>> }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort ? { sort } : {}) };
     const text = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query, more);
-    if (!text) return find(ctx, p, { ...q2, limit });
-    return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
+    if (!text) return find(ctx, p, { ...q2, publicly: true, limit });
+    return runQuery(ctx, p, text, { within: q2, publicly: true, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
-      return pool ? runQuery(ctx, p, pool, { within: q2, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, limit });
+      return pool ? runQuery(ctx, p, pool, { within: q2, publicly: true, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, publicly: true, limit });
     });
   };
   // How many of the space's items each value of a field holds, before the query narrows them: every field from one read.
   const stated = current ? 'state' : 'class';
   const fields: NonNullable<FindQuery['countBy']>[] = [stated, ...(current ? [] : ['kind' as const]), 'asker', 'type', 'plan', 'epic', 'owner'];
-  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...within, countsBy: fields } }).catch(() => undefined) : await find(ctx, p, { ...within, countsBy: fields }))?.facets ?? {};
+  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...within, countsBy: fields }, publicly: true }).catch(() => undefined) : await find(ctx, p, { ...within, countsBy: fields, publicly: true }))?.facets ?? {};
   const countOf = (by: NonNullable<FindQuery['countBy']>): Readonly<Record<string, number>> => facets[by]?.counts ?? {};
   const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = [countOf(stated), countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')];
   // The places every piece of work stands in (VAN-3211), each plan and epic by its title.

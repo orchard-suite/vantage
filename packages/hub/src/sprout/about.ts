@@ -12,7 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { findItem } from '../tracking/access.ts';
+import { findReadable } from '../tracking/access.ts';
+import { publicThing } from '../text/public-text.ts';
 import { answerLines } from '../tracking/answer-words.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { stateOf, type KindDef } from '../tracking/kinds.ts';
@@ -97,7 +98,11 @@ function sproutMay(job: StepJob, def: KindDef, item: ItemState, caller: Caller, 
 
 /** A card's item as Sprout reads it; on a step, with that step's work. */
 async function aboutItem(ctx: AppContext, p: Principal, key: string, step = false, start = false): Promise<Opening> {
-  const f = await findItem(ctx, p, key);
+  const f = await findReadable(ctx, p, key);
+  if (f.publicly) {
+    const t = await publicThing(ctx, p, f);
+    return { about: { href: new URL(t.link!).pathname, title: `${f.item.key}: ${f.item.title}`, text: `${t.text}\n${OPENED}` }, itemId: f.item.id };
+  }
   const s = f.item;
   const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, s.workspaceId))}/work/${encodeURIComponent(s.key)}`;
   const def = f.kind.definition;

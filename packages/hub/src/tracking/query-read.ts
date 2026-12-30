@@ -94,17 +94,17 @@ async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: read
  * next page's query. `within` narrows it further, as a surface that shows
  * one kind does; it is never widened.
  */
-export async function runQuery(ctx: AppContext, p: Principal, text: string, opts: { within?: FindQuery; page?: number; limit?: number } = {}): Promise<QueryAnswer> {
+export async function runQuery(ctx: AppContext, p: Principal, text: string, opts: { within?: FindQuery; page?: number; limit?: number; /** Take in the requests the reader reads in public, each row marked so. */ publicly?: boolean } = {}): Promise<QueryAnswer> {
   const reach = await reachOf(ctx, p);
   const { parsed, find: q } = await compileQuery(ctx, p, reach, text);
   const limit = Math.min(opts.limit ?? parsed.limit ?? QUERY_PAGE, FIND_LIMIT);
   const page = opts.page ?? parsed.page ?? 1;
   const within: FindQuery = opts.within ? { ...opts.within, not: [...(opts.within.not ?? []), { not: [q] }] } : q;
-  const r = await find(ctx, p, { ...within, ...(q.sort ? { sort: q.sort } : {}), limit, offset: (page - 1) * limit }, reach);
+  const r = await find(ctx, p, { ...within, ...(opts.publicly ? { publicly: true } : {}), ...(q.sort ? { sort: q.sort } : {}), limit, offset: (page - 1) * limit }, reach);
   const pages = Math.max(1, Math.ceil(r.total / limit));
   const want = parsed.columns;
-  const extra = await columnsOf(ctx, p, reach, r.rows.map((x) => x.key), want.filter((c) => c !== 'owner'));
-  const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
+  const extra = await columnsOf(ctx, p, reach, r.rows.filter((x) => !x.public).map((x) => x.key), want.filter((c) => c !== 'owner'));
+  const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...(x.public && want.includes('created') ? { created: x.created } : {}), ...(x.public && want.includes('moved') ? { moved: x.updated } : {}), ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
   return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}), ...(r.counts ? { counts: r.counts } : {}), ...(r.facets ? { facets: r.facets } : {}) };
 }
 

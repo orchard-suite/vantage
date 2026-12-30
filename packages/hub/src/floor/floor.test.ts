@@ -206,13 +206,13 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     // Another agent steers it with a note to it; a plain note from an agent, and the run's own notes, are not steers.
     const chief = run('run-chief');
     // A note to `run` reaches the run whose claim holds, though no runtime reports it at work.
-    expect((await note(t.ctx, chief, 'AUTH-2', 'The owner moved the launch up: ship the read path first.', 'n1', undefined, 'run')).line).toBe('noted on AUTH-2, to run run-a');
+    expect((await note(t.ctx, chief, 'AUTH-2', 'The owner moved the launch up: ship the read path first.', 'n1', { to: 'run' })).line).toBe('noted on AUTH-2, to run run-a');
     await note(t.ctx, chief, 'AUTH-2', 'A finding for whoever reads this later.', 'n2');
-    await note(t.ctx, a, 'AUTH-2', 'Where I stopped.', 'n3', undefined, 'run');
+    await note(t.ctx, a, 'AUTH-2', 'Where I stopped.', 'n3', { to: 'run' });
     expect(await heard(a)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-2', by: 'author', text: 'The owner moved the launch up: ship the read path first.' }] });
     expect(await heard(a)).toEqual({ back: [], taken: [] });
     // With no run on the item, the note waits for the next round.
-    expect((await note(t.ctx, chief, 'AUTH-3', 'Start from the cache key.', 'n4', undefined, 'run')).line).toBe('noted on AUTH-3, for the next round');
+    expect((await note(t.ctx, chief, 'AUTH-3', 'Start from the cache key.', 'n4', { to: 'run' })).line).toBe('noted on AUTH-3, for the next round');
   });
 
   test('only a person acts on a run, someone who does not write the item may not stop another person\'s run, and the routes answer as the service does', async () => {
