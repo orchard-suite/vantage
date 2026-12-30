@@ -100,7 +100,7 @@ const FIXED: Readonly<Record<string, string>> = {
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
   mover: "who moves next is the hub's, folded from its next turn and what it holds (ORC-4026): a run, a person's machine, a person, or a queue, since when; nobody is a fault the check that carries orders mends or raises. Act on the item to change it",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
-  showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, and false takes a page away',
+  showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, {"ask":"who it is for"} marks an item for one, and false takes a page away',
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
 };
 

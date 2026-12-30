@@ -100,7 +100,7 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       return { proof: yes('proof', v) };
     case 'showcase': {
       const state = v.toLowerCase();
-      if (!(SHOWCASE_STATES as readonly string[]).includes(state)) throw badRequest(`showcase: is ${SHOWCASE_STATES.join(', ')}: a done item owed its page, with its page, or ruled to get none`);
+      if (!(SHOWCASE_STATES as readonly string[]).includes(state)) throw badRequest(`showcase: is ${SHOWCASE_STATES.join(', ')}: a done item owed its page, with its page, or ruled to get none, or an item a person asked for one of`);
       return { showcase: state as ShowcaseState };
     }
     // A tag is a plain word the item carries (VAN-3219): any of the words named, any tag at all, or none.

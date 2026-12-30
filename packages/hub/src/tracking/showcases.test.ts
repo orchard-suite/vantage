@@ -8,7 +8,8 @@ import { readThing as read } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { linkCommits } from './commits.ts';
 import { showcase } from './showcase.ts';
-import { showcasesOf } from './showcases.ts';
+import { showcaseNow } from './showcase-rules.ts';
+import { askedOf, showcasesOf } from './showcases.ts';
 import { attach, hold, move, put } from './write.ts';
 import { runAction } from '../mcp/item-tools.ts';
 
@@ -132,6 +133,29 @@ describe('the Showcases list', () => {
 
     // An item with no page sends the reader to the item.
     expect(await draw(`/w/shop-floor/showcases/${plain}`)).toEqual({ status: 302, location: `/w/shop-floor/work/${plain}` });
+  });
+
+  test('a piece of an epic a person marked is owed its own page, and is listed until it has one; an ask taken back puts back a page a person removed as removed', async () => {
+    const s = await world();
+    const epic = (await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Labels print' }, s.key())).key!;
+    const part = (await put(s.t.ctx, s.p, { kind: 'SW', title: 'Pick a printer', parent: epic }, s.key())).key!;
+    await showcase(s.t.ctx, s.p, part, { ask: 'store managers' }, s.key());
+    await move(s.t.ctx, s.p, part, { to: 'doing' }, s.key());
+    await hold(s.t.ctx, s.p, part, 'me', s.key());
+    await move(s.t.ctx, s.p, part, { to: 'done' }, s.key());
+    const id = async (k: string): Promise<string> => (await s.t.ctx.db.query<{ id: string }>('select id from items where key = $1', [k]))[0]!.id;
+    expect((await showcaseNow(s.t.ctx.db, await id(part))).due).toBe(true);
+    expect((await askedOf(s.t.ctx, s.p, 'shop-floor')).map((r) => [r.key, r.audience])).toEqual([[part, 'store managers']]);
+    expect(await askedOf(s.t.ctx, s.cy.principal)).toEqual([]);
+    await attach(s.t.ctx, s.p, part, { name: 'showcase.html', contentType: 'text/html', body: new TextEncoder().encode(PAGE) }, s.key());
+    await showcase(s.t.ctx, s.p, part, { file: 'showcase.html', sentence: 'You pick a printer.' }, s.key());
+    expect([await askedOf(s.t.ctx, s.p), (await showcaseNow(s.t.ctx.db, await id(part))).due]).toEqual([[], false]);
+
+    await showcase(s.t.ctx, s.p, part, { remove: true }, s.key());
+    await showcase(s.t.ctx, s.p, part, { ask: '' }, s.key());
+    await showcase(s.t.ctx, s.p, part, { unask: true }, s.key());
+    expect((await s.t.ctx.db.query<{ showcase: unknown }>('select showcase from items where key = $1', [part]))[0]!.showcase).toMatchObject({ verdict: 'none', removed: true });
+    expect((await showcaseNow(s.t.ctx.db, await id(part))).due).toBe(false);
   });
 
   test('a page an agent attaches by its file, with no type given, is HTML and becomes the showcase', async () => {

@@ -5752,7 +5752,7 @@ them makes alternatives, and parentheses group them:
 | `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the epic, its parts, and up to four waits each way from them, as you may read them |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
+| `showcase` | `due` (a done item owed its page), `made`, `none`, or `asked` (a person asked for one) (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, `waiting` (an open question on it, VAN-3137), or `unclear` (a newcomer could not read its title and no rewrite passed the title judge, VAN-0023; a person retitles it); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or started and in line), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
@@ -6197,10 +6197,10 @@ now possible, and how it helps them or the customer (VAN-3143,
 VAN-3178). It is a
 showcase, never a report: it shows no grade, proof, or cost, and links
 to no item. It is one HTML file on the item, and the item holds one
-verdict about it. Nobody decides when to make one: the hub works out
-which done items are owed a page.
+verdict about it. The hub works out which done items are owed a page,
+and a person may ask for one of any item.
 
-**Which items get one.** Only an epic: a done item of a kind that
+**Which items get one with nobody asking.** Only an epic: a done item of a kind that
 delivers, with no item of a kind that delivers above it (nothing above
 it, or only a goal or a milestone). An item's pieces are its parts that
 are not steps, and the items it names as proof.
@@ -6220,11 +6220,39 @@ are not steps, and the items it names as proof.
 - Done is done: an item reported done on a person's word counts. Its
   page shows what is new; it never states a grade.
 
-**The verdict.** The card's `showcase:` line says one of three things:
+#### A showcase on request
+
+A person may ask for a showcase of any item, done or not, a piece of an
+epic too: they press Ask for a showcase in the item's menu and may say
+who it is for. When your person says so in words, mark it for them:
+`{"item": "SW-12", "showcase": {"ask": "store managers"}}`, or
+`"ask": ""` with nobody named; `"unask": true` takes the mark off. Only
+a person's word marks one, never a run working by itself.
+
+The card of a marked item says `asked for by a person`. Then you, its
+builder, owe the page:
+
+- Take a picture of each screen before you change it, and one after, on
+  test or demo data (guide#pictures-as-proof).
+- Make the page before the turn that finishes the work ends, and give
+  it as below, in one call. A marked item takes its page before its
+  release is out.
+- Write it for the reader the ask names, as this topic says a showcase
+  is written: what they can do now, and how it helps them.
+- Work that lands on a marked item later updates the page, where it
+  changes what the page shows. Give the new file the same way: it is the
+  next edition.
+- A page already sent to people is never sent again by itself.
+
+The end of your turn sends you back once for a page you owe. When no
+builder made one, the showcase job makes it where it is installed.
+`showcase: asked` finds every marked item, with a page or not yet.
+
+**The verdict.** The card's `showcase:` line says one of these things:
 `due` (owed a page; the showcase job is fired for it where it is
 installed), `made` (by the job or a person, its edition, its first
 sentence, and its link), or `none` (with why). `showcase: due`,
-`showcase: made`, and `showcase: none` find them in any query
+`showcase: made`, `showcase: none`, and `showcase: asked` find them in any query
 (guide#queries). `made` holds every item with a page.
 
 **The list.** `showcases` is every showcase you may open, newest first
@@ -6261,8 +6289,9 @@ own page.
 - `{"showcase": false}` takes the page away. Only a person does that,
   and no job puts one back.
 - Over HTTP it is `POST /items/SW-12/showcase` with `file` and
-  `sentence`, `none`, or `remove: true`.
-- The item must be done (409 otherwise).
+  `sentence`, `none`, `ask`, `unask: true`, or `remove: true`.
+- The item must be done (409 otherwise), or marked by a person who asked
+  for its page.
 
 **A person's page comes first.** A job and a person fill the same slot.
 A job never replaces a page a person made or a verdict a person gave,

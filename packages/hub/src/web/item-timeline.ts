@@ -308,7 +308,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(`removed ${d.name}`, [], { text: d.note });
         break;
       case 'showcased':
-        push(d.verdict === 'made' ? 'made its showcase' : d.removed ? 'removed its showcase' : 'gave it no showcase', [], { text: d.verdict === 'made' ? d.sentence : d.reason });
+        if (d.verdict === 'asked') push('asked for a showcase', [], d.audience ? { text: `For ${d.audience}` } : {});
+        else if (d.verdict === 'unasked') push('took back the ask for a showcase');
+        else push(d.verdict === 'made' ? 'made its showcase' : d.removed ? 'removed its showcase' : 'gave it no showcase', [], { text: d.verdict === 'made' ? d.sentence : d.reason });
         break;
       case 'placed':
       case 'against':

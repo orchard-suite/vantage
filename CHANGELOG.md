@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.79.1](https://github.com/orchard-suite/vantage/compare/v11.79.0...v11.79.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** pin the showcase ask in the contract ([11a7a69](https://github.com/orchard-suite/vantage/commit/11a7a6942833eafa7885f454239ba0e3fd04fa40))
+
+## [11.79.0](https://github.com/orchard-suite/vantage/compare/v11.78.1...v11.79.0) (2026-12-30)
+
+### Features
+
+* **vantage:** ask for a showcase on an item ([8212fa1](https://github.com/orchard-suite/vantage/commit/8212fa14b921497fc6100c0580ce2ae213599101))
+
+## [11.78.1](https://github.com/orchard-suite/vantage/compare/v11.78.0...v11.78.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep the chief's cost on one line ([576ad14](https://github.com/orchard-suite/vantage/commit/576ad14365a829d150680567b144a7488b815752))
+
 ## [11.78.0](https://github.com/orchard-suite/vantage/compare/v11.77.0...v11.78.0) (2026-12-30)
 
 ### Features

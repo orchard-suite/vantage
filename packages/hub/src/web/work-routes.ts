@@ -320,6 +320,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       older: tl.older,
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
+      showcaseAsk: card.goal || card.proposal || f.item.class === 'parked' || !(f.caller.role === 'author' || f.item.showcase?.ask) ? undefined : { ...(f.item.showcase?.ask ? { asked: f.item.showcase.ask.audience ? { audience: f.item.showcase.ask.audience } : {} } : {}), may: f.caller.role === 'author' && !card.mirrored },
       author: f.caller.role === 'author',
       ...(f.caller.role === 'author' || notesAsAsker(f) ? { notes: true as const } : {}),
       got: await askedGot(ctx, p, f),

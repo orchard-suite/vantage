@@ -9,22 +9,57 @@
 export type ShowcaseBy = 'job' | 'person';
 
 /**
- * One verdict. `version` is what the item's pieces and releases were when
+ * One verdict. A person may also ask for a page (`asked`) and take the ask
+ * back (`unasked`). `version` is what the item's pieces and releases were when
  * it was given: a job's verdict stands until they move. `removed` marks a
  * page a person took away, which no job puts back.
  */
 export type ShowcaseVerdict =
   | { readonly verdict: 'made'; readonly fileId: string; readonly name: string; readonly sentence: string; readonly by: ShowcaseBy; readonly version: string }
-  | { readonly verdict: 'none'; readonly reason: string; readonly by: ShowcaseBy; readonly version: string; readonly removed?: true };
+  | { readonly verdict: 'none'; readonly reason: string; readonly by: ShowcaseBy; readonly version: string; readonly removed?: true }
+  | { readonly verdict: 'asked'; readonly audience?: string; readonly by: ShowcaseBy; readonly version: string }
+  | { readonly verdict: 'unasked'; readonly by: ShowcaseBy; readonly version: string };
 
-/** The newest verdict on an item, with when it was given; a page counts its editions. */
-export type Showcase = ShowcaseVerdict & { readonly at: string; readonly edition?: number };
+type NoPage = Extract<ShowcaseVerdict, { verdict: 'none' }> & { readonly at: string; readonly edition?: number };
 
-/** The verdict an item holds after one more: a page takes the next edition. */
-export function showcaseAfter(before: Showcase | null, v: ShowcaseVerdict, at: string): Showcase {
-  const editions = before?.edition ?? 0;
-  return v.verdict === 'made' ? { ...v, at, edition: editions + 1 } : { ...v, at, ...(editions ? { edition: editions } : {}) };
+/** A person's ask for a page on this item: who it is for, when they said, and when they asked. It outlives each page made, so later work updates it. */
+export interface ShowcaseAsk {
+  readonly audience?: string;
+  readonly at: string;
 }
+
+/**
+ * What an item holds: its newest verdict, with when it was given; a page
+ * counts its editions. `asked` is an ask no page answers yet, and `was` the
+ * verdict of none it was asked over, which stands again if the ask is taken
+ * back.
+ */
+export type Showcase = Exclude<ShowcaseVerdict, { verdict: 'unasked' }> & { readonly at: string; readonly edition?: number; readonly ask?: ShowcaseAsk; readonly was?: NoPage };
+
+/** What an item holds after one more verdict: a page takes the next edition and keeps the ask, and a verdict of none ends it. */
+export function showcaseAfter(before: Showcase | null, v: ShowcaseVerdict, at: string): Showcase | null {
+  const edition = before?.edition ? { edition: before.edition } : {};
+  switch (v.verdict) {
+    case 'made':
+      return { ...v, at, edition: (before?.edition ?? 0) + 1, ...(before?.ask ? { ask: before.ask } : {}) };
+    case 'none':
+      return { ...v, at, ...edition };
+    case 'asked': {
+      const ask = { ...(v.audience ? { audience: v.audience } : {}), at };
+      if (before?.verdict === 'made') return { ...before, ask };
+      const was = before?.verdict === 'none' ? { verdict: before.verdict, reason: before.reason, by: before.by, version: before.version, at: before.at, ...(before.removed ? { removed: before.removed } : {}), ...edition } : before?.was;
+      return { ...v, at, ...edition, ask, ...(was ? { was } : {}) };
+    }
+    case 'unasked': {
+      if (before?.verdict !== 'made') return before?.was ?? null;
+      const { ask: _over, ...page } = before;
+      return page;
+    }
+  }
+}
+
+/** The longest an ask's words on who the page is for run. */
+export const SHOWCASE_AUDIENCE_MAX = 240;
 
 /** What a picture on an item shows: the screen it is of, whether it is from before or after the change, and the data it was taken on, which is test or demo data. */
 export interface Shot {

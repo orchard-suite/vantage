@@ -20,13 +20,30 @@ Press **Download**. You get one file with the pictures in it. Attach it to a mai
 
 ## Which work gets one
 
-Only an [epic](view:epics) gets a showcase, or an item that is not part of anything else and has a picture. Parts of an epic are told in the epic's page. That way people read one good page, not ten small ones.
+Only an [epic](view:epics) gets a showcase by itself, or an item that is not part of anything else and has a picture. Parts of an epic are told in the epic's page. That way people read one good page, not ten small ones.
+
+## Ask for one
+
+You can ask for a showcase of any item, even a part of an epic. Do it when you know people will want to see the result.
+
+1. Open the item.
+2. Press the **three dots** on its card, then **Ask for a showcase**.
+3. Say who will read it, such as `store managers`. You can leave this empty.
+4. Press **Ask for a showcase**.
+
+![An item marked for a showcase](pictures/showcase-asked.webp)
+
+The card now wears a small flame. The agent that builds the item makes the page when the work is done, with pictures from before and after. When later work changes what the page shows, that agent updates it.
+
+The list of showcases names what you asked for until its page is there. Nothing is mailed for you.
+
+To change your mind, open the same menu and press **Stop asking for a showcase**.
 
 ## Get one made
 
 If your organization has the showcase job turned on, it makes a page when an epic is finished. You own the epic, so you can replace it.
 
-To get one yourself, ask Sprout or your own agent: "Make a showcase for this epic, for store managers." Say who will read it. That changes what goes in.
+For work that is done already, ask Sprout or your own agent: "Make a showcase for this epic, for store managers." Say who will read it. That changes what goes in.
 
 ## Make a better one
 
@@ -48,7 +65,7 @@ Each new version gets a number, such as **Edition 2**, so people can tell which 
     - 'What the work cost'
   why: 'Test results and costs are on the item, one press away.'
   part: 'Read a showcase'
-- ask: 'Which work gets a showcase?'
+- ask: 'Which work gets a showcase with nobody asking?'
   right: 'A finished epic'
   wrong:
     - 'Every item'
