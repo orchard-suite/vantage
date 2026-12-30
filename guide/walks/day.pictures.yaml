@@ -146,7 +146,7 @@ pictures:
     at: /
     steps: [{press: 'css header.phead .selbtn'}]
     of: css main
-    crop: {height: 390, width: 560, y: 10}
+    crop: {height: 490, width: 560, y: 10}
     box: ['text "New dashboard"']
   - name: dash-gallery
     at: /dashboard/ada/scratch
