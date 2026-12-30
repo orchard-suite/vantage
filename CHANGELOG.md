@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.79.3](https://github.com/orchard-suite/vantage/compare/v11.79.2...v11.79.3) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep a press held on a phone ([f2b5306](https://github.com/orchard-suite/vantage/commit/f2b53066a3b52338b7704c0de17cfc9544ad6187))
+* **vantage:** say when an item's agent waits ([1d1bc3b](https://github.com/orchard-suite/vantage/commit/1d1bc3b420ba5569a1cd055e362d1aed645d85bc))
+
+## [11.79.2](https://github.com/orchard-suite/vantage/compare/v11.79.1...v11.79.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count use among those who have it ([ce52ff9](https://github.com/orchard-suite/vantage/commit/ce52ff9da71a06b3d82bc7d237c62db85b72898b))
+
+## [11.79.1](https://github.com/orchard-suite/vantage/compare/v11.79.0...v11.79.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** pin the showcase ask in the contract ([11a7a69](https://github.com/orchard-suite/vantage/commit/11a7a6942833eafa7885f454239ba0e3fd04fa40))
+
 ## [11.79.0](https://github.com/orchard-suite/vantage/compare/v11.78.1...v11.79.0) (2026-12-30)
 
 ### Features

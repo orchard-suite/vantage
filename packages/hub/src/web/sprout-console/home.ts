@@ -12,7 +12,7 @@ import { thumbsIn } from '../../sprout/corrections-read.ts';
 import { switches } from '../../live/switches.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { row, section, when, type Act, type Block, type Stat } from './blocks.ts';
-import { costEach, count, countsIn, dollars, lastDays, peopleUse, seconds, share, usedIn, versus } from './facts.ts';
+import { costEach, count, countsIn, dollars, lastDays, peopleUse, seconds, share, usedIn, usedOf, versus } from './facts.ts';
 import { draftsIn, settled } from './drafts.ts';
 import type { At, Page } from './page-kit.ts';
 import { sproutNeeds } from './needs.ts';
@@ -44,25 +44,25 @@ async function setup({ ctx, p, s }: At): Promise<readonly { readonly done: boole
 export const homePage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
-  const first = dayOf(monthStart());
   const [week, before] = [lastDays(7), lastDays(7, 1)];
+  const soFar = { from: dayOf(monthStart()), to: dayOf() };
   const [now, folk, used, needs, closed, fails, steps, busy, drafts, month, thumbs] = await Promise.all([
     countsIn(db, p.orgId, week),
     peopleUse(db, p.orgId, s),
-    usedIn(db, p.orgId, [before, week]),
+    usedIn(db, p.orgId, [before, week, soFar]),
     sproutNeeds(ctx, p.orgId, s),
     closedProblems(db, p.orgId, new Date(Date.now() - 7 * 86_400_000)),
     failsIn(db, p.orgId, week),
     setup(a),
     nowOf(db, p.orgId).then((m) => m.get(p.orgId)),
     draftsIn(db, p.orgId, week),
-    countsIn(db, p.orgId, { from: first, to: dayOf() }),
+    countsIn(db, p.orgId, soFar),
     thumbsIn(db, p.orgId, timeOf(week)),
   ]);
   const trouble = await troubleIn(db, p.orgId, now, fails);
   const has = folk.filter((u) => u.has);
-  const [was, is] = [used[0]!.size, used[1]!.size];
-  const { usd } = costEach(month, folk, first);
+  const [was, is] = [usedOf(folk, used[0]!), usedOf(folk, used[1]!)];
+  const { usd } = costEach(month, used[2]!);
   const calls = now.calls();
   const past = fails.reduce((t, f) => t + f.past, 0);
   const troubled = new Set(trouble.filter(grave).map((x) => x.app)).size;

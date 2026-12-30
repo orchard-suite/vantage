@@ -18,6 +18,7 @@ import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gat
 import { bodyOf } from '../tracking/item-turn.ts';
 import { classOf, stateOf } from '../tracking/kinds.ts';
 import { planOfItem } from '../tracking/plan-ready.ts';
+import { landedAhead, landedSays } from '../tracking/landed.ts';
 import type { AskCard, CardChoice } from '../tracking/questions.ts';
 import { people } from '../tracking/read.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
@@ -66,6 +67,9 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
   const back = moves.find((m) => !yes.includes(m) && classOf(def, m.to) !== 'parked' && classOf(def, m.to) !== 'done' && at(m.to) < at(s.state));
   const planned = !!plan && yes.some((m) => m.to === plan.to);
   const sender = planned ? (plan?.by ?? (await senderOf(ctx, f))) : await senderOf(ctx, f);
+  // Its work is in already: the yes is to the design as it was built, and nobody is to build it again.
+  const landed = planned ? landedAhead(s) : undefined;
+  const ahead = landed ? `${landedSays(landed)}, before anyone approved its design.` : undefined;
   const does = new Map<string, Does>();
   const choices: CardChoice[] = [];
   for (const [i, m] of yes.entries()) {
@@ -73,10 +77,10 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
     does.set(label, { move: m.to });
     choices.push({
       label,
-      line: planned && m.to === plan?.to ? 'The design is good to build as it reads.' : 'It has your yes as it stands.',
+      line: planned && m.to === plan?.to ? (landed ? 'The design is right, and so is what was built from it.' : 'The design is good to build as it reads.') : 'It has your yes as it stands.',
       then: (await outcomeOf(ctx, f, { type: 'moved', to: m.to }, 'move')).before,
       ...(asksNote(m.needs) ? { note: m.needs.includes('note') ? ('needed' as const) : ('optional' as const) } : {}),
-      ...(i === 0 && sender ? { pick: true, because: planned ? `${sender} wrote the design and asks for your yes.` : `${sender} sent it for your yes.` } : {}),
+      ...(i === 0 && sender ? { pick: true, because: ahead ?? (planned ? `${sender} wrote the design and asks for your yes.` : `${sender} sent it for your yes.`) } : {}),
     });
   }
   if (back) {
@@ -92,7 +96,7 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
   }
   const here = stateOf(def, s.state)?.text ?? s.state;
   const lead = leadOf(await bodyOf(ctx, s));
-  const ask = planned ? `Is the design for ${s.key} good enough to build?` : `${cap(yes[0]!.label)} ${s.key}?`;
+  const ask = planned ? (landed ? `Is the design for ${s.key} right, now that it is built?` : `Is the design for ${s.key} good enough to build?`) : `${cap(yes[0]!.label)} ${s.key}?`;
   const card: AskCard = {
     kind: 'approval',
     // Accepting a proposal is a write of its own, which takes no picture.
@@ -100,7 +104,7 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
     id: `move:${s.state}`,
     api: api(s.key),
     header: planned ? 'Approve the design?' : `${cap(yes[0]!.label)}?`,
-    why: planned ? 'Nobody builds it until its design has a yes.' : `It stays in ${here} until it has a yes.`,
+    why: ahead && !sender ? ahead : planned && !landed ? 'Nobody builds it until its design has a yes.' : `It stays in ${here} until it has a yes.`,
     text: `**${ask}**${lead ? `\n\n${lead}` : ''}`,
     choices,
     multi: false,

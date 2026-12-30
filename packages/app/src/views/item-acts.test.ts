@@ -99,6 +99,20 @@ describe('what a person can do with an item', () => {
     expect([held.at, held.say2, held.bar.filter((b) => b.kind === 'start' || b.kind === 'after')]).toEqual(['blocked', 'You started it. It starts by itself when that is done.', []]);
   });
 
+  test('an agent that stopped to wait on a person is never said to be working, and the way to its conversation is on the card, beside an approval too (VAN-5085)', () => {
+    const run = { id: 'run-1', agent: { name: 'shop', host: 'laptop-1' }, person: { id: 'u1', name: 'Ada' }, state: 'working', claimed: true, asks: null, waits: '2026-12-15T20:32:00Z', started: '2026-12-15T18:00:00Z' } as unknown as NonNullable<NonNullable<ItemFacts['agents']>['floor']>;
+    const on = (floor: typeof run, o: Partial<NonNullable<ItemFacts['agents']>['runs']> = {}): Part => ({ agents: { runs: runs(o).agents!.runs, floor } });
+    const talk = { kind: 'link', href: '/runs/run-1', label: 'Open the conversation' } as const;
+    const mine = item(on(run)).card;
+    expect([mine.at, mine.pill.word, mine.say, mine.bar[0]]).toEqual(['agent-waits', 'Needs you', 'Its agent has stopped, and waits for you.', { ...talk, tone: 'primary' }]);
+    const theirs = item(on({ ...run, person: { ...run.person, id: 'u2' } })).card;
+    expect([theirs.pill.word, theirs.say]).toEqual(['Waiting', 'Its agent has stopped, and waits for Ada.']);
+    expect(item(on({ ...run, waits: null })).card.at).toBe('building');
+    const approval = { ...question, kind: 'approval', id: 'move:shaping', api, header: 'Approve the design?', text: '**Is the design good enough to build?**', why: 'Nobody builds it until its design has a yes.' } as unknown as NonNullable<NonNullable<ItemFacts['agents']>['runs']['approvals']>[number];
+    const both = item(on(run, { approvals: [approval] })).card;
+    expect([both.at, both.say2?.includes('Its agent has stopped, and waits for you'), both.bar]).toEqual(['approval', true, [{ ...talk, tone: 'plain' }]]);
+  });
+
   test('a Start run that rests between turns is never said to be building: the card says Paused, and Resume is its one main button (VAN-5085)', () => {
     const ours = { cls: 'not-started', builds: true, ...planned, ...blockers() } as const;
     // With open parts a builder takes, Resume is the Start that orders them; with none, it wakes the run where it rests.

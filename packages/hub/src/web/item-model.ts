@@ -30,6 +30,7 @@ import type { LinkGroup } from '../tracking/related.ts';
 import type { StaleCard } from '../tracking/footing-read.ts';
 import { proposalModel, workBody, type ProposalModel, type WorkBody } from './item-body.ts';
 import type { FloorRun } from '../floor/read.ts';
+import { waitWords } from '../floor/words.ts';
 import { runResult, type ShownRound } from './run-result.ts';
 import type { DelegationBox, RunsPanel } from './item-runs-data.ts';
 import type { Prose } from './desk-stage-model.ts';
@@ -297,7 +298,7 @@ function alignmentModel(key: string, a: Alignment, keys: KeyLinks): NonNullable<
  * when, then the run that works it now, the run it waits to resume, the
  * people on it, or that nobody is. Every fact is one the card keeps.
  */
-export function standsOf(c: Card, me?: string, starts = false, filedBy?: string): string {
+export function standsOf(c: Card, me?: string, starts = false, filedBy?: string, halts?: string): string {
   const day = dayText(filedBy ? c.filed : c.since);
   const on = day in AT_DAY ? day : `on ${day}`;
   // Where it was filed, nothing has moved it: who filed it and when says more than its state's name.
@@ -309,7 +310,7 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
   const who = c.talking?.[0]?.works === 'start' && (!c.working || c.talking[0].state === 'working' || c.talking[0].state === 'waiting')
     ? talkingSays(c.talking, me)
     : c.working
-    ? named(`${by} works on it now.`)
+    ? named(`${by} ${halts ?? 'works on it now'}.`)
     : c.talking
       ? talkingSays(c.talking, me)
     : c.resume
@@ -325,6 +326,9 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
               : '';
   return who ? `${head} ${who}` : head;
 }
+
+/** The agent on it stopped and waits on a person: whom, and since when. */
+const haltsOf = (m: Pick<ItemPageModel, 'agents' | 'reader'>): string | undefined => (m.agents?.floor ? waitWords(m.agents.floor, m.reader) : undefined);
 
 /** The button that continues the reader's conversation on an item with no step of Sprout's. */
 const CONTINUE = 'Continue in Sprout';
@@ -478,7 +482,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.mover ? { mover: m.mover } : {}),
     ...(shaped.shape ? { shape: shaped.shape } : {}),
     ...(m.task ? { task: true as const } : {}),
-    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: yoursOf(m), says: standsOf(c, m.me, startsIt(m), m.lifecycle.states[0]?.id === c.state ? (c.asker ?? undefined) : undefined) },
+    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: yoursOf(m), says: standsOf(c, m.me, startsIt(m), m.lifecycle.states[0]?.id === c.state ? (c.asker ?? undefined) : undefined, haltsOf(m)) },
     ...(droppedOf(c).length ? { dropped: droppedOf(c) } : {}),
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.shape?.ready === false || !moves.some((o) => o.way === 'on'), ...openOf(c, m.reader) } } : openOf(c, m.reader).open ? { sprout: { button: CONTINUE, lead: false, ...openOf(c, m.reader) } } : {}),
     ...(m.waits ? { waits: m.waits } : {}),
@@ -545,7 +549,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
     ...(m.run ? { run: m.run } : {}),
     ...(split ? { split } : {}),
-    ...(m.go ? { go: m.go } : {}),
+    ...(m.go ? { go: m.go.move === 'run' && haltsOf(m) ? { ...m.go, says: `Its agent ${haltsOf(m)}.` } : m.go } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
       : {}),
