@@ -6,7 +6,7 @@ export const PEOPLE_LIST_CSS = `
 .ppl-find{display:flex;gap:8px;align-items:center;margin-left:auto;width:300px;height:34px;padding:0 12px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--raise);color:var(--muted)}
 .ppl-find:focus-within{border-color:var(--accent)}
 .ppl-find input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ink);font:inherit;font-size:var(--fs-s)}
-.ppl-find input:focus-visible{outline:none}
+.ppl-find input:focus-visible{box-shadow:none}
 .ppl-find input::placeholder{color:var(--muted)}
 .ppl h2{display:flex;gap:8px;margin:14px 0 0;padding:8px 0;font:var(--w-strong) var(--fs-s)/1.4 var(--font);color:var(--ink2);letter-spacing:0}
 .ppl h2 span{font-weight:400;font-variant-numeric:tabular-nums}
