@@ -26,7 +26,7 @@ const fixture = JSON.parse(readFileSync(join(import.meta.dir, '../journal/contra
 const revs = (s: string): string => s.replace(/\{rev:([\s\S]*?)\}(?=[.)\n"]|$)/g, (_, t: string) => journalRevision(t));
 const fill = (v: unknown): unknown => (typeof v === 'string' ? revs(v) : Array.isArray(v) ? v.map(fill) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
 /** An answer with the lines that name the store as the fixture writes them. */
-const storeLines = (s: string): string => s.replace(/^Path: .*$/m, '{path}').replace(/^Verified (on disk|in Vantage)\.$/m, '{verified}');
+const storeLines = (s: string): string => s.replace(/^Path: .*$/gm, '{path}').replace(/^Verified (on disk|in Vantage)\.$/gm, '{verified}');
 
 /** A hub where ada has signed in and written nothing. */
 const hub = world(async (t) => ({ ada: (await t.bearer('ada')).headers }));

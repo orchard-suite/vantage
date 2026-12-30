@@ -48,6 +48,8 @@ test('a commit names an item by trailer, hash, bare key, title, body, branch, or
   {
     expect(msg('feat: a cache\n\nFixes SW-12\nHandoff: The cache key is the price list id.\n  A miss falls through to the API.\nMeets: SW-12#1').handoff).toBe('The cache key is the price list id. A miss falls through to the API.');
     expect(msg('feat: a cache\n\nHandoff: Nothing names an item here.').handoff).toBeUndefined();
+    // work it only tells the next builder about is not work the commit did
+    expect(msg('feat: a cache\n\nHandoff: The builder of SW-13 reads this first.\nIt fixes SW-14 too.\nFixes SW-12')).toEqual({ work: ['SW-12'], closes: ['SW-12'], meets: [], features: [], handoff: 'The builder of SW-13 reads this first. It fixes SW-14 too.' });
   }
 });
 

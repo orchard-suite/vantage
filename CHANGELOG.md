@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.89.5](https://github.com/orchard-suite/vantage/compare/v11.89.4...v11.89.5) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep all a machine says it can do ([1b4be8f](https://github.com/orchard-suite/vantage/commit/1b4be8faffb7208bb43007a07d6ac45780f0b59a))
+
+## [11.89.4](https://github.com/orchard-suite/vantage/compare/v11.89.3...v11.89.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** drop a run page's link to itself ([d7fee41](https://github.com/orchard-suite/vantage/commit/d7fee41c0e1866d78a33ec3adf2eaf271f080182))
+
 ## [11.89.3](https://github.com/orchard-suite/vantage/compare/v11.89.2...v11.89.3) (2026-12-30)
 
 ### Bug Fixes

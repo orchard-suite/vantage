@@ -12,10 +12,12 @@ export const ITEM_SUMMARY_CSS = `
 .sz-b>.fo-caret{margin:-3px 4px 0 auto;transform:rotate(45deg)}
 .sz.open .sz-b>.fo-caret{margin-top:4px;transform:rotate(-135deg)}
 .sz-in{padding:2px 20px 14px 46px}
-.sz-lead{margin:0 0 12px;font:400 20px/1.3 var(--display);color:var(--ink);text-wrap:pretty}
+.sz-lead,.sz-pick{margin:0 0 12px;max-width:74ch;font-size:15px;line-height:1.6;color:var(--ink);text-wrap:pretty}
+.sz-pick{font-weight:600}
 .sz dl{display:grid;grid-template-columns:118px minmax(0,1fr);gap:9px 16px;margin:0;font-size:14px;line-height:1.5}
 .sz dt{color:var(--muted)}
 .sz dd{margin:0;color:var(--ink);text-wrap:pretty;overflow-wrap:anywhere}
+.sz dl{padding-top:12px;border-top:1px solid var(--line)}
 .sz-in a{color:inherit;text-decoration:underline 1px;text-underline-offset:3px;text-decoration-color:var(--line2)}
 .sz-in a:hover{text-decoration-color:currentColor}
 .sz-foot{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:12px;color:var(--muted);font-size:var(--fs-s)}

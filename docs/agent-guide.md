@@ -10949,7 +10949,9 @@ document.
   The hub keeps them on each item the commit names, as a note for the
   next run, when it first links the commit. Write one in the commit that
   says `Fixes`: the builder of each item that waited on yours starts
-  from it (`built on:`), and reads nothing else of yours.
+  from it (`built on:`), and reads nothing else of yours. A key inside
+  the handoff names no item: the commit is no proof for work it only
+  talks about.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases, `false` for none, or

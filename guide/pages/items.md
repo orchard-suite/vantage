@@ -15,14 +15,15 @@ Every item also has a **key**, here `PAY-100`. Say the key to a teammate, or typ
 
 ## Have it summed up
 
-You do not have to read the whole page. Sprout can tell you in a few lines.
+You do not have to read the whole page. Sprout can tell you the story of the work in one paragraph.
 
 1. Open the item. Press **Summarize with Sprout**, right under the title.
 2. Wait a few seconds while Sprout reads it.
 
-   ![A summary of an item: what it is for, where it stands, and what you do](pictures/item-summary.webp)
+   ![A summary of an item: its story, where it stands, and what you do](pictures/item-summary.webp)
 
-3. Read what the work is for, **Where it stands**, and what is **In the way**, if anything is. **What you do** is about you alone.
+3. Read the story first: where the work came from, how it fits the bigger plan, and what has changed since. If a question is open, the next lines say what the one who asked would pick, why, and what the other answer means.
+4. Under the story, see **Where it stands** and what is **In the way**, if anything is. **What you do** is about you alone.
 
 Press the line again to shut it. **Copy** takes the words with you. **Ask Sprout more** opens a chat about the item.
 
