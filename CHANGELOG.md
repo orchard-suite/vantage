@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.81.4](https://github.com/orchard-suite/vantage/compare/v11.81.3...v11.81.4) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say an app's name once in a problem ([0b5a47e](https://github.com/orchard-suite/vantage/commit/0b5a47e96d2f171d33c3ebcb9e938640d811feff))
+
 ## [11.81.3](https://github.com/orchard-suite/vantage/compare/v11.81.2...v11.81.3) (2026-12-30)
 
 ### Bug Fixes
