@@ -3,7 +3,7 @@
  * each issue type's workflow holds, with the category Jira files each in,
  * and every board on the project with its columns, their limits, and its
  * filter's JQL, every version with its dates and whether it was released or
- * archived, and the custom fields the run reads by id and name. A board whose filter this account may not read keeps its
+ * archived, the shared dashboards that show it (`jira-dashboards.ts`), and the custom fields the run reads by id and name. A board whose filter this account may not read keeps its
  * columns and says why its filter is missing, and versions it may not read are
  * said, never a failed setup. It reads only.
  */
@@ -11,6 +11,7 @@ import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import type { JiraSource } from './jira.ts';
 import type { ExtraFields } from './jira-fields.ts';
+import { jiraDashboards } from './jira-dashboards.ts';
 import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, SETUP_VERSIONS_MAX, VERSION_DESCRIPTION_MAX, type SetupBoard, type SetupStatus, type SetupVersion, type TrackerSetup } from './setup.ts';
 
 interface JiraTypeStatuses {
@@ -93,8 +94,8 @@ async function versionsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Re
   }
 }
 
-/** The project's statuses, boards, and versions. */
-export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields): Promise<TrackerSetup> {
+/** The project's statuses, boards, versions, and the shared dashboards that show it; `fresh` reads the dashboards again however new the last read is. */
+export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields, fresh = false): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
   const h = await jiraHeaders(ctx, ctx.config);
@@ -110,8 +111,9 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   const boards: SetupBoard[] = [];
   for (const b of listed.slice(0, SETUP_BOARDS_MAX)) boards.push(await boardOf(ctx, base, h, b));
   const versions = await versionsOf(ctx, base, h, project);
+  const dashboards = await jiraDashboards(given, fresh);
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
   const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300) }));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}) });
-  return { statuses, boards, versions, ...(fields.length ? { fields } : {}) };
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}), dashboards: dashboards.list.length });
+  return { statuses, boards, versions, dashboards, ...(fields.length ? { fields } : {}) };
 }
