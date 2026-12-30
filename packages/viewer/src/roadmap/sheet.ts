@@ -44,7 +44,7 @@ export function fillSheet(sheet: HTMLElement, i: RoadmapItem, data: RoadmapData,
   if (i.owner) facts.push(['Owner', i.owner]);
   if (i.began) facts.push(['Began', shortDay(i.began)]);
   if (i.ended) facts.push(['Finished', `${shortDay(i.ended)}, by ${SOURCE[i.endedBy ?? 'proof']}${i.awaitsProof ? '; the proof it names has not certified it yet' : ''}`]);
-  if (i.forecast && !i.ended) facts.push(['Forecast', `50% by ${shortDay(i.forecast.p50)}, 85% by ${shortDay(i.forecast.p85)}`]);
+  if (i.forecast && !i.ended) facts.push(['Forecast', `50% by ${shortDay(i.forecast.p50)}, 85% by ${shortDay(i.forecast.p85)}${i.forecast.held ? `; ${i.forecast.held}` : ''}`]);
   else if (!i.ended) facts.push(['Forecast', finishWords(i)]);
   if (i.planned?.start || i.planned?.end) facts.push(['Plan', [i.planned.start, i.planned.end].filter(Boolean).map((d) => shortDay(d!)).join(' to ')]);
   if (i.promised) facts.push(['Promised', shortDay(i.promised)]);

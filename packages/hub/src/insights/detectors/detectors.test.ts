@@ -18,17 +18,29 @@ import { unusedSetup } from './unused-setup.ts';
 import { cardMisses } from './card-misses.ts';
 import { gradeLow } from './grade-low.ts';
 import { sproutCorrections } from './sprout-corrections.ts';
+import { agingWork } from './aging-work.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [] };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(22);
+    expect(DETECTORS.length).toBe(23);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
+  });
+
+  test('aging-work: one finding for a scope and kind names each item past the line with its number, and one set aside comes back once twice as many are past it', () => {
+    const items = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `SW-${i + 1}`, began: '2026-11-01', passed: '2026-11-10' }));
+    const found = (n: number) => agingWork.detect(facts({ aging: [{ scope: 'payments', kind: 'ada/shop-work', name: 'Shop work', parts: false, days: 9, items: items(n) }] }))[0]!;
+    expect(found(1)).toMatchObject({ scope: 'payments', title: 'SW-1 has been under way longer than most finished work like it took', evidence: [{ line: 'SW-1 began 2026-11-01 and passed 9 days on 2026-11-10', address: 'SW-1#history' }] });
+    expect(found(1).lead).toContain('85 percent took 9 days or less');
+    expect(found(2).title).toBe('2 items in Shop work have been under way longer than most finished ones took');
+    expect(found(3).facts).toEqual(found(2).facts);
+    expect(found(4).facts).not.toEqual(found(2).facts);
+    expect(found(31).evidence.at(-1)!.line).toBe('1 more, newer than these');
   });
 
   test('ticket-hold: one finding per open ticket that held its chain past two weeks', () => {

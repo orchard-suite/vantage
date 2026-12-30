@@ -20,6 +20,7 @@ import { rollupOf } from '../tracking/milestone.ts';
 import { openRisksIn, untriagedRequestsIn, type RequestRow, type RiskRow } from '../tracking/risk.ts';
 import { openInsightsIn, type InsightRow } from '../insights/insight.ts';
 import { forecastOf } from '../forecast/plan.ts';
+import { holdOf, holdShort } from '../forecast/holds.ts';
 import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
 import { acts } from '../models/agent-acts.ts';
@@ -68,6 +69,8 @@ export interface MilestoneLine extends ItemLine {
   readonly date: string | null;
   readonly p50: string | null;
   readonly p85: string | null;
+  /** How often such 85 percent days held, in words (VAN-3055). */
+  readonly held?: string;
   readonly atRisk: boolean;
   readonly path: readonly PathStep[];
 }
@@ -194,7 +197,8 @@ async function milestones(ctx: AppContext, p: Principal, w: Where): Promise<Each
   for (const [id, m] of all) {
     const f = fc.milestones[id];
     const roll = await rollupOf(ctx.db, { id, labels: m['labels'] as Record<string, string> }, f?.p50 && f.p85 ? { p50: f.p50, p85: f.p85 } : undefined);
-    rolled.set(id, { ...line(m), status: roll.status, date: roll.date, p50: f?.p50 ?? null, p85: f?.p85 ?? null, atRisk: roll.status === 'at risk' || !!f?.atRisk, path: f?.path ?? [] });
+    const held = holdShort(holdOf(fc, f));
+    rolled.set(id, { ...line(m), status: roll.status, date: roll.date, p50: f?.p50 ?? null, p85: f?.p85 ?? null, ...(held ? { held } : {}), atRisk: roll.status === 'at risk' || !!f?.atRisk, path: f?.path ?? [] });
   }
   // A key on a path the caller may not see is named only as that.
   const keys = [...new Set([...rolled.values()].flatMap((m) => m.path.map((s) => s.key)))];

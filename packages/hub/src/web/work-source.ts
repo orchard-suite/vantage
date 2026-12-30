@@ -31,7 +31,7 @@ import type { StartRow } from '../tracking/start-rows.ts';
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
   readonly columns?: Readonly<Record<string, string>>;
-  readonly forecast?: { readonly p50: string; readonly p85: string };
+  readonly forecast?: { readonly p50: string; readonly p85: string; readonly held?: string };
   /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
   readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string; /** Its conversation's page. */ readonly href?: string };
   /** What it says about starting it, where the page read that (VAN-5084). */
@@ -216,7 +216,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(holder ? { holder } : {}),
     updated: text(shortDay(r.updated), { title: `Changed ${r.updated}` }),
     ...(r.due ? { due: duePillOf(r) ?? text(shortDay(r.due.date)) } : {}),
-    ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}` }) } : {}),
+    ...(r.forecast ? { forecast: text(shortDay(r.forecast.p50), { icon: 'clock', title: `50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}${r.forecast.held ? `; ${r.forecast.held}` : ''}` }) } : {}),
     ...(epicOf(r) ? { epic: { kind: 'key', key: epicOf(r)! } } : {}),
     ...(planOf(r) ? { plan: { kind: 'key', key: planOf(r) } } : {}),
     ...(parent ? { parent: { kind: 'key', key: parent } } : {}),

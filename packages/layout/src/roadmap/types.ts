@@ -70,8 +70,8 @@ export interface RoadmapItem {
   readonly endedBy?: EndedBy;
   /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
   readonly awaitsProof?: boolean;
-  /** Its forecast finish: the median and the 85th percentile days. */
-  readonly forecast?: { readonly p50: string; readonly p85: string };
+  /** Its forecast finish: the median and the 85th percentile days, and in words how often such days held. */
+  readonly forecast?: { readonly p50: string; readonly p85: string; readonly held?: string };
   /** The plan a person set, its start and end, drawn apart from what proof and forecast say. */
   readonly planned?: { readonly start?: string; readonly end?: string };
   /** The day it was promised, when it was. */
@@ -96,6 +96,8 @@ export interface RoadmapMilestone {
   readonly date?: string;
   readonly p50?: string;
   readonly p85?: string;
+  /** How often such days held, in words. */
+  readonly held?: string;
   readonly atRisk: boolean;
   /** The keys of the chain that sets its finish, first to last. */
   readonly path: readonly string[];

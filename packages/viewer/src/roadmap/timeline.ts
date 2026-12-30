@@ -133,7 +133,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
       const holes = (b.item.gaps ?? []).map((g) => GAP_WORDS[g]);
       if (holes.length) bar.appendChild(h('i', 'rm-gap')).title = holes.join(', ');
       const facts = (b.item.facts ?? []).filter((f) => f !== 'blocked').map((f) => FACT_WORDS[f]);
-      const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}, ${grade}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
+      const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}, ${grade}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}${b.item.forecast.held ? `; ${b.item.forecast.held}` : ''}` : 'no forecast yet';
       const marks = [b.blocked ? `waits on ${b.item.waitsOn.join(', ')}` : '', b.item.run && s.kind !== 'done' ? `${b.item.run} works it` : '', yours.has(b.item.key) ? 'waits on you' : '', ...facts, ...holes].filter(Boolean);
       bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${marks.map((w) => `, ${w}`).join('')}`;
       bar.addEventListener('click', () => host.item(b.item.key));
@@ -150,7 +150,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   const earlier = lanes.reduce((n, l) => n + l.earlier, 0);
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
   if (earlier) grid.appendChild(wrapped('rm-tl-foot', `${earlier} more finished before ${shortDay(dayText(start + 1))}; the list has them.`));
-  for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot ms${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
+  for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot ms${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}${m.held ? `; ${m.held}` : ''}` : ''}${m.atRisk ? ', at risk' : ''}`));
   const undated = undatedOf(data);
   // A day under a point on a lane's track, for a drop from the tray.
   const dayAt = (cx: number, cy: number): number | undefined => {

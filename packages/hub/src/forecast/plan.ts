@@ -25,11 +25,13 @@ import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { enqueue } from '../worker/jobs.ts';
+import { withHolds } from './holds.ts';
+import { playForecasts } from './replay.ts';
 import { once } from '../load/loader.ts';
 import { horizonSql } from '../tracking/item-facts.ts';
 
 /** A wait on something outside the plan: a ticket in another tracker, a catalog run, or a record. */
-const OUTSIDE = /^(ticket|run|record):/;
+export const OUTSIDE = /^(ticket|run|record):/;
 
 
 const ROOT = "coalesce(k.root, '')";
@@ -52,7 +54,7 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
     let log = out.get(r.item_id);
     if (!log) {
       const weight = sizeWeight(r.labels, r.size);
-      out.set(r.item_id, (log = { key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
+      out.set(r.item_id, (log = { id: r.item_id, key: r.key, kind: r.address, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
     }
     log.events.push({ at: new Date(r.at).toISOString(), type: r.type, ...(r.class ? { class: r.class } : {}), ...(r.agent ? { agent: r.agent } : {}) });
   }
@@ -169,24 +171,34 @@ interface Kept {
   readonly version: string;
 }
 
-const memo = new WeakMap<Db, Map<string, Kept & { readonly forecast: Forecast }>>();
+/** The forecast this process holds for each organization, and when it was made: the job makes one again at the same position once it judged more past ones. */
+const memo = new WeakMap<Db, Map<string, Kept & { readonly made: string; readonly forecast: Forecast }>>();
 /** The feed position each organization's refresh was last asked for, so a burst of reads asks once. */
 const asked = new WeakMap<Db, Map<string, string>>();
 
-/** Stores a forecast made at `at`; a slower run that started earlier never replaces a newer one. */
-async function store(db: Db, orgId: string, at: Kept, forecast: Forecast): Promise<void> {
-  await db.query(
+/** Stores a forecast made at `at`, and answers when; a slower run that started earlier never replaces a newer one. */
+async function store(db: Db, orgId: string, at: Kept, forecast: Forecast): Promise<string> {
+  const rows = await db.query<{ made: string }>(
     `insert into forecasts (org_id, position, day, version, body, computed_at) values ($1, $2, $3, $4, $5, now())
        on conflict (org_id) do update set position = excluded.position, day = excluded.day, version = excluded.version, body = excluded.body, computed_at = now()
-       where forecasts.version is distinct from excluded.version or excluded.position > forecasts.position or (excluded.position = forecasts.position and excluded.day > forecasts.day)`,
+       where forecasts.version is distinct from excluded.version or excluded.position > forecasts.position or (excluded.position = forecasts.position and excluded.day >= forecasts.day)
+       returning computed_at::text as made`,
     [orgId, at.position, at.day, at.version, JSON.stringify(forecast)],
   );
+  return rows[0]?.made ?? '';
 }
 
-/** Computes the organization's forecast at the feed's head and keeps it: the forecast job's whole work. */
+/**
+ * The forecast job's whole work: computes the organization's forecast at the
+ * feed's head and keeps it, then plays past forecasts not played yet
+ * (VAN-3055). It asks for itself again while more wait, or when one it
+ * played came due already, so the rate beside each forecast counts it.
+ */
 export async function keepForecast(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<{ position: number }> {
   const at = { position: await feedHead(db, orgId), day: dayOf(now), version };
-  await store(db, orgId, at, await computeForecast(db, orgId, now));
+  await store(db, orgId, at, await withHolds(db, orgId, await computeForecast(db, orgId, now), now));
+  const { more, came } = await playForecasts(db, orgId, now);
+  if (more || came) await enqueue(db, { orgId, kind: 'forecast', payload: {}, dedupeKey: `forecast:${orgId}` });
   return { position: at.position };
 }
 
@@ -210,24 +222,23 @@ async function readForecast(db: Db, orgId: string, now: Date, version: string): 
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
   // One read: the kept forecast's mark, its body only when this process holds another, and the feed's newest event, which says whether it is behind.
-  const kept = await maybe<{ position: string; day: string; version: string | null; body: Forecast | null; head: string | null }>(
+  const kept = await maybe<{ position: string; day: string; version: string | null; made: string; body: Forecast | null; head: string | null }>(
     db,
-    `select f.position, f.day, f.version, case when (f.position, f.day, f.version) is distinct from ($2::bigint, $3::text, $4::text) then f.body end as body,
+    `select f.position, f.day, f.version, f.computed_at::text as made, case when (f.position, f.day, f.version, f.computed_at::text) is distinct from ($2::bigint, $3::text, $4::text, $5::text) then f.body end as body,
             (select max(e.position) from item_events e where e.org_id = $1)::text as head
        from forecasts f where f.org_id = $1`,
-    [orgId, hit?.position ?? null, hit?.day ?? null, hit?.version ?? null],
+    [orgId, hit?.position ?? null, hit?.day ?? null, hit?.version ?? null, hit?.made ?? null],
   );
   if (kept?.version !== version) {
     const at = { position: await feedHead(db, orgId), day, version };
-    const forecast = await computeForecast(db, orgId, now);
-    await store(db, orgId, at, forecast);
-    mine.set(orgId, { ...at, forecast });
+    const forecast = await withHolds(db, orgId, await computeForecast(db, orgId, now), now);
+    mine.set(orgId, { ...at, made: await store(db, orgId, at, forecast), forecast });
     return forecast;
   }
   const at = { position: Number(kept.position), day: kept.day, version };
   // The body holds every open item, so it is read only when this process holds another.
   const forecast = kept.body ?? hit!.forecast;
-  mine.set(orgId, { ...at, forecast });
+  mine.set(orgId, { ...at, made: kept.made, forecast });
   const head = Number(kept.head ?? 0);
   if (at.position >= head && at.day === day) return forecast;
   await askRefresh(db, orgId, `${head}/${day}`);
@@ -254,7 +265,7 @@ async function withMilestonesNow(db: Db, orgId: string, forecast: Forecast): Pro
   for (const m of await openMilestones(db, orgId)) {
     const kept = forecast.milestones[m.id];
     const p85 = kept?.p85 ?? null;
-    milestones[m.id] = { key: m.key, date: m.date, p50: kept?.p50 ?? null, p85, atRisk: !!(p85 && m.date && p85 > m.date), unforecast: kept?.unforecast ?? [], path: kept?.path ?? [], slack: kept?.slack ?? [] };
+    milestones[m.id] = { key: m.key, date: m.date, p50: kept?.p50 ?? null, p85, atRisk: !!(p85 && m.date && p85 > m.date), unforecast: kept?.unforecast ?? [], path: kept?.path ?? [], slack: kept?.slack ?? [], ...(kept?.like === undefined ? {} : { like: kept.like }) };
   }
   return { ...forecast, milestones };
 }
