@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.78.0](https://github.com/orchard-suite/vantage/compare/v11.77.0...v11.78.0) (2026-12-30)
+
+### Features
+
+* **vantage:** give one person their own limit ([f7f720d](https://github.com/orchard-suite/vantage/commit/f7f720d07c4622333e4344768c380b34bd9967d8))
+
 ## [11.77.0](https://github.com/orchard-suite/vantage/compare/v11.76.1...v11.77.0) (2026-12-30)
 
 ### Features
