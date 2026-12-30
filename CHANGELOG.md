@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.99.0](https://github.com/orchard-suite/vantage/compare/v11.98.3...v11.99.0) (2026-12-30)
+
+### Features
+
+* **vantage:** one flat menu beside every admin page ([75106fa](https://github.com/orchard-suite/vantage/commit/75106fa32385bb82fc0c355466c7df001cb8a16e))
+
+### Bug Fixes
+
+* **vantage:** give the wide admin body its own class ([57626e2](https://github.com/orchard-suite/vantage/commit/57626e270ac50584d3517e8237ef861f675b9672))
+
 ## [11.98.3](https://github.com/orchard-suite/vantage/compare/v11.98.2...v11.98.3) (2026-12-30)
 
 ### Bug Fixes
