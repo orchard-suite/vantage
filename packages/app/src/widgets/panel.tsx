@@ -18,13 +18,14 @@ import type { IconName } from '../kit/icon.tsx';
 import { Head } from './frame.tsx';
 import { Chart, SceneView } from './chart.tsx';
 import { PanelGrid } from './panel-grid.tsx';
+import { MeterRows, ShareBar } from './panel-meters.tsx';
 import { Cell, PanelTable, Spark } from './panel-table.tsx';
 import { Tooltip, TooltipPopup, TooltipTrigger } from '../chat/ui/tooltip.tsx';
 
 /** How tall a chart draws in a panel. */
 export const CHART_HEIGHT = 220;
 
-const iconOf = (show: PanelData['show']): IconName => (isChartKind(show) ? 'chart' : show === 'stat' || show === 'headline' || show === 'gauge' ? 'target' : show === 'grid' || show === 'table' ? 'table' : 'list');
+const iconOf = (show: PanelData['show']): IconName => (isChartKind(show) ? 'chart' : show === 'stat' || show === 'headline' || show === 'gauge' ? 'target' : show === 'meters' || show === 'share' ? 'chart' : show === 'grid' || show === 'table' ? 'table' : 'list');
 
 /** Rows as a list: each row's first value, and its second at the end of the line. */
 function PanelList({ frame }: { readonly frame: Frame }) {
@@ -128,6 +129,8 @@ export function Headline({ stats }: { readonly stats: readonly PanelStat[] }) {
 function Body({ d }: { readonly d: PanelData }) {
   if (d.note !== undefined) return <ChatMarkdown className="pn-note" text={d.note} />;
   if (d.headline) return <Headline stats={d.headline} />;
+  if (d.meters) return <MeterRows m={d.meters} />;
+  if (d.share) return <ShareBar s={d.share} />;
   if (d.stat) return d.show === 'gauge' ? <Gauge stat={d.stat} /> : <Stat stat={d.stat} />;
   if (d.chart && isChartKind(d.show)) return <Chart kind={d.show} data={d.chart} height={CHART_HEIGHT} label={d.name} />;
   if (d.show === 'grid' && d.grid) return <PanelGrid grid={d.grid} {...(d.frame ? { frame: d.frame } : {})} />;

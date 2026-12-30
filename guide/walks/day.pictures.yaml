@@ -138,6 +138,10 @@ pictures:
     at: /w/platform/dashboards/service-health
     size: {width: 1100, height: 1000}
     of: css main
+  - name: dash-spend
+    at: /w/platform/dashboards/platform-spend
+    size: {width: 1100, height: 1000}
+    of: css main
   - name: dash-new
     at: /
     steps: [{press: 'css header.phead .selbtn'}]

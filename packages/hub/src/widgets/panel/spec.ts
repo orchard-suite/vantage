@@ -16,14 +16,15 @@
  * date field `over` names, or by a date `x`), `trend` (one trend field of the
  * resources picked), `query` (a saved Orrery query's id), `ask` (a query
  * made in place, sent to Orrery as it stands), `dataset` (an Orrery
- * dataset's id), `vantage` (one of the hub's own numbers), `note`
+ * dataset's id), `vantage` (one of the hub's own numbers), `spend` (what AI
+ * cost a scope and all under it), `note`
  * (Markdown), `items` (the hub's own items, by an item query), or `report`
  * (one section of an Orrery report's newest edition, as Markdown). Every
  * source is read as the person who opens the dashboard (ORC-1012). Pure.
  */
 import { z } from 'zod';
 import type { Range } from '../../dashboards/range.ts';
-import { SHOWS, TELLS_ON, TONES, TOTALS, VANTAGE_METRICS, type Tell } from './names.ts';
+import { SHOWS, TELLS_ON, TONES, SPEND_WHAT, TOTALS, VANTAGE_METRICS, type Tell } from './names.ts';
 
 const Id = z.string().trim().min(1).max(120);
 /** A condition as Orrery's grid keeps it; Orrery checks it, and its answer says what is wrong. */
@@ -37,6 +38,7 @@ export const SourceSchema = z.union([
   z.object({ ask: z.record(z.string(), z.unknown()) }).strict(),
   z.object({ dataset: Id }).strict(),
   z.object({ vantage: z.enum(VANTAGE_METRICS) }).strict(),
+  z.object({ spend: z.object({ scope: Id, what: z.enum(SPEND_WHAT) }).strict() }).strict(),
   z.object({ note: z.string().max(4000) }).strict(),
   z.object({ items: z.object({ query: z.string().trim().min(1).max(2000), fields: z.array(Id).max(30).optional(), sort: z.array(Sort).max(3).optional() }).strict() }).strict(),
   z.object({ report: z.object({ key: Id, section: z.string().trim().min(1).max(200) }).strict() }).strict(),
@@ -74,7 +76,7 @@ export const ViewSchema = z
     light: Id.optional(),
     /** What each value of the `light` column means, keyed by how the value reads. */
     tones: z.record(z.string().min(1).max(120), z.enum(TONES)).optional(),
-    /** The column a chart draws as a dashed line at each x, the value it should reach; it is not drawn as a series. */
+    /** The column a chart draws as a dashed line at each x, the value it should reach, or that holds each row's limit on `meters`; it is not drawn as a series. */
     target: Id.optional(),
     /** A stacked chart's series' colors, by the series' name: a hex color or a tone. */
     colors: z.record(z.string().min(1).max(120), z.union([z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'a color is a hex color (#rgb or #rrggbb) or a tone: good, warn, bad, or info'), z.enum(TONES)])).optional(),

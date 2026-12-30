@@ -3111,6 +3111,19 @@ A `source` names exactly one of:
 - `dataset`: an Orrery dataset's id, read over the dashboard's range.
 - `vantage`: the hub's own numbers, `agent-runs`, `agent-runs-by-job`,
   `agent-runs-by-state`, or `shipped`, over the range.
+- `spend`: what AI cost a scope and everything under it, from this hub's
+  own record: `{ scope: team:checkout, what: month }`, where
+  `vantage_outline scopes` names each scope. `what` is `month` (this month
+  so far, and where it lands at this rate), `parts` (this month by program,
+  each beside its monthly limit; for a scope with scopes under it, one row
+  for each, which opens to its programs), `weeks` (each week over the range,
+  by part), or `kinds` (building beside talking, this month). A panel that
+  names no `view` draws each the way it reads best; only `weeks` follows
+  the range. Building counts for the scope whose space pays for it, and a
+  program's for the scope above it; chats, planning, and building in no
+  team's space count for the scope whose identity groups name the person.
+  It answers totals only, never a person (VAN-3094), so every reader of
+  the dashboard sees the same numbers.
 - `note`: Markdown.
 - `items`: this hub's own items, by an item `query` in the language the
   items API and the Work tab read (guide#queries). It may span
@@ -3174,7 +3187,9 @@ two people may see different rows. The `view` says how it
 draws: `show` is `grid`, `table`, `list`, `stat`, `headline` (the first
 row's numbers, each large with its light), `gauge`, `line`,
 `area`, `stacked-area`, `bars`, `stacked-bars`, `hbars`, `pie`, `donut`,
-or `heatmap`. `x` is the column along the bottom or that names each
+`heatmap`, `meters` (a bar for each row: how much of its `target` column
+it used, or its part of all with no `target`), or `share` (one bar split
+into its rows' parts). `x` is the column along the bottom or that names each
 slice, `y` the number column or columns drawn, `split` the column whose
 values make the series, `total` how values that share a stop add up
 (`sum`, `avg`, `min`, `max`, `count`, `last`), `unit` what follows each
@@ -3233,7 +3248,8 @@ result, whatever its source:
 
 - `target: <column>`: on `bars`, `stacked-bars`, `line`, and `area`, a
   dashed line at each x, at the most that column says there, named in the
-  legend by the column's heading. The column is not drawn as a series.
+  legend by the column's heading. The column is not drawn as a series. On
+  `meters`, the end of each row's bar.
 
   ```yaml
   view: { show: bars, x: week, y: shipped, target: goal }

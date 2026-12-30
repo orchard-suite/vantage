@@ -15,6 +15,7 @@ import { askQuery, datasetRows, DatasetMissing, distributionOf, listQuery, reade
 import { shapeFrame, shownRows } from './shape.ts';
 import type { PanelSource, PanelSpec, PanelView } from './spec.ts';
 import { vantageFrame } from './vantage.ts';
+import { spendFrame } from './spend.ts';
 import { itemRows } from './items.ts';
 import { reportSection } from './report.ts';
 import { answerWithout } from './tells.ts';
@@ -50,6 +51,7 @@ async function readSource(env: WidgetEnv, s: PanelSource, f: PanelFilters, view:
   const limit = every ? undefined : shownRows(view);
   if ('note' in s) return { title: '' };
   if ('vantage' in s) return { ...(await vantageFrame(env.ctx, env.p, s.vantage, f.range, timeZone(), now)), ranged: true };
+  if ('spend' in s) return spendFrame(env, s.spend, f.range, now);
   if ('items' in s) return { ...(await itemRows(env.ctx, env.p, s.items, view, limit ?? PICK_ROWS)), title: 'Items' };
   const r = await readerFor(env.ctx, env.p);
   if (!r) return { missing: 'this hub reads no Orrery catalog' };
@@ -87,6 +89,7 @@ export async function readPanel(env: WidgetEnv, spec: PanelSpec, given: PanelFil
       range: f.range,
       ...(got.ranged || shaped.ranged ? { ranged: true, ...(spec.range ? { own: true } : {}) } : {}),
       ...(got.href ? { href: got.href } : {}),
+      ...(got.hint ? { hint: got.hint } : {}),
       ...shaped,
       ...(spec.view.show === 'grid' && got.answer !== undefined ? { grid: { answer: view.caption !== undefined ? answerWithout(got.answer, view.caption) : got.answer, ...(got.distribution !== undefined ? { distribution: got.distribution } : {}) } } : {}),
       ...(frame.rows.length ? {} : { empty: 'Nothing matches yet.' }),

@@ -28,6 +28,10 @@ export interface ChartData {
   /** Said before each number, such as `$`. */
   readonly prefix?: string;
   readonly decimals?: number;
+  /** A tip reads each number in full, not shortened, and leaves out a series with nothing there. */
+  readonly exact?: boolean;
+  /** What each stop's tip is titled, in place of its label. */
+  readonly tips?: readonly string[];
 }
 
 export const isChartKind = (k: string): k is ChartKind => (CHART_KINDS as readonly string[]).includes(k);

@@ -148,7 +148,7 @@ test("a panel's own columns say its caption, its change, its light, and its targ
 
   // A word a view cannot draw, and a light with no tones, are refused as the panel is written.
   const refused = (v: unknown): string => ViewSchema.safeParse(v).error?.issues.map((i) => i.message).join('; ') ?? '';
-  expect(refused({ show: 'pie', target: 'goal' })).toBe('target draws on bars, stacked-bars, line, area, not on pie');
+  expect(refused({ show: 'pie', target: 'goal' })).toBe('target draws on bars, stacked-bars, line, area, meters, not on pie');
   expect(refused({ show: 'bars', colors: { web: 'green' } })).toContain('colors draws on stacked-bars, stacked-area');
   expect(refused({ show: 'stacked-bars', colors: { web: 'green' } })).toContain('a color is a hex color');
   expect(refused({ show: 'stat', light: 'pace' })).toContain('light reads its column by tones');
