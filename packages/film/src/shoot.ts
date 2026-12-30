@@ -243,6 +243,8 @@ async function shoot(browser: Browser, ask: ShootAsk, p: Picture): Promise<Shot>
       const cdp = await context.newCDPSession(page);
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: QUALITY, clip: { ...part, x: part.x + at.x, y: part.y + at.y, scale: 1 } });
       writeFileSync(join(ask.out, `${p.name}.webp`), Buffer.from(data, 'base64'));
+      for (const s of p.after) await doStep(page, mouse, ask.base, s, DRAWN_MS);
+      if (p.after.length) await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
       return { name: p.name, width: part.width, height: part.height, ...(marks.length ? { marks } : {}) };
     } catch (e) {
       return await stopped(`it could not be taken: ${whyOf(e)}`);
@@ -265,7 +267,8 @@ async function each<T extends { readonly name: string }, R>(all: readonly T[], o
   return out;
 }
 // The practices come last: they change the app the pictures are taken of.
-const shots = await each(ask.pictures, (p) => shoot(browser, ask, p));
+const shots = await each(ask.pictures.filter((p) => !p.after.length), (p) => shoot(browser, ask, p));
+for (const p of ask.pictures.filter((x) => x.after.length)) shots.push(...(await each([p], (x) => shoot(browser, ask, x))));
 const practices = await each(ask.practices, (p) => practice(browser, ask, p));
 await browser.close();
 process.stdout.write(`${JSON.stringify({ shots, practices } satisfies ShootAnswer)}\n`);

@@ -112,4 +112,54 @@ export const DAY_LANES_CSS = `
 .rb-find{width:100%;margin:6px 0 0}
 .dd-ro{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.dd-ro:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 @media (pointer:coarse){.rb-pick{min-height:44px}}
+@container main (min-width:1060px){
+.rb-box>.wg-h .rb-head,.rb-box>.wg-h .rb-nn{flex-wrap:nowrap}
+.rb-box:not(.narrow)>.wg-h :is(.rb-slot,.rb-since){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
+.rb-box:not(.narrow)>.wg-h .rb-head{flex:0 1 auto;min-width:0}
+.rb-box:not(.narrow)>.wg-h .wg-hint{flex-shrink:200}
+.rb-box:not(.narrow)>.wg-h>.wg-g{flex:1 1 0}
+}
+.rb-tog{flex:none;width:14px;height:14px;display:grid;place-items:center;margin:0 -3px 0 -5px;padding:0;border:0;border-radius:var(--r-xs);background:none;color:var(--faint);cursor:pointer}
+.rb-tog:hover{color:var(--ink);background:var(--hover)}
+i.rb-tog{pointer-events:none}
+.rb-name:not(.rb-sn) .rb-n{padding-left:14px}
+.rb-box:not(.narrow)>.wg-h .rb-slot.s-free:first-child:not(:last-child){display:none}
+.rb-sn{gap:4px;min-height:0;padding:0 8px 0 9px;border-top:0;border-left:0;font:inherit;text-align:left;cursor:pointer}
+.rb-sn>svg{flex:none;width:10px;color:var(--faint);margin-left:2px;margin-right:0}
+.rb-sn:hover{background:var(--hover)}
+.rb-sn>b{flex:none}
+.rb-sn .rb-n{flex:1;overflow:hidden;text-align:right;text-overflow:ellipsis;white-space:nowrap}
+.rb-sn .rb-n>span{display:inline}.rb-sn .rb-n>span+span{display:none}.rb-sn .rb-n b{white-space:nowrap}
+.rb-allt{flex:none;height:28px;padding:0 10px;border:0;border-radius:var(--r-pill);background:none;color:var(--ink2);font:400 var(--fs-s)/1 var(--font);cursor:pointer}
+.rb-allt:hover{background:var(--hover);color:var(--ink)}
+.rb-sd{position:absolute;z-index:3;top:6px;height:16px;min-width:16px;margin-left:-8px;display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:0;border:0;border-radius:var(--r-pill);background:var(--s);box-shadow:0 0 0 1.5px var(--panel);color:var(--panel);cursor:pointer}
+.rb-sd:has(b){padding:0 5px 0 4px}
+.rb-sd b{font:var(--w-strong) var(--fs-xs)/16px var(--font)}
+.rb-sd.bare:not(:has(b)){top:9px;width:10px;min-width:10px;height:10px;margin-left:-5px}
+.rb-sd.bare:has(b){background:color-mix(in srgb,var(--s) 22%,var(--panel));color:var(--ink)}
+.rb-sd::after{content:'';position:absolute;inset:-6px -2px}
+.rb-sd:hover,.rb-sd[aria-expanded=true]{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--ink2)}
+.c-in{--s:var(--path-blue)}.c-out{--s:var(--path-teal)}.c-owed{--s:var(--accent);z-index:4}
+.p-took{--s:var(--path-amber)}.p-peer{--s:var(--path-slate)}.p-miss{--s:color-mix(in srgb,var(--path-red) 45%,var(--panel))}.p-owed{--s:var(--path-red);z-index:4}
+.w-ok{--s:var(--path-emerald)}.w-no{--s:var(--path-red)}.w-bot{--s:var(--path-slate)}
+.m-new.rb-sd{--s:var(--path-pink)}.m-read.rb-sd{--s:color-mix(in srgb,var(--path-pink) 25%,var(--panel));color:var(--path-pink)}.m-miss{--s:var(--path-red)}.m-due.rb-sd{--s:var(--panel);color:var(--path-pink);box-shadow:inset 0 0 0 1px var(--path-pink)}
+.r-wait{--s:var(--run-wait);z-index:4}.r-stop{--s:var(--run-stop)}.r-done{--s:var(--path-emerald)}
+.rb-sw1{position:absolute;z-index:2;top:5px;height:18px;padding:0;border:0;background:none;cursor:pointer}
+.rb-sw1>i{position:absolute;left:0;right:0;top:8px;height:3px;border-radius:var(--r-2xs);background:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.rb-sw1 .rb-end{position:absolute;right:-8px;top:1px;z-index:4;width:16px;height:16px;margin:0;box-shadow:0 0 0 1.5px var(--panel)}
+.rb-slim>.rb-lab{z-index:2}
+.rb-sb1{position:absolute;z-index:3;top:5px;height:18px;display:flex;align-items:center;padding:0 7px;overflow:hidden;border:1px solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:var(--r-xs);background:color-mix(in srgb,var(--k) 18%,var(--panel));color:var(--ink);font:var(--w-medium) var(--fs-xs)/16px var(--font);white-space:nowrap;cursor:pointer}
+.rb-sb1 span{overflow:hidden;text-overflow:ellipsis}.rb-sb1 b{font:inherit;margin:auto}
+.rb-sb1.later{border-style:dashed;background:var(--panel)}
+.rb-sb1.clash{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--path-amber) 34%,var(--panel)) 0 4px,color-mix(in srgb,var(--k) 18%,var(--panel)) 4px 10px)}
+.rb-box.narrow .rb-tog,.rb-box.narrow .rb-sn>svg{display:none}
+.rb-box.narrow .rb-sn>b span{display:none}
+.rb-one .rb-n{flex:1;padding-left:0!important;overflow:hidden;text-align:right;text-overflow:ellipsis;white-space:nowrap}
+.rb-one .rb-nm{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:6px}
+.rb-name.rb-one{min-height:0;padding-block:0}
+@media (hover:hover){
+.rb-one .rb-filt:not(.on){position:absolute;right:8px;top:50%;translate:0 -50%;margin:0;background:var(--panel);box-shadow:8px 0 0 var(--panel)}
+.rb-one:not(:hover):not(:focus-within) .rb-filt:not(.on):not([aria-expanded=true]){opacity:0}
+}
+.rb-keys .rb-sd{position:relative;top:0!important;margin:0;cursor:default}
 `;

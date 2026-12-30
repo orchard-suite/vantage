@@ -14,6 +14,12 @@ pictures:
     of: css section#day
     pad: 6
     crop: {width: 790, x: 206}
+  - name: today-slim
+    at: /
+    steps: [{press: 'button "Slim all"'}]
+    of: css section#day
+    pad: 6
+    after: [{press: 'button "Open all"'}]
   - name: today-calls
     at: /
     of: ['css section#day .rb-name:has-text("Calls")', 'css section#day .rb-queue >> nth=2']

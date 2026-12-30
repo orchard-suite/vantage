@@ -76,6 +76,19 @@ export function Key({ calls }: { readonly calls: boolean }) {
           <span><i className="rb-jt" />A job that ran</span>
           <span><i className="rb-jt made" />A job that made a page</span>
         </Group>
+        <Group title="Slim rows">
+          <span><i className="rb-sd bare c-in"><b>4</b></i>Four that came close together</span>
+          <span><i className="rb-sd bare c-in" />Came to you</span>
+          <span><i className="rb-sd bare c-out" />You sent it</span>
+          <span><i className="rb-sd c-owed"><Icon name="mail" size={9} /></i>Not answered yet</span>
+          {calls ? (
+            <>
+              <span><i className="rb-sd p-owed"><Icon name="phone" size={9} /></i>Still owed a call</span>
+              <span><i className="rb-sd p-miss"><Icon name="phone" size={9} /></i>Missed, and owed no more</span>
+              <span><i className="rb-sd bare p-peer" />A teammate took it</span>
+            </>
+          ) : null}
+        </Group>
       </div>
     </details>
   );

@@ -9,6 +9,8 @@ import { withDom } from '../testing/dom.ts';
 import { drawIn } from '../testing/frame.tsx';
 import type { LaneIn } from './day-lane.ts';
 import { pulseBars, pulseMark, pulseStrip } from './day-pulse.tsx';
+import { callsSlim } from './day-slim.tsx';
+import type { Activity } from '../../../hub/src/day/activity.ts';
 
 withDom();
 
@@ -53,4 +55,14 @@ describe("the agents' pulse", () => {
     ]);
     expect(pulseMark('run:a')).toBeUndefined();
   });
+});
+
+test('a Calls lane on one line folds the calls that crowd each other, and never folds one still owed a call into them', () => {
+  const call = (id: string, at: string, how: 'took' | 'missed', owed?: true): Activity => ({ id, kind: 'phone', at: `2026-12-17T${at}:00Z`, title: id, who: [], phone: { line: 'q', how, ...(owed ? { owed } : {}) } }) as unknown as Activity;
+  const marked: [string, unknown[], string][] = [];
+  drawIn(<>{callsSlim({ calls: [call('a', '09:01', 'took'), call('b', '09:02', 'missed', true), call('c', '09:03', 'took'), call('d', '09:04', 'took')], l: lane(marked) })}</>);
+  expect(marked.map(([, items, label]) => [(items as Activity[]).map((a) => a.id), label])).toEqual([
+    [['a', 'c', 'd'], '3 you took, 09:01 to 09:04'],
+    [['b'], 'b, still owed a call, 09:02'],
+  ]);
 });

@@ -1260,7 +1260,9 @@ export interface IndexTarget {
   and the counts that matter, each a link: what waits on them opens the
   asks; what shipped today, the goals behind pace, the agents that stopped,
   and the programs that need a look open their widgets, or their pages
-  while a widget is hidden.
+  while a widget is hidden. On a page wide enough for it, the line sits in
+  the top bar in place of the breadcrumb, so the day starts right under
+  the bar.
   The hub places each widget by its kind and size; the page has three
   places. Across the top, the day at its large size (VAN-5052, VAN-5056):
   a ribbon of the day on one elastic axis that fills its width. The hours
@@ -1359,7 +1361,15 @@ export interface IndexTarget {
   showcases. Calls picks the person's own calls, those a teammate took, and
   the queues they run. Agents picks the busy line, and every run or only those that
   need the person. The picks are one preference that follows the person
-  (`day.lanes`), and the day an agent reads follows them too. A lane of a source read
+  (`day.lanes`), and the day an agent reads follows them too. An arrow by
+  each lane's name folds it to one line, and `Slim all` folds every lane
+  (VAN-5062 point 12): each kind of mark on one track, marks that crowd
+  each other as one with its count, and a thing that needs the person
+  never folded into another kind. The queues a person runs fold into
+  their Calls line. The folded lanes are a preference that follows the
+  person (`day.slim`); every lane starts open. A calendar with no meeting,
+  and a lane with nothing in it, is one line by itself. In Work, two asks
+  that wait name themselves, and the rest that wait share one line. A lane of a source read
   through the person's tools shows only once a read found that source
   reaches them, which the hub keeps for each person. A mark names itself
   on hover and opens a card over the ribbon at the mark: a meeting's

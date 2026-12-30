@@ -16,7 +16,8 @@
  * meeting of 65 people over two others, and short meetings back to back.
  * The organization switches the mail template on; the items Ada closed
  * come from the hub itself. Started with PREVIEW_DAY=none, it stays off,
- * as on a hub with no Microsoft 365 tools. Started with PREVIEW_DAY=sign-in,
+ * as on a hub with no Microsoft 365 tools. Started with PREVIEW_DAY=free, the
+ * calendar holds time out of office and no meeting. Started with PREVIEW_DAY=sign-in,
  * the tools are on but Ada never signed in for them, as on a first visit.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -81,7 +82,7 @@ const EXTREMES: readonly Meeting[] = [
   { id: 'm-sync-3', subject: 'Globex sync', from: -530, to: -515, people: ['Hal', 'Fay'], transcript: true },
 ];
 
-const MEETINGS: readonly Meeting[] = [
+const ALL: readonly Meeting[] = [
   ...(EXTREME ? EXTREMES : []),
   { id: 'm-beacon', subject: 'Beacon roadmap walk', from: -335, to: -305, people: ['Sam Sample', 'Bob', 'Cy'], transcript: true },
   { id: 'm-comet', subject: 'Comet standup', from: -250, to: -235, people: ['Cy', 'Dee', 'Eve', 'Fay', 'Gus'], transcript: true },
@@ -96,6 +97,7 @@ const MEETINGS: readonly Meeting[] = [
   { id: 'm-office', subject: 'Working from the Beacon office', from: 0, to: 0, people: ['Ada Example'], transcript: false, app: 'none', showAs: 'free', allDay: true },
   { id: 'm-lunch', subject: 'Lunch and learn: agents at work', from: 140, to: 200, people: ['Cy', 'Ada Example', 'Gus'], transcript: false, response: 'tentativelyAccepted', showAs: 'tentative' },
 ];
+const MEETINGS = process.env['PREVIEW_DAY'] === 'free' ? ALL.filter((m) => m.id === 'm-dentist' || m.id === 'm-office') : ALL;
 /** The sittings before today, read only when a card asks for the last time. */
 const EARLIER: readonly Meeting[] = [{ id: 'm-globex-before', subject: 'Globex renewal terms with the account team', from: -233 - 14 * 1440, to: -190 - 14 * 1440, people: ['Hal', 'Bob', 'Sam Sample'], transcript: true, series: 's-globex' }];
 const join = (m: Meeting): string => `https://teams.example.com/l/meetup-join/${m.id}`;

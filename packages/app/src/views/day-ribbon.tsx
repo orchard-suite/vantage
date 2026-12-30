@@ -36,6 +36,7 @@ import { NowNext, Since } from './day-now.tsx';
 import { clockOf, plural } from './day-bits.tsx';
 import { LaneButton, LanePop } from './day-lanes.tsx';
 import { usePhotos } from './day-photos.ts';
+import { CalendarBrief, SlimName, briefOf, agentsSlim, calendarSlim, callsSlim, commsSlim, madeSlim, workSlim } from './day-slim.tsx';
 
 /** Each stretch's width on a desk and on a phone, in pixels. A desk's least hour is narrow enough that a whole day of busy hours fits the page. */
 const WIDE: Widths = { least: 48, most: 480, open: 120, fold: 26, cap: 64 };
@@ -55,11 +56,18 @@ const EVENING = 17 * 60;
 type Tip = { readonly el: HTMLElement; readonly text: string };
 
 /** A lane's name, with what needs the person on the line under it. */
-function Name({ icon, k, name, sub, filter }: { readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly filter?: ReactNode }) {
+function Name({ icon, k, name, sub, filter, fold, one }: { readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly filter?: ReactNode; readonly fold?: (() => void) | undefined; readonly one?: boolean }) {
   return (
-    <div className={`rb-name dk-${k}`}>
+    <div className={`rb-name dk-${k}${one ? ' rb-one' : ''}`}>
       <div className="rb-nm">
         <b title={name}>
+          {fold ? (
+            <button type="button" className="rb-tog" aria-expanded aria-label={`Make ${name} slim`} title={`Make ${name} slim`} onClick={fold}>
+              <Icon name="chevron" size={10} />
+            </button>
+          ) : (
+            <i className="rb-tog" />
+          )}
           <Icon name={icon} size={13} />
           <span>{name}</span>
         </b>
@@ -77,7 +85,7 @@ const capWord = (s: Seg): string => (s.side === 'before' ? (s.to <= WORK_FROM ? 
  * `strip` draws the line over the ribbon from its two parts: on today, what
  * is on now and what came since the person looked; and the key.
  */
-export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void; readonly pick?: (lanes: DayLanes) => void; readonly strip: (now: ReactNode, key: ReactNode) => ReactNode }) {
+export function Ribbon({ m, now, since, read, pick, fold, strip }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void; readonly pick?: (lanes: DayLanes) => void; readonly fold: (slim: readonly LaneName[]) => void; readonly strip: (now: ReactNode, key: ReactNode) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Omit<Picked, 'items'> | null>(null);
@@ -292,17 +300,30 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
   const calls = of('phone');
   const mine = calls.filter((a) => onRow(a, m.lanes));
   const queues = m.lanes.calls.queues ? m.lines.filter((q) => q.owned).map((q) => ({ ...q, calls: calls.filter((a) => a.phone!.line === q.id) })).filter((q) => q.calls.length) : [];
-  const rows: { readonly key: string; readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly filter?: LaneName; readonly body: ReactNode }[] = [];
-  if (sees('meeting', 'call', 'entry')) rows.push({ key: 'calendar', icon: 'calendar', k: 'meeting', name: 'Calendar', sub: calendarSub(cal, l), filter: 'calendar', body: calendarLane({ cal, acts, l }) });
-  if (sees(...COMMS)) rows.push({ key: 'comms', icon: 'inbox', k: 'mail-in', name: 'Comms', sub: commsSub(m), filter: 'comms', body: commsLane({ ins: of('mail-in', 'said-in'), outs: of('mail-out', 'said-out'), l }) });
+  const phones = [...new Map([...mine, ...queues.flatMap((q) => q.calls)].map((a) => [a.id, a])).values()];
+  const comms = of(...COMMS);
+  /** A lane with nothing to tell, or a calendar with no meeting, is one line by itself. */
+  const quiet: Readonly<Record<LaneName, boolean>> = { calendar: !cal.some(isTalk), comms: !comms.length, calls: !phones.length, work: !asks.length && !closes.length, made: !made.length, agents: !runs.length && !m.pulse?.bins.length };
+  const slender = (lane: LaneName): boolean => quiet[lane] || m.slim.includes(lane);
+  const rows: { readonly key: string; readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly lane?: LaneName; readonly body: ReactNode }[] = [];
+  /** One lane's row, at the height the person keeps it: `slim` and `full` draw only the one that shows, so every mark on the page is one that opens. */
+  const row = (lane: LaneName, icon: IconName, k: string, name: string, slim: () => ReactNode, full: () => ReactNode, sub: ReactNode, brief: ReactNode): void => {
+    const one = slender(lane);
+    rows.push({ key: lane, icon, k, name, lane, sub: one ? brief : sub, body: one ? slim() : full() });
+  };
+  if (sees('meeting', 'call', 'entry')) row('calendar', 'calendar', 'meeting', 'Calendar', () => calendarSlim({ cal, l }), () => calendarLane({ cal, acts, l }), calendarSub(cal, l), <CalendarBrief cal={cal} l={l} />);
+  if (sees(...COMMS)) row('comms', 'inbox', 'mail-in', 'Comms', () => commsSlim({ all: comms, l }), () => commsLane({ ins: of('mail-in', 'said-in'), outs: of('mail-out', 'said-out'), l }), commsSub(m), briefOf('comms', comms));
   const answers = m.lines.some((q) => q.mine) || mine.length > 0;
-  if (answers) rows.push({ key: 'calls', icon: 'phone', k: 'phone', name: 'Calls', sub: callsSub(mine, true), filter: 'calls', body: callsLane({ calls: mine, l }) });
-  queues.forEach((q, i) => rows.push({ key: `queue:${q.id}`, icon: 'phone', k: 'phone', name: q.name, sub: callsSub(q.calls, false), ...(!answers && !i ? { filter: 'calls' as const } : {}), body: queueLane({ id: q.id, calls: q.calls, l }) }));
-  // One who runs queues that were all quiet, or hid them, keeps the lane's name and its filter.
-  if (!answers && !queues.length && m.lines.length) rows.push({ key: 'calls', icon: 'phone', k: 'phone', name: 'Calls', sub: m.lanes.calls.queues ? 'no calls yet' : 'hidden', filter: 'calls', body: <div className="rb-track rb-queue" style={{ width: axis.width }}><i className="rb-mid" /></div> });
-  rows.push({ key: 'work', icon: 'check', k: 'closed', name: 'Work', sub: workSub(asks, closes), filter: 'work', body: workLane({ asks, closes, l }) });
-  if (sees('made')) rows.push({ key: 'made', icon: 'bulb', k: 'made', name: 'Made for you', sub: madeSub(made), filter: 'made', body: madeLane({ made, l }) });
-  if (sees('run') || m.pulse?.bins.length) rows.push({ key: 'agents', icon: 'bot', k: 'run', name: 'Agents', sub: agentsSub(runs, l), filter: 'agents', body: agentsLane({ runs, made, pulse: m.pulse, l }) });
+  // Folded, the person's own calls and every queue they run share one line; one whose queues were all quiet keeps the lane's name and its filter.
+  if (slender('calls') ? m.lines.length || answers : answers) row('calls', 'phone', 'phone', 'Calls', () => callsSlim({ calls: phones, l }), () => callsLane({ calls: mine, l }), callsSub(mine, true), !phones.length && !answers && !m.lanes.calls.queues ? 'hidden' : briefOf('calls', phones));
+  if (!slender('calls')) queues.forEach((q, i) => rows.push({ key: `queue:${q.id}`, icon: 'phone', k: 'phone', name: q.name, sub: callsSub(q.calls, false), ...(!answers && !i ? { lane: 'calls' as const } : {}), body: queueLane({ id: q.id, calls: q.calls, l }) }));
+  row('work', 'check', 'closed', 'Work', () => workSlim({ asks, closes, l }), () => workLane({ asks, closes, l }), workSub(asks, closes), briefOf('work', [...asks, ...closes]));
+  if (sees('made')) row('made', 'bulb', 'made', 'Made for you', () => madeSlim({ made, l }), () => madeLane({ made, l }), madeSub(made), madeSub(made));
+  if (sees('run') || m.pulse?.bins.length) row('agents', 'bot', 'run', 'Agents', () => agentsSlim({ runs, pulse: m.pulse, l }), () => agentsLane({ runs, made, pulse: m.pulse, l }), agentsSub(runs, l), briefOf('agents', runs));
+  /** The drawn lanes the person can fold; a quiet one is a line already. */
+  const folds = rows.flatMap((r) => (r.lane && !quiet[r.lane] ? [r.lane] : []));
+  const flip = (lane: LaneName) => (): void => fold(m.slim.includes(lane) ? m.slim.filter((x) => x !== lane) : [...m.slim, lane]);
+  const allSlim = folds.length > 0 && folds.every((x) => m.slim.includes(x));
   const items = picked ? opens.get(picked.id) : undefined;
   const all = new Map(acts.map((a) => [a.id, a]));
   const just = m.today && m.fold.justEnded ? all.get(m.fold.justEnded) : undefined;
@@ -316,7 +337,14 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
             {since ? <Since since={since} acts={acts} clock={clock} open={openThing} /> : null}
           </span>
         ) : null,
-        <Key calls={m.lines.length > 0} />,
+        <>
+          {folds.length ? (
+            <button type="button" className="rb-allt" onClick={() => fold(allSlim ? m.slim.filter((x) => !folds.includes(x)) : [...new Set([...m.slim, ...folds])])}>
+              {allSlim ? 'Open all' : 'Slim all'}
+            </button>
+          ) : null}
+          <Key calls={m.lines.length > 0} />
+        </>,
       )}
       <div className="rb-scroll" ref={scroller}>
         <div className="rb-grid" style={{ width: `calc(var(--name) + ${axis.width}px)` }}>
@@ -375,7 +403,7 @@ export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayMo
           </div>
           {rows.map((r) => (
             <Fragment key={r.key}>
-              <Name icon={r.icon} k={r.k} name={r.name} sub={r.sub} filter={r.filter ? filterOf(r.filter) : null} />
+              {r.lane && !quiet[r.lane] && slender(r.lane) ? <SlimName icon={r.icon} k={r.k} name={r.name} sub={r.sub} open={flip(r.lane)} /> : <Name icon={r.icon} k={r.k} name={r.name} sub={r.sub} filter={r.lane ? filterOf(r.lane) : null} one={!!r.lane && quiet[r.lane]} fold={r.lane && !quiet[r.lane] ? flip(r.lane) : undefined} />}
               {r.body}
             </Fragment>
           ))}

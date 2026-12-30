@@ -17,7 +17,7 @@ import { readDay, SOURCES, toldGaps, windowOf, type DayGap } from './read.ts';
 import type { Line } from './phone.ts';
 import { readPulse } from './pulse.ts';
 import type { DayPulse } from './pulse-model.ts';
-import { laneFilter, type DayHidden, type DayLanes } from './lanes.ts';
+import { laneFilter, type DayHidden, type DayLanes, type LaneName } from './lanes.ts';
 import { readPrefs } from '../prefs/repo.ts';
 
 export interface DayModel {
@@ -44,6 +44,8 @@ export interface DayModel {
   readonly pulse?: DayPulse;
   /** What each lane shows, as the person picked (`lanes.ts`); the fold holds only what they show. */
   readonly lanes: DayLanes;
+  /** The lanes the person keeps folded to one line. */
+  readonly slim: readonly LaneName[];
   /** What "Real people only" hid. */
   readonly hidden: DayHidden;
 }
@@ -111,7 +113,8 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
   const w = windowOf(day);
   const today = dayOf();
   const asked = own ? SOURCES.filter((s) => !s.live) : SOURCES;
-  const [read, pulse, lanes] = await Promise.all([readDay(ctx, p, w.day, asked), readPulse(ctx.db, p.userId, w), lanesOf(ctx, p)]);
+  const [read, pulse, prefs] = await Promise.all([readDay(ctx, p, w.day, asked), readPulse(ctx.db, p.userId, w), readPrefs(ctx.db, p.userId)]);
+  const lanes = prefs['day.lanes'];
   const shown = laneFilter(read.activity, lanes);
   const next = shift(w.day, 1);
   const was = await lastReached(ctx, p);
@@ -131,6 +134,7 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
     sees: seenBy(read.gaps, asked.map((s) => s.name), reached),
     ...(pulse && lanes.agents.pulse ? { pulse } : {}),
     lanes,
+    slim: prefs['day.slim'],
     hidden: shown.hidden,
   };
 }

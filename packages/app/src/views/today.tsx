@@ -18,6 +18,7 @@
 import { PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
 import { deskHref } from '../../../hub/src/web/desk-model.ts';
@@ -34,6 +35,10 @@ import { HomeSwitch } from './home-tabs.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 import { IdleLine } from './free-line.tsx';
 import { SprintLinesView } from './sprint-lines.tsx';
+import { useTopSlot } from '../frame/top-slot.ts';
+
+/** The least bar that holds the headline beside help, Search, and New, in pixels. */
+const BAR_LEAST = 1060;
 
 /** The line: the switcher, the date, then each count that matters as a link to what it counts. */
 function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode }) {
@@ -218,6 +223,7 @@ function useSideFit(count: number, again: unknown, held: boolean) {
 export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   const { refresh, say } = useActs();
   const [editing, setEditing] = useState(false);
+  const slot = useTopSlot(BAR_LEAST);
   const [before, setBefore] = useState<TodayWidgets | undefined>();
   const at = (place: WidgetSlot['place']) => view.widgets.filter((w) => w.place === place);
   const shows = (k: WidgetKind) => view.widgets.some((w) => w.kind === k);
@@ -236,10 +242,12 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   const side = at('side');
   const fit = useSideFit(side.length, view, editing);
   const foot = side.filter((_, i) => !fit.keeps(i));
+  // On a wide page the headline is the top bar's own, so the day starts right under the bar (VAN-5057 point 1).
+  const line = <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />;
   return (
     <CustomizeContext.Provider value={editing ? customize : undefined}>
-      <div className={`td-page${editing ? ' editing' : ''}`}>
-        <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />
+      <div className={`td-page${slot ? ' barred' : ''}${editing ? ' editing' : ''}`}>
+        {slot ? createPortal(line, slot) : line}
         {editing ? <Help /> : null}
         {view.idle && !editing ? <IdleLine i={view.idle} /> : null}
         {view.sprints && !editing ? <SprintLinesView s={view.sprints} /> : null}

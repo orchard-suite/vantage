@@ -10,7 +10,7 @@ import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_ALOUD, CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { ABOUT_MAX, ASK_MAX } from '../people/about.ts';
-import { DAY_LANES } from '../day/lanes.ts';
+import { DAY_LANES, LANE_NAMES, type LaneName } from '../day/lanes.ts';
 import { DayLanesSchema } from '../day/lanes-schema.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
@@ -73,6 +73,8 @@ export const PREFS = {
   'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {}, shown: [] } },
   /** What each lane of Your day shows: mail and Teams in and out, real people only, and each other lane's kinds (day/lanes.ts, VAN-5056). Today, its full day, and the day an agent reads all follow it. */
   'day.lanes': { schema: DayLanesSchema, fallback: DAY_LANES },
+  /** The lanes of Your day the person keeps folded to one line (VAN-5062 point 12). It hides nothing, so the day an agent reads never follows it. */
+  'day.slim': { schema: z.array(z.enum(LANE_NAMES)).max(LANE_NAMES.length), fallback: [] as readonly LaneName[] },
   /** The shared dashboards the person hid from their home, as `<workspace>/<slug>` (VAN-5059 point 11). */
   'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
   /** The notes under a journal day show beside its story (JNL-5005): off until the person turns them on, then on every day. */

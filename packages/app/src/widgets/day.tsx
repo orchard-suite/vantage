@@ -16,7 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
-import type { DayLanes } from '../../../hub/src/day/lanes.ts';
+import type { DayLanes, LaneName } from '../../../hub/src/day/lanes.ts';
 import type { DayGap } from '../../../hub/src/day/read.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { get, send } from '../lib/api.ts';
@@ -167,6 +167,11 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
     qc.setQueriesData<DayModel>({ queryKey: ['day'] }, (d) => (d ? { ...d, lanes } : d));
     send('PUT', '/api/v1/me/prefs', { 'day.lanes': lanes }).finally(() => void qc.invalidateQueries({ queryKey: ['day'] }));
   };
+  // A lane folds and opens at once, and is kept for the person; the day holds the same things, so nothing is read again.
+  const fold = (slim: readonly LaneName[]): void => {
+    qc.setQueriesData<DayModel>({ queryKey: ['day'] }, (d) => (d ? { ...d, slim } : d));
+    send('PUT', '/api/v1/me/prefs', { 'day.slim': slim }).catch(() => void qc.invalidateQueries({ queryKey: ['day'] }));
+  };
   const own = useQuery({ queryKey: ['day', day ?? 'today', 'own'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, true), signal), staleTime: 30_000, retry: false });
   const all = useQuery({ queryKey: ['day', day ?? 'today', 'all'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, false), signal), staleTime: 30_000, retry: false, refetchInterval: (q) => (q.state.data?.today ? AGAIN_MS : false), refetchOnWindowFocus: true });
   // Where the person was last away: told once per minute the page is open, so a reload never counts as a look.
@@ -215,7 +220,7 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
           <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} empty={!m.fold.chapters.length && !m.fold.beside.length} />
           {wide ? (
             <div className="dw-wide">
-              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} pick={pick} strip={head} />
+              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} pick={pick} fold={fold} strip={head} />
             </div>
           ) : null}
           <div className={wide ? 'dw-narrow' : 'dw-small'}>
