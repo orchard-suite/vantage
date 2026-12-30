@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.84.0](https://github.com/orchard-suite/vantage/compare/v11.83.1...v11.84.0) (2026-12-30)
+
+### Features
+
+* **vantage:** say what needs you in each day row ([5ffab24](https://github.com/orchard-suite/vantage/commit/5ffab24a1fe4510cbfd0f0c3c36e342b6a4538ca))
+
+### Bug Fixes
+
+* **vantage:** keep the day rows' words plain ([e09c683](https://github.com/orchard-suite/vantage/commit/e09c683bea84f884b8bdbc05c738effee45eaf97))
+* **vantage:** share one reading of minutes ([ce79136](https://github.com/orchard-suite/vantage/commit/ce79136eb251bbf17ab3f21e86feefeef5b4b9a0))
+* **vantage:** keep minutes with the run lane ([a56e1ba](https://github.com/orchard-suite/vantage/commit/a56e1ba59cace5a5a2f7a6f941e54126235d5325))
+
 ## [11.83.1](https://github.com/orchard-suite/vantage/compare/v11.83.0...v11.83.1) (2026-12-30)
 
 ### Bug Fixes
