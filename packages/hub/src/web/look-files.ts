@@ -57,7 +57,7 @@ button.fc-line:hover b,.fc-line a:hover{text-decoration:underline;text-underline
 .fc-keep p{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .searchpage .sgrp{margin-bottom:-20px}.sgrp+.srs{border-top:0}
 .sr.own{grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:2px 14px}
-.own-pic{position:relative;display:grid;place-items:center;box-sizing:border-box;width:64px;height:44px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--muted);overflow:hidden;box-shadow:var(--shadow1)}
+.own-pic{position:relative;display:grid;place-items:center;box-sizing:border-box;width:64px;height:44px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--muted);overflow:hidden;box-shadow:var(--shadow)}
 .own-pic img{width:100%;height:100%;object-fit:cover;object-position:top}
 .own-rec{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5px;padding:8px}
 .own-rec i{display:block;width:26px;height:2px;border-radius:var(--r-2xs);background:var(--line2)}

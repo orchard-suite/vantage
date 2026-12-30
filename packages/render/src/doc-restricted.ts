@@ -13,7 +13,7 @@ const FENCE = /^\s*(```|~~~)/;
 /** How the block looks, wherever a page is drawn. */
 export const RESTRICTED_CSS = `.v-restricted{margin:0 0 1em;padding:12px 14px;border:1px solid var(--bad-line);border-left-width:3px;border-radius:var(--r-m);background:var(--bad-bg)}
 .v-restricted>:last-child{margin-bottom:0}
-.v-restricted-tag{margin:0 0 8px;color:var(--bad-ink);font:650 var(--fs-xs)/1 var(--sans);letter-spacing:.06em;text-transform:uppercase}`;
+.v-restricted-tag{margin:0 0 8px;color:var(--bad-ink);font:650 var(--fs-xs)/1 var(--font);letter-spacing:.06em;text-transform:uppercase}`;
 
 /** Teaches a Markdown reader the block. Its inside is Markdown like the rest of the page. */
 export function restrictedBlocks(md: MarkdownIt): void {
