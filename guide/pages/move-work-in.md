@@ -45,6 +45,7 @@ A mirror is a space that shows a Jira project, or a set of Confluence pages. Nob
 
 To get one, an admin connects Jira first. See [Connect your systems](view:connectors). Then ask your agent: "Mirror the SHOP project into its own space."
 
+- Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - The space's settings list tickets that could not be placed, and why.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
 
