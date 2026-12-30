@@ -213,8 +213,8 @@ export interface SayPart {
   readonly ask?: string;
 }
 
-/** What a drop asks the hub for: a move to a state, or a label set to a value (empty clears it). */
-export type Drop = { readonly move: string } | { readonly label: string; readonly value: string };
+/** What a drop asks the hub for: a move to a state, for rows of one kind where the board shows several, or a label set to a value (empty clears it). */
+export type Drop = { readonly move: string; readonly kind?: string } | { readonly label: string; readonly value: string };
 
 /** A grouping: its groups in order, every one the source can name, empty ones too. */
 export interface Grouping extends Choice {

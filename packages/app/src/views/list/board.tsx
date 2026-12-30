@@ -14,7 +14,7 @@ import type { Drop, Group, Grouping, ListRow } from '../../../../hub/src/web/lis
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { PersonName } from '../../kit/marks.tsx';
-import { useList } from './acts.tsx';
+import { dropsFor, useList } from './acts.tsx';
 import { CellView, MarkView, PropCells, RowKey, RowMark, RowTagView, SubLine } from './cells.tsx';
 import { PickBox, usePeekRow } from './rows.tsx';
 
@@ -32,7 +32,7 @@ function Limit({ g }: { readonly g: Group }) {
 /** The plus that makes an item with a cell's values, when the reader may and the cell stands for a change. */
 function Add({ drop, where }: { readonly drop: Group['drop']; readonly where: string }) {
   const l = useList();
-  if (!l.src.add || !drop) return null;
+  if (!l.src.add || !dropsFor(drop, l.src.add.kind).length) return null;
   return (
     <button type="button" className="bd-add" aria-label={`Add an item to ${where}`} title={`Add an item to ${where}`} onClick={() => l.add(drop)}>
       <Icon name="plus" size={12} />
