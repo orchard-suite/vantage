@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.97.0](https://github.com/orchard-suite/vantage/compare/v11.96.1...v11.97.0) (2026-12-30)
+
+### Features
+
+* **vantage:** keep a chat's agents through a restart ([d7c5bfa](https://github.com/orchard-suite/vantage/commit/d7c5bfa65037c2190b21e52f1532d3443ca86105))
+
 ## [11.96.1](https://github.com/orchard-suite/vantage/compare/v11.96.0...v11.96.1) (2026-12-30)
 
 ### Bug Fixes
