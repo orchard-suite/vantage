@@ -115,7 +115,7 @@ export class ExportDialog {
     for (const [group, all] of FORMATS) {
       const list = all.filter((x) => this.fits(x));
       if (!list.length) continue;
-      formats.appendChild(h('div', 'caps v-exp-group', page ? 'A file' : group));
+      formats.appendChild(h('div', 'caps v-exp-group', page && group === 'Pictures' ? 'A file' : group));
       for (const f of list) {
         const b = h('button', 'v-exp-fmt');
         b.type = 'button';
