@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.80.6](https://github.com/orchard-suite/vantage/compare/v11.80.5...v11.80.6) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** count a leader's AI for their team ([0b5128f](https://github.com/orchard-suite/vantage/commit/0b5128fed785e99e5a02f030bdad48d6ef42b0cd))
+
 ## [11.80.5](https://github.com/orchard-suite/vantage/compare/v11.80.4...v11.80.5) (2026-12-30)
 
 ### Bug Fixes
