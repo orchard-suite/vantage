@@ -115,6 +115,8 @@ The space's owner can change them. Open the space's **Settings**, then **Who ask
 
 ![The groups of people who ask a space for work](pictures/space-lanes.webp)
 
+To change a group, or add one:
+
 1. Press **Edit** on a group, or **Add a group**.
 2. Tick who is in it, or write the emails of the people. For a team, write **team:** and its short name.
 3. Say if each request is checked first.
@@ -151,13 +153,6 @@ Requests from the app then arrive in **Incoming** like any other. If the app sen
     - 'Accept by hand'
   why: 'Name the first one. Now you can see how many people want it.'
   part: 'Answer a request'
-- ask: 'A person is named in two groups. Which one are they in?'
-  right: 'The first one on the list'
-  wrong:
-    - 'Both'
-    - 'The last one on the list'
-  why: 'Each person is in one group. The last group takes everyone no other group names.'
-  part: 'Sort the people who ask into groups'
 - ask: 'Your request is done, but it is not what you meant. What do you do?'
   right: 'Say so on the request, and it opens again'
   wrong:
