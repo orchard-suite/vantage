@@ -7,6 +7,7 @@
  */
 import type { Answers } from '../../cards/fields.ts';
 import type { OrgCard } from '../../cards/org.ts';
+import type { RoomPart } from './blocks-room.ts';
 
 /** How a mark reads: well, slow or waiting, in trouble, or quiet. */
 export type Tone = 'ok' | 'warn' | 'bad' | 'quiet' | 'info';
@@ -97,7 +98,8 @@ export type Part =
   | { readonly kind: 'table'; readonly head: readonly { readonly text: string; readonly n?: true }[]; readonly rows: readonly (readonly Cell[])[] }
   | { readonly kind: 'meter'; readonly parts: readonly { readonly pct: number; readonly name: string; readonly fill: Fill }[]; readonly legend?: true; readonly says?: string }
   | { readonly kind: 'wave'; readonly state: 'on' | 'soon' | 'none'; readonly title: string; readonly says: string; readonly acts?: readonly Act[] }
-  | { readonly kind: 'words'; readonly text: string; readonly quiet?: true };
+  | { readonly kind: 'words'; readonly text: string; readonly quiet?: true }
+  | RoomPart;
 
 /** What a part of a meter stands for: Sprout itself, what is yours, a team's, a person's. */
 export type Fill = 'sprout' | 'yours' | 'team' | 'person' | 'warn';
@@ -143,6 +145,10 @@ export interface ConsolePage {
   readonly says: string;
   /** The section's own first page, which wears the leaf. */
   readonly leaf?: true;
+  /** The page this one is under, named over its title. */
+  readonly above?: { readonly label: string; readonly href: string };
+  /** It shows this minute: an open one is read again after this many seconds. */
+  readonly again?: number;
   readonly acts: readonly Act[];
   readonly blocks: readonly Block[];
   readonly roster?: Roster;

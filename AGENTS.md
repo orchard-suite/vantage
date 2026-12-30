@@ -134,6 +134,13 @@ same pass.
   (`packages/connectors/src/connector.ts`, `packages/publish/src/target.ts`).
   A new source or destination is one file plus fixture tests; never a special
   case in the hub.
+- `reader/` is Vantage's reader for Tender, a Go module of its own
+  (`github.com/orchard-suite/vantage/reader`). Commit its changes scoped
+  `reader`: they release as `reader/v<version>`, and Tender takes that
+  release. Its report and `ComputerReport`
+  (`packages/hub/src/sprout/room/computers.ts`) are one contract, held by
+  `reader/testdata/report.json` on both sides: a field one side adds is a
+  new report version.
 - `packages/host/src/runner.json` pins the runner (`graft-runner`) the hub
   needs on a person's machine; whoever holds the machine's line brings an
   older one up to it. A change that leans on something only a newer runner

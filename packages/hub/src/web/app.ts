@@ -28,6 +28,7 @@ import { KIND_CHANNEL_PREFIX, PERSON_CHANNEL_PREFIX } from '../tracking/store.ts
 import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 import { hostedChats, type SproutChats } from '../sprout/chats.ts';
+import { tenderRoutes } from '../tender/door.ts';
 import { sproutSayRoutes } from '../sprout/say-routes.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
 import { reviewRoutes } from '../review/routes.ts';
@@ -106,6 +107,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
 
   app.route('/', installRoutes());
   app.route('/', releaseFileRoutes(ctx));
+  app.route('/', tenderRoutes(ctx));
 
   app.use('*', authMiddleware(ctx));
   app.use('*', viewAsMiddleware(ctx));

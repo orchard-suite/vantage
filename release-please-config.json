@@ -29,6 +29,12 @@
           "path": "deploy/helm/vantage/Chart.yaml"
         }
       ]
+    },
+    "reader": {
+      "component": "reader",
+      "include-component-in-tag": true,
+      "tag-separator": "/",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }

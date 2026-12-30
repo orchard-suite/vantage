@@ -231,7 +231,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-stats a{text-decoration:none;color:var(--muted)}
 .st-stats a:hover b{text-decoration:underline}
 /* A detail page of the section has no tile, so its head starts at the edge its parts do. */
-.spr>.phead.above>.pmain>*{grid-column:1/3}
+:is(.spr,.scn)>.phead.above>.pmain>*{grid-column:1/3}
 .spr-text{display:flex;flex-direction:column;gap:8px}
 .spr-text textarea{width:100%;box-sizing:border-box;font:var(--fs-s)/1.5 var(--mono);resize:vertical;min-height:120px}
 .spr-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

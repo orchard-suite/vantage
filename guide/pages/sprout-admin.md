@@ -226,6 +226,28 @@ A problem closes by itself when the calls work again.
 
 ![Each part, day by day](pictures/sa-service.webp)
 
+## See what runs now {#running-now}
+
+Chats, builders, and jobs each run in a box of their own, on servers called nodes. On **Service**, in **Right now**, press **See each one**.
+
+![Each node, and the boxes on it](pictures/sa-running.webp)
+
+A node is drawn as a tall case. The left side is its memory and the right side is its CPU, which is how much work it can do at once. Each band is one box, as big as the room it keeps. The strong part is what it uses now. The light part is kept for it, and nobody else can take it.
+
+- A chat is green, a builder is blue, and a job is pink.
+- A dashed box is warm: it is ready, and nobody is in it yet. The next person who starts takes it and waits for nothing.
+- A dashed node is not there yet. The words above it say what brings it.
+
+The line under a node says what still fits. The top row says which runs out first, memory or CPU.
+
+**Who is in each box** names the person, how long the box has run, and how close its agent is to its memory limit. An agent that passes the limit is stopped. You never see what a chat is about.
+
+**Today** shows how full the nodes were, when one came or left, and if anybody waited.
+
+**On people's own computers** shows the computers that run chats for the person who owns them. They take no room on the nodes. Where Tender is on the computer, you see its CPU, memory, and disk too.
+
+The page reads itself again every 15 seconds. When the mark at the top turns yellow and says how old the page is, the servers have stopped telling Vantage how they do.
+
 ## Help one person {#help}
 
 Somebody says that Sprout is broken. Press **Help a person** and type their name.

@@ -460,7 +460,7 @@ send several batches at once, so long as each conversation is on one
 batch at a time.
 
 The hub answers each batch with what it takes beyond the contract's own
-frames: `{"ok": true, "takes": ["merged"]}`. To a hub that takes `merged`,
+frames: `{"ok": true, "takes": ["merged", "room"]}`. To a hub that takes `merged`,
 one frame may carry the pieces of one answer's text that follow each
 other, from the same turn and block, with `from` the place of the first
 and `n` the last's:
@@ -475,6 +475,39 @@ comes. It merges nothing for a hub that names nothing: an older hub reads
 a merged frame as a gap. A merged frame that begins among the places the
 hub took already asks the host again, with `stream`, from the newest place
 it took. The shared host sends a person's conversations ahead of a job's.
+
+## The room the conversations run in
+
+To a hub that takes `room`, the shared host says about every 30 seconds
+what it runs on, in one frame of its own:
+
+```json
+{"room": {
+  "at": "2026-01-05T15:00:00Z",
+  "nodes": [{"name": "node-1", "ready": true, "cpu": 3.86, "memory": 27786387456, "usedCpu": 1.3, "usedMemory": 6120328397, "otherCpu": 0.81, "otherMemory": 2069889024}],
+  "boxes": [{"id": "sbx-1", "node": "node-1", "kind": "conversation", "conversation": "cnv_1", "shape": "3f9c", "since": "2026-01-05T14:13:00Z", "keepCpu": 1.5, "keepMemory": 4328521728, "usedCpu": 0.9, "usedMemory": 2254857830, "agentMemory": 1932735283, "agentLimit": 7516192768, "cpuLimit": 2}],
+  "shapes": [{"mark": "3f9c", "agents": ["code-helper"], "cpu": 1.5, "memory": 4328521728, "held": 2, "want": 1}],
+  "spares": {"floor": 1, "share": 25},
+  "scale": {"min": 1, "max": 3, "target": 2, "state": "steady"}
+}}
+```
+
+CPU is in cores and memory in bytes. A box is a `conversation`'s, a warm
+`spare` nobody took yet, or `other`, the host's own work; one with no
+`node` waits for one. It is named by its conversation, never by its
+person: the hub knows whose it is. A node's `other` figures are what pods
+that are no box of this host's keep there, with `shared` when they are more
+than what every node runs. A shape is what a start makes: the agents that
+make it (an empty name is a conversation on none), what one box keeps, the
+boxes people hold, and the warm ones wanted beside them. `scale` is the
+cluster's own adding and removing of nodes: `steady`, `adding`, `removing`,
+or `refused`, with `since`; a room without it has a fixed number. `kills`
+names the conversations whose agent was killed at its memory ceiling, and
+when. What the host may not read it leaves out and lists in `unread`
+(`nodes`, `others`, `use`, `scale`), so the page says so. The hub keeps
+the last word, and the day in stretches of five minutes for a week, for
+the admin page **Running now**. It takes the frame from the shared host
+alone and passes it over from a person's machine.
 
 ## No bytes on the line
 

@@ -3,12 +3,14 @@
 # The check: sizes, the typecheck, and tests. On the machine that lands it
 # waits its turn in the landing line (scripts/turn.ts), then runs the tests
 # the change reaches (scripts/test-reach.ts). GitHub runs every test on
-# every push, in parts at once: make check PART=2/6.
+# every push, in parts at once: make check PART=2/6. Vantage's reader for
+# Tender (reader/) is a Go module of its own, checked with the first part.
 check:
 	@bun scripts/turn.ts $(MAKE) check-now
 
 .PHONY: check-now
 check-now:
+	$(if $(filter-out 1/%,$(PART)),,cd reader && go vet ./... && go test ./...)
 	bun install --frozen-lockfile
 	bun run build
 	bun run check $(if $(PART),--all --part $(PART))
