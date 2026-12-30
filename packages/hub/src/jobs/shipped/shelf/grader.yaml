@@ -5,6 +5,8 @@ id: grader
 description: The Vantage hub, as the review job's own agent, in its install's space. Reads the space and posts a grade.
 levels:
   - name: grade
-    description: Reads the run it grades, the guide, the jobs, and the space's items and pages, and posts one grade of that run.
+    description: >-
+      Reads the run it grades, the guide, the jobs, and the space's items and pages, and posts one grade of that run.
+      Read any of them by its address: GET /text/read with the query {"address": "SW-12"}.
     paths: [/text/read, /items, /kinds, /jobs/review, /jobs/grades]
     changes: true
