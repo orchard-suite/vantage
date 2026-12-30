@@ -4,7 +4,8 @@
  * by the tab's filters, and keeps them live from the kind's document
  * initiative and the reader's own. Opening an initiative's path keeps it in the
  * page's address as `outcome`, and the look the reader switched to as
- * `roadmap`, so a link opens on them (VAN-3125, VAN-3166). The app mounts it with
+ * `roadmap`, and the level the reader picked as `level`, so a link opens on
+ * them (VAN-3125, VAN-3166, VAN-3051). The app mounts it with
  * `vantageRoadmap.mount`, which hands back the teardown; a page the hub
  * draws marks its mount with `data-kind`, and the bundle mounts those on
  * load.
@@ -65,6 +66,7 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
   const outcome = look === 'path' ? o.toward : asked;
   const find = new URL(location.href).searchParams.get('find') ?? undefined;
   const start = new URL(location.href).searchParams.get('start') ?? undefined;
+  const level = new URL(location.href).searchParams.get('level') ?? undefined;
   const place = o.map ? (new URL(location.href).searchParams.get('lane') ?? undefined) : undefined;
   const keep = (name: string, value: string | undefined): void => {
     const u = new URL(location.href);
@@ -79,6 +81,8 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     ...(outcome ? { outcome } : {}),
     ...(o.pick && o.picks ? { picks: o.picks } : {}),
     ...(o.view ? { view: o.kind ? { kind: o.kind } : {} } : {}),
+    ...(level ? { level } : {}),
+    onLevel: (id) => keep('level', id),
     onOutcome: (key) => keep('outcome', key),
     onLook: (id) => (keep('roadmap', id), o.onLook?.(id)),
     ...(place ? { place } : {}),

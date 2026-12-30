@@ -16,9 +16,6 @@ describe('the palette search', () => {
     return r.body;
   };
 
-  /** The documents of the spaces themselves: the hub's own guide is everyone's, and its words change. */
-  const own = (a: PaletteAnswer): string[] => a.docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title);
-
   beforeAll(async () => {
     t = await bare();
     ada = await t.bearer('ada');
@@ -54,7 +51,7 @@ describe('the palette search', () => {
     expect(a.spaces[0]!.filter).toBe('workspace: beacon');
     // A kind's setup is never a document (VAN-3068).
     expect(a.docs.map((d) => d.title)).not.toContain('Beacon map');
-    expect(own(await ask('picture'))).toEqual(['Shop picture']);
+    expect((await ask('picture')).docs.map((d) => d.title)).toEqual(['Shop picture']);
     expect((await ask('filler')).items.length).toBe(5);
     expect((await ask('feed')).records.map((r) => r.key)).toEqual(['BEA-3001']);
     const people = await ask('sample');
@@ -73,9 +70,9 @@ describe('the palette search', () => {
 
   test('never answers what the reader may not open', async () => {
     const a = await ask('shop picture');
-    expect(own(a)).toEqual(['Shop picture']);
+    expect(a.docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title)).toEqual(['Shop picture']);
     expect((await ask('hidden')).spaces).toEqual([]);
-    expect(own(await ask('secret', sam.headers))).toEqual(['Secret shop picture']);
+    expect((await ask('secret', sam.headers)).docs.filter((d) => d.where !== 'Vantage guide').map((d) => d.title)).toEqual(['Secret shop picture']);
   });
 
   test('nothing typed answers nothing, and a percent sign matches only itself', async () => {

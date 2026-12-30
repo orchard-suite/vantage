@@ -4,12 +4,14 @@
  * and its parts as bars on one scale that scrolls beneath the pinned dates.
  * A bar is solid to the day it finished, or to today while it is under way;
  * its landing window is striped; a bar not yet started is dashed; a red dot
- * says it waits on open work. A lane opens its initiative as a path; a bar
+ * says it waits on open work; finished work is faded, and goes back as far
+ * as the reader does (VAN-3051). A lane opens its initiative as a path; a bar
  * opens its item. The lanes and bars are placed by the same code an export
  * uses, so the page and the picture agree.
  */
-import { dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type ItemFact, type ItemGap, type OutcomeLane, type PlanGap, type RoadmapData } from '@vantage/layout/core';
+import { dayIn, dayNumber, dayText, hueName, laneFacts, milestonesOf, outcomeLanes, roadmapWindow, shortDay, undatedOf, waitLines, type ItemFact, type ItemGap, type OutcomeLane, type PlanGap, type RoadmapData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import type { Placed } from './earlier.ts';
 import { renderLayers } from './layers.ts';
 import { menu } from './menu.ts';
 import { renderNavigator } from './navigator.ts';
@@ -38,11 +40,20 @@ export function scaleFor(data: RoadmapData): Scale {
   return span <= 49 ? 'week' : span <= 150 ? 'month' : 'quarter';
 }
 
+/** The pixels a day takes at a scale. */
+export const dayWidth = (scale: Scale): number => SCALES.find((s) => s.id === scale)!.day;
+
 export interface TimelineHost {
   readonly data: RoadmapData;
   readonly scale: Scale;
-  /** Where the track was scrolled, for a newer copy of the same timeline; none opens it on today. */
-  readonly at?: number;
+  /** The first day to draw, when the reader went back before the recent past. */
+  readonly since?: number;
+  /** A newer copy of the same timeline, whose place the page keeps; else it opens on today. */
+  readonly kept: boolean;
+  /** Told where it drew. */
+  placed(at: Placed): void;
+  /** Whether there is work before a day, and brings it in; `busy` while it is being read. */
+  readonly earlier: { has(start: number): boolean; show(): void; readonly busy: boolean };
   item(key: string): void;
   /** Opens an initiative as its path. */
   open(key: string): void;
@@ -76,10 +87,12 @@ export function hued(el: HTMLElement, hue: number): HTMLElement {
 
 export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLElement {
   const { data } = host;
-  const { start, end } = roadmapWindow(data);
-  // A scale never leaves the track narrower than the room it has: a short plan stretches to fill it.
+  const { start, end } = roadmapWindow(data, host.since);
+  // A scale never leaves the track narrower than the room it has: a short plan stretches to fill it, once all its past is known.
   const room = scroller.clientWidth - Math.min(232, scroller.clientWidth / 2);
-  const day = Math.max(SCALES.find((s) => s.id === host.scale)!.day, room / (end - start));
+  const own = dayWidth(host.scale);
+  const day = data.past ? own : Math.max(own, room / (end - start));
+  host.placed({ start, day });
   const width = Math.round((end - start) * day);
   const x = (d: number): number => (d - start) * day;
   const today = dayNumber(data.today);
@@ -93,7 +106,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
     const text = dayText(d);
     const first = text.endsWith('-01');
     const monday = new Date(Date.parse(text)).getUTCDay() === 1;
-    if (host.scale === 'week' ? monday : first) ticks.push({ at: x(d), text: host.scale === 'week' ? shortDay(text) : shortDay(text).split(' ')[0]! + (text.slice(5, 7) === '01' ? ` ${text.slice(0, 4)}` : '') });
+    if (host.scale === 'week' ? monday : first) ticks.push({ at: x(d), text: host.scale === 'week' ? dayIn(text, data.today) : shortDay(text).split(' ')[0]! + (text.slice(5, 7) === '01' ? ` ${text.slice(0, 4)}` : '') });
   }
   const lanes = outcomeLanes(data, start, day);
   const axis = h('div', 'rm-tl-axis');
@@ -133,7 +146,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
       const holes = (b.item.gaps ?? []).map((g) => GAP_WORDS[g]);
       if (holes.length) bar.appendChild(h('i', 'rm-gap')).title = holes.join(', ');
       const facts = (b.item.facts ?? []).filter((f) => f !== 'blocked').map((f) => FACT_WORDS[f]);
-      const when = s.kind === 'done' ? `done ${shortDay(dayText(s.end - 1))}, ${grade}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
+      const when = s.kind === 'done' ? `done ${dayIn(dayText(s.end - 1), data.today)}, ${grade}` : b.item.forecast ? `50% by ${shortDay(b.item.forecast.p50)}, 85% by ${shortDay(b.item.forecast.p85)}` : 'no forecast yet';
       const marks = [b.blocked ? `waits on ${b.item.waitsOn.join(', ')}` : '', b.item.run && s.kind !== 'done' ? `${b.item.run} works it` : '', yours.has(b.item.key) ? 'waits on you' : '', ...facts, ...holes].filter(Boolean);
       bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${marks.map((w) => `, ${w}`).join('')}`;
       bar.addEventListener('click', () => host.item(b.item.key));
@@ -147,9 +160,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
     }
     return el;
   }
-  const earlier = lanes.reduce((n, l) => n + l.earlier, 0);
   if (!lanes.length) grid.appendChild(wrapped('rm-tl-foot', 'Nothing open, and nothing finished lately.'));
-  if (earlier) grid.appendChild(wrapped('rm-tl-foot', `${earlier} more finished before ${shortDay(dayText(start + 1))}; the list has them.`));
   for (const m of stones) grid.appendChild(wrapped(`rm-tl-foot ms${m.atRisk ? ' risk' : ''}`, `◆ ${m.title}${m.date ? `, ${shortDay(m.date)}` : ''}${m.p85 ? `: 85% lands ${shortDay(m.p85)}` : ''}${m.atRisk ? ', at risk' : ''}`));
   const undated = undatedOf(data);
   // A day under a point on a lane's track, for a drop from the tray.
@@ -161,13 +172,23 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
 
   const scale = SCALES.findIndex((s) => s.id === host.scale);
   const nav = renderNavigator({ start, end, lanes, scroller, width, name: () => corner.getBoundingClientRect().width, zoom: (step) => host.zoom(step), wider: scale < SCALES.length - 1, closer: scale > 0 });
+  // In the bar that is always in view: a lane may be taller than the screen, and work long done stands at its top.
+  if (host.earlier.has(start)) {
+    const more = h('button', 'rm-back rm-tl-earlier', host.earlier.busy ? 'Reading…' : 'Earlier');
+    more.type = 'button';
+    more.title = `Earlier: show work finished before ${dayIn(dayText(start + 1), data.today)}`;
+    more.setAttribute('aria-label', more.title);
+    more.dataset['earlier'] = 'timeline';
+    more.addEventListener('click', () => host.earlier.show());
+    nav.prepend(more);
+  }
   if (undated.length) nav.appendChild(renderTray(undated, { item: (k) => host.item(k), ...(host.date && data.author ? { date: host.date } : {}) }, dayAt));
   if (data.gaps?.length) nav.appendChild(planGapsMenu(data.gaps));
   nav.appendChild(renderLayers(wrap));
   wrap.append(grid, nav);
   // Open on today, a little in from the left, so the recent past and what comes next both show.
   requestAnimationFrame(() => {
-    scroller.scrollLeft = host.at ?? Math.max(0, x(today) - scroller.clientWidth / 4);
+    if (!host.kept) scroller.scrollLeft = Math.max(0, x(today) - scroller.clientWidth / 4);
     drawWaits(grid, lanes);
   });
   return wrap;

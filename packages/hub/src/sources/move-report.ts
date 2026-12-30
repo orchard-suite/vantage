@@ -17,6 +17,7 @@ import type { Mapping } from '../tracking/import-map.ts';
 import { jqlQuery, type JqlPlace } from './jql.ts';
 import type { BoardOutcome } from './mirror-boards.ts';
 import type { DashboardsOutcome } from './mirror-dashboards.ts';
+import type { LeftField } from './mirror-asks.ts';
 import type { FlowRead } from './mirror-moves.ts';
 import type { RuleOutcome } from './mirror-rules.ts';
 import { MOVES_REACH } from './mirror-setup.ts';
@@ -64,6 +65,10 @@ export interface SetupOutcome {
   readonly moves: readonly FlowRead[];
   /** Why the moves of a kind were not read. */
   readonly movesUnread: readonly string[];
+  /** Each field the tracker asks of a new ticket that no new item here must name, and why. */
+  readonly unasked: readonly LeftField[];
+  /** Why the fields it asks of a new ticket were not read. */
+  readonly asksUnread: readonly string[];
   /** What became of each of the tracker's rules; undefined when they were not read. */
   readonly rules?: readonly RuleOutcome[] | undefined;
   /** What the tracker's dashboards came to; undefined when they were not drawn. */
@@ -152,6 +157,20 @@ function fieldLines(part: UsePart | undefined, mapping: Mapping, unmapped: Mirro
   return [...[...new Set(own)].map((name) => ({ name, ...mappedTo(mapping, [name])! })), ...loose.map((name): MoveLine => ({ name, answer: 'no answer yet', says: 'Tickets hold it. The mapping gives it no place.' })), ...lines];
 }
 
+/** The fields' lines with what a new ticket must name and a new item here need not: a field that comes across does so in part, and one with no line of its own takes one. */
+function withUnasked(lines: readonly MoveLine[], unasked: readonly LeftField[]): MoveLine[] {
+  const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+  const notes = (name: string): string[] => [...new Set(unasked.filter((u) => same(u.name, name)).map((u) => said(`The tracker asks for it on every new ticket. A new item here goes without it: ${u.why}`)))];
+  const alone = [...new Set(unasked.map((u) => u.name))].filter((name) => !lines.some((l) => same(l.name, name)));
+  return [
+    ...lines.map((l): MoveLine => {
+      const more = notes(l.name);
+      return more.length ? { ...l, ...(l.answer === 'comes across' ? { answer: 'comes across in part' as const } : {}), notes: more } : l;
+    }),
+    ...alone.map((name): MoveLine => ({ name, answer: 'no answer yet', says: notes(name).join(' ') })),
+  ];
+}
+
 /** A filter: what it reads as here, which a person may save. */
 function filterAnswer({ place, drew }: SetupOutcome, now: Date): Answerer {
   const since = new Date(now.getTime() - USED_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -235,7 +254,7 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
   const blind = PLACES.map(([, part]) => part).filter((x) => (x === 'dashboards' ? !setup.dashboards || (setup.dashboards.unread && !setup.dashboards.list.length) : at.get(x)?.unread && !at.get(x)?.things.length));
   const made: Readonly<Record<MovePart['part'], MoveLine[]>> = {
     workflows: lines('workflows', workflows(o)),
-    fields: fieldLines(at.get('fields'), o.mapping, unmapped),
+    fields: withUnasked(fieldLines(at.get('fields'), o.mapping, unmapped), o.unasked),
     boards: o.boards.map(({ name, answer, says }) => ({ name, answer, says })),
     versions: versionLines(setup, o),
     filters: lines('filters', filterAnswer(o, now)),
@@ -257,6 +276,7 @@ export function moveReport(uses: TrackerUses, setup: TrackerSetup, o: SetupOutco
   const unread: MoveReport['unread'] = [
     ...uses.parts.flatMap((p) => (p.unread ? [{ part: p.part, ...p.unread }] : [])),
     ...(o.movesUnread.length && !at.get('workflows')?.unread ? [{ part: 'workflows' as const, why: `Who may make each move was not read: ${sentence(o.movesUnread.join('; '))}`, reach: MOVES_REACH }] : []),
+    ...(o.asksUnread.length && !at.get('fields')?.unread ? [{ part: 'fields' as const, why: `Which fields a new ticket must have was not read: ${sentence(o.asksUnread.join('; '))}`, reach: 'Create issues, on this project' }] : []),
     ...(boards.length ? [{ part: 'boards' as const, why: `The filter of ${boards.map((b) => b.name).join(', ')} was not read.`, reach: 'The owner of each filter shares it with this project' }] : []),
     ...(setup.dashboards ? [{ part: 'dashboards' as const, why: said("Dashboards their owners keep private are not in the tracker's list for any account", setup.dashboards.unread && cap(setup.dashboards.unread)), reach: 'Each owner shares theirs' }] : []),
     ...(setup.versions?.unread ? [{ part: 'versions' as const, why: sentence(setup.versions.unread), reach: 'Browse projects, on this project' }] : []),
