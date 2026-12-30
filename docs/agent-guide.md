@@ -8191,8 +8191,9 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   days at most. It is what the team owes: never tell it as one person's
   miss. The catalog may be an hour behind.
 - Under `Made for you`, what was written for the person that day:
-  their journal, one line for each hour it was written in with how many
-  times, each delivery of a job that ran for them or for a space they are
+  their journal, once they turn it on in that lane's filter (it is off by
+  default), one line for each hour it was written in with how many times,
+  each delivery of a job that ran for them or for a space they are
   an admin of (a space's page is named with its space), and each showcase
   on an item they own, each with its link. The journal job's runs are the
   journal's lines, never deliveries. A job that was due and did not run
