@@ -84,7 +84,8 @@ export interface ChatMessageRow {
   readonly kind: 'chat-message';
   readonly id: string;
   readonly at: string;
-  /** The chat it came from, and its page. */
+  /** The chat it came from, what it was called then, and its page. */
+  readonly chat: string;
   readonly title: string;
   readonly href: string;
   readonly says: string;
@@ -268,7 +269,7 @@ const joined = (mark: HubMark, standing: Standing): boolean => isChatNews(mark.n
 
 /** What another chat said, as its row. */
 const chatRows = (mark: HubMark, starts: boolean): ChatMessageRow[] =>
-  (mark.news ?? []).flatMap((n) => (n.what === 'chat' ? [{ kind: 'chat-message' as const, id: `chat-message:${mark.id}`, at: mark.at, title: n.title, href: `${SPROUT_PAGE}/${encodeURIComponent(n.key)}`, says: n.says ?? '', ...(starts ? { starts: true as const } : {}) }] : []));
+  (mark.news ?? []).flatMap((n) => (n.what === 'chat' ? [{ kind: 'chat-message' as const, id: `chat-message:${mark.id}`, at: mark.at, chat: n.key, title: n.title, href: `${SPROUT_PAGE}/${encodeURIComponent(n.key)}`, says: n.says ?? '', ...(starts ? { starts: true as const } : {}) }] : []));
 
 /** Whether a row is the agent's word that it has nothing to say. */
 const saysNothing = (row: TimelineRow): boolean => ((row.kind === 'message' && row.role === 'assistant') || row.kind === 'assistant-meta') && NOTHING.test(row.text.trim());

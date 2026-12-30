@@ -57,9 +57,9 @@ You may have many chats open at once, each with its own work. When one changes s
 
 ![A message from another chat, with the answer under it](pictures/chat-message.webp)
 
-A message from another chat sits on the right, where your own messages do. It shows the name of the chat that sent it, and the first words. Press it to read all of it. What Sprout did about it is right under it.
+A message from another chat sits on the right, where your own messages do. It shows the chat that sent it, with the same marks it has in your list, and the first words. Press the message to read all of it, or press the name to go to that chat. What Sprout did about it is right under it.
 
-The chat that sent it shows one line: **Told**, and the name of the other chat. Press **Open chat** in either one to go to the other.
+The chat that sent it shows one line: **Told**, and the name of the other chat. Press **Open chat** beside it to go there.
 
 You can point one chat at another yourself. Copy its link and paste it into your message: [Show it another conversation](guide:sprout#link-a-chat).
 

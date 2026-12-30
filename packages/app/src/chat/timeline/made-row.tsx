@@ -66,7 +66,7 @@ type Undo = { readonly state: 'ready'; readonly to: string } | { readonly state:
 
 /** What a step made, as its card; a message sent to another chat, as its line. */
 export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
-  return row.thing.says === undefined ? <MadeCard row={row} /> : <ToldRow at={row.at} title={row.thing.title ?? 'Another chat'} says={row.thing.says} href={row.href} />;
+  return row.thing.says === undefined ? <MadeCard row={row} /> : <ToldRow at={row.at} chat={row.thing.address.replace(/^chats\//, '')} title={row.thing.title ?? 'Another chat'} says={row.thing.says} href={row.href} />;
 }
 
 function MadeCard({ row }: { readonly row: TimelineRowOf<'made'> }) {

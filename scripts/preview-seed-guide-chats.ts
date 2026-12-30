@@ -28,7 +28,7 @@ const end = (turn: string, ms: number): EventBody => ({ kind: 'turn.ended', turn
 
 const MADE = ['I made two slides for the store managers:', '', '1. A price changes once, in the Shop API.', '2. Every shelf label shows it within a minute.', '', 'The second slide says who to call when a label stays wrong.'].join('\n');
 
-export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
+export async function seedChats(t: TestApp, owner: Owner, space: string): Promise<void> {
   const { ctx } = t;
   const chat = async (title: string): Promise<string> => {
     const c = await createConversation(ctx.db, owner, '', SHARED_HOST);
@@ -38,6 +38,8 @@ export async function seedChats(t: TestApp, owner: Owner): Promise<void> {
 
   const choice = await chat('A plan for the label bugs');
   const prices = await chat('The winter price list');
+  // Two chats message each other only inside one space.
+  await ctx.db.query('update sprout_conversation_rows set in_space = (select id from workspaces where org_id = $1 and slug = $2) where id = any($3)', [owner.orgId, space, [choice, prices]]);
   const news = 'The winter prices have a new column for the label size. Your label plan reads that list, so use the new column.';
   await append(ctx.db, prices, [
     ...start('trn_prices_1', 'Put the winter price list in place, and tell the label chat when its shape changes.'),

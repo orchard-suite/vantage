@@ -7,6 +7,7 @@
 import { use, useState, type ReactNode } from 'react';
 import { plainWords } from '../../../../hub/src/sprout/chat-links.ts';
 import { UnsnoozeButton } from '../../views/snooze-menu.tsx';
+import { LinkedChatName, useLinkedChat } from '../markdown/conversation-link.tsx';
 import { ChatsIcon, ChevronRightIcon } from '../ui/icons.tsx';
 import { cn } from '../ui/cn.ts';
 import { OpenThingCtx } from './made-row.tsx';
@@ -51,14 +52,15 @@ const LINE = 'group/update relative grid w-full grid-cols-[18px_minmax(0,1fr)_au
 
 type OnToggle = (fold: string) => void;
 
-export function UpdateRow({ row, onToggle }: { readonly row: TimelineRowOf<'update'>; readonly onToggle: OnToggle }) {
+/** `name` draws the title another way: a chat's, with its marks. */
+export function UpdateRow({ row, name, onToggle }: { readonly row: TimelineRowOf<'update'>; readonly name?: ReactNode; readonly onToggle: OnToggle }) {
   const { opens } = row;
   const line = (
     <>
       <UpdateMark tone={row.tone} />
       <span className="min-w-0 wrap-anywhere">
         <span className={cn('me-1.5 font-semibold', MARKS[row.tone].word)}>{row.word}</span>
-        {row.title}
+        {name ?? row.title}
         {row.says ? <span className={cn('block text-muted text-s', row.href && !row.expanded && 'line-clamp-2')}>{row.says}</span> : null}
       </span>
       <span className="flex items-center gap-1 whitespace-nowrap pt-px text-muted text-s">
@@ -93,9 +95,10 @@ function ChatLine({ href, title, children }: { readonly href: string; readonly t
 }
 
 /** A message this chat sent another: one line, whose words open in full. */
-export function ToldRow({ at, title, says, href }: { readonly at: string; readonly title: string; readonly says: string; readonly href: string }) {
+export function ToldRow({ at, chat, title, says, href }: { readonly at: string; readonly chat: string; readonly title: string; readonly says: string; readonly href: string }) {
   const [open, setOpen] = useState(false);
-  return <UpdateRow row={{ kind: 'update', id: `told:${href}`, at, tone: 'chat', word: 'Told', title, says: plainWords(says), href, opens: 'told', expanded: open }} onToggle={() => setOpen((was) => !was)} />;
+  const linked = useLinkedChat(chat, title);
+  return <UpdateRow name={<LinkedChatName linked={linked} />} row={{ kind: 'update', id: `told:${href}`, at, tone: 'chat', word: 'Told', title: linked.title, says: plainWords(says), href, opens: 'told', expanded: open }} onToggle={() => setOpen((was) => !was)} />;
 }
 
 /** The line of a question the reader snoozed, with the press that brings it back beside it. */

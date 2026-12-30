@@ -361,7 +361,7 @@ async function seed(t: TestApp): Promise<Stage> {
   const named = (i: number) => ({ key: keys[i]!, title: TITLES[i]! });
   await seedWakes(t, { orgId: DEFAULT_ORG, userId: ada.id }, { shipped: [named(27), named(28)], stopped: named(3), yours: named(20), answered: { key: sizes.key, title: 'The beta group sees sizes in its own units' }, buried: named(24), open: { key: drafted.key, title: 'Draft a reply to the newest message in the inbox' }, step: named(4) });
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
-  await seedChats(t, { orgId: DEFAULT_ORG, userId: ada.id });
+  await seedChats(t, { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSources(t, { orgId: DEFAULT_ORG, userId: ada.id }, (path) => call(t, ada.headers, 'GET', path));
   await seedComments(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);

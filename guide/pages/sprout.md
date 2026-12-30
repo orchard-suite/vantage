@@ -187,12 +187,12 @@ You worked something out in one conversation, and now you need it in another. Yo
 
 1. In the list, right-click the conversation you want to show. On a phone, open it and press its name at the top.
 2. Press **Copy link**.
-3. Open the other conversation and paste. The link turns into the name of the conversation.
+3. Open the other conversation and paste. The link turns into the name of the conversation, with the letter of its space and the sign of its kind in front, as in your list.
 4. Write your question around it, and send.
 
 ![A message with the name of another conversation in it](pictures/sprout-link.webp)
 
-Sprout can read that conversation now, and answers from what is in it. Press the name to open it yourself.
+Sprout can read that conversation now, and answers from what is in it. Press the name to open it yourself, or rest on it to see its space and how it stands.
 
 There are two more ways to put one in your message. Type `@` and pick it from the list, or drag it from the list onto the message box.
 
