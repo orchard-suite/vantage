@@ -4,13 +4,13 @@
  * lines they may open; its owner sees one more part under it, for them
  * alone (person-own.tsx), and changes what the page says right on it.
  */
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { ShownBadge, ToldBadge } from '../../../hub/src/badges/shown.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { BadgeButton, BadgeWords, Chips, useLooked } from '../kit/badge-parts.tsx';
 import { Icon, type IconName } from '../kit/icon.tsx';
-import { PageTitle, PersonFace } from '../kit/marks.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
+import { Cover } from './person-cover.tsx';
 import { AboutForm, ChooseBadges, Fresh, OwnPartView } from './person-own.tsx';
 
 type PersonPage = ViewOf<'person'>;
@@ -20,7 +20,9 @@ type Badges = NonNullable<PersonPage['profile']['badges']>;
 const SHOWCASE = 6;
 const FIRST_ROWS = 8;
 const FIRST_PINS = 9;
-const WORKS: Readonly<Record<PersonPage['profile']['worksOn'][number]['kind'], IconName>> = { space: 'spaces', scopes: 'layers' };
+/** The spaces drawn in full, and how many of the rest are named before a press. */
+const ROWS = 4;
+const NAMES = 6;
 const LATELY: Readonly<Record<PersonPage['profile']['lately'][number]['kind'], IconName>> = { item: 'check', record: 'record', page: 'page', diagram: 'diagram', deck: 'deck' };
 
 export const Head = ({ children, aside }: { readonly children: ReactNode; readonly aside?: ReactNode }) => (
@@ -30,17 +32,36 @@ export const Head = ({ children, aside }: { readonly children: ReactNode; readon
   </div>
 );
 
-function Showcase({ list, mine }: { readonly list: readonly ShownBadge[]; readonly mine: boolean }) {
-  if (!list.length) return mine ? <p className="pf-none">Your badges show here as you earn them.</p> : null;
+/** The badges that stand first, on their shelf, or the choice of them. */
+function Shelf({ badges, view: m, choosing, choose, done }: { readonly badges: Badges; readonly view: PersonPage; readonly choosing: boolean; readonly choose: () => void; readonly done: () => void }) {
+  const top = badges.badges.slice(0, SHOWCASE);
+  if (!top.length) return null;
+  const below = badges.badges.length > SHOWCASE || badges.firsts.length > 0;
   return (
-    <ul className="pf-big">
-      {list.map((b) => (
-        <li key={b.id}>
-          <BadgeButton art={b} size={104} mark={b.mark} rare={b.rare} />
-          <BadgeWords b={b} />
-        </li>
-      ))}
-    </ul>
+    <section className="pf-shelf">
+      <header>
+        <h2>Showcase</h2>
+        {m.mine && !choosing ? (
+          <button type="button" className="pf-link" onClick={choose}>
+            Choose badges
+          </button>
+        ) : null}
+        {below ? <a href="#badges">{badges.total} in all</a> : null}
+      </header>
+      {choosing ? (
+        <ChooseBadges badges={badges} hide={m.hide ?? { all: false, ids: [] }} done={done} />
+      ) : (
+        <ul className={top.length === 4 ? 'four' : undefined}>
+          {top.map((b) => (
+            <li key={b.id}>
+              <BadgeButton art={b} size={92} mark={b.mark} rare={b.rare} />
+              <BadgeWords b={b} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {m.mine && m.hide?.all ? <p className="pf-none">Only you see your badges now.</p> : null}
+    </section>
   );
 }
 
@@ -130,26 +151,86 @@ function Firsts({ list }: { readonly list: readonly ToldBadge[] }) {
   );
 }
 
-/** Rows of what someone works on, or did lately. */
-function Lines({ title, rows, none }: { readonly title: string; readonly rows: readonly { readonly key: string; readonly icon: IconName; readonly title: string; readonly href?: string; readonly line: string; readonly day?: string }[]; readonly none: string }) {
+/** Names in a sentence, the first few, and the rest on a press: "Also runs Beacon, Comet, and 3 more". */
+function Named({ lead, list }: { readonly lead: string; readonly list: readonly { readonly title: string; readonly href?: string }[] }) {
+  const [open, setOpen] = useState(false);
+  if (!list.length) return null;
+  const shown = open || list.length <= NAMES + 1 ? list : list.slice(0, NAMES);
+  const rest = list.length - shown.length;
+  return (
+    <p className="pf-also">
+      {lead}{' '}
+      {shown.map((x, i) => (
+        <Fragment key={x.href ?? x.title}>
+          {i === 0 ? null : i < shown.length - 1 || rest ? ', ' : shown.length > 2 ? ', and ' : ' and '}
+          {x.href ? <a href={x.href}>{x.title}</a> : x.title}
+        </Fragment>
+      ))}
+      {rest ? (
+        <>
+          , and{' '}
+          <button type="button" onClick={() => setOpen(true)}>
+            {rest} more
+          </button>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** What they run, else what they build in: the ones with something under way now in full, the rest by name. */
+function Runs({ profile: p, mine }: { readonly profile: PersonPage['profile']; readonly mine: boolean }) {
+  const first = p.runs.length ? p.runs : p.builds;
+  // They come with what is under way first, so the rest starts where that ends.
+  const full = Math.min(ROWS, first.filter((w) => w.now).length || first.length);
   return (
     <section>
-      <Head>{title}</Head>
+      <h2 className="pf-title">{p.runs.length || !p.builds.length ? 'Runs' : 'Builds in'}</h2>
+      {first.length ? (
+        <ul className="pf-lines">
+          {first.slice(0, full).map((w) => (
+            <li key={w.slug}>
+              <i aria-hidden="true">{w.title.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '?'}</i>
+              <div>
+                <a href={w.href}>{w.title}</a>
+                {w.now ? (
+                  <span>
+                    <b>Now</b> {w.now}
+                  </span>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Named lead={p.runs.length ? 'Also runs' : 'Also builds in'} list={first.slice(full)} />
+      {p.runs.length ? <Named lead="Builds in" list={p.builds} /> : null}
+      <Named lead="Looks after" list={p.after.map((title) => ({ title }))} />
+      {first.length || p.after.length ? null : <p className="pf-also">{mine ? 'No space or program names you yet.' : 'Nothing here that you may open.'}</p>}
+    </section>
+  );
+}
+
+/** What they finished, decided, and wrote in the last 90 days. */
+function Lately({ rows, mine }: { readonly rows: PersonPage['profile']['lately']; readonly mine: boolean }) {
+  return (
+    <section>
+      <h2 className="pf-title">Lately</h2>
       {rows.length ? (
         <ul className="pf-lines">
-          {rows.map((r) => (
-            <li key={r.key}>
-              <Icon name={r.icon} size={14} />
+          {rows.map((l) => (
+            <li key={l.href}>
+              <Icon name={LATELY[l.kind]} size={14} />
               <div>
-                {r.href ? <a href={r.href}>{r.title}</a> : <b>{r.title}</b>}
-                <span>{r.line}</span>
+                <a href={l.href}>{l.title}</a>
+                <span>{l.line}</span>
               </div>
-              {r.day ? <time>{r.day}</time> : null}
+              <time>{l.day}</time>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="pf-none">{none}</p>
+        <p className="pf-also">{mine ? 'Nothing in the last 90 days.' : 'Nothing in the last 90 days that you may open.'}</p>
       )}
     </section>
   );
@@ -161,10 +242,8 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
   useLooked(m.mine && p.badges ? m.readAt : undefined);
   const badges = p.badges;
   const done = (): void => setEdit(null);
-  const top = badges?.badges.slice(0, SHOWCASE) ?? [];
-  const showcase = badges && (top.length > 0 || m.mine);
   return (
-    <div className="prof" data-badges={m.back ? `of=${encodeURIComponent(p.id)}&as=others` : `of=${encodeURIComponent(p.id)}`}>
+    <div className="prof pf-page" data-badges={m.back ? `of=${encodeURIComponent(p.id)}&as=others` : `of=${encodeURIComponent(p.id)}`}>
       {m.tabs.length ? <ViewTabs label={p.name} tabs={m.tabs} /> : null}
       {m.back ? (
         <p className="pf-as">
@@ -174,68 +253,20 @@ export function PersonView({ view: m }: { readonly view: PersonPage }) {
         </p>
       ) : null}
       {m.fresh ? <Fresh fresh={m.fresh} picked={badges?.badges.slice(0, SHOWCASE).map((b) => b.id) ?? []} /> : null}
-      <div className={showcase ? 'pf-top' : 'pf-top one'}>
-        <div className="pf-who">
-          <PersonFace who={m.who} size="lg" />
-          <PageTitle>{p.name}</PageTitle>
-          {p.role || p.team ? <p className="pf-role">{[p.role, p.team].filter(Boolean).join(', ')}</p> : null}
-          {p.left ? <p className="pf-left">No longer here</p> : null}
-          {p.manager ? (
-            <p className="pf-boss">
-              Reports to <a href={`/people/${encodeURIComponent(p.manager.id)}`}>{p.manager.name}</a>
-            </p>
-          ) : null}
-          {edit === 'about' ? (
-            <AboutForm about={p.about} ask={p.ask} done={done} />
-          ) : (
-            <>
-              {p.about ? <p className="pf-about">{p.about}</p> : m.mine ? <p className="pf-about none">Say what you do, and what people can ask you.</p> : null}
-              {p.ask.length ? (
-                <ul className="pf-ask" aria-label="Ask about">
-                  {p.ask.map((a) => (
-                    <li key={a}>{a}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {m.mine ? (
-                <button type="button" className="pf-link" onClick={() => setEdit('about')}>
-                  {p.about || p.ask.length ? 'Change this' : 'Write it'}
-                </button>
-              ) : null}
-            </>
-          )}
-          {m.manage ? (
-            <a className="pf-manage" href={m.manage}>
-              Manage access
-            </a>
-          ) : null}
-        </div>
-        {showcase ? (
-          <section>
-            <Head
-              aside={
-                m.mine && badges.total && edit !== 'badges' ? (
-                  <button type="button" className="pf-link" onClick={() => setEdit('badges')}>
-                    Choose badges
-                  </button>
-                ) : null
-              }
-            >
-              Showcase
-            </Head>
-            {edit === 'badges' ? <ChooseBadges badges={badges} hide={m.hide ?? { all: false, ids: [] }} done={done} /> : <Showcase list={top} mine={m.mine} />}
-            {m.mine && m.hide?.all ? <p className="pf-none">Only you see your badges now.</p> : null}
-          </section>
-        ) : null}
-      </div>
+      <Cover view={m} editing={edit === 'about'} edit={() => setEdit('about')} />
+      {edit === 'about' ? <AboutForm about={p.about} ask={p.ask} done={done} /> : null}
+      {badges ? <Shelf badges={badges} view={m} choosing={edit === 'badges'} choose={() => setEdit('badges')} done={done} /> : null}
       <div className="pf-cols">
-        <Lines title="Works on" none={m.mine ? 'No space or program names you yet.' : 'Nothing here that you may open.'} rows={p.worksOn.map((w) => ({ key: w.title, icon: WORKS[w.kind], title: w.title, line: w.line, ...(w.href ? { href: w.href } : {}) }))} />
-        <Lines title="Lately" none={m.mine ? 'Nothing in the last 90 days.' : 'Nothing in the last 90 days that you may open.'} rows={p.lately.map((l) => ({ key: l.href, icon: LATELY[l.kind], title: l.title, href: l.href, line: l.line, day: l.day }))} />
+        <Runs profile={p} mine={m.mine} />
+        <Lately rows={p.lately} mine={m.mine} />
       </div>
-      {badges ? <BadgeList badges={badges} /> : null}
-      {badges?.firsts.length ? <Firsts list={badges.firsts} /> : null}
+      {badges && (badges.badges.length > SHOWCASE || badges.firsts.length) ? (
+        <div id="badges" className="pf-rest">
+          <BadgeList badges={badges} />
+          {badges.firsts.length ? <Firsts list={badges.firsts} /> : null}
+        </div>
+      ) : null}
       {m.own ? <OwnPartView own={m.own} /> : null}
     </div>
   );
 }
-

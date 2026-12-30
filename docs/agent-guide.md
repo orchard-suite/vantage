@@ -2502,7 +2502,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, with their Teams chats beside them, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `people`, `people/<space>` | everyone here by team, or who runs a space and who works in it: each person's role, the spaces they run and build in, what to ask them, and their first badges. Read it to learn who to ask (help: badges) |
-| `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, what to ask them, what they work on, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
+| `people/<address>`, `people/@me` | a person's page as its reader may see it: their role, team, and office, who they report to, who they lead or work beside, where to write to them, what to ask them, what they run and build in, what they did lately, and their badges. `people/@me` is your own person's, with the badges close to landing and what to try next. An agent only reads it: a badge comes from the work itself, and only a person presses prestige (help: badges) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
@@ -13645,11 +13645,12 @@ team's own scope (VAN-3075).
   names, so the spaces those groups open show for them in view as. Their
   first sign-in's groups take over, and a fill never changes a person who
   signed in. The connector must read the people too.
-- `people: { kind: person, manager: manager, team: department, timeId: payroll_id }`
+- `people: { kind: person, manager: manager, team: department, role: job_title, office: office, timeId: payroll_id }`
   names the catalog's type for people, the relation to each one's
   manager, the relation to their team (where it points at a scope, what
-  they spend on AI counts there), and the field that holds their id in
-  the time system. Each fill matches
+  they spend on AI counts there), the fields that say what they do and
+  where they work, and the field that holds their id in the time system.
+  A person's profile shows each of these but the last. Each fill matches
   both ends to people by the fields `addresses` names, and a manager then
   reads their report's numbers in analytics (VAN-3094). The connector must
   read the people too.

@@ -11,11 +11,11 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { allBadges, ownPart } from '../badges/progress.ts';
 import type { ShownBadge } from '../badges/shown.ts';
-import { dayOf } from '../day.ts';
+import { clockIn, dayOf } from '../day.ts';
 import type { TextThing } from '../text/things.ts';
 import { ownWorkspaces } from '../authz.ts';
 import { keepsPeople, orgSpaceFor, peopleList, type PersonRow } from './list.ts';
-import { isMine, personNamed, profileHref, profileOf } from './profile.ts';
+import { isMine, personNamed, profileHref, profileOf, type Colleague, type WorkSpace } from './profile.ts';
 
 export const PEOPLE = 'people';
 /** The asker, in an address. */
@@ -50,16 +50,24 @@ export async function personThing(ctx: AppContext, p: Principal, who?: string): 
   const mine = isMine(p, x.id);
   const [f, link, all, own] = await Promise.all([profileOf(ctx, p, x), profileHref(ctx, p.orgId, x.id), mine ? allBadges(ctx.dbRead, p) : undefined, mine ? ownPart(ctx.dbRead, p) : undefined]);
   const url = (href: string): string => `${ctx.config.PUBLIC_URL}${href}`;
-  const place = [f.role, f.team].filter(Boolean).join(', ');
+  const place = [f.role, f.team, f.office].filter(Boolean).join(', ');
   const named = (title: string, href: string | undefined): string => (href ? `[${title}](${url(href)})` : title);
+  const one = (y: Colleague): string => `${named(y.name, `/people/${encodeURIComponent(y.id)}`)}${y.role ? `, ${y.role}` : ''}`;
+  const work = (w: WorkSpace): string => `${named(w.title, w.href)}${w.now ? `. Now: ${w.now}` : ''}`;
   const text = [
     `# ${f.name}`,
     ...(place ? ['', place] : []),
     ...(f.left ? ['', 'No longer here.'] : []),
-    ...(f.manager ? ['', `Reports to ${named(f.manager.name, `/people/${encodeURIComponent(f.manager.id)}`)}.`] : []),
+    ...(f.manager ? ['', `Reports to ${one(f.manager)}.`] : []),
+    ...(f.zone ? ['', `It is ${clockIn(f.zone, Date.now()).clock} where they are.`] : []),
+    ...(f.email ? ['', `Email: ${f.email}`] : []),
+    ...list('Leads', f.leads.map(one)),
+    ...list('Works beside', f.beside.map(one)),
     ...(f.about ? ['', f.about] : []),
     ...list('Ask about', f.ask),
-    ...list('Works on', f.worksOn.map((w) => `${named(w.title, w.href)}: ${w.line}`)),
+    ...list('Runs', f.runs.map(work)),
+    ...list('Builds in', f.builds.map(work)),
+    ...list('Looks after', f.after),
     ...list('Lately', f.lately.map((l) => `${named(l.title, l.href)}: ${l.line}, ${dayOf(l.at)}`)),
     ...list('Badges', f.badges?.badges.map(badgeLine) ?? []),
     ...(f.badges?.firsts.length ? ['', '## Firsts', '', f.badges.firsts.map((b) => b.name).join(', ')] : []),
