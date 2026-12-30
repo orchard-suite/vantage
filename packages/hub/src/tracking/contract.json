@@ -613,6 +613,8 @@
       "file",
       "sentence",
       "none",
+      "ask",
+      "unask",
       "remove"
     ]
   },
