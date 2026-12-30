@@ -38,6 +38,8 @@ Nobody types an estimate. The day is worked out from four things, all measured f
 
 It is worked out again every time something changes.
 
+When several teams work on one epic, each part is worked out from what its own team finished. A team that has finished too little work says **no history yet**, and the page says what was used instead.
+
 ## See how often it is right
 
 A forecast also says how it has done so far. Press **More details** on an item and read the words under **Forecast**.
