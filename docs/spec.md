@@ -4750,7 +4750,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   check that no commit names, with no open part or proof item, no proof
   box, and no live claim, goes to done, attested, with the note "nothing
   to ship: no commit names it"; a commit that lands later links as proof
-  and never reopens it (VAN-3153).
+  and never reopens it (VAN-3153). An item whose every part was dropped,
+  and that nothing else proves, is never made done by the hub
+  (`tracking/request-work.ts`): one that waits only on proof goes back to
+  the state it came from, and its owner is asked whether to drop it.
 - **The base for hybrid work.** The hub ships `hybrid-work`, built on the
   work item, for work agents and people share (VAN-3063): triage, ready,
   building, in review, shipping, in test, accepted, done, declined, and
