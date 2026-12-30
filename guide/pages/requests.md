@@ -76,6 +76,8 @@ A request from someone outside the team has to be checked like this before you c
 
 A space can also have an agent that reads every request as it comes in. It sets the owner and the size, and marks duplicates. The space's owner turns it on under [Jobs](view:agents-alone).
 
+When the agent is turned on, it also reads the requests that were already waiting. If it only reads a request when someone presses **Triage**, it takes just the waiting ones from people outside the space. A request the agent gave back stays with you.
+
 Sometimes the agent cannot sort a request. Then the request goes back to **Incoming**, with a note that says why, and a person answers it. This happens when:
 
 - The agent does not have what it needs. Its note says what is missing.

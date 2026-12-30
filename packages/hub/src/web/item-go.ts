@@ -12,9 +12,11 @@ import { starterNames } from '../tracking/started.ts';
 import { asksWho } from '../tracking/start-asks.ts';
 import { itemUrl } from './work-page.ts';
 import { reachOf, visibleWhere, type Found } from '../tracking/access.ts';
+import { maybe } from '../db/db.ts';
+import { ASIDE } from '../tracking/zoom-read.ts';
 
 /** An item the line names, as a link. */
-interface Named {
+export interface Named {
   readonly key: string;
   readonly title: string;
   readonly url: string;
@@ -37,6 +39,8 @@ export interface GoLead {
   readonly says: string;
   /** It waits for a yes from someone who may start builders here. */
   readonly asks?: true;
+  /** It was started past all it waits on, so none of that holds it. */
+  readonly past?: true;
   /** Its person paused it. */
   readonly paused?: true;
   /** Nothing can start it: why, and the fix. */
@@ -87,7 +91,20 @@ export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise
     ...(move ? { move } : {}),
     says,
     ...(asks ? { asks: true as const } : {}),
+    ...(go.past ? { past: true as const } : {}),
     ...(paused ? { paused: true as const } : {}),
     ...(stuck ? { stuck } : {}),
   };
+}
+
+/** The plan an item is in that nobody has run, when the reader may see it: starting that plan is what puts the item in line. */
+export async function draftPlanOf(ctx: AppContext, p: Principal, f: Found): Promise<Named | undefined> {
+  if (!f.item.plan) return undefined;
+  const vis = visibleWhere(await reachOf(ctx, p), 2);
+  const row = await maybe<{ key: string; title: string; slug: string }>(
+    ctx.dbRead,
+    `select i.key, i.title, w.slug from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where i.id = $1 and i.class = 'not-started' and not ${ASIDE} and ${vis.sql}`,
+    [f.item.plan.id, ...vis.params],
+  );
+  return row ? { key: row.key, title: row.title, url: itemUrl(row.slug, row.key) } : undefined;
 }
