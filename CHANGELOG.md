@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.94.0](https://github.com/orchard-suite/vantage/compare/v11.93.2...v11.94.0) (2026-12-30)
+
+### Features
+
+* **vantage:** tell a person of the run they started ([ac4d4f9](https://github.com/orchard-suite/vantage/commit/ac4d4f9488fc1ed16a5ffef362248c1734fd9f2b))
+* **vantage:** leave who watches out of the catalog ([42c5574](https://github.com/orchard-suite/vantage/commit/42c5574b75984a4a6c108af5d77f4998d8ce9390))
+
 ## [11.93.2](https://github.com/orchard-suite/vantage/compare/v11.93.1...v11.93.2) (2026-12-30)
 
 ### Bug Fixes
