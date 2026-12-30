@@ -98,8 +98,8 @@ button.scn-value:hover{background:var(--hover)}
 .scn-scroll :is(th,td).n{padding-right:14px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .scn-scroll td.bad{color:var(--bad-ink)}
 .scn-scroll td b{font-weight:var(--w-medium)}
-.scn-scroll td a{color:var(--acci);font-weight:var(--w-medium);text-decoration:none}
-.scn-scroll td a:hover{text-decoration:underline;text-underline-offset:3px}
+:is(.scn-scroll td,.scn-row b)>a{color:var(--accent-ink);font-weight:var(--w-medium);text-decoration:none}
+:is(.scn-scroll td,.scn-row b)>a:hover{text-decoration:underline;text-underline-offset:3px}
 .scn-scroll td small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .scn-scroll tr.under>td{padding:0;border-top:0;white-space:normal}
 .scn-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}

@@ -65,8 +65,11 @@ function settingsWords(before: Bag, after: Bag, title: (app: string) => string):
       if (was['on'] !== now['on'] && (was['on'] === true || now['on'] === true)) return `turned the web ${now['on'] ? 'on' : 'off'}`;
       const blocked = fresh(list(now['block']), list(was['block']));
       const freed = fresh(list(was['block']), list(now['block']));
-      return blocked.length ? `blocked ${few(blocked)}` : freed.length ? `unblocked ${few(freed)}` : 'changed the only sites it may open';
+      const only = fresh(list(now['allow']), list(was['allow']));
+      const less = fresh(list(was['allow']), list(now['allow']));
+      return blocked.length ? `blocked ${few(blocked)}` : freed.length ? `unblocked ${few(freed)}` : only.length ? `had it open only ${few(list(now['allow']))}` : list(now['allow']).length ? `took ${few(less)} off the only sites it may open` : 'let it open any site again';
     }
+    if (key === 'records' && !isDeepStrictEqual(bag(a)['holds'] ?? [], bag(b)['holds'] ?? [])) return (bag(a)['holds'] as readonly unknown[] | undefined ?? []).length > (bag(b)['holds'] as readonly unknown[] | undefined ?? []).length ? 'put a hold on conversations' : 'took a hold off conversations';
     if (key === 'records') return bag(a)['mode'] === bag(b)['mode'] ? 'changed how records are kept' : bag(a)['mode'] === 'records' ? 'had conversations kept as records' : 'made conversations private';
     if (key === 'waves') return waveWords((b ?? []) as readonly Wave[], (a ?? []) as readonly Wave[]);
     if (key === 'apps') return `changed what Sprout may do in ${few(moved(bag(b), bag(a)).map(title))}`;
@@ -74,7 +77,7 @@ function settingsWords(before: Bag, after: Bag, title: (app: string) => string):
     if (key === 'model') return `had chats start on ${modelWord(String(a ?? 'opus'))}`;
     if (key === 'skills') {
       const [off, on] = [fresh(list(bag(a)['off']), list(bag(b)['off'])), fresh(list(bag(b)['off']), list(bag(a)['off']))];
-      return off.length ? `turned the skill ${few(off.map(skillWord))} off` : on.length ? `turned the skill ${few(on.map(skillWord))} on` : 'changed where skills come from';
+      return off.length ? `turned the skill ${few(off.map(skillWord))} off` : on.length ? `turned the skill ${few(on.map(skillWord))} on` : bag(a)['chief'] !== bag(b)['chief'] ? 'changed what the chief of staff follows' : 'changed which spaces write skills';
     }
     return PLAIN[key] ?? 'changed the settings';
   });

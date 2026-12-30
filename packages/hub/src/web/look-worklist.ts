@@ -82,7 +82,7 @@ export const WORKLIST_CSS = `
 .wl-r:hover{background:var(--raise)}
 .wl-r.picked{background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .wl-r[aria-current]{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
-.wl-r:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.wl-r:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .wl-r.before{box-shadow:inset 0 2px 0 var(--accent)}
 .wl-r.after{box-shadow:inset 0 -2px 0 var(--accent)}
 .wl-r>*{padding:0 8px;min-width:0}

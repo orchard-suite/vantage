@@ -25,7 +25,7 @@ function sent(f: Field, v: Value): unknown {
   return typeof v === 'string' ? v.trim() : v;
 }
 
-const KIND: Readonly<Record<WhoKind, string>> = { wave: 'Wave', team: 'Team', person: 'Person' };
+const KIND: Readonly<Record<WhoKind, string>> = { wave: 'Wave', team: 'Team', person: 'Person', space: 'Space' };
 
 /** Teams, waves, and people as chips, and one box that finds the next. */
 function WhoField({ f, value, roster, onChange }: { readonly f: Extract<Field, { kind: 'who' }>; readonly value: readonly Who[]; readonly roster: Roster; readonly onChange: (v: readonly Who[]) => void }) {

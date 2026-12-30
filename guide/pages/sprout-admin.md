@@ -58,7 +58,7 @@ Every save is a version. Press **Go back** to return to the one before.
 
 ### Write personas {#personas}
 
-A persona is a set of instructions with a name. A person picks one for a conversation. Press **Add** beside **Personas**.
+A persona is a set of instructions with a name. A person picks one for a conversation. Press **Edit** beside **Personas** to change one or to write a new one.
 
 ![A persona, with its words and its versions](pictures/sa-persona.webp)
 
@@ -68,6 +68,8 @@ A persona is a set of instructions with a name. A person picks one for a convers
 - **Go back to it** brings back an older version, with the name it had.
 
 The name is all that changes. The face and the mark stay, and in a comment you still write `@Sprout`.
+
+With more than one persona, **A chat starts with** says which one people get when they pick none. Press **Change** to pick another.
 
 Write a persona for a kind of work, not for a person. "Answer as to a customer: plain words, one step at a time" is a good one. [Instructions](view:instructions) explains how the layers work together.
 
@@ -129,6 +131,8 @@ A conversation keeps the tools it started with. A change counts from the next co
 | **A normal answer** | Leave it. It stops one question from costing a lot |
 | **A big job** | Leave it. A long piece of work may go up to this |
 
+An answer has two limits: dollars and steps. A step is one thing Sprout does, such as opening a file. It stops at the first limit it reaches, and says so. Press a number to change it.
+
 A person who gets to the limit sees when it starts again. When **Let them ask you for more** is on, they can press **Ask for more**. You find it under **They ask for more**, and you give them a limit of their own or say not now. Nothing they made is lost.
 
 The limit is for the person, not for a computer. Every chat counts, on any computer. Small helpers count too, such as **Explain**.
@@ -177,7 +181,7 @@ At the limit, no new agent starts building in that space. An agent at work finis
 
 You see groups, never a list of names. A team with fewer than 5 people is not shown. **People went quiet** counts those who used it and stopped. Press **Send them a tip**, and each of them gets it in their own chat. You do not see who they are.
 
-**Cost and value** shows what Sprout costs for each person, beside a seat of an assistant you buy. Type in what a seat costs, and how many you still pay for.
+**Cost and value** shows what Sprout costs for each person, beside a seat of an assistant you buy. Type in what a seat costs, and how many you still pay for. **Download the month** saves the use as a file a spreadsheet opens.
 
 ![What it costs, by team and by model](pictures/sa-cost.webp)
 
@@ -272,18 +276,29 @@ The lower part says who may use each agent. Pick a person or a team and press **
 
 A skill is a short text that says how to do one job, such as how your team writes release notes. Most skills come with a person's tool packs. A space can also write its own.
 
-1. Open **Models and machines**, then **Settings as text**. Under **Personas and skills**, turn on the space and press **Save**.
+1. Open **Agents and skills**. Under **Who writes skills**, press **Change** beside **Spaces that write their own**. Pick the space and press **Save**.
 2. The owner of the space asks Sprout: "Write a skill for this space that says how we write release notes."
 
 Everyone in that space has the skill from their next conversation. Nobody outside the space sees it. A skill is only words: it gives Sprout no new tool.
 
+The daily [chief of staff](view:chief-of-staff) follows a skill too. Press **Edit** beside **The chief of staff** to change what it is told. What you save is your own skill, and the chief follows it from each person's next day. **Pick another** goes back to the words that come with Vantage.
+
 ## Choose the models {#models}
 
-**Models and machines** shows each model with your own numbers: how fast it starts, what an answer costs, and how often people liked it. Turn off a model, and nobody can pick it.
+The first line of **Models and machines** says which model every chat starts on. To change it:
+
+1. Press **Change** beside **Every chat starts on**.
+2. Pick the model, and press **Save**.
+
+With a pilot, the pilot tries the new model first. When it does well, open **Versions** and press **Give it to everyone**. With no pilot, everyone starts on it from their next chat. Somebody who picked a model of their own keeps it.
+
+Below it is each model with your own numbers: how fast it starts, what an answer costs, and how often people liked it. Turn off a model, and nobody can pick it.
 
 ![The models people may pick, with your own numbers](pictures/sa-models.webp)
 
-You can give a team another model to start on, and you can hold them to it.
+Under **Set for some people**, press **Add** to give a team or a person another model to start on. You can also hold them to it.
+
+**Where a chat runs** says which agent every chat runs on. Press **Change** to pick another agent, or to turn chats off.
 
 ## Try new things on the pilot {#versions}
 
@@ -293,6 +308,10 @@ You can give a team another model to start on, and you can hold them to it.
 
 When the numbers are good, press **Give it to everyone**. When they are not, press **Go back**. With **Go back by itself** on, Vantage does that for you when the new one fails twice as often.
 
+## Choose the sites it may open {#web}
+
+**Safety and records** also holds the web. Turn **Search and read the web** on or off for everyone. Add a site to **Never opens** to block it. Add a site to **Opens only these**, and from then on Sprout opens the sites on that list and no other.
+
 ## Keep conversations as records {#records}
 
 Conversations are private. Nobody can read them, also not an admin. Some organizations must keep them, for example by law. **Safety and records** says which it is, and how long conversations are kept.
@@ -301,11 +320,14 @@ Conversations are private. Nobody can read them, also not an admin. Some organiz
 
 To keep them:
 
-1. Ask Sprout to turn on records, and say how many days to keep them. Only a Platform admin can.
-2. Name the people who may read them. Being an admin is not enough.
-3. Tell everyone. Vantage does this too: each person sees a note in Sprout.
+1. Press **Kept as records**. Only a Platform admin can.
+2. Beside **Who may read them**, press **Change** and name the people. Being an admin is not enough.
+3. Press the number beside **Kept at least** to say the fewest days they are kept, also when a person deletes one.
+4. Tell everyone. Vantage does this too: each person sees a note in Sprout.
 
 Conversations from before that day stay private.
+
+Sometimes nothing may be deleted, for example in a dispute. Under **Holds**, press **Add a hold**, pick whose conversations, and say what it is for. They stay until you press **Take it off**.
 
 The people you named open **Kept conversations**. They must give a reason each time.
 

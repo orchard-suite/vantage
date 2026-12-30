@@ -67,7 +67,7 @@ export const LIBRARY_CSS = `${BUNDLE_CSS}
 .lempty p,.sempty p{margin:0}
 p.sempty{display:block}
 
-.sbox{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);color:var(--muted);box-shadow:var(--shadow1)}
+.sbox{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);color:var(--muted);box-shadow:var(--shadow)}
 .sbox:focus-within{border-color:var(--accent);box-shadow:var(--halo)}
 .sbox svg{flex:none}
 .sbox input{flex:1;min-width:0;height:48px;border:none;background:none;font:500 var(--fs-l)/1.3 var(--font);color:var(--ink);outline:none}

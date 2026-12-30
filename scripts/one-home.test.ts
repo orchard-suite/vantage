@@ -8,6 +8,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { join } from 'node:path';
+import { tokenCss } from '../packages/render/src/tokens.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -172,6 +173,19 @@ describe('one home for every look value', () => {
 
   test('motion lives in tokens.ts', async () => {
     expect(await hits(CHROME, MOTION)).toEqual([]);
+  });
+
+  // A style that names a token nobody sets draws nothing and says nothing: a link looks like plain text.
+  test('a name no token has is never drawn from', async () => {
+    const files = [...sources('packages/hub/src/web/look*.ts'), ...sources('packages/render/src/*.ts')];
+    const setters = sources('packages/{hub,app,render}/src/**/*.{ts,tsx}');
+    const text = new Map(await Promise.all([...new Set([...files, ...setters])].map(async (f) => [f, code(await Bun.file(join(ROOT, f)).text()).join('\n')] as const)));
+    const known = new Set(tokenCss('system').match(/--[a-z0-9-]+(?=:)/g));
+    for (const body of text.values()) for (const m of body.matchAll(/(?<!var\()--[a-z0-9-]+/g)) known.add(m[0]);
+    // `kit.ts` sets each family's five from the theme.
+    const family = /^--(?:slate|blue|violet|emerald|lime|amber|red|teal|pink|orange)-(?:fill|stroke|text|soft|soft-stroke)$/;
+    const out = files.flatMap((f) => [...text.get(f)!.matchAll(/var\((--[a-z0-9-]+)\)/g)].filter((m) => !known.has(m[1]!) && !family.test(m[1]!)).map((m) => `${f} ${m[1]}`));
+    expect(out).toEqual([]);
   });
 
   test('layout and render sizes live in style.ts', async () => {

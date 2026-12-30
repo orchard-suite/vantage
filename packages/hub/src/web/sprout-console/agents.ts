@@ -2,17 +2,20 @@
 import { liveInstalls } from '../../jobs/install.ts';
 import { lastRuns } from '../../jobs/last-run.ts';
 import { runStand } from '../../jobs/run-state.ts';
+import { CHIEF_OF_STAFF, skillBody } from '../../sprout/instructions.ts';
 import { calledName } from '../../sprout/skills/names.ts';
+import { SKILL_MAX_CHARS } from '../../sprout/skills/check.ts';
 import { liveSkills, skillUses, type SkillRow } from '../../sprout/skills/store.ts';
 import { trialsOn } from '../../sprout/watch/trials.ts';
 import { runsAgents } from '../../templates/store.ts';
 import { agentsData, agentsPage as agentsModel, type AgentRow } from '../admin-agents.ts';
 import { jobsHref } from '../jobs.ts';
 import { sproutHref } from '../sprout-paths.ts';
-import { link, pill, row, section, when, type Act, type Block, type Part } from './blocks.ts';
+import { link, pill, row, section, when, type Act, type Block, type Part, type Who } from './blocks.ts';
 import { count, people } from './facts.ts';
-import { API, SETTINGS, setting, type Page } from './page-kit.ts';
+import { API, roster, SETTINGS, setting, writers, type At, type Page } from './page-kit.ts';
 
+const CHIEF = `${API}/skills/chief`;
 const DAY_MS = 86_400_000;
 /** Skills the page names, the most used first, and how long one goes unused before the page offers to take it away. */
 const SKILLS = 12;
@@ -37,6 +40,27 @@ function agentPart(r: AgentRow, u: Used | undefined): Part {
   return { ...(row(r.title, `${who}.${used} ${r.line.split(' · ').find((x) => /^(Version|No version)/.test(x)) ?? ''}`.trim().replace(/([^.])$/, '$1.'), u ? pill(bad ? 'In trouble' : 'Fine', bad ? 'bad' : 'ok') : pill('Not used', 'quiet')) as Extract<Part, { kind: 'row' }>), href: sproutHref('agents/all') };
 }
 
+/** Who writes skills beside the packs: the spaces an admin let, and the words a person's chief of staff follows. */
+function writing({ s, acts }: At, skills: readonly SkillRow[], spaces: readonly (Who & { readonly id: string })[]): Block {
+  const picked = spaces.filter((w) => s.workspaces.has(w.id)).map(({ ref, name }) => ({ ref, name }));
+  const own = skills.filter((r) => r.origin === 'estate');
+  const now = own.find((r) => calledName(r) === s.chief);
+  const told = (now && skillBody(now.files['SKILL.md'] ?? '')) || CHIEF_OF_STAFF;
+  return section('write', 'Who writes skills', [
+    row('Spaces that write their own', picked.length ? `${picked.map((w) => w.name).join(', ')}. The owners write them, and only that space has them.` : 'None yet. The owners of a space you pick write skills for the people in it.', ...when<Act>(acts, { kind: 'form', label: 'Change', form: { method: 'PATCH', url: SETTINGS, into: 'set', fields: [{ kind: 'who', id: 'skills.workspaces', label: 'Spaces', value: picked, from: ['space'], none: 'None' }], save: 'Save' } })),
+    row(
+      'The chief of staff',
+      `Plans each person's day. ${now ? `It follows your own words, ${words(calledName(now)).toLowerCase()}.` : 'It follows the words that come with Vantage.'}`,
+      ...(acts
+        ? [
+            ...when<Act>(own.length, { kind: 'form', label: 'Pick another', form: { method: 'PUT', url: CHIEF, fields: [{ kind: 'choice', id: 'use', label: 'Whose words it follows', value: now ? calledName(now) : '', options: [['', 'The ones that come with Vantage'], ...own.map((r) => [calledName(r), words(calledName(r))] as const)] }], save: 'Save' } }),
+            { kind: 'form', label: 'Edit', form: { says: `${now ? '' : 'What you save becomes a skill of your own, and the chief follows it. '}Each person's next day follows the new words.`, method: 'PUT', url: CHIEF, fields: [{ kind: 'text', id: 'text', label: 'What it is told', value: told, rows: 14, max: SKILL_MAX_CHARS, needed: true }], save: 'Save' } } satisfies Act,
+          ]
+        : [{ kind: 'details', label: 'Read it', rows: [{ label: 'What it is told', now: told }] } satisfies Act]),
+    ),
+  ]);
+}
+
 export const agentsPage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
@@ -47,7 +71,7 @@ export const agentsPage: Page = async (a) => {
     liveSkills(db, p.orgId),
     skillUses(db, p.orgId, ago(30)),
     skillUses(db, p.orgId, ago(UNUSED_DAYS)),
-    db.query<{ id: string; name: string }>("select id, name from workspaces where org_id = $1 and kind = 'team'", [p.orgId]),
+    writers(ctx, p),
     liveInstalls(db, p.orgId),
     trialsOn(db, p.orgId),
   ]);
@@ -92,7 +116,8 @@ export const agentsPage: Page = async (a) => {
     section('agents', 'Agents', model.agents.length ? [...model.agents].sort((x, y) => usedBy(y.name) - usedBy(x.name)).map((r) => agentPart(r, used.find((u) => u.agent === r.name))) : [{ kind: 'words', text: model.note ?? 'No agent yet.', quiet: true }], { says: 'Who may use each one, its version, and how it is doing.' }),
     ...when(waiting.length, section('waiting', 'Waits for your yes', waiting)),
     section('skills', 'Skills', shown.length ? shown.map(skillPart) : [{ kind: 'words', text: 'None yet. A skill is a short how-to that Sprout reads when a job calls for it.', quiet: true }], { acts: [link('Where they come from', sproutHref('agents/skills'))] }),
+    writing(a, skills, spaces),
     section('jobs', 'Jobs that run by themselves', [row(`${count(jobs.length)} ${jobs.length === 1 ? 'job' : 'jobs'}${stopped ? `, ${count(stopped)} stopped in the last day` : ''}`, 'They live in the Jobs room.', link('Open Jobs', jobsHref('installs')))]),
   ];
-  return { title: 'Agents and skills', says: 'Helpers with their own job, and the know-how Sprout picks up.', acts: [link(a.acts ? 'Add one' : 'Every agent', sproutHref('agents/all'), ...when(a.acts, true as const))], blocks };
+  return { title: 'Agents and skills', says: 'Helpers with their own job, and the know-how Sprout picks up.', acts: [link('Every agent', sproutHref('agents/all'), ...when(a.acts, true as const))], blocks, ...(await roster(a, 'space')) };
 };
