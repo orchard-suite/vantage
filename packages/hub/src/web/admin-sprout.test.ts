@@ -87,6 +87,9 @@ describe("Sprout's admin page", () => {
     expect(page).toContain('The chief gave 5 of the 13 answers.');
     expect(page).toContain('$10.00');
     expect(await (await t.app.request('/api/v1/admin/sprout-use.csv', { headers: admin })).text()).toMatch(/,chief,1,/);
+    // Those who used it and have it no more are not among "used it" of the people who have it.
+    await t.json('/api/v1/admin/sprout/everyone-else', { method: 'PUT', headers: admin, body: JSON.stringify({ when: 'never' }) });
+    expect(JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view)).toContain('"0 of 0"');
   });
 
   test('reads no conversation: the numbers outlive the conversations they came from', async () => {

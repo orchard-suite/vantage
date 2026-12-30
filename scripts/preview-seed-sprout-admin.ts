@@ -39,6 +39,16 @@ const MODELS = [
   { id: 'claude-haiku-5-5', share: 0.1, usd: 0.02, first: 1400, up: 71 },
 ] as const;
 
+/** How a day's answers ended, and what one of each cost. */
+const ENDS = [
+  { how: 'done', share: 0.938, usd: 0.09 },
+  { how: 'stopped', share: 0.034, usd: 0.06 },
+  { how: 'failed', share: 0.028, usd: 0.075 },
+] as const;
+/** What one answer cost on average: the people, the models, and the turns below all add up to it, so every page names one sum. */
+const EACH = ENDS.reduce((t, e) => t + e.share * e.usd, 0);
+const LISTED = MODELS.reduce((t, m) => t + m.share * m.usd, 0);
+
 /** What was called in a day of 300 answers, and how often it failed; `since` is how many days ago the failing began. */
 const ACTS: readonly { readonly key: string; readonly n: number; readonly bad: number; readonly since?: number; readonly kind: string; readonly code?: string; readonly fields?: readonly { name: string; kind: string; bad?: true }[]; readonly people: number }[] = [
   { key: 'mail/search', n: 52, bad: 0.16, since: 9, kind: 'refused', code: '400 InvalidDate', fields: [{ name: 'from', kind: 'text' }, { name: 'since', kind: 'a date', bad: true }], people: 22 },
@@ -118,10 +128,8 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
   await db.query("update tool_switch_events set at = now() - interval '9 days 1 hour' where org_id = $1 and template = 'mail' and version = 4", [orgId]);
   for (const [name, rule] of Object.entries({ mail: { may: 'change' }, ledger: { may: 'read', for: ['team:web-team'] }, stock: { may: 'read', for: ['team:payments-team'] }, web: { for: ['wave:pilot'] } })) await press('PUT', `/admin/sprout/apps/${name}`, rule);
 
-  // What the hub counted itself from the preview's own answers gives way to two months of it.
+  // The preview's own answers are counted as a hub counts them, and two months of the pilot's are added on top.
   await foldTurns(ctx);
-  await db.query('delete from sprout_day_counts where org_id = $1', [orgId]);
-  await db.query('delete from sprout_person_days where org_id = $1', [orgId]);
 
   const rows: { org: string; day: string; what: What; key: string; n: number; total: number }[] = [];
   const people: { user: string; day: string; turns: number; usd: number }[] = [];
@@ -148,15 +156,15 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
         if ((i * 7 + d * 3) % 10 >= (i % 2 ? 7 : 3) * quiet) continue;
         const turns = 4 + ((i * 5 + d) % 9);
         answers += turns;
-        people.push({ user, day, turns, usd: turns * 0.09 });
+        people.push({ user, day, turns, usd: turns * EACH });
       }
     }
     if (!answers) continue;
     const of = answers / 300;
     const dead = answers * 0.028;
-    add('turn', 'done', answers * 0.938, answers * 0.938 * 0.09);
-    add('turn', 'stopped', answers * 0.034, answers * 0.034 * 0.06);
-    add('turn', 'failed', dead, dead * 0.075);
+    const ended = ENDS.map((e) => Math.round(answers * e.share));
+    ended[0]! += answers - ended.reduce((t, n) => t + n, 0);
+    for (const [i, e] of ENDS.entries()) add('turn', e.how, ended[i]!, answers * e.share * e.usd);
     for (const [why, share] of [['model', d === 20 ? 0.6 : 0.45], ['machine', 0.3], ['signin', 0.15], ['limit', 0.1]] as const) add('dead', why, dead * share, dead * share * 0.075);
     add('place', 'shared', answers);
     add('outside', 'outside', answers * 0.41);
@@ -167,7 +175,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     add('tokens', 'fresh', answers, answers * 9_000);
     for (const m of MODELS) {
       const n = answers * m.share;
-      add('model', m.id, n, n * m.usd * 0.9);
+      add('model', m.id, n, (n * m.usd * EACH) / LISTED);
       for (const x of SPREAD) add('ms-model', `${m.id}|${bucketOf(m.first * x)}`, n / SPREAD.length, (n / SPREAD.length) * m.first * x);
     }
     for (const [what, typical] of [['ms-first', d === 20 ? 14_000 : 4100], ['ms-place', 200], ['ms-machine', 1100], ['ms-setup', 400], ['ms-think', 2400]] as const) for (const x of SPREAD) add(what, String(bucketOf(typical * x)), answers / SPREAD.length, (answers / SPREAD.length) * typical * x);
@@ -192,7 +200,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
   for (const user of new Set(people.map((x) => x.user))) paid.set(user, (await createConversation(db, { orgId, userId: user }, '', SHARED_HOST)).id);
   await db.query(
     `insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, created_at, counted, chief)
-     select 'trn_paid-' || row_number() over (), $1, "user", talk, 'claude-opus-5-5', 'done', 900, 400, 0, 0, usd, least(day::date + time '18:00', now() - interval '4 days'), true, row_number() over () % 3 = 0 from jsonb_to_recordset($2::jsonb) as c("user" text, talk text, day text, usd float8)`,
+     select 'trn_paid-' || row_number() over (), $1, "user", talk, 'claude-opus-5-5', 'done', 900, 400, 0, 0, usd / turns, least(day::date + time '18:00', now() - interval '4 days'), true, i % 4 = 0 from jsonb_to_recordset($2::jsonb) as c("user" text, talk text, day text, turns int, usd float8), generate_series(1, turns) i`,
     [orgId, JSON.stringify(people.map((x) => ({ ...x, talk: paid.get(x.user) })))],
   );
   // The thumbs under them, most of them up.
@@ -240,10 +248,11 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     const user = who.get(team)![0]!;
     const c = await createConversation(db, { orgId, userId: user }, '', SHARED_HOST);
     for (let i = 0; i < n; i++) await recordTurn(db, { orgId, userId: user, conversationId: c.id, turn: `turn-${i}`, model: tried ? 'claude-sonnet-5-5' : 'claude-opus-5-5', outcome: i % (tried ? 60 : 30) === 7 ? 'failed' : 'done', tokens: { input: 900, output: 400, cacheRead: 90_000, cacheWrite: 0 }, costUsd: tried ? 0.1 : 0.09, tools: 3, toolErrors: i % 20 === 0 ? 1 : 0, ranOn: tried ? { trials: [trial] } : {} });
-    await db.query("update sprout_turn_rows set counted = true, first_ms = $2, created_at = now() - interval '1 day' where conversation_id = $1", [c.id, tried ? 3800 : 4100]);
+    await db.query("update sprout_turn_rows set first_ms = $2, created_at = now() - interval '1 day' where conversation_id = $1", [c.id, tried ? 3800 : 4100]);
     // Most of them liked, which is each model's own share of thumbs.
     await db.query("insert into sprout_corrections (conversation_id, turn, org_id, user_id, at, rating, rated_at) select $1, 'turn-' || i, $2, $3, now() - interval '1 day', case when i % $4 = 0 then 'down' else 'up' end, now() from generate_series(0, 41) i", [c.id, orgId, user, tried ? 6 : 9]);
   }
+  await foldTurns(ctx);
   await db.query("insert into sprout_limit_asks (id, org_id, user_id) values ('ask_preview', $1, $2)", [orgId, who.get('Web')![1]]);
   // Two people with a limit of their own: one part of it, and both.
   await setPersonLimits(db, orgId, who.get('Pilot')![0]!, ada.id, { dailyUsd: 25, blocked: false });

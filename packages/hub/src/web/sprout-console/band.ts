@@ -4,7 +4,7 @@ import { dayOf, monthStart } from '../../day.ts';
 import { chatsOn, sproutSettings } from '../../sprout/settings.ts';
 import type { SproutBand } from '../hub-map-shape.ts';
 import { sproutHref } from '../sprout-paths.ts';
-import { appTitles, count, countsIn, dollars, lastDays, peopleUse, share, usedIn } from './facts.ts';
+import { appTitles, count, countsIn, dollars, lastDays, peopleUse, share, usedIn, usedOf } from './facts.ts';
 import { asShare } from './home.ts';
 import { sproutNeeds, type SproutNeed } from './needs.ts';
 import { failsIn, grave, problemName, troubleIn } from './trouble.ts';
@@ -38,7 +38,7 @@ export async function sproutFacts(ctx: AppContext, orgId: string, map: boolean):
       troubled: new Set(trouble.map((t) => t.app)).size,
       ...(trouble[0] ? { trouble: `${problemName(trouble[0], title)} is failing` } : {}),
       stats: [
-        { label: 'Used it this week', value: `${count(used[0]!.size)} of ${count(folk.filter((u) => u.has).length)}` },
+        { label: 'Used it this week', value: `${count(usedOf(folk, used[0]!))} of ${count(folk.filter((u) => u.has).length)}` },
         { label: 'Answers that finished', value: finished === undefined ? 'None yet' : asShare(finished) },
         { label: 'Tool calls that failed', value: calls.n ? share(calls.fails, calls.n) : 'None yet' },
         { label: 'Spent this month', value: dollars(month.total('turn')) },

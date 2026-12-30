@@ -3,7 +3,7 @@ import { dayOf, monthKey, monthStart, timeZone } from '../../day.ts';
 import { ACTED_DAYS, remindedIn, type Reminded } from '../../sprout/old-items.ts';
 import type { SeatSettings } from '../../sprout/settings.ts';
 import { bar, link, row, section, type Act, type Block, type Field, type Part } from './blocks.ts';
-import { costEach, count, countsIn, dollars, FEW, peopleUse, share, type PersonUse } from './facts.ts';
+import { costEach, count, countsIn, dollars, FEW, peopleUse, share, usedIn, type PersonUse } from './facts.ts';
 import { SETTINGS, type At, type Page } from './page-kit.ts';
 
 interface Spent {
@@ -52,8 +52,9 @@ export const costPage: Page = async (a) => {
   const { ctx, p, s } = a;
   const db = ctx.dbRead;
   const today = dayOf();
-  const [folk, counts] = await Promise.all([peopleUse(db, p.orgId, s, today), countsIn(db, p.orgId, { from: dayOf(monthStart()), to: today })]);
-  const each = costEach(counts, folk, dayOf(monthStart()));
+  const soFar = { from: dayOf(monthStart()), to: today };
+  const [folk, counts, used] = await Promise.all([peopleUse(db, p.orgId, s, today), countsIn(db, p.orgId, soFar), usedIn(db, p.orgId, [soFar])]);
+  const each = costEach(counts, used[0]!);
   const total = counts.total('turn');
   const answers = counts.answers();
   const lost = counts.total('dead');
