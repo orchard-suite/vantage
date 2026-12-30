@@ -22,6 +22,7 @@ import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/cha
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 import { madeRowsOf, readRowOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
+import { turnCites, withNumbers, type TurnCites } from './sources.ts';
 import { newsRows, standingOf, type Asked, type MarkedRow, type NewsRow, type Standing } from './news-rows.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 import { isCardCall, type CardEntry } from './tool-card.ts';
@@ -69,6 +70,10 @@ type RowBody =
       /** The turn whose answer it is, once it ended well, which the person's thumb is for, and the thumb they pressed. */
       readonly answers?: string;
       readonly rating?: Rating;
+      /** Its words with a number after each fact that says what it rests on, as they are drawn; `text` is the words alone, as they are copied. */
+      readonly drawn?: string;
+      /** What those numbers lead to. */
+      readonly cites?: TurnCites;
     }
   /** The time, the copy button, and the Stopped mark of a turn's last reply, moved under the steps that followed it. */
   | { readonly kind: 'assistant-meta'; readonly id: string; readonly at: string; readonly text: string; readonly stopped: boolean; readonly fork?: string; readonly answers?: string; readonly rating?: Rating }
@@ -76,7 +81,7 @@ type RowBody =
   | ShownRow
   /** A thing Sprout made or changed, as a card under the steps that made it. */
   | MadeRow
-  /** The things a turn read or found, linked, under its answer. */
+  /** What a turn rests on, in one line under its answer. */
   | ReadRow
   /** The cards of the questions that wait on the person. */
   | AsksRow
@@ -227,9 +232,13 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           if (ended && entry.text.trim() === '') return null;
           const showMeta = ended !== undefined && terminalReplyIds.has(entry.id);
           // Each key the reply names reads as its title and opens its page, as the hub resolved it when the turn ended (VAN-0005).
-          const links = turns.get(entry.turn)?.things?.links;
-          const text = links ? linkEveryKey(entry.text, { get: (key) => links[key] }) : entry.text;
-          return { kind: 'message', role: 'assistant', id: entry.id, text, at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}), ...(showMeta && ended?.outcome === 'done' ? { answers: entry.turn, ...ratingOf(turns.get(entry.turn)) } : {}) };
+          const things = turns.get(entry.turn)?.things;
+          const links = things?.links;
+          const linked = (words: string): string => (links ? linkEveryKey(words, { get: (key) => links[key] }) : words);
+          const text = linked(entry.text);
+          const cites = things && entry.marks ? turnCites(entry.turn, things) : undefined;
+          const numbered = cites && entry.marks ? withNumbers(entry.text, entry.marks, cites) : entry.text;
+          return { kind: 'message', role: 'assistant', id: entry.id, text, ...(cites && numbered !== entry.text ? { drawn: linked(numbered), cites } : {}), at: (showMeta ? ended?.at : undefined) ?? entry.at, streaming: !ended && entry === last, showMeta, stopped: showMeta && ended?.outcome === 'stopped', ...(showMeta && ended?.point ? { fork: entry.turn } : {}), ...(showMeta && ended?.outcome === 'done' ? { answers: entry.turn, ...ratingOf(turns.get(entry.turn)) } : {}) };
         }
         case 'ask': {
           const { body } = entry;
@@ -420,7 +429,7 @@ function metaAfterTrailingWork(rows: readonly MarkedRow[]): MarkedRow[] {
 const endsTurn = (row: MarkedRow): boolean => row.kind === 'message' ? row.role === 'user' : row.kind === 'hub-mark' || row.kind === 'turn-fold' || row.kind === 'working' || row.kind === 'thinking' || row.kind === 'failure' || (row.kind === 'event' && row.event.type !== 'subagent');
 
 /**
- * What each ended turn read or found, and the questions it put before the
+ * What each ended turn rests on, and the questions it put before the
  * person, under the turn's last reply and whatever followed it in the
  * turn, so they read as the answer's own (VANW-151).
  */

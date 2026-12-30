@@ -5,6 +5,7 @@
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, Rating, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { OfferCard, OfferEnd } from '../../../../hub/src/sprout/offer-shape.ts';
+import type { Mark } from '../../../../hub/src/sprout/fact-marks.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine, SPROUT_NAME, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
 import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
@@ -21,7 +22,8 @@ interface Placed {
 export type Entry =
   /** `news`: what the hub woke the conversation with, one line each. `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
   | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true; readonly news?: readonly NewsLine[] })
-  | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
+  /** `marks`: where in its words a fact says what it rests on. */
+  | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string; readonly marks?: readonly Mark[] })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   /** `live`: what the runtime's gate told of a slow call that shows on a live card (ORC-0085). */
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly live?: ToolLive; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[]; readonly made?: readonly MadeThing[] } })
@@ -151,15 +153,16 @@ function swapLast<T>(list: readonly T[], is: (item: T) => boolean, change: (item
 }
 
 /** More of an answer's text or thinking: onto the part it belongs to, or a new part at the end. */
-function grow(entries: readonly Entry[], kind: 'text' | 'thinking', e: ConversationEvent & { readonly turn: string; readonly block: number; readonly delta: string }): readonly Entry[] {
+function grow(entries: readonly Entry[], kind: 'text' | 'thinking', e: ConversationEvent & { readonly turn: string; readonly block: number; readonly delta: string; readonly marks?: readonly Mark[] }): readonly Entry[] {
   const id = `${e.turn}:${e.block}`;
   const at = entries.findLastIndex((x) => x.kind === kind && (x.id === id || x.id.startsWith(`${id}:`)));
   // A message steered into the turn ends the block before it: what the agent writes after it reads below it.
   const crossed = at >= 0 && entries.slice(at + 1).some((x) => x.kind === 'message');
-  if (at < 0 || crossed) return [...entries, { kind, id: at < 0 ? id : `${id}:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, text: e.delta }];
+  if (at < 0 || crossed) return [...entries, { kind, id: at < 0 ? id : `${id}:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, text: e.delta, ...(e.marks ? { marks: e.marks } : {}) }];
   const next = entries.slice();
   const x = entries[at] as EntryOf<'text' | 'thinking'>;
-  next[at] = { ...x, text: x.text + e.delta };
+  const marks = e.marks?.map((m) => ({ ...m, at: m.at + x.text.length }));
+  next[at] = { ...x, text: x.text + e.delta, ...(marks ? { marks: [...((x.kind === 'text' && x.marks) || []), ...marks] } : {}) };
   return next;
 }
 
@@ -266,7 +269,7 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     case 'todos':
       return { ...c, ...at, todos: e.todos };
     case 'turn.things':
-      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, things: { sources: e.sources, links: e.links, asks: e.asks } })) };
+      return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, things: { sources: e.sources, links: e.links, asks: e.asks, ...(e.marks ? { marks: e.marks } : {}) } })) };
     case 'rated':
       return { ...c, ...at, turns: swapLast(c.turns, (t) => t.id === e.turn, ({ rating: _was, ...t }) => ({ ...t, ...(e.rating ? { rating: e.rating } : {}) })) };
     case 'task.started':

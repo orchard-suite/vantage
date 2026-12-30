@@ -38,6 +38,31 @@ For the last kind, Sprout reads this guide first. Its answer fits the version of
 
 If something is wrong, say so in the box: "The second slide is too long. Two lines at most." It changes the same slides. It does not start over.
 
+### Check what it rests on {#sources}
+
+A small number after a fact says where the fact came from.
+
+1. Point at the number. You see the exact words Sprout read, and where.
+2. Press it. The source opens beside the conversation, at those words.
+
+![A number pressed, and its source open beside the conversation](pictures/sprout-source.webp)
+
+On a phone, press the number, then **Open beside the chat**.
+
+The line under the answer names each app Sprout used. Press the line to open the whole list.
+
+![The list of what an answer rests on](pictures/sprout-sources.webp)
+
+| Part | What it holds |
+|---|---|
+| **Read** | Each thing Sprout opened. Press a name to see what it saw, and whether the thing has changed since |
+| **Searched** | The words it looked for, and how many matches came back. A match is not a thing it read. Press **Show matches** to see them |
+| **Not reached** | An app that did not answer, so nothing in the answer rests on it. Press the button beside it to try again |
+
+When the line says **No sources opened**, Sprout searched and opened nothing. Ask it to look closer before you count on the answer.
+
+A fact with no number is one Sprout did not tie to a source. It may still be right. Ask "Where did you get that?"
+
 ### Say if it was good {#thumbs}
 
 Under each answer are two thumbs.

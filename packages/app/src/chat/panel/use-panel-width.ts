@@ -57,7 +57,8 @@ const PREVIEW_PANEL: EdgeWidthSpec = {
   key: PANEL_WIDTH_STORAGE_KEY,
   min: PREVIEW_PANEL_MIN_WIDTH,
   initial: PREVIEW_PANEL_DEFAULT_WIDTH,
-  maxOf: (viewportWidth, row) => getPreviewPanelMaxWidth(viewportWidth, row?.clientWidth),
+  // The conversations share the row, and give way to the chat down to their own floor.
+  maxOf: (viewportWidth, row) => getPreviewPanelMaxWidth(viewportWidth, row ? row.clientWidth - ((row.firstElementChild as HTMLElement | null)?.offsetWidth ? LIST_WIDTH.min : 0) : undefined),
 };
 
 export function clampWidth(width: number, spec: EdgeWidthSpec, maxWidth: number): number {

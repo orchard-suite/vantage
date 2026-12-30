@@ -15,6 +15,7 @@ import type { UpdateTone } from './news-rows.ts';
 import { ForkFromResponseButton } from './rewind-controls.tsx';
 import { MessageTimestamp } from './row-parts.tsx';
 import type { TimelineRowOf } from './rows.ts';
+import { SourcesLine } from './sources-line.tsx';
 import { useAskedAgain } from './use-asked.ts';
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from './timestamp-format.ts';
 
@@ -119,49 +120,41 @@ export function CheckedInRow({ row, onToggle }: { readonly row: TimelineRowOf<'c
 }
 
 const LINKS_SHOWN = 4;
-type FootThing = TimelineRowOf<'update-foot'>['things'][number];
-/** A thing by its key with its title (VAN-0005). */
-const nameOf = (t: FootThing): string => (t.title && t.address && !t.title.includes(t.address) ? `${t.address} (${t.title})` : (t.title ?? t.address ?? t.link ?? ''));
 
-/** The things a wake was about, each as its key and title, on a line of their own: what the turn read comes before what it only found. */
-function FootLinks({ label, things }: { readonly label: string; readonly things: readonly FootThing[] }) {
+/** The items a wake was about that its turn did not read, each as its key and title (VAN-0005), on a line of their own. */
+function AboutLinks({ about }: { readonly about: TimelineRowOf<'update-foot'>['about'] }) {
   const open = use(OpenThingCtx);
   const [all, setAll] = useState(false);
-  const first = things.some((t) => t.how === 'read') ? [...things].sort((a, b) => Number(a.how === 'found') - Number(b.how === 'found')) : things;
-  const shown = all ? first : first.slice(0, LINKS_SHOWN);
+  const shown = all ? about : about.slice(0, LINKS_SHOWN);
   return (
     <p className="m-0 basis-full">
-      {label}
+      About
       {shown.map((t, i) => (
-        <span key={t.href ?? nameOf(t)}>
+        <span key={t.href}>
           {i ? ', ' : ' '}
-          {t.href ? (
-            <a
-              href={t.href}
-              className="text-accent-ink! no-underline! wrap-anywhere hover:underline! pointer-coarse:py-0.5"
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                e.preventDefault();
-                open(t.href!);
-              }}
-            >
-              {nameOf(t)}
-            </a>
-          ) : (
-            nameOf(t)
-          )}
+          <a
+            href={t.href}
+            className="text-accent-ink! no-underline! wrap-anywhere hover:underline! pointer-coarse:py-0.5"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              open(t.href);
+            }}
+          >
+            {t.title.includes(t.key) ? t.title : `${t.key} (${t.title})`}
+          </a>
         </span>
       ))}
-      {first.length > shown.length ? (
+      {about.length > shown.length ? (
         <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-sans text-muted text-s ms-2 hover:underline pointer-coarse:min-h-6" onClick={() => setAll(true)}>
-          {`and ${first.length - shown.length} more`}
+          {`and ${about.length - shown.length} more`}
         </button>
       ) : null}
     </p>
   );
 }
 
-/** What ends the words a line opens: when, how long the turn took, and what it read. */
+/** What ends the words a line opens: when, how long the turn took, and what it rests on. */
 export function UpdateFootRow({ row, onToggle }: { readonly row: TimelineRowOf<'update-foot'>; readonly onToggle: OnToggle }) {
   const { steps } = row;
   return (
@@ -180,8 +173,8 @@ export function UpdateFootRow({ row, onToggle }: { readonly row: TimelineRowOf<'
           {row.fork ? <ForkFromResponseButton turn={row.fork} /> : null}
         </span>
       ) : null}
-      {row.things.length ? <FootLinks label={row.things.some((t) => t.how === 'read') ? 'Read' : 'Found'} things={row.things} /> : null}
-      {row.about.length ? <FootLinks label="About" things={row.about.map((t) => ({ tool: 'read', how: 'read', address: t.key, title: t.title, href: t.href }))} /> : null}
+      {row.sources.length ? <div className="basis-full"><SourcesLine sources={row.sources} /></div> : null}
+      {row.about.length ? <AboutLinks about={row.about} /> : null}
     </div>
   );
 }

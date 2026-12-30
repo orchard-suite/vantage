@@ -71,8 +71,8 @@ export interface UpdateFootRow {
   /** The turn whose steps the label shows and hides; none when it has no steps folded. */
   readonly steps?: string;
   readonly expanded: boolean;
-  /** What the turn read or found. */
-  readonly things: ReadRow['things'];
+  /** What the turn rests on. */
+  readonly sources: ReadRow['sources'];
   /** The items its lines are about that it did not read. */
   readonly about: readonly { readonly key: string; readonly title: string; readonly href: string }[];
   readonly text?: string;
@@ -239,13 +239,13 @@ function wakeRows(mark: HubMark, rows: readonly TimelineRow[], { standing, opene
       else if (!NOTHING.test(row.text.trim())) note.push({ ...row, showMeta: false, stopped: false, ...under });
     }
     if (ended && first) {
-      const things = rows.flatMap((r) => (r.kind === 'read' ? r.things : []));
-      const read = new Set(things.map((t) => t.address));
+      const sources = rows.flatMap((r) => (r.kind === 'read' ? r.sources : []));
+      const read = new Set(sources.map((s) => s.address));
       const links = Object.assign({}, ...turns.map((t) => t.things?.links ?? {})) as NonNullable<Turn['things']>['links'];
       const about = [...new Set((mark.news ?? []).map((n) => n.key))].flatMap((key) => (links[key] && !read.has(key) ? [{ key, title: links[key].title ?? key, href: pathOf(links[key].url) }] : []));
       const said = reply?.kind === 'assistant-meta' || (reply?.kind === 'message' && reply.role === 'assistant') ? reply : undefined;
       const fold = steps.length === 1 ? steps[0] : undefined;
-      note.push({ kind: 'update-foot', id: `update-foot:${mark.id}`, at: turns.at(-1)?.ended?.at ?? mark.at, label, ...(fold ? { steps: fold.turn } : {}), expanded: fold?.expanded ?? false, things, about, ...(said && !NOTHING.test(said.text.trim()) ? { text: said.text } : {}), ...(said?.fork ? { fork: said.fork } : {}), ...under });
+      note.push({ kind: 'update-foot', id: `update-foot:${mark.id}`, at: turns.at(-1)?.ended?.at ?? mark.at, label, ...(fold ? { steps: fold.turn } : {}), expanded: fold?.expanded ?? false, sources, about, ...(said && !NOTHING.test(said.text.trim()) ? { text: said.text } : {}), ...(said?.fork ? { fork: said.fork } : {}), ...under });
     }
   }
 

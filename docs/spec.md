@@ -2869,6 +2869,16 @@ export interface IndexTarget {
   What an office chat needs that T3 Code never had (sources on an answer,
   the Send card, the file card, and the rest) is listed as Sprout's own,
   each with the record that decided it, and reported beside the rest.
+  Under an answer one closed line says what it rests on (VANW-7618): the
+  apps read, each with its icon and name, the searches made, and what was
+  not reached; it opens to Read, Searched, and Not reached. A fact the
+  agent marked `[^exact words]` carries a small number. The hub takes the
+  mark out of the words, and keeps the number only where a tool's answer
+  in that turn holds those words. The number shows them, and opens the
+  source beside the chat at that spot, as Sprout saw it. A web page's icon
+  is fetched once by the hub, only for a site the conversation read, over
+  https, from public addresses alone, and kept; a browser never asks the
+  site.
   The message box: a draft is kept for each
   conversation in the browser, across tabs and a reload; Enter sends,
   and while Sprout answers it queues, with Command or Control and Enter
