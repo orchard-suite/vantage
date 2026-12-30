@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.105.2](https://github.com/orchard-suite/vantage/compare/v11.105.1...v11.105.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say when a start is not in line yet ([de037f3](https://github.com/orchard-suite/vantage/commit/de037f31403d58bac3ce44ea8ab48b7cbe661b0d))
+
 ## [11.105.1](https://github.com/orchard-suite/vantage/compare/v11.105.0...v11.105.1) (2026-12-30)
 
 ### Bug Fixes
