@@ -34,12 +34,15 @@ test('the Jira tracker reads a project by JQL with basic auth into the ticket sh
       Labels: { type: 'choice', values: ['checkout'] },
       Components: { type: 'choice', values: ['Payments', 'Web'] },
       'Fix Versions': { type: 'choice', values: ['2.0'] },
+      'Affects Versions': { type: 'choice', values: ['1.0'] },
       'Due Date': { type: 'date', date: '2026-03-01' },
       'Original Estimate': { type: 'period', minutes: 480 },
       'Remaining Estimate': { type: 'period', minutes: 120 },
       'Time Spent': { type: 'period', minutes: 360 },
     });
     for (const [field, v] of Object.entries(epic!.fields)) expect([field, v.type]).toEqual([field, JIRA_FIELDS[field as keyof typeof JIRA_FIELDS]]);
+    // Its versions are named by id, so a version renamed in Jira is still the same one.
+    expect([epic!.versions, story!.versions]).toEqual([{ fixes: ['10201'], affects: ['10200'] }, undefined]);
     expect(epic!.links).toEqual([{ type: 'depends-on', key: 'CMT-7' }, { type: 'parent-for', key: 'BCN-2' }]);
     expect(story!.links).toEqual([{ type: 'subtask-of', key: 'BCN-1' }, { type: 'duplicates', key: 'BCN-9' }]);
     expect(epic!.attachments).toEqual([{ id: '20', name: 'flow.png', url: 'https://example.atlassian.net/rest/api/3/attachment/content/20', size: 4, contentType: 'image/png' }]);

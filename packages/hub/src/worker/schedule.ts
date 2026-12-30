@@ -26,7 +26,7 @@ import { waitingOutboxes } from '../events/outbox.ts';
 import { dueRoutines } from '../tracking/routine-fire.ts';
 import { dueInstalls } from '../jobs/fire.ts';
 import { waitingFires } from '../jobs/runner.ts';
-import { untoldOrgs } from '../jobs/ends.ts';
+import { endsOrgs } from '../jobs/ends.ts';
 import { shipOrgs } from '../tracking/ship-waits.ts';
 import { waitingOrgs as afterOrgs } from '../jobs/after.ts';
 import { queueReconcile } from '../indexing/reconcile.ts';
@@ -141,8 +141,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   // A change marks what it moves of the push; what changes with the clock alone is built again each hour, and a push sends only what moved.
   if (ctx.config.CATALOG_PUSH && cronMatches(WHOLE_CRON, at)) await askWholePush(ctx.db);
   if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await waitingFires(ctx, at)) await enqueue(ctx.db, { orgId, kind: 'job-send', payload: {}, dedupeKey: `job-send:${orgId}` });
-  // A job's run tells its person as it ends (VAN-6006): while a sent run is untold, the catalog is read for its end.
-  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await untoldOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });
+  // A job's run tells its person as it ends (VAN-6006): while a sent run is untold, its conversation is read for its end; and while a triage agent is on, what its ended runs left is seen to.
+  if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await endsOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });
   // A job waiting on another's run starts once that run ends, or never came (VAN-3217); each install follows its template when the runtime tells of it.
   if (cronMatches(NET_CRON, at)) for (const orgId of await afterOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-after', payload: {}, dedupeKey: `job-after:${orgId}` });
   for (const s of await scheduledConnectors(ctx.db)) {

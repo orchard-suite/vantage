@@ -4724,8 +4724,9 @@ views:
   leads into a full state, and says how many wait for that.
 - `who` names `author` (anyone who writes the space, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
-  item), `job` (the agent of a job installed in the item's space; a
-  person never holds it), or a role the type declares. It also names who
+  item), `lead` (a lead of the item's space, VAN-3179), `job` (the agent
+  of a job installed in the item's space; a person never holds it), `rule`
+  (a rule alone: no person or agent makes the move), or a role the type declares. It also names who
   among them makes it (VAN-3063): `people` (a person, never an agent
   acting for one), `agents` (an agent acting for someone in the role,
   never the person by hand), `proof` (the hub, on evidence), or a mix.
@@ -9070,8 +9071,15 @@ never fires a run (ORC-4007):
   there; the trigger names `items` and `first`. With `itself: true` the
   hub sends each new request, and each one answered by its asker, to
   the agent; with `itself: false` a person sends one with the Triage
-  button. Turning it off, removing it, or changing its trigger moves
-  every request still with it back to `new`, with a note. Beside its
+  button. Turned on, it is sent the requests already waiting in `new`
+  the same way: every one with `itself: true`, and those from outside
+  the team without. Setting `itself: true` later, or letting a stopped
+  space's jobs run again, does the same. One the agent itself handed
+  back, one whose asker answered back, and one with an open question
+  stay with people. Turning it off, removing it, or changing its trigger
+  moves every request still with it back to `new`, with a note. A request
+  its run left behind fires it again, or comes back
+  (guide#the-triage-job). Beside its
   own space, a triage run reads, never writes, every space that each
   asker of the requests waiting on it may open, short of a restricted
   one (VAN-3189), so it weighs a request against the program and
@@ -10729,6 +10737,21 @@ page.
 ### The triage job
 
 The triage job works each request sent to the space: duplicates, a question for the asker, or its type, priority, scope, owner, and size. It names the type before the request leaves triage. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
+
+- **It starts with what already waits.** Turned on, or set to triage by
+  itself, it is sent the requests already in `new`, and again those the
+  hub gave back when it was turned off. One it handed back itself stays
+  with people.
+- **A refused write is fixed and sent again.** When the hub refuses one
+  of the agent's writes, the agent reads why, fixes it, and sends it
+  again in the same run.
+- **A request it cannot finish is handed back.** Before its run ends, the
+  agent moves it to `new` with a note of what it tried and what it needs.
+- **The hub catches what is left.** A request still in `triaging` when
+  its run ended goes to a new run within minutes. Once two runs got to
+  it and neither sorted it, it goes back to `new` with a note. When a
+  run is held back, as at the job's budget, what waits goes back to
+  `new` at once, with why.
 
 ### The program job
 
@@ -12945,7 +12968,12 @@ to that link.
   Minor) unless the mapping names `Priority` itself, or `Priority: ~` to
   leave it out. A `Priority: ~` a mapping held before the hub carried the
   priority said nothing against it: the mirror's next run takes it out of
-  the mapping and carries the priority. To
+  the mapping and carries the priority. The issue type comes the same way,
+  as a `type` label: a choice, in the tracker's own words, that gains each
+  type the first time a ticket has it. So `type: Story` or
+  `type: "New Feature"` finds them, in any case, and a list groups by
+  Type. `Issue Type: ~` leaves it out, and an old one is taken out of the
+  mapping as the priority's is. To
   carry Labels, Components, and Original Estimate, the mapping says:
   `Labels: { label: tags }`, `Components: { label: components }`, and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.
@@ -13008,11 +13036,19 @@ to that link.
   name is refused while the mirror is live; cut it over first.
 - **What comes across.** Every issue, as an item of the type, numbered as
   in Jira, since the mirror's space takes the project key as its code: its title, body,
-  state, owner, asker (its reporter), labels, parent and links, comments
+  state, owner, asker (its reporter), type, labels, parent and links, comments
   as notes by their authors, Jira's history of who changed what and when,
   and its attachments as files the hub keeps. An attachment the connector
   has not carried yet is named under `## Attachments not here yet` in the
   item's body until it arrives.
+- **The tree.** A ticket's epic, or its parent task, is its parent here
+  (`part-of`), at any depth: a sub-task under a story under an epic. It
+  holds across types, and across projects of one site that are each
+  mirrored. An item whose parent is mirrored later joins it on a later
+  run, and items mirrored before the hub kept parents gain them on the
+  next runs, with no full read. So `under: SHOP-1` finds the whole
+  tree, a board's cards name the type and the parent, and
+  `SHOP-1/parts` draws the tree as a roadmap.
 - **Secrets never come across.** Every text a connector brings in (a
   ticket's title, body, fields, comments, and history; an entity's
   facts; a commit's diff) passes the secret guard before the hub stores
@@ -13030,8 +13066,8 @@ to that link.
   place is listed on the space's Settings and in the run's warnings,
   and stays listed until the mapping changes; the mirror's own answer
   (`GET /api/v1/workspaces/<slug>/mirror`) gives the mapping and the list.
-- **Workflow and boards.** Every run also reads the project's statuses
-  and boards (VAN-3052, VAN-3101). Each Jira status is one state of the
+- **Workflow and boards.** Every run also reads the project's statuses,
+  the moves its workflows allow, and its boards (VAN-3052, VAN-3101). Each Jira status is one state of the
   type, named as Jira names it, in the order Jira's boards show them, then
   the rest by category. A state keeps the class the mapping already gave
   its status (Canceled mapped to `dropped` stays parked); a new one takes
@@ -13042,8 +13078,7 @@ to that link.
   state, with the base's id, name, and class (Jira's To Do is `todo`,
   Canceled is parked), unless the mapping chose its class; the rest keep
   their own. The type names the base and draws the states as its own
-  lifecycle, `tracker-workflow`, free, since Jira's transitions are not
-  read; one that is the base as it stands draws none and follows it. So
+  lifecycle, `tracker-workflow`; one that is the base as it stands draws none and follows it. So
   the type reads as its difference from the base: what it adds and what
   it leaves out. A workflow several projects share becomes one base: the
   run that first finds a second project with the same workflow makes a
@@ -13069,12 +13104,48 @@ to that link.
   its connector's and follow Jira on every run; a view a person saves
   stays. What does not come across (a filter that does not translate or
   could not be read, NOT, `~`, a field the mapping does not keep, other
-  projects, a personal board, the transitions) is listed under
+  projects, a personal board, a rule on a move) is listed under
   Settings and in the mirror's answer, as `setup.notCarried`, with a
   line for each type's workflow: the base it landed on, what fits it
   poorly, and the shared base it builds on (`workflow of shop-jira/shop:
   lands on people-work; what fits it poorly: adds QA; leaves out In
   review`).
+- **Moves and who makes them.** The type draws only the moves Jira's
+  workflow allows (VAN-3175). A transition from any status is a move from
+  each of the others; two between the same two statuses are one move, for
+  whoever either lets through; types on several workflows in one type here
+  take the moves of each. Each move's `who` is one of the hub's own few
+  roles, the nearest to what Jira says: `author` (any member, and where
+  Jira names nobody), `lead`, `team-<slug>` (a role the mirror declares for
+  the team of the same name, when that team opens the space), `owner` for
+  the assignee or a person field, `asker` for the reporter, and `rule` for a
+  move Jira hides from everyone. People named by account, and a role or a
+  group with no team of its name here, go to `lead`, never to everyone;
+  make or grant the team, and the next run gives the move to it. Where Jira
+  asks for several at once, the narrowest stands. Jira's permission sets
+  are not carried. `setup.notCarried` lists each who with the role it
+  became, and each condition, check, action, trigger, and form no move
+  carries, by workflow and move. Reading workflows takes Administer Jira
+  on the connector's account (Administer projects for a workflow of the
+  project's own); without it the setup says why, and the type keeps the
+  moves of the last read, or stays free when there was none. A workflow
+  that lets any member go anywhere is a free lifecycle.
+- **Versions.** Every run also reads the project's versions, and each is a
+  milestone in the mirror's space (VAN-3175), an item of the type the
+  mirror makes there, `<space>/versions`. Its title is the version's name,
+  `date` its release date, `starts` its start date, `archived: yes` says
+  Jira archived it, and its body is the description. A released version is
+  Shipped, an archived one that never was is Dropped, and any other is
+  Planned, or Building once work toward it is under way. Jira alone
+  releases it: finished tickets never ship it while the mirror is live. A
+  ticket links `toward` each of its fix versions and `relates` to each
+  version it affects, by the version's id, so a rename breaks nothing.
+  Milestones number under a code of their own (`SHOPV-3`), so none takes a
+  ticket's number; after cutover they take the space's code, and the old
+  key still finds them. An open version deleted in Jira is dropped, and one
+  that shipped stays. A mirror made before the hub read versions owes one
+  full read, so every ticket links its own. Versions Jira refuses, or past
+  the newest 5,000, are named in `setup.notCarried`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

@@ -27,6 +27,7 @@ import { WatchCtx } from '../chat/timeline/watch-context.ts';
 import { PinDialog } from '../widgets/pin.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
+import { useStarted } from '../lib/started.ts';
 import { hasMore, ItemQuestion } from './item-question.tsx';
 import { Got } from './item-got.tsx';
 import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
@@ -56,6 +57,8 @@ export interface Starts {
   readonly menu: () => void;
   /** Resume: the reader's own run of it carries on from where it rests. The page says so as the run takes its next turn. */
   readonly again: () => void;
+  /** Starts work in line now, past all it waits on. */
+  readonly now: () => void;
   readonly on: (pick: StartPick) => void;
   /** The reader's other places to run it. */
   readonly others: readonly StartPick[];
@@ -82,9 +85,10 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
   const go = useCardStart(m.key, m.ahead, () => on());
   const menu = useStart(m.key, () => on(), true);
   const w = useWrite();
+  const started = useStarted();
   const first = m.start?.default;
   const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
-  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask ?? go.ask };
+  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), now: () => void w.run('PUT', '/api/v1/items', { item: m.key, start: 'now' }, () => started(m.key)), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask ?? go.ask };
 }
 
 /** The work type's road to done: what it passed, where it stands, what is ahead. */
@@ -239,8 +243,8 @@ export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; 
         );
       case 'start':
         return (
-          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : 'Start it now'} onClick={b.own ? starts.again : starts.press}>
-            <Icon name="play" size={14} />
+          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : 'Start it now'} onClick={b.own ? starts.again : b.now ? starts.now : starts.press}>
+            {b.bare ? null : <Icon name="play" size={14} />}
             {b.label}
           </button>
         );

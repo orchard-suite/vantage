@@ -1,17 +1,23 @@
 /**
  * Reads a Jira project's setup for its mirror (VAN-3052): the statuses
  * each issue type's workflow holds, with the category Jira files each in,
- * and every board on the project with its columns, their limits, and its
- * filter's JQL, with the custom fields the run reads by id and name. A board whose filter this account may not read keeps its
- * columns and says why its filter is missing. It reads only.
+ * the moves each workflow allows (`jira-workflows.ts`), every board on the
+ * project with its columns, their limits, and its filter's JQL, every
+ * version with its dates and whether it was released or archived, and the
+ * custom fields the run reads by id and name. A board whose filter this
+ * account may not read keeps its columns and says why its filter is
+ * missing, and workflows or versions it may not read are said, never a
+ * failed setup. It reads only.
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import type { JiraSource } from './jira.ts';
 import type { ExtraFields } from './jira-fields.ts';
-import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, type SetupBoard, type SetupStatus, type TrackerSetup } from './setup.ts';
+import { readJiraWorkflows } from './jira-workflows.ts';
+import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, SETUP_VERSIONS_MAX, VERSION_DESCRIPTION_MAX, type SetupBoard, type SetupStatus, type SetupVersion, type TrackerSetup } from './setup.ts';
 
 interface JiraTypeStatuses {
+  readonly id: string;
   readonly name: string;
   readonly statuses: readonly { readonly id: string; readonly name: string; readonly statusCategory?: { readonly key?: string } }[];
 }
@@ -24,6 +30,16 @@ interface JiraBoardPage {
 interface JiraBoardConfig {
   readonly filter?: { readonly id?: string };
   readonly columnConfig?: { readonly columns?: readonly { readonly name: string; readonly statuses?: readonly { readonly id: string }[]; readonly max?: number }[] };
+}
+
+interface JiraVersion {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly startDate?: string;
+  readonly releaseDate?: string;
+  readonly released?: boolean;
+  readonly archived?: boolean;
 }
 
 /** Jira's status categories, as the class each is. */
@@ -63,13 +79,33 @@ async function boardOf(ctx: ConnectorContext<JiraSource>, base: string, h: Recor
   }
 }
 
-/** The project's statuses and boards. */
+function versionOf(v: JiraVersion): SetupVersion {
+  const description = v.description?.trim().slice(0, VERSION_DESCRIPTION_MAX);
+  return { id: String(v.id), name: v.name.slice(0, 300), ...(description ? { description } : {}), ...(v.startDate ? { start: v.startDate.slice(0, 10) } : {}), ...(v.releaseDate ? { date: v.releaseDate.slice(0, 10) } : {}), released: v.released === true, archived: v.archived === true };
+}
+
+/** The project's versions, in Jira's own order. A project with more than a setup carries keeps its newest. */
+async function versionsOf(ctx: ConnectorContext<JiraSource>, base: string, h: Record<string, string>, project: string): Promise<NonNullable<TrackerSetup['versions']>> {
+  try {
+    const all = await fetchJson<JiraVersion[]>(ctx, `${base}/rest/api/3/project/${project}/versions`, { headers: h, expected: [400, 401, 403, 404] });
+    if (all.length <= SETUP_VERSIONS_MAX) return { list: all.map(versionOf) };
+    const newest = new Set([...all].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, SETUP_VERSIONS_MAX).map((v) => v.id));
+    return { list: all.filter((v) => newest.has(v.id)).map(versionOf), unread: `the project has ${all.length} versions, and only the newest ${SETUP_VERSIONS_MAX} come across` };
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+    return { list: [], unread: `they could not be read: ${refusal(err)}` };
+  }
+}
+
+/** The project's statuses, workflows, boards, and versions. */
 export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
   const h = await jiraHeaders(ctx, ctx.config);
   const project = encodeURIComponent(ctx.config.project);
-  const statuses = statusesOf(await fetchJson<JiraTypeStatuses[]>(ctx, `${base}/rest/api/3/project/${project}/statuses`, { headers: h }));
+  const types = await fetchJson<JiraTypeStatuses[]>(ctx, `${base}/rest/api/3/project/${project}/statuses`, { headers: h });
+  const statuses = statusesOf(types);
+  const { workflows, unread } = await readJiraWorkflows(ctx, base, h, types, extra);
   const listed: JiraBoardPage['values'][number][] = [];
   for (let at = 0; listed.length < SETUP_BOARDS_MAX; ) {
     const page = await fetchJson<JiraBoardPage>(ctx, `${base}/rest/agile/1.0/board?projectKeyOrId=${project}&startAt=${at}&maxResults=50`, { headers: h });
@@ -79,8 +115,9 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?:
   }
   const boards: SetupBoard[] = [];
   for (const b of listed.slice(0, SETUP_BOARDS_MAX)) boards.push(await boardOf(ctx, base, h, b));
+  const versions = await versionsOf(ctx, base, h, project);
   // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
   const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300) }));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length, fields: fields.length });
-  return { statuses, boards, ...(fields.length ? { fields } : {}) };
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, workflows: workflows?.length ?? 0, ...(unread ? { workflowsUnread: unread } : {}), boards: boards.length, fields: fields.length, versions: versions.list.length, ...(versions.unread ? { versionsUnread: versions.unread } : {}) });
+  return { statuses, ...(workflows ? { workflows } : {}), ...(unread ? { workflows_unread: unread } : {}), boards, versions, ...(fields.length ? { fields } : {}) };
 }

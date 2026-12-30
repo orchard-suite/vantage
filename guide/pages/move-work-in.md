@@ -27,6 +27,8 @@ For the first, ask: "Move the tickets of project SHOP into Beacon, with their co
 | In Jira | In Vantage |
 |---|---|
 | The ticket | An item, with a link back to the ticket |
+| Issue type | The type, in Jira's own words |
+| Epic or parent task | The item it is part of |
 | Status | The [stage](view:kinds) that fits. Your agent shows you the list before it starts. |
 | Assignee and reporter | The owner, and who asked for it |
 | Comments, with dates | The activity of the item |
@@ -45,7 +47,13 @@ A mirror is a space that shows a Jira project, or a set of Confluence pages. Nob
 
 To get one, an admin connects Jira first. See [Connect your systems](view:connectors). Then ask your agent: "Mirror the SHOP project into its own space."
 
+- Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
+- A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
+- Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - The space's settings list tickets that could not be placed, and why.
+- The kind takes the moves Jira allows. If Jira does not let work go from **To Do** to **Done**, neither does Vantage once you leave Jira.
+- Each move says who may make it: any member, the space's leads, a team, the person on the item, or only a rule. If a Jira role such as **QA leads** has no team here, the space's leads get its moves. Make a team with the same name, give it the space, and the next read hands the moves to that team.
+- The settings also list each Jira rule that did not come across, such as a form that opens on a move.
 - To start new work here while the old work stays in Jira, make a second space beside the mirror. Link new items to the old tickets.
 
 ## Stop using Jira later

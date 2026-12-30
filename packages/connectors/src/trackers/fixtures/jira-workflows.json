@@ -1,0 +1,253 @@
+{
+ "statuses": [
+  {
+   "id": "10000",
+   "statusReference": "ref-10000"
+  },
+  {
+   "id": "10001",
+   "statusReference": "ref-10001"
+  },
+  {
+   "id": "3",
+   "statusReference": "ref-3"
+  },
+  {
+   "id": "10002",
+   "statusReference": "ref-10002"
+  },
+  {
+   "id": "10003",
+   "statusReference": "ref-10003"
+  },
+  {
+   "id": "10004",
+   "statusReference": "ref-10004"
+  },
+  {
+   "id": "10005",
+   "statusReference": "ref-10005"
+  }
+ ],
+ "workflows": [
+  {
+   "id": "w-1",
+   "name": "BCN delivery",
+   "statuses": [
+    {
+     "statusReference": "ref-10000"
+    },
+    {
+     "statusReference": "ref-10001"
+    },
+    {
+     "statusReference": "ref-3"
+    },
+    {
+     "statusReference": "ref-10002"
+    },
+    {
+     "statusReference": "ref-10003"
+    },
+    {
+     "statusReference": "ref-10004"
+    },
+    {
+     "statusReference": "ref-10005"
+    }
+   ],
+   "transitions": [
+    {
+     "id": "1",
+     "name": "Create",
+     "description": "",
+     "type": "INITIAL",
+     "links": [],
+     "toStatusReference": "ref-10000",
+     "actions": [],
+     "validators": [],
+     "triggers": []
+    },
+    {
+     "id": "11",
+     "name": "Plan",
+     "description": "",
+     "type": "DIRECTED",
+     "links": [
+      {
+       "fromStatusReference": "ref-10000"
+      }
+     ],
+     "toStatusReference": "ref-10001",
+     "actions": [],
+     "validators": [],
+     "triggers": []
+    },
+    {
+     "id": "21",
+     "name": "Start",
+     "description": "",
+     "type": "DIRECTED",
+     "links": [
+      {
+       "fromStatusReference": "ref-10001"
+      }
+     ],
+     "toStatusReference": "ref-3",
+     "actions": [],
+     "validators": [],
+     "triggers": [],
+     "conditions": {
+      "operation": "ALL",
+      "conditions": [
+       {
+        "ruleKey": "system:restrict-issue-transition",
+        "parameters": {
+         "accountIds": "allow-assignee,acct-ada,acct-bob"
+        }
+       }
+      ],
+      "conditionGroups": []
+     }
+    },
+    {
+     "id": "31",
+     "name": "Ready for QA",
+     "description": "",
+     "type": "DIRECTED",
+     "links": [
+      {
+       "fromStatusReference": "ref-3"
+      }
+     ],
+     "toStatusReference": "ref-10002",
+     "actions": [
+      {
+       "ruleKey": "system:change-assignee",
+       "parameters": {
+        "type": "to-lead"
+       }
+      },
+      {
+       "ruleKey": "system:reindex-issue",
+       "parameters": {}
+      }
+     ],
+     "validators": [
+      {
+       "ruleKey": "system:validate-field-value",
+       "parameters": {
+        "ruleType": "fieldRequired",
+        "fieldsRequired": "customfield_10050,duedate"
+       }
+      }
+     ],
+     "triggers": [],
+     "conditions": null,
+     "transitionScreen": {
+      "ruleKey": "system:transition-screen",
+      "parameters": {
+       "screenId": "10"
+      }
+     }
+    },
+    {
+     "id": "41",
+     "name": "Pass",
+     "description": "",
+     "type": "DIRECTED",
+     "links": [
+      {
+       "fromStatusReference": "ref-10002"
+      },
+      {
+       "fromStatusReference": "ref-10003"
+      }
+     ],
+     "toStatusReference": "ref-10004",
+     "actions": [],
+     "validators": [
+      {
+       "ruleKey": "system:check-permission-validator",
+       "parameters": {
+        "permissionKey": "CLOSE_ISSUES"
+       }
+      }
+     ],
+     "triggers": [],
+     "conditions": {
+      "operation": "ALL",
+      "conditions": [
+       {
+        "ruleKey": "system:separation-of-duties",
+        "parameters": {
+         "fromStatusId": "3",
+         "toStatusId": "10002"
+        }
+       }
+      ],
+      "conditionGroups": [
+       {
+        "operation": "ANY",
+        "conditions": [
+         {
+          "ruleKey": "system:restrict-issue-transition",
+          "parameters": {
+           "roleIds": "10100"
+          }
+         },
+         {
+          "ruleKey": "system:restrict-issue-transition",
+          "parameters": {
+           "groupIds": "g-qa"
+          }
+         }
+        ],
+        "conditionGroups": []
+       }
+      ]
+     },
+     "transitionScreen": null
+    },
+    {
+     "id": "51",
+     "name": "Shipped by the build",
+     "description": "",
+     "type": "DIRECTED",
+     "links": [
+      {
+       "fromStatusReference": "ref-3"
+      }
+     ],
+     "toStatusReference": "ref-10004",
+     "actions": [],
+     "validators": [],
+     "triggers": [],
+     "conditions": {
+      "operation": "ALL",
+      "conditions": [
+       {
+        "ruleKey": "system:restrict-from-all-users",
+        "parameters": {
+         "restrictMode": "users"
+        }
+       }
+      ],
+      "conditionGroups": []
+     }
+    },
+    {
+     "id": "61",
+     "name": "Cancel",
+     "description": "",
+     "type": "GLOBAL",
+     "links": [],
+     "toStatusReference": "ref-10005",
+     "actions": [],
+     "validators": [],
+     "triggers": []
+    }
+   ]
+  }
+ ]
+}

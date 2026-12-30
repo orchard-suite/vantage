@@ -142,7 +142,9 @@ An agent job that works only for you may drop your own tasks too. It never drops
 
 | It says | Meaning |
 |---|---|
-| Ready | Nothing is in its way |
+| Ready | Nothing is in its way. It waits until someone presses **Start** |
+| In line | It is started, and begins by itself when its turn comes. You have nothing to do. **Start ahead of its turn** begins it now |
+| In a plan | Its [plan](view:plans) has not been started. Open the plan and start it, and this gets in line. **Start only this one** begins it alone |
 | Building | Someone, or an agent, is on it |
 | Needs your answer | It stopped on [a question for you](view:questions) |
 | Needs you | Its agent stopped and waits for you. Press **Open the conversation** and answer it there. |
