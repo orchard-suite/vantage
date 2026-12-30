@@ -52,12 +52,12 @@ pictures:
   - {name: road-next, at: '/w/beacon?tab=work&group=epic', crop: {height: 640}}
   - {name: road-risk, at: /w/beacon, size: {width: 1300, height: 1500}, crop: {x: 12, y: 105, width: 600, height: 300}, box: ['link "See the path"']}
   # The map
-  - {name: map-page, at: '/orchestrate?tab=map', crop: {height: 700}}
+  - {name: map-page, at: '/orchestrate?tab=map'}
   - {name: map-tile, at: '/orchestrate?tab=map', crop: {x: 110, y: 100, width: 706, height: 560}, steps: [{press: "css .otl:has-text('A clerk changes a price')"}]}
   - {name: map-order, at: '/orchestrate?tab=map', crop: {height: 460}, steps: [{press: 'css button:has-text("Ember") >> nth=0'}]}
   - {name: map-first, at: '/orchestrate?tab=map', crop: {x: 316, y: 398, width: 650, height: 494}, box: ['css button:has-text("Put this first")'], steps: [{press: 'css .otl:has-text("A return refunds itself")'}]}
   - {name: map-point, at: '/orchestrate?tab=map', crop: {y: 50, height: 900}, steps: [{show: 'css .otl >> nth=5'}]}
-  - {name: map-color, at: '/orchestrate?tab=map', crop: {height: 700}, box: ['button "Blocked"'], steps: [{press: 'button "Blocked"'}]}
+  - {name: map-color, at: '/orchestrate?tab=map', box: ['button "Blocked"'], steps: [{press: 'button "Blocked"'}]}
   # Goals
   - {name: goals-picture, at: /goals}
   - {name: goals-tree, at: '/goals?view=tree', crop: {height: 700}}

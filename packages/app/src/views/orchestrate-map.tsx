@@ -16,7 +16,7 @@ import { Filters } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
 import { Card } from './orchestrate-card.tsx';
 import { onePlace } from './orchestrate-starts.ts';
-import { bandsIn, itemsOf, programsOf, sumsOf, type Bands, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
+import { bandsIn, itemsOf, keyOf, programsOf, sumsOf, type Bands, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
 import { picks, usePicks } from './orchestrate-visit.ts';
 import { mapWaits, WaitLines } from './orchestrate-waits.tsx';
 
@@ -54,14 +54,14 @@ function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box:
   const sub = box.w > 96 && box.h >= 48;
   const behind = sub && box.h >= 84 ? t.behind : undefined;
   const lines = Math.floor((box.h - (sub ? 32 : 14) - (behind ? 18 : 0)) / 16);
-  const says = `${t.title}: ${t.sub}${t.behind ? `, ${t.behind}` : ''}${t.first ? '. Start here' : ''}`;
+  const says = `${t.title}: ${t.sub}${t.behind ? `, ${t.behind}` : ''}`;
   const share = (n: number): string => `${(100 * n) / t.sum.open}%`;
   return (
     <div
       role="button"
       tabIndex={0}
       data-tile={t.key}
-      className={`otl ${t.tone}${t.first ? ' first' : ''}${on ? ' on' : ''}`}
+      className={`otl ${t.tone}${t.first ? ` first ${t.first}` : ''}${on ? ' on' : ''}`}
       style={place(box, 2)}
       title={says}
       aria-label={says}
@@ -200,8 +200,26 @@ export function MapTab() {
         {p.in ? null : <Teams />}
       </div>
       {at && w && w <= PHONE ? createPortal(<Card key={at.tile.key} t={at.tile} close={shut} />, box.current!.closest('.oz')!) : null}
+      <Key tiles={tiles.map((t) => t.tile)} />
       <Dock />
     </div>
+  );
+}
+
+/** What the colors on the map mean, at its foot: the bar of picks stands in its place. */
+function Key({ tiles }: { readonly tiles: readonly Tile[] }) {
+  const { p } = useOz();
+  const lines = keyOf(p.lens, tiles);
+  if (!lines.length) return null;
+  return (
+    <ul className="mkey" aria-label="What the colors mean">
+      {lines.map((l) => (
+        <li key={l.says}>
+          <i className={`kchip ${l.tone}${l.first ? ` first ${l.first}` : ''}`} aria-hidden="true" />
+          {l.says}
+        </li>
+      ))}
+    </ul>
   );
 }
 

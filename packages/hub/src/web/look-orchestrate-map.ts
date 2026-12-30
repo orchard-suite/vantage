@@ -5,7 +5,7 @@
  * which is a sheet at the foot of a phone. A tile's color is a token mixed
  * toward the page, so its words read on it in both themes.
  */
-const tone = (name: string, group: string, part: number): string => `.oz .otl.${name}{background:color-mix(in srgb,var(--group-${group}) ${part}%,var(--sunken))}`;
+const tone = (name: string, group: string, part: number): string => `.oz :is(.otl,.kchip).${name}{background:color-mix(in srgb,var(--group-${group}) ${part}%,var(--sunken))}`;
 
 export const ORCHESTRATE_MAP_CSS = `
 .oz .tm{position:relative;margin:0 18px 18px}
@@ -21,9 +21,10 @@ export const ORCHESTRATE_MAP_CSS = `
 .oz .otl .n{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);text-align:left}
 .oz .otl small{display:block;font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--muted) 70%,var(--ink));margin-top:2px}
 .oz .otl .holds{color:var(--accent-ink)}
-.oz .otl.first{box-shadow:inset 0 0 0 2px var(--accent)}
-.oz .otl.first.none{background:var(--accent)}
-.oz .otl.first.none :is(.n,small){color:var(--on-accent)}
+.oz .mkey{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:9px 18px;list-style:none;background:var(--raise);border-top:1px solid var(--line2);font-size:var(--fs-s);line-height:16px;color:var(--ink2);white-space:nowrap}
+.oz .mkey li{display:inline-flex;align-items:center;gap:5px}
+.oz .wkb:has(>.tray) .mkey{display:none}
+.oz .kchip{width:14px;height:14px;padding:0;border-radius:var(--r-xs);border:1px solid var(--line2);background:color-mix(in srgb,var(--tile) 70%,var(--sunken))}
 .oz .bandh{position:absolute;display:flex;gap:7px;align-items:baseline;margin:0;padding:4px 2px 8px;font:var(--w-strong) var(--fs-m)/18px var(--font);white-space:nowrap;overflow:hidden}
 .oz .bandh span{color:var(--muted);font-weight:400;font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis}
 .oz .otl .bar{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;background:transparent;height:3px}
@@ -40,6 +41,10 @@ ${tone('calm', 'building', 11)}
 ${tone('rest', 'ready', 17)}
 ${tone('watch', 'ready', 17)}
 ${tone('bad', 'waiting', 22)}
+.oz :is(.otl,.kchip).first{box-shadow:inset 0 0 0 2px var(--accent)}
+.oz .kchip.first{border:0}
+.oz :is(.otl,.kchip).first.full{background:var(--accent)}
+.oz .otl.full :is(.n,small){color:var(--on-accent)}
 .oz .crumb{display:inline-flex;gap:7px;align-items:center;color:var(--muted);margin-right:6px}
 .oz .crumb button{background:none;border:0;color:var(--accent-ink);font:inherit;cursor:pointer;padding:4px 0}
 .oz .crumb b{color:var(--ink);font-weight:var(--w-medium)}
@@ -67,6 +72,7 @@ ${tone('bad', 'waiting', 22)}
 .oz .tms b{color:var(--ink);font-weight:var(--w-medium)}
 @container main (max-width:700px){
 .oz .tm{margin:0 12px 24px}
+.oz .mkey{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:9px 14px}
 .oz .card.sheet{left:10px!important;right:10px;bottom:10px;top:auto!important;width:auto;max-height:78%;z-index:12}
 .oz .acts>:is(button,a){min-height:44px;align-content:center}
 .oz .oseg{overflow-x:auto;max-width:100%}
