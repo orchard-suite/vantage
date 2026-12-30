@@ -840,6 +840,7 @@ features:
     - GET /api/v1/intake
     - POST /api/v1/items/:item/align
     - POST /api/v1/items/:item/suggest
+    - GET /api/v1/workspaces/:workspace/lanes
     pages: [/request/:at]
     jobs: [job-intake]
 - id: insights

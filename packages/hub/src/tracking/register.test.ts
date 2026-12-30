@@ -3,6 +3,7 @@ import { headVersionOf, world } from '../testing.ts';
 import { silentLogger } from '../log.ts';
 import { kindNamed } from './kinds.ts';
 import { relayKinds } from './register.ts';
+import { convertWhole } from './kind-convert.ts';
 import { link, move, put } from './write.ts';
 
 /** A team's work, built on the shipped work item, with a label and a role of its own. */
@@ -17,20 +18,32 @@ kind:
 views: []
 `;
 
-/** A kind drawn from scratch, with a lifecycle of its own and no base. */
-const DRAWN = (extra = '') => `title: Requests
-kind: { prefix: REQ, name: Requests, base: work-item, labels: [{ name: cost, type: number }], lifecycle: flow }
+/** Requests: the work item with steps of its own, each other state left out. */
+const REQUESTS = `title: Requests
+kind:
+  prefix: REQ
+  name: Requests
+  base: work-item
+  labels: [{ name: cost, type: number }]
+  changes:
+    states: [{ id: sent, text: Sent, class: in-progress, after: open }]
+    moves: [{ from: open, to: sent, label: send }]
+    leave_out: { states: [doing, review, dropped, aside] }
+`;
+
+/** A kind that builds on nothing, and so draws its whole lifecycle. */
+const LOOSE = `title: Requests
+kind: { prefix: REQ, name: Requests, lifecycle: flow }
 views:
   - id: flow
     kind: lifecycle
     title: How a request moves
     states:
       - { id: asked, text: Asked, class: not-started }
-${extra}      - { id: done, text: Done, class: done }
+      - { id: done, text: Done, class: done }
     moves:
       - { from: asked, to: done, label: finish }
 `;
-
 
 const kinds = world(async (t) => {
   const ada = await t.bearer('ada');
@@ -85,7 +98,7 @@ describe('a kind built on another kind', () => {
 
   test('a chain of bases that ends at a kind built on nothing is refused', async () => {
     const s = await seeded();
-    expect((await s.save(s.ada, s.adaWs, DRAWN().replace("base: work-item, ", ""))).status).toBe(201);
+    expect((await s.save(s.ada, s.adaWs, LOOSE)).status).toBe(201);
     // A kind that builds on nothing ends no chain at a shipped kind.
     const loose = await s.save(s.ada, s.adaWs, `title: Small requests\nkind: { prefix: SR, name: Small requests, base: REQ }\nviews: []\n`);
     expect(loose.status).toBe(400);
@@ -104,6 +117,79 @@ describe('a kind built on another kind', () => {
 });
 
 describe('a change to a base reaches every kind built on it', () => {
+  // The states and moves of `def`, as a person says them.
+  const says = (d: Awaited<ReturnType<Awaited<ReturnType<typeof seeded>>['def']>>) => ({ states: d.states.map((x) => x.text), moves: d.moves.map((m) => `${m.from} to ${m.to}: ${m.label}`) });
+  const STEPS = `${BASE.replace('views: []\n', '')}  changes:
+    states:
+      - { id: doing, text: Building }
+      - { id: qa, text: In QA, class: in-progress, after: doing }
+    moves:
+      - { from: doing, to: qa, label: hand to QA }
+      - { from: qa, to: review, label: passed }
+`;
+  /** A kind with steps of its own: one stage renamed, one added, one move narrowed. */
+  const OWN = `title: Checkout work
+kind:
+  prefix: CW
+  name: Checkout work
+  base: SW
+  changes:
+    states:
+      - { id: review, text: Peer review }
+      - { id: security, text: Security check, class: in-progress, after: review }
+    moves:
+      - { from: review, to: security, label: clear it }
+      - { from: security, to: done, label: cleared, who: [owner] }
+`;
+
+  test('a stage the base renames, and a stage and a move it gains, reach a kind that changed other stages, and the kinds on that', async () => {
+    const s = await seeded();
+    for (const y of [OWN, `title: Till work\nkind: { prefix: TW, name: Till work, base: CW, changes: { states: [{ id: done, text: Rung up }] } }\n`]) expect((await s.save(s.ada, s.adaWs, y)).status).toBe(201);
+    const before = says(await s.def('CW'));
+    expect(before.states).toEqual(['Open', 'Doing', 'Peer review', 'Security check', 'Done', 'Dropped', 'Set aside']);
+    expect((await s.save(s.ada, s.adaWs, STEPS, s.baseSlug)).status).toBe(200);
+    const after = says(await s.def('CW'));
+    expect(after.states).toEqual(['Open', 'Building', 'In QA', 'Peer review', 'Security check', 'Done', 'Dropped', 'Set aside']);
+    expect(after.moves).toEqual(expect.arrayContaining([...before.moves, 'doing to qa: hand to QA', 'qa to review: passed']));
+    expect(says(await s.def('TW')).states).toEqual(['Open', 'Building', 'In QA', 'Peer review', 'Security check', 'Rung up', 'Dropped', 'Set aside']);
+    // A start lays them the same way.
+    expect(await relayKinds(s.t.ctx.db, silentLogger)).toBe(0);
+  });
+
+  test('a base that takes away a stage a kind changed is refused, naming the kind; one it left out goes with no word', async () => {
+    const s = await seeded();
+    expect((await s.save(s.ada, s.adaWs, OWN)).status).toBe(201);
+    expect((await s.save(s.ada, s.adaWs, `title: Till work\nkind: { prefix: TW, name: Till work, base: SW, changes: { leave_out: { states: [review, doing] } } }\n`)).status).toBe(201);
+    const leaves = (id: string) => `${BASE.replace('views: []\n', '')}  changes: { leave_out: { states: [${id}] } }\n`;
+    const refused = await s.save(s.ada, s.adaWs, leaves('review'), s.baseSlug);
+    expect(refused.status).toBe(400);
+    expect(refused.message).toContain('kind ada/checkout-work: kind Checkout work changes state review, which its base does not draw');
+    expect((await s.save(s.ada, s.adaWs, leaves('doing'), s.baseSlug)).status).toBe(200);
+    expect(says(await s.def('TW')).states).toEqual(['Open', 'Done', 'Dropped', 'Set aside']);
+    // A name that is no state of the base is a slip where a person saves it.
+    const slip = await s.save(s.ada, s.adaWs, OWN.replace('    moves:\n', '    leave_out: { states: [reveiw] }\n    moves:\n'), 'checkout-work');
+    expect(slip.message).toContain('leaves out state reveiw, which SW does not draw');
+  });
+
+  test('a whole lifecycle over a base is refused with the changes to write, and one an older release kept is written as them, its steps the same', async () => {
+    const s = await seeded();
+    const whole = LOOSE.replace('name: Requests,', 'name: Requests, base: SW,');
+    const refused = await s.save(s.ada, s.adaWs, whole);
+    expect(refused.status).toBe(400);
+    expect(refused.message).toContain('leave_out:\n    states: [ open, doing, review, dropped, aside ]');
+    expect((await s.save(s.ada, s.adaWs, `title: Requests\nkind: { prefix: REQ, name: Requests, base: SW }\n`)).status).toBe(201);
+    // As a release before this one stored it.
+    await s.t.ctx.db.query("update versions set yaml = $1 where id = (select head_version_id from documents where slug = 'requests')", [whole]);
+    await relayKinds(s.t.ctx.db, silentLogger);
+    const before = await s.def('REQ');
+    expect(before.drawnIn).toEqual({ view: 'flow' });
+    expect(await convertWhole(s.t.ctx)).toBe(1);
+    const now = await s.def('REQ');
+    expect(says(now)).toEqual(says(before));
+    expect(now.drawnIn).toEqual({ view: 'lifecycle', shipped: 'work-item', changed: true });
+    expect(await convertWhole(s.t.ctx)).toBe(0);
+  });
+
   const CW = `title: Checkout work\nkind: { prefix: CW, name: Checkout work, base: SW }\nviews: []\n`;
   const TW = `title: Till work\nkind: { prefix: TW, name: Till work, base: CW }\nviews: []\n`;
 
@@ -119,27 +205,27 @@ describe('a change to a base reaches every kind built on it', () => {
   test('a change that drops a state an item of a dependent kind is in is refused, naming the kind and the item', async () => {
     const s = await seeded();
     const p = s.ada.principal;
-    expect((await s.save(s.ada, s.adaWs, DRAWN('      - { id: review, text: In review, class: in-progress }\n').replace('to: done, label: finish }', 'to: review, label: send }\n      - { from: review, to: done, label: finish }'))).status).toBe(201);
+    expect((await s.save(s.ada, s.adaWs, REQUESTS)).status).toBe(201);
     expect((await s.save(s.ada, s.adaWs, `title: Big requests\nkind: { prefix: BR, name: Big requests, base: REQ }\nviews: []\n`)).status).toBe(201);
-    expect((await s.def('BR')).drawnIn).toEqual({ view: 'flow', kind: 'REQ' });
+    expect((await s.def('BR')).drawnIn).toEqual({ view: 'lifecycle', kind: 'REQ' });
     await put(s.t.ctx, p, { kind: 'BR', title: 'A new till' }, 'p1');
-    await move(s.t.ctx, p, 'ADA-1', { to: 'review' }, 'm1');
+    await move(s.t.ctx, p, 'ADA-1', { to: 'sent' }, 'm1');
     const slug = (await s.t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'REQ')"))[0]!.slug;
-    const r = await s.save(s.ada, s.adaWs, DRAWN(), slug);
+    const r = await s.save(s.ada, s.adaWs, REQUESTS.replace(/ {4}(states|moves): \[.*\n/g, ''), slug);
     expect(r.status).toBe(400);
-    expect(r.message).toContain('kind ada/big-requests has 1 item(s) in state review (ADA-1)');
-    expect((await s.def('REQ')).states.map((x) => x.id)).toContain('review');
+    expect(r.message).toContain('kind ada/big-requests has 1 item(s) in state sent (ADA-1)');
+    expect((await s.def('REQ')).states.map((x) => x.id)).toContain('sent');
   });
 
   test('a change that drops a label a dependent kind relies on is refused, and so is dropping the base', async () => {
     const s = await seeded();
-    const needs = `title: Costed requests\nkind: { prefix: CR, name: Costed requests, base: REQ, lifecycle: flow }\nviews:\n  - id: flow\n    kind: lifecycle\n    title: How it moves\n    states:\n      - { id: asked, text: Asked, class: not-started }\n      - { id: done, text: Done, class: done }\n    moves:\n      - { from: asked, to: done, label: finish, needs: [label:cost] }\n`;
-    expect((await s.save(s.ada, s.adaWs, DRAWN())).status).toBe(201);
+    const needs = `title: Costed requests\nkind: { prefix: CR, name: Costed requests, base: REQ, changes: { moves: [{ from: open, to: done, needs: [label:cost] }] } }\n`;
+    expect((await s.save(s.ada, s.adaWs, REQUESTS)).status).toBe(201);
     expect((await s.save(s.ada, s.adaWs, needs)).status).toBe(201);
     const slug = (await s.t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'REQ')"))[0]!.slug;
-    const r = await s.save(s.ada, s.adaWs, DRAWN().replace(', labels: [{ name: cost, type: number }]', ''), slug);
+    const r = await s.save(s.ada, s.adaWs, REQUESTS.replace('  labels: [{ name: cost, type: number }]\n', ''), slug);
     expect(r.status).toBe(400);
-    expect(r.message).toContain('kind ada/costed-requests: the move from asked to done needs label cost, which kind Costed requests does not have');
+    expect(r.message).toContain('kind ada/costed-requests: the move from open to done needs label cost, which kind Costed requests does not have');
     const gone = await s.save(s.ada, s.adaWs, 'title: Requests\nviews: []\n', slug);
     expect(gone.status).toBe(400);
     expect(gone.message).toContain('kinds ada/costed-requests build on ada/requests, so it keeps its kind block');

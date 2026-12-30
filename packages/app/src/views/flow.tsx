@@ -30,9 +30,9 @@ function Origin({ o }: { readonly o: Flow['origin'] }) {
       <b>{o.name}</b>
     );
     return o.own ? (
-      <span>Builds on {name}, and draws its own steps.</span>
+      <span>Builds on {name}, and changes some of its steps: a fix to the rest reaches this kind too.</span>
     ) : (
-      <span>Builds on {name}, and uses its steps: a fix to them reaches this kind too. A change saved here makes this kind draw its own.</span>
+      <span>Builds on {name}, and uses its steps: a fix to them reaches this kind too. A change saved here is this kind's own, and the rest still follows.</span>
     );
   }
   return (

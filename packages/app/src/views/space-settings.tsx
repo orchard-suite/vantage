@@ -16,6 +16,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
 import { BuildersSec, LimitReached } from './space-builders.tsx';
+import { LanesSec } from './space-lanes.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
@@ -454,6 +455,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.members ? <MembersSec slug={m.slug} m={m.members} /> : null}
       {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
+      {m.lanes ? <LanesSec slug={m.slug} l={m.lanes} /> : null}
       {m.builders ? <BuildersSec slug={m.slug} b={m.builders} /> : null}
       {m.sprout ? <SpaceSproutSec key={m.sprout.version} s={m.sprout} /> : null}
       {m.voice ? (

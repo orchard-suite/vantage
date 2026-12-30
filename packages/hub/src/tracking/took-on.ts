@@ -6,7 +6,7 @@
  */
 import type { LifecycleState } from '@vantage/model';
 import type { Db } from '../db/db.ts';
-import { askerStanding } from '../filers.ts';
+import { takesOn } from '../filers.ts';
 import { askedOutside } from './align-read.ts';
 import { itemTransaction } from './feed.ts';
 import { kindAct, membersOf, namedBy } from './gate.ts';
@@ -16,7 +16,7 @@ import { append, HUB, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 
 /**
- * Where a new item starts (VAN-3214). Work a member of its space's team
+ * Where a new item starts (VAN-3214). Work someone who writes its space
  * files is taken on by its filing: on a kind whose first state is its
  * inbox, it starts where the inbox's one plain move on leads, and its
  * `created` event names the inbox it never waited in. A request from
@@ -32,9 +32,9 @@ export function startOf(def: KindDef, byTeam: boolean): { readonly state: Lifecy
   return plain.length === 1 && plain[0] ? { state: plain[0], tookOn: start.id } : { state: start };
 }
 
-/** Whether a new item's asker files as one of its space's team: a member of the space, read now. */
+/** Whether a new item's asker files as one of its space's team: they write the space, and their lane is not weighed, read now. */
 export async function filedByTeam(db: Db, workspaceId: string, askerId: string | null): Promise<boolean> {
-  return !!askerId && (await askerStanding(db, workspaceId, askerId)) === 'member';
+  return !!askerId && (await takesOn(db, workspaceId, askerId));
 }
 
 /** Where one item moves on to from its inbox, when its team filed it and it never left; read under the item's lock when `lock` says so. */

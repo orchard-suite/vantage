@@ -8,7 +8,7 @@
  * per thing it is about, however often it is found.
  */
 import { jobActsFor } from '../jobs/triage.ts';
-import { stepsIn } from './steps.ts';
+import { stepsOf } from './lanes.ts';
 import { scopeNamed } from '../scopes/repo.ts';
 import { ruleLabels } from './rules.ts';
 import type { AppContext } from '../context.ts';
@@ -120,7 +120,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const scopeName = a.data.type === 'created' && a.after.scope ? (await scopeNamed(ctx.db, a.after.orgId, a.after.scope))?.name : undefined;
       const selfOff = (await selfApprovalOffIn(ctx.db, [a.after.workspaceId])).has(a.after.workspaceId);
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
-      const steps = (await stepsIn(ctx.db, [a.after.workspaceId])).get(a.after.workspaceId);
+      const steps = await stepsOf(ctx.db, a.after);
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
       const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
       const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFrom(ctx.db, a.after) : [];
