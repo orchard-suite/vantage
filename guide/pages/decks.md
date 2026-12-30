@@ -31,6 +31,8 @@ A good first request names the reader: "Explain our release process in five slid
 
 Sprout changes those parts and leaves the rest alone.
 
+When a comment is finished, its number moves off the slide and into the bar under it, so you see the new slide clean. Point at a number to see where the comment was. Press it to read what came of it.
+
 ## Present it
 
 Press the triangle at the top right, or the **P** key. The slide fills the screen.

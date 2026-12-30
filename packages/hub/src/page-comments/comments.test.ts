@@ -12,7 +12,7 @@ import { findItem } from '../tracking/access.ts';
 import { beat } from '../tracking/liveness.ts';
 import { listsFor } from '../tracking/projects.ts';
 import { move } from '../tracking/write.ts';
-import { batchTally, COMMENTS_API, commentsIn, type CommentLayer, type PageComment } from './contract.ts';
+import { batchTally, COMMENTS_API, commentsIn, slideNow, type CommentLayer, type PageComment } from './contract.ts';
 import { batchOf, saveDraft, sealBatch, sentOn } from './store.ts';
 import { batchMessage, commentsThing, writeComments } from './text.ts';
 import { answerOffer, withWork } from './work.ts';
@@ -188,6 +188,13 @@ describe('the work a comment becomes', () => {
     expect(c.work).toMatchObject({ says: 'Queued', items: [{ title: 'Group stores together', state: 'queued' }] });
     expect(batchTally((await w.now()))).toBe('1 queued, 1 with Sprout');
     expect(answerOffer(w.t.ctx, w.p, 'c_asks_0001', true)).rejects.toThrow('no work now');
+  });
+
+  test('a comment on a slide follows it when the deck is reordered, and keeps its place when its title is gone', () => {
+    const at = { slide: 1, title: 'Refunds' };
+    expect(slideNow(['Open', 'Refunds', 'Close'], at)).toBe(1);
+    expect(slideNow(['Refunds', 'Open', 'Close', 'Refunds '], at)).toBe(0);
+    expect(slideNow(['Open', 'Money back', 'Close'], at)).toBe(1);
   });
 
   test("the chat finds a message's comments in its words, and never takes a typed message for one", () => {

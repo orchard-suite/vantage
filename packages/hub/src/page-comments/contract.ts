@@ -204,6 +204,14 @@ const joined = (names: readonly string[]): string => `${names.slice(0, 3).join('
 /** A place on a slide by name: its parts, or an area of it. */
 export const slidePartName = (a: SlideAnchor): string => (a.parts?.length ? joined(a.parts.map((x) => x.name)) : 'An area of the slide');
 
+/** The slide a comment is on now, from 0: a deck's slides move as it is edited, so its slide is the nearest with the title it had; the place it had, when none has. */
+export function slideNow(titles: readonly string[], a: Pick<SlideAnchor, 'slide' | 'title'>): number {
+  const is = (t: string | undefined): boolean => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, 300) === a.title;
+  if (!a.title || is(titles[a.slide])) return a.slide;
+  const at = titles.flatMap((t, i) => (is(t) ? [i] : []));
+  return at.sort((x, y) => Math.abs(x - a.slide) - Math.abs(y - a.slide))[0] ?? a.slide;
+}
+
 /** What a part reads as in a list: the words, or the boxes, or the slide. */
 export function anchorLabel(a: PartAnchor): string {
   if (a.kind === 'passage') return a.text;

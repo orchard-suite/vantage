@@ -39,17 +39,20 @@ export const sentKey = (batch: string, n: number): string => `${batch}:${n}`;
 /** Where on its page a comment's part is: a deck opens at the slide, a diagram at the view. */
 export const partHref = (page: string, a: PartAnchor): string => (a.kind === 'slide' ? `${page}#${a.view}/${a.slide + 1}` : a.kind === 'box' || a.kind === 'line' ? `${page}#${a.view}` : page);
 
+/** The view a comment to be lit is on. It names no slide: the viewer turns to a lit comment's slide, wherever the slide has moved to. */
+const viewHref = (page: string, a: PartAnchor): string => (a.kind === 'slide' ? `${page}#${a.view}` : partHref(page, a));
+
 /** Goes to a comment's part and lights it; pressed again while it is lit, it is lit no more. */
 export function goTo(key: string, page: string, a: PartAnchor): void {
   if (bare(here()) === page && now?.key === key) return lit.set(null);
   lit.set({ key, page });
-  open(page, partHref(page, a));
+  open(page, viewHref(page, a));
 }
 
 /** Shows what changed on a comment's part since it was sent, compared with what stands now. */
 export function showChange(key: string, page: string, a: PartAnchor, since: string): void {
   lit.set({ key, page });
-  open(page, `${partHref(page, a)}?since=${encodeURIComponent(since)}`);
+  open(page, `${viewHref(page, a)}?since=${encodeURIComponent(since)}`);
 }
 
 /** Goes to a part of a page; on the page already shown only its hash moves, which its viewer hears. */
