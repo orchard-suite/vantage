@@ -47,15 +47,18 @@ export type FieldShapes = Readonly<Record<string, TicketValue['type']>>;
 const SHAPES: FieldShapes = JIRA_FIELDS;
 
 /** The field that says what a ticket is, and the label that says what a piece of work is. */
-const TYPE_FIELD = 'Issue Type';
+export const TYPE_FIELD = 'Issue Type';
 const TYPE_LABEL = 'type';
+
+/** The field that says which parts of the product a ticket is about. */
+export const COMPONENTS_FIELD = 'Components';
 
 /**
  * The tracker's own fields every Jira mirror carries as labels, each to the
  * label it fills, unless the mapping names the field or fills the
  * label from another.
  */
-export const STANDARD_LABELS: Readonly<Record<string, string>> = { Priority: 'priority', [TYPE_FIELD]: TYPE_LABEL };
+export const STANDARD_LABELS: Readonly<Record<string, string>> = { Priority: 'priority', [TYPE_FIELD]: TYPE_LABEL, [COMPONENTS_FIELD]: 'component' };
 
 /**
  * The standard fields a mapping leaves out with ~ before it knew the hub

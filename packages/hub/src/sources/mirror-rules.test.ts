@@ -6,7 +6,9 @@ import { rulePass } from '../tracking/rule-pass.ts';
 import { move, put } from '../tracking/write.ts';
 import { cutMirror } from '../workspace-mirror.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
-import { seeded, ticket } from './mirror-kit.ts';
+import { ingestBatch } from './ingest.ts';
+import { owedFillOf } from './mirror-fill.ts';
+import { f, seeded, ticket } from './mirror-kit.ts';
 import { sourceById } from './repo.ts';
 
 const status = (id: string, name: string, cls: 'not-started' | 'in-progress' | 'done') => ({ id, name, class: cls, types: ['Task'] });
@@ -78,5 +80,59 @@ describe("a mirror's tracker rules", () => {
     await move(t.ctx, ada.principal, part, { to: 'done' }, undefined);
     await rulePass(t.ctx, source.org_id);
     expect([await state(parent), await state('SHOP-1')]).toEqual(['done', 'todo']);
+  });
+});
+
+describe("a tracker's components", () => {
+  const part = (id: string, name: string, login?: string) => ({ id, name, ...(login ? { assignee: { login, name: login === 'acct-ada' ? 'Ada' : 'Bob' } } : {}) });
+  const PARTS = [part('1', 'Payments', 'acct-bob'), part('2', 'Web, mobile', 'acct-ada'), part('3', 'Docs')];
+  // A filter names a component by its id or by its name as the tracker has it.
+  const HELLO = rule('Say hello', { on: 'created' }, [{ ask: { jql: 'component = 1 AND component = "Web, mobile"' }, then: [{ note: 'Hello' }] }]);
+  const inParts = (key: string, ...values: string[]) => ticket(key, { fields: { ...ticket(key).fields, Components: { type: 'choice' as const, values } } });
+
+  test('one with a default assignee is a rule that gives each new item in it to that person, the first by name where an item is in two, and one with none assigns nobody', async () => {
+    const m = await mirrored([HELLO]);
+    await m.push([inParts('SHOP-3', 'Payments', 'Web / mobile')]);
+    const r = await m.read(setup([HELLO], { components: { list: PARTS } }));
+    expect(r?.lines.filter((l) => l.startsWith('component'))).toEqual([]);
+    expect((await m.kind()).definition.rules).toMatchObject([
+      { id: 'component-2', name: 'Assign new items in Web / mobile', when: { on: 'created' }, if: 'label: "component=Web / mobile"', do: [{ owner: 'ada@example.com' }] },
+      { id: 'component-1', if: 'label: component=Payments', do: [{ owner: 'bob@example.com' }] },
+      { id: 'say-hello', if: 'label: component=Payments label: "component=Web / mobile"' },
+    ]);
+    await cutMirror(m.t.ctx, m.ada.principal, m.mirror);
+    const file = async (component?: string) => (await put(m.t.ctx, m.ada.principal, { kind: 'shop-jira/shop', title: `In ${component}`, ...(component ? { labels: { component } } : {}) }, undefined)).key;
+    // The last is in one that assigns nobody, so it stays its maker's.
+    const keys = [await file('Payments'), await file('Web / mobile'), await file('Payments, Web / mobile'), await file('Docs')];
+    await rulePass(m.t.ctx, m.source.org_id);
+    const owners = await m.t.ctx.db.query<{ key: string; email: string | null }>("select i.key, u.email from items i left join users u on u.id = i.owner_id where i.key = any($1::text[])", [keys]);
+    expect(keys.map((k) => owners.find((o) => o.key === k)?.email)).toEqual(['bob@example.com', 'ada@example.com', 'bob@example.com', 'ada@example.com']);
+  });
+
+  test('components nobody may read leave the rules written before, and a person the mapping leaves out is said', async () => {
+    const m = await mirrored([]);
+    await m.read(setup([], { components: { list: PARTS } }));
+    const r = await m.read(setup([], { components: { list: [], unread: 'Jira answered 403' } }));
+    expect(r?.lines).toContain('components: Jira answered 403');
+    expect((await m.kind()).definition.rules?.map((x) => x.id)).toEqual(['component-2', 'component-1']);
+    await m.t.ctx.db.query("update workspace_mirrors set mapping = replace(mapping, 'acct-bob: bob@example.com', 'acct-bob: ~') where workspace_id = $1", [m.workspaceId]);
+    expect((await m.read(setup([], { components: { list: PARTS } })))?.lines).toContain('component Payments: new items in it are not assigned here, as the mapping leaves out Bob');
+    expect((await m.kind()).definition.rules?.map((x) => x.id)).toEqual(['component-2']);
+  });
+
+  test('one renamed there owes the field a fill, which writes the new name and takes it off a ticket that has none left', async () => {
+    const m = await mirrored([]);
+    const labels = async (key: string) => (await m.t.ctx.db.query<{ labels: Record<string, unknown> }>('select labels from items where key = $1', [key]))[0]!.labels['component'];
+    await m.push([inParts('SHOP-1', 'Payments'), inParts('SHOP-2', 'Docs')]);
+    const fill = (tickets: { key: string; fields: Record<string, ReturnType<typeof f>> }[]) => ingestBatch(m.t.ctx, { source: m.source, batch: { source: 'jira', observed: new Date().toISOString(), partial: true, entities: [], relations: [], filled: { fields: ['Components'], tickets, done: true } }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'connector-client:jm-client' });
+    await m.read(setup([], { components: { list: PARTS } }));
+    await fill([]);
+    await m.read(setup([], { components: { list: PARTS } }));
+    expect(await owedFillOf(m.t.ctx, 'jm1')).not.toContain('Components');
+    await m.read(setup([], { components: { list: [part('1', 'Checkout', 'acct-bob'), PARTS[1]!] } }));
+    expect(await owedFillOf(m.t.ctx, 'jm1')).toContain('Components');
+    await fill([{ key: 'SHOP-1', fields: { Components: f('Checkout') } }, { key: 'SHOP-2', fields: {} }]);
+    expect([await labels('SHOP-1'), await labels('SHOP-2')]).toEqual(['Checkout', undefined]);
+    expect(await owedFillOf(m.t.ctx, 'jm1')).not.toContain('Components');
   });
 });

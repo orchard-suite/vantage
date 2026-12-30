@@ -236,7 +236,7 @@ describe('a mirror made before the hub carried the priority', () => {
     expect((await kind()).labels.find((l) => l.name === 'priority')?.type).toBe('text');
     const after = await row();
     expect(after.fill).toEqual(['Priority']);
-    expect(after.standard).toEqual(['Priority', 'Issue Type']);
+    expect(after.standard).toEqual(['Priority', 'Issue Type', 'Components']);
     expect(parseMapping(after.mapping).labels).not.toHaveProperty('Priority');
     expect((await servedConfig(t.ctx, source)) as Record<string, unknown>).toMatchObject({ fill: ['Priority'] });
     expect(await mirrorFields(t.ctx.db, 'jm2')).toContain('Priority');

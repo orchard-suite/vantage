@@ -80,8 +80,8 @@ describe("a mirror carries Jira's lists and times (VAN-3076)", () => {
 
   test('a new mapping on a live mirror owes a full read, which gives the items already mirrored their new labels', async () => {
     const s = await seeded();
-    expect((await s.push([ticket('SHOP-1', { fields: FIELDS })])).unmapped['fields with no mapping']).toMatchObject({ Labels: 1, Components: 1, 'Original Estimate': 1 });
-    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', type: 'Task' });
+    expect((await s.push([ticket('SHOP-1', { fields: FIELDS })])).unmapped['fields with no mapping']).toMatchObject({ Labels: 1, 'Original Estimate': 1 });
+    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', type: 'Task', component: 'Payments, Web' });
     const again = await put(s, MAPPED);
     expect(again.body['readAll']).toBe(true);
     const r = await s.push([ticket('SHOP-1', { fields: FIELDS })]);

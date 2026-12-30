@@ -76,7 +76,7 @@ test('every part a team uses is listed with one answer each, and the space and t
   const said = Object.fromEntries(uses!.parts.map((p) => [p.part, Object.fromEntries(p.lines.map((l) => [l.name, l.answer]))]));
   expect(said).toEqual({
     workflows: { 'Shop flow': 'comes across in part' },
-    fields: { 'Issue Type': 'comes across', Status: 'comes across', Assignee: 'comes across', Priority: 'comes across', Components: 'no answer yet', 'Client Program': 'no answer yet', 'Old field': 'not used' },
+    fields: { 'Issue Type': 'comes across', Status: 'comes across', Assignee: 'comes across', Priority: 'comes across', Components: 'comes across', 'Client Program': 'no answer yet', 'Old field': 'not used' },
     boards: { 'SHOP board': 'comes across', "Bob's board": 'comes across in part', Elsewhere: 'no answer yet' },
     versions: { '1.0': 'comes across' },
     filters: { Tiles: 'comes across', 'In work': 'comes across in part', Odd: 'no answer yet', Dusty: 'not used' },
@@ -94,26 +94,26 @@ test('every part a team uses is listed with one answer each, and the space and t
   expect(uses!.parts.find((p) => p.part === 'workflows')!.lines[0]!.notes).toEqual(["Move Start: the tracker lets the assignee; here it is the item's owner.", 'Move Ship: a check that does not come across: checks a field: Components.']);
   // So does a rule that comes across in part.
   expect(uses!.parts.find((p) => p.part === 'automations')!.lines[1]!.notes).toEqual(['It posts to Slack, which no rule here does; the estate builds that part as its own listener, and the rest of the rule is written.']);
-  // Things nobody uses are out of the count: 9 of 27 in use come across.
-  expect(carried).toEqual({ across: 9, total: 27 });
+  // Things nobody uses are out of the count: 10 of 27 in use come across.
+  expect(carried).toEqual({ across: 10, total: 27 });
   expect(uses!.people).toEqual({ count: 1, open: 2, names: [{ name: 'No name in the tracker', open: 2 }] });
   expect(uses!.unread.map((u) => [u.part, u.reach])).toEqual([['queues', 'Service Desk Team, on this project'], ['boards', 'The owner of each filter shares it with this project'], ['dashboards', 'Each owner shares theirs']]);
 
   // The number heads the copy and the space its team works in.
   const head = async (slug: string) => JSON.stringify(await (await m.t.json(`/w/${slug}`, { headers: { ...m.ada.headers, [PAGE_HEADER]: '1' } })).body);
-  expect(await head(m.mirror)).toContain('"carried":{"across":9,"total":27}');
-  expect(await head(m.native)).toContain('"carried":{"across":9,"total":27}');
+  expect(await head(m.mirror)).toContain('"carried":{"across":10,"total":27}');
+  expect(await head(m.native)).toContain('"carried":{"across":10,"total":27}');
 
   // A run that did not read the use again still answers by the mapping as it is now.
   const row = (await m.t.ctx.db.query<{ mapping: string }>('select mapping from workspace_mirrors'))[0]!;
   await m.t.ctx.db.query('update workspace_mirrors set mapping = $1', [row.mapping.replace('labels:', 'labels:\n  Client Program: { label: program }')]);
   const { workflows: [flow] = [], ...rest } = SETUP;
   await ingest({ ...SETUP, workflows: [{ ...flow!, transitions: flow!.transitions.map(({ rules: _, ...t }) => t) }] });
-  expect((await answer()).carried).toEqual({ across: 11, total: 27 });
+  expect((await answer()).carried).toEqual({ across: 12, total: 27 });
   // Moves the sign-in could not read are named with the reach that opens them.
   await ingest({ ...rest, workflows_unread: 'Jira answered 403' });
   const later = await answer();
-  expect(later.carried).toEqual({ across: 10, total: 27 });
+  expect(later.carried).toEqual({ across: 11, total: 27 });
   expect(later.uses!.unread.find((u) => u.part === 'workflows')?.why).toBe('Who may make each move was not read: Jira answered 403.');
 });
 

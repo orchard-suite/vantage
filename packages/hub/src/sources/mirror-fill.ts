@@ -11,7 +11,8 @@
  * ticket, a share each run, and the hub writes only those labels, onto the
  * items it holds. An item whose labels already say what the ticket says
  * gets no event; one that differs gets one `mirrored` event that sets its
- * labels and nothing else, so no title, state, owner, body, note, or file
+ * labels and nothing else, taking off one whose fields the ticket no longer
+ * fills, so no title, state, owner, body, note, or file
  * moves, and the run counts no ticket as new or changed. A ticket no item
  * holds yet is left for the mirror's own read. A run that says it reached
  * the last ticket adds the labels it filled to `carried`.
@@ -26,7 +27,7 @@ import { fieldLabels, keepLabels, type Unmapped } from '../tracking/import-map.t
 import type { LabelValue } from '../tracking/state.ts';
 import type { SourceRow } from './repo.ts';
 import { keptUnmapped, liveMirrorBySource, mirrorMapping, writerOf, type MirrorRow } from './mirror.ts';
-import { declareMissingLabels, keepsTypes, mappedLabels, placedKinds, STANDARD_LABELS } from './mirror-kind.ts';
+import { declareMissingLabels, keepsTypes, mappedLabels, placedKinds, STANDARD_LABELS, TYPE_FIELD } from './mirror-kind.ts';
 
 /** What one fill push did: items whose labels it set, items that already carried them, and tickets no item holds yet. */
 export interface FillResult {
@@ -56,7 +57,7 @@ async function fillable(ctx: AppContext, m: MirrorRow | undefined): Promise<Map<
     if (!map || !('label' in map)) continue;
     const name = map.label;
     // A kind offers the types its tickets have, so the fill itself brings the first ones.
-    const grows = keepsTypes(mapping) && name === STANDARD_LABELS[field];
+    const grows = keepsTypes(mapping) && field === TYPE_FIELD && name === STANDARD_LABELS[field];
     if (grows || kinds.some((k) => k.definition.labels.some((l) => l.name === name && (typed.get(name) ?? l.type) === l.type))) out.set(name, [...(out.get(name) ?? []), field]);
   }
   return out;
@@ -89,6 +90,8 @@ export async function fillMirror(ctx: AppContext, source: SourceRow, filled: Non
   const declared = await declareMissingLabels(ctx, p, m.workspace_id, home, mapping, filled.tickets.filter((t) => byRef.has(t.key))).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
   if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
   const kinds = new Map<string, KindRow | undefined>();
+  // The labels this push read every field of, so a ticket that fills none of them holds none.
+  const whole = [...(await fillable(ctx, m))].filter(([, fields]) => fields.every((x) => asked.has(x)));
   for (const t of filled.tickets) {
     const row = byRef.get(t.key);
     if (!row) {
@@ -100,7 +103,8 @@ export async function fillMirror(ctx: AppContext, source: SourceRow, filled: Non
     if (!kind) continue;
     const def = kind.definition;
     const wanted = keepLabels(def, fieldLabels(mapping, Object.fromEntries(Object.entries(t.fields).filter(([f]) => asked.has(f))), u), t.key, u);
-    if (!Object.keys(wanted).length) {
+    const empty = whole.filter(([label, fields]) => !fields.some((x) => x in t.fields) && !def.labels.find((l) => l.name === label)?.required).map(([label]) => label);
+    if (!Object.keys(wanted).length && !empty.length) {
       out.unchanged++;
       continue;
     }
@@ -110,9 +114,11 @@ export async function fillMirror(ctx: AppContext, source: SourceRow, filled: Non
       await commit({ ctx, p, key: undefined, quiet: true }, row.id, async (_tx, before) => {
         if (!before) throw new Error('the item is gone');
         const changed = Object.entries(wanted).filter(([name, v]) => before.labels[name] !== v);
-        moved = changed.length > 0;
+        const gone = empty.filter((name) => name in before.labels);
+        moved = changed.length + gone.length > 0;
         const labels: Record<string, LabelValue> = { ...before.labels, ...Object.fromEntries(changed) };
-        return { events: moved ? [{ id: row.id, data: { type: 'mirrored' as const, at: new Date().toISOString(), labels } }] : [], line: `filled ${changed.map(([n]) => n).join(', ')} on ${before.key} from ${t.key}`, key: before.key, named: (s) => namedBy(def, s, members) };
+        for (const name of gone) delete labels[name];
+        return { events: moved ? [{ id: row.id, data: { type: 'mirrored' as const, at: new Date().toISOString(), labels } }] : [], line: `filled ${[...changed.map(([n]) => n), ...gone].join(', ')} on ${before.key} from ${t.key}`, key: before.key, named: (s) => namedBy(def, s, members) };
       });
       if (moved) out.filled++;
       else out.unchanged++;

@@ -376,8 +376,15 @@ function missed(became: readonly RuleOutcome[], address: string, rules: readonly
   }
 }
 
-/** Writes a kind's rules from its tracker into its own document, in place of those the mirror wrote before; one that changes nothing writes nothing. */
-async function keepRules(ctx: AppContext, p: Principal, kind: KindRow, made: readonly KindRule[]): Promise<boolean> {
+/** Which of a kind's rules a writer keeps as its own: those whose `from` starts so, before every other rule or after them. */
+export interface OwnRules {
+  readonly from: string;
+  readonly first?: boolean;
+  readonly message: string;
+}
+
+/** Writes a kind's rules from its tracker into its own document, in place of those the same writer wrote before; one that changes nothing writes nothing. */
+export async function keepRules(ctx: AppContext, p: Principal, kind: KindRow, made: readonly KindRule[], own: OwnRules): Promise<boolean> {
   const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
   const head = doc ? await headVersion(ctx.db, doc) : undefined;
   if (!doc || !head) throw new HttpError(409, `kind ${kind.address}'s document is gone`);
@@ -385,11 +392,12 @@ async function keepRules(ctx: AppContext, p: Principal, kind: KindRow, made: rea
   const block = text.get('kind');
   if (!isMap(block)) throw new HttpError(409, `kind ${kind.address}'s document has no kind block`);
   const seq = block.get('rules');
-  const mine = (r: unknown): boolean => isMap(r) && String(r.get('from') ?? '').startsWith(RULE_FROM);
+  const mine = (r: unknown): boolean => isMap(r) && String(r.get('from') ?? '').startsWith(own.from);
   const items = isSeq(seq) ? seq.items : [];
   const before = items.filter(mine).map((r) => KindRuleSchema.safeParse(isMap(r) ? r.toJSON() : r).data);
   if (JSON.stringify(before) === JSON.stringify(made)) return false;
-  const next = [...items.filter((r) => !mine(r)), ...made.map((r) => text.createNode(r))];
+  const [rest, wrote] = [items.filter((r) => !mine(r)), made.map((r) => text.createNode(r))];
+  const next = own.first ? [...wrote, ...rest] : [...rest, ...wrote];
   if (next.length) block.set('rules', Object.assign(text.createNode([]), { items: next }));
   else block.delete('rules');
   const r = await saveDocument(ctx, {
@@ -398,7 +406,7 @@ async function keepRules(ctx: AppContext, p: Principal, kind: KindRow, made: rea
     documentId: doc.id,
     yaml: text.toString(),
     expectedVersionId: head.id,
-    message: `the tracker's automation rules: ${made.length}`,
+    message: own.message,
     authorUserId: p.userId.startsWith('connector:') ? null : p.userId,
     writer: p,
     who: p.userId,
@@ -419,7 +427,7 @@ export async function mirrorRules(ctx: AppContext, p: Principal, at: RulePlace):
   for (const { kind } of at.kinds) {
     const made = rules.get(kind.address)!;
     try {
-      await keepRules(ctx, p, kind, made);
+      await keepRules(ctx, p, kind, made, { from: RULE_FROM, message: `the tracker's automation rules: ${made.length}` });
       written += made.length;
     } catch (err) {
       if (!(err instanceof HttpError) || err.status >= 500) throw err;
