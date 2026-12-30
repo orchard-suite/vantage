@@ -97,10 +97,9 @@ describe('viewer, guest links, embed, live', () => {
     expect(right.status).toBe(303);
     const cookie = right.headers.get('set-cookie')!.split(';')[0]!;
     expect((await t.json(`/api/bundle?file=g/${lockedToken}`, { headers: { cookie } })).status).toBe(200);
-    expect((await t.json(`/api/bundle?file=g/${lockedToken}&passcode=open-sesame`)).status).toBe(200);
 
     const listed = await t.json(base, { headers: me.headers });
-    expect((listed.body['guestLinks'] as { opens: number }[]).map((g) => g.opens).sort()).toEqual([1, 2]);
+    expect((listed.body['guestLinks'] as { opens: number }[]).map((g) => g.opens).sort()).toEqual([1, 1]);
     expect((await t.json(`${base}/${link.body['id'] as string}`, { method: 'DELETE', headers: me.headers })).status).toBe(204);
     expect((await t.app.request(url.pathname)).status).toBe(404);
 

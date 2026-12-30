@@ -10,6 +10,8 @@ import { routePath } from 'hono/route';
 import { context, propagation, SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { AppContext } from '../context.ts';
 import { authenticate } from '../auth/authenticate.ts';
+import { callerAddress } from '../guard/address.ts';
+import type { Watch } from '../guard/watch.ts';
 import { followDoorPhoto } from '../auth/photos.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
@@ -35,10 +37,42 @@ export const HEALTH_ROUTE = '/healthz';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
+/** A request id a caller may name: short, and nothing a log line could be broken with. */
+const REQUEST_ID = /^[\w.:-]{1,100}$/;
+
+/** A path as a log and a trace keep it: a guest link's token and an upload's signed address open something, so they are left out. */
+export const quietPath = (path: string): string => path.replace(/((?:^|\/)g\/|\/uploads\/)[^/?]+/g, '$1[redacted]');
+
+const surfaceOf = (path: string): Surface => (path.startsWith('/mcp') ? 'mcp' : path.startsWith('/api/v1') ? 'api' : 'browser');
+
+/** Counts how a request's sign-in went and why it was refused, once its answer is known: a key a door takes for itself is no refused sign-in. */
+async function watched(c: Context<HubEnv>, watch: Watch): Promise<void> {
+  const { status } = c.res;
+  const p = c.get('principal');
+  const address = c.get('address');
+  const surface = surfaceOf(c.req.path);
+  const refused = c.get('refusedSignIn');
+  // A person's browser is sent to sign in again, which turns that session away too.
+  const turnedAway = status === 401 || status === 403 || status === 404 || status === 302;
+  if (p) await watch.signIn(surface, address, { outcome: 'ok' });
+  else if (refused && turnedAway) await watch.signIn(surface, address, refused);
+  // A run's or a listener's own key, which its door did not take.
+  else if (status === 401 && c.req.header('authorization')) await watch.signIn(surface, address, { outcome: 'refused', reason: 'the door did not take its key' });
+  const said = c.get('refusal');
+  const reason = said?.reason ?? (status === 401 ? 'unsigned' : status === 403 ? 'forbidden' : status === 429 ? 'limited' : undefined);
+  if (reason) await watch.refused(reason, address, said?.tried);
+  if (p && (status === 403 || status === 404)) await watch.probed({ userId: p.viewAs?.by ?? p.userId, orgId: p.orgId, agent: p.agent?.id }, address, `${c.req.method} ${c.req.path}`);
+}
+
+export function requestLog(ctx: AppContext, watch: Watch): MiddlewareHandler<HubEnv> {
   return async (c, next) => {
-    const requestId = c.req.header('x-request-id') ?? randomId(8);
+    const said = c.req.header('x-request-id');
+    const requestId = said && REQUEST_ID.test(said) ? said : randomId(8);
     c.set('requestId', requestId);
+    c.set('watch', watch);
+    const address = callerAddress(c.req.raw, ctx.config.TRUSTED_HOPS, c.env?.peer);
+    c.set('address', address);
+    const path = quietPath(c.req.path);
     c.set('nonce', randomId(12));
     // The monotonic clock, to the fraction of a millisecond: a request that ends in the millisecond it began still took time.
     const started = performance.now();
@@ -46,14 +80,15 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
     // A caller's traceparent (a browser span, another service) is continued, so one trace spans both.
     const parent = propagation.extract(context.active(), Object.fromEntries(c.req.raw.headers));
     // The request is one piece of work in the load ledger (VAN-3107); its parts add to it as it runs.
-    const work = ctx.load.request({ method: c.req.method, path: c.req.path });
+    const work = ctx.load.request({ method: c.req.method, path });
     // What the browser last wrote, so a read model this request reads waits for it (VAN-3123).
     const told = Number(readCookie(c.req.header('cookie'), WROTE_COOKIE)) || 0;
     if (told > 0) work.wrote = told;
-    await within(work, () => ctx.tracer.startActiveSpan(`${c.req.method} ${c.req.path}`, { kind: SpanKind.SERVER, attributes: { 'http.request.method': c.req.method, 'url.path': c.req.path, 'request.id': requestId } }, parent, async (span) => {
+    await within(work, () => ctx.tracer.startActiveSpan(`${c.req.method} ${path}`, { kind: SpanKind.SERVER, attributes: { 'http.request.method': c.req.method, 'url.path': path, 'client.address': address, 'request.id': requestId } }, parent, async (span) => {
       try {
-        log.debug('request.start', { method: c.req.method, path: c.req.path });
+        log.debug('request.start', { method: c.req.method, path });
         await next();
+        await watched(c, watch).catch((err: unknown) => log.warn('watch.failed', { error: err as Error }));
         // A save's kept facts are worked out before it answers, so the next read sees them (VAN-3123 point 1); the pass is the authority, so a miss here is only late.
         if (work.items?.size) await savedFacts(ctx.db, work.items).catch((err: unknown) => log.warn('facts.save.failed', { error: err as Error }));
         // After next() the route index points at the handler that answered.
@@ -62,7 +97,7 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         span.setAttributes({ 'http.route': route, 'http.response.status_code': c.res.status });
         span.setStatus({ code: c.res.status >= 500 ? SpanStatusCode.ERROR : SpanStatusCode.OK });
         const ms = performance.now() - started;
-        ctx.load.endRequest(work, { method: c.req.method, route, path: c.req.path, status: c.res.status, ms, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
+        ctx.load.endRequest(work, { method: c.req.method, route, path, status: c.res.status, ms, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
         c.res = ctx.load.sent(c.res, work, c.req.method, route);
         c.res.headers.set('x-request-id', requestId);
         if (ctx.config.LOAD_TRACE) c.res.headers.set('x-vantage-trace', encodeURIComponent(JSON.stringify(ctx.load.trace(work, ms))));
@@ -73,7 +108,7 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         if (work.wrote && work.wrote > told && p && (p.via === 'session' || p.via === 'proxy')) c.res.headers.append('set-cookie', cookieHeader(WROTE_COOKIE, String(work.wrote), { maxAge: WROTE_SECONDS, secure: ctx.config.PUBLIC_URL.startsWith('https://') }));
         // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.
         if (p?.viewAs) span.setAttribute('vantage.view_as.by', p.viewAs.by);
-        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Math.round(ms), user: p?.userId ?? null, ...callerFields(p), ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
+        const fields = { method: c.req.method, route, path, address, status: c.res.status, ms: Math.round(ms), user: p?.userId ?? null, ...callerFields(p), ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
         if (c.res.status >= 500) log.error('request.end', fields);
         // A viewer posts presence beats every few seconds, up to five a second while presenting; their outcome is logged as presence.*.
         else if (c.res.status < 400 && route.endsWith('/api/presence')) log.debug('request.end', fields);
@@ -85,9 +120,12 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
   };
 }
 
-export function securityHeaders(): MiddlewareHandler<HubEnv> {
+export function securityHeaders(publicUrl: string): MiddlewareHandler<HubEnv> {
+  const secure = publicUrl.startsWith('https://');
   return async (c, next) => {
     await next();
+    // A browser that came over https once never asks for this host in the clear again.
+    if (secure) c.res.headers.set('strict-transport-security', 'max-age=31536000');
     c.res.headers.set('x-content-type-options', 'nosniff');
     c.res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
     // A page names the viewer script by the hub's version, so a browser must ask for the page again to get a new release.
@@ -124,10 +162,11 @@ export function csp(nonce: string, opts: { embedIn?: readonly string[]; frames?:
 
 export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
   return async (c, next) => {
-    const surface: Surface = c.req.path.startsWith('/mcp') ? 'mcp' : c.req.path.startsWith('/api/v1') ? 'api' : 'browser';
+    const surface = surfaceOf(c.req.path);
     const log = ctx.log.child({ requestId: c.get('requestId') });
-    const { principal, csrf, doorPhoto } = await authenticate(ctx.db, ctx.config, log, c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens);
+    const { principal, csrf, doorPhoto, refused } = await authenticate(ctx.db, ctx.config, log, c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens);
     if (principal) c.set('principal', principal);
+    if (refused) c.set('refusedSignIn', refused);
     if (principal && doorPhoto !== undefined && ctx.config.PROXY_PHOTO_URL) void followDoorPhoto(ctx.db, ctx.blob, log, ctx.config.PROXY_PHOTO_URL, { orgId: principal.orgId, userId: principal.userId }, doorPhoto);
     if (csrf) c.set('csrf', csrf);
     // Who asked is known now: the ledger counts the request under them, and a token past its budget on calls is refused here (VAN-3107).
@@ -147,6 +186,7 @@ export function csrfGuard(publicUrl: string): MiddlewareHandler<HubEnv> {
       const reqOrigin = c.req.header('origin') ?? (c.req.header('referer') ? new URL(c.req.header('referer')!).origin : undefined);
       const header = c.req.header('x-csrf-token');
       const ok = reqOrigin === origin || (header !== undefined && header === c.get('csrf'));
+      if (!ok) c.set('refusal', { reason: 'cross_site' });
       if (!ok) throw new HttpError(403, 'cross-site request rejected', { expectedOrigin: origin });
     }
     await next();
@@ -173,7 +213,7 @@ export function graderGuard(): MiddlewareHandler<HubEnv> {
 }
 
 /** A query parameter whose value may open something: a token, a seal, a sign-in code, a key. */
-const SECRET_PARAM = /token|secret|password|^seal$|^code$|^key$|^sig(nature)?$/i;
+const SECRET_PARAM = /token|secret|password|passcode|^seal$|^code$|^key$|^sig(nature)?$/i;
 
 /**
  * The query of a refused request, so its log line says what was asked for
@@ -183,14 +223,14 @@ const SECRET_PARAM = /token|secret|password|^seal$|^code$|^key$|^sig(nature)?$/i
 export function refusedQuery(url: string): Record<string, string> | undefined {
   const params = new URL(url).searchParams;
   const out: Record<string, string> = {};
-  for (const [k, v] of params) out[k] = SECRET_PARAM.test(k) ? '[redacted]' : v.slice(0, 600);
+  for (const [k, v] of params) out[k] = SECRET_PARAM.test(k) ? '[redacted]' : quietPath(v.slice(0, 600));
   return Object.keys(out).length ? out : undefined;
 }
 
 export function errorHandler(ctx: AppContext) {
   return (err: Error, c: Context<HubEnv>): Response => {
     if (err instanceof HttpError) {
-      ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c), path: c.req.path, query: refusedQuery(c.req.url) });
+      ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c), path: quietPath(c.req.path), address: c.get('address'), query: refusedQuery(c.req.url) });
       if (isPageRequest(c)) return pageError(c, ctx.config, err.status, err.details?.['exists'] === true ? err.message : undefined);
       // A refusal that time alone lifts, such as a budget until the hour turns, says when to ask again.
       const retry = err.details?.['retryAfter'];
@@ -198,12 +238,12 @@ export function errorHandler(ctx: AppContext) {
     }
     const gaveUp = givenUp(err);
     if (gaveUp) {
-      ctx.log.warn('request.db_gave_up', { requestId: c.get('requestId'), path: c.req.path, why: gaveUp });
+      ctx.log.warn('request.db_gave_up', { requestId: c.get('requestId'), path: quietPath(c.req.path), why: gaveUp });
       if (isPageRequest(c)) return pageError(c, ctx.config, 503, gaveUp === 'stopped' ? 'this took too long, so Vantage stopped it. Try again in a few seconds' : undefined);
       return c.json({ error: GIVEN_UP_WORDS[gaveUp] }, 503, { 'retry-after': String(TRY_AGAIN_S) });
     }
     if (err instanceof PoolBusyError) {
-      ctx.log.warn('request.busy', { requestId: c.get('requestId'), path: c.req.path, queued: err.queued });
+      ctx.log.warn('request.busy', { requestId: c.get('requestId'), path: quietPath(c.req.path), queued: err.queued });
       if (isPageRequest(c)) return pageError(c, ctx.config, 503);
       return c.json({ error: 'the hub is busy drawing; try again shortly' }, 503, { 'retry-after': '5' });
     }
@@ -212,7 +252,7 @@ export function errorHandler(ctx: AppContext) {
       if (isPageRequest(c)) return pageError(c, ctx.config, 422);
       return c.json({ error: err.message }, 422);
     }
-    ctx.log.error('request.failed', { requestId: c.get('requestId'), path: c.req.path, error: err });
+    ctx.log.error('request.failed', { requestId: c.get('requestId'), path: quietPath(c.req.path), error: err });
     if (isPageRequest(c)) return pageError(c, ctx.config, 500);
     return c.json({ error: 'internal error', requestId: c.get('requestId') }, 500);
   };

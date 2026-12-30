@@ -10,12 +10,17 @@ import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { realUserId } from '../auth/principal.ts';
+import { HttpError } from '../http.ts';
+import { createRateLimiter } from '../ratelimit.ts';
+import { addressKey } from '../guard/address.ts';
 
 /** The name every batch carries, whatever the browser says. A collector labels them by it. */
 export const WEB_APP_NAME = 'vantage-web';
 /** A batch is a few events and spans; anything near this is a bug or abuse. */
 export const MAX_BATCH_BYTES = 256 * 1024;
 const RELAY_TIMEOUT_MS = 5_000;
+/** Batches a minute from one address nobody signed in from: a page sends one every few seconds. */
+const STRANGER_BATCHES = 120;
 
 export type Batch = Record<string, unknown> & { meta?: Record<string, unknown> };
 
@@ -59,7 +64,10 @@ export function browserTelemetryRoutes(ctx: AppContext): Hono<HubEnv> {
   const { FARO_URL: url, FARO_API_KEY: key } = ctx.config;
   const target = url && key ? { url, key } : undefined;
 
+  const strangers = createRateLimiter(STRANGER_BATCHES, 60_000);
+
   app.post('/api/telemetry', async (c) => {
+    if (!c.get('principal') && !strangers.allow(addressKey(c.get('address')))) throw new HttpError(429, 'too many telemetry batches');
     const body = await readCapped(c.req.raw, MAX_BATCH_BYTES);
     const p = c.get('principal');
     const batch = body === null ? null : ownBatch(body, p ? realUserId(p) : undefined);

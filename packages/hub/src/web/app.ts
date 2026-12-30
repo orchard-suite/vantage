@@ -8,6 +8,8 @@ import { viewAsMiddleware } from '../auth/view-as.ts';
 import { viewAsRoutes } from './view-as-routes.ts';
 import { visitPass } from './visit-pass.ts';
 import { authMiddleware, csrfGuard, errorHandler, graderGuard, HEALTH_ROUTE, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
+import { shutDoors } from '../guard/doors.ts';
+import { createWatch } from '../guard/watch.ts';
 import { peopleNames } from './people.ts';
 import { pageRoutes } from './pages.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
@@ -82,8 +84,8 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
     c.header(RELEASE_HEADER, HUB_VERSION);
     if (opts.lifecycle?.draining) c.header('connection', 'close');
   });
-  app.use('*', requestLog(ctx));
-  app.use('*', securityHeaders());
+  app.use('*', requestLog(ctx, createWatch(ctx)));
+  app.use('*', securityHeaders(ctx.config.PUBLIC_URL));
   // A bundle carries every view as SVG and a layout kit as JSON: gzip cuts it
   // about eightfold. Event streams are left alone by the content type filter.
   app.use('*', compress());
@@ -102,8 +104,10 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
     if (opts.lifecycle?.draining) checks['draining'] = 'this pod is stopping';
     const healthy = Object.values(checks).every((v) => v === 'ok');
     if (!healthy) ctx.log.warn('readyz.degraded', { ...checks });
+    // Anyone may ask, so the answer names the part that is down and the log alone says why.
+    const shown = Object.fromEntries(Object.entries(checks).map(([k, v]) => [k, v === 'ok' || k === 'draining' ? v : 'down']));
     const ready = !opts.lifecycle?.draining;
-    return c.json({ ok: healthy, ready, checks, live: live.size() }, ready ? 200 : 503);
+    return c.json({ ok: healthy, ready, checks: shown, live: live.size() }, ready ? 200 : 503);
   });
 
   app.route('/', installRoutes());
@@ -111,6 +115,8 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', tenderRoutes(ctx));
 
   app.use('*', authMiddleware(ctx));
+  // A call with no sign-in goes no further, unless its door is one the list leaves open.
+  app.use('*', shutDoors());
   app.use('*', viewAsMiddleware(ctx));
   app.use('*', csrfGuard(ctx.config.PUBLIC_URL));
   app.use('*', readOnlyGuard());

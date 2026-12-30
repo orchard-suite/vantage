@@ -84,7 +84,9 @@ import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitRes
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
 import { listMentions, userLabels } from '../mentions.ts';
-import { checkPasscode, resolveGuestLink } from '../guest.ts';
+import { checkPasscode, closeGuessed, PASSCODE_TRIES, resolveGuestLink } from '../guest.ts';
+import { guess, waitWords } from '../guard/guesses.ts';
+import { addressKey } from '../guard/address.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
 import { cardPicture } from './card-picture.ts';
@@ -408,7 +410,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/g/:token', async (c) => {
     const token = c.req.param('token');
     const guest = await resolveGuestLink(ctx.db, ctx.config, token);
-    if (!guest) return c.html(messageHtml('Link unavailable', 'This guest link is unknown, expired, or revoked.', c.get('nonce')), 404);
+    if (!guest) {
+      c.set('refusal', { reason: 'guest_link', tried: token });
+      return c.html(messageHtml('Link unavailable', 'This guest link is unknown, expired, or revoked.', c.get('nonce')), 404);
+    }
     if (guest.passcode_hash) {
       const unlocked = await open(ctx.config.SESSION_SECRET, readCookie(c.req.header('cookie'), GUEST_COOKIE) ?? '');
       if (unlocked !== guest.id) return c.html(passcodeHtml(`/g/${token}`, c.get('nonce'), false));
@@ -418,12 +423,21 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.post('/g/:token', async (c) => {
     const token = c.req.param('token');
+    const address = c.get('address');
+    if (!guestLimiter.allow(`passcode:${addressKey(address)}`)) throw new HttpError(429, 'too many guest requests');
     const guest = await resolveGuestLink(ctx.db, ctx.config, token);
-    if (!guest) throw notFound('guest link');
+    if (!guest) {
+      c.set('refusal', { reason: 'guest_link', tried: token });
+      throw notFound('guest link');
+    }
     const form = await c.req.parseBody();
     const passcode = typeof form['passcode'] === 'string' ? form['passcode'] : undefined;
-    if (!(await checkPasscode(guest, passcode))) {
-      ctx.log.warn('guest.passcode.wrong', { guestLinkId: guest.id });
+    const g = guest.passcode_hash ? await guess(ctx.db, 'passcode', guest.id, () => checkPasscode(guest, passcode)) : undefined;
+    if (g && g.verdict !== 'right') {
+      c.set('refusal', { reason: 'passcode' });
+      ctx.log.warn('guest.passcode.wrong', { guestLinkId: guest.id, address, verdict: g.verdict, total: g.total });
+      if (g.total >= PASSCODE_TRIES && (await closeGuessed(ctx, guest, g.total))) await c.get('watch').linkClosed({ id: guest.id, orgId: guest.org_id }, address, g.total);
+      if (g.verdict === 'wait') return c.html(passcodeHtml(`/g/${token}`, c.get('nonce'), true, waitWords(g.wait)), 429, { 'retry-after': String(g.wait) });
       return c.html(passcodeHtml(`/g/${token}`, c.get('nonce'), true), 403);
     }
     const cookie = cookieHeader(GUEST_COOKIE, await seal(ctx.config.SESSION_SECRET, guest.id), { maxAge: 3600, secure });
