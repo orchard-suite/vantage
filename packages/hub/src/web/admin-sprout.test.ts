@@ -5,7 +5,14 @@ import { pageModel, world } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
 import { recordTurn } from '../sprout/usage.ts';
 import { SPROUT_PAGES, SPROUT_UNDER } from './sprout-paths.ts';
+import { actOf } from '../sprout/watch/act-name.ts';
 import { foldTurns } from '../sprout/watch/fold.ts';
+import { copyFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { migrate, MIGRATIONS_DIR, readMigrations } from '../db/migrate.ts';
+import { blankDatabase } from '../db/test-server.ts';
+import { silentLogger } from '../log.ts';
 
 /** An admin, and a person with one conversation of three turns: one asked from a space's page, one from nowhere, one cut short at a limit. */
 const used = world(async (t) => {
@@ -69,6 +76,54 @@ describe("Sprout's admin page", () => {
     for (const path of paths) for (const headers of [admin, reader.headers]) expect([path, (await t.app.request(`/admin/sprout${path}`, { headers })).status]).toEqual([path, 200]);
     expect((await t.app.request('/api/v1/admin/sprout-use.csv', { headers: reader.headers })).status).toBe(200);
     expect((await t.json('/api/v1/admin/sprout/settings', { method: 'PATCH', headers: reader.headers, body: JSON.stringify({ set: { 'web.on': true } }) })).status).toBe(403);
+  });
+
+  test('one cause is one problem and one line, whichever call or door it broke, and a background job is never called people', async () => {
+    const door = (path: string, tool = 'mcp__hub-person__call') => actOf(tool, { method: 'GET', path });
+    expect([door('/api/v1/text/read'), door('/text/read', 'mcp__hub__call'), actOf('mcp__plugin_vantage_vantage__vantage_read', {})].map((a) => `${a?.app}/${a?.act}`)).toEqual(Array(3).fill('vantage/vantage_read'));
+    const t = await hub();
+    const { admin, owner } = t.made;
+    const job = (await createConversation(t.ctx.db, owner, 'claude-test', SHARED_HOST)).id;
+    await t.ctx.db.query("update sprout_conversation_rows set job_run = 'run_1' where id = $1", [job]);
+    const acts = ['vantage_read', 'POST /items/{}/holds', 'POST /items/{}/notes'];
+    const fail = (act: string) => ({ at: new Date(), app: 'vantage', act, kind: 'refused' as const, code: '400', fields: [], past: false });
+    const turn = { ...owner, conversationId: job, model: 'claude-test', outcome: 'done' as const, tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01 };
+    for (let i = 0; i < 6; i++) await recordTurn(t.ctx.db, { ...turn, did: { acts: Object.fromEntries(acts.map((a) => [`vantage/${a}`, { calls: 2, errors: 1 }])), fails: acts.map(fail), parts: {}, again: false } });
+    await foldTurns(t.ctx);
+    const open = await t.ctx.db.query<{ app: string; kind: string; acts: string[] }>('select app, kind, acts from sprout_problems');
+    expect(open.map((p) => [p.app, p.kind, [...p.acts].sort()])).toEqual([['vantage', 'refused', [...acts].sort()]]);
+    const home = JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view);
+    expect(home.match(/1 time in 2/g)).toHaveLength(1);
+    expect(home).toContain('Only background jobs hit it this week, 18 times.');
+    // A second way it fails adds a problem, and still no second line for the app.
+    await recordTurn(t.ctx.db, { ...turn, did: { acts: { 'vantage/vantage_find': { calls: 9, errors: 9 } }, fails: Array.from({ length: 9 }, () => ({ ...fail('vantage_find'), kind: 'down' as const })), parts: {}, again: false } });
+    await foldTurns(t.ctx);
+    expect(JSON.stringify((await pageModel(t, '/admin/sprout', admin, 'sprout-console')).view)).toContain('Vantage fails in 2 ways');
+  });
+
+  test("the migration folds each cause's many problems into its oldest, with its calls and their counts under one name", async () => {
+    const before = mkdtempSync(join(tmpdir(), 'vantage-migrate-'));
+    for (const m of readMigrations().filter((x) => x.name < '0370')) copyFileSync(join(MIGRATIONS_DIR, m.name), join(before, m.name));
+    const db = await blankDatabase();
+    await migrate(db, silentLogger, before);
+    await db.query("insert into orgs (id, name, slug) values ('o', 'Acme', 'acme')");
+    await db.query("insert into sprout_day_counts (org_id, day, what, key, n, total) values ('o', '2026-12-28', 'act', 'vantage/GET /api/v1/text/read', 3, 1), ('o', '2026-12-28', 'act', 'vantage/GET /text/read', 4, 2), ('o', '2026-12-28', 'act', 'vantage/vantage_read', 5, 0), ('o', '2026-12-28', 'act', 'mail/search', 2, 2)");
+    const problem = (id: string, app: string, act: string, kind: string, state: string, day: number) => db.query('insert into sprout_problems (id, org_id, app, act, kind, state, began_at, last_at, closed_at) values ($1, $2, $3, $4, $5, $6, $7, $7, $8)', [id, 'o', app, act, kind, state, `2026-12-${day}`, state === 'closed' ? `2026-12-${day}` : null]);
+    await problem('p1', 'vantage', 'GET /api/v1/text/read', 'refused', 'fixing', 22);
+    await problem('p2', 'vantage', 'GET /text/read', 'refused', 'open', 24);
+    await problem('p3', 'vantage', 'POST /api/v1/items/{}/holds', 'refused', 'open', 23);
+    await problem('p4', 'web', 'fetch', 'other', 'open', 23);
+    await problem('p5', 'vantage', 'vantage_read', 'refused', 'closed', 20);
+    for (const id of ['p1', 'p2', 'p4']) await db.query("insert into sprout_incidents (id, org_id, kind, what, says) values ('i' || $1, 'o', 'app', 'x/' || $1, $1)", [id]);
+    await migrate(db, silentLogger);
+    expect(await db.query('select key, n, total from sprout_day_counts order by key')).toEqual([{ key: 'mail/search', n: 2, total: 2 }, { key: 'vantage/vantage_read', n: 12, total: 3 }]);
+    expect(await db.query('select id, state, acts from sprout_problems order by id')).toEqual([
+      { id: 'p1', state: 'open', acts: ['POST /items/{}/holds', 'vantage_read'] },
+      { id: 'p4', state: 'closed', acts: ['open_page'] },
+      { id: 'p5', state: 'closed', acts: ['vantage_read'] },
+    ]);
+    expect(await db.query('select says, what from sprout_incidents order by id')).toEqual([{ says: 'p1', what: 'vantage/refused' }, { says: 'p4', what: 'web/other' }]);
+    await db.close();
   });
 
   test("a chief of staff's turns are told apart from every other chat's, in the page and the export, though the chat is deleted", async () => {

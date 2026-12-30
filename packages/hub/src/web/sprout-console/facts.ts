@@ -151,14 +151,18 @@ const sentence = (s: string): string => {
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
 
-const VERB: Readonly<Record<string, string>> = { GET: 'read', POST: 'add to', PUT: 'change', PATCH: 'change', DELETE: 'delete' };
-/** What an act is in plain words: `GET /v1/users/{}/messages` is "read messages". */
+const VERB: Readonly<Record<string, string>> = { GET: 'read', POST: 'add', PUT: 'change', PATCH: 'change', DELETE: 'delete' };
+/** Words that say an act by themselves: a path that ends in one needs no verb before it. */
+const VERBS = new Set(['add', 'answer', 'ask', 'call', 'cancel', 'change', 'check', 'create', 'delete', 'explain', 'export', 'find', 'forward', 'get', 'import', 'list', 'move', 'open', 'outline', 'patch', 'publish', 'query', 'read', 'render', 'reply', 'run', 'save', 'search', 'send', 'start', 'stop', 'sync', 'update', 'upload', 'validate', 'write']);
+/** What an act is in plain words: `GET /v1/users/{}/messages` is "read messages", and `POST /users/{}/sendMail` is "send mail". */
 export function actWords(act: string): string {
   const m = /^([A-Z]+) (\/.*)$/.exec(act);
   if (m) {
     const last = m[2]!.split('/').filter((x) => x && x !== '{}' && !/^v\d/.test(x)).at(-1);
-    return `${VERB[m[1]!] ?? m[1]!.toLowerCase()} ${last ? sentence(last).toLowerCase() : 'something'}`;
+    const said = last ? sentence(last.replace(/([a-z])([A-Z])/g, '$1 $2')).toLowerCase() : 'something';
+    return VERBS.has(said.split(' ')[0]!) ? said : `${VERB[m[1]!] ?? m[1]!.toLowerCase()} ${said}`;
   }
+  if (act === 'vantage_tool') return 'tool call';
   return sentence(act.replace(/^vantage_/, '').replace(/[.]/g, ' ')).toLowerCase();
 }
 

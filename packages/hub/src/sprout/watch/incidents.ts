@@ -90,7 +90,7 @@ async function troubles(ctx: AppContext, orgId: string, now: Now | undefined): P
   const spent = limits.orgMonthlyUsd ? await spentSince(ctx.db, orgId, undefined, monthStart(new Date())) : 0;
   return [
     ...(hour[0] ? missedGoals(hour[0]) : []),
-    ...problems.map((p) => ({ kind: 'app' as const, what: `${p.app}/${p.act}`, says: p.id })),
+    ...problems.map((p) => ({ kind: 'app' as const, what: `${p.app}/${p.kind}`, says: p.id })),
     ...(now && now.waiting && now.longest > WAIT_S ? [{ kind: 'waiting' as const, what: 'place', says: String(now.waiting) }] : []),
     ...(limits.orgMonthlyUsd && spent >= WARN_AT * limits.orgMonthlyUsd ? [{ kind: 'budget' as const, what: monthKey(new Date()), says: String(Math.round((spent / limits.orgMonthlyUsd) * 100)) }] : []),
   ];

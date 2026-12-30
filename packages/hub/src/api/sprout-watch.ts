@@ -20,7 +20,7 @@ import { giveAgent, giveTrial, goBack, goBackRules, tryAgent, tryTools } from '.
 import { quietOnes } from '../web/sprout-console/adoption.ts';
 import { undoChange } from '../web/sprout-console/changes.ts';
 import { appTitles, people, peopleUse } from '../web/sprout-console/facts.ts';
-import { problemName } from '../web/sprout-console/trouble.ts';
+import { problemName, verb } from '../web/sprout-console/trouble.ts';
 import { sproutHref } from '../web/sprout-paths.ts';
 import { body, principal } from './common.ts';
 
@@ -93,7 +93,7 @@ export function sproutWatchRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     const [{ kind }, it, title] = await Promise.all([body(c, z.object({ kind: z.string().min(1).max(40) }).strict()), problemOf(ctx.db, p.orgId, id), appTitles(ctx.db, p.orgId)]);
     if (!it) throw notFound('that problem');
     const name = problemName(it, title);
-    const key = await sendToOwner(ctx, p, id, { kind, title: `${name} keeps failing in Sprout`, says: `When people ask Sprout for something that needs ${title(it.app)}, its ${name.toLowerCase()} calls keep failing. An admin sent this from the Failures page.`, link: `${ctx.config.PUBLIC_URL}${sproutHref(`failures/${id}`)}` });
+    const key = await sendToOwner(ctx, p, id, { kind, title: `${name} ${verb(it, 'keeps', 'keep')} failing in Sprout`, says: `When people ask Sprout for something that needs ${title(it.app)}, some of its calls keep failing. An admin sent this from the Failures page.`, link: `${ctx.config.PUBLIC_URL}${sproutHref(`failures/${id}`)}` });
     return c.json({ item: key, message: `Filed as ${key}. This problem now says that someone is on it.` });
   });
 

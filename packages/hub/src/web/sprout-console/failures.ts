@@ -6,17 +6,15 @@ import { dayWords } from '../../sprout/rollout.ts';
 import type { FailKind } from '../../sprout/watch/fail-kind.ts';
 import { HUB_APP, WEB_APP } from '../../sprout/watch/act-name.ts';
 import { doorsFor, givenWith } from '../../sprout/watch/problem-acts.ts';
-import { actDays, problemOf } from '../../sprout/watch/problems.ts';
+import { actDays, problemOf, type Problem } from '../../sprout/watch/problems.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { bar, link, pill, row, section, when, type Act, type Block, type Cell, type ConsolePage, type Part } from './blocks.ts';
 import { actWords, appTitles, count, countsIn, dayFrom, daysIn, DEAD_WORDS, FAIL_WORDS, FEW, lastDays, people, share } from './facts.ts';
 import { API, periods, type At, type Page } from './page-kit.ts';
-import { failsIn, howOften, kindsIn, problemName, since, startOf, troubleIn, withVersion } from './trouble.ts';
+import { actsName, failsIn, howOften, kindsIn, kindWords, problemName, since, startOf, troubleIn, verb, withVersion } from './trouble.ts';
 
+const sentenceOf = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const none = (text: string): Part[] => [{ kind: 'words', text, quiet: true }];
-
-/** Why an act fails, as a line about the app that answered. */
-const whyWords = (kind: FailKind, app: string): string => (kind === 'refused' ? `${app} refused the request` : kind === 'signin' ? 'Their sign-in ran out' : kind === 'down' ? `${app} was down` : FAIL_WORDS[kind]);
 
 export const failuresPage: Page = async (a) => {
   const { ctx, p } = a;
@@ -26,13 +24,14 @@ export const failuresPage: Page = async (a) => {
   const span = lastDays(n);
   const word = month ? 'month' : 'week';
   const [counts, fails, kinds, title] = await Promise.all([countsIn(db, p.orgId, span), failsIn(db, p.orgId, span), kindsIn(db, p.orgId, span), appTitles(db, p.orgId)]);
-  const trouble = await troubleIn(db, p.orgId, counts, fails);
+  const trouble = await troubleIn(db, p.orgId, counts, span);
   const calls = counts.calls();
   const failed = fails.reduce((t, f) => t + f.n, 0);
   const all = Math.max(calls.n, failed);
   const past = fails.reduce((t, f) => t + f.past, 0);
-  const held = new Set(trouble.map((t) => `${t.app}/${t.act}`));
-  const odd = fails.filter((f) => !held.has(`${f.app}/${f.act}`));
+  const felt = fails.reduce((t, f) => t + f.felt, 0);
+  const jobs = fails.reduce((t, f) => t + f.jobs, 0);
+  const odd = fails.filter((f) => !trouble.some((t) => t.app === f.app && t.kind === f.kind && t.acts.includes(f.act)));
   const oddN = odd.reduce((t, f) => t + f.n, 0);
   const dead = counts.n('dead');
   const fresh = trouble.filter((t) => Date.now() - t.beganAt.getTime() < 3 * 86_400_000).length;
@@ -40,13 +39,13 @@ export const failuresPage: Page = async (a) => {
     ...trouble.map((t): Cell[] => {
       const version = withVersion(t, title);
       return [
-        { text: `${title(t.app)}: ${actWords(t.act)}`, strong: true, href: sproutHref(`failures/${t.id}`), small: `Since ${since(t)}${version ? `, with ${version}` : ''}${t.state === 'fixing' ? '. Being fixed.' : ''}` },
-        { text: whyWords(t.kind as FailKind, title(t.app)) },
+        { text: `${title(t.app)}: ${actsName(t)}`, strong: true, href: sproutHref(`failures/${t.id}`), small: `Since ${since(t)}${version ? `, with ${version}` : ''}${t.state === 'fixing' ? '. Being fixed.' : ''}` },
+        { text: kindWords(t.kind as FailKind, title(t.app)) },
         { text: `${count(t.fails)} of ${count(t.calls)}` },
-        { text: t.people ? people(t.people) : '' },
+        { text: t.people ? people(t.people) : t.jobs ? 'Jobs only' : '' },
       ];
     }),
-    ...when<Cell[]>(oddN, [{ text: 'One-offs', strong: true, small: 'No pattern yet' }, { text: odd.length === 1 ? whyWords(odd[0]!.kind, title(odd[0]!.app)) : 'Mixed' }, { text: count(oddN) }, { text: '' }]),
+    ...when<Cell[]>(oddN, [{ text: 'One-offs', strong: true, small: 'No pattern yet' }, { text: odd.length === 1 ? kindWords(odd[0]!.kind, title(odd[0]!.app)) : 'Mixed' }, { text: count(oddN) }, { text: '' }]),
   ];
   const why = counts.all('dead').map((t) => ({ label: DEAD_WORDS[t.key as keyof typeof DEAD_WORDS] ?? 'Something else', n: t.n }));
   const blocks: Block[] = [
@@ -54,7 +53,7 @@ export const failuresPage: Page = async (a) => {
       kind: 'stats',
       stats: [
         { label: 'Sprout got past it', value: count(past), says: 'It tried another way', ...(past ? { tone: 'ok' as const } : {}) },
-        { label: 'People felt it', value: count(failed - past), says: 'The answer came up short', ...(failed - past ? { tone: 'bad' as const } : {}) },
+        { label: 'People felt it', value: count(felt), says: 'The answer came up short', ...(felt ? { tone: 'bad' as const } : {}) },
         { label: 'Problems open', value: count(trouble.length), says: fresh ? `${fresh} ${fresh === 1 ? 'is' : 'are'} new` : trouble.length ? 'None is new' : 'Nothing keeps failing' },
         { label: 'Answers that died', value: count(dead), says: `of ${count(counts.answers())}` },
       ],
@@ -65,18 +64,18 @@ export const failuresPage: Page = async (a) => {
   ];
   return {
     title: 'Failures',
-    says: failed ? `${count(failed)} of ${count(all)} tool calls failed this ${word}. That is ${share(failed, all)}.` : calls.n ? `None of ${count(calls.n)} tool calls failed this ${word}.` : `Sprout called no tool this ${word}.`,
+    says: failed ? `${count(failed)} of ${count(all)} tool calls failed this ${word}. That is ${share(failed, all)}.${jobs ? ` ${jobs === failed ? 'All' : count(jobs)} of them ${jobs === 1 ? 'was' : 'were'} in background jobs.` : ''}` : calls.n ? `None of ${count(calls.n)} tool calls failed this ${word}.` : `Sprout called no tool this ${word}.`,
     acts: [periods('failures', word, [['week', 'Week'], ['month', 'Month']])],
     blocks,
   };
 };
 
 /** The fields calls sent, each by its name and the kind of its value, and how often the app named it. */
-async function sentOf({ ctx, p }: At, app: string, act: string, from: Date): Promise<readonly { readonly name: string; readonly kind: string; readonly n: number; readonly bad: number }[]> {
+async function sentOf({ ctx, p }: At, it: Problem, from: Date): Promise<readonly { readonly name: string; readonly kind: string; readonly n: number; readonly bad: number }[]> {
   return ctx.dbRead.query<{ name: string; kind: string; n: number; bad: number }>(
     `select f->>'name' as name, mode() within group (order by f->>'kind') as kind, count(*)::int as n, count(*) filter (where (f->>'bad')::boolean)::int as bad
-       from sprout_tool_fails t, jsonb_array_elements(t.fields) f where t.org_id = $1 and t.app = $2 and t.act = $3 and t.at >= $4 group by 1 order by count(*) filter (where (f->>'bad')::boolean) desc, count(*) desc, 1 limit 8`,
-    [p.orgId, app, act, from],
+       from sprout_tool_fails t, jsonb_array_elements(t.fields) f where t.org_id = $1 and t.app = $2 and t.kind = $3 and t.act = any($4::text[]) and t.at >= $5 group by 1 order by count(*) filter (where (f->>'bad')::boolean) desc, count(*) desc, 1 limit 8`,
+    [p.orgId, it.app, it.kind, it.acts, from],
   );
 }
 
@@ -98,12 +97,20 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
   if (!it) throw notFound('that problem');
   const today = dayOf();
   const from = startOf(lastDays(7).from);
-  const [title, days, sent, codes, felt, on, doors, given] = await Promise.all([
+  const recent = it.beganAt < from ? from : it.beganAt;
+  const [title, days, sent, codes, each, counts, felt, on, doors, given] = await Promise.all([
     appTitles(db, p.orgId),
-    actDays(db, p.orgId, it.app, it.act, dayFrom(today, -60)),
-    sentOf(a, it.app, it.act, it.beganAt < from ? from : it.beganAt),
-    db.query<{ code: string | null; kind: FailKind; n: number }>('select code, mode() within group (order by kind) as kind, count(*)::int as n from sprout_tool_fails where org_id = $1 and app = $2 and act = $3 and at >= $4 group by code order by count(*) desc limit 4', [p.orgId, it.app, it.act, it.beganAt < from ? from : it.beganAt]),
-    db.query<{ people: number; teams: number; ever: number }>('select count(distinct f.user_id) filter (where f.at >= $4)::int as people, count(distinct m.team_id) filter (where f.at >= $4)::int as teams, count(distinct f.user_id)::int as ever from sprout_tool_fails f left join team_members m on m.user_id = f.user_id where f.org_id = $1 and f.app = $2 and f.act = $3 and f.at >= $5', [p.orgId, it.app, it.act, from, it.beganAt]),
+    actDays(db, p.orgId, it, dayFrom(today, -60)),
+    sentOf(a, it, recent),
+    db.query<{ code: string | null; kind: FailKind; n: number }>('select code, kind, count(*)::int as n from sprout_tool_fails where org_id = $1 and app = $2 and kind = $3 and act = any($4::text[]) and at >= $5 group by code, kind order by count(*) desc limit 4', [p.orgId, it.app, it.kind, it.acts, recent]),
+    db.query<{ act: string; n: number }>('select act, count(*)::int as n from sprout_tool_fails where org_id = $1 and app = $2 and kind = $3 and act = any($4::text[]) and at >= $5 group by act order by count(*) desc, act', [p.orgId, it.app, it.kind, it.acts, from]),
+    countsIn(db, p.orgId, lastDays(7)),
+    db.query<{ people: number; teams: number; ever: number; jobs: number }>(
+      `select count(distinct f.user_id) filter (where f.at >= $5 and not f.job)::int as people, count(distinct m.team_id) filter (where f.at >= $5 and not f.job)::int as teams,
+              count(distinct f.user_id) filter (where not f.job)::int as ever, count(distinct f.id) filter (where f.at >= $5 and f.job)::int as jobs
+         from sprout_tool_fails f left join team_members m on m.user_id = f.user_id where f.org_id = $1 and f.app = $2 and f.kind = $3 and f.act = any($4::text[]) and f.at >= least($5, $6)`,
+      [p.orgId, it.app, it.kind, it.acts, from, it.beganAt],
+    ),
     switches(db, p.orgId),
     a.acts && it.state !== 'closed' ? doorsFor(db, p, it.app) : [],
     givenWith(db, p.orgId, it),
@@ -115,8 +122,11 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
   const began = dayOf(it.beganAt);
   const week = days.filter((d) => d.day >= lastDays(7).from);
   const [calls, fails] = [week.reduce((t, d) => t + d.calls, 0), week.reduce((t, d) => t + d.fails, 0)];
-  const hit = felt[0] ?? { people: 0, teams: 0, ever: 0 };
+  const hit = felt[0] ?? { people: 0, teams: 0, ever: 0, jobs: 0 };
   const open = it.state !== 'closed';
+  const called = new Map(counts.acts().map((t) => [t.key, t.n]));
+  // People are told of the app where several of its calls fail: a list of calls says nothing to them.
+  const toThem = it.acts.length > 1 ? app : name;
   const at = span.indexOf(began);
   const switched = on.find((s) => s.template === it.app);
   const own = switched !== undefined;
@@ -128,7 +138,7 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
   const said = (n: string): Act => ({ kind: 'form', label: 'Write it', form: { says: `Sprout tells each of them in their own chat. You do not see who.`, method: 'POST', url: `${API}/notes`, base: { to: `problem:${it.id}` }, fields: [{ kind: 'text', id: 'text', label: 'What to tell them', rows: 3, max: 600, needed: true, value: n }], save: 'Send it', done: 'Sprout told each of them.' } });
   const fixes: Part[] = [
     ...when(open && given, row(`Go back to ${app} tools version ${it.before}`, 'Everyone gets it in their next chat. You can undo this.', { kind: 'call', label: 'Go back', main: true, method: 'POST', url: `${API}/problems/${it.id}/back`, confirm: `Go back to version ${it.before} of ${app} tools for everyone?`, done: `Everyone gets version ${it.before} in their next chat.` })),
-    ...when(hit.ever, row(hit.ever < FEW ? 'Tell the people it hit' : `Tell the ${count(hit.ever)} people`, 'Sprout tells each one in their own chat. You do not see who.', said(open ? `${name} has been failing. We know, and it is being fixed. You did nothing wrong.` : `${name} failed for you lately. It works again.`))),
+    ...when(hit.ever, row(hit.ever < FEW ? 'Tell the people it hit' : `Tell the ${count(hit.ever)} people`, 'Sprout tells each one in their own chat. You do not see who.', said(open ? `${toThem} has been failing. We know, and it is being fixed. You did nothing wrong.` : `${toThem} failed for you lately. It works again.`))),
     ...when(open && doors.length, row(`Send it to the owner of ${app}${it.app === HUB_APP || it.app === WEB_APP ? '' : ' tools'}`, 'Files one item with these numbers on it.', { kind: 'form', label: 'Send', form: { method: 'POST', url: `${API}/problems/${it.id}/owner`, fields: [{ kind: 'choice', id: 'kind', label: 'Whose list of requests', value: doors[0]?.kind ?? '', options: doors.map((d) => [d.kind, d.name] as const) }], save: 'Send it' } })),
     ...when(open && own && switched.on, row(`Turn ${app} off for now`, 'Sprout says so when someone asks for it.', { kind: 'call', label: 'Turn off', method: 'POST', url: `${API}/problems/${it.id}/off`, confirm: `Turn ${app} off for everyone? Sprout reaches nothing in it until you turn it on again.`, done: `${app} is off.` })),
     ...when(open, row(it.state === 'fixing' ? 'Someone is on it' : 'Say that someone is on it', it.state === 'fixing' ? 'It closes by itself when calls work again.' : 'It leaves what needs you, and closes by itself when calls work again.', { kind: 'call', label: it.state === 'fixing' ? 'Nobody is' : 'Being fixed', quiet: true, method: 'POST', url: `${API}/problems/${it.id}/state`, body: { state: it.state === 'fixing' ? 'open' : 'fixing' } })),
@@ -139,7 +149,7 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
     section('days', `Share of calls that failed, by day`, [
       {
         kind: 'days',
-        says: `Share of ${name} calls that failed each day`,
+        says: `Share of ${it.acts.length > 1 ? `those ${app}` : name} calls that failed each day`,
         days: span.map((day) => {
           const d = by.get(day);
           const pct = d?.calls ? (d.fails / d.calls) * 100 : 0;
@@ -148,6 +158,10 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
         ...(at >= 0 ? { mark: { at, says: withVersion(it, title) ? `${withVersion(it, title)} went live` : 'It began' } } : {}),
       },
     ]),
+    ...when(
+      it.acts.length > 1 && each.length,
+      section('calls', 'Which calls', each.map((x) => bar(sentenceOf(actWords(x.act)), x.n, each[0]!.n, `${count(x.n)} of ${count(Math.max(called.get(`${it.app}/${x.act}`) ?? 0, x.n))}`, 'bad')), { says: 'They fail the same way, so they are one problem.' }),
+    ),
     {
       kind: 'pair',
       parts: [
@@ -162,8 +176,8 @@ export async function problemPage(a: At, id: string): Promise<ConsolePage> {
     { kind: 'back', label: 'Back to failures', href: sproutHref('failures') },
   ];
   return {
-    title: open ? `${name} fails ${howOften(fails, calls)}` : `${name} works again`,
-    says: open ? `${count(fails)} of ${count(calls)} calls this week. ${hit.people ? `${people(hit.people)} people${hit.teams > 1 && hit.people >= 5 ? ` in ${hit.teams} teams` : ''}.` : ''}`.trim() : `It broke on ${dayWords(began)} and closed ${it.closedAt ? `on ${dayWords(dayOf(it.closedAt))}` : ''}.`,
+    title: open ? `${name} ${verb(it, 'fails', 'fail')} ${howOften(fails, calls)}` : `${name} ${verb(it, 'works', 'work')} again`,
+    says: open ? `${count(fails)} of ${count(calls)} calls this week${hit.jobs && !hit.people ? ', all in background jobs' : ''}. ${hit.people ? `${people(hit.people)} people${hit.teams > 1 && hit.people >= FEW ? ` in ${hit.teams} teams` : ''}${hit.jobs ? ', and background jobs' : ''}.` : ''}`.trim() : `It broke on ${dayWords(began)} and closed ${it.closedAt ? `on ${dayWords(dayOf(it.closedAt))}` : ''}.`,
     acts: [it.state === 'closed' ? pill('Fixed', 'ok') : it.state === 'fixing' ? pill('Being fixed', 'warn') : pill(Date.now() - it.beganAt.getTime() < 14 * 86_400_000 ? 'New' : 'Open', 'bad')],
     blocks,
   };

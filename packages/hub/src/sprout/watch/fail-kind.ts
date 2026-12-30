@@ -38,8 +38,8 @@ function statusOf(said: string): number | undefined {
   return n ? Number(n) : undefined;
 }
 
-/** A person who pressed no, or a stop, is not a failure. */
-export const notAFailure = (said: string): boolean => /user (doesn't|does not|didn't) want|request interrupted|tool use was rejected|was cancell?ed by/i.test(said.slice(0, 400));
+/** A person who pressed no, or a stop, is not a failure, and neither is the organization's own rule at work. */
+export const notAFailure = (said: string): boolean => /user (doesn.t|does not|didn.t) want|request interrupted|tool use was rejected|was cancell?ed by|the organization (keeps Sprout off|blocks|lets Sprout read only) /i.test(said.slice(0, 400));
 
 export function failureOf(output: string): Failure {
   const said = output.slice(0, 4000);

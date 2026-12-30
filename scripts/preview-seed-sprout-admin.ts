@@ -53,9 +53,10 @@ const EACH = ENDS.reduce((t, e) => t + e.share * e.usd, 0);
 const LISTED = MODELS.reduce((t, m) => t + m.share * m.usd, 0);
 
 /** What was called in a day of 300 answers, and how often it failed; `since` is how many days ago the failing began. */
-const ACTS: readonly { readonly key: string; readonly n: number; readonly bad: number; readonly since?: number; readonly kind: string; readonly code?: string; readonly fields?: readonly { name: string; kind: string; bad?: true }[]; readonly people: number }[] = [
+const ACTS: readonly { readonly key: string; readonly n: number; readonly bad: number; readonly since?: number; readonly kind: string; readonly code?: string; readonly fields?: readonly { name: string; kind: string; bad?: true }[]; readonly people: number; readonly job?: true }[] = [
   { key: 'mail/search', n: 52, bad: 0.16, since: 9, kind: 'refused', code: '400 InvalidDate', fields: [{ name: 'from', kind: 'text' }, { name: 'since', kind: 'a date', bad: true }], people: 22 },
   { key: 'mail/draft_reply', n: 56, bad: 0.004, kind: 'refused', people: 2 },
+  { key: 'mail/open_message', n: 40, bad: 0.12, since: 4, kind: 'signin', people: 8 },
   { key: 'ledger/run_report', n: 10, bad: 0.33, since: 17, kind: 'slow', people: 6 },
   { key: 'files/open_file', n: 58, bad: 0.041, since: 7, kind: 'signin', people: 9 },
   { key: 'stock/find_part', n: 17, bad: 0.075, since: 2, kind: 'denied', people: 4 },
@@ -66,6 +67,8 @@ const ACTS: readonly { readonly key: string; readonly n: number; readonly bad: n
   { key: 'vantage/vantage_read', n: 190, bad: 0.004, kind: 'missing', people: 4 },
   { key: 'vantage/vantage_write', n: 38, bad: 0.01, kind: 'refused', people: 3 },
   { key: 'vantage/vantage_item', n: 29, bad: 0.01, kind: 'refused', people: 3 },
+  { key: 'vantage/POST /items/{}/holds', n: 14, bad: 0.55, since: 5, kind: 'refused', code: '400 idempotency_key', people: 1, job: true },
+  { key: 'vantage/POST /items/{}/notes', n: 11, bad: 0.4, since: 5, kind: 'refused', code: '400 idempotency_key', people: 1, job: true },
 ];
 
 /** Waits spread as real ones do: most near the typical one, a few far over it. */
@@ -136,7 +139,7 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
 
   const rows: { org: string; day: string; what: What; key: string; n: number; total: number }[] = [];
   const people: { user: string; day: string; turns: number; usd: number }[] = [];
-  const fails: { user: string; at: string; app: string; act: string; kind: string; code: string | null; fields: unknown; past: boolean; version: number | null }[] = [];
+  const fails: { user: string; at: string; app: string; act: string; kind: string; code: string | null; fields: unknown; past: boolean; job: boolean; version: number | null }[] = [];
   for (let d = 57; d >= 0; d--) {
     const day = back(d);
     const quiet = [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()) ? 0.35 : 1;
@@ -188,10 +191,11 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     for (const a of ACTS) {
       const n = Math.max(1, Math.round(a.n * of));
       const bad = Math.round(n * (a.since === undefined || d <= a.since ? a.bad : 0.004));
-      add('act', a.key, n, bad);
-      const [name = '', act = ''] = a.key.split('/');
+      add(a.job ? 'job-act' : 'act', a.key, n, bad);
+      const cut = a.key.indexOf('/');
+      const [name, act] = [a.key.slice(0, cut), a.key.slice(cut + 1)];
       const users = who.get(name === 'stock' ? 'Payments' : 'Web')!;
-      for (let i = 0; i < bad; i++) fails.push({ user: users[(i * 3 + d) % a.people]!, at: new Date(Date.now() - d * 86_400_000 - (i * 11 + 5) * 60_000).toISOString(), app: name, act, kind: a.kind, code: a.code ?? null, fields: a.fields ?? [], past: i % 5 < 3, version: name === 'mail' ? (d <= 9 ? 4 : 3) : null });
+      for (let i = 0; i < bad; i++) fails.push({ user: users[(i * 3 + d) % a.people]!, at: new Date(Date.now() - d * 86_400_000 - (i * 11 + 5) * 60_000).toISOString(), app: name, act, kind: a.kind, code: a.code ?? null, fields: a.fields ?? [], past: !a.job && i % 5 < 3, job: a.job ?? false, version: name === 'mail' ? (d <= 9 ? 4 : 3) : null });
     }
     add('job-turn', 'done', 18, 1.4);
     add('job-act', 'vantage/vantage_read', 40, 0);
@@ -225,14 +229,14 @@ export async function seedSproutAdmin(t: TestApp, call: Call, press: Press, ada:
     const user = who.get('Web')![0]!;
     for (let i = 0; i < uses; i++) await keepSkillUse(db, { orgId, conversationId: paid.get(user)!, userId: user, namespace: row.namespace, name, skillId: row.id });
   }
-  await db.query('insert into sprout_tool_fails (org_id, user_id, at, app, act, kind, code, fields, past, version) select $1, "user", at::timestamptz, app, act, kind, code, fields, past, version from jsonb_to_recordset($2::jsonb) as c("user" text, at text, app text, act text, kind text, code text, fields jsonb, past boolean, version int)', [orgId, JSON.stringify(fails)]);
+  await db.query('insert into sprout_tool_fails (org_id, user_id, at, app, act, kind, code, fields, past, job, version) select $1, "user", at::timestamptz, app, act, kind, code, fields, past, job, version from jsonb_to_recordset($2::jsonb) as c("user" text, at text, app text, act text, kind text, code text, fields jsonb, past boolean, job boolean, version int)', [orgId, JSON.stringify(fails)]);
   await noteProblems(ctx, orgId);
   await closeProblems(ctx);
   await db.query("update sprout_problems set state = 'fixing' where org_id = $1 and app = 'ledger'", [orgId]);
   for (const [kind, what, says, ago, minutes] of [['goal', 'first', '14200', 20, 41], ['waiting', 'place', '3', 33, 6]] as const) {
     await db.query('insert into sprout_incidents (id, org_id, kind, what, says, began_at, ended_at) values ($1, $2, $3, $4, $5, now() - make_interval(days => $6), now() - make_interval(days => $6) + make_interval(mins => $7))', [`inc_preview-${what}`, orgId, kind, what, says, ago, minutes]);
   }
-  await db.query("insert into sprout_incidents (id, org_id, kind, what, says, began_at) select 'inc_' || id, org_id, 'app', app || '/' || act, id, began_at from sprout_problems where org_id = $1 and app = 'mail' and state <> 'closed'", [orgId]);
+  await db.query("insert into sprout_incidents (id, org_id, kind, what, says, began_at) select 'inc_' || id, org_id, 'app', app || '/' || kind, id, began_at from sprout_problems where org_id = $1 and app = 'mail' and state <> 'closed'", [orgId]);
 
   // Questions the admins know the answer to, and how each did last night.
   for (const [ask, must, state, says] of [

@@ -4,6 +4,7 @@ import { dayWords } from '../../sprout/rollout.ts';
 import { chatsOn } from '../../sprout/settings.ts';
 import { HUB_APP, WEB_APP } from '../../sprout/watch/act-name.ts';
 import { GOALS, openIncidents, pastIncidents, type Incident } from '../../sprout/watch/incidents.ts';
+import { grouped } from '../../sprout/watch/problems.ts';
 import { nowOf } from '../../sprout/watch/peaks.ts';
 import { sproutHref } from '../sprout-paths.ts';
 import { bar, link, pill, row, section, when, type Block, type Part } from './blocks.ts';
@@ -55,12 +56,13 @@ export const servicePage: Page = async (a) => {
     failsIn(db, p.orgId, span),
     nowOf(db, p.orgId).then((m) => m.get(p.orgId)),
   ]);
-  const inTrouble = new Set((await troubleIn(db, p.orgId, week, await failsIn(db, p.orgId, lately))).filter(grave).map((x) => x.app));
+  const inTrouble = new Set((await troubleIn(db, p.orgId, week, lately)).filter(grave).map((x) => x.app));
   const by = new Map(days.map((d) => [d, new Counts(rows.filter((r) => r.day === d))]));
   const apps = new Map<string, number>();
   for (const r of rows) if (r.what === 'act' || r.what === 'job-act') apps.set(r.key.split('/')[0]!, (apps.get(r.key.split('/')[0]!) ?? 0) + r.n);
   const shown = [...apps].filter(([app]) => app !== HUB_APP && app !== WEB_APP).sort((x, y) => y[1] - x[1]).slice(0, APPS).map(([app]) => app);
-  const slow = new Set(fails.filter((f) => f.kind === 'slow').map((f) => `${f.app}/${f.act}`));
+  // An act is slow where that is how it fails most: its rows come the most failed first.
+  const slow = new Set([...grouped(fails, (f) => `${f.app}/${f.act}`)].filter(([, of]) => of[0]!.kind === 'slow').map(([key]) => key));
   /** An app's day is its worst act's: one that breaks is not hidden by many that work. */
   const appDay = (d: string, app: string): Day => {
     const acts = by.get(d)!.acts().filter((t) => t.key.startsWith(`${app}/`));
