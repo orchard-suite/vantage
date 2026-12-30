@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.116.0](https://github.com/orchard-suite/vantage/compare/v11.115.0...v11.116.0) (2026-12-30)
+
+### Features
+
+* **vantage:** weigh now against an owner's hours ([e5b27b5](https://github.com/orchard-suite/vantage/commit/e5b27b5f8868823e75d367f517f78919d68099c1))
+
 ## [11.115.0](https://github.com/orchard-suite/vantage/compare/v11.114.0...v11.115.0) (2026-12-30)
 
 ### Features
