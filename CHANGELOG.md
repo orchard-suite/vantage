@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.74.2](https://github.com/orchard-suite/vantage/compare/v11.74.1...v11.74.2) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** say what the map's colors mean ([3e93e61](https://github.com/orchard-suite/vantage/commit/3e93e61c1d8440b7ba22f175b603b040e043ccb8))
+
 ## [11.74.1](https://github.com/orchard-suite/vantage/compare/v11.74.0...v11.74.1) (2026-12-30)
 
 ### Bug Fixes
