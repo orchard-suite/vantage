@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.109.1](https://github.com/orchard-suite/vantage/compare/v11.109.0...v11.109.1) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** keep one label from covering another ([297504e](https://github.com/orchard-suite/vantage/commit/297504ece1ae29828aa5d0ac7dddbcc08da6b155))
+
 ## [11.109.0](https://github.com/orchard-suite/vantage/compare/v11.108.0...v11.109.0) (2026-12-30)
 
 ### Features
