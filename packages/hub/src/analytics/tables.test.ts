@@ -118,10 +118,15 @@ describe('what AI cost, as tables', () => {
       ['building', null, 12, 0, 1, 'Not shown by name', 12, 0],
       ['talking', null, 5, 0, 1, 'Not shown by name', 0, 5],
     ]);
-    expect((await rows(estate, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[42, 5, 47]]);
-    expect((await rows(estate, 'vantage_spend_totals')).map((r) => r.slice(1))).toEqual([[42, 5, 47, 10.6]]);
+    expect((await rows(estate, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[42, 5, 47, 0]]);
+    expect((await rows(estate, 'vantage_spend_totals')).map((r) => r.slice(1))).toEqual([[42, 5, 47, 10.6, 0]]);
     const mine = await token(t, ada);
     expect((await rows(mine, 'vantage_spend_weekly')).map((r) => [r[1], r[4]])).toEqual([['building', 30]]);
-    expect((await rows(mine, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[30, 0, 30]]);
+    expect((await rows(mine, 'vantage_spend_daily')).map((r) => r.slice(1))).toEqual([[30, 0, 30, 0]]);
+    // Beside a gateway, what no agent reported counts, a subscription's use does not, and a member reads none of it.
+    await t.ctx.db.query("insert into gateway_reads (org_id, month, read_at) values ($1, '2026-12', now())", [boss.principal.orgId]);
+    await t.ctx.db.query("insert into gateway_unreported (org_id, who, month, day, at, usd) values ($1, 'dee@example.com', '2026-12', now()::date, now(), 9)", [boss.principal.orgId]);
+    expect((await rows(estate, 'vantage_spend_weekly')).map((r) => [r[1], r[2], r[4], r[10]])).toEqual([['unreported', 'Not reported', 9, 9]]);
+    expect(await rows(mine, 'vantage_spend_weekly')).toEqual([]);
   });
 });

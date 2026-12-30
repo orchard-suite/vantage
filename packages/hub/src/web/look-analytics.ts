@@ -1,4 +1,6 @@
 /** The Analytics tab (analytics-page.ts): tiles, a week of items shipped a day, claim to shipped by size, and the breakdowns. It reuses the Runs tab's bar, boxes, and tables. */
+import { HATCH } from './look-panel.ts';
+
 export const ANALYTICS_CSS = `
 .an-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .an-tiles .an-tile{position:relative;padding:8px 36px 8px 10px;border-radius:var(--r-m);background:var(--sunken)}
@@ -63,6 +65,7 @@ td .fr-latest{margin:0}
 .an-cost .foot{margin:12px 0 0;color:var(--muted);font-size:var(--fs-s)}
 .an-cost .building{background:var(--path-blue)}
 .an-cost .talking{background:var(--path-orange)}
+.an-cost .unreported{color:var(--path-slate);${HATCH}}
 .an-key{display:flex;gap:16px;margin:0 0 10px;color:var(--ink2);font-size:var(--fs-s)}
 .an-key i{display:inline-block;width:10px;height:10px;border-radius:var(--r-xs);margin-right:6px}
 .an-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:14px}

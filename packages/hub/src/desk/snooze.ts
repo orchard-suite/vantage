@@ -21,7 +21,7 @@ import { findItem } from '../tracking/access.ts';
 import { requirePerson } from '../tracking/apps.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { once } from '../load/loader.ts';
-import { clockOf, dayOf, instantOf } from '../day.ts';
+import { clockOf, dayOf, dayStartOf, instantOf } from '../day.ts';
 import type { ItemNoticeKind } from '../tracking/notice-kinds.ts';
 import { horizonRule } from '../tracking/horizon.ts';
 import { goesHolding } from '../tracking/go.ts';
@@ -62,9 +62,6 @@ export function choicesOf(settings: unknown): readonly SnoozeChoice[] {
   const own = SnoozeChoicesSchema.safeParse((settings as { snooze?: unknown } | null)?.snooze);
   return own.success ? own.data : SNOOZE_CHOICES;
 }
-
-/** The first instant of a day in the estate's zone. */
-const dayStartOf = (day: string): Date => instantOf(Date.parse(`${day}T00:00:00Z`));
 
 /** When a choice, a day as YYYY-MM-DD, or a minute as YYYY-MM-DDTHH:MM, ends a snooze made now. */
 export function untilOf(when: string, choices: readonly SnoozeChoice[], now = Date.now()): Date {

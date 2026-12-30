@@ -9,6 +9,11 @@ import { dayOf } from '../../day.ts';
 import { replaceScopes, type Scope } from '../../scopes/repo.ts';
 import { world } from '../../testing.ts';
 import { memo, type WidgetEnv } from '../read.ts';
+import type { ObservedModel } from '@vantage/connectors';
+import { monthKey } from '../../day.ts';
+import { readGatewaySpend } from '../../money/gateway-spend.ts';
+import { placesInModel, replacePlaces } from '../../people/managers.ts';
+import { liveSpent } from '../../tracking/budget.ts';
 import type { PanelData } from './frame.ts';
 import { viewFor, type SpendWhat } from './names.ts';
 import { readPanel } from './read.ts';
@@ -90,6 +95,50 @@ describe('a spend panel', () => {
     const weeks = (await read(t, 'team:product', 'weeks')).chart!;
     expect(weeks.series.map((s) => [s.name, s.values.reduce<number>((n, v) => n + (v ?? 0), 0)])).toEqual([['Checkout', 500], ['Product itself', 30], ['Warehouse', 0]]);
     expect(weeks.tips?.at(-1)).toEndWith(': $530');
+  });
+
+  test("beside a gateway each person counts for what it counted, in the department the catalog puts them in; what no agent reported is a part of its own, a subscription's use is nobody's spend, and a read that fails keeps the last count", async () => {
+    let up = true;
+    const used = [['dev--ada', 'ada@example.com', 500], ['dev--dee', 'dee@example.com', 12.3], ['app--checkout', undefined, 999]] as const;
+    const fetch = Object.assign(async (url: string | URL | Request) => {
+      const month = new URL(String(url)).searchParams.get('month')!;
+      const keys = month === monthKey(Date.now()) ? used.map(([key, person, cost]) => ({ key, ...(person ? { person } : {}), cost, days: [{ day: dayOf(), cost }] })) : [];
+      return up ? Response.json({ month, read: new Date().toISOString(), keys }) : new Response('unavailable', { status: 503 });
+    }, { preconnect: () => undefined });
+    const t = await shop({ env: { TALLY_URL: 'https://tally.example.com', TALLY_TOKEN: 'tally-token' }, fetch });
+    const org = t.made.ada.principal.orgId;
+    await t.ctx.db.query("update run_spend s set paid = 'tokens' from runs r where r.org_id = s.org_id and r.id = s.run and r.user_id = $1", [t.made.ada.principal.userId]);
+    // Dee is in the catalog, in the Warehouse, and was never in the hub.
+    const model = {
+      entities: { 'c:person:dee': { id: 'person:dee', type: 'person', name: 'Dee', facts: { email: 'dee@example.com' }, tags: [] } },
+      relations: { r: { from: 'person:dee', to: 'team:warehouse', label: 'department' } },
+    } as unknown as ObservedModel;
+    expect(await replacePlaces(t.ctx.db, org, placesInModel(model, { kind: 'person', team: 'department' }, ['email'], new Set(['team:warehouse'])))).toBe(1);
+    expect((await readGatewaySpend(t.ctx, org)).months).toBeGreaterThan(1);
+
+    const parts = await read(t, 'team:checkout', 'parts');
+    expect(parts.meters?.rows.map((r) => [r.name, r.text, r.beside, r.says ?? ''])).toEqual([
+      ['Checkout itself', '$301', '75% of $400', ''],
+      ['Not reported', '$101', 'no limit here', 'the gateway counted it, and no agent said what it was for'],
+      ['Chats and planning', '$50', 'no limit here', 'limited by person, not by program'],
+      ['Returns', '$40', '20% of $200', ''],
+      ['Building in no space', '$8', 'no limit here', 'the agent named no program'],
+    ]);
+    expect(parts.meters?.total?.text).toBe('$500');
+    const up1 = (await read(t, 'team:product', 'parts')).meters!.rows;
+    expect(up1.map((r) => [r.name, r.text, r.rows?.map((x) => [x.name, x.text, x.hatch ?? false]).at(-1) ?? []])).toEqual([['Checkout', '$500', ['Building in no space', '$8', false]], ['Warehouse', '$12', ['Not reported', '$12', true]], ['Product itself', '$0', []]]);
+    expect((await read(t, 'team:checkout', 'weeks')).chart!.series.map((s) => [s.name, s.hatch ?? false]).at(-1)).toEqual(['Not reported', true]);
+    expect((await read(t, 'team:checkout', 'kinds')).share?.parts.map((p) => [p.name, p.text])).toEqual([['Building', '$349'], ['Talking', '$50'], ['Not reported', '$101']]);
+    // Bob's building was on a subscription, so it uses up no space's limit.
+    expect((await liveSpent(t.ctx.db, org, { space: t.made.spaces['Payments']! }, new Date(0))).usd).toBe(0);
+    expect((await liveSpent(t.ctx.db, org, { space: t.made.spaces['Checkout']! }, new Date(0))).usd).toBe(300.6);
+
+    up = false;
+    await t.ctx.db.query("update gateway_reads set read_at = read_at - interval '3 days'");
+    await readGatewaySpend(t.ctx, org, new Date(Date.now() + 10 * 60_000));
+    const month = (await read(t, 'team:product', 'month')).stat!;
+    expect(month.text).toBe('$512');
+    expect(month.line).toMatch(/^On pace for \$[\d,]+\nAs of .+\. The gateway could not be read since\.$/);
   });
 
   test('a scope the tree does not hold says so in place', async () => {

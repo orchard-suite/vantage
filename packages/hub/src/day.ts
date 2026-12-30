@@ -151,6 +151,9 @@ export function dayStart(at: When = Date.now()): Date {
   return instantOf(Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate()));
 }
 
+/** The first instant of a calendar day (YYYY-MM-DD) in the estate's time zone. */
+export const dayStartOf = (day: string): Date => instantOf(Date.parse(`${day}T00:00:00Z`));
+
 /** The first instant of the estate's month that `at` falls on. */
 export function monthStart(at: When = Date.now()): Date {
   const w = wallOf(at);

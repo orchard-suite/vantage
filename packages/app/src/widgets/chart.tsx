@@ -44,6 +44,9 @@ function Mark({ s, point }: { readonly s: Shape; readonly point: (tip: Tip | und
   );
 }
 
+/** The mark of a part's color beside its name; a striped part's is striped. */
+export const Swatch = ({ paint, hatch }: { readonly paint: string; readonly hatch?: boolean | undefined }) => (hatch ? <i className="pn-hatch" style={{ color: paint }} /> : <i style={{ background: paint }} />);
+
 /** One laid-out scene, with hover. */
 export function SceneView({ scene, label }: { readonly scene: Scene; readonly label: string }) {
   const [at, setAt] = useState<Pointed | undefined>(undefined);
@@ -73,7 +76,7 @@ export function SceneView({ scene, label }: { readonly scene: Scene; readonly la
           <b>{at.tip.title}</b>
           {at.tip.rows.map((r) => (
             <span key={r.name}>
-              <i style={{ background: r.paint }} />
+              <Swatch paint={r.paint} hatch={r.hatch} />
               {r.name}
               <em>{r.value}</em>
             </span>
@@ -95,7 +98,7 @@ export function Chart({ kind, data, height, label }: { readonly kind: ChartKind;
         <ul className="ch-legend">
           {scene.legend.map((l) => (
             <li key={l.name}>
-              <i style={{ background: l.paint }} />
+              <Swatch paint={l.paint} hatch={l.hatch} />
               {l.name}
               {l.value ? <em>{l.value}</em> : null}
             </li>

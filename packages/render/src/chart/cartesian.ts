@@ -6,19 +6,20 @@
 import type { ChartData, ChartKind, ChartSeries } from './data.ts';
 import { niceTop, shownLabels, ticks, valueText } from './scales.ts';
 import { RULES } from '@vantage/layout/style';
-import { INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
+import { hatchPath, INK2, LIMIT, LINE, MUTED, seriesPaint, type Column, type Paint, type Scene, type Shape, type Tip } from './scene.ts';
 
-const { font: FONT, leftMin: LEFT_MIN, pad: PAD, labelEach: LABEL_EACH } = RULES.panelChart;
+const { font: FONT, leftMin: LEFT_MIN, pad: PAD, labelEach: LABEL_EACH, hatch: HATCH } = RULES.panelChart;
 
 const num = (v: number | null | undefined): number => (v === null || v === undefined || !Number.isFinite(v) ? 0 : v);
 /** A series' paint: its own, else the next in the chart's order; a limit's own, else the budget's. */
 const paintOf = (s: ChartSeries, k: number): Paint => s.paint ?? seriesPaint(k);
+const striped = (s: ChartSeries): { readonly hatch?: true } => (s.hatch ? { hatch: true } : {});
 const limitPaint = (s: ChartSeries): Paint => s.paint ?? LIMIT;
 const say = (d: ChartData, v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? 'none' : d.exact ? (v > 0 && v < 1 ? `<${d.prefix ?? ''}1${d.unit ?? ''}` : `${d.prefix ?? ''}${Math.round(v).toLocaleString('en-US')}${d.unit ?? ''}`) : valueText(d, v));
 
 /** The hover tip at x stop `i`: its label and every series' value there. */
 function tipAt(d: ChartData, i: number): Tip {
-  return { title: d.tips?.[i] ?? d.labels[i] ?? '', rows: [...d.series.flatMap((s, k) => (d.exact && !num(s.values[i]) ? [] : [{ name: s.name, paint: paintOf(s, k), value: say(d, s.values[i]) }])), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
+  return { title: d.tips?.[i] ?? d.labels[i] ?? '', rows: [...d.series.flatMap((s, k) => (d.exact && !num(s.values[i]) ? [] : [{ name: s.name, paint: paintOf(s, k), ...striped(s), value: say(d, s.values[i]) }])), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s), value: say(d, s.values[i]) }))] };
 }
 
 /** The highest a limit reaches at stop `i`, so the axis holds it. */
@@ -102,7 +103,8 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
   const stacked = kind === 'stacked-bars';
   const tops = d.labels.map((_, i) => Math.max(limitAt(d, i), stacked ? d.series.reduce((a, s) => a + Math.max(0, num(s.values[i])), 0) : Math.max(0, ...d.series.map((s) => num(s.values[i])))));
   const top = niceTop(Math.max(...tops, 0) * 1.05);
-  const plotTop = PAD.top;
+  const totals = stacked && d.totals === true;
+  const plotTop = PAD.top + (totals ? FONT : 0);
   const plotBottom = h - PAD.bottom;
   const axis = yAxis(d, top, w, plotTop, plotBottom);
   const slot = (w - PAD.right - axis.left) / Math.max(1, n);
@@ -119,13 +121,33 @@ function bars(kind: ChartKind, d: ChartData, w: number, h: number): Scene {
       const v = Math.max(0, num(s.values[i]));
       const bh = y(v);
       const bx = stacked ? x0 + slot * 0.16 : x0 + slot * 0.14 + each * k;
-      shapes.push({ kind: 'rect', x: bx, y: plotBottom - y(acc) - bh, w: Math.max(1, each - (stacked ? 0 : 1)), h: Math.max(0, bh), fill: paintOf(s, k), rx: 1.5, tip });
+      const box = { x: bx, y: plotBottom - y(acc) - bh, w: Math.max(1, each - (stacked ? 0 : 1)), h: Math.max(0, bh) };
+      const lines = s.hatch ? hatchPath(box.x, box.y, box.w, box.h, HATCH) : '';
+      // A striped bar too thin for a stripe is drawn whole, so it is still seen.
+      if (lines) shapes.push({ kind: 'path', d: lines, stroke: paintOf(s, k), width: 1.5, tip });
+      else shapes.push({ kind: 'rect', ...box, fill: paintOf(s, k), rx: 1.5, tip });
       if (stacked) acc += v;
     });
   });
   const mid = (i: number): number => axis.left + slot * i + slot / 2;
+  if (totals) shapes.push(...totalShapes(d, tops, mid, slot, (v) => plotBottom - y(v)));
   shapes.push(...limitShapes(d, mid, (v) => plotBottom - y(v), slot / 2), ...markShapes(d, mid, plotTop, plotBottom), ...xLabels(d, mid, w - axis.left, h, true));
   return { width: w, height: h, shapes, legend: legendOf(d), plot: { top: plotTop, bottom: plotBottom }, columns };
+}
+
+/** What each stack adds up to, over it. The tallest is named first; one that would run into a name already drawn, or into a taller bar beside it, is left to the tip. */
+function totalShapes(d: ChartData, sums: readonly number[], x: (i: number) => number, slot: number, y: (v: number) => number): Shape[] {
+  const drawn: { readonly x: number; readonly y: number; readonly half: number }[] = [];
+  return sums.map((v, i) => ({ v, i })).filter((s) => s.v > 0).sort((a, b) => b.v - a.v).flatMap(({ v, i }): Shape[] => {
+    const text = valueText(d, v);
+    const at = { x: x(i), y: y(v) - 4, half: text.length * FONT * 0.31 + 1 };
+    const meets = drawn.some((o) => Math.abs(o.x - at.x) < o.half + at.half + 2 && Math.abs(o.y - at.y) < FONT);
+    const reach = at.half - slot * 0.66;
+    const blocked = reach > 0 && [i - 1, i + 1].some((k) => (sums[k] ?? 0) > 0 && y(sums[k]!) < at.y);
+    if (meets || blocked) return [];
+    drawn.push(at);
+    return [{ kind: 'text', x: at.x, y: at.y, text, size: FONT, fill: INK2, anchor: 'middle' }];
+  });
 }
 
 /** The x axis's labels: as many as fit, always the first and the last. */
@@ -157,7 +179,7 @@ function sideways(d: ChartData, w: number): Scene {
   return { width: w, height: d.labels.length * row, shapes, legend: [] };
 }
 
-const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s) }))];
+const legendOf = (d: ChartData) => [...(d.series.length > 1 || d.limits?.length ? d.series.map((s, k) => ({ name: s.name, paint: paintOf(s, k), ...striped(s) })) : []), ...(d.limits ?? []).map((s) => ({ name: s.name, paint: limitPaint(s) }))];
 
 /** A chart along an x axis, at `w` by `h`; sideways bars take a row each and set their own height. */
 export function cartesian(kind: ChartKind, d: ChartData, w: number, h: number): Scene {

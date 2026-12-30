@@ -6,6 +6,9 @@
  * The bar of filters (a range and the dashboard's choices) sits on the
  * page's header line (VAN-5067). Every color is a token.
  */
+/** The stripes of a part known by its size alone, in the color its element wears. */
+export const HATCH = 'background:repeating-linear-gradient(135deg,currentColor 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px currentColor';
+
 export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--oui-font-size:var(--fs-s);--oui-small:var(--fs-xs);--oui-radius:var(--r-m);--oui-bg:var(--raise);--oui-head-bg:var(--sunken);--oui-hover:var(--hover);--oui-selected:var(--accent-soft);--oui-line:var(--line);--oui-rule:var(--line2);--oui-border:var(--line);--oui-text:var(--ink2);--oui-text-strong:var(--ink);--oui-text-head:var(--muted);--oui-text-muted:var(--muted);--oui-text-faint:var(--faint);--oui-accent:var(--accent);--oui-danger:var(--bad-ink);--oui-shade:var(--shadow);--oui-pop-bg:var(--panel);--oui-pop-border:var(--line2);--oui-pop-hover:var(--hover);--oui-pop-on:var(--accent-soft)}
 .pn-grid{margin-top:8px;max-height:480px;display:flex;flex-direction:column;min-height:0}
 .pn-grid>*{min-height:0}
@@ -47,7 +50,8 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pn-stat.ok .pn-n{color:var(--health-ok)}.pn-stat.look .pn-n{color:var(--health-risk)}.pn-stat.off .pn-n{color:var(--health-off)}.pn-stat.info .pn-n{color:var(--sev-low)}
 .pn-nrow{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
 .pn-delta{font-size:var(--fs-s);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pn-line{font-size:var(--fs-s);color:var(--ink2)}
+.pn-line{font-size:var(--fs-s);line-height:1.6;color:var(--ink2);white-space:pre-line}
+.pn i.pn-hatch{${HATCH}}
 .pn-foot{margin:8px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .pn-m{display:flex;flex-direction:column;container:meters/inline-size;font-size:var(--fs-m);font-variant-numeric:tabular-nums}
 .pn-m-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1.6fr) 64px 108px;align-items:center;gap:12px;width:100%;min-height:36px;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left}
@@ -62,7 +66,7 @@ button.pn-m-row{cursor:pointer}
 [aria-expanded=true]>.pn-m-name>.pn-m-chev{transform:rotate(45deg) translate(-1px,-1px)}
 .pn-m-bar{height:10px;overflow:hidden;border-radius:0 var(--r-xs) var(--r-xs) 0}
 .pn-m.limited .pn-m-bar{background:var(--sunken)}
-.pn-m-bar i{display:block;height:100%;border-radius:inherit;background:var(--path-blue)}
+.pn-m-bar i{display:block;height:100%;border-radius:inherit;color:var(--path-slate);background:var(--path-blue)}
 .pn-m-says{font-size:var(--fs-s);color:var(--muted)}
 .pn-m-n,.pn-m-by{text-align:right}
 .pn-m-row:not(.head) .pn-m-by{color:var(--muted);white-space:nowrap}
