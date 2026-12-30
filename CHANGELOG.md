@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.126.0](https://github.com/orchard-suite/vantage/compare/v11.125.0...v11.126.0) (2026-12-30)
+
+### Features
+
+* **vantage:** give a request a public view ([904c229](https://github.com/orchard-suite/vantage/commit/904c229ab060670957dd31452a2bb9575ad71a7e))
+* **vantage:** say who reads a note ([3a5a617](https://github.com/orchard-suite/vantage/commit/3a5a6172c443af3c0157bbf949893e359e507ba7))
+* **vantage:** draw a request's public page ([b0c8bfd](https://github.com/orchard-suite/vantage/commit/b0c8bfd6f23f9f87bdaeb32d1d63a234f05e3a57))
+
+### Bug Fixes
+
+* **vantage:** keep an outside asker from owning ([2c035d7](https://github.com/orchard-suite/vantage/commit/2c035d7b9cfde523fa8b1150069223dea38bfef1))
+* **vantage:** keep a public page's times whole ([de9337c](https://github.com/orchard-suite/vantage/commit/de9337c90514c37b89e420679f6d32f215c5a22a))
+
 ## [11.125.0](https://github.com/orchard-suite/vantage/compare/v11.124.1...v11.125.0) (2026-12-30)
 
 ### Features
