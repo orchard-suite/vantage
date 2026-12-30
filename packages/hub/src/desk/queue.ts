@@ -35,6 +35,7 @@ import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
 import { reviewLine, type ReviewCard } from '../review/contract.ts';
 import { startedText, YOUR_TURN, type Started } from '../web/go-words.ts';
+import type { RequestSet } from '../tracking/request-set-shape.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
@@ -97,6 +98,8 @@ export interface DeskRow {
   readonly closes?: true;
   /** What stays stuck until the reader acts, in one line; a row that says so leads its lane. */
   readonly holdsUp?: string;
+  /** For a request an agent read with others that share its need: the set they are in, which one card decides (stack.ts). */
+  readonly set?: RequestSet;
 }
 
 /** How much a row asks: one press (an approval), a pick between choices, or thought (a ruling). */
@@ -171,6 +174,8 @@ export interface DeskInput {
   readonly gates?: readonly Gate[];
   /** The work each ruling of the reader's holds, by key (VAN-0025), keyed by a record's citation or `conflict:<n>`. */
   readonly holds?: ReadonlyMap<string, readonly string[]>;
+  /** The set each waiting request was suggested in, by its key (VAN-3155). */
+  readonly sets?: ReadonlyMap<string, RequestSet>;
 }
 
 export interface Desk {
@@ -285,7 +290,7 @@ export function firstWords(text: string, max = 90): string {
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
 }
 
-function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts): Bare {
+function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts, set?: RequestSet): Bare {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace), class: r.class };
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
@@ -297,7 +302,7 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
   if (plan?.review) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'review', title: `Review ${r.title}`, what: 'sprint review', who: { kind: 'hub' }, asks: reviewLine(plan.review), where: names(r.workspace), at: plan.review.finished, plan };
   if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK` };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
-  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}) };
+  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}), ...(set ? { set } : {}) };
 }
 
 /** A task of the reader's own: what it frees is its weight's, and Done is its one act. */
@@ -351,7 +356,7 @@ export function deskQueue(i: DeskInput): Desk {
   // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
   const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))).map(came);
   const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => came(taskRow(r, i.names)))]);
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key), i.sets?.get(r.key))).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = [...once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]), ...moves.filter((r) => r.lane === 'answer')];
   // One row per workspace and detector, so a detector's first run never buries the rest.

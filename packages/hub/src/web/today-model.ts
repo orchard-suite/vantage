@@ -12,6 +12,7 @@ import type { FormField } from '../catalog/form.ts';
 import { isAsk } from '../desk/words.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { byWeight } from '../desk/order.ts';
+import { setOf } from '../desk/stack.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/kinds.ts';
 import type { HomeTabs } from './dashboard-model.ts';
@@ -39,6 +40,8 @@ export interface TodayAsk {
   readonly stage?: TodayCard;
   /** For an ask about one item: the snooze choices of its space (VAN-3141). */
   readonly snooze?: readonly string[];
+  /** For requests that share one need, shown once by the first of them (VAN-3155): the need, the address of their card, and each one's key. */
+  readonly set?: { readonly id: string; readonly need: string; readonly keys: readonly string[] };
 }
 
 /** One program the reader stewards: its health, why, and its work by class. */
@@ -329,9 +332,11 @@ export const askLane = (r: Pick<DeskRow, 'lane'>): AskLane => (r.lane === 'start
 /**
  * The asks Today lists, in order: the next one, the `n` after it, and the
  * first `n` of each lane past those, so a lane's filter has its own rows.
+ * Requests that share one need are one ask, by the first of them.
  */
 export function todayRows(rows: readonly DeskRow[], n: number): DeskRow[] {
-  const [next, ...rest] = rankAsks(rows);
+  const ranked = rankAsks(rows);
+  const [next, ...rest] = ranked.filter((r) => (setOf(ranked, r)?.rows[0] ?? r) === r);
   if (!next) return [];
   const per = new Map<AskLane, number>();
   return [next, ...rest.filter((r, i) => {
