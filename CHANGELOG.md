@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.87.5](https://github.com/orchard-suite/vantage/compare/v11.87.4...v11.87.5) (2026-12-30)
+
+### Bug Fixes
+
+* **vantage:** give your day's room to what happened ([0a5823a](https://github.com/orchard-suite/vantage/commit/0a5823a4d8bc06b3b79eec426c0dae817a25b487))
+
 ## [11.87.4](https://github.com/orchard-suite/vantage/compare/v11.87.3...v11.87.4) (2026-12-30)
 
 ### Bug Fixes
