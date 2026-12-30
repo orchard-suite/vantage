@@ -4848,7 +4848,8 @@ views:
   (whoever asked for it), `actor` (whoever makes the move), or `none`.
   Both land with the move, whoever makes it, over a value sent with it.
   A move the hub makes on proof has no actor, so `actor` keeps the
-  owner. A kind that sets a label it lacks, or a value the label does
+  owner. A type's own read (`shop/work/bugs`) says what each move needs,
+  asks, and sets. A kind that sets a label it lacks, or a value the label does
   not take, is refused when it is saved:
   `{ from: doing, to: done, needs: [label:client], form: [label:client,
   note], set: { blocked: null }, owner: asker }`.
