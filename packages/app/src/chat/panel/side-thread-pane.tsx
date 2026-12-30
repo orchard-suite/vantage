@@ -3,7 +3,9 @@
  * A side chat as a tab of its conversation's panel: a header that names it,
  * adds it to the conversation's next message, deletes it, and closes the
  * tab, over the side chat's own chat. Its keys answer only inside its pane
- * (`data-side-chat-pane`). A side chat that is gone says so.
+ * (`data-side-chat-pane`). A side chat that is gone says so. A builder the
+ * conversation started shows here too, under its tab alone: it is the
+ * item's run, so nothing here adds, renames, or deletes it.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -13,6 +15,7 @@ import { chatSource } from '../lib/chat-link.ts';
 import { useConversationList, LIST_KEY } from '../list/use-list.ts';
 import { deleteConversation } from '../state/api.ts';
 import { conversations, useConversation } from '../state/store.ts';
+import { TO_BUILDER } from '../../views/item-timeline.tsx';
 import { ChatView } from '../thread/chat-view.tsx';
 import { Button } from '../ui/button.tsx';
 import { AlertDialog, AlertDialogClose, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogPopup, AlertDialogTitle } from '../ui/dialog.tsx';
@@ -67,6 +70,13 @@ export function SideThreadPane({ parentId, surface, configured, onClose, onFork 
       setDeleting(false);
     }
   };
+
+  if (surface.builder)
+    return (
+      <div data-side-chat-pane={threadId} data-testid="builder-pane" className="flex h-full min-h-0 flex-col">
+        {missing ? <p className="m-0 p-3 text-muted text-xs">This builder's conversation is gone. What it did is on {surface.builder}.</p> : <ChatView embedded conversationId={threadId} summary={summary} configured={configured} onOpen={noop} onNew={noop} onFork={onFork} asks={TO_BUILDER} />}
+      </div>
+    );
 
   return (
     <div data-side-chat-pane={threadId} data-testid="side-thread-pane" className="flex h-full min-h-0 flex-col">

@@ -49,6 +49,9 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
   if (!m) return otherwise;
   const lines = m.criteria?.rows ?? [];
   const met = lines.filter((x) => x.met).length;
+  // A builder that rests hears nothing, so the box then says what it is: a note on the item.
+  const run = m.sprout?.open;
+  const builds = run?.works === 'start' && (run.state === 'working' || run.state === 'waiting');
   const ended = m.cls === 'done' || m.cls === 'parked';
   return (
     <ActsContext value={own}>
@@ -60,7 +63,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
           </a>
         </h3>
         {stuck && m.cls === 'not-started' && !m.sprout?.open ? <p className="nw-quiet rp-part">{stuck}</p> : null}
-        <ItemCard m={m} />
+        <ItemCard m={m} inChat />
         {lines.length ? (
           <details key={ended ? 'ended' : 'open'} className="rp-part" open={!ended || met < lines.length}>
             <summary>
@@ -73,7 +76,7 @@ export function RunPanel({ href, stuck, otherwise }: { readonly href: string; re
         ) : null}
         {m.notes && !ended ? (
           <div className="rp-part">
-            <NoteForm api={m.api} reach={m.noteReach} id={`${id}-note`} onDone={() => acts.say(`Your note is on ${m.key}`)} />
+            <NoteForm inChat toBuilder={builds} api={m.api} reach={m.noteReach} id={`${id}-note`} onDone={() => acts.say(`Your note is on ${m.key}`)} />
           </div>
         ) : null}
       </section>

@@ -70,6 +70,8 @@ import { threadShortcutContext, useThreadCommands } from './use-thread-commands.
 import { ThreadFindBar } from '../find/find-bar.tsx';
 import { useThreadFind } from '../find/use-thread-find.ts';
 import { workspaceAreaProps } from '../keys/workspace-focus.ts';
+import { rightPanelStore } from '../panel/panel-store.ts';
+import { WatchCtx } from '../timeline/watch-context.ts';
 import { NO_SIDE_CHAT, parseSideChatCommand, type SideChat } from '../panel/side-chat.ts';
 import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
 import { useOnPage } from '../../lib/on-page.ts';
@@ -125,6 +127,8 @@ export interface ChatViewProps {
   readonly headerControls?: ReactNode;
   /** A side chat in its conversation's panel: no header, and keys only inside its pane. */
   readonly embedded?: boolean;
+  /** What its empty box asks for, in place of its own words. */
+  readonly asks?: string | undefined;
   /** The page the person writes from, read as each message goes so Sprout knows it: the dock's page. */
   readonly page?: (() => PageRef | undefined) | undefined;
   /** What the person has open beside a door's pane, read as each new message goes, for the message to point at: the email Outlook shows. */
@@ -146,6 +150,9 @@ const NEW_TITLE = 'New conversation';
 
 const DOCKED = 'pointer-events-none outline-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
 
+/** How far under the top of the view a run's card lands when its row in the Lineage is pressed. */
+const RUN_OFFSET = 64;
+
 const NO_QUEUE: readonly Queued[] = [];
 
 /** The same list as last time while it holds the same sends, so what it is handed to need not draw again. */
@@ -156,7 +163,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
   return held.current;
 }
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, starters, today = false, about, handIn, onHandedIn }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, asks, page, pointsNow, starters, today = false, about, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -467,7 +474,13 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     composerEmpty: () => queued.editingId === null && question === undefined && !drafts.read(key).prompt.trim() && files.files(key).length === 0,
   };
   const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(null);
-  const details = useThreadDetails({ shown, conversation, off: embedded || closed, onOpen });
+  // A run's conversation opens beside this one, which stays put.
+  const watch = useMemo(() => (embedded || shown === null ? null : (id: string, item: string) => rightPanelStore.openThread(shown, id, item)), [embedded, shown]);
+  const showRun = useStableCallback((href: string): void => {
+    const card = conversation?.entries.findLast((e) => e.kind === 'offer' && e.settled?.href?.endsWith(href));
+    if (card) timeline.current?.jumpToRow(card.id, RUN_OFFSET);
+  });
+  const details = useThreadDetails({ shown, conversation, off: embedded || closed, onOpen, onShowRun: showRun });
   useThreadCommands({
     ...shortcutState,
     title,
@@ -525,6 +538,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           <ThreadFindBar {...find.bar} />
           {details.card}
           <ImageExpandContext value={(preview) => openExpandedImage(shown ?? key, preview)}>
+          <WatchCtx value={watch}>
           <SourcesProvider conversationId={shown} conversation={conversation} embedded={embedded === true} onSay={(words) => void send(words, false)}>
             <MessagesTimeline
               ref={timeline}
@@ -554,6 +568,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               }
             />
           </SourcesProvider>
+          </WatchCtx>
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={aloud} conversation={aloud === 'status' ? undefined : conversation} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
             <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? heroOf(offer) : DOCKED}>
@@ -587,6 +602,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       planChanges={planAsk !== undefined}
                       onFreshSession={freshAvailable ? () => freshArms.arm(key) : undefined}
                       sideChatDisabledReason={sideChat.disabledReason}
+                      asks={asks}
                     />
                   </div>
                   {isNewChatState && talks && !offer && !today ? <MakersLine makers={makersOf(hostList, newAt)} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} /> : null}

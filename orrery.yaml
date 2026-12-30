@@ -872,6 +872,7 @@ features:
     - PATCH /api/sprout/conversations/:id
     - POST /api/sprout/conversations/:id/attachments
     - GET /api/sprout/conversations/:id/attachments/:file
+    - GET /api/sprout/conversations/:id/builders
     - GET /api/sprout/conversations/:id/events
     - POST /api/sprout/conversations/:id/fork
     - GET /api/sprout/conversations/:id/history

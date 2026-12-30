@@ -25,7 +25,7 @@ export interface WorkDoor {
 }
 
 /** What Sprout reads once the card shows, or the work started. */
-const SHOWN = 'The card is on the person\'s screen, above your answer. Nothing is written or started until they press Start on it, and you hear with their next message what they did. In your answer, say in a sentence or two of plain words that this takes an agent of its own and what they would get; do not repeat the card\'s lines. The person may know nothing of how Vantage works: call it "the work", by what it makes, and never say item, template, sandbox, or this tool\'s name.';
+const SHOWN = 'The card is on the person\'s screen, above your answer. Nothing is written or started until they press Start on it, and you hear with their next message what they did. In your answer, say in a sentence or two of plain words that an agent of its own makes this and what they get. Your words stay beside the card after they start it, so say only what is true then too: never tell them to press Start, and never say that it waits, that it has not started, or what holds it. The card says all of that. Do not repeat the card\'s lines. The person may know nothing of how Vantage works: call it "the work", by what it makes, and never say item, template, sandbox, or this tool\'s name.';
 const STARTED = 'The person sees this on a card above your answer, with a link to follow it. In your answer, say in a sentence or two of plain words what is being made and that they can follow it from the card. Never say item, template, sandbox, or this tool\'s name.';
 
 /** The door for one conversation of a person's. */
@@ -35,7 +35,7 @@ export async function workDoor(ctx: AppContext, p: Principal, conversationId: st
     offer: async (input) => {
       const r = await raiseOffer(ctx, p, conversationId, input);
       if (r.end) return `${r.end.outcome === 'started' ? 'Started' : r.end.outcome === 'waits' ? 'Written down, and in line' : 'Not started'}: ${r.end.text}${r.end.href ? ` Its page is ${r.end.href}.` : ''} ${STARTED}`;
-      return `Card ${r.offer} shows. ${r.card.facts.waits ? `It also says: ${r.card.facts.waits} ` : ''}${SHOWN}`;
+      return `Card ${r.offer} shows. ${r.card.facts.waits ? `It tells the person what a start would wait on: ${r.card.facts.waits} ` : ''}${SHOWN}`;
     },
     gap: async (makes) => {
       await countGap(ctx.db, p.orgId, makes);

@@ -44,6 +44,7 @@ import { checkLabels, goalLabels, needsLabels, withRequired } from './labels.ts'
 import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
+import { interruptStopped } from '../sprout/start-ends.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { blockIn, isProposal, planOfProposal } from './proposal.ts';
 import { checkedEvent } from './plan-refresh.ts';
@@ -131,8 +132,8 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
     if (err instanceof PolicyRefusal) await noticeRefusal(c.ctx, err);
     throw err;
   });
-  // Once the write is in, the people its events name are told (VAN-6001); telling them never fails the write.
-  if (appended.length && !c.quiet) await noticeWrite(c.ctx, actorOf(c.p), appended);
+  // Once the write is in, the people its events name are told (VAN-6001), and a run it stopped ends its turn; neither ever fails the write.
+  if (appended.length) await Promise.all([interruptStopped(c.ctx, appended), c.quiet ? undefined : noticeWrite(c.ctx, actorOf(c.p), appended)]);
   // An item handed to an agent is worked as its person, so the runtime is asked whether it holds their grant (VAN-3114).
   for (const a of appended) if (a.data.type === 'delegated' && a.data.to) await queueGrant(c.ctx, c.ctx.db, c.p.orgId, a.data.to.by);
   return answer;

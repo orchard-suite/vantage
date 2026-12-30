@@ -23,15 +23,22 @@ import { onItems, type OnItem } from './on-item.ts';
 import { runsWait } from './run-waits.ts';
 import type { ConversationRow } from './store.ts';
 
-interface StartedRow {
-  readonly chat: string;
+/** An item a chat started, as a stand is worked out from it. */
+export interface StandRow {
   readonly id: string;
   readonly key: string;
-  readonly title: string;
-  readonly slug: string;
   readonly over: boolean;
   readonly state_since: Date;
 }
+
+interface StartedRow extends StandRow {
+  readonly chat: string;
+  readonly title: string;
+  readonly slug: string;
+}
+
+/** Where an item a chat started stands for its person, and since when. */
+export type Stand = Pick<ChatWork, 'stand' | 'at'>;
 
 const started = (visible: string): string => `select o.conversation_id as chat, i.id, i.key, i.title, w.slug, i.class = 'done' as over, i.state_since
   from sprout_offers o join sprout_conversations c on c.id = o.conversation_id join item_rows i on i.id = o.item_id and i.discarded is null join workspaces w on w.id = i.workspace_id
@@ -51,13 +58,8 @@ function owed(m: ItemMover, p: Principal): 'answer' | 'approval' | undefined {
 /** Whether anything works the item now, or is about to: its person's run, or a run or a machine that has it. */
 const atWork = (m: ItemMover, run: OnItem | undefined): boolean => run?.state === 'working' || m.mover.kind === 'run' || m.mover.kind === 'machine';
 
-/** The work each of these chats started, by chat, for this reader: what is open and not paused, and what finished since they looked. */
-export async function startedWork(ctx: AppContext, p: Principal, chats: readonly ConversationRow[]): Promise<Map<string, readonly ChatWork[]>> {
-  const ids = chats.filter((c) => !c.settled_at).map((c) => c.id);
-  if (!ids.length || !p.userId) return new Map();
-  const visible = visibleWhere(await reachOf(ctx, p), 2);
-  const rows = await ctx.db.query<StartedRow>(started(visible.sql), [ids, ...visible.params]);
-  if (!rows.length) return new Map();
+/** How each of these items stands for this reader; nothing for one that is paused, or that nobody has. */
+export async function standsOf(ctx: AppContext, p: Principal, rows: readonly StandRow[]): Promise<(r: StandRow) => Stand | undefined> {
   const open = [...new Set(rows.filter((r) => !r.over).map((r) => r.id))];
   // The list is read on the word of a change, so it reads where the change was written.
   const [moves, waits, on, snoozed] = await Promise.all([
@@ -67,7 +69,7 @@ export async function startedWork(ctx: AppContext, p: Principal, chats: readonly
     open.length ? snoozedFor(ctx.db, p, []) : new Map<string, unknown>(),
   ]);
   const by = new Map(moves.map((m) => [m.item.id, m]));
-  const standOf = (r: StartedRow): Pick<ChatWork, 'stand' | 'at'> | undefined => {
+  return (r) => {
     if (r.over) return { stand: 'done', at: r.state_since.toISOString() };
     const m = by.get(r.id);
     if (!m) return undefined;
@@ -77,6 +79,16 @@ export async function startedWork(ctx: AppContext, p: Principal, chats: readonly
     if (m.item.go?.paused || m.mover.kind === 'nobody' || movesReader(m.mover, p)) return undefined;
     return { stand: atWork(m, on.get(r.id)?.find((c) => c.userId === p.userId && c.works === 'start')) ? 'working' : 'waiting', at };
   };
+}
+
+/** The work each of these chats started, by chat, for this reader: what is open and not paused, and what finished since they looked. */
+export async function startedWork(ctx: AppContext, p: Principal, chats: readonly ConversationRow[]): Promise<Map<string, readonly ChatWork[]>> {
+  const ids = chats.filter((c) => !c.settled_at).map((c) => c.id);
+  if (!ids.length || !p.userId) return new Map();
+  const visible = visibleWhere(await reachOf(ctx, p), 2);
+  const rows = await ctx.db.query<StartedRow>(started(visible.sql), [ids, ...visible.params]);
+  if (!rows.length) return new Map();
+  const standOf = await standsOf(ctx, p, rows);
   const out = new Map<string, ChatWork[]>();
   for (const r of rows) {
     const stand = standOf(r);

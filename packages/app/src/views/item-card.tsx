@@ -6,7 +6,7 @@
  * answer and decides nothing. A form an act needs (a note, what to change,
  * words for the agent) opens inside the card, one at a time.
  */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { use, useState, type FormEvent, type ReactNode } from 'react';
 import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
 import type { TrackStep } from '../../../hub/src/web/item-track.ts';
 import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
@@ -19,6 +19,8 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { SproutStart } from '../frame/sprout-start.tsx';
+import { BuilderLive } from '../chat/timeline/builder-live.tsx';
+import { WatchCtx } from '../chat/timeline/watch-context.ts';
 import { PinDialog } from '../widgets/pin.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
@@ -175,10 +177,11 @@ function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: 
 }
 
 /** The card, on the item's page and in the chat that started its run (chat/timeline/run-panel.tsx), where no title is changed. */
-export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?: Title }) {
+export function ItemCard({ m, title, inChat = false }: { readonly m: ItemModel; readonly title?: Title; readonly inChat?: boolean }) {
   const c = m.card;
   useOnPage('item', m.key);
   const w = useWrite();
+  const watch = use(WatchCtx);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState(false);
@@ -245,12 +248,12 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         );
       case 'talk':
         return (
-          <button key="talk" type="button" className={TONES[b.tone]} onClick={() => dock.open(b.id)}>
+          <button key="talk" type="button" className={TONES[b.tone]} onClick={() => (watch ? watch(b.id, m.key) : dock.open(b.id))}>
             {b.label}
           </button>
         );
       case 'stop':
-        return b.run ? <Act key="stop" label="Stop the agent" tone="plain" url={`/api/v1/runs/${encodeURIComponent(b.run)}/stop`} body={{}} /> : <Act key="stop" label="Stop the agent" tone="plain" url={`${m.api}/release`} body={{ person: m.stops }} />;
+        return b.run ? <Act key="stop" label="Stop the agent" tone={b.tone} url={`/api/v1/runs/${encodeURIComponent(b.run)}/stop`} body={{}} /> : <Act key="stop" label="Stop the agent" tone={b.tone} url={`${m.api}/release`} body={{ person: m.stops }} />;
       case 'resume':
         return (
           <Act key="resume" label={b.label} tone={b.tone} url={`/api/v1/runs/${encodeURIComponent(b.run)}/resume`} body={{}}>
@@ -301,6 +304,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   const bare = !bar.length && !c.note && !c.ends.length && !slotted;
   // An epic's card is a stack, with a block for each part under its sentence.
   const epic = m.split?.epic && m.split.open ? m.split : undefined;
+  const say2 = inChat && c.live ? c.live.inChat : c.say2;
   const card = (
     <section className={`nw${bare ? ' bare' : ''}${epic ? ' epic' : ''}`} data-at={c.at} aria-label="Where it stands">
       <div className="nw-in">
@@ -316,13 +320,14 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         {epic ? <EpicBar s={epic} /> : null}
         {c.html2 ? (
           <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
-        ) : c.say2 || moreBtn ? (
+        ) : say2 || moreBtn ? (
           <p className="nw-say2">
-            {c.say2}
-            {c.say2 && moreBtn ? ' ' : null}
+            {say2}
+            {say2 && moreBtn ? ' ' : null}
             {moreBtn}
           </p>
         ) : null}
+        {c.live ? <BuilderLive chat={c.live.chat} /> : null}
         {m.got ? <Got g={m.got} /> : null}
         {asks.map((a) => (
           <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />

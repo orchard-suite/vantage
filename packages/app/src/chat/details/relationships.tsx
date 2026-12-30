@@ -3,17 +3,22 @@
  * The conversation's lineage and side chats, from T3's thread relationships
  * panel: the conversation it was forked from, the forks made from it, the
  * agents it started (running first, finished ones folded under "Previous
- * agents"), and its side chats. A long group shows six and then twelve more
+ * agents"), and its side chats. The builders its cards started (ORC-0069)
+ * are agents of its own too, by their items: one at work opens beside the
+ * chat, and one that asks leads to its card here. A long group shows six and then twelve more
  * at a time. A fork or the parent opens in this chat's place; a side chat
  * opens beside it in the panel, or in its place with the modifier held; an
  * agent with a conversation of its own opens where its host keeps it.
  */
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ConversationState, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatBuilder } from '../../../../hub/src/sprout/mark-shape.ts';
+import { tickTextContent } from '../lib/tick-text.ts';
 import { rightPanelStore } from '../panel/panel-store.ts';
 import type { Task } from '../state/conversation.ts';
 import { cn } from '../ui/cn.ts';
 import { ArrowIcon, BotIcon, ChatIcon, ChevronDownIcon, ForkIcon, PlusIcon } from '../ui/icons.tsx';
+import { minutesText } from '../work-log/step-words.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { DETAILS_ICON_CLASS, RowStatus, ThreadDetailsLink, ThreadDetailsRow, ThreadDetailsSection } from './details-parts.tsx';
 
@@ -25,7 +30,7 @@ export function resolveThreadLineageWindow<Row>(rows: readonly Row[], visibleCou
   return { visibleRows, hiddenCount: rows.length - visibleRows.length };
 }
 
-export type RelationRow = { readonly kind: 'parent' | 'fork' | 'side'; readonly id: string; readonly title: string; readonly state: ConversationState } | { readonly kind: 'agent'; readonly id: string; readonly title: string; readonly status: 'running' | NonNullable<Task['ended']>['status']; readonly link?: string };
+export type RelationRow = { readonly kind: 'parent' | 'fork' | 'side'; readonly id: string; readonly title: string; readonly state: ConversationState } | { readonly kind: 'agent'; readonly id: string; readonly title: string; readonly status: 'running' | NonNullable<Task['ended']>['status']; readonly link?: string } | { readonly kind: 'builder'; readonly id: string; readonly title: string; readonly at: ChatBuilder };
 
 /** The addresses an agent's row may open: T3 Code's app, and the web. A host says the link, so no other scheme is followed. */
 const OPENS = /^(?:t3code|https):\/\//i;
@@ -37,33 +42,43 @@ export interface Relationships {
   readonly sideChats: readonly RelationRow[];
 }
 
+const isOver = (b: ChatBuilder): boolean => b.stand === 'done' || b.stand === 'aside';
+
 const byNewest = (a: ConversationSummary, b: ConversationSummary): number => b.updatedAt.localeCompare(a.updatedAt);
 
 /** The conversation's relations, grouped as the card shows them. A relation the list no longer has is gone. */
-export function threadRelationships(id: string, list: readonly ConversationSummary[], tasks: readonly Task[]): Relationships {
+export function threadRelationships(id: string, list: readonly ConversationSummary[], tasks: readonly Task[], builders: readonly ChatBuilder[] = []): Relationships {
   const self = list.find((c) => c.id === id);
   const parent = self?.forkedFrom === undefined ? undefined : list.find((c) => c.id === self.forkedFrom);
   const children = list.filter((c) => c.forkedFrom === id && c.id !== id).toSorted(byNewest);
   const row = (kind: 'parent' | 'fork' | 'side', c: ConversationSummary): RelationRow => ({ kind, id: c.id, title: c.title || 'Untitled conversation', state: c.state });
   const agent = (t: Task): RelationRow => ({ kind: 'agent', id: t.id, title: t.description || 'Agent', status: t.ended?.status ?? 'running', ...(t.link && OPENS.test(t.link) ? { link: t.link } : {}) });
+  const builder = (b: ChatBuilder): RelationRow => ({ kind: 'builder', id: b.key, title: b.title, at: b });
   return {
     related: [...(parent ? [row('parent', parent)] : []), ...children.filter((c) => c.side !== true).map((c) => row('fork', c))],
-    active: tasks.filter((t) => t.ended === undefined).map(agent),
-    previous: tasks.filter((t) => t.ended !== undefined).toReversed().map(agent),
+    active: [...builders.filter((b) => !isOver(b)).toReversed().map(builder), ...tasks.filter((t) => t.ended === undefined).map(agent)],
+    previous: [...builders.filter(isOver).map((b) => ({ at: b.at, row: builder(b) })), ...tasks.flatMap((t) => (t.ended ? [{ at: t.ended.at, row: agent(t) }] : []))].toSorted((a, b) => b.at.localeCompare(a.at)).map((x) => x.row),
     sideChats: children.filter((c) => c.side === true).map((c) => row('side', c)),
   };
 }
 
+/** Where a builder's item stands, in a word; one at work says its minutes in place of it. */
+const STANDS: Readonly<Record<ChatBuilder['stand'], string>> = { answer: 'Answer', approval: 'Approve', working: 'Working', waiting: 'Waiting', paused: 'Paused', done: 'Done', aside: 'Set aside' };
+/** The reader owes it something, which its card in the chat takes. */
+const asksReader = (b: ChatBuilder): boolean => b.stand === 'answer' || b.stand === 'approval';
+
 /** A relation's state in the words a person reads; none for one that is idle. */
 export function relationStatusLabel(row: RelationRow): string | null {
+  if (row.kind === 'builder') return row.at.stand === 'done' && row.at.worked ? `${STANDS.done} · ${minutesText(row.at.worked)}` : STANDS[row.at.stand];
   if (row.kind === 'agent') return row.status === 'running' ? 'Running' : row.status === 'completed' ? 'Done' : row.status === 'failed' ? 'Failed' : 'Stopped';
   return row.state === 'working' ? 'Running' : row.state === 'waiting' ? 'Needs input' : row.state === 'failed' ? 'Failed' : null;
 }
 
-const isRunning = (row: RelationRow): boolean => (row.kind === 'agent' ? row.status === 'running' : row.state === 'working');
-const isFailed = (row: RelationRow): boolean => (row.kind === 'agent' ? row.status === 'failed' : row.state === 'failed');
+const isRunning = (row: RelationRow): boolean => (row.kind === 'agent' ? row.status === 'running' : row.kind === 'builder' ? row.at.stand === 'working' : row.state === 'working');
+const isFailed = (row: RelationRow): boolean => (row.kind === 'agent' ? row.status === 'failed' : row.kind !== 'builder' && row.state === 'failed');
 
 function hint(row: RelationRow): string {
+  if (row.kind === 'builder') return asksReader(row.at) ? 'Answer it on its card in this chat' : !row.at.chat ? 'Open its page' : row.at.stand === 'working' ? 'Watch it work, beside this chat' : 'See what it did, beside this chat';
   if (row.kind === 'agent') return row.link === undefined ? 'An agent this conversation started, with no page of its own to open' : row.link.startsWith('https:') ? "Open this agent's conversation" : "Open this agent's conversation in T3 Code";
   if (row.kind === 'side') return 'Open side chat';
   if (row.kind === 'parent') return 'Open parent conversation in this chat';
@@ -120,22 +135,38 @@ function LineageGroup({ label, rows, expanded, onExpandedChange, children }: { r
   );
 }
 
-const ICON = { parent: ArrowIcon, fork: ForkIcon, side: ChatIcon, agent: BotIcon } as const;
+const ICON = { parent: ArrowIcon, fork: ForkIcon, side: ChatIcon, agent: BotIcon, builder: BotIcon } as const;
+
+/** A builder's word at the end of its row: how long it has worked, moving while it does; what it needs of the reader; or how it ended. */
+function BuilderStatus({ b, label }: { readonly b: ChatBuilder; readonly label: string | null }) {
+  const { turnAt, worked = 0 } = b;
+  if (b.stand === 'working' && turnAt)
+    return (
+      <span className="shrink-0 font-normal text-muted text-xs tabular-nums">
+        <span className="sr-only">Working, </span>
+        <span ref={tickTextContent((now) => minutesText(worked + now - Date.parse(turnAt)), true)} />
+      </span>
+    );
+  return <span className={cn('shrink-0 text-xs tabular-nums', asksReader(b) ? 'font-semibold text-warn-ink' : b.stand === 'done' ? 'font-normal text-ok-ink' : 'font-normal text-muted')}>{label}</span>;
+}
 
 export interface RelationshipsPanelProps {
   readonly conversationId: string;
   readonly list: readonly ConversationSummary[];
   readonly tasks: readonly Task[];
+  readonly builders: readonly ChatBuilder[];
   readonly showLineage: boolean;
   readonly showSideChats: boolean;
   /** Opens a conversation in this chat's place. */
   readonly onOpen: (summary: ConversationSummary) => void;
+  /** Shows the card of a run this chat started, by its item's page. */
+  readonly onShowRun: (href: string) => void;
 }
 
-export function ThreadRelationshipsPanel({ conversationId, list, tasks, showLineage, showSideChats, onOpen }: RelationshipsPanelProps) {
+export function ThreadRelationshipsPanel({ conversationId, list, tasks, builders, showLineage, showSideChats, onOpen, onShowRun }: RelationshipsPanelProps) {
   const [previousExpanded, setPreviousExpanded] = useState(false);
-  const { related, active, previous, sideChats } = threadRelationships(conversationId, list, tasks);
-  const runningCount = active.length + related.filter(isRunning).length;
+  const { related, active, previous, sideChats } = threadRelationships(conversationId, list, tasks, builders);
+  const runningCount = active.filter(isRunning).length + related.filter(isRunning).length;
   const runningSideChats = sideChats.filter(isRunning).length;
   const lineageVisible = showLineage && (related.length > 0 || active.length > 0 || previous.length > 0);
   const sideChatsVisible = showSideChats && sideChats.length > 0;
@@ -149,6 +180,11 @@ export function ThreadRelationshipsPanel({ conversationId, list, tasks, showLine
     else onOpen(summary);
   };
 
+  const openBuilder = (b: ChatBuilder): void => {
+    if (asksReader(b)) onShowRun(b.href);
+    else if (b.chat) rightPanelStore.openThread(conversationId, b.chat, b.key);
+  };
+
   const renderRow = (row: RelationRow) => {
     const Icon = ICON[row.kind];
     const status = relationStatusLabel(row);
@@ -159,7 +195,7 @@ export function ThreadRelationshipsPanel({ conversationId, list, tasks, showLine
           {isRunning(row) ? <span aria-hidden className="absolute -top-0.5 -right-0.5 size-1.5 rounded-pill bg-accent" /> : null}
         </span>
         <span className="min-w-0 flex-1 truncate text-ink">{row.title}</span>
-        {status === null ? null : <RowStatus bad={isFailed(row)}>{status}</RowStatus>}
+        {row.kind === 'builder' ? <BuilderStatus b={row.at} label={status} /> : status === null ? null : <RowStatus bad={isFailed(row)}>{status}</RowStatus>}
       </>
     );
     return (
@@ -173,7 +209,15 @@ export function ThreadRelationshipsPanel({ conversationId, list, tasks, showLine
             </span>
           }
           render={
-            row.kind === 'agent' && row.link !== undefined ? (
+            row.kind === 'builder' ? (
+              !row.at.chat && !asksReader(row.at) ? (
+                <ThreadDetailsLink href={row.at.href}>{content}</ThreadDetailsLink>
+              ) : (
+                <ThreadDetailsRow className={row.at.stand === 'working' ? 'bg-accent-soft/45 hover:bg-accent-soft' : undefined} onClick={() => openBuilder(row.at)}>
+                  {content}
+                </ThreadDetailsRow>
+              )
+            ) : row.kind === 'agent' && row.link !== undefined ? (
               <ThreadDetailsLink href={row.link} {...(row.link.startsWith('https:') ? { target: '_blank', rel: 'noreferrer' } : {})}>
                 {content}
               </ThreadDetailsLink>

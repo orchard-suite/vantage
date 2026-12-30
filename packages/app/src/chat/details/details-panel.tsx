@@ -21,6 +21,7 @@ import { useThreadDetailsSettings } from './details-settings.ts';
 import { ThreadDetailsTasks } from './details-tasks.tsx';
 import { ThreadDetailsContext, ThreadDetailsUsage } from './details-usage.tsx';
 import { ThreadDetailsIssueRows } from './issue-rows.tsx';
+import { useBuilders } from './use-builders.ts';
 import { ThreadRelationshipsPanel } from './relationships.tsx';
 
 export interface ThreadDetailsPanelProps {
@@ -30,15 +31,18 @@ export interface ThreadDetailsPanelProps {
   readonly handle: DetailsHandle;
   /** Opens a conversation in this chat's place. */
   readonly onOpen: (summary: ConversationSummary) => void;
+  /** Shows the card of a run this chat started, by its item's page. */
+  readonly onShowRun: (href: string) => void;
   readonly now?: () => number;
 }
 
 const NO_TASKS: Conversation['tasks'] = [];
 
-export function ThreadDetailsPanel({ conversationId, conversation, canvas, handle, onOpen, now = Date.now }: ThreadDetailsPanelProps) {
+export function ThreadDetailsPanel({ conversationId, conversation, canvas, handle, onOpen, onShowRun, now = Date.now }: ThreadDetailsPanelProps) {
   const visible = useThreadDetailsSettings(resolveThreadDetailsVisibility);
   const order = useThreadDetailsSettings(resolveThreadDetailsOrder);
   const list = useConversationList(false).conversations;
+  const builders = useBuilders(conversationId, conversation, list);
   const [menuAt, setMenuAt] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const todos = conversation?.todos ?? [];
 
@@ -59,7 +63,7 @@ export function ThreadDetailsPanel({ conversationId, conversation, canvas, handl
     >
       {(density) => {
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
-          relationships: density === 'full' && (visible.lineage || visible.sideChats) ? <ThreadRelationshipsPanel key={conversationId} conversationId={conversationId} list={list} tasks={conversation?.tasks ?? NO_TASKS} showLineage={visible.lineage} showSideChats={visible.sideChats} onOpen={onOpen} /> : null,
+          relationships: density === 'full' && (visible.lineage || visible.sideChats) ? <ThreadRelationshipsPanel key={conversationId} conversationId={conversationId} list={list} tasks={conversation?.tasks ?? NO_TASKS} builders={builders} showLineage={visible.lineage} showSideChats={visible.sideChats} onOpen={onOpen} onShowRun={onShowRun} /> : null,
           issues: visible.issues ? <ThreadDetailsIssueRows conversation={conversation} compact={density !== 'full'} /> : null,
           tasks: visible.tasks && todos.length > 0 ? <ThreadDetailsTasks todos={todos} compact={density !== 'full'} /> : null,
           usage: visible.usage ? <ThreadDetailsUsage conversation={conversation} now={now()} /> : null,

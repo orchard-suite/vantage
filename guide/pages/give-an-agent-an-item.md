@@ -50,7 +50,7 @@ If it is not right, press **Something is wrong** on the item and say what. The i
 
 ## Read what a builder did {#what-it-did}
 
-Everything a builder does for one item is called a run. Press **Open the conversation** on the item, or press the run under **Activity**.
+Everything a builder does for one item is called a run. Press **Watch it work** on the item while the builder is on it, or press the run under **Activity**.
 
 ![A run, with its steps and what it changed](pictures/give-run.webp)
 

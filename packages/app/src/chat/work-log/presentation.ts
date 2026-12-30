@@ -6,6 +6,7 @@
 import { prettyJsonText, toolArgumentText, toolCallLines } from './tool-call-lines.ts';
 import type { ToolSource, WorkLogEntry, WorkLogEntryOf, WorkStatus } from './entry.ts';
 import { hubThing, hubToolAction, hubToolSentence, hubToolTargets } from './hub-tool-sentences.ts';
+import { ownFile, ownTool, ownToolSentence } from './own-tool-sentences.ts';
 import { liveThoughtLine, sliceThoughtPreviewSource } from './thought-line.ts';
 
 export type ToolGroupAction = 'read' | 'edit' | 'search' | 'other';
@@ -33,13 +34,16 @@ export const workEntryIndicatesToolSuccess = (entry: WorkLogEntry): boolean => e
 /** A thought with no words yet has nothing to show. */
 export const workEntryIsVisibleInGroup = (entry: WorkLogEntry): boolean => entry.itemType === 'tool' || entry.detail.trim() !== '';
 
-/** A tool the hub does not serve is never guessed at from its name: it is one more tool used. */
+/** A tool neither the hub nor the agent itself serves is never guessed at from its name: it is one more tool used. */
 export function toolGroupAction(entry: ToolEntry): ToolGroupAction {
-  return entry.hub ? hubToolAction(entry.toolName) : 'other';
+  if (entry.hub) return hubToolAction(entry.toolName);
+  return (entry.source ? undefined : ownTool(entry.toolName)?.action) ?? 'other';
 }
 
 function toolSentence(entry: ToolEntry, status: WorkStatus): string {
   if (entry.hub) return hubToolSentence(entry.toolName, entry.input, status);
+  const own = entry.source ? undefined : ownTool(entry.toolName);
+  if (own) return ownToolSentence(own, entry.input, status);
   const heading = normalizeCompactToolLabel(entry.toolName.replace(/[_\s]+/g, ' '));
   const title = `${heading.charAt(0).toUpperCase()}${heading.slice(1)}`;
   return entry.source ? `${entry.source.name}: ${title}` : title;
@@ -84,7 +88,8 @@ function toolGroupActionCount(action: ToolGroupAction, entries: readonly ToolEnt
   const things = new Set<string>();
   let entriesWithoutThings = 0;
   for (const entry of entries) {
-    const named = hubToolTargets(entry.input);
+    const file = entry.hub ? undefined : ownFile(entry.input);
+    const named = file ? [file] : hubToolTargets(entry.input);
     if (named.length === 0) entriesWithoutThings += 1;
     else for (const address of named) things.add(hubThing(address));
   }

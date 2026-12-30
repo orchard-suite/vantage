@@ -128,8 +128,10 @@ describe('what a person can do with an item', () => {
     expect([alone.at, alone.bar[0]]).toEqual(['rests', { kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }]);
     // While its turn runs it is building, in its word too, whatever step the item stands in; while it waits on a reply, the reply is the one main button, and no Start is offered beside either.
     const [works, asks] = [item({ ...ours, ...started('working') }).card, item({ ...ours, ...started('waiting') }).card];
-    expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'Sprout is building it for you.', 'sprout-asks', 'Needs your answer']);
-    expect([works, asks].map((c) => [c.bar.filter(tone('primary')).map((b) => b.kind), c.bar.some((b) => b.kind === 'start'), c.menuStart])).toEqual([[['talk'], false, false], [['talk'], false, false]]);
+    expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'A builder is on it. You can move on.', 'sprout-asks', 'Needs your answer']);
+    expect([works, asks].map((c) => [c.bar.filter(tone('primary')).map((b) => b.kind), c.bar.some((b) => b.kind === 'start'), c.menuStart])).toEqual([[[], false, false], [['talk'], false, false]]);
+    // Its steps show live only while it works, and a look at it is offered, never asked for.
+    expect([works.live?.chat, works.bar[0], asks.live]).toEqual(['cnv_1', { kind: 'talk', id: 'cnv_1', label: 'Watch it work', tone: 'plain' }, undefined]);
   });
 
   test('several open asks are each on the card, and its sentence counts them, never one as if it were all', () => {

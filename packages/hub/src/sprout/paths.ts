@@ -18,6 +18,9 @@ export const questionsPath = (conversationId: string): string => `${SPROUT_API}/
 /** Where the news a chief of staff's conversation has for its person is read (chief-news.ts). */
 export const newsPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/news`;
 
+/** Where the builders a conversation started are read, for its Lineage (builders.ts). */
+export const buildersPath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/builders`;
+
 /** Where the rows a conversation's live cards answered are read as one Excel file, a sheet for each call named (ORC-0085). */
 export const rowsPath = (conversationId: string, calls: readonly string[]): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows.xlsx?${calls.map((c) => `call=${encodeURIComponent(c)}`).join('&')}`;
 /** Where that Excel file is saved into the person's own files. */

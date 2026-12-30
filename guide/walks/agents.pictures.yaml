@@ -15,6 +15,7 @@ pictures:
   - {name: sprout-send, at: /sprout, crop: {x: 644, y: 440, height: 300}, box: ['css button:text-is("Send")'], steps: [{press: 'text "Slides for the store managers"'}]}
   - {name: sprout-hands, at: /sprout, size: {width: 1300, height: 1300}, crop: {x: 644, y: 42, height: 1000}, box: ['css button:text-is("Start")'], steps: [{type: 'An app to count the till', into: 'css input[placeholder="Search conversations"]'}, {press: 'text "An app to count the till"'}]}
   - {name: sprout-run, at: /sprout, size: {width: 1300, height: 1100}, of: 'css .run-panel', pad: 12, steps: [{type: 'Labels a store prints itself', into: 'css input[placeholder="Search conversations"]'}, {press: 'text "Labels a store prints itself"'}, {show: 'css .run-panel form'}]}
+  - {name: sprout-builder, at: /sprout, size: {width: 1300, height: 1100}, of: 'css .run-panel', pad: 12, box: ['css .run-panel button:has-text("Watch it work")'], steps: [{type: 'Slips a driver can scan', into: 'css input[placeholder="Search conversations"]'}, {press: 'text "Slips a driver can scan"'}, {show: 'css .run-panel .nw-live'}]}
   - {name: sprout-starters, at: /sprout, crop: {x: 644, y: 42, height: 818}, steps: [{press: 'css button:has-text("New")'}]}
   - {name: sprout-list, at: /sprout, crop: {x: 322, y: 42, width: 324, height: 560}}
   - {name: sprout-new, at: /sprout, of: 'css dialog.pal[open]', steps: [{press: 'css nav[aria-label=Conversations] button[aria-label="New conversation"]'}]}
@@ -49,7 +50,7 @@ pictures:
   - {name: agent-holds, at: /agents, size: {width: 1100, height: 1600}, of: css main, crop: {width: 1032, height: 420}, steps: [{press: 'css main a:has-text("studio-mac")'}]}
   - {name: agent-alone, at: /agents, size: {width: 1100, height: 1600}, of: css main, crop: {x: 656, y: 80, width: 376, height: 780}, steps: [{press: 'css main a:has-text("studio-mac")'}]}
   # Give an agent an item
-  - {name: give-start, at: /w/beacon/work/BCN-108, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
+  - {name: give-start, at: /w/beacon/work/BCN-52, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Start") >> nth=0']}
   - {name: give-on, at: /w/beacon/work/BCN-9, of: css main, crop: {x: 12, y: 60, width: 650, height: 560}, steps: [{press: css .nw-menu summary}]}
   - {name: give-now, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, box: ['css .nw-acts button:has-text("Stop the agent")']}
   - {name: give-steer, at: /w/payments/work/PAY-100, of: css .nw, pad: 12, steps: [{press: css .nw-menu summary}, {press: 'css .nw-menu .menu button:has-text("Steer the agent")'}]}

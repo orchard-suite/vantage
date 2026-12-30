@@ -133,6 +133,8 @@ export interface ChatComposerProps {
   readonly onFreshSession?: (() => void) | undefined;
   /** Why `/side` starts no side chat here; null when it does. */
   readonly sideChatDisabledReason?: string | null;
+  /** What the empty box asks for, in place of its own words. */
+  readonly asks?: string | undefined;
 }
 
 
@@ -148,7 +150,7 @@ const NO_WAITS: readonly AskedQuestion[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Ask an admin of this hub to turn it on.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, off, roomy, modelPicker, personaPicker, runsOn, onSend, onStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, waits = NO_WAITS, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, off, roomy, modelPicker, personaPicker, runsOn, onSend, onStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, waits = NO_WAITS, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first, asks }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -383,7 +385,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
   if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive, agent }));
 
   const lengthMessage = invalidKey === draftKey ? getComposerPromptLengthValidationMessage(prompt) : null;
-  const placeholder = answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? `Ask ${agent} anything`);
+  const placeholder = answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? (asks ?? 'Ask a follow-up') : (suggestion ?? asks ?? `Ask ${agent} anything`);
   const primaryActions = (
     <ComposerPrimaryActions
       canOperateThread
