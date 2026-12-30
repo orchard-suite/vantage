@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.86.0](https://github.com/orchard-suite/vantage/compare/v11.85.0...v11.86.0) (2026-12-30)
+
+### Features
+
+* **vantage:** fold any row of your day to a line ([086858b](https://github.com/orchard-suite/vantage/commit/086858bc5223241f3b4f9376b5463367679fa473))
+
 ## [11.85.0](https://github.com/orchard-suite/vantage/compare/v11.84.8...v11.85.0) (2026-12-30)
 
 ### Features
