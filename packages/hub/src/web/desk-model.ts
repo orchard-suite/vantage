@@ -86,12 +86,15 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
   return r.holds?.length ? { ...look, word: `${look.word}, holds ${r.holds.length === 1 ? r.holds[0] : `${r.holds.length} items`}` } : look;
 }
 
+/** What waits at the gate, in a word or two, by the row's `what`. */
+const GATE_WORD: Readonly<Record<string, string>> = { connector: 'Connector waits', publication: 'Publication waits', 'agent version': 'New agent version', 'tool version': 'New tool version' };
+
 function kindLook(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; readonly word: string } {
   switch (r.form) {
     case 'approval':
       return { glyph: 'approve', tone: 'amber', word: 'Approve' };
     case 'gate':
-      return { glyph: 'approve', tone: 'amber', word: r.what === 'connector' ? 'Connector waits' : 'Publication waits' };
+      return { glyph: 'approve', tone: 'amber', word: GATE_WORD[r.what] ?? 'Approve' };
     case 'proposal':
       return { glyph: 'approve', tone: 'amber', word: 'Roadmap change' };
     case 'move':

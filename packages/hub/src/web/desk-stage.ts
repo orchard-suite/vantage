@@ -3,6 +3,7 @@
  * stage's prose rendered and escaped here, a conflict's fix drawn the one
  * way the conflict page draws it, and each run step put in words.
  */
+import { gateFace } from '../desk/gates.ts';
 import type { ItemFacts, Stage } from '../desk/stage.ts';
 import { excerptOf } from '../desk/stage.ts';
 import type { RunHistory } from '../desk/history.ts';
@@ -82,7 +83,7 @@ function bareView(s: Stage): StageCore {
       return { form: 'approval', row: s.row, facts, reason: why.html ? prose(why.html) : null, planned: why.planned === true, ...(why.where ? { where: why.where } : {}), elsewhere: s.elsewhere && a.url ? { url: a.url, source: a.source } : null, acts: s.acts };
     }
     case 'gate':
-      return { form: 'gate', row: s.row, gate: { kind: s.gate.kind, what: s.gate.what, workspaceName: s.gate.workspaceName, by: s.gate.by }, acts: s.acts };
+      return { form: 'gate', row: s.row, gate: gateFace(s.gate), acts: s.acts };
     case 'review':
       return { form: 'review', row: s.row, review: s.review, acts: s.acts };
     case 'mention':

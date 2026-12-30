@@ -27,7 +27,7 @@ import type { WaitingRecord } from '../decisions/rule.ts';
 import type { WaitingConflict } from '../conflicts/waiting.ts';
 import type { Approval } from '../catalog/ask.ts';
 import { plainText } from '../decisions/lead.ts';
-import { gateId, GATES_HREF, type Gate } from './gates.ts';
+import { gateHref, gateId, isRelease, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
 import { byAge, byWeight } from './order.ts';
 import { isAsk, LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
@@ -167,7 +167,7 @@ export interface DeskInput {
   readonly since?: ReadonlyMap<string, string>;
   /** The sprints among what waits on the reader, by key. */
   readonly plans?: ReadonlyMap<string, PlanFacts>;
-  /** The connectors and publications that wait for the reader's approval as a Platform admin. */
+  /** What waits for the reader's yes as an admin: connectors, publications, and new versions of agents and tools. */
   readonly gates?: readonly Gate[];
   /** The work each ruling of the reader's holds, by key (VAN-0025), keyed by a record's citation or `conflict:<n>`. */
   readonly holds?: ReadonlyMap<string, readonly string[]>;
@@ -267,8 +267,10 @@ function approvalRow(a: Approval): Bare {
 }
 
 function gateRow(g: Gate): Bare {
-  const does = g.kind === 'connector' ? 'reads nothing' : 'sends nothing';
-  return { id: gateId(g), lane: 'approve', form: 'gate', key: g.name, keyHref: GATES_HREF, title: `${g.name} ${does} until an admin approves it.`, what: g.kind, who: g.by ? { kind: 'person', name: g.by } : { kind: 'hub' }, where: `${g.workspaceName}, ${g.what}`, space: g.workspaceName, at: g.at, href: GATES_HREF };
+  const href = gateHref(g);
+  const base = { id: gateId(g), lane: 'approve', form: 'gate', keyHref: href, at: g.at, href } as const;
+  if (isRelease(g)) return { ...base, key: g.title, title: g.was === null && g.kind === 'agent' ? `${g.title} is new, and waits for your yes.` : `Version ${g.version} of ${g.title} waits for your yes.`, what: g.kind === 'agent' ? 'agent version' : 'tool version', who: { kind: 'hub' }, where: g.kind === 'agent' ? 'Agents and skills' : 'Apps and tools' };
+  return { ...base, key: g.name, title: `${g.name} ${g.kind === 'connector' ? 'reads nothing' : 'sends nothing'} until an admin approves it.`, what: g.kind, who: g.by ? { kind: 'person', name: g.by } : { kind: 'hub' }, where: `${g.workspaceName}, ${g.what}`, space: g.workspaceName };
 }
 
 function insightRow(r: Row, names: DeskInput['names']): Bare {

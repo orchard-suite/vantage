@@ -95,7 +95,7 @@ This holds Sprout only. The mail and meetings on a person's own **Today** page, 
 
 Sprout always uses the person's own account, so nobody can read somebody else's mail. Anything that reaches another person waits for them to press **Send**.
 
-A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first.
+A new version of an app waits under **Waits for your yes**. The version you turned on goes on until you give the new one. **Try on the pilot** gives it to the pilot first. It is in your [Inbox](view:inbox) too, and the menu shows a number beside **Apps and tools**.
 
 To test an app before you turn it on, press **Every tool** at the top, then **Check as me**.
 
@@ -268,7 +268,7 @@ You see what is connected for them, and what failed. You can send them their sig
 
 ![Agents that wait for approval, and who may use each](pictures/sa-agents.webp)
 
-The top part has new versions. A new version that can reach more than the last one waits for you. The card says exactly what is new. The old version goes on until you press **Approve**.
+The top part has new versions. A new version that can reach more than the last one waits for you. The card says exactly what is new. The old version goes on until you press **Approve**. You can approve it from its card in your [Inbox](view:inbox) too.
 
 The lower part says who may use each agent. Pick a person or a team and press **Give**. Press the cross beside a name to take it away.
 

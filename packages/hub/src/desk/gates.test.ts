@@ -5,6 +5,13 @@ import { join } from 'node:path';
 import { bare, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { approvalAfterEdit } from '../auth/edit-approval.ts';
+import { DEFAULT_ORG } from '../auth/authenticate.ts';
+import { agentTemplates } from '../templates/store.ts';
+import { tell } from '../templates/fixture.ts';
+import { adminCounts } from '../web/admin-counts.ts';
+import { hubFacts } from '../web/hub-facts.ts';
+import { hubNeeds } from '../web/hub-parts.ts';
+import { gateActs, gateId, waitingGates } from './gates.ts';
 import { readDesk } from './read.ts';
 
 describe('what an edit leaves of an approval (VAN-2028)', () => {
@@ -81,5 +88,35 @@ describe('connectors and publications at the gate', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('new versions of agents and tools at the gate', () => {
+  test('one that an admin is emailed about shows in no Inbox, no menu count, or nowhere in the Control room, or its card approves nothing', async () => {
+    const t = await bare();
+    const admin = await t.bearer('admin', { admin: true });
+    const plain = await t.bearer('plain');
+    const mail = { name: 'mail', runs: 'live', covers: 'personal' } as const;
+    await tell(t.ctx, DEFAULT_ORG, { name: 'clerk' }, { name: 'packer' }, mail);
+    const on = await agentTemplates(t.ctx.db, DEFAULT_ORG).then((all) => all.find((x) => x.name === 'mail')!.now!);
+    await t.ctx.db.query('insert into tool_switches (org_id, template, version, is_on, set_by, copy) values ($1, $2, 1, true, $3, $4)', [DEFAULT_ORG, 'mail', admin.principal.userId, JSON.stringify(on)]);
+    const seen = async (): Promise<unknown[]> => {
+      const counts = await adminCounts(t.ctx, admin.principal);
+      const needs = hubNeeds(await hubFacts(t.ctx, DEFAULT_ORG, admin.principal.userId, true)).filter((n) => n.id.startsWith('releases:'));
+      return [await gates(t, admin), counts['/admin/sprout/agents']?.n, counts['/admin/sprout/apps']?.n, needs.map((n) => n.title)];
+    };
+    expect(await seen()).toEqual([[], undefined, undefined, []]);
+
+    // The packer's tests have not passed, so nobody is asked about it yet.
+    await tell(t.ctx, DEFAULT_ORG, { name: 'clerk', version: 2, reaches: 'the shop and the till' }, { name: 'packer', version: 2, reaches: 'the dock', tested: 'not yet run' }, { ...mail, version: 2 });
+    expect(await seen()).toEqual([['agent version', 'tool version'], 1, 1, ['Version 2 of clerk waits for your yes', 'Version 2 of mail waits for your yes']]);
+    expect(await gates(t, plain)).toEqual([]);
+
+    const clerk = (await waitingGates(t.ctx, admin.principal)).find((g) => gateId(g) === 'gate:agent:clerk@2')!;
+    const yes = gateActs(clerk)[0]!;
+    const press = (who: Bearer) => t.json(yes.api, { method: yes.method, headers: who.headers, body: JSON.stringify(yes.body) });
+    expect((await press(plain)).status).toBe(403);
+    expect((await press(admin)).status).toBe(200);
+    expect(await seen()).toEqual([['tool version'], undefined, 1, ['Version 2 of mail waits for your yes']]);
   });
 });

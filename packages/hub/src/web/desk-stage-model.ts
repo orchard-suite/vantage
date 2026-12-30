@@ -16,7 +16,7 @@ import type { Lane } from '../desk/words.ts';
 import type { StackWords } from '../desk/stack.ts';
 import type { PageNeed } from '../desk/needs.ts';
 import type { ReviewCard } from '../review/contract.ts';
-import type { Gate } from '../desk/gates.ts';
+import type { GateFace } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
 import type { CaseNote, Rest, Rests } from '../desk/record-case.ts';
@@ -88,7 +88,7 @@ export type StageCore =
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[]; readonly repeat: Repeat | null; readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly facts: readonly (readonly [string, string])[]; readonly reason: Prose | null; /** The reason is a plan, drawn as its own panel. */ readonly planned: boolean; /** Where the plan lands. */ readonly where?: { readonly name: string; readonly live: boolean }; readonly elsewhere: { readonly url: string; readonly source: string } | null; readonly acts: readonly Act[] }
-  | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Pick<Gate, 'kind' | 'what' | 'workspaceName' | 'by'>; readonly acts: readonly Act[] }
+  | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: GateFace; readonly acts: readonly Act[] }
   | { readonly form: 'review'; readonly row: DeskRow; readonly review: ReviewCard; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: { readonly text: string; readonly documentName: string; readonly link: string }; readonly acts: readonly Act[] }
   | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
@@ -112,7 +112,7 @@ export interface DeskCard {
 
 /** What the asker did, after their name. */
 export const verbOf = (s: StageView): string =>
-  s.form === 'conflict' && s.challenge ? 'found a better way than this record' : s.form === 'record' && s.row.what === 'clash' ? 'could not carry your change onto the record' : s.form === 'record' && s.row.what === 'revision' ? 'proposes a change to a record you rule on' : VERB[s.row.form];
+  s.form === 'conflict' && s.challenge ? 'found a better way than this record' : s.form === 'record' && s.row.what === 'clash' ? 'could not carry your change onto the record' : s.form === 'record' && s.row.what === 'revision' ? 'proposes a change to a record you rule on' : s.form === 'gate' && s.row.who.kind === 'hub' ? 'keeps this back until an admin says yes' : VERB[s.row.form];
 
 const VERB: Record<RowForm, string> = {
   record: 'proposes a record you rule on',

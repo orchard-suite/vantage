@@ -6,6 +6,7 @@
  */
 import type { HubFacts } from '../hub-facts.ts';
 import type { Need } from '../hub-parts-shape.ts';
+import { rankOf } from '../hub-parts.ts';
 import { plural } from '../library.ts';
 import type { Problem } from '../../sprout/watch/problems.ts';
 import type { Held } from './held.ts';
@@ -19,13 +20,12 @@ const NAMED = 3;
 const SHOWN = 10;
 /** Where a person connects the agent that reports what it costs. */
 export const CONNECT = '/tokens#connect';
-const RANK = { bad: 0, warn: 1 } as const;
 /** What this page says of each person, in place of the hub's one line about all of them. */
 const EACH = new Set(['people', 'sprout:asks']);
 
 function hubNeed(n: Need, f: HubFacts, problems: readonly Problem[], spaceId: (slug: string) => string | undefined): PaneNeed {
   const part = partOf(n.id);
-  const base = { id: n.id, tone: n.tone, title: n.title, detail: n.detail };
+  const base = { id: n.id, tone: n.tone, title: n.title, detail: n.detail, ...(n.gated ? { gated: n.gated } : {}) };
   if (part) {
     const spaces = part === 'connectors' ? [...new Set(f.connectors.failed.flatMap((c) => spaceId(c.slug) ?? []))] : [];
     return { ...base, part, ...(spaces.length ? { spaces } : {}), act: partAct(part, 'Look') };
@@ -76,5 +76,5 @@ export function needsOf(o: NeedsAsk): PaneNeed[] {
   if (o.held.shed.state === 'failed' && !o.held.shed.coming) out.push({ id: 'toolshed', tone: 'bad', title: 'The Toolshed could not be read', detail: `Who holds which tool is not all here. ${o.held.shed.error}` });
   if (o.setup) out.push(o.setup);
   const loud = (n: PaneNeed): number => (n.person ? sum(o.people.find((p) => p.id === n.person)?.spend ?? []) : 0);
-  return out.sort((a, b) => RANK[a.tone] - RANK[b.tone] || loud(b) - loud(a)).slice(0, SHOWN);
+  return out.sort((a, b) => rankOf(a) - rankOf(b) || loud(b) - loud(a)).slice(0, SHOWN);
 }

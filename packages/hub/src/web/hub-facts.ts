@@ -6,6 +6,7 @@
  * changed this week.
  */
 import type { AppContext } from '../context.ts';
+import { waitingFlows } from '../desk/gates.ts';
 import { orgConnectors } from '../sources/repo.ts';
 import { orgPublications } from '../publishing/repo.ts';
 import { governance, type Governance } from '../governance/model.ts';
@@ -17,6 +18,7 @@ import { monthStart } from '../day.ts';
 import { ADMIN_ACTS, agentActs, health, type Health } from './hub-health.ts';
 import { peopleActs, type PersonAct } from './changes-data.ts';
 import { people, spaces } from '../shared/facts.ts';
+import { waitingReleases, type Release } from '../templates/releases.ts';
 
 /** A connector whose last run failed. */
 export interface FailedConnector {
@@ -44,6 +46,8 @@ export interface HubFacts {
   readonly jobs: { readonly installs: number; readonly failed: number };
   readonly notices: number;
   readonly sprout: readonly SproutNeed[];
+  /** New versions of agents and tools that wait for an admin's yes. */
+  readonly releases: readonly Release[];
   readonly registries: number;
   /** Runs of agents that ended this month and sent no cost. */
   readonly unpriced: number;
@@ -67,12 +71,13 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
   const whole = wants === 'page';
   // A count only the page shows; the needs read none of them.
   const count = (sql: string, params: readonly unknown[]): Promise<number> => (whole ? one(db.query(sql, params)) : Promise.resolve(0));
-  const [h, load, acted, conns, pubs, g, folk, held] = await Promise.all([
+  const [h, load, acted, conns, pubs, flows, g, folk, held] = await Promise.all([
     health(db),
     loadCopy(ctx, orgId, 24).then((c) => c.view),
     whole ? agentActs(db, orgId, now) : 0,
     orgConnectors(db, orgId),
     orgPublications(db, orgId),
+    waitingFlows(ctx, orgId),
     governance(db, orgId, now.getTime()),
     people(db, orgId),
     spaces(db, orgId),
@@ -80,7 +85,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
   const live = held.rows.filter((w) => !w.disabled_at);
   // A live personal space whose owner can no longer sign in.
   const stranded = live.filter((w) => w.kind === 'personal' && w.owner_user_id && folk.byId.get(w.owner_user_id)?.disabled).length;
-  const [agents, tokens, forever, idle, installs, failedJobs, notices, sprout, registries, unpriced, changes] = await Promise.all([
+  const [agents, tokens, forever, idle, installs, failedJobs, notices, sprout, releases, registries, unpriced, changes] = await Promise.all([
     count('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId]),
     count('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())', [orgId]),
     one(db.query('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and expires_at is null', [orgId])),
@@ -89,6 +94,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
     count("select count(*)::int as n from job_history where org_id = $1 and state = 'failed' and updated_at >= $2", [orgId, week]),
     count('select count(*)::int as n from notifications where org_id = $1 and created_at >= $2', [orgId, week]),
     tellAdmins(ctx, orgId, whole),
+    waitingReleases(db, orgId),
     count('select count(*)::int as n from decision_registries where org_id = $1', [orgId]),
     one(db.query(`select count(*)::int as n from ${acts('$1')} a where a.type = 'ran' and not a.priced and a.at >= $2`, [orgId, monthStart(now)])),
     whole ? peopleActs(db, orgId, { reader, seesAreas, since: week, whats: ADMIN_ACTS, limit: CHANGES_SHOWN }) : { acts: [], more: false },
@@ -107,9 +113,9 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
         .filter((c) => c.last_run?.status === 'failed')
         .map((c) => ({ id: c.id, name: c.name, connector: c.connector, workspace: c.workspace_name, slug: c.workspace_slug, at: c.last_run!.at, error: c.last_run!.error ?? null }))
         .sort((a, b) => a.at.localeCompare(b.at)),
-      waiting: running.filter((c) => c.approval === 'pending').length,
+      waiting: flows.filter((x) => x.kind === 'connector').length,
     },
-    publications: { total: pubs.length, failed: pubs.filter((x) => x.last_run?.status === 'failed').length, waiting: pubs.filter((x) => x.approval === 'pending').length },
+    publications: { total: pubs.length, failed: pubs.filter((x) => x.last_run?.status === 'failed').length, waiting: flows.filter((x) => x.kind === 'publication').length },
     agents,
     acted,
     stranded,
@@ -117,6 +123,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
     jobs: { installs, failed: failedJobs },
     notices,
     sprout,
+    releases,
     registries,
     unpriced,
     governance: g,
