@@ -1360,8 +1360,8 @@ export interface IndexTarget {
   meetings, calls, busy blocks, and free time; accepted, tentative, and
   declined; and hiding meetings over 20 people. Work picks asks waiting,
   asks settled, and closes; asks by what they ask; and closes by the
-  person's agents. Made for you picks the journal, job reports, and
-  showcases. Calls picks the person's own calls, those a teammate took, and
+  person's agents. Made for you picks the journal (off by
+  default), job reports, and showcases. Calls picks the person's own calls, those a teammate took, and
   the queues they run. Agents picks the busy line, and every run or only those that
   need the person. The picks are one preference that follows the person
   (`day.lanes`), and the day an agent reads follows them too. An arrow by

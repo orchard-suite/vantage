@@ -37,7 +37,7 @@ export const DayLanesSchema = z
       .object({ waiting: on(true), settled: on(true), closed: on(true), approve: on(true), answer: on(true), decide: on(true), do: on(true), byAgent: on(true) })
       .strict()
       .default(DAY_LANES.work),
-    made: z.object({ journal: on(true), delivery: on(true), showcase: on(true) }).strict().default(DAY_LANES.made),
+    made: z.object({ journal: on(false), delivery: on(true), showcase: on(true) }).strict().default(DAY_LANES.made),
     agents: z.object({ pulse: on(true), runs: z.enum(['all', 'needs']).default('all') }).strict().default(DAY_LANES.agents),
     calls: z.object({ mine: on(true), peers: on(true), queues: on(true) }).strict().default(DAY_LANES.calls),
   })
