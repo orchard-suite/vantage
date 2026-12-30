@@ -165,9 +165,7 @@ export function ChatMarks({ conversation: c, className }: { readonly conversatio
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1 leading-none [&_.spacetile]:size-[1.2em]! [&_.spacetile]:text-[0.75em]!', className)} data-chat-marks={kindOf(c)}>
       {c.day ? (
-        <span className="me-0.5 flex">
-          <ChiefMark />
-        </span>
+        <ChiefMark />
       ) : (
         <>
           {c.space ? <SpaceTile slug={c.space.slug} name={c.space.name} small /> : null}
