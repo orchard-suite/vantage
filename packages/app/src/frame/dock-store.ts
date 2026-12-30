@@ -37,6 +37,12 @@ function read(storage: Storage | undefined): DockState {
   }
 }
 
+/** The full-screen view as the dock asks it: the conversation it shows, as the dock names it, and how it shows another. */
+export interface FullView {
+  readonly shows: string | null;
+  readonly show: (conversation: string | null) => void;
+}
+
 export class DockStore {
   private state: DockState;
   private readonly heard = new Set<() => void>();
@@ -47,6 +53,8 @@ export class DockStore {
   private offers = 0;
   /** The conversation shown before a thing's was asked for: where the words go when the thing keeps none. */
   private before: string | null = null;
+  /** Sprout's full-screen view while it is on screen, where no dock is drawn. */
+  private fullView: FullView | null = null;
   constructor(private readonly storage: Storage | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage) {
     this.state = read(storage);
   }
@@ -65,9 +73,27 @@ export class DockStore {
     }
     for (const fn of this.heard) fn();
   }
-  /** Opens the dock on a conversation, or on the one it showed last. */
+  /** Shows a conversation, or the one shown last: in the dock, or in the full-screen view while the person is there. */
   open(conversation?: string | null): void {
-    this.set({ open: true, conversation: conversation === undefined ? this.state.conversation : conversation });
+    const to = conversation === undefined ? this.state.conversation : conversation;
+    if (!this.fullView) return this.dockOn(to);
+    this.set({ ...this.state, open: false, conversation: to });
+    this.fullView.show(to);
+  }
+  /** Opens the dock itself, for a page the person goes to from the full-screen view. */
+  dockOn(conversation: string | null): void {
+    this.set({ open: true, conversation });
+  }
+  /** The conversation on screen, or the one the dock showed last. */
+  private shown(): string | null {
+    return this.fullView ? this.fullView.shows : this.state.conversation;
+  }
+  /** The full-screen view is on screen, and shows what the dock is asked for until it leaves. */
+  takeFull(view: FullView): () => void {
+    this.fullView = view;
+    return () => {
+      if (this.fullView === view) this.fullView = null;
+    };
   }
   close(): void {
     this.set({ ...this.state, open: false });
@@ -86,11 +112,11 @@ export class DockStore {
    * shows, or of the one `to` names, and the dock opens on it; nothing
    * makes a conversation of its own.
    */
-  handOver(words: string, to: string | null = this.state.conversation): void {
+  handOver(words: string, to: string | null = this.shown()): void {
     if (!words.trim()) return;
     this.handed = [...this.handed, words.trim()];
-    if (this.state.open && to === this.state.conversation) for (const fn of this.heard) fn();
-    else this.open(to);
+    this.open(to);
+    for (const fn of this.heard) fn();
   }
   /**
    * Asks Sprout about a thing on the page (VAN-5021 point 7): the words go
@@ -99,12 +125,15 @@ export class DockStore {
    */
   ask(address: string | undefined, words: string): void {
     if (address === undefined) return this.handOver(words);
-    if (aboutOf(this.state.conversation) === undefined) this.before = this.state.conversation;
+    if (aboutOf(this.shown()) === undefined) this.before = this.shown();
     this.handOver(words, chatAbout(address));
   }
-  /** The hub said which conversation is on the thing asked about, or that it keeps none: the dock shows that one, or the one before. */
-  found(address: string, conversation: string | undefined): void {
-    if (aboutOf(this.state.conversation) === address) this.show(conversation ?? this.before);
+  /** The hub said which conversation is on the thing asked about, or that it keeps none: the dock shows that one, or the one before. Answers the one shown, or nothing when the dock asked about no such thing. */
+  found(address: string, conversation: string | undefined): string | null | undefined {
+    if (aboutOf(this.state.conversation) !== address) return undefined;
+    const to = conversation ?? this.before;
+    this.show(to);
+    return to;
   }
   /** Hands words to the person's chief of staff, whichever conversation the dock shows: an ask about their day, or about many things at once (VAN-5021 point 7). */
   toChief(words: string): void {

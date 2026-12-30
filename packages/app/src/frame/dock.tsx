@@ -12,7 +12,7 @@
  * dock waits for a person to open it. On a phone the dock is
  * a sheet over the page, above the tab bar (look-dock.ts).
  */
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ConversationSummary, PageRef } from '../../../hub/src/sprout/contract.ts';
 import { SHOW_TOOLS, SPROUT_API, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
@@ -39,7 +39,7 @@ import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './p
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
 import type { PageDecl } from './page-sprout.ts';
 import { aboutPage, dockedAs, TODAY_PAGE } from './sprout-address.ts';
-import { aboutOf, useThingChat } from './thing-chat.ts';
+import { aboutOf, useThingChat, type ThingChat } from './thing-chat.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
 import { NotSent } from './comments/not-sent.tsx';
 
@@ -91,21 +91,45 @@ const idOf = (conversation: string | null): string | null => (conversation === N
 /** Goes full screen: Sprout's page, on the conversation the dock shows. The dock steps aside so one chat holds it. */
 export function goFull(conversation: string | null, today: string | undefined, from: DockStore = dock): void {
   from.full(conversation, here());
+  navigate(fullAddress(conversation, today));
+}
+
+/** The full-screen address of a conversation as the dock names it. */
+function fullAddress(conversation: string | null, today: string | undefined): string {
   const id = conversation ?? today;
   const about = aboutOf(conversation);
-  navigate(about !== undefined ? aboutPage(about) : id === undefined ? TODAY_PAGE : id === NEW_CHAT ? SPROUT_PAGE : addressOf(id));
+  return about !== undefined ? aboutPage(about) : id === undefined ? TODAY_PAGE : id === NEW_CHAT ? SPROUT_PAGE : addressOf(id);
+}
+
+/**
+ * The full-screen view stands in for the dock, which is not drawn there: a
+ * press that opens a conversation shows it here, and words handed to one go
+ * into its draft. `on` is false once the person is on their way to another page.
+ */
+export function useStandsForDock({ on, docked, shown, thing, from = dock }: { readonly on: boolean; readonly docked: string | null; readonly shown: string | null; readonly thing: ThingChat | undefined; readonly from?: DockStore }): void {
+  const { conversations, loading } = useConversationList();
+  const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
+  useLayoutEffect(() => (on ? from.takeFull({ shows: docked, show: (conversation) => navigate(fullAddress(conversation, today)) }) : undefined), [on, from, docked, today]);
+  useEffect(() => {
+    if (!thing?.conversation && !thing?.none) return;
+    const kept = thing.conversation?.id;
+    const to = from.found(thing.address, kept);
+    navigate(fullAddress(to === undefined ? (kept ?? NEW_CHAT) : to, today), { replace: true });
+  }, [from, thing?.address, thing?.conversation?.id, thing?.none]);
+  const unsure = (docked === null && loading) || thing?.loading || thing?.conversation !== undefined || thing?.none;
+  useHandOver(from, docked, unsure ? undefined : (shown ?? (thing ? docked! : '')), on);
 }
 
 /** Back from full screen: the dock opens on the conversation shown, over the page it left, or Today. */
 export function goDocked(conversation: string | null, from: DockStore = dock): void {
   const back = from.get().back;
-  from.open(conversation);
+  from.dockOn(conversation);
   navigate(back && !back.startsWith(SPROUT_PAGE) ? back : '/');
 }
 
 /** Opens a thing beside the conversation: the page moves to it, and the conversation goes on in the dock (VAN-5042 point 11). */
 export function openDocked(conversation: string | null, href: string, from: DockStore = dock): void {
-  from.open(conversation);
+  from.dockOn(conversation);
   navigate(href);
 }
 

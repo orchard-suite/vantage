@@ -33,7 +33,7 @@ import { reloadPage } from '../lib/page-reload.ts';
 import { navigate, pageClicked, useHere } from '../lib/router.ts';
 import { TuneButton } from '../frame/tune-button.tsx';
 import { atSprout } from '../frame/rail.tsx';
-import { DockButton, openDocked, useFullConversation } from '../frame/dock.tsx';
+import { DockButton, openDocked, useFullConversation, useStandsForDock } from '../frame/dock.tsx';
 import { useThingChat } from '../frame/thing-chat.ts';
 import { aboutAt, atTodayPage, conversationAt, TODAY_PAGE } from '../frame/sprout-address.ts';
 import { OpenThingCtx } from '../chat/timeline/made-row.tsx';
@@ -49,12 +49,8 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
     if (today) navigate(addressOf(today), { replace: true });
   }, [today]);
   const thing = useThingChat(aboutAt(here));
-  const on = thing?.conversation?.id;
-  useEffect(() => {
-    if (on) navigate(addressOf(on), { replace: true });
-    else if (thing?.none) navigate(SPROUT_PAGE, { replace: true });
-  }, [on, thing?.none]);
   const docked = useFullConversation();
+  useStandsForDock({ on: atSprout(new URL(here, location.href).pathname), docked, shown: id ?? today ?? null, thing });
   const shell = usePageShell();
   useConversationNotices(id, (open) => navigate(addressOf(open)));
   // While the next page's model is on its way, the one held is the last conversation's.

@@ -3,7 +3,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { LIST_OPEN_STORAGE_KEY } from '../chat/keys/use-page-shell.ts';
 import { page } from '../chat/testing/page.ts';
 import { viewKey } from './index.tsx';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
+import { composerDrafts } from '../chat/composer/draft-store.ts';
 import { dock } from '../frame/dock-store.ts';
 import { here, navigate, takeLinks } from '../lib/router.ts';
 import { drawIn } from '../testing/frame.tsx';
@@ -39,6 +40,41 @@ describe("Sprout's page", () => {
     expect([here(), dock.get().open, dock.get().conversation]).toEqual([to, true, 'c2']);
     v.unmount();
     quit();
+    dock.close();
+    dock.show(null);
+    navigate('/');
+  });
+
+  test('a button that opens a chat, or hands words to one, works here, where no dock is drawn', async () => {
+    const chat = { model: 'harbor-large', host: 'sandbox', state: 'done', seq: 0, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z' };
+    const held = { ...chat, id: 'lights1', title: 'HAR-21: Fix the dock lights' };
+    wire((url) => {
+      const address = /\/about\?address=(.+)$/.exec(url)?.[1];
+      if (address) return address === 'HAR-21' ? { title: held.title, conversation: held } : {};
+      return url.includes('/models') ? { models: [], default: '', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } } : { configured: true, conversations: [{ ...chat, id: 'prices1', title: 'Cache the prices' }, { ...chat, id: 'build1', title: 'Fix the late start' }, held] };
+    });
+    navigate('/sprout/prices1');
+    dock.close();
+    const v = drawIn(<SproutView view={{ kind: 'sprout', configured: true } as Parameters<typeof SproutView>[0]['view']} />);
+    const does = async (press: () => void): Promise<readonly [string, boolean]> => {
+      act(press);
+      await settle();
+      await settle();
+      return [here(), dock.get().open];
+    };
+    await settle();
+    // The dock may already name the chat that is asked for: the press still shows it.
+    dock.show('build1');
+    expect(await does(() => dock.open('build1'))).toEqual(['/sprout/build1', false]);
+    expect(await does(() => dock.ask('HAR-21', 'About the lights'))).toEqual(['/sprout/lights1', false]);
+    expect(composerDrafts.read('lights1').prompt).toBe('About the lights ');
+    // A thing that keeps no chat of its own: the words go to the chat on screen.
+    await does(() => navigate('/sprout/prices1'));
+    expect(await does(() => dock.ask('harbor', 'About the harbor'))).toEqual(['/sprout/prices1', false]);
+    expect(composerDrafts.read('prices1').prompt).toBe('About the harbor ');
+    v.unmount();
+    dock.open('prices1');
+    expect(dock.get().open).toBe(true);
     dock.close();
     dock.show(null);
     navigate('/');
