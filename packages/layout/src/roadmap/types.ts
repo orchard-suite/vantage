@@ -43,7 +43,7 @@ export interface RoadmapItem {
   readonly title: string;
   /** Its short name, a few words a bar or a stop can show whole. */
   readonly short?: string;
-  /** The item it is a part of, when that item is drawn too. */
+  /** The item it is a part of, when the reader may see it; it may not be drawn. */
   readonly parent?: string;
   readonly state: string;
   readonly stateText: string;
@@ -136,8 +136,38 @@ export interface RoadmapData {
   readonly next?: readonly NextStream[];
   /** How fast it fills and empties, in the hub's own words (VAN-3186). */
   readonly pulse?: RoadmapPulse & { readonly words: string };
+  /** How far back the finished work here reaches (VAN-3051); absent when all of it is here. */
+  readonly past?: RoadmapPast;
   /** Each owner with stated hours that holds work in its now, the furthest over first (VAN-3050). */
   readonly capacity?: readonly OwnerHours[];
+}
+
+/** Where the finished work an answer carries stops (VAN-3051): every item finished after `from` is here, and `next` reads the page before it. */
+export interface RoadmapPast {
+  /** The day the oldest one here finished; others that finished that day may be on the next page. Today when none is here. */
+  readonly from: string;
+  readonly next: string;
+}
+
+/** An item as a level to open: the roadmap of it and everything below it. */
+export interface LevelItem {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+}
+
+/** What a roadmap's level bar shows its reader (VAN-3051), through part-of across kinds. */
+export interface RoadmapLevels {
+  /** The item the roadmap stands on, when it is one item's. */
+  readonly here?: LevelItem;
+  /** The parents above: one item's chain, top first, or every parent the items drawn have outside this roadmap. */
+  readonly above: readonly LevelItem[];
+  /** The kinds among the items drawn and all below them, from the top down. */
+  readonly below: readonly { readonly kind: string; readonly name: string }[];
+  /** The items one step down that have parts of their own. */
+  readonly into: readonly LevelItem[];
+  /** A list was cut: there are more items than it names. */
+  readonly more?: true;
 }
 
 /** An owner, a team or a program, and the hours of work it holds in now against the hours a week it stated (VAN-3050). */

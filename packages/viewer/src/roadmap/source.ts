@@ -3,14 +3,25 @@
  * document the viewer's hub client answers; on the Work tab the page's own
  * session does. Both call the same hub routes (VAN-3036).
  */
-import type { RoadmapData, ScheduleData } from '@vantage/layout/core';
+import type { RoadmapData, RoadmapLevels, ScheduleData } from '@vantage/layout/core';
 
 /** An item's place among its kind in its lane, as the put verb takes it. */
 export type Place = 'first' | 'last' | { readonly before: string } | { readonly after: string };
 
+/** What a read is narrowed to: a map's place opened, or one kind among the items and all below them (VAN-3051). */
+export interface Narrowed {
+  readonly place?: string;
+  readonly level?: string;
+}
+
 export interface RoadmapSource {
-  /** Reads the items; a map reads one place opened when `place` names it. */
-  read(place?: string): Promise<RoadmapData>;
+  read(at?: Narrowed): Promise<RoadmapData>;
+  /** The levels around it, for its level bar; absent where the mount stands outside the tree of parts. */
+  levels?(): Promise<RoadmapLevels>;
+  /** Finished work alone, a page at a time: `newest`, or the `past.next` of the read before; of one parent's own parts when `parent` names it. */
+  past?(cursor: string, at?: Narrowed & { readonly parent?: string }): Promise<RoadmapData>;
+  /** Everything finished under an epic, a page at a time. */
+  shipped?(epic: string, cursor: string): Promise<RoadmapData>;
   /** Puts an item in its place, in a scope's lineup when `lineup` names one (VAN-3086); answers why when the hub refuses. */
   place(key: string, place: Place, lineup?: string): Promise<string | undefined>;
   /** Sets an item's plan, its start and end days (VAN-3053); answers why when the hub refuses. */
@@ -33,15 +44,21 @@ export interface Steering {
   nudge(run: string, text: string): Promise<string | undefined>;
 }
 
-/** Reads a schedule from the hub with the page's session. */
-async function readSchedule(api: string, q: Readonly<Record<string, string>>): Promise<ScheduleData> {
-  const res = await fetch(`${api}/schedule?${new URLSearchParams(q).toString()}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+/** Reads from the hub with the page's session; `what` names the thing in the words of a failure. */
+async function readJson<T>(url: string, q: Readonly<Record<string, string>>, what: string, missing?: string): Promise<T> {
+  const asked = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== ''));
+  const res = await fetch(`${url}${asked.size ? `?${asked.toString()}` : ''}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
   if (!res.ok) {
     const j = (await res.json().catch(() => ({}))) as { message?: string };
-    throw new Error(j.message ?? `The schedule could not be read (${res.status}).`);
+    throw new Error(res.status === 404 && missing ? missing : (j.message ?? `${what} could not be read (${res.status}).`));
   }
-  return (await res.json()) as ScheduleData;
+  return (await res.json()) as T;
 }
+
+const readSchedule = (api: string, q: Readonly<Record<string, string>>): Promise<ScheduleData> => readJson(`${api}/schedule`, q, 'The schedule');
+
+/** Two queries that must both hold. */
+const both = (a: string | undefined, b: string): string => (!a ? b : / or /i.test(a) ? `(${a}) ${b}` : `${a} ${b}`);
 
 /** One item as a roadmap of one, across kinds (VAN-3068). */
 async function readOne(api: string, key: string): Promise<RoadmapData> {
@@ -101,7 +118,7 @@ export interface MapOf {
 /** A source over a space's plan: every place, or one place opened. It is read, never put in order here. */
 export function mapSource(api: string, map: MapOf, csrf: string | undefined): RoadmapSource {
   return {
-    async read(place) {
+    async read({ place } = {}) {
       const q = new URLSearchParams({ mode: map.mode, ...(place ? { open: place } : {}) });
       const res = await fetch(`${api}/workspaces/${encodeURIComponent(map.space)}/map?${q.toString()}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
       if (!res.ok) {
@@ -121,20 +138,20 @@ export function mapSource(api: string, map: MapOf, csrf: string | undefined): Ro
 
 /** A source over the hub's routes from a page with a session: the roadmap read, narrowed by the query, and the put verb. */
 export function hubSource(api: string, prefix: string, query: Readonly<Record<string, string>>, csrf: string | undefined, space?: string): RoadmapSource {
+  // A roadmap of one kind, or with no kind the items its query names across kinds (VAN-3068).
+  const readItems = (q: Readonly<Record<string, string>>): Promise<RoadmapData> => readJson(prefix ? `${api}/kinds/${encodeURIComponent(prefix)}/roadmap` : `${api}/roadmap`, q, 'The items', prefix ? `There is no kind ${prefix} you may read.` : undefined);
   const where = prefix ? { kind: prefix } : space ? { space, mode: 'everything' } : undefined;
   return {
     ...(where ? { schedule: () => readSchedule(api, where), steer: steeringOf(api, csrf) } : {}),
-    async read() {
-      const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== ''));
-      // A roadmap of one kind, or with no kind the items its query names across kinds (VAN-3068).
-      const at = prefix ? `${api}/kinds/${encodeURIComponent(prefix)}/roadmap` : `${api}/roadmap`;
-      const res = await fetch(`${at}${q.size ? `?${q.toString()}` : ''}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
-      if (!res.ok) {
-        const j = (await res.json().catch(() => ({}))) as { message?: string };
-        throw new Error(res.status === 404 ? `There is no kind ${prefix} you may read.` : (j.message ?? `The items could not be read (${res.status}).`));
-      }
-      return (await res.json()) as RoadmapData;
+    read: ({ level } = {}) => readItems({ ...query, level: level ?? '' }),
+    levels: () => readJson(`${api}/roadmap/levels`, { kind: prefix, query: query['query'] ?? '' }, 'The levels'),
+    past(cursor, { level, parent } = {}) {
+      if (!parent) return readItems({ ...query, level: level ?? '', past: cursor });
+      // One parent's parts of a kind: they are below what is drawn because the parent is.
+      if (level) return readJson(`${api}/roadmap`, { query: `kind: ${level} parent: ${parent}`, past: cursor }, 'The parts');
+      return readItems({ ...query, query: both(query['query'], `parent: ${parent}`), past: cursor });
     },
+    shipped: (epic, cursor) => readJson(`${api}/roadmap`, { query: `epic: ${epic}`, past: cursor }, 'What shipped earlier'),
     date: dateOf(api, csrf),
     one: (key) => readOne(api, key),
     find: (query) => readFind(api, query),

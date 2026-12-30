@@ -1,7 +1,7 @@
 /**
  * An item's plan (VAN-5011): the roadmap surface over the item and every
- * item below it, at any depth, with the way back to the item and up to its
- * parent's plan. A card opens its page.
+ * item below it, at any depth, with the way back to the item. The surface's
+ * level bar goes up to its parents (VAN-3051). A card opens its page.
  */
 import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -15,16 +15,9 @@ export function PartsView({ view: m }: { readonly view: ViewOf<'parts'> }) {
         above={<span className="ref">{m.key} · parts</span>}
         title={m.title}
         actions={
-          <>
-            <a className="btn ghost sm" href={m.self}>
-              Back to {m.key}
-            </a>
-            {m.up ? (
-              <a className="btn ghost sm" href={m.up.href}>
-                Up to {m.up.key}'s parts
-              </a>
-            ) : null}
-          </>
+          <a className="btn ghost sm" href={m.self}>
+            Back to {m.key}
+          </a>
         }
       />
       <Roadmap m={m.mount} />
