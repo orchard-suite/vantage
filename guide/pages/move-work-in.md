@@ -27,6 +27,8 @@ For the first, ask: "Move the tickets of project SHOP into Beacon, with their co
 | In Jira | In Vantage |
 |---|---|
 | The ticket | An item, with a link back to the ticket |
+| Issue type | The type, in Jira's own words |
+| Epic or parent task | The item it is part of |
 | Status | The [stage](view:kinds) that fits. Your agent shows you the list before it starts. |
 | Assignee and reporter | The owner, and who asked for it |
 | Comments, with dates | The activity of the item |
@@ -45,6 +47,8 @@ A mirror is a space that shows a Jira project, or a set of Confluence pages. Nob
 
 To get one, an admin connects Jira first. See [Connect your systems](view:connectors). Then ask your agent: "Mirror the SHOP project into its own space."
 
+- Each item keeps its Jira type. In the space's work list, press **Filter**, then **Type**, to see only the bugs or the stories. Press **Group** to gather the list by type or by epic.
+- A story under an epic is a part of it here too, and so is a sub-task under a story. Open the epic to see its parts.
 - Each version in Jira becomes a [milestone](view:epics), with its date. Every ticket links to the versions it names. A milestone is **Shipped** when Jira says the version was released.
 - Each Jira dashboard your team shares becomes a [dashboard](view:dashboards) of the space. A list stays a list, and a chart stays a chart. While the copy follows Jira, change the dashboard there.
 - A few Jira tiles have no match here. The space's settings name each one, and why. Nobody can read a dashboard that a person keeps private in Jira, so ask that person to share it first.

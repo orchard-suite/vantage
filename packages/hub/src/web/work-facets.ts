@@ -10,6 +10,7 @@
 import type { IconName } from './icons.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { jobOf } from '../tracking/kinds.ts';
+import { clauseText } from '../tracking/query.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { nameOf } from './people.ts';
 import type { FilterMenu } from './work-bulk.ts';
@@ -48,7 +49,7 @@ function placeMenu(field: string, any: string, none: string, counts: Readonly<Re
   const values = Object.entries(counts).sort((a, b) => (a[0] === 'none' ? 1 : b[0] === 'none' ? -1 : b[1] - a[1]));
   // A place no piece of work stands in yet offers nothing to narrow by.
   if (!values.some(([v]) => v !== 'none')) return undefined;
-  return [{ label: any, href: to([field]), checked: !on }, ...values.map(([v, n]) => ({ label: v === 'none' ? none : name(v), n, href: to([field], `${field}: ${clause(v)}`), checked: on?.toLowerCase() === clause(v).toLowerCase() }))];
+  return [{ label: any, href: to([field]), checked: !on }, ...values.map(([v, n]) => ({ label: v === 'none' ? none : name(v), n, href: to([field], clauseText({ field, value: clause(v) })), checked: on?.toLowerCase() === clause(v).toLowerCase() }))];
 }
 
 const CLASS_TEXT: readonly [ItemState['class'], string][] = [

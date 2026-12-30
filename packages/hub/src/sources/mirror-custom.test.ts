@@ -53,7 +53,7 @@ describe('a mirror carries the custom fields its mapping names', () => {
     expect(r).toMatchObject({ created: 2, warnings: [] });
     expect(r.unmapped['people']).toEqual({ 'acct-zed': 2 });
     expect(await labelTypes(s)).toMatchObject({ project_number: 'text', client_program: 'text', regions: 'text', points: 'number', launch: 'date', reviewer: 'text', tier: 'choice' });
-    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', project_number: '4417, 4418', client_program: 'Beacon Rewards', regions: 'North, West', points: 5, launch: '2026-04-01', reviewer: 'bob@example.com', tier: 'gold' });
+    expect(await labelsOf(s, 'SHOP-1')).toEqual({ priority: 'high', type: 'Task', project_number: '4417, 4418', client_program: 'Beacon Rewards', regions: 'North, West', points: 5, launch: '2026-04-01', reviewer: 'bob@example.com', tier: 'gold' });
     expect(await labelsOf(s, 'SHOP-2')).not.toHaveProperty('reviewer');
     const found = (await s.t.json(`/api/v1/items?query=${encodeURIComponent('label: project_number=4418')}`, { headers: s.ada.headers })).body['rows'] as { key: string }[];
     expect(found.map((x) => x.key)).toEqual(['SHOP-1']);

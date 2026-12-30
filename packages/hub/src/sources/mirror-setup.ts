@@ -60,6 +60,9 @@ function labelFields(mapping: Mapping, setup: TrackerSetup): Map<string, { label
     const name = names.get(field.toLowerCase());
     if (name && !out.has(name)) out.set(name, l);
   }
+  // A filter names the issue type by any of three names.
+  const type = out.get('issue type');
+  if (type) for (const name of ['issuetype', 'type']) if (!out.has(name)) out.set(name, type);
   return out;
 }
 
@@ -82,6 +85,8 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   if (!home || !setup.statuses.length) return undefined;
   const p = writerOf(source, m);
   const { mapping, written } = await inKindTerms(ctx.db, m.org_id, parseMapping(m.mapping), home.address.split('/')[0]);
+  // A board's filter, and a dashboard's, also names the fields every mirror carries.
+  const carried = withStandardLabels(mapping, m.standard);
   const lines: string[] = [];
   const teams = await spaceTeams(ctx.db, m.org_id, m.workspace_id);
   const drawn: string[] = [];
@@ -134,7 +139,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   // A new mapping owes a full read, and starts the list of what it could not place again.
   if (text !== undefined) await ctx.db.query("update workspace_mirrors set mapping = $2, read_all = true, unmapped = '{}'::jsonb where workspace_id = $1", [m.workspace_id, text]);
   let views = 0;
-  const labels = labelFields(withStandardLabels(mapping, m.standard), setup);
+  const labels = labelFields(carried, setup);
   const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
   for (const { kind, w } of flows.values()) {
     if (!ws) break;

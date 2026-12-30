@@ -20,7 +20,7 @@ const WEEK: SetupDashboards['list'][number] = {
   id: '20',
   name: 'Shop week',
   tiles: [
-    tile(1, 'filter-results-gadget', 'Filter Results', { filter: '100', settings: { columnNames: 'issuetype|issuekey|summary|assignee', num: '20' } }),
+    tile(1, 'filter-results-gadget', 'Filter Results', { filter: '100', settings: { columnNames: 'issuetype|issuekey|summary|assignee|timespent', num: '20' } }),
     tile(2, 'pie-chart-gadget', 'By status', { project: '10000', settings: { statType: 'statuses' } }),
     tile(3, 'stats-gadget', 'Who has what', { filter: '101', settings: { statType: 'assignees' } }),
     tile(4, 'two-dimensional-stats-gadget', 'Priority by status', { project: '10000', settings: { xstattype: 'priorities', ystattype: 'statuses' } }),
@@ -72,7 +72,7 @@ test("each tile that lists or counts shows the tracker's own work and numbers, a
   const r = await m.setup(DASHBOARDS);
   expect((await m.rows()).map((d) => [d.slug, d.name])).toEqual([['shop-week', 'Shop week']]);
   const got = await m.read();
-  expect((got['Under way'] as unknown[][]).map((x) => x[0]).sort()).toEqual(['SHOP-2', 'SHOP-3']);
+  expect((got['Under way'] as unknown[][]).map((x) => x.slice(0, 2)).sort()).toEqual([['Task', 'SHOP-2'], ['Task', 'SHOP-3']]);
   expect(got['By status']).toEqual({ labels: expect.arrayContaining(['In progress', 'To do', 'Done', 'Closed']), series: { Items: [2, 1, 1, 1] } });
   // Jira's table of counts leaves finished work out.
   expect(got['Who has what']).toEqual([['ada', 2], ['bob', 1]]);
@@ -81,7 +81,7 @@ test("each tile that lists or counts shows the tracker's own work and numbers, a
   expect(Object.keys(got)).toHaveLength(5);
   expect(r!.lines.filter((l) => /^(dashboard|filter)/.test(l))).toEqual([
     'filter Under way: orders by Rank, which the hub does not; its lists read newest change first',
-    'dashboard Shop week: tile Under way leaves out the columns issuetype, which the mirror does not carry',
+    'dashboard Shop week: tile Under way leaves out the columns timespent, which the mirror does not carry',
     'dashboard Shop week: tile Created and resolved does not come across: Vantage has no form for created vs resolved',
     'dashboard Shop week: tile By component does not come across: it counts by components, which holds several values on one ticket, and the hub counts them as one',
     'dashboard Shop week: tile Finished by person does not come across: its filter does not come across, as its status Done shares a state here with another status',

@@ -129,8 +129,7 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
     case 'horizon': {
       if (v === '*') return { labelSet: { [c.field]: true } };
       if (v.toLowerCase() === 'none') return { labelSet: { [c.field]: false } };
-      // Any one of the values, as typed or in lower case: the shipped lists are lower case, and a kind's own list may not be.
-      const values = [...new Set(list(v).flatMap((w) => [w, w.toLowerCase()]))];
+      const values = [...new Set(list(v).map((w) => w.toLowerCase()))];
       const any = values.map((w) => ({ labels: { [c.field]: w } }));
       return any.length === 1 ? any[0]! : { not: [{ not: any }] };
     }

@@ -12968,7 +12968,12 @@ to that link.
   Minor) unless the mapping names `Priority` itself, or `Priority: ~` to
   leave it out. A `Priority: ~` a mapping held before the hub carried the
   priority said nothing against it: the mirror's next run takes it out of
-  the mapping and carries the priority. To
+  the mapping and carries the priority. The issue type comes the same way,
+  as a `type` label: a choice, in the tracker's own words, that gains each
+  type the first time a ticket has it. So `type: Story` or
+  `type: "New Feature"` finds them, in any case, and a list groups by
+  Type. `Issue Type: ~` leaves it out, and an old one is taken out of the
+  mapping as the priority's is. To
   carry Labels, Components, and Original Estimate, the mapping says:
   `Labels: { label: tags }`, `Components: { label: components }`, and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.
@@ -13031,11 +13036,19 @@ to that link.
   name is refused while the mirror is live; cut it over first.
 - **What comes across.** Every issue, as an item of the type, numbered as
   in Jira, since the mirror's space takes the project key as its code: its title, body,
-  state, owner, asker (its reporter), labels, parent and links, comments
+  state, owner, asker (its reporter), type, labels, parent and links, comments
   as notes by their authors, Jira's history of who changed what and when,
   and its attachments as files the hub keeps. An attachment the connector
   has not carried yet is named under `## Attachments not here yet` in the
   item's body until it arrives.
+- **The tree.** A ticket's epic, or its parent task, is its parent here
+  (`part-of`), at any depth: a sub-task under a story under an epic. It
+  holds across types, and across projects of one site that are each
+  mirrored. An item whose parent is mirrored later joins it on a later
+  run, and items mirrored before the hub kept parents gain them on the
+  next runs, with no full read. So `under: SHOP-1` finds the whole
+  tree, a board's cards name the type and the parent, and
+  `SHOP-1/parts` draws the tree as a roadmap.
 - **Secrets never come across.** Every text a connector brings in (a
   ticket's title, body, fields, comments, and history; an entity's
   facts; a commit's diff) passes the secret guard before the hub stores

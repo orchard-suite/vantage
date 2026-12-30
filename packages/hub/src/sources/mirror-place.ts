@@ -54,11 +54,8 @@ export function tilePlace(project: string, setup: TrackerSetup, dashboards: Setu
     const words = !at.undrawn ? statesFor(new Set(setup.statuses.filter((s) => s.class === c).map((s) => s.id)), at.flows) : undefined;
     if (words) categories.set(c, words);
   }
-  const labels = new Map(at.labels);
-  const type = labels.get('issue type');
-  if (type) for (const name of ['issuetype', 'type']) labels.set(name, type);
   return {
-    jql: { project, alias: [dashboards.project.id, dashboards.project.name], states, unclear, categories, people: at.mapping.people, labels },
+    jql: { project, alias: [dashboards.project.id, dashboards.project.name], states, unclear, categories, people: at.mapping.people, labels: at.labels },
     projectId: dashboards.project.id,
     items: `kind: ${at.placed.map((k) => k.address).join(',')}`,
     assignee: at.mapping.owner?.toLowerCase() === 'assignee',
