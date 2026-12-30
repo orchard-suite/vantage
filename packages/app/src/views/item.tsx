@@ -16,7 +16,7 @@ import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { Icon } from '../kit/icon.tsx';
 import { useFileViewer } from '../kit/file-viewer.tsx';
-import { KeyChip } from '../kit/marks.tsx';
+import { KeyChip, PersonName } from '../kit/marks.tsx';
 import { whoName } from '../lib/people.ts';
 import { ItemTitle, useTitle } from './item-title.tsx';
 import { ItemCard } from './item-card.tsx';
@@ -42,7 +42,15 @@ function sub(m: ItemModel) {
   return [
     <KeyChip key="k" k={m.key} {...(m.href ? { href: m.href } : {})} />,
     m.kind,
-    <span key="by">{m.asker ? `Filed by ${m.me && toWho(m.asker) === m.me ? 'you' : whoName(toWho(m.asker))}, ${m.filed}` : `Filed ${m.filed}`}</span>,
+    <span key="by">
+      {m.asker ? (
+        <>
+          Filed by <PersonName who={m.asker}>{m.me && toWho(m.asker) === m.me ? 'you' : undefined}</PersonName>, {m.filed}
+        </>
+      ) : (
+        `Filed ${m.filed}`
+      )}
+    </span>,
     m.flow ? (
       <a key="f" href={m.flow.href}>
         {m.flow.text}

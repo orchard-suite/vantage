@@ -8,6 +8,7 @@ import { useState } from 'react';
 import type { SpaceSproutModel } from '../../../hub/src/web/space-settings.ts';
 import { Sec, useCall } from '../kit/settings.tsx';
 import { Time } from '../kit/time.tsx';
+import { PersonName } from '../kit/marks.tsx';
 
 export function SpaceSproutSec({ s }: { readonly s: SpaceSproutModel }) {
   const [text, setText] = useState(s.text);
@@ -22,7 +23,13 @@ export function SpaceSproutSec({ s }: { readonly s: SpaceSproutModel }) {
             {s.version ? (
               <>
                 Version {s.version}, saved <Time at={s.at!}>{s.when}</Time>
-                {s.by ? ` by ${s.by}` : ''}. Live at once, for every conversation that opens from now on.
+                {s.by ? (
+                  <>
+                    {' '}
+                    by <PersonName who={s.by} />
+                  </>
+                ) : null}
+                . Live at once, for every conversation that opens from now on.
               </>
             ) : (
               'None yet. Sprout follows the layers above this space alone.'

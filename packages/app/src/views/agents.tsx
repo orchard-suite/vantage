@@ -11,7 +11,7 @@ import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Segmented, WriteError } from '../kit/controls.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
-import { AgentFace, KeyChip, PageHeader } from '../kit/marks.tsx';
+import { AgentFace, KeyChip, PageHeader, PersonName } from '../kit/marks.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -337,7 +337,9 @@ export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
                     <small>{r.line}</small>
                   </span>
                 </a>
-                <span className="al-facts">{`Acts for ${r.person}`}</span>
+                <span className="al-facts">
+                  Acts for <PersonName who={r.person} />
+                </span>
                 <span className="al-when">{r.when}</span>
               </li>
             ))}

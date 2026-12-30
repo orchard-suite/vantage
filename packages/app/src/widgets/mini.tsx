@@ -5,6 +5,7 @@
  * an item, its title as a link to the thing, and one word on where it
  * stands where the card's name does not say it.
  */
+import type { ReactNode } from 'react';
 import type { RowClass } from '../../../hub/src/web/list/model.ts';
 import type { TodayGoal } from '../../../hub/src/web/today-model.ts';
 import { KeyChip, Ring } from '../kit/marks.tsx';
@@ -15,7 +16,7 @@ export interface MiniRow {
   readonly href: string;
   readonly title: string;
   /** One word on where it stands; absent where the card's own name says it. */
-  readonly word?: string;
+  readonly word?: ReactNode;
   readonly tone?: 'ask' | 'late' | undefined;
   /** The item's ring; absent where the row is not an item. */
   readonly ring?: RowClass | undefined;

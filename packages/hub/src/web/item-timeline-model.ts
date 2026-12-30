@@ -30,6 +30,8 @@ export type TlRow =
       /** For a tracker's entry: its mark's words. */
       readonly tracker?: string;
       readonly forWhom?: string;
+      /** Whose name that is: their address. */
+      readonly forWho?: string;
       readonly what: Prose;
       readonly at: string;
       readonly edited: boolean;
@@ -111,7 +113,7 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     who: e.by === 'tracker' ? (e.tracker ?? e.who) : e.who,
     name: e.by === 'person' ? (me && e.who === me ? 'You' : nameOf(e.who)) : e.who,
     ...(e.by === 'tracker' ? { tracker: `From ${trackerName(e.tracker ?? e.who)}` } : {}),
-    ...(e.for && e.for !== me ? { forWhom: nameOf(e.for) } : {}),
+    ...(e.for && e.for !== me ? { forWhom: nameOf(e.for), forWho: e.for } : {}),
     what: { html: keyedHtml(e.what, keys, true) },
     at: e.at,
     edited: !!e.note?.edited,

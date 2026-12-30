@@ -7,7 +7,7 @@
  * week's changes by people, each with an Undo where one exists. On a phone
  * the columns stack, the wires go, and the drawer opens under its box.
  */
-import { PageHeader } from '../kit/marks.tsx';
+import { PageHeader, PersonName } from '../kit/marks.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { COLUMN_WORD, type BoxId, type Column, type MapBox, type Wire } from '../../../hub/src/web/hub-map-shape.ts';
@@ -239,7 +239,10 @@ function Changes({ m }: { readonly m: Hub }) {
           <li key={i}>
             <Time at={c.at}>{c.when}</Time>
             <span>
-              <b>{c.who}</b> {c.what}
+              <b>
+                <PersonName who={c.who} />
+              </b>{' '}
+              {c.what}
               {c.target ? <> {c.target}</> : null}
             </span>
             {c.undo ? <CallButton label={c.undo.label} method={c.undo.method} url={c.undo.url} confirm={`${c.undo.puts}\n\n${c.undo.label}?`} /> : null}

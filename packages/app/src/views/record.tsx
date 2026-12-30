@@ -15,7 +15,7 @@ import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-view.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip, PageHeader, PersonLine, Ring, Seal } from '../kit/marks.tsx';
+import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { Comments, Diff, Ruling } from '../kit/record.tsx';
@@ -97,8 +97,8 @@ function Prop({ v }: { readonly v: PropValue }) {
   if ('people' in v)
     return (
       <>
-        {v.people.map((p) => (
-          <PersonLine key={p} who={toWho(p)} />
+        {v.people.map((p, i) => (
+          <PersonLine key={i} who={p} />
         ))}
       </>
     );
@@ -370,7 +370,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                   <ul className="dec-links">
                     {m.history.map((h, i) => (
                       <li key={i}>
-                        <Time at={h.at}>{h.when}</Time> {h.who}: {h.what} <span className="caps">{h.surface}</span>
+                        <Time at={h.at}>{h.when}</Time> <PersonName who={h.who} />: {h.what} <span className="caps">{h.surface}</span>
                       </li>
                     ))}
                   </ul>

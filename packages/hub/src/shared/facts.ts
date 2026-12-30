@@ -11,6 +11,7 @@ import type { WorkspaceRow } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { currentWork } from '../load/work.ts';
 import { shared } from './held.ts';
+import { normalAddress, userWho, type Who } from '../auth/address.ts';
 
 /**
  * The organization the request acts in, once its caller is known, for a
@@ -56,6 +57,19 @@ export function people(db: Db, orgId: string): Promise<People> {
     const all = addresses.map((a) => ({ address: a.address, userId: a.user_id }));
     return { byId, addresses: all, byAddress: new Map(all.map((a) => [a.address, a.userId])) };
   });
+}
+
+/** Who a name written on a record or a page is: a person by their address, or the one person here who goes by that name; else only the words, as two people with one name are. */
+export function whoNamed(all: People): (raw: string) => Who {
+  const byName = new Map<string, HeldPerson | null>();
+  for (const x of all.byId.values()) {
+    const name = x.displayName?.trim().toLowerCase();
+    if (name && !x.disabled) byName.set(name, byName.has(name) ? null : x);
+  }
+  return (raw) => {
+    const x = byName.get(raw.trim().toLowerCase());
+    return normalAddress(raw) ?? userWho(x?.id, raw);
+  };
 }
 
 /** How a page names a person by id: their address, else their name, else their sign-in subject. */

@@ -29,7 +29,6 @@ import { whoOf, type Who } from '../auth/address.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
-import { can } from '../roles.ts';
 import { guideHits } from '../guide/hits.ts';
 import { orgHits } from '../guide/org.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
@@ -58,6 +57,8 @@ export interface PaletteHit {
   /** The clause it adds to a work list's query, when it narrows one: `under: BCN-4`. */
   readonly filter?: string;
   readonly mark: PaletteMark;
+  /** A person whose name starts with what was typed: they lead the answer. */
+  readonly first?: true;
 }
 
 /** What a typed query names: how many items, the first few, or why the hub cannot read it. */
@@ -148,12 +149,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
           [ids, like, starts, each, p.userId, [...p.teamIds]],
         )
       : Promise.resolve([]),
-    ctx.dbRead.query<{ id: string; name: string | null; email: string | null }>(
-      `select u.id, btrim(u.display_name) as name, lower(u.email) as email from users u
-        where u.org_id = $1 and u.disabled_at is null and (u.display_name ilike $2 or u.email ilike $2)
-        order by coalesce(u.display_name, u.email) limit $3`,
-      [p.orgId, like, each],
-    ),
+    peopleHits(ctx, p, q, like, starts, each),
     themesOf(ctx, p, ids, like, starts, each, names),
   ]);
 
@@ -164,12 +160,29 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, filter: `rests-on: ${refOf(r)}`, mark: { seal: r.status } })),
     docs: [...docs.map((d): PaletteHit => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })), ...[...own, ...guideHits(q, GUIDE_EACH)].slice(0, GUIDE_EACH).map((h): PaletteHit => ({ title: h.title, href: h.href, where: 'Vantage guide', mark: { icon: 'book' } }))],
     ...themes,
-    // A person's own page is the admin's; anyone else searches for what names them.
-    people: people.map((u) => {
-      const name = u.name || u.email || 'Someone';
-      return { title: name, href: can(p, 'people', 'read') ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: whoOf(u.email, name) } };
-    }),
+    people,
   };
+}
+
+/** The people whose name, address, or a thing to ask them about holds what was typed, whoever's name it starts first. Each opens their own page (VAN-5102). */
+async function peopleHits(ctx: AppContext, p: Principal, q: string, like: string, starts: string, each: number): Promise<PaletteHit[]> {
+  const rows = await ctx.dbRead.query<{ id: string; name: string | null; email: string | null; role: string | null; team: string | null; first: boolean; named: boolean; topic: string | null }>(
+    `select u.id, btrim(u.display_name) as name, lower(u.email) as email, r.role, r.team, a.topic, m.named,
+            coalesce(u.display_name ilike $3 or u.display_name ilike $4 or u.email ilike $3, false) as first
+       from users u
+       left join person_roles r on r.org_id = u.org_id and r.user_id = u.id
+       left join lateral (select t as topic from person_prefs f cross join jsonb_array_elements_text(f.value -> 'ask') t where f.user_id = u.id and f.name = 'profile.about' and t ilike $2 limit 1) a on true
+       cross join lateral (select coalesce(u.display_name ilike $2 or u.email ilike $2, false) as named) m
+      where u.org_id = $1 and u.disabled_at is null and (m.named or a.topic is not null)
+      order by first desc, m.named desc, coalesce(u.display_name, u.email), u.id limit $5`,
+    [p.orgId, like, starts, `% ${starts}`, each],
+  );
+  return rows.map((u) => {
+    const name = u.name || u.email || 'Someone';
+    const where = u.named ? [u.role, u.team].filter(Boolean).join(', ') : `Ask about ${u.topic}`;
+    // One letter starts too many names to lead with.
+    return { title: name, href: `/people/${encodeURIComponent(u.id)}`, ...(where ? { where } : {}), ...(u.first && q.length > 1 ? { first: true as const } : {}), ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: whoOf(u.email, name) } };
+  });
 }
 
 /** Where Orchestrate opens on one epic, on its map, or on one plan, across everything the reader may see. */

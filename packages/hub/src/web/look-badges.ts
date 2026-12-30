@@ -17,6 +17,8 @@ ${ring(1)}${ring(2)}${ring(3)}
 .rb-new{position:absolute;top:0;right:0;width:9px;height:9px;border-radius:var(--r-pill);background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
 [data-who]{cursor:pointer}
 a [data-who],button [data-who]{cursor:inherit}
+.p-name[data-who]:hover{text-decoration:underline;text-underline-offset:2px}
+a .p-name[data-who]:hover,button .p-name[data-who]:hover{text-decoration:inherit}
 .bp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .bp-chips{display:flex;flex-wrap:wrap;gap:6px}
 .bp-chips button{padding:3px 11px;border:1px solid var(--line2);border-radius:var(--r-pill);background:none;color:var(--ink);font:var(--w-medium) var(--fs-s)/18px var(--font);cursor:pointer}

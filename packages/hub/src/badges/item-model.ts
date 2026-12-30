@@ -6,6 +6,7 @@
 import type { Db } from '../db/db.ts';
 import type { Model } from '../models/model.ts';
 import { keepItems } from './keep.ts';
+import { finishers, keepBuilders } from '../people/builders.ts';
 import { want } from './people.ts';
 
 /** Items read in one statement. */
@@ -13,7 +14,13 @@ const BATCH = 500;
 
 async function keepAll(tx: Db, ids: readonly string[]): Promise<void> {
   const changed = new Set<string>();
-  for (let i = 0; i < ids.length; i += BATCH) for (const u of await keepItems(tx, ids.slice(i, i + BATCH))) changed.add(u);
+  const builds = new Set<string>();
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const some = ids.slice(i, i + BATCH);
+    for (const u of await keepItems(tx, some)) changed.add(u);
+    for (const u of await finishers(tx, some)) builds.add(u);
+  }
+  await keepBuilders(tx, [...changed, ...builds]);
   await want(tx, [...changed].map((user) => ({ user, groups: [] })));
 }
 

@@ -2,7 +2,7 @@
  * A space's own pages (VAN-5017): its records at
  * /w/:workspace/records, the standard that binds it at
  * /w/:workspace/standard, and one exception to it at
- * /w/:workspace/standard/exceptions/:n, and its jobs at /w/:workspace/jobs. Each is a row of the space in the
+ * /w/:workspace/standard/exceptions/:n, its people at /w/:workspace/people, and its jobs at /w/:workspace/jobs. Each is a row of the space in the
  * Spaces panel, and each reads through the same checks as the API.
  */
 import { Hono } from 'hono';
@@ -26,6 +26,8 @@ import { spaceJobsData } from './jobs-data.ts';
 import { spaceJobsPage } from './jobs.ts';
 import { showcasePage, showcasesPage } from './showcases-page.ts';
 import { itemUrl } from './work-views.ts';
+import { keepsPeople } from '../people/list.ts';
+import { peoplePage } from './people-page.ts';
 import { sendPage, type Crumb, type FramePlace } from './app-page.ts';
 import { ADMIN_CRUMB } from './settings-send.ts';
 
@@ -70,6 +72,17 @@ export function spacePages(ctx: AppContext): SpacePages {
     const name = spaceName(at.ws, p.userId);
     const view = spaceJobsPage(await spaceJobsData(ctx, p, at.ws), name);
     return sendPage(ctx, c, { title: `Jobs in ${name}`, ...placed(at), node: 'jobs', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Jobs' }], view: { kind: 'space-jobs', ...view } });
+  });
+
+  // Who runs the space and who works in it (VAN-5102); in the organization's own space, everyone by team.
+  app.get('/w/:workspace/people', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const at = await open(p, c.req.param('workspace'));
+    if (!keepsPeople(at.ws)) throw notFound('page');
+    const name = spaceName(at.ws, p.userId);
+    const view = await peoplePage(ctx, p, at.ws);
+    return sendPage(ctx, c, { title: `People in ${name}`, ...placed(at), node: 'people', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'People' }], view: { kind: 'people', ...view } });
   });
 
   // The space's showcases (VAN-3143): one page for each finished outcome, newest first.

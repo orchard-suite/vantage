@@ -15,6 +15,7 @@ import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictur
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { PersonName } from '../kit/marks.tsx';
 
 /** The steps the side that asked took back since its person pressed Explain. */
 type StepsBack = NonNullable<NonNullable<Explained['steps']>['back']>;
@@ -180,7 +181,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
             {checked(s) ? <p className="iq-look">{s.look?.state === 'looking' ? 'The hub is checking this.' : 'Not done yet. The hub checks each time you open this card.'}</p> : null}
             {s.heard ? (
               <p className="iq-look">
-                <b>Changed {heardAt(s.heard.at)}.</b> {s.heard.by} reported a change. The hub cannot read it there, so it still asks for your word.
+                <b>Changed {heardAt(s.heard.at)}.</b> <PersonName who={s.heard.by} /> reported a change. The hub cannot read it there, so it still asks for your word.
               </p>
             ) : blindTo(s) ? (
               <p className="iq-look">

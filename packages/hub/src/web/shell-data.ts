@@ -30,6 +30,8 @@ import { dayOf } from '../day.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { pagePrefs, type PagePrefs } from '../prefs/model.ts';
 import { factsOf } from '../widgets/applies.ts';
+import { peopleIn } from '../people/builders.ts';
+import { everyoneCount, keepsPeople, orgSpace } from '../people/list.ts';
 import { recentThings } from './recent.ts';
 import type { RecentThing } from './recent-model.ts';
 import type { Facts } from '../widgets/needs.ts';
@@ -114,6 +116,8 @@ export interface ShellSpace {
   readonly jobs?: { readonly installed: number; readonly on: number };
   /** The reader was granted it by name, or owns, asked, or is named on an item here; read only for mirrors, which start hidden without it (VAN-5017). */
   readonly held: boolean;
+  /** How many people run or work in it lately, or how many are here, for the organization's own space (VAN-5102); absent under two. */
+  readonly people?: number;
   /** The plans it marks as starters (VAN-0007), which create lists where people add work. */
   readonly starters?: readonly { readonly key: string; readonly title: string }[];
 }
@@ -162,12 +166,13 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
   return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters'], defs: readonly AreaDefinition[], today: boolean): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, slugOf: ReadonlyMap<string, string>, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters'], defs: readonly AreaDefinition[], today: boolean, people: number): ShellSpace {
   return {
     slug: w.slug,
     ...(today ? { today: true as const } : {}),
     ...(starters ? { starters } : {}),
     ...(jobs ? { jobs } : {}),
+    ...(people > 1 ? { people } : {}),
     ...(standard !== undefined ? { standard } : {}),
     ...(w.scope !== null ? { scope: w.scope } : {}),
     ...(w.program !== null ? { program: w.program } : {}),
@@ -205,11 +210,14 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     writtenToday(ctx, workspaces.filter(keepsJournal)),
   ]);
   const authored = new Set(workspaces.filter((w) => w.role === 'author').map((w) => w.id));
-  const [held, starters, starts, counts] = await Promise.all([
+  const org = orgSpace(listed, scopes);
+  const [held, starters, starts, counts, folk, everyone] = await Promise.all([
     heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id)),
     startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author')),
     startersOf(ctx.dbRead, p.orgId, kinds.filter((k) => authored.has(k.workspace_id))),
     spaceCounts(ctx, p, kinds, registries.map((r) => r.id)),
+    peopleIn(ctx.dbRead, listed.filter((w) => keepsPeople(w) && w !== org).map((w) => w.id)),
+    org ? everyoneCount(ctx.dbRead, p.orgId) : 0,
   ]);
   const startNames = await agentLabels(ctx.dbRead, [...starts.values()]);
   const ids = new Set(scopes.map((s) => s.id));
@@ -235,6 +243,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
         starters.get(w.id),
         defs,
         written.has(w.id),
+        w === org ? everyone : (folk.get(w.id) ?? 0),
       ),
     ]),
   );

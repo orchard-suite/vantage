@@ -20,7 +20,9 @@ import { nearDay, dayOf, shortDay } from '../day.ts';
 import { unauthorized } from '../http.ts';
 import { isMine, personNamed, profileHref, profileOf, type Lately, type Profile } from '../people/profile.ts';
 import { readPrefs } from '../prefs/repo.ts';
+import { can } from '../roles.ts';
 import { sendPage } from './app-page.ts';
+import { PEOPLE_HREF, personHref, sendEveryone } from './people-page.ts';
 import type { ViewTab } from './view-tabs.ts';
 
 /** The tab's name in an address. */
@@ -39,6 +41,8 @@ export interface PersonPage {
   readonly fresh?: { readonly since: string; readonly lines: readonly NewsLine[] };
   /** What they keep to themselves. */
   readonly hide?: { readonly all: boolean; readonly ids: readonly string[] };
+  /** Where a reader who may see everyone's access changes this person's. */
+  readonly manage?: string;
   /** When this was read: telling the hub they looked names it. */
   readonly readAt: string;
 }
@@ -66,7 +70,7 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
   const readAt = new Date().toISOString();
   const x = await personNamed(ctx, p, id);
   const own = isMine(p, x.id);
-  const href = ws ? `/w/${encodeURIComponent(ws.slug)}` : `/people/${encodeURIComponent(x.id)}`;
+  const href = ws ? `/w/${encodeURIComponent(ws.slug)}` : personHref(x.id);
   const asOthers = own && c.req.query('as') === 'others';
   const mine = own && !asOthers;
   const opens = !!ws && (await memberWorkspaces(ctx.db, p)).some((w) => w.id === ws.id);
@@ -75,7 +79,7 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
     const all = await allBadges(ctx.db, p);
     if (!all) return c.redirect(href);
     const name = x.displayName ?? 'You';
-    return sendPage(ctx, c, { title: 'All badges', ...frame, crumbs: [{ label: 'People' }, { label: name, href }, { label: 'All badges' }], view: { kind: 'badges', tabs: await personTabs(ctx, p, ws, BADGES_TAB, opens), who: userWho(x.id, name), name, all, readAt } });
+    return sendPage(ctx, c, { title: 'All badges', ...frame, crumbs: [{ label: 'People', href: PEOPLE_HREF }, { label: name, href }, { label: 'All badges' }], view: { kind: 'badges', tabs: await personTabs(ctx, p, ws, BADGES_TAB, opens), who: userWho(x.id, name), name, all, readAt } });
   }
   const [profile, prefs, tabs] = await Promise.all([profileOf(ctx, p, x, asOthers), mine ? readPrefs(ctx.db, x.id) : undefined, ws && !asOthers ? personTabs(ctx, p, ws, 'profile', opens) : []]);
   const [part, fresh] = mine && profile.badges ? await Promise.all([ownPart(ctx.db, p), newSince(ctx, p)]) : [];
@@ -87,10 +91,11 @@ async function sendPerson(ctx: AppContext, c: Context<HubEnv>, p: Principal, id:
     profile: { ...profile, lately: profile.lately.map((l) => ({ ...l, day: shortDay(dayOf(l.at)) })) },
     ...(part ? { own: part } : {}),
     ...(fresh ? { fresh: { since: nearDay(dayOf(fresh.since)), lines: fresh.lines } } : {}),
+    ...(!asOthers && can(p, 'people', 'read') ? { manage: `/admin/people/${encodeURIComponent(x.id)}` } : {}),
     ...(prefs ? { hide: prefs['badges.hide'] } : {}),
     readAt,
   };
-  return sendPage(ctx, c, { title: profile.name, ...frame, crumbs: [{ label: 'People' }, { label: profile.name }], view: { kind: 'person', ...view } });
+  return sendPage(ctx, c, { title: profile.name, ...frame, crumbs: [{ label: 'People', href: PEOPLE_HREF }, { label: profile.name }], view: { kind: 'person', ...view } });
 }
 
 export function profileRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -104,6 +109,13 @@ export function profileRoutes(ctx: AppContext): Hono<HubEnv> {
     const ws = await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace'));
     if (ws?.kind !== 'personal' || !ws.owner_user_id) return next();
     return sendPerson(ctx, c, p, ws.owner_user_id, ws);
+  });
+
+  // Everyone here, by team.
+  app.get(PEOPLE_HREF, (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    return sendEveryone(ctx, c, p);
   });
 
   // Any face or name leads here: by an address or an account's id, and by "me" to one's own.

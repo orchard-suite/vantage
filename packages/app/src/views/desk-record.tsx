@@ -10,6 +10,7 @@ import type { Rest } from '../../../hub/src/desk/record-case.ts';
 import { Icon } from '../kit/icon.tsx';
 import { Diff } from '../kit/record.tsx';
 import { Ago, ProseBlock } from './desk-marks.tsx';
+import { PersonName } from '../kit/marks.tsx';
 
 type Fold = 'change' | 'work' | 'since' | 'context' | 'decision' | 'consequences' | 'alternatives';
 
@@ -76,7 +77,10 @@ function RestsOn({ c, href }: { readonly c: RecordCaseView; readonly href: strin
             {c.notes.map((n) => (
               <li key={n.at} className="rc-note">
                 <span>
-                  <b>{n.who}</b> <Ago at={n.at} />
+                  <b>
+                    <PersonName who={n.who} />
+                  </b>{' '}
+                  <Ago at={n.at} />
                 </span>
                 <p>{n.text}</p>
               </li>

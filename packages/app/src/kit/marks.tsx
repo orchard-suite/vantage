@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
 import type { Look } from '../../../hub/src/tracking/look.ts';
-import type { Who } from '../../../hub/src/auth/address.ts';
+import { toWho, type Who } from '../../../hub/src/auth/address.ts';
 import type { Waits } from '../../../hub/src/web/waits.ts';
 import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
@@ -51,10 +51,20 @@ function FaceFill({ who, name }: { readonly who: Who; readonly name: string }) {
 }
 
 /** Whose face or name this is, for the card over it and the page a press opens (frame/face-cards.tsx); nothing for words that name no one. */
-const whose = (who: Who): { readonly 'data-who'?: string } => {
+export const whose = (who: Who): { readonly 'data-who'?: string } => {
   const id = typeof who === 'string' ? who : who.id;
   return id ? { 'data-who': id } : {};
 };
+
+/** A person's name in a line of text: the card over it and the press that opens their page, as their face has. Words that name no one the hub knows stay words. */
+export function PersonName({ who, children }: { readonly who: Who | string; readonly children?: ReactNode }) {
+  const w = typeof who === 'string' ? toWho(who) : who;
+  return (
+    <span className="p-name" {...whose(w)}>
+      {children ?? whoName(w)}
+    </span>
+  );
+}
 
 /** A person's round face: their photo, else their initials on their family's tint; their name on hover. */
 export function PersonFace({ who, size = 'md' }: { readonly who: Who; readonly size?: FaceSize }) {

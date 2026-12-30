@@ -12,6 +12,8 @@ import { judge } from './judge.ts';
 import { badgePass } from './pass.ts';
 import { moveBadges, want } from './people.ts';
 import { allBadges } from './progress.ts';
+import { keepBuilders } from '../people/builders.ts';
+import { shellNav } from '../web/shell-data.ts';
 
 type Headers = Record<string, string>;
 const signedIn = (name: string): Headers => ({ 'x-forwarded-user': name, 'x-forwarded-email': `${name}@example.com` });
@@ -38,7 +40,7 @@ const shop = world(async (t) => {
   expect(doc.status).toBe(201);
   const ids = { ada: admin.principal.userId, bob: other.principal.userId };
   await passed(t, ids.ada, ids.bob);
-  return { ada, bob, ids, token: admin.headers, principal: admin.principal };
+  return { ada, bob, ids, token: admin.headers, principal: admin.principal, his: other.principal };
 });
 
 describe('what only the person\'s own hand does', () => {
@@ -98,8 +100,34 @@ describe('what others see', () => {
     expect((await card(BADGES.find((b) => b.surprise)!.id, ada)).status).toBe(404);
     expect([(await card('goldsmith', bob, '?list=1')).status, (await card('goldsmith', ada, '?list=1')).status]).toEqual([404, 200]);
     expect(JSON.stringify(after)).not.toContain('Till codes');
-    const text = await send(t, 'POST', '/text/read', bob, { address: `people/${ids.ada}` });
+    const text = await send(t, 'GET', `/text/read?address=people/${ids.ada}`, bob, undefined);
+    expect(JSON.stringify(text.body)).toContain('## Badges');
     expect(JSON.stringify(text.body)).not.toContain('Till codes');
+  });
+
+  test('a space\'s People page lists someone only let in, names a space the reader may not open, or holds another count than the panel', async () => {
+    const t = await shop();
+    const { ada, bob, ids } = t.made;
+    const db = t.ctx.db;
+    const cy = await t.bearer('cy');
+    await send(t, 'POST', '/workspaces', ada, { slug: 'floor', name: 'Floor' });
+    for (const id of [ids.bob, cy.principal.userId]) await send(t, 'POST', '/workspaces/floor/grants', ada, { role: 'author', subjectKind: 'user', subjectId: id });
+    // Bob finished an item on the floor, and one in the vault before he was let out of it.
+    for (const [space, prefix] of [['floor', 'FLR'], ['vault', 'VLT']] as const) {
+      await send(t, 'POST', `/workspaces/${space}/documents`, ada, { name: `${space} work`, yaml: `title: ${space} work\nkind: { prefix: ${prefix}, name: Work, base: work-item }\nviews: []\n` });
+      expect((await send(t, 'PUT', '/items', { ...ada, 'idempotency-key': prefix }, { kind: prefix, title: 'Label the shelves' })).status).toBeLessThan(300);
+    }
+    const items = await db.query<{ id: string }>('select id from items');
+    expect(items.length).toBe(2);
+    await addDeeds(db, (await someones(db, [ids.bob])).get(ids.bob)!, 'did', items.map((i) => ({ deed: 'proven' as const, thing: i.id, at: new Date() })));
+    await keepBuilders(db, [ids.bob]);
+    const page = await pageModel(t, '/w/floor/people', bob, 'people');
+    expect(page.view.groups.map((g) => [g.title, g.people.map((x) => x.id)])).toEqual([['Runs it', [ids.ada]], ['Works in it', [ids.bob]]]);
+    const text = await send(t, 'GET', '/text/read?address=people/floor', bob, undefined);
+    expect(JSON.stringify(text.body)).toContain('Runs Floor');
+    expect(JSON.stringify([page, text.body])).not.toContain('Vault');
+    expect((await shellNav(t.ctx, t.made.his)).spaces['floor']).toMatchObject({ people: 2 });
+    expect((await t.app.request('/w/vault/people', { headers: bob })).status).toBe(403);
   });
 
   test('an admin viewing as someone reads their progress, or acts for their badges', async () => {

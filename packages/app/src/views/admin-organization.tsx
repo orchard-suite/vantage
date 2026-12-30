@@ -8,7 +8,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { OrgCore, OrgMove, OrgNode } from '../../../hub/src/web/organization.ts';
 import type { ReorganizeReport } from '../../../hub/src/identity/reorganize.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import { PageHeader, PersonName } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { AdmSec, ViewAs } from '../kit/admin.tsx';
@@ -16,6 +16,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { RulesPart } from './governance.tsx';
 import { AccessPart } from './admin-govern.tsx';
+import { userWho } from '../../../hub/src/auth/address.ts';
 
 const ROLE = { author: 'A', viewer: 'V', '': '·' } as const;
 const ROLE_WORD = { author: 'Author', viewer: 'Viewer', '': 'No access' } as const;
@@ -85,7 +86,7 @@ function Grid({ g }: { readonly g: OrgNode['grid'] }) {
             <tr key={`${r.what}:${r.who}`}>
               <th scope="row">
                 <span className="org-who">
-                  <b>{r.who}</b>
+                  <b>{r.viewAs ? <PersonName who={userWho(r.viewAs.id, r.who)} /> : r.who}</b>
                   <small>{r.what}</small>
                 </span>
                 {r.viewAs ? <ViewAs id={r.viewAs.id} name={r.viewAs.name} /> : null}
@@ -286,7 +287,7 @@ function MovePart({ m }: { readonly m: OrgMove }) {
                 <span>
                   <b>{x.message}</b>
                   <small>
-                    {x.moves} by {x.by}, <Time at={x.at}>{new Date(x.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Time>
+                    {x.moves} by <PersonName who={x.by} />, <Time at={x.at}>{new Date(x.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Time>
                   </small>
                 </span>
                 {x.undone ? (

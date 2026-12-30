@@ -94,7 +94,7 @@ export interface FrameModel {
 }
 
 /** Every set the frame reads from. */
-const FRAME_SETS: readonly Versioned[] = ['kinds', 'scopes', 'spaces', 'teams', 'people', 'access', 'reach', 'settings', 'documents', 'records', 'journals', 'items'];
+const FRAME_SETS: readonly Versioned[] = ['kinds', 'scopes', 'spaces', 'teams', 'people', 'access', 'reach', 'crew', 'settings', 'documents', 'records', 'journals', 'items'];
 
 /**
  * The frame's version (VAN-3123): the numbers of everything it reads, and

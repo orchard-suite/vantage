@@ -6,7 +6,7 @@
 import type { Display } from '../../../../hub/src/web/list/display.ts';
 import type { Cell, ListRow, Mark, RowSub } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
-import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, Ring } from '../../kit/marks.tsx';
+import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, PersonName, Ring } from '../../kit/marks.tsx';
 import { nameOf } from '../../lib/people.ts';
 import { ProgressBar } from '../item-goal.tsx';
 import { toWho } from '../../../../hub/src/auth/address.ts';
@@ -26,7 +26,7 @@ export function MarkView({ m }: { readonly m: Mark }) {
 }
 
 /** A person's face and name, as the day's sentence names them; a link where it narrows the list to them. */
-function PersonName({ who, href, you }: { readonly who: string; readonly href?: string | undefined; readonly you?: true | undefined }) {
+function PersonCell({ who, href, you }: { readonly who: string; readonly href?: string | undefined; readonly you?: true | undefined }) {
   const name = you ? 'You' : nameOf(who);
   return (
     <span className="who-line">
@@ -36,7 +36,7 @@ function PersonName({ who, href, you }: { readonly who: string; readonly href?: 
           {name}
         </a>
       ) : (
-        <span>{name}</span>
+        <PersonName who={who}>{name}</PersonName>
       )}
     </span>
   );
@@ -53,7 +53,7 @@ export function CellView({ c }: { readonly c: Cell }) {
         </span>
       );
     case 'person':
-      return <PersonName who={c.who} href={c.href} you={c.you} />;
+      return <PersonCell who={c.who} href={c.href} you={c.you} />;
     case 'agent':
       return (
         <span className="who-line">
